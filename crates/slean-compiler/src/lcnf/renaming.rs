@@ -154,3 +154,28 @@ pub fn decl_apply_renaming(m: &mut CompilerM<'_>, pu: Purity, decl: Decl, r: Obj
 pub fn code_apply_renaming(m: &mut CompilerM<'_>, pu: Purity, code: Code, r: &Obj) -> Res<Code> {
     code_apply(m, pu, &code, <Renaming as lean_obj::Value>::cast_ref(r))
 }
+
+/// `Lean.Compiler.LCNF.Param.applyRenaming`.
+pub fn param_apply_renaming(m: &mut CompilerM<'_>, pu: Purity, p: Param, r: &Obj) -> Res<Param> {
+    param_apply(m, pu, &p, <Renaming as lean_obj::Value>::cast_ref(r))
+}
+
+/// `Lean.Compiler.LCNF.LetDecl.applyRenaming`.
+pub fn let_decl_apply_renaming(
+    m: &mut CompilerM<'_>,
+    pu: Purity,
+    d: LetDecl,
+    r: &Obj,
+) -> Res<LetDecl> {
+    let_decl_apply(m, pu, &d, <Renaming as lean_obj::Value>::cast_ref(r))
+}
+
+/// `Lean.Compiler.LCNF.FunDecl.applyRenaming`.
+pub fn fun_decl_apply_renaming(
+    m: &mut CompilerM<'_>,
+    pu: Purity,
+    d: FunDecl,
+    r: &Obj,
+) -> Res<FunDecl> {
+    fun_decl_apply(m, pu, &d, <Renaming as lean_obj::Value>::cast_ref(r))
+}

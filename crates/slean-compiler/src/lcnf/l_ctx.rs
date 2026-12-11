@@ -210,7 +210,29 @@ pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
 /// Port entries of `Lean.Compiler.LCNF.LCtx`.
 pub mod entries {
     use super::*;
+    use lean_types::lean_std::data::hash_map::basic::HashMap;
 
+    /// `LCtx.params lctx pu`.
+    pub fn params(lctx: &LCtx, pu: Purity) -> HashMap<lean_types::lean::expr::FVarId, Param> {
+        match pu {
+            Purity::Pure => lctx.params_pure().clone(),
+            Purity::Impure => lctx.params_impure().clone(),
+        }
+    }
+    /// `LCtx.letDecls lctx pu`.
+    pub fn let_decls(lctx: &LCtx, pu: Purity) -> HashMap<lean_types::lean::expr::FVarId, LetDecl> {
+        match pu {
+            Purity::Pure => lctx.let_decls_pure().clone(),
+            Purity::Impure => lctx.let_decls_impure().clone(),
+        }
+    }
+    /// `LCtx.funDecls lctx pu`.
+    pub fn fun_decls(lctx: &LCtx, pu: Purity) -> HashMap<lean_types::lean::expr::FVarId, FunDecl> {
+        match pu {
+            Purity::Pure => lctx.fun_decls_pure().clone(),
+            Purity::Impure => lctx.fun_decls_impure().clone(),
+        }
+    }
     /// `LCtx.addParam`.
     pub fn add_param(pu: Purity, lctx: LCtx, p: Param) -> LCtx {
         lctx_add_param(lctx, pu, p)

@@ -745,6 +745,15 @@ pub type JpReduceAnalysisM<'a> = Layer<
     LcnfScopeM<'a>,
 >;
 
+/// `LambdaLifting.LiftM := ReaderT Context (StateRefT State (ScopeT CompilerM))`
+/// (`Lean/Compiler/LCNF/LambdaLifting.lean`; meta-match).
+pub type LambdaLiftM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::lambda_lifting::Context,
+    crate::lean::compiler::lcnf::lambda_lifting::State,
+    LcnfScopeM<'a>,
+>;
+
 /// `JoinPointCommonArgs.ReduceActionM := ReaderT AnalysisState CompilerM`.
 pub type JpReduceActionM<'a> =
     ReaderLayer<'a, crate::lean::compiler::lcnf::join_points::AnalysisState, CompilerM<'a>>;
@@ -806,6 +815,20 @@ pub type BelowDeclsM<'a> =
 pub struct BelowDeclsFamily;
 impl lean_obj::closure::MonadFamily for BelowDeclsFamily {
     type Handle<'a> = BelowDeclsM<'a>;
+}
+
+/// `WithPtrEq.M := ReaderT Context (StateRefT (Std.HashSet Expr) MetaM)`
+/// (`Lean/Compiler/LCNF/WithPtrEq.lean`; meta-match): the checked inductive applications.
+pub type WithPtrEqM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::with_ptr_eq::Context,
+    crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
+    MetaM<'a>,
+>;
+/// [`WithPtrEqM`]'s family.
+pub struct WithPtrEqFamily;
+impl lean_obj::closure::MonadFamily for WithPtrEqFamily {
+    type Handle<'a> = WithPtrEqM<'a>;
 }
 
 // tactic-do's unnamed LCNF stacks, keyed by their spelled state or context type in

@@ -142,6 +142,9 @@ Lean.Compiler.LCNF.JoinPointFinder.FindM	JpFindM	6	-r-c-c
 Lean.Compiler.LCNF.JoinPointFinder.ReplaceM	JpReplaceM	5	--c-c
 Lean.Compiler.LCNF.JoinPointContextExtender.ExtendM	JpExtendM	7	-rr-c-c
 Lean.Compiler.LCNF.JoinPointCommonArgs.ReduceAnalysisM	JpReduceAnalysisM	7	-rr-c-c
+# `LambdaLifting.LiftM := ReaderT Context (StateRefT State (ScopeT CompilerM))` (meta-match,
+# handed over by IR): its state and scope are restored, as the other LCNF stacks'.
+Lean.Compiler.LCNF.LambdaLifting.LiftM	LambdaLiftM	7	-rr-c-c
 Lean.Compiler.LCNF.JoinPointCommonArgs.ReduceActionM	JpReduceActionM	5	--c-c
 Lean.Compiler.LCNF.FloatLetIn.BaseFloatM	BaseFloatM	5	--c-c
 Lean.Compiler.LCNF.FloatLetIn.FloatM	FloatM	6	r--c-c
@@ -155,6 +158,8 @@ StateRefT Lean.CollectFVars.State Lean.Meta.MetaM	CollectFVarsM	5	c-c-c
 # `StateRefT (Array NewDecl) MetaM` (mkBelowMatcher.convertToBelow).
 StateRefT Lean.Meta.Match.State Lean.Meta.MetaM	MatchM	5	c-c-c
 StateRefT (Array _private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl) Lean.Meta.MetaM	BelowDeclsM	5	c-c-c
+# `ReaderT Context (StateRefT (Std.HashSet Expr) MetaM)` (meta-match: Lean/Compiler/LCNF/WithPtrEq.lean).
+_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.M	WithPtrEqM	6	-c-c-c
 # tactic-do's unnamed LCNF stacks (spec 016 FR42), keyed by their spelled state or context type:
 # CompilerM.codeBind.go; FloatLetIn.initialDecisions' visitors; FloatLetIn's goFVar, goAlt and
 # goCases; Simp.inlineProjInst?'s visit and visitCode. Their states are restored.

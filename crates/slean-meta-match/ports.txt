@@ -332,3 +332,9 @@ _private.Lean.Meta.Constructions.BRecOn.0.Lean.buildBRecOnMinorPremise.go = cons
 # pending (startup, off until its landing gate): _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.3332127226._hygCtx._hyg.4 = match_startup::init_fn_match_max_counter_examples
 # pending (startup, off until its landing gate): _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.276520709._hygCtx._hyg.4 = match_startup::init_fn_bootstrap_gen_matcher_code
 # pending (startup, off until its landing gate): _private.Lean.Meta.Match.Match.0.Lean.Meta.initFn._@.Lean.Meta.Match.Match.1562246840._hygCtx._hyg.2 = match_startup::init_fn_trace_classes
+# Lean.Compiler.LCNF.WithPtrEq (handed over by IR, Dec 10): the withPtrEq type check.
+Lean.Compiler.LCNF.checkWithPtrEqType = with_ptr_eq::exports::check_with_ptr_eq_type
+_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check = with_ptr_eq::exports::check
+_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check.checkInductive = with_ptr_eq::exports::check_inductive
+_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check.throwStuck = with_ptr_eq::exports::throw_stuck
+_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.throwUnsupported = with_ptr_eq::exports::throw_unsupported
