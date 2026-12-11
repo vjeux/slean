@@ -45,7 +45,7 @@ Lean.Doc.elabModSnippet = elab::doc_string::elab_mod_snippet
 _private.Lean.Elab.DocString.0.Lean.Doc.docElementMessage = elab::doc_string::doc_element_message
 _private.Lean.Elab.DocString.0.Lean.Doc.docElementMessage.isBuiltin = elab::doc_string::doc_element_message_is_builtin
 Lean.Doc.registerDocMVar = elab::doc_string::register_doc_m_var
-_private.Lean.Elab.DocString.0.Lean.Doc.nameOrBuiltinName = elab::doc_string::name_or_builtin_name
+_private.Lean.Elab.DocString.0.Lean.Doc.nameOrBuiltinName = elab::doc_string::name_or_builtin_name_generic
 # Lean.DocString:
 Lean.findDocString? = doc_string::find_doc_string_q
 # Lean.DocString.Add:

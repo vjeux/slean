@@ -4608,7 +4608,7 @@ pub mod constants {
 }
 
 /// `nameOrBuiltinName x` (private): `x` when the environment has it, else `` `Lean.Doc ++ x ``.
-pub fn name_or_builtin_name(
+pub fn name_or_builtin_name_generic(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_env: lean_types::lean::environment::MonadEnv<Obj>,
     x: Name,
