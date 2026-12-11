@@ -2002,3 +2002,5 @@ Lean.Elab.isIncrementalElab._redArg._lam_2 = term::elab_term::is_incremental_ela
 Lean.Elab.isIncrementalElab._redArg._lam_3 = term::elab_term::is_incremental_elab_or_tagged
 Lean.Elab.isIncrementalElab._redArg = term::elab_term::is_incremental_elab_red_arg
 Lean.Elab.isIncrementalElab = term::elab_term::is_incremental_elab_entry
+Lean.Elab.toAttributeKind = attributes::to_attribute_kind
+Lean.Elab.instToFormatAttribute._lam_0 = attributes::inst_to_format_attribute_format

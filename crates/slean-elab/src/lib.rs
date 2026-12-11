@@ -112,6 +112,7 @@ pub mod quotation {
     pub mod precheck;
     pub mod util;
 }
+pub mod attributes;
 pub mod rec_app_syntax;
 pub mod struct_inst;
 pub mod syntax;
