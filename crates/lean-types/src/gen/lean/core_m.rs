@@ -72,6 +72,20 @@ pub trait CacheApi: Sized {
             crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
         >,
     ) -> Self;
+    /// `{ self with instLevelType := f self.instLevelType }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_inst_level_type(
+        self,
+        f: impl FnOnce(
+            crate::lean::data::persistent_hash_map::PersistentHashMap<
+                crate::init::prelude::Name,
+                crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
+            >,
+        ) -> crate::lean::data::persistent_hash_map::PersistentHashMap<
+            crate::init::prelude::Name,
+            crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
+        >,
+    ) -> Self;
     /// `instLevelValue`
     fn inst_level_value(
         &self,
@@ -83,6 +97,20 @@ pub trait CacheApi: Sized {
     fn with_inst_level_value(
         self,
         v: crate::lean::data::persistent_hash_map::PersistentHashMap<
+            crate::init::prelude::Name,
+            crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
+        >,
+    ) -> Self;
+    /// `{ self with instLevelValue := f self.instLevelValue }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_inst_level_value(
+        self,
+        f: impl FnOnce(
+            crate::lean::data::persistent_hash_map::PersistentHashMap<
+                crate::init::prelude::Name,
+                crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
+            >,
+        ) -> crate::lean::data::persistent_hash_map::PersistentHashMap<
             crate::init::prelude::Name,
             crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
         >,
@@ -142,6 +170,24 @@ impl CacheApi for Cache {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn update_inst_level_type(
+        self,
+        f: impl FnOnce(
+            crate::lean::data::persistent_hash_map::PersistentHashMap<
+                crate::init::prelude::Name,
+                crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
+            >,
+        ) -> crate::lean::data::persistent_hash_map::PersistentHashMap<
+            crate::init::prelude::Name,
+            crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(0);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(0, v);
+        lean_obj::Lean::from_obj(o)
+    }
     fn inst_level_value(
         &self,
     ) -> &crate::lean::data::persistent_hash_map::PersistentHashMap<
@@ -170,6 +216,24 @@ impl CacheApi for Cache {
             let mut m = o.make_mut().expect("a constructor");
             m.set(1, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_inst_level_value(
+        self,
+        f: impl FnOnce(
+            crate::lean::data::persistent_hash_map::PersistentHashMap<
+                crate::init::prelude::Name,
+                crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
+            >,
+        ) -> crate::lean::data::persistent_hash_map::PersistentHashMap<
+            crate::init::prelude::Name,
+            crate::Prod<crate::List<crate::lean::level::Level>, crate::lean::expr::Expr>,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(1);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(1, v);
         lean_obj::Lean::from_obj(o)
     }
 }
@@ -953,14 +1017,32 @@ pub trait StateApi: Sized {
     fn cache(&self) -> &crate::lean::core_m::Cache;
     /// `{ self with cache := v }`
     fn with_cache(self, v: crate::lean::core_m::Cache) -> Self;
+    /// `{ self with cache := f self.cache }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_cache(
+        self,
+        f: impl FnOnce(crate::lean::core_m::Cache) -> crate::lean::core_m::Cache,
+    ) -> Self;
     /// `recordedDeps`
     fn recorded_deps(&self) -> &crate::lean::core_m::RecordedDeps;
     /// `{ self with recordedDeps := v }`
     fn with_recorded_deps(self, v: crate::lean::core_m::RecordedDeps) -> Self;
+    /// `{ self with recordedDeps := f self.recordedDeps }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_recorded_deps(
+        self,
+        f: impl FnOnce(crate::lean::core_m::RecordedDeps) -> crate::lean::core_m::RecordedDeps,
+    ) -> Self;
     /// `messages`
     fn messages(&self) -> &crate::lean::message::MessageLog;
     /// `{ self with messages := v }`
     fn with_messages(self, v: crate::lean::message::MessageLog) -> Self;
+    /// `{ self with messages := f self.messages }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_messages(
+        self,
+        f: impl FnOnce(crate::lean::message::MessageLog) -> crate::lean::message::MessageLog,
+    ) -> Self;
     /// `infoState`
     fn info_state(&self) -> &crate::lean::elab::info_tree::types::InfoState;
     /// `{ self with infoState := v }`
@@ -1111,6 +1193,16 @@ impl StateApi for State {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn update_cache(
+        self,
+        f: impl FnOnce(crate::lean::core_m::Cache) -> crate::lean::core_m::Cache,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(5);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(5, v);
+        lean_obj::Lean::from_obj(o)
+    }
     fn recorded_deps(&self) -> &crate::lean::core_m::RecordedDeps {
         let c = self
             .obj()
@@ -1127,6 +1219,16 @@ impl StateApi for State {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn update_recorded_deps(
+        self,
+        f: impl FnOnce(crate::lean::core_m::RecordedDeps) -> crate::lean::core_m::RecordedDeps,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(6);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(6, v);
+        lean_obj::Lean::from_obj(o)
+    }
     fn messages(&self) -> &crate::lean::message::MessageLog {
         let c = self
             .obj()
@@ -1141,6 +1243,16 @@ impl StateApi for State {
             let mut m = o.make_mut().expect("a constructor");
             m.set(7, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_messages(
+        self,
+        f: impl FnOnce(crate::lean::message::MessageLog) -> crate::lean::message::MessageLog,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(7);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(7, v);
         lean_obj::Lean::from_obj(o)
     }
     fn info_state(&self) -> &crate::lean::elab::info_tree::types::InfoState {

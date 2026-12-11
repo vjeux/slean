@@ -1881,7 +1881,35 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
     let mut tdb = TypeDb::load(&lib)?;
     // The instances Lean's deriving handlers generated, which lean-derive derives (spec 002 FR17).
     tdb.find_derived(&[lib.clone()])?;
+    // spec 016 FR49: the in-place field updates asked for, one `<structure>.<field>` a line.
+    let updates_file = std::path::Path::new("crates/lean-abi-gen/updates.txt");
+    if let Ok(text) = std::fs::read_to_string(updates_file) {
+        tdb.updates = text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(String::from)
+            .collect();
+    }
     let (views, markers) = tdb.emit_safe_views(&|m: &str| !m.starts_with("Lake"));
+    let emitted = tdb.updates_emitted.lock().unwrap().clone();
+    let mut unknown: Vec<&String> = tdb
+        .updates
+        .iter()
+        .filter(|u| !emitted.contains(*u))
+        .collect();
+    if !unknown.is_empty() {
+        unknown.sort();
+        return Err(format!(
+            "abi-gen --safe: {} names no object field of a structure with a safe view: {}",
+            updates_file.display(),
+            unknown
+                .iter()
+                .map(|u| u.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
     let mut code = views.files.clone();
     let derived = derived_hash_eq(&tdb, &lib, &markers, &mut code)?;
     for (m, k) in &markers {

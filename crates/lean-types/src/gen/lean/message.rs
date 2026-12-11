@@ -833,6 +833,18 @@ pub trait MessageLogApi: Sized {
             crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
         >,
     ) -> Self;
+    /// `{ self with reported := f self.reported }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_reported(
+        self,
+        f: impl FnOnce(
+            crate::lean::data::persistent_array::PersistentArray<
+                crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
+            >,
+        ) -> crate::lean::data::persistent_array::PersistentArray<
+            crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
+        >,
+    ) -> Self;
     /// `unreported`
     fn unreported(
         &self,
@@ -843,6 +855,18 @@ pub trait MessageLogApi: Sized {
     fn with_unreported(
         self,
         v: crate::lean::data::persistent_array::PersistentArray<
+            crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
+        >,
+    ) -> Self;
+    /// `{ self with unreported := f self.unreported }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_unreported(
+        self,
+        f: impl FnOnce(
+            crate::lean::data::persistent_array::PersistentArray<
+                crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
+            >,
+        ) -> crate::lean::data::persistent_array::PersistentArray<
             crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
         >,
     ) -> Self;
@@ -907,6 +931,22 @@ impl MessageLogApi for MessageLog {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn update_reported(
+        self,
+        f: impl FnOnce(
+            crate::lean::data::persistent_array::PersistentArray<
+                crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
+            >,
+        ) -> crate::lean::data::persistent_array::PersistentArray<
+            crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(0);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(0, v);
+        lean_obj::Lean::from_obj(o)
+    }
     fn unreported(
         &self,
     ) -> &crate::lean::data::persistent_array::PersistentArray<
@@ -932,6 +972,22 @@ impl MessageLogApi for MessageLog {
             let mut m = o.make_mut().expect("a constructor");
             m.set(1, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_unreported(
+        self,
+        f: impl FnOnce(
+            crate::lean::data::persistent_array::PersistentArray<
+                crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
+            >,
+        ) -> crate::lean::data::persistent_array::PersistentArray<
+            crate::lean::message::BaseMessage<crate::lean::message::MessageData>,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(1);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(1, v);
         lean_obj::Lean::from_obj(o)
     }
     fn logged_kinds(

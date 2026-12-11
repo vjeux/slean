@@ -969,6 +969,16 @@ pub trait LeanEnvironmentApi: Sized {
         self,
         v: crate::lean::environment::VisibilityMap<crate::lean::environment::KernelEnvironment>,
     ) -> Self;
+    /// `{ self with base := f self.base }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_base(
+        self,
+        f: impl FnOnce(
+            crate::lean::environment::VisibilityMap<crate::lean::environment::KernelEnvironment>,
+        ) -> crate::lean::environment::VisibilityMap<
+            crate::lean::environment::KernelEnvironment,
+        >,
+    ) -> Self;
     /// `serverBaseExts`
     fn server_base_exts(&self) -> &lean_obj::LArray<lean_obj::Obj>;
     /// `{ self with serverBaseExts := v }`
@@ -1101,6 +1111,20 @@ impl LeanEnvironmentApi for LeanEnvironment {
             let mut m = o.make_mut().expect("a constructor");
             m.set(0, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_base(
+        self,
+        f: impl FnOnce(
+            crate::lean::environment::VisibilityMap<crate::lean::environment::KernelEnvironment>,
+        ) -> crate::lean::environment::VisibilityMap<
+            crate::lean::environment::KernelEnvironment,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(0);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(0, v);
         lean_obj::Lean::from_obj(o)
     }
     fn server_base_exts(&self) -> &lean_obj::LArray<lean_obj::Obj> {
@@ -2759,6 +2783,12 @@ pub trait KernelEnvironmentApi: Sized {
     fn extensions(&self) -> &lean_obj::LArray<lean_obj::Obj>;
     /// `{ self with extensions := v }`
     fn with_extensions(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self;
+    /// `{ self with extensions := f self.extensions }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_extensions(
+        self,
+        f: impl FnOnce(lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>,
+    ) -> Self;
     /// `irBaseExts`
     fn ir_base_exts(&self) -> &lean_obj::LArray<lean_obj::Obj>;
     /// `{ self with irBaseExts := v }`
@@ -2940,6 +2970,16 @@ impl KernelEnvironmentApi for KernelEnvironment {
             let mut m = o.make_mut().expect("a constructor");
             m.set(3, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_extensions(
+        self,
+        f: impl FnOnce(lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(3);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(3, v);
         lean_obj::Lean::from_obj(o)
     }
     fn ir_base_exts(&self) -> &lean_obj::LArray<lean_obj::Obj> {
@@ -6141,6 +6181,9 @@ pub trait VisibilityMapApi<T0>: Sized {
     fn private(&self) -> &T0;
     /// `{ self with private := v }`
     fn with_private(self, v: T0) -> Self;
+    /// `{ self with private := f self.private }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_private(self, f: impl FnOnce(T0) -> T0) -> Self;
     /// `public`
     fn public(&self) -> &T0;
     /// `{ self with public := v }`
@@ -6175,6 +6218,13 @@ impl<T0: lean_obj::Value> VisibilityMapApi<T0> for VisibilityMap<T0> {
             let mut m = o.make_mut().expect("a constructor");
             m.set(0, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_private(self, f: impl FnOnce(T0) -> T0) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(0);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(0, v);
         lean_obj::Lean::from_obj(o)
     }
     fn public(&self) -> &T0 {

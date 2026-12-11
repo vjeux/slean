@@ -6,6 +6,7 @@ porting/batches.tsv merge=slean-lines
 crates/lean-abi-gen/calls.txt merge=slean-lines
 crates/lean-abi-gen/calls-aux.txt merge=slean-lines
 crates/lean-abi-gen/calls-used.txt merge=slean-lines
+crates/lean-abi-gen/updates.txt merge=slean-lines
 crates/*/ports.txt merge=slean-lines
 crates/slean-oracle/data/mathlib-canary.txt merge=slean-lines
 # A crate's lib.rs: git's own merge, with conflicts whose sides only add `mod` lines resolved as both (spec 004 FR13).

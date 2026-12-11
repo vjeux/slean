@@ -75,3 +75,33 @@ fn hot_views_are_inline() {
     assert!(inline_view("Expr"), "Expr's view is inline");
     assert!(!inline_view("Literal"), "Literal's view is a call");
 }
+
+/// spec 016 FR49: a structure's object field gets an in-place `update_<field>` only when asked
+/// for (Core.Cache's instLevelType here, not its sibling instLevelValue).
+#[test]
+fn in_place_updates_on_request() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
+    let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
+    tdb.updates = ["Lean.Core.Cache.instLevelType".to_string()]
+        .into_iter()
+        .collect();
+    let (views, _) = tdb.emit_safe_views(&|m: &str| m == "Lean.CoreM");
+    let code: String = views.files.values().cloned().collect();
+    assert!(
+        code.contains("fn update_inst_level_type(self, f: impl FnOnce("),
+        "instLevelType's update"
+    );
+    assert!(code.contains(".take("), "the field is taken out");
+    assert!(
+        !code.contains("fn update_inst_level_value("),
+        "not asked for"
+    );
+    assert!(
+        tdb.updates_emitted
+            .lock()
+            .unwrap()
+            .contains("Lean.Core.Cache.instLevelType")
+    );
+}

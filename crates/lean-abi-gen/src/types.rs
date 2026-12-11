@@ -362,6 +362,12 @@ pub struct TypeDb {
     pub inhabited: std::sync::Mutex<FxHashMap<String, String>>,
     /// The derived `Inhabited` defaults left out, and why.
     pub inhabited_skipped: std::sync::Mutex<Vec<String>>,
+    /// `<structure>.<field>`: the object fields whose safe views get an in-place update
+    /// `update_<field>` (spec 016 FR49; `abi-gen --safe` reads them from
+    /// crates/lean-abi-gen/updates.txt).
+    pub updates: FxHashSet<String>,
+    /// The ones [`TypeDb::emit_safe_views`] generated.
+    pub updates_emitted: std::sync::Mutex<FxHashSet<String>>,
     /// Rust names of types whose last component collides within their module.
     rust_names: FxHashMap<String, String>,
     names: FxHashMap<NameId, String>,
@@ -637,6 +643,8 @@ impl TypeDb {
             struct_fields: Default::default(),
             inhabited: Default::default(),
             inhabited_skipped: Default::default(),
+            updates: Default::default(),
+            updates_emitted: Default::default(),
             derive_emitted: Vec::new(),
             rust_names: FxHashMap::default(),
             names,

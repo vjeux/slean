@@ -627,6 +627,14 @@ impl TypeDb {
                     decls.push_str(&d);
                     impls.push_str(&i);
                 }
+                let key = format!("{}.{}", ind.name, f.lean_name);
+                if self.updates.contains(&key) {
+                    if let Some((d, i)) = modifier(f, g) {
+                        decls.push_str(&d);
+                        impls.push_str(&i);
+                        self.updates_emitted.lock().unwrap().insert(key);
+                    }
+                }
             }
         }
         let _ = writeln!(
@@ -921,6 +929,29 @@ fn updater(f: &crate::views::FieldView, c: &CtorView, g: &[u32]) -> Option<(Stri
     );
     let imp = format!(
         "    fn {name}(self, v: {ty}) -> Self {{\n        let mut o = self.into_obj();\n        {{\n            let mut m = o.make_mut().expect(\"a constructor\");\n            {set};\n        }}\n        lean_obj::Lean::from_obj(o)\n    }}\n"
+    );
+    Some((decl, imp))
+}
+
+/// spec 016 FR49: the in-place update `update_<field>` of an object field (declaration and
+/// implementation): the field is taken out of the object (exclusive, copied first only when
+/// shared), `f` applied to it, and set back, so `f` gets the field exclusive when nothing else
+/// holds it (a `with_<field>(f(get))` would hand `f` a shared field, and copy it).
+fn modifier(f: &crate::views::FieldView, g: &[u32]) -> Option<(String, String)> {
+    let Field::Object { idx, .. } = f.place else {
+        return None;
+    };
+    if is_scalar(&f.ty) {
+        return None;
+    }
+    let name = format!("update_{}", f.ident.trim_start_matches("r#"));
+    let ty = fty(&f.ty, g);
+    let decl = format!(
+        "    /// `{{ self with {0} := f self.{0} }}`, in place: the field is taken out of the object\n    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.\n    fn {name}(self, f: impl FnOnce({ty}) -> {ty}) -> Self;\n",
+        f.lean_name
+    );
+    let imp = format!(
+        "    fn {name}(self, f: impl FnOnce({ty}) -> {ty}) -> Self {{\n        let mut o = self.into_obj();\n        let v = o.make_mut().expect(\"a constructor\").take({idx});\n        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));\n        o.make_mut().expect(\"a constructor\").set({idx}, v);\n        lean_obj::Lean::from_obj(o)\n    }}\n"
     );
     Some((decl, imp))
 }

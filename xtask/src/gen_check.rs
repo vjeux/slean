@@ -164,8 +164,16 @@ fn touches(g: &Generator, path: &str) -> bool {
     if CALLS_DATA.contains(&path) {
         return g.name == "lean-calls";
     }
+    // spec 016 FR49: the in-place updates asked for are read by `abi-gen --safe` alone.
+    if path == UPDATES_DATA {
+        return g.name == "safe views and glue";
+    }
     g.inputs.iter().chain(&g.outputs).any(|q| matches(path, q))
 }
+
+/// The safe views' list of in-place field updates (spec 016 FR49): under the shared
+/// `crates/lean-abi-gen/` but read by `abi-gen --safe` alone.
+pub const UPDATES_DATA: &str = "crates/lean-abi-gen/updates.txt";
 
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
     let o = Command::new("git")
@@ -644,6 +652,11 @@ mod tests {
         assert_eq!(
             names(&["crates/lean-abi-gen/calls.txt"]),
             vec!["lean-calls"]
+        );
+        // spec 016 FR49: the in-place updates asked for rerun the safe views alone.
+        assert_eq!(
+            names(&["crates/lean-abi-gen/updates.txt"]),
+            vec!["safe views and glue"]
         );
         let abi = names(&["crates/lean-abi-gen/src/lib.rs"]);
         assert!(

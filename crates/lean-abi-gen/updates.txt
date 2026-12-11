@@ -1,0 +1,15 @@
+# spec 016 FR49: the object fields whose safe views get an in-place `update_<field>(self, f)`: the
+# field is taken out of the object (copied first only when shared), `f` applied, and set back, so
+# `f` gets the field exclusive when nothing else holds it. One `<structure>.<field>` (Lean names) a
+# line; `cargo xtask abi-gen --safe` regenerates, and fails on a line that names no object field
+# of a structure with a safe view.
+Lean.Core.Cache.instLevelType
+Lean.Core.Cache.instLevelValue
+Lean.Core.State.cache
+Lean.Core.State.messages
+Lean.Core.State.recordedDeps
+Lean.Environment.base
+Lean.Kernel.Environment.extensions
+Lean.MessageLog.reported
+Lean.MessageLog.unreported
+_private.Lean.Environment.0.Lean.VisibilityMap.private
