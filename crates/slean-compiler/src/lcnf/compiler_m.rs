@@ -38,7 +38,7 @@ pub(crate) enum NormFVarResult {
 }
 
 /// `normExprImp.goApp`.
-fn norm_expr_go_app(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
+pub(crate) fn norm_expr_go_app(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
     match e.view() {
         ExprView::App { r#fn, arg } => e.update_app(
             norm_expr_go_app(s, r#fn, translator),
@@ -49,7 +49,7 @@ fn norm_expr_go_app(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
 }
 
 /// `normExprImp.go`.
-fn norm_expr_go(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
+pub(crate) fn norm_expr_go(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
     if !e.has_fvar() {
         return e.clone();
     }

@@ -520,6 +520,32 @@ pub mod entries {
         super::erase_decl(m, pu, &d);
         Ok(())
     }
+    /// `Decl.erase decl`: `eraseDecl decl`.
+    pub fn decl_erase(m: &mut CompilerM<'_>, pu: Purity, d: Decl) -> Res<()> {
+        super::erase_decl(m, pu, &d);
+        Ok(())
+    }
+    /// `mkAuxParam type borrow`: `mkParam (← mkFreshBinderName `_y) type borrow`.
+    pub fn mk_aux_param(m: &mut CompilerM<'_>, pu: Purity, ty: Expr, borrow: bool) -> Res<Param> {
+        let n = super::mk_fresh_binder_name(m, name1("_y"));
+        Ok(super::mk_param(m, pu, n, ty, borrow))
+    }
+    /// `Phase.ofNat n`: the constructor at index `n`, the last one for any larger index.
+    pub fn phase_of_nat(n: &lean_obj::Nat) -> Phase {
+        match n.to_u64() {
+            Some(0) => Phase::Base,
+            Some(1) => Phase::Mono,
+            _ => Phase::Impure,
+        }
+    }
+    /// `normExprImp.go`.
+    pub fn norm_expr_imp_go(_pu: Purity, s: &Obj, translator: bool, e: Expr) -> Expr {
+        crate::lcnf::compiler_m::norm_expr_go(&subst(s), &e, translator)
+    }
+    /// `normExprImp.goApp`.
+    pub fn norm_expr_imp_go_app(_pu: Purity, s: &Obj, translator: bool, e: Expr) -> Expr {
+        crate::lcnf::compiler_m::norm_expr_go_app(&subst(s), &e, translator)
+    }
     /// `normExprImp`.
     pub fn norm_expr_imp(_pu: Purity, s: &Obj, e: Expr, translator: bool) -> Expr {
         crate::lcnf::compiler_m::norm_expr_imp(&subst(s), &e, translator)
