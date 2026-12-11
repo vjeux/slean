@@ -996,6 +996,10 @@ Lean.Doc.instCoeVersoDocumentTSyntaxArrayConsSyntaxNodeKindMkStr4Nil = safe::doc
 # pending (docstring batch 9): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPercents = safe::doc_parser_rest::with_percents
 # pending (docstring batch 9): Lean.Doc.Parser.documentKinds = safe::doc_parser_rest::document_kinds
 # pending (docstring batch 9): Lean.Doc.Parser.documentInfo = safe::doc_parser_rest::document_info
+# pending (docstring batch 9): Lean.Doc.Parser.documentInfo._lam_0 = safe::doc_parser_rest::document_info_lam_0
+# pending (docstring batch 9): Lean.Doc.Parser.documentInfo._lam_1 = safe::doc_parser_rest::document_info_lam_1
+# pending (docstring batch 9): Lean.Doc.Parser.instOrdOrderedListType._lam_0 = safe::doc_parser_rest::ord_ordered_compare
+# pending (docstring batch 9): Lean.Doc.Parser.instOrdUnorderedListType._lam_0 = safe::doc_parser_rest::ord_unordered_compare
 # docstring batch 9: the rest of Lean.DocString.Links
 # pending (docstring batch 9): _private.Lean.DocString.Links.0.Lean.fallbackManualRoot = safe::links::fallback_manual_root
 # pending (docstring batch 9): Lean.errorExplanationManualDomain = safe::links::error_explanation_manual_domain
@@ -1005,3 +1009,6 @@ Lean.Doc.instCoeVersoDocumentTSyntaxArrayConsSyntaxNodeKindMkStr4Nil = safe::doc
 # pending (docstring batch 9): Lean.instReprElabInline = safe::doc_extension_repr::inst_repr_elab_inline
 # pending (docstring batch 9): Lean.instReprElabBlock = safe::doc_extension_repr::inst_repr_elab_block
 # pending (docstring batch 9): Lean.instReprVersoModuleDocs = safe::doc_extension_repr::inst_repr_verso_module_docs
+# pending (docstring batch 9): Lean.instReprElabInline._lam_0 = safe::doc_extension_repr::repr_elab_inline
+# pending (docstring batch 9): Lean.instReprElabBlock._lam_0 = safe::doc_extension_repr::repr_elab_block
+# pending (docstring batch 9): Lean.instReprVersoModuleDocs._lam_0 = safe::doc_extension_repr::repr_verso_module_docs

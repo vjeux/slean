@@ -44,29 +44,41 @@ const LT: usize = 0;
 const EQ: usize = 1;
 const GT: usize = 2;
 
-/// An `Ord` instance on an enumeration by its constructor index.
-fn ord_instance(compare: fn(usize, usize) -> usize) -> Obj {
-    Closure::from_fn_with(Vec::new(), 2, move |_, args| {
-        let a = args[0].unbox().expect("a constructor");
-        let b = args[1].unbox().expect("a constructor");
-        Obj::boxed(compare(a, b))
-    })
-    .into_obj()
+lean_obj::import! {
+    /// `instOrdOrderedListType._lam_0` (`compare`), as the instance holds it.
+    pap fn ord_ordered_pap() -> Closure = "l_Lean_Doc_Parser_instOrdOrderedListType___lam__0___boxed" / 2;
+    /// `instOrdUnorderedListType._lam_0` (`compare`), as the instance holds it.
+    pap fn ord_unordered_pap() -> Closure = "l_Lean_Doc_Parser_instOrdUnorderedListType___lam__0___boxed" / 2;
+    /// `documentInfo._lam_0` (`collectKinds`).
+    pap fn document_info_kinds_pap() -> Closure = "l_Lean_Doc_Parser_documentInfo___lam__0" / 1;
+    /// `documentInfo._lam_1` (`collectTokens`: `id`).
+    pap fn document_info_tokens_pap() -> Closure = "l_Lean_Doc_Parser_documentInfo___lam__1___boxed" / 1;
 }
 
-/// `instance : Ord OrderedListType`: `numDot < parenAfter`.
+/// `instance : Ord OrderedListType`: the exported `compare` (a closure over native code, so the
+/// value can be persisted).
 pub fn inst_ord_ordered_list_type() -> Obj {
-    ord_instance(|a, b| match (a, b) {
+    ord_ordered_pap().into_obj()
+}
+
+/// `instance : Ord UnorderedListType`.
+pub fn inst_ord_unordered_list_type() -> Obj {
+    ord_unordered_pap().into_obj()
+}
+
+/// `instOrdOrderedListType._lam_0`: `numDot < parenAfter`.
+pub fn ord_ordered_compare(a: u8, b: u8) -> u8 {
+    (match (a as usize, b as usize) {
         (0, 0) => EQ,
         (0, _) => LT,
         (_, 0) => GT,
         _ => EQ,
-    })
+    }) as u8
 }
 
-/// `instance : Ord UnorderedListType`: `asterisk < dash < plus`.
-pub fn inst_ord_unordered_list_type() -> Obj {
-    ord_instance(|a, b| match (a, b) {
+/// `instOrdUnorderedListType._lam_0`: `asterisk < dash < plus`.
+pub fn ord_unordered_compare(a: u8, b: u8) -> u8 {
+    (match (a as usize, b as usize) {
         (0, 0) => EQ,
         (0, _) => LT,
         (1, 0) => GT,
@@ -74,7 +86,7 @@ pub fn inst_ord_unordered_list_type() -> Obj {
         (1, _) => LT,
         (_, 2) => EQ,
         _ => GT,
-    })
+    }) as u8
 }
 
 /// `metadataContents`: a metadata block's fields, those of a structure instance.
@@ -192,17 +204,22 @@ fn collect_document_kinds(s: PersistentHashMap<Name, Obj>) -> PersistentHashMap<
 }
 
 /// `documentInfo`: parser information for Verso markup, listing the kinds that `documentFn`
-/// produces.
+/// produces. Its functions are the exported lambdas (closures over native code, so the parsers
+/// that embed it can be persisted).
 pub fn document_info() -> ParserInfo {
-    let collect_tokens =
-        Closure::from_fn_with(Vec::new(), 1, |_, mut args| args.pop().expect("the tokens"));
-    let collect_kinds = Closure::from_fn_with(Vec::new(), 1, |_, mut args| {
-        let s = PersistentHashMap::<Name, Obj>::from_obj(args.pop().expect("the kinds"));
-        collect_document_kinds(s).into_obj()
-    });
     ParserInfo::mk(
-        collect_tokens.into_obj(),
-        collect_kinds.into_obj(),
+        document_info_tokens_pap().into_obj(),
+        document_info_kinds_pap().into_obj(),
         FirstTokens::unknown(),
     )
+}
+
+/// `documentInfo._lam_0`: `collectKinds`.
+pub fn document_info_lam_0(s: Obj) -> Obj {
+    collect_document_kinds(PersistentHashMap::<Name, Obj>::from_obj(s)).into_obj()
+}
+
+/// `documentInfo._lam_1`: `collectTokens` (`id`).
+pub fn document_info_lam_1(s: &Obj) -> Obj {
+    s.clone()
 }

@@ -44,32 +44,44 @@ fn repr_deferred(kind: &str, index: &Nat) -> Format {
     ))
 }
 
-/// `instance : Repr ElabInline`.
+lean_obj::import! {
+    /// `instReprElabInline._lam_0` (`reprPrec`), as the instance holds it.
+    pap fn repr_elab_inline_pap() -> Closure = "l_Lean_instReprElabInline___lam__0___boxed" / 2;
+    /// `instReprElabBlock._lam_0` (`reprPrec`).
+    pap fn repr_elab_block_pap() -> Closure = "l_Lean_instReprElabBlock___lam__0___boxed" / 2;
+    /// `instReprVersoModuleDocs._lam_0 instReprSnippet` (`reprPrec`).
+    pap fn repr_verso_module_docs_pap(snippet: Obj) -> Closure = "l_Lean_instReprVersoModuleDocs___lam__0___boxed" / 3;
+}
+
+/// `instance : Repr ElabInline`: the exported `reprPrec` (a closure over native code, so the
+/// value can be persisted).
 pub fn inst_repr_elab_inline() -> Obj {
-    Closure::from_fn_with(Vec::new(), 2, |_, args| {
-        let v = ElabInline::from_obj(args[0].clone());
-        match v.view() {
-            ElabInlineView::Custom { val } => repr_custom("ElabInline", val),
-            ElabInlineView::Deferred { index } => repr_deferred("ElabInline", index),
-            ElabInlineView::_Phantom(n, _) => match n {},
-        }
-        .into_obj()
-    })
-    .into_obj()
+    repr_elab_inline_pap().into_obj()
+}
+
+/// `instReprElabInline._lam_0 v prec`.
+pub fn repr_elab_inline(v: Obj, _prec: &Obj) -> Format {
+    let v = ElabInline::from_obj(v);
+    match v.view() {
+        ElabInlineView::Custom { val } => repr_custom("ElabInline", val),
+        ElabInlineView::Deferred { index } => repr_deferred("ElabInline", index),
+        ElabInlineView::_Phantom(n, _) => match n {},
+    }
 }
 
 /// `instance : Repr ElabBlock`.
 pub fn inst_repr_elab_block() -> Obj {
-    Closure::from_fn_with(Vec::new(), 2, |_, args| {
-        let v = ElabBlock::from_obj(args[0].clone());
-        match v.view() {
-            ElabBlockView::Custom { val } => repr_custom("ElabBlock", val),
-            ElabBlockView::Deferred { index } => repr_deferred("ElabBlock", index),
-            ElabBlockView::_Phantom(n, _) => match n {},
-        }
-        .into_obj()
-    })
-    .into_obj()
+    repr_elab_block_pap().into_obj()
+}
+
+/// `instReprElabBlock._lam_0 v prec`.
+pub fn repr_elab_block(v: Obj, _prec: &Obj) -> Format {
+    let v = ElabBlock::from_obj(v);
+    match v.view() {
+        ElabBlockView::Custom { val } => repr_custom("ElabBlock", val),
+        ElabBlockView::Deferred { index } => repr_deferred("ElabBlock", index),
+        ElabBlockView::_Phantom(n, _) => match n {},
+    }
 }
 
 /// `instance : Repr VersoModuleDocs`: the snippets, twice under the same field name as Lean
@@ -79,11 +91,16 @@ pub fn inst_repr_verso_module_docs() -> Obj {
         .get()
         .clone()
         .into_obj();
-    Closure::from_fn_with(vec![snippet], 2, |caps, args| {
-        let v = VersoModuleDocs::from_obj(args[0].clone());
+    repr_verso_module_docs_pap(snippet).into_obj()
+}
+
+/// `instReprVersoModuleDocs._lam_0 instReprSnippet v prec`.
+pub fn repr_verso_module_docs(snippet: Obj, v: &Obj, _prec: &Obj) -> Format {
+    let v = VersoModuleDocs::cast_ref(v);
+    {
         let snippets = lean_calls::lean::data::persistent_array::to_array(v.snippets());
         let arr = lean_calls::init::data::array::basic::repr(
-            lean_types::init::data::repr::Repr::from_obj(caps[0].clone()),
+            lean_types::init::data::repr::Repr::from_obj(snippet),
             snippets,
         );
         let two = || Int::from_i64(2);
@@ -95,7 +112,6 @@ pub fn inst_repr_verso_module_docs() -> Obj {
             app(app(app(text("{ "), field.clone()), Format::line()), field),
             text(" }"),
         );
-        group(Format::nest(two(), body)).into_obj()
-    })
-    .into_obj()
+        group(Format::nest(two(), body))
+    }
 }
