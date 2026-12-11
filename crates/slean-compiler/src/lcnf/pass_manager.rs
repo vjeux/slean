@@ -438,3 +438,71 @@ pub mod phase_order_entries {
         (p1 as u8) <= (p2 as u8)
     }
 }
+
+/// Port entries of PassManager.lean's instances and `getPassInstallerUnsafe`
+/// (src/Lean/Compiler/LCNF/PassManager.lean).
+pub mod instance_entries {
+    use super::*;
+
+    /// `instance : ToString Phase`: its `toString` closure (`base`, `mono`, `impure`).
+    pub fn inst_to_string_phase() -> Obj {
+        Closure::from_fn_with(vec![], 1, |_, a| {
+            let s = match a[0].unbox() {
+                Some(0) => "base",
+                Some(1) => "mono",
+                _ => "impure",
+            };
+            LString::new(s).into_obj()
+        })
+        .into_obj()
+    }
+
+    /// `instance : LT Phase` (a proposition: erased).
+    pub fn inst_lt_phase() -> Obj {
+        Obj::boxed(0)
+    }
+
+    /// `instance : LE Phase` (a proposition: erased).
+    pub fn inst_le_phase() -> Obj {
+        Obj::boxed(0)
+    }
+
+    /// `instance : Inhabited Pass`: `{ phase := .base, name := default, run := fun decls =>
+    /// return decls }` (`occurrence` 0, `phaseOut` `.base`, `shouldAlwaysRunCheck` false).
+    pub fn inst_inhabited_pass() -> Obj {
+        let run = Closure::from_monadic_fn_with::<lean_types::monad::CompilerFamily>(
+            vec![],
+            1,
+            |_, _, a| Ok(a[0].clone()),
+        );
+        // the scalars (`phase`, `phaseOut`, `shouldAlwaysRunCheck`) are zero
+        Obj::new_ctor(0, [Obj::boxed(0), Obj::boxed(0), run.into_obj()], 8).finish()
+    }
+
+    /// `getPassInstallerUnsafe declName` (private): `ofExcept <| (← getEnv).evalConstCheck
+    /// PassInstaller (← getOptions) ``PassInstaller declName`, an error thrown with `throwError`.
+    pub fn get_pass_installer_unsafe(
+        m: &mut CoreM<'_>,
+        decl_name: Name,
+    ) -> Result<lean_types::lean::compiler::lcnf::pass_manager::PassInstaller, Exception> {
+        use lean_types::init::prelude::{Except, ExceptView};
+        use slean_core::rt::core_m::CoreOps as _;
+        use slean_core::rt::trace::TraceM as _;
+        let env = m.env();
+        let opts = m.options().clone();
+        let type_name = ["Lean", "Compiler", "LCNF", "PassInstaller"]
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+        let r = Except::<LString, Obj>::from_obj(lean_calls::lean::environment::eval_const_check(
+            env, &opts, type_name, decl_name,
+        ));
+        let err = match r.view() {
+            ExceptView::Ok { a0 } => return Ok(Value::from_obj(a0.clone())),
+            ExceptView::Error { a0 } => a0.clone(),
+            _ => unreachable!("an Except"),
+        };
+        let msg = lean_calls::lean::message::string_to_message_data(err);
+        let msg = m.add_message_context(msg)?;
+        Err(Exception::error(m.ref_(), msg))
+    }
+}
