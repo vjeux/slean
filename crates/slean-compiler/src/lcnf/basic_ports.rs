@@ -1365,4 +1365,250 @@ pub mod entries {
             Err(e) => match e {},
         }
     }
+
+    /// `List.mapMono` (`mapMonoMImp`, Init/Data/List/BasicAux.lean): the very list when `f`
+    /// returns the head and the tail comes back the same, else a new cons over the new tail.
+    fn list_map_mono<T: lean_obj::Value>(
+        l: &lean_types::List<T>,
+        f: &impl Fn(&T) -> T,
+    ) -> lean_types::List<T> {
+        use lean_types::containers::ListView;
+        match l.view() {
+            ListView::Nil => l.clone(),
+            ListView::Cons { head, tail } => {
+                let b = f(head);
+                let bs = list_map_mono(tail, f);
+                if same(&b, head) && same(&bs, tail) {
+                    l.clone()
+                } else {
+                    lean_types::List::cons(b, bs)
+                }
+            }
+        }
+    }
+
+    /// `Array.mapMono` over an infallible function.
+    fn array_map_mono<T: lean_obj::Value>(a: &LArray<T>, f: impl Fn(&T) -> T) -> LArray<T> {
+        let r: Result<LArray<T>, std::convert::Infallible> =
+            crate::lcnf::basic::map_mono_m(a, |x| Ok(f(x)));
+        match r {
+            Ok(a) => a,
+            Err(e) => match e {},
+        }
+    }
+
+    /// `Code.instantiateValueLevelParams`' `where` functions (lines 883–924), over the level
+    /// parameters and the universes they instantiate.
+    struct InstLevels {
+        params: lean_types::List<Name>,
+        us: lean_types::List<Level>,
+    }
+
+    impl InstLevels {
+        fn level(&self, u: &Level) -> Level {
+            lean_calls::lean::level::instantiate_params(
+                u.clone(),
+                self.params.clone(),
+                self.us.clone(),
+            )
+        }
+
+        fn expr(&self, e: &Expr) -> Expr {
+            lean_calls::lean::util::instantiate_level_params::instantiate_level_params_no_cache(
+                e.clone(),
+                self.params.clone(),
+                self.us.clone(),
+            )
+        }
+
+        fn params(&self, ps: &LArray<Param>) -> LArray<Param> {
+            array_map_mono(ps, |p| {
+                update_param_core_imp(Purity::Pure, p.clone(), self.expr(p.r#type()))
+            })
+        }
+
+        fn alt(&self, alt: &Alt) -> Alt {
+            match alt.view() {
+                AltView::Default { code } => {
+                    update_alt_code_imp(Purity::Pure, alt.clone(), self.code(code))
+                }
+                AltView::Alt { params, code, .. } => update_alt_imp(
+                    Purity::Pure,
+                    alt.clone(),
+                    self.params(params),
+                    self.code(code),
+                ),
+                // `Alt .pure` has no `ctorAlt`.
+                AltView::CtorAlt { .. } => alt.clone(),
+            }
+        }
+
+        fn arg(&self, arg: &Arg) -> Arg {
+            match arg.view() {
+                ArgView::Type { expr } => {
+                    arg_update_type_imp(Purity::Pure, arg.clone(), self.expr(expr))
+                }
+                ArgView::Fvar { .. } | ArgView::Erased => arg.clone(),
+            }
+        }
+
+        fn let_value(&self, e: &LetValue) -> LetValue {
+            match e.view() {
+                LetValueView::Const {
+                    decl_name,
+                    us,
+                    args,
+                } => let_value_update_const_imp(
+                    Purity::Pure,
+                    e.clone(),
+                    decl_name.clone(),
+                    list_map_mono(us, &|u| self.level(u)),
+                    array_map_mono(args, |a| self.arg(a)),
+                ),
+                LetValueView::Fvar { fvar_id, args } => let_value_update_fvar_imp(
+                    Purity::Pure,
+                    e.clone(),
+                    fvar_id.clone(),
+                    array_map_mono(args, |a| self.arg(a)),
+                ),
+                _ => e.clone(),
+            }
+        }
+
+        fn let_decl(&self, d: &LetDecl) -> LetDecl {
+            update_let_decl_core_imp(
+                Purity::Pure,
+                d.clone(),
+                self.expr(d.r#type()),
+                self.let_value(d.value()),
+            )
+        }
+
+        fn fun_decl(&self, d: &FunDecl) -> FunDecl {
+            update_fun_decl_core_imp(
+                Purity::Pure,
+                d.clone(),
+                self.expr(d.r#type()),
+                self.params(d.params()),
+                self.code(d.value()),
+            )
+        }
+
+        fn code(&self, c: &Code) -> Code {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    let d = self.let_decl(decl);
+                    update_let_imp(Purity::Pure, c.clone(), d, self.code(k))
+                }
+                CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
+                    let d = self.fun_decl(decl);
+                    update_fun_imp(Purity::Pure, c.clone(), d, self.code(k))
+                }
+                CodeView::Cases { cases } => update_cases_imp(
+                    Purity::Pure,
+                    c.clone(),
+                    self.expr(cases.result_type()),
+                    cases.discr().clone(),
+                    array_map_mono(cases.alts(), |a| self.alt(a)),
+                ),
+                CodeView::Jmp { fvar_id, args } => update_jmp_imp(
+                    Purity::Pure,
+                    c.clone(),
+                    fvar_id.clone(),
+                    array_map_mono(args, |a| self.arg(a)),
+                ),
+                CodeView::Unreach { r#type } => {
+                    update_unreach_imp(Purity::Pure, c.clone(), self.expr(r#type))
+                }
+                // `return`, and the impure constructors `Code .pure` has none of.
+                _ => c.clone(),
+            }
+        }
+    }
+
+    /// `Code.instantiateValueLevelParams` (line 883).
+    pub fn code_instantiate_value_level_params(
+        code: Code,
+        level_params: lean_types::List<Name>,
+        us: lean_types::List<Level>,
+    ) -> Code {
+        InstLevels {
+            params: level_params,
+            us,
+        }
+        .code(&code)
+    }
+
+    /// Its `instLevel`.
+    pub fn ivlp_inst_level(
+        ps: lean_types::List<Name>,
+        us: lean_types::List<Level>,
+        u: Level,
+    ) -> Level {
+        InstLevels { params: ps, us }.level(&u)
+    }
+
+    /// Its `instExpr`.
+    pub fn ivlp_inst_expr(
+        ps: lean_types::List<Name>,
+        us: lean_types::List<Level>,
+        e: Expr,
+    ) -> Expr {
+        InstLevels { params: ps, us }.expr(&e)
+    }
+
+    /// Its `instParams`.
+    pub fn ivlp_inst_params(
+        ps: lean_types::List<Name>,
+        us: lean_types::List<Level>,
+        params: LArray<Param>,
+    ) -> LArray<Param> {
+        InstLevels { params: ps, us }.params(&params)
+    }
+
+    /// Its `instAlt`.
+    pub fn ivlp_inst_alt(ps: lean_types::List<Name>, us: lean_types::List<Level>, alt: Alt) -> Alt {
+        InstLevels { params: ps, us }.alt(&alt)
+    }
+
+    /// Its `instArg`.
+    pub fn ivlp_inst_arg(ps: lean_types::List<Name>, us: lean_types::List<Level>, arg: Arg) -> Arg {
+        InstLevels { params: ps, us }.arg(&arg)
+    }
+
+    /// Its `instLetValue`.
+    pub fn ivlp_inst_let_value(
+        ps: lean_types::List<Name>,
+        us: lean_types::List<Level>,
+        e: LetValue,
+    ) -> LetValue {
+        InstLevels { params: ps, us }.let_value(&e)
+    }
+
+    /// Its `instLetDecl`.
+    pub fn ivlp_inst_let_decl(
+        ps: lean_types::List<Name>,
+        us: lean_types::List<Level>,
+        d: LetDecl,
+    ) -> LetDecl {
+        InstLevels { params: ps, us }.let_decl(&d)
+    }
+
+    /// Its `instFunDecl`.
+    pub fn ivlp_inst_fun_decl(
+        ps: lean_types::List<Name>,
+        us: lean_types::List<Level>,
+        d: FunDecl,
+    ) -> FunDecl {
+        InstLevels { params: ps, us }.fun_decl(&d)
+    }
+
+    /// Its `instCode`.
+    pub fn ivlp_inst_code(
+        ps: lean_types::List<Name>,
+        us: lean_types::List<Level>,
+        c: Code,
+    ) -> Code {
+        InstLevels { params: ps, us }.code(&c)
+    }
 }

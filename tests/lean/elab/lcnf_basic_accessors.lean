@@ -54,6 +54,15 @@ def runTest : IO Unit := do
   IO.println s!"Cases.getCtorNames: {cs2.getCtorNames.toList}"
   IO.println s!"Decl.castPurity!: {(decl.castPurity! .pure).name}"
   IO.println s!"Decl.instantiateTypeLevelParams: {({ decl with levelParams := [`u], type := .sort (.param `u) }).instantiateTypeLevelParams [.zero]}"
+  -- batch 5: Code.instantiateValueLevelParams over a let (type and constant levels), a jp and an unreach.
+  let du : LetDecl .pure := { fvarId := y, binderName := `a, type := .sort (.param `u), value := .const ``List.nil [.param `u] #[.type (.sort (.param `u))] }
+  let fu : FunDecl .pure := ⟨x, `j, #[{ fvarId := y, binderName := `q, type := .sort (.param `u), borrow := false }], .sort (.param `u), .unreach (.sort (.param `u))⟩
+  let cu : Code .pure := .let du (.jp fu (.return y))
+  match cu.instantiateValueLevelParams [`u] [.zero] with
+  | .let d (.jp f _) =>
+    IO.println s!"instantiateValueLevelParams: {d.type} {match d.value with | .const n us args => s!"{n} {us} {args.size}" | _ => "other"} {f.type} {f.params[0]!.type} {match f.value with | .unreach t => toString t | _ => "other"}"
+  | _ => IO.println "instantiateValueLevelParams: other"
+  IO.println s!"instantiateValueLevelParams same: {unsafe ptrAddrUnsafe (cu.instantiateValueLevelParams [] []) == ptrAddrUnsafe cu}"
 where
   jp' (f : FunDecl .pure) (k : Code .pure) : Code .pure := .jp f k
 
