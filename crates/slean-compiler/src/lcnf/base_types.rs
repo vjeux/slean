@@ -19,12 +19,6 @@ lean_obj::global! {
 lean_obj::import! {
     fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
         "l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_getOtherDeclBaseType_spec__0"(c, m..2);
-    /// `baseTypeExt.find? declName` (CoreM).
-    fn cache_find_q(m: &mut CoreM<'_>, ext: &Obj, k: &Name) -> Result<lean_types::Option<Expr>, Exception> =
-        "l_Lean_Compiler_LCNF_CacheExtension_find_x3f___at___00Lean_Compiler_LCNF_getOtherDeclBaseType_spec__1"(ext, k, m..2);
-    /// `baseTypeExt.insert declName type` (CoreM).
-    fn cache_insert(m: &mut CoreM<'_>, ext: Obj, k: Name, v: Expr) -> Result<Obj, Exception> =
-        "l_Lean_Compiler_LCNF_CacheExtension_insert___at___00Lean_Compiler_LCNF_getOtherDeclBaseType_spec__2"(ext, k, v, m..2);
     fn instantiate_level_params_no_cache(e: Expr, ps: lean_types::List<Name>, us: lean_types::List<Level>) -> Expr =
         "l_Lean_Expr_instantiateLevelParamsNoCache";
     fn get_other_decl_mono_type(m: &mut CoreM<'_>, n: Name) -> Result<Expr, Exception> =
@@ -112,4 +106,86 @@ pub mod entries {
     ) -> Result<Expr, Exception> {
         super::get_other_decl_type(m, &decl_name, us)
     }
+}
+
+/// `baseTypeExt.find? declName` (`CacheExtension.find?` at `Name`/`Expr`).
+fn cache_find_q(
+    m: &mut CoreM<'_>,
+    ext: &Obj,
+    k: &Name,
+) -> Result<lean_types::Option<Expr>, Exception> {
+    use lean_obj::Value as _;
+    let r = crate::lcnf::compiler_m_ports::m_entries::cache_extension_find_q(
+        m,
+        lean_types::init::prelude::BEq::from_obj(
+            lean_calls::init::prelude::INST_B_EQ.get().as_obj().clone(),
+        ),
+        lean_types::init::prelude::Hashable::from_obj(
+            lean_calls::init::prelude::INST_HASHABLE_NAME
+                .get()
+                .as_obj()
+                .clone(),
+        ),
+        &lean_types::init::prelude::Inhabited::from_obj(
+            lean_calls::lean::expr::INST_INHABITED_EXPR
+                .get()
+                .as_obj()
+                .clone(),
+        ),
+        lean_types::lean::compiler::lcnf::compiler_m::CacheExtension::cast_ref(ext),
+        k.clone().into_obj(),
+    )?;
+    Ok(lean_types::Option::<Expr>::from_obj(r.into_obj()))
+}
+
+/// `baseTypeExt.insert declName type` (`CacheExtension.insert` at `Name`/`Expr`).
+fn cache_insert(m: &mut CoreM<'_>, ext: Obj, k: Name, v: Expr) -> Result<(), Exception> {
+    use lean_obj::Value as _;
+    crate::lcnf::compiler_m_ports::m_entries::cache_extension_insert(
+        m,
+        lean_types::init::prelude::BEq::from_obj(
+            lean_calls::init::prelude::INST_B_EQ.get().as_obj().clone(),
+        ),
+        lean_types::init::prelude::Hashable::from_obj(
+            lean_calls::init::prelude::INST_HASHABLE_NAME
+                .get()
+                .as_obj()
+                .clone(),
+        ),
+        &lean_types::init::prelude::Inhabited::from_obj(
+            lean_calls::lean::expr::INST_INHABITED_EXPR
+                .get()
+                .as_obj()
+                .clone(),
+        ),
+        lean_types::lean::compiler::lcnf::compiler_m::CacheExtension::from_obj(ext),
+        k.into_obj(),
+        v.into_obj(),
+    )
+}
+
+/// `builtin_initialize baseTypeExt : CacheExtension Name Expr ← CacheExtension.register`: its
+/// `initFn`.
+pub fn init_fn() -> Result<
+    lean_types::lean::compiler::lcnf::compiler_m::CacheExtension<Obj, Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_obj::Value as _;
+    crate::lcnf::compiler_m_ports::m_entries::cache_extension_register(
+        lean_types::init::prelude::BEq::from_obj(
+            lean_calls::init::prelude::INST_B_EQ.get().as_obj().clone(),
+        ),
+        lean_types::init::prelude::Hashable::from_obj(
+            lean_calls::init::prelude::INST_HASHABLE_NAME
+                .get()
+                .as_obj()
+                .clone(),
+        ),
+        lean_types::init::prelude::Inhabited::from_obj(
+            lean_calls::lean::expr::INST_INHABITED_EXPR
+                .get()
+                .as_obj()
+                .clone(),
+        ),
+    )
 }

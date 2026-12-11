@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ce5d404a49db717e
+//! ports.txt fingerprint: 4b111e0c30705105
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -6312,6 +6312,13 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.inferVisibility._lam_0" = crate::lcnf::visibility::infer_visibility_lam_entry {
         fn l_Lean_Compiler_LCNF_inferVisibility___lam__0(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_inferVisibility___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_lcnf_basetypes_pending;
+    port "_private.Lean.Compiler.LCNF.BaseTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.BaseTypes.124699504._hygCtx._hyg.2" = crate::lcnf::base_types::init_fn {
+        fn l___private_Lean_Compiler_LCNF_BaseTypes_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_BaseTypes_124699504____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::compiler::lcnf::compiler_m::CacheExtension<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>;
     }
 }
 

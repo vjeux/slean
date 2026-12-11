@@ -1254,3 +1254,4 @@ Lean.Compiler.LCNF.PullLetDecls.PullM.run = lcnf::pull_let_decls::pull_m_entries
 # pending (batch off until the landing gate): Lean.Compiler.LCNF.CacheExtension.register._redArg._lam_0 = lcnf::compiler_m_ports::m_entries::cache_extension_register_lam_0
 # pending (batch off until the landing gate): Lean.Compiler.LCNF.CacheExtension.register._redArg._lam_1 = lcnf::compiler_m_ports::m_entries::cache_extension_register_lam_1
 # pending (batch off until the landing gate): Lean.Compiler.LCNF.CacheExtension.insert._redArg._lam_0 = lcnf::compiler_m_ports::m_entries::cache_extension_insert_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.BaseTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.BaseTypes.124699504._hygCtx._hyg.2 = lcnf::base_types::init_fn
