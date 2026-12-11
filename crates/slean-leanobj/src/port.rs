@@ -1004,7 +1004,11 @@ macro_rules! module_init {
                 $crate::port::set_original_global(stringify!($g), unsafe { $g });
             )*
             $($(
-                unsafe { *($crate::port::original_addr(stringify!($sg)) as *mut $st) = $sg };
+                // The all-Rust binary has no original to share into (spec 040 FR36).
+                if let Some(p) = $crate::port::original_addr_if_linked(stringify!($sg)) {
+                    // SAFETY: the original's variable, of the global's type `$st`.
+                    unsafe { *(p as *mut $st) = $sg };
+                }
             )*)?
         }
 
@@ -1114,23 +1118,52 @@ macro_rules! module_init {
     };
 }
 
-/// Sets a ported module's global in the compiled Lean original (`slean_lean_<symbol>`) to the
-/// port's value, so that the original, which the cross-check and disabled entry points run,
-/// sees the state the port's initializer created (the same `IO.Ref`s, ...). Aborts when the
-/// binary lacks it.
-pub fn set_original_global(symbol: &str, value: *mut lean_object) {
+/// Copies a ported module's global into the compiled Lean original's (`slean_lean_<symbol>`,
+/// found by `lookup`), so that the original, which the cross-check and disabled entry points
+/// run, sees the state the port's initializer created (the same `IO.Ref`s, ...). Returns whether
+/// the original exists: the all-Rust binary links none, and then there is nothing to share
+/// (spec 040 FR36).
+fn share_global_with(
+    symbol: &str,
+    value: *mut lean_object,
+    lookup: impl FnOnce(&CString) -> *mut c_void,
+) -> bool {
     let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
-    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; the symbol,
-    // once found, is a `lean_object*` variable.
-    unsafe {
-        log_original(&name);
-        let p = dlsym(std::ptr::null_mut(), name.as_ptr());
-        if p.is_null() {
-            eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
-            std::process::abort();
-        }
-        *(p as *mut *mut lean_object) = value;
+    let p = lookup(&name);
+    if p.is_null() {
+        return false;
     }
+    // SAFETY: a found `slean_lean_<symbol>` is the original's `lean_object*` variable (the
+    // lookup's contract).
+    unsafe { *(p as *mut *mut lean_object) = value };
+    true
+}
+
+/// Sets a ported module's global in the compiled Lean original (`slean_lean_<symbol>`) to the
+/// port's value (see [`share_global_with`]); a binary without the original (the all-Rust
+/// binary) skips it.
+pub fn set_original_global(symbol: &str, value: *mut lean_object) {
+    share_global_with(symbol, value, |name| {
+        // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; resolving
+        // only.
+        unsafe {
+            log_original(name);
+            dlsym(std::ptr::null_mut(), name.as_ptr())
+        }
+    });
+}
+
+/// The address of the compiled original's global `slean_lean_<symbol>`, or `None` when the
+/// binary lacks it (the all-Rust binary, spec 040 FR36).
+pub fn original_addr_if_linked(symbol: &str) -> Option<usize> {
+    let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
+    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; resolving
+    // only.
+    let p = unsafe {
+        log_original(&name);
+        dlsym(std::ptr::null_mut(), name.as_ptr())
+    };
+    (!p.is_null()).then_some(p as usize)
 }
 
 /// The object constants `init!` steps store (module, symbol, address of the Rust static), for
@@ -1413,6 +1446,37 @@ mod module_init_tests {
             runtime_initialize_Slean_Test as *const (),
             initialize_Slean_Test as *const (),
         ];
+    }
+}
+
+#[cfg(test)]
+mod share_globals_tests {
+    use super::{lean_object, original_addr_if_linked, set_original_global, share_global_with};
+
+    /// spec 040 FR36: a module initializer shares the port's globals into the compiled
+    /// originals only where they exist. A missing original (the all-Rust binary links none) is
+    /// skipped instead of aborting the start-up; an existing one still gets the port's value.
+    #[test]
+    fn shared_globals_skip_a_missing_original() {
+        // Never dereferenced: only stored and compared.
+        let v = 0x2a1 as *mut lean_object;
+        assert!(!share_global_with("l_Slean_missing", v, |_| {
+            std::ptr::null_mut()
+        }));
+        // The positive control: the original's variable is found and gets the value.
+        let mut original: *mut lean_object = std::ptr::null_mut();
+        let found = share_global_with("l_Slean_present", v, |name| {
+            assert_eq!(name.to_str().unwrap(), "slean_lean_l_Slean_present");
+            (&raw mut original).cast()
+        });
+        assert!(found);
+        assert_eq!(original, v);
+        // Through dlsym: nothing defines this symbol, and both return instead of aborting.
+        set_original_global("l_Slean_no_such_global_anywhere", v);
+        assert_eq!(
+            original_addr_if_linked("l_Slean_no_such_global_anywhere"),
+            None
+        );
     }
 }
 

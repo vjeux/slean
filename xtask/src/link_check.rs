@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const USAGE: &str = "  link-check [--run-tests] [--jobs N] [--profile P]
+pub const USAGE: &str = "  link-check [--run-tests | --startup-gap] [--jobs N] [--profile P]
       Links slean (the profile its toolchain was built with, or --profile) without Lean's compiled implementation (libLean.a, libLeanOriginals.a: every
       module outside Init and Std) and lists the unresolved symbols by owner and module: what the
       Rust port still needs from Lean's compiled code. Needs a `cargo xtask slean` build; captures
@@ -21,7 +21,10 @@ pub const USAGE: &str = "  link-check [--run-tests] [--jobs N] [--profile P]
       undefined symbol reported. --run-tests links the all-Rust binary with stubs for them (a
       function prints `slean stub: <symbol>` and aborts, a module initializer returns an IO
       success, a datum is a zeroed word) and runs Lean's tests on it in plain mode: how many
-      pass, and the stubs the failing ones hit most, by owner.
+      pass, and the stubs the failing ones hit most, by owner. --startup-gap lists, per owner and
+      in startup-gap.tsv, what start-up needs from the originals: the alias statics the
+      generated glue looks up by name, the initializers of modules no crate ports, and the
+      unresolved data symbols (spec 040 FR36).
 ";
 
 /// The quoted arguments of a printed link command (`KEY="v" "cc" "-m64" ...`): the environment
@@ -547,10 +550,205 @@ fn discover_tests(
     Ok(())
 }
 
+/// One `lean_obj::export!` block of a crate's generated exports: its module and the original's
+/// symbols its initializer needs at run time (`dlsym`, so no link error names them).
+#[derive(Default)]
+struct GlueModule {
+    krate: String,
+    module: String,
+    /// Statics the port takes from the original's globals (`__alias_statics`: `original_global`).
+    aliases: Vec<String>,
+    /// The port's own globals, copied into the original's after the port's initializer ran
+    /// (`__share_globals`: `set_original_global`, `original_addr`).
+    shared: usize,
+}
+
+/// The `aliases [...]`, `globals [...]` and `scalar_globals [...]` of every generated module block.
+fn glue_modules(root: &Path) -> Vec<GlueModule> {
+    let mut out = vec![];
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    let mut dirs: Vec<PathBuf> = dirs.flatten().map(|e| e.path()).collect();
+    dirs.sort();
+    for dir in dirs {
+        let krate = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if let Ok(text) = std::fs::read_to_string(dir.join("src/gen/exports.rs")) {
+            out.extend(glue_modules_of(&krate, &text));
+        }
+    }
+    out
+}
+
+/// The module blocks of one crate's generated exports (`text`).
+fn glue_modules_of(krate: &str, text: &str) -> Vec<GlueModule> {
+    let list = |line: &str, key: &str| -> Option<Vec<String>> {
+        let rest = line.strip_prefix(key)?.trim_start();
+        let rest = rest.strip_prefix('[')?;
+        let body = rest.split(']').next().unwrap_or("");
+        Some(
+            body.split(',')
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty())
+                .collect(),
+        )
+    };
+    let mut out = vec![];
+    let mut cur: Option<GlueModule> = None;
+    for line in text.lines() {
+        let t = line.trim_start();
+        if let Some(rest) = t.strip_prefix("module ")
+            && let Some((_, m)) = rest.split_once(" = \"")
+        {
+            out.extend(cur.take());
+            cur = Some(GlueModule {
+                krate: krate.to_string(),
+                module: m.trim_end_matches("\";").to_string(),
+                ..Default::default()
+            });
+        } else if let Some(g) = cur.as_mut() {
+            if let Some(v) = list(t, "aliases") {
+                g.aliases.extend(v);
+            } else if let Some(v) = list(t, "scalar_globals") {
+                g.shared += v.len();
+            } else if let Some(v) = list(t, "globals") {
+                g.shared += v.len();
+            }
+        }
+    }
+    out.extend(cur);
+    out
+}
+
+/// `--startup-gap`: what keeps the all-Rust binary from starting, as one list (the coordinator,
+/// Dec 11): every module initializer runs at start-up, so each item blocks every test.
+/// - glue that looks up the original's globals by name at run time (no link error names them):
+///   a module's `aliases` (statics the port takes from the original) and its shared `globals`;
+/// - the initializers of modules no crate ports (link-check's stubs return success, so their
+///   globals stay zero and their builtin registrations never run);
+/// - the unresolved data symbols (zeroed-word stubs) Rust code reads.
+fn startup_gap_report(
+    root: &Path,
+    tmp: &Path,
+    head: &str,
+    undefined: &BTreeSet<String>,
+    index: &BTreeMap<String, (String, char)>,
+) -> Result<(), String> {
+    let glue = glue_modules(root);
+    let owner = |m: &str| crate::porting::owner(m).to_string();
+    // (kind, owner, module, symbol, crate whose glue needs it)
+    let mut rows: Vec<(String, String, String, String, String)> = vec![];
+    let shared_modules: Vec<&GlueModule> = glue.iter().filter(|g| g.shared > 0).collect();
+    for g in &glue {
+        for a in &g.aliases {
+            rows.push((
+                "alias".into(),
+                owner(&g.module),
+                g.module.clone(),
+                a.clone(),
+                g.krate.clone(),
+            ));
+        }
+    }
+    for s in undefined {
+        let module = index.get(s).map(|(m, _)| m.clone());
+        if is_initializer(s) {
+            if s.starts_with("initialize_") {
+                let m =
+                    module.unwrap_or_else(|| s.trim_start_matches("initialize_").replace('_', "."));
+                rows.push((
+                    "unported-module".into(),
+                    owner(&m),
+                    m,
+                    s.clone(),
+                    String::new(),
+                ));
+            }
+            continue;
+        }
+        if let Some((m, t)) = index.get(s)
+            && matches!(t, 'D' | 'd' | 'B' | 'b' | 'R' | 'r' | 'V' | 'v' | 'C')
+        {
+            rows.push(("data".into(), owner(m), m.clone(), s.clone(), String::new()));
+        }
+    }
+    let count = |k: &str| rows.iter().filter(|r| r.0 == k).count();
+    println!(
+        "\nstartup gap at {head} (every module initializer runs at start-up, so each item blocks every test):\n\
+         - glue sharing the port's globals into the original's (`__share_globals`, `set_original_global`): {} modules, {} globals. The all-Rust binary has no originals, so the first such module aborts; a missing original should be skipped there (slean-leanobj, frontend), not ported;\n\
+         - alias statics the glue takes from the original (`__alias_statics`, `original_global`): {} symbols in {} modules (each needs a Rust value: a `global` entry);\n\
+         - modules no crate ports, their initializers stubbed (no globals, no builtin registrations): {};\n\
+         - unresolved data symbols (zeroed-word stubs): {}\n",
+        shared_modules.len(),
+        shared_modules.iter().map(|g| g.shared).sum::<usize>(),
+        count("alias"),
+        glue.iter().filter(|g| !g.aliases.is_empty()).count(),
+        count("unported-module"),
+        count("data"),
+    );
+    // owner -> kind -> (count, modules)
+    let mut by_owner: BTreeMap<String, BTreeMap<String, BTreeMap<String, usize>>> = BTreeMap::new();
+    for (k, o, m, _, _) in &rows {
+        *by_owner
+            .entry(o.clone())
+            .or_default()
+            .entry(k.clone())
+            .or_default()
+            .entry(m.clone())
+            .or_default() += 1;
+    }
+    println!(
+        "| owner | alias statics | unported modules | data symbols | most (module: items) |\n|---|--:|--:|--:|---|"
+    );
+    let mut owners: Vec<(&String, &BTreeMap<String, BTreeMap<String, usize>>)> =
+        by_owner.iter().collect();
+    let total = |v: &BTreeMap<String, BTreeMap<String, usize>>| -> usize {
+        v.values().map(|m| m.values().sum::<usize>()).sum()
+    };
+    owners.sort_by_key(|(_, v)| std::cmp::Reverse(total(v)));
+    for (o, kinds) in owners {
+        let n = |k: &str| kinds.get(k).map_or(0, |m| m.values().sum::<usize>());
+        let mut mods: BTreeMap<&String, usize> = BTreeMap::new();
+        for m in kinds.values() {
+            for (name, c) in m {
+                *mods.entry(name).or_default() += c;
+            }
+        }
+        let mut top: Vec<(&&String, &usize)> = mods.iter().collect();
+        top.sort_by_key(|(_, c)| std::cmp::Reverse(**c));
+        println!(
+            "| {o} | {} | {} | {} | {} |",
+            n("alias"),
+            n("unported-module"),
+            n("data"),
+            top.iter()
+                .take(4)
+                .map(|(m, c)| format!("{m}: {c}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
+    let tsv: String = rows
+        .iter()
+        .map(|(k, o, m, s, c)| format!("{k}\t{o}\t{m}\t{s}\t{c}\n"))
+        .collect();
+    let path = tmp.join("startup-gap.tsv");
+    std::fs::write(&path, tsv).map_err(|e| e.to_string())?;
+    println!(
+        "\nall items (kind, owner, module, symbol, crate whose glue needs it): {}",
+        path.display()
+    );
+    Ok(())
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let run_tests = args.iter().any(|a| a == "--run-tests");
     let discover = args.iter().any(|a| a == "--discover");
+    let startup_gap = args.iter().any(|a| a == "--startup-gap");
     let sample: usize = args
         .iter()
         .position(|a| a == "--sample")
@@ -638,6 +836,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
+    }
+    if startup_gap {
+        return startup_gap_report(&root, &tmp, &head, &undefined, &index);
     }
     if discover {
         let stubs = args.iter().any(|a| a == "--stubs");
@@ -732,6 +933,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR36: the start-up gap reads each generated module block's alias statics (looked
+    /// up by name at run time) and counts the globals it shares into the originals.
+    #[test]
+    fn startup_gap_reads_aliases_and_shared_globals() {
+        let text = "lean_obj::export! {\n    module lean_a = \"Lean.A\";\n    forward [\n    ];\n    aliases [l_Lean_A_x, l_Lean_A_y];\n    globals [l_Lean_A_g];\n    scalar_globals [l_Lean_A_s: u8];\n}\n\nlean_obj::export! {\n    module lean_b = \"Lean.B\";\n    aliases [];\n    globals [];\n    scalar_globals [];\n}\n";
+        let g = glue_modules_of("slean-x", text);
+        assert_eq!(g.len(), 2);
+        assert_eq!(
+            (g[0].krate.as_str(), g[0].module.as_str()),
+            ("slean-x", "Lean.A")
+        );
+        assert_eq!(g[0].aliases, ["l_Lean_A_x", "l_Lean_A_y"]);
+        assert_eq!(g[0].shared, 2);
+        assert_eq!(g[1].module, "Lean.B");
+        assert!(g[1].aliases.is_empty());
+        assert_eq!(g[1].shared, 0);
+    }
 
     /// spec 040 FR27: the link command is parsed from rustc's printed form, lld's undefined
     /// spec 040 FR27: both forms of a missing original in a test's output are counted.
