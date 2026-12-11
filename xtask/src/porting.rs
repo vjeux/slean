@@ -933,6 +933,14 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.DeclModifiers", "server"),
     ("Lean.Elab.Exception", "server"),
     ("Lean.Elab.BuiltinTerm", "server"),
+    // 02:46 (frontend, the coordinator's load balance): to meta-match.
+    ("Lean.Elab.Command!", "meta-match"),
+    ("Lean.Elab.Task", "meta-match"),
+    ("Lean.Elab.Attributes", "meta-match"),
+    ("Lean.Elab.AuxDef", "meta-match"),
+    ("Lean.Language.Util", "meta-match"),
+    ("Lean.Elab.MatchAltView", "meta-match"),
+    ("Lean.Elab.Command.Scope", "meta-match"),
     // The generic runtime rows after the specific moves above (first match wins: they shadowed
     // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
     ("Lean.Data", "runtime"),
