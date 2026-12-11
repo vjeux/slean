@@ -554,7 +554,14 @@ pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
     if let Some(r) = cached_classify(s, ty)? {
         return Ok(r);
     }
-    let r = if let Some(id) = try_comm_ring_q(s, ty)? {
+    let r = classify_go(s, ty)?;
+    cache_classify(s, ty, r.clone());
+    Ok(r)
+}
+
+/// `classify?.go`: the strongest structure first (CommRing > Ring > CommSemiring > Semiring).
+fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
+    Ok(if let Some(id) = try_comm_ring_q(s, ty)? {
         ClassifyResult::comm_ring(id)
     } else if let Some(id) = try_non_comm_ring_q(s, ty)? {
         ClassifyResult::non_comm_ring(id)
@@ -564,9 +571,7 @@ pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
         ClassifyResult::non_comm_semiring(id)
     } else {
         ClassifyResult::none()
-    };
-    cache_classify(s, ty, r.clone());
-    Ok(r)
+    })
 }
 
 /// `canonFn fn` (private).
@@ -808,4 +813,93 @@ pub fn entry_classify_q(s: &mut SymM<'_>, ty: Expr) -> Res<ClassifyResult> {
 /// `classifyOrder? type`.
 pub fn entry_classify_order_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     Ok(lopt(classify_order_q(s, &ty)?))
+}
+
+/// The private helpers' entries: their compiled symbols are lean-calls slots, so the all-Rust
+/// link needs them from Rust.
+pub mod helper_entries {
+    use super::*;
+
+    /// `tryCommRingQ? type base semiringInst commSemiringInst`.
+    pub fn try_comm_ring_q_q(
+        s: &mut SymM<'_>,
+        ty: Expr,
+        base: Expr,
+        semiring_inst: Expr,
+        comm_semiring_inst: Expr,
+    ) -> Res<LOption<Nat>> {
+        Ok(lopt(super::try_comm_ring_q_q(
+            s,
+            &ty,
+            &base,
+            &semiring_inst,
+            &comm_semiring_inst,
+        )?))
+    }
+
+    /// `tryCommRingCore? type`.
+    pub fn try_comm_ring_core_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
+        Ok(lopt(super::try_comm_ring_core_q(s, &ty)?))
+    }
+
+    /// `tryCommRing? type`.
+    pub fn try_comm_ring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
+        Ok(lopt(super::try_comm_ring_q(s, &ty)?))
+    }
+
+    /// `tryNonCommRing? type`.
+    pub fn try_non_comm_ring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
+        Ok(lopt(super::try_non_comm_ring_q(s, &ty)?))
+    }
+
+    /// `tryCacheAndCommRing? type`.
+    pub fn try_cache_and_comm_ring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
+        Ok(lopt(super::try_cache_and_comm_ring_q(s, &ty)?))
+    }
+
+    /// `tryCommSemiring? type`.
+    pub fn try_comm_semiring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
+        Ok(lopt(super::try_comm_semiring_q(s, &ty)?))
+    }
+
+    /// `tryNonCommSemiring? type`.
+    pub fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
+        Ok(lopt(super::try_non_comm_semiring_q(s, &ty)?))
+    }
+
+    /// `classify?.go` (over `classify?`'s `type`).
+    pub fn classify_go(s: &mut SymM<'_>, ty: Expr) -> Res<ClassifyResult> {
+        super::classify_go(s, &ty)
+    }
+
+    /// `canonFn fn`.
+    pub fn canon_fn(s: &mut SymM<'_>, f: Expr) -> Res<Expr> {
+        super::canon_fn(s, f)
+    }
+
+    /// `mkOrderedRingInst? u type semiringInst leInst ltInst isPreorderInst`.
+    pub fn mk_ordered_ring_inst_q(
+        s: &mut SymM<'_>,
+        u: Level,
+        ty: Expr,
+        semiring_inst: Expr,
+        le_inst: Expr,
+        lt_inst: Expr,
+        is_preorder_inst: Expr,
+    ) -> Res<LOption<Expr>> {
+        Ok(lopt(super::mk_ordered_ring_inst_q(
+            s,
+            &u,
+            &ty,
+            &semiring_inst,
+            &le_inst,
+            &lt_inst,
+            &is_preorder_inst,
+        )?))
+    }
+
+    /// `tryOrder? type`.
+    pub fn try_order_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
+        Ok(lopt(super::try_order_q(s, &ty)?))
+    }
 }
