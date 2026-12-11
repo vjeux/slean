@@ -2302,6 +2302,44 @@ pub mod exports {
         );
         m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
     }
+    /// `withDischarger discharge? wellBehavedDischarge x`: in a fresh cache, the methods with
+    /// the Lean discharger and its flag.
+    pub fn with_discharger_e(
+        m: &mut SimpM<'_>,
+        discharge_q: lean_obj::Obj,
+        well_behaved_discharge: bool,
+        x: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
+        super::with_fresh_cache(m, |m| {
+            let methods = m
+                .methods()
+                .clone()
+                .with_discharge_q(discharge_q)
+                .with_well_behaved_discharge(well_behaved_discharge);
+            m.with_methods(&methods, |m| run_simp_action(m, &x))
+        })
+    }
+    /// `getMethods`: the methods of the reader (`MethodsRef.toMethods`).
+    pub fn get_methods_e(
+        m: &mut SimpM<'_>,
+    ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
+        Ok(m.methods().clone())
+    }
+    /// `modifyDiag f`: with diagnostics enabled, the state's diagnostics mapped by the Lean
+    /// function `f`.
+    pub fn modify_diag_e(m: &mut SimpM<'_>, f: lean_obj::Obj) -> R<()> {
+        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+        if crate::types::diag_enabled(m) {
+            m.modify_simp_state(|s| {
+                let d = s.diag().clone();
+                let d =
+                    lean_obj::closure::Closure::from_obj(f).apply1(lean_obj::Value::into_obj(d));
+                s.with_diag(lean_obj::Value::from_obj(d))
+            });
+        }
+        Ok(())
+    }
     /// `getUserConfig`: the context's user options.
     pub fn get_user_config_e(m: &mut SimpM<'_>) -> R<lean_types::lean::data::options::Options> {
         Ok(m.simp_ctx().user_config().clone())

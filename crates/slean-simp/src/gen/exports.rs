@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a7da410a51050110
+//! ports.txt fingerprint: 869ca67d75184321
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3805,6 +3805,21 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_withPreservedCache(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_withPreservedCache___boxed;
         red_arg l_Lean_Meta_Simp_withPreservedCache___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_withPreservedCache___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.withDischarger" = crate::main::exports::with_discharger_e {
+        fn l_Lean_Meta_Simp_withDischarger(x0: _ O, x1: lean_obj::Obj, x2: bool, x3: lean_obj::Obj, x4: slot, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_withDischarger___boxed;
+        red_arg l_Lean_Meta_Simp_withDischarger___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Simp_withDischarger___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.getMethods" = crate::main::exports::get_methods_e {
+        fn l_Lean_Meta_Simp_getMethods(x0: slot, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::tactic::simp::types::Methods via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_getMethods___boxed;
+        red_arg l_Lean_Meta_Simp_getMethods___redArg(x0 borrowed, void) boxed l_Lean_Meta_Simp_getMethods___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.modifyDiag" = crate::main::exports::modify_diag_e {
+        fn l_Lean_Meta_Simp_modifyDiag(x0: lean_obj::Obj, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_modifyDiag___boxed;
+        red_arg l_Lean_Meta_Simp_modifyDiag___redArg(x0, x3 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Simp_modifyDiag___redArg___boxed;
     }
 }
 
