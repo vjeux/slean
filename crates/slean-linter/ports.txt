@@ -2,6 +2,12 @@
 # the toolchain until its batch's landing gate).
 Lean.Linter.getLinterAll = entries::get_linter_all
 Lean.Linter.getLinterValue = entries::get_linter_value
+# Linter.Init's startup code (compiler-ir, for elaborator core): its option and IO.Ref initFns
+# pending (startup, off until its landing gate): _private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3413348210._hygCtx._hyg.4 = init_startup::init_fn_linter_all
+# pending (startup, off until its landing gate): _private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3810413623._hygCtx._hyg.4 = init_startup::init_fn_linter_extra
+# pending (startup, off until its landing gate): _private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.1194077636._hygCtx._hyg.4 = init_startup::init_fn_linter_core_internal
+# pending (startup, off until its landing gate): _private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.2175836875._hygCtx._hyg.2 = init_startup::init_fn_builtin_linter_sets_ref
+# pending (startup, off until its landing gate): _private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.677559138._hygCtx._hyg.2 = init_startup::init_fn_env_linter_options_ref
 Lean.Linter.isLinterEnabledByOptions = entries::is_linter_enabled_by_options
 # UnusedVariables, MissingDocs, Deprecated and the linters' run bodies (batch switched on after its landing gate):
 Lean.Linter.getLinterUnusedVariables = unused_variables::entries::get_linter_unused_variables

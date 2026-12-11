@@ -21,6 +21,7 @@ pub mod exports;
 pub mod global_attribute_in;
 pub mod info_util;
 pub mod init;
+pub mod init_startup;
 pub mod internal_module;
 pub mod list;
 pub mod missing_docs;
