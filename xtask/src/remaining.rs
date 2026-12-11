@@ -52,8 +52,16 @@ pub fn port_entries(root: &Path) -> (BTreeSet<String>, BTreeSet<String>) {
                 on.insert(display_name(name.trim()).to_string());
                 continue;
             }
-            let (set, l) = match l.split_once("# pending (batch off until the landing gate): ") {
-                Some((_, l)) => (&mut pending, l),
+            // Every held entry is ported but off: `# pending (<reason>): …` (a batch's gate, perf,
+            // Mathlib, init!) and `# compiled (<reason>): …` (hot accessors kept compiled) count as
+            // pending, not Left (elaborator core, Dec 10: 64 held accessors read as unported).
+            let held = ["# pending (", "# compiled ("]
+                .iter()
+                .find_map(|p| l.strip_prefix(p))
+                .and_then(|r| r.split_once("): "))
+                .map(|(_, e)| e);
+            let (set, l) = match held {
+                Some(e) => (&mut pending, e),
                 None if l.is_empty() || l.starts_with('#') => continue,
                 None => (&mut on, l),
             };
