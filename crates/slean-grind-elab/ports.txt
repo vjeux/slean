@@ -70,7 +70,7 @@ _private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.getOrCreateBackward
 _private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymInternalize = sym::eval_sym_internalize
 _private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymInternalizeAll = sym::eval_sym_internalize_all
 _private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymByContra = sym::eval_sym_by_contra
-# pending (batch 21, written, not yet gated): _private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.trivialSimproc = sym::trivial_simproc
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.trivialSimproc = sym::trivial_simproc
 _private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.defaultDischargerConfig = sym::default_discharger_config
 _private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.mkDefaultDischarger = sym::mk_default_discharger
 _private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.Params.insertCasesTypes = param::params_insert_cases_types
@@ -184,7 +184,7 @@ _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.analyzeEMatchTheor
 _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintInspect = lint::elab_grind_lint_inspect
 _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.getTheorems = lint::entry_get_theorems
 _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintCheck = lint::elab_grind_lint_check
-# pending (batch 22, written, not yet gated): _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.defaultConfig = lint::default_config
+_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.defaultConfig = lint::default_config
 Lean.Elab.Tactic.Grind.mkEvalTactic' = basic::entry_mk_eval_tactic_prime
 Lean.Elab.Tactic.Grind.mkEvalTactic = basic::entry_mk_eval_tactic
 Lean.Elab.Tactic.Grind.GrindTacticM.runAtGoal = basic::entry_grind_tactic_m_run_at_goal
@@ -245,7 +245,7 @@ _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.mkDSimpDefaultMet
 _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabOptDSimproc = d_simp::entry_elab_opt_d_simproc
 _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabDSimpVariant = d_simp::entry_elab_d_simp_variant
 _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.evalSymDSimp = d_simp::eval_sym_d_simp
-# pending (batch 21, written, not yet gated): _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.trivialDSimproc = d_simp::trivial_d_simproc
+_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.trivialDSimproc = d_simp::trivial_d_simproc
 _private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.elabGrindAnnotated = annotated::elab_grind_annotated
 _private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalNestedTactic = builtin_tactic::eval_nested_tactic
 _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.elabBVDecideConfig = bv_decide::entry_elab_bv_decide_config
@@ -253,7 +253,7 @@ _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvDecide =
 _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVNormalize = bv_decide::eval_bv_normalize
 _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush = bv_decide::eval_bv_push
 _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvCheck = bv_decide::eval_bv_check
-# pending (batch 20, written, not yet gated): _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvTrace = bv_decide::eval_bv_trace
+_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvTrace = bv_decide::eval_bv_trace
 _private.Lean.Elab.Tactic.Grind.Rewrite.0.Lean.Elab.Tactic.Grind.rwTarget = rewrite::rw_target
 _private.Lean.Elab.Tactic.Grind.Rewrite.0.Lean.Elab.Tactic.Grind.evalSymRw = rewrite::eval_sym_rw
 Lean.Elab.Tactic.grindParamsPos = main_::grind_params_pos

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c1c1fbcc39c7565b
+//! ports.txt fingerprint: 9f60cdf4ccd96a63
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -1633,6 +1633,39 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_sym_arith_denoteexpr = "Lean.Meta.Sym.Arith.DenoteExpr";
+    initializers runtime_initialize_Lean_Meta_Sym_Arith_DenoteExpr, meta_initialize_Lean_Meta_Sym_Arith_DenoteExpr, initialize_Lean_Meta_Sym_Arith_DenoteExpr;
+    imports [
+        Lean_Meta_Sym_Arith_Functions: runtime_initialize_Lean_Meta_Sym_Arith_Functions, initialize_Lean_Meta_Sym_Arith_Functions;
+        Lean_Meta_Sym_Arith_MonadVar: runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, initialize_Lean_Meta_Sym_Arith_MonadVar;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Functions, runtime_initialize_Lean_Meta_Sym_Arith_MonadVar] meta [];
+    forward [
+        l_Lean_Meta_Sym_Arith_denoteMon(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteMon def (Erased, Object, Object, TObject, Object, Object, TObject, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_denoteMon___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteMon._redArg def (Object, Object, TObject, Object, Object, TObject, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_denoteNatNum(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteNatNum def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_denoteNatNum___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteNatNum._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_denoteNum(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteNum def (Erased, Object, Object, TObject, Object, Object, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_denoteNum___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteNum._redArg def (Object, Object, TObject, Object, Object, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_denotePoly(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denotePoly def (Erased, Object, Object, TObject, Object, Object, TObject, Object) : TObject
+        l_Lean_Meta_Sym_Arith_denotePoly___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denotePoly._redArg def (Object, Object, TObject, Object, Object, TObject, Object) : TObject
+        l_Lean_Meta_Sym_Arith_denotePower(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denotePower def (Erased, Object, Object, TObject, Object, Object, TObject, Object) : TObject
+        l_Lean_Meta_Sym_Arith_denotePower___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denotePower._redArg def (Object, Object, TObject, Object, Object, TObject, Object) : TObject
+        l_Lean_Meta_Sym_Arith_denoteRingExpr(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteRingExpr def (Erased, Object, Object, TObject, Object, Object, TObject, Object) : TObject
+        l_Lean_Meta_Sym_Arith_denoteRingExpr___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteRingExpr._redArg def (Object, Object, TObject, Object, Object, TObject, Object) : TObject
+        l_Lean_Meta_Sym_Arith_denoteRingExpr_x27(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteRingExpr' def (Erased, Object, Object, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_denoteRingExpr_x27___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteRingExpr'._redArg def (Object, Object, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_denoteSemiringExpr_x27(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteSemiringExpr' def (Erased, Object, Object, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_denoteSemiringExpr_x27___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.denoteSemiringExpr'._redArg def (Object, Object, TObject, Object, Object, Object, Object) : TObject
+        l___private_Lean_Meta_Sym_Arith_DenoteExpr_0__Lean_Meta_Sym_Arith_denoteRingExprCore_go___redArg(O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Arith.DenoteExpr.0.Lean.Meta.Sym.Arith.denoteRingExprCore.go._redArg def (Object, Object, TObject, Object, Object, TObject, Object) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module lean_meta_sym_arith_evalnum = "Lean.Meta.Sym.Arith.EvalNum";
     initializers runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, meta_initialize_Lean_Meta_Sym_Arith_EvalNum, initialize_Lean_Meta_Sym_Arith_EvalNum;
     imports [
@@ -1664,6 +1697,61 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Arith_isOffset_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>> via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Arith_isOffset_x3f___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_sym_arith_functions = "Lean.Meta.Sym.Arith.Functions";
+    initializers runtime_initialize_Lean_Meta_Sym_Arith_Functions, meta_initialize_Lean_Meta_Sym_Arith_Functions, initialize_Lean_Meta_Sym_Arith_Functions;
+    imports [
+        Lean_Meta_Sym_Arith_MonadRing: runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, initialize_Lean_Meta_Sym_Arith_MonadRing;
+        Lean_Meta_Sym_Arith_MonadSemiring: runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, initialize_Lean_Meta_Sym_Arith_MonadSemiring;
+        Init_Grind_Ring: runtime_initialize_Init_Grind_Ring, initialize_Init_Grind_Ring;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, runtime_initialize_Init_Grind_Ring] meta [];
+    forward [
+        l_Lean_Meta_Sym_Arith_getAddFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddFn def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getAddFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddFn._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getAddFn_x27(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddFn' def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getAddFn_x27___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddFn'._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getAddRightCancelInst_x3f(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddRightCancelInst? def (Erased, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getAddRightCancelInst_x3f___redArg(O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddRightCancelInst?._redArg def (Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getDivFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getDivFn def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getDivFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getDivFn._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getIntCastFn(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getIntCastFn def (Erased, TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getIntCastFn___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getIntCastFn._redArg def (TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getIntSMulFn(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getIntSMulFn def (Erased, TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getIntSMulFn___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getIntSMulFn._redArg def (TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getInvFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getInvFn def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getInvFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getInvFn._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getMulFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getMulFn def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getMulFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getMulFn._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getMulFn_x27(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getMulFn' def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getMulFn_x27___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getMulFn'._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNatCastFn(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatCastFn def (Erased, TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNatCastFn___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatCastFn._redArg def (TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNatCastFn_x27(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatCastFn' def (Erased, TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNatCastFn_x27___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatCastFn'._redArg def (TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNatSMulFn(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatSMulFn def (Erased, TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNatSMulFn___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatSMulFn._redArg def (TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNatSMulFn_x27(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatSMulFn' def (Erased, TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNatSMulFn_x27___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNatSMulFn'._redArg def (TObject, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNegFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNegFn def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getNegFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getNegFn._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getPowFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getPowFn def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getPowFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getPowFn._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getPowFn_x27(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getPowFn' def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getPowFn_x27___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getPowFn'._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getSubFn(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getSubFn def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getSubFn___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getSubFn._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getToQFn(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getToQFn def (Erased, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_getToQFn___redArg(O, O, O) -> O; // Lean.Meta.Sym.Arith.getToQFn._redArg def (Object, Object, Object) : TObject
+        l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_checkInst(O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_checkInst___boxed(O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -1714,6 +1802,25 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Arith_mkIsLinearPreorderInst_x3f(x0: lean_types::lean::level::Level, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Arith_mkIsLinearPreorderInst_x3f___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_sym_arith_monadvar = "Lean.Meta.Sym.Arith.MonadVar";
+    initializers runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, meta_initialize_Lean_Meta_Sym_Arith_MonadVar, initialize_Lean_Meta_Sym_Arith_MonadVar;
+    imports [
+        Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Types] meta [];
+    forward [
+        l_Lean_Meta_Sym_Arith_instMonadGetVarOfMonadLift(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.instMonadGetVarOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_instMonadGetVarOfMonadLift___redArg(O, O) -> O; // Lean.Meta.Sym.Arith.instMonadGetVarOfMonadLift._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_instMonadMkVarOfMonadLift(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.instMonadMkVarOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_instMonadMkVarOfMonadLift___redArg(O, O) -> O; // Lean.Meta.Sym.Arith.instMonadMkVarOfMonadLift._redArg def (TObject, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -2046,6 +2153,43 @@ lean_obj::export! {
     port "Lean.Grind.CommRing.Poly.toExpr" = crate::arith::poly::entry_poly_to_expr {
         fn l_Lean_Grind_CommRing_Poly_toExpr(x0: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Expr;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_sym_arith_reify = "Lean.Meta.Sym.Arith.Reify";
+    initializers runtime_initialize_Lean_Meta_Sym_Arith_Reify, meta_initialize_Lean_Meta_Sym_Arith_Reify, initialize_Lean_Meta_Sym_Arith_Reify;
+    imports [
+        Lean_Meta_Sym_Arith_Functions: runtime_initialize_Lean_Meta_Sym_Arith_Functions, initialize_Lean_Meta_Sym_Arith_Functions;
+        Lean_Meta_Sym_Arith_MonadVar: runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, initialize_Lean_Meta_Sym_Arith_MonadVar;
+        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Functions, runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, runtime_initialize_Lean_Meta_Sym_LitValues] meta [];
+    forward [
+        l_Lean_Meta_Sym_Arith_isAddInst(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isAddInst def (Erased, TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isAddInst___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isAddInst._redArg def (TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isIntCastInst(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isIntCastInst def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isIntCastInst___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isIntCastInst._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isMulInst(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isMulInst def (Erased, TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isMulInst___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isMulInst._redArg def (TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isNatCastInst(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isNatCastInst def (Erased, TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isNatCastInst___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isNatCastInst._redArg def (TObject, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isNegInst(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isNegInst def (Erased, TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isNegInst___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isNegInst._redArg def (TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isPowInst(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isPowInst def (Erased, TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isPowInst___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isPowInst._redArg def (TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isSubInst(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isSubInst def (Erased, TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_isSubInst___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.isSubInst._redArg def (TObject, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Meta_Sym_Arith_reifyRing_x3f(O, O, O, O, O, O, O, O, O, u8) -> O; // Lean.Meta.Sym.Arith.reifyRing? def (Erased, TObject, TObject, Object, Object, Object, Object, TObject, Object, UInt8) : TObject
+        l_Lean_Meta_Sym_Arith_reifyRing_x3f___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.reifyRing? (boxed)
+        l_Lean_Meta_Sym_Arith_reifyRing_x3f___redArg(O, O, O, O, O, O, O, O, u8) -> O; // Lean.Meta.Sym.Arith.reifyRing?._redArg def (TObject, TObject, Object, Object, Object, Object, TObject, Object, UInt8) : TObject
+        l_Lean_Meta_Sym_Arith_reifyRing_x3f___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.reifyRing?._redArg (boxed)
+        l_Lean_Meta_Sym_Arith_reifySemiring_x3f(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.reifySemiring? def (Erased, TObject, TObject, Object, Object, Object, Object, TObject, Object) : TObject
+        l_Lean_Meta_Sym_Arith_reifySemiring_x3f___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.reifySemiring?._redArg def (TObject, TObject, Object, Object, Object, Object, TObject, Object) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -7297,5 +7441,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_cadical_basic, lean_cadical_internal, lean_elab_predefinition_eqns, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_partialfixpoint_eqns, lean_elab_predefinition_partialfixpoint_induction, lean_elab_predefinition_partialfixpoint_main, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_eqns, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_terminationmeasure, lean_elab_predefinition_wf_basic, lean_elab_predefinition_wf_eqns, lean_elab_predefinition_wf_fix, lean_elab_predefinition_wf_guesslex, lean_elab_predefinition_wf_packmutual, lean_elab_predefinition_wf_preprocess, lean_elab_predefinition_wf_rel, lean_elab_predefinition_wf_unfold, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_insts, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_dsimproc, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_dsimp_variant, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_attr, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_debug, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_rewrite, lean_meta_sym_simp_simpm, lean_meta_sym_simp_simproc, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_simp_variant, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_attr, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_main, lean_meta_tactic_bvdecide_normalize, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_andflatten, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_collecthyps, lean_meta_tactic_bvdecide_normalize_embeddedconstraint, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_rewrite, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_basic, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_prover_cegar_bitvec, lean_meta_tactic_bvdecide_prover_cegar_function, lean_meta_tactic_bvdecide_prover_cegar_lemmas, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical, lean_meta_tactic_bvdecide_tacticcontext];
+    entry_points [lean_cadical_basic, lean_cadical_internal, lean_elab_predefinition_eqns, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_partialfixpoint_eqns, lean_elab_predefinition_partialfixpoint_induction, lean_elab_predefinition_partialfixpoint_main, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_eqns, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_terminationmeasure, lean_elab_predefinition_wf_basic, lean_elab_predefinition_wf_eqns, lean_elab_predefinition_wf_fix, lean_elab_predefinition_wf_guesslex, lean_elab_predefinition_wf_packmutual, lean_elab_predefinition_wf_preprocess, lean_elab_predefinition_wf_rel, lean_elab_predefinition_wf_unfold, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_denoteexpr, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_functions, lean_meta_sym_arith_insts, lean_meta_sym_arith_monadvar, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_reify, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_dsimproc, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_dsimp_variant, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_attr, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_debug, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_rewrite, lean_meta_sym_simp_simpm, lean_meta_sym_simp_simproc, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_simp_variant, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_attr, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_main, lean_meta_tactic_bvdecide_normalize, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_andflatten, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_collecthyps, lean_meta_tactic_bvdecide_normalize_embeddedconstraint, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_rewrite, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_basic, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_prover_cegar_bitvec, lean_meta_tactic_bvdecide_prover_cegar_function, lean_meta_tactic_bvdecide_prover_cegar_lemmas, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical, lean_meta_tactic_bvdecide_tacticcontext];
 }
