@@ -193,42 +193,42 @@ pub fn mk_norm_sym_theorems(
 
 lean_obj::import! {
     /// `Sym.Simp.Simproc.andThen f g` as a closure (`f >> g`, `>>` right-associative).
-    pap fn simproc_and_then(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Simproc_andThen___boxed" / 12;
+    pap fn simproc_and_then(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Simproc_andThen___boxed" / 13;
     /// `Sym.DSimp.DSimproc.andThen f g` as a closure.
-    pap fn dsimproc_and_then(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_DSimproc_andThen___boxed" / 12;
+    pap fn dsimproc_and_then(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_DSimproc_andThen___boxed" / 13;
     /// `Sym.Simp.simpArith d lhsOnly distrib`.
-    pap fn simp_arith(d: Obj, lhs_only: Obj, distrib: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 13;
+    pap fn simp_arith(d: Obj, lhs_only: Obj, distrib: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
     /// `thms.rewrite d`.
-    pap fn theorems_rewrite(thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 12;
+    pap fn theorems_rewrite(thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
     /// `Sym.Simp.evalGround config`.
-    pap fn simp_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_evalGround___boxed" / 11;
+    pap fn simp_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_evalGround___boxed" / 12;
     /// `decls.toDSimproc`.
-    pap fn decls_to_dsimproc(decls: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 11;
+    pap fn decls_to_dsimproc(decls: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 12;
     /// `Sym.DSimp.evalGround config`.
-    pap fn dsimp_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_evalGround___boxed" / 11;
-    pap fn sym_simp_beta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_beta___boxed" / 10;
-    pap fn sym_simp_reduce_proj() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_reduceProj___boxed" / 10;
-    pap fn sym_simp_reduce_control() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_reduceControl___boxed" / 10;
-    pap fn sym_simp_exists_prop_domain() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpExistsPropDomain___boxed" / 10;
-    pap fn sym_simp_zeta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_zeta___boxed" / 10;
-    pap fn sym_simp_zeta_delta_all() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_zetaDeltaAll___boxed" / 10;
-    pap fn sym_simp_nat_rel() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpNatRel___boxed" / 10;
-    pap fn sym_discharge_simp_self() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeSimpSelf___boxed" / 10;
-    pap fn sym_dsimp_beta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_beta___boxed" / 10;
-    pap fn sym_dsimp_proj() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_dsimpProj___boxed" / 10;
-    pap fn sym_dsimp_match() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_dsimpMatch___boxed" / 10;
-    pap fn sym_dsimp_zeta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_zeta___boxed" / 10;
-    pap fn sym_dsimp_zeta_delta_all() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_zetaDeltaAll___boxed" / 10;
-    pap fn erase_m_data() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_eraseMData___boxed" / 10;
-    pap fn pre_match_cond() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_preMatchCond___boxed" / 10;
-    pap fn simp_match_discrs_only() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpMatchDiscrsOnly___boxed" / 10;
-    pap fn push_not() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_pushNot___boxed" / 10;
-    pap fn simp_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpEq___boxed" / 10;
-    pap fn simp_or() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpOr___boxed" / 10;
-    pap fn simp_d_ite() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpDIte___boxed" / 10;
-    pap fn reduce_ctor_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_reduceCtorEq___boxed" / 10;
-    pap fn simp_forall() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpForall___boxed" / 10;
-    pap fn simp_exists() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpExists___boxed" / 10;
+    pap fn dsimp_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_evalGround___boxed" / 12;
+    pap fn sym_simp_beta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_beta___boxed" / 11;
+    pap fn sym_simp_reduce_proj() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_reduceProj___boxed" / 11;
+    pap fn sym_simp_reduce_control() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_reduceControl___boxed" / 11;
+    pap fn sym_simp_exists_prop_domain() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpExistsPropDomain___boxed" / 11;
+    pap fn sym_simp_zeta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_zeta___boxed" / 11;
+    pap fn sym_simp_zeta_delta_all() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_zetaDeltaAll___boxed" / 11;
+    pap fn sym_simp_nat_rel() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpNatRel___boxed" / 11;
+    pap fn sym_discharge_simp_self() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeSimpSelf___boxed" / 11;
+    pap fn sym_dsimp_beta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_beta___boxed" / 11;
+    pap fn sym_dsimp_proj() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_dsimpProj___boxed" / 11;
+    pap fn sym_dsimp_match() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_dsimpMatch___boxed" / 11;
+    pap fn sym_dsimp_zeta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_zeta___boxed" / 11;
+    pap fn sym_dsimp_zeta_delta_all() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_zetaDeltaAll___boxed" / 11;
+    pap fn erase_m_data() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_eraseMData___boxed" / 11;
+    pap fn pre_match_cond() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_preMatchCond___boxed" / 11;
+    pap fn simp_match_discrs_only() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpMatchDiscrsOnly___boxed" / 11;
+    pap fn push_not() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_pushNot___boxed" / 11;
+    pap fn simp_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpEq___boxed" / 11;
+    pap fn simp_or() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpOr___boxed" / 11;
+    pap fn simp_d_ite() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpDIte___boxed" / 11;
+    pap fn reduce_ctor_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_reduceCtorEq___boxed" / 11;
+    pap fn simp_forall() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpForall___boxed" / 11;
+    pap fn simp_exists() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpExists___boxed" / 11;
 }
 
 /// `f₁ >> f₂ >> … >> fₙ` over `andThen` (`>>` is right-associative: `f₁ >> (f₂ >> …)`).
