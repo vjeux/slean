@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3cce403193095bdc
+//! ports.txt fingerprint: 8ccb861911229e19
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -5408,14 +5408,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_PreDefinition_TerminationMeasure, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Elab_Structural_findRecArgCandidates(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.findRecArgCandidates def (@& Object, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Structural_findRecArgCandidates___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.findRecArgCandidates (boxed)
-        l_Lean_Elab_Structural_getRecArgInfo(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.getRecArgInfo def (TObject, Object, @& Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Structural_getRecArgInfo___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.getRecArgInfo (boxed)
-        l_Lean_Elab_Structural_tryCandidates(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.tryCandidates def (Erased, @& Object, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Structural_tryCandidates___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.tryCandidates (boxed)
-        l_Lean_Elab_Structural_tryCandidates___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.tryCandidates._redArg def (@& Object, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Structural_tryCandidates___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.tryCandidates._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Structural_maxCombinationSize];
@@ -5461,6 +5453,19 @@ lean_obj::export! {
         fn l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_allCombinations_go(x0: _ O, x1: &lean_obj::LArray<lean_obj::LArray<lean_obj::Obj>>, x2: &lean_obj::Nat, x3: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::LArray<lean_obj::Obj>>;
         boxed l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_allCombinations_go___boxed;
         red_arg l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_allCombinations_go___redArg(x1 borrowed, x2 borrowed, x3) boxed l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_allCombinations_go___redArg___boxed;
+    }
+    port "Lean.Elab.Structural.getRecArgInfo" = crate::pre_definition::structural::find_rec_arg::get_rec_arg_info {
+        fn l_Lean_Elab_Structural_getRecArgInfo(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::Nat, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_getRecArgInfo___boxed;
+    }
+    port "Lean.Elab.Structural.findRecArgCandidates" = crate::pre_definition::structural::find_rec_arg::find_rec_arg_candidates {
+        fn l_Lean_Elab_Structural_findRecArgCandidates(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_obj::LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::elab::pre_definition::structural::find_rec_arg::RecArgCandidates via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_findRecArgCandidates___boxed;
+    }
+    port "Lean.Elab.Structural.tryCandidates" = crate::pre_definition::structural::find_rec_arg::try_candidates {
+        fn l_Lean_Elab_Structural_tryCandidates(x0: _ O, x1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_types::lean::elab::pre_definition::structural::find_rec_arg::RecArgCandidates, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_tryCandidates___boxed;
+        red_arg l_Lean_Elab_Structural_tryCandidates___redArg(x1 borrowed, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Structural_tryCandidates___redArg___boxed;
     }
     port "Lean.Elab.Structural.getRecArgInfos" = crate::pre_definition::structural::find_rec_arg::get_rec_arg_infos {
         fn l_Lean_Elab_Structural_getRecArgInfos(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_types::lean::expr::Expr, x4: lean_types::Option<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>, lean_types::lean::message::MessageData> via lean_types::monad::MetaM<'_>;
@@ -7820,23 +7825,6 @@ lean_obj::export! {
     port "Lean.Elab.Term.declareTacticSyntax" = crate::binders::declare_tactic_syntax {
         fn l_Lean_Elab_Term_declareTacticSyntax(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::prelude::Name>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::Name via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_declareTacticSyntax___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_structural_findrecarg_pending;
-    port "Lean.Elab.Structural.getRecArgInfo" = crate::pre_definition::structural::find_rec_arg::get_rec_arg_info {
-        fn l_Lean_Elab_Structural_getRecArgInfo(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::Nat, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_Structural_getRecArgInfo___boxed;
-    }
-    port "Lean.Elab.Structural.findRecArgCandidates" = crate::pre_definition::structural::find_rec_arg::find_rec_arg_candidates {
-        fn l_Lean_Elab_Structural_findRecArgCandidates(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_obj::LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::elab::pre_definition::structural::find_rec_arg::RecArgCandidates via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_Structural_findRecArgCandidates___boxed;
-    }
-    port "Lean.Elab.Structural.tryCandidates" = crate::pre_definition::structural::find_rec_arg::try_candidates {
-        fn l_Lean_Elab_Structural_tryCandidates(x0: _ O, x1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_types::lean::elab::pre_definition::structural::find_rec_arg::RecArgCandidates, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_Structural_tryCandidates___boxed;
-        red_arg l_Lean_Elab_Structural_tryCandidates___redArg(x1 borrowed, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Structural_tryCandidates___redArg___boxed;
     }
 }
 
