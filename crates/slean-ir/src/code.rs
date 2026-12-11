@@ -370,7 +370,7 @@ struct Compiler<'a> {
     self_id: FnId,
     frame: u32,
     jps: Vec<Option<JoinPoint>>,
-    scope: HashMap<JoinPointId, u32>,
+    scope: FxMap<JoinPointId, u32>,
     decl: &'a Name,
 }
 
@@ -686,7 +686,7 @@ pub fn compile_body(d: &Decl) -> Result<Body, String> {
         self_id: id,
         frame,
         jps: Vec::new(),
-        scope: HashMap::new(),
+        scope: FxMap::default(),
         decl: name,
     };
     for p in ps {
