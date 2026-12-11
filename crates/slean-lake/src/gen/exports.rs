@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 18e0cbc3c36ea6b5
+//! ports.txt fingerprint: ebe54875b5fec982
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14520,6 +14520,23 @@ lean_obj::export! {
     port "_private.Lake.Util.Version.0.Lake.ComparatorOp.parseM.trie._lam_0" = crate::util::version::comparator_op_parse_m_trie_lam_0 {
         fn l___private_Lake_Util_Version_0__Lake_ComparatorOp_parseM_trie___lam__0(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lake_Util_Version_0__Lake_ComparatorOp_parseM_trie___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_build_initfacets_pending;
+    global l_Lake_initFacetConfigs = crate::build::init_facets::init_facet_configs;
+}
+
+lean_obj::export! {
+    pending lake_build_target_basic_pending;
+    port "Lake.Target.repr" = crate::build::target_basic::target_repr {
+        fn l_Lake_Target_repr(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_Target_repr___boxed;
+    }
+    port "Lake.Target.repr._redArg" = crate::build::target_basic::target_repr_red_arg {
+        fn l_Lake_Target_repr___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Target_repr___redArg___boxed;
     }
 }
 

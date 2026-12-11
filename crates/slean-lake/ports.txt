@@ -3499,3 +3499,34 @@ _private.Lake.Toml.Decode.0.Lake.Toml.Value.instDecodeTomlTable = toml::decode::
 Lake.Toml.Value.instDecodeTomlArray = toml::decode::inst_decode_toml_array
 Lake.Toml.Table.instDecodeTomlNameMap = toml::decode::inst_decode_toml_name_map
 Lake.Toml.Table.instDecodeTomlNameMap._redArg._lam_0 = toml::decode::inst_decode_toml_name_map_lam_0
+
+# build track (session 4653518b): the Lake.Build.* and Lake.Check.* leftovers (Dec 10).
+# pending (batch off until the landing gate): Lake.initFacetConfigs = build::init_facets::init_facet_configs
+# pending (batch off until the landing gate): Lake.Target.repr = build::target_basic::target_repr
+# pending (batch off until the landing gate): Lake.Target.repr._redArg = build::target_basic::target_repr_red_arg
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.noServerOLeanError
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.noPrivateOLeanError
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.noIRError
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.noIRSigError
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.noCError
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.instResolveOutputsModuleOutputArtifacts
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.instCoeModuleOutputArtifactsModuleOutputs
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.instResolveOutputsModuleOutputs
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.instToOutputJsonModuleOutputArtifacts
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.Module.fetchOLeanCore
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.Module.fetchIRArtCore
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Package.0.Lake.Package.mkOptBuildArchiveFacetConfig
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Package.0.Lake.Package.mkBuildArchiveFacetConfig
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.recFetch
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.recFetchAcyclic
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.recFetchMemoize
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.Target.instRepr
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.Target.instToString
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.Target.instCoePartialBuildKey
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.instCoeDepNameModuleFacetOfFamilyOutFacetOut
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Library.0.Lake.LeanLib.modulesFacetConfig
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Common.0.Lake.instResolveOutputsXArtifact
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Run.0.Lake.instCoeOutBuildResultMonitorResult
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Trace.0.Lake.instComputeTraceIOMTimeOfGetMTime
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Check.Compare.0.Lake.Check.Compare.addWorklist
+# unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Check.Compare.0.Lake.Check.Compare.addRelevantConsts
