@@ -1446,3 +1446,5 @@ _private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.677622092
 _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._@.Lean.Meta.CtorIdxHInj.1686831688._hygCtx._hyg.2 = meta_startup::init_fn_ctor_idx_hinj_reserved_name_action
 _private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.784571591._hygCtx._hyg.2 = meta_startup::init_fn_method_specs_reserved_names
 _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.3137104340._hygCtx._hyg.2 = meta_startup::init_fn_eqns_reserved_name_action
+_private.Lean.Meta.Coe.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Coe.1863807188._hygCtx._hyg.2 = meta_startup::coe_decl_attr_validate (via Lean.Core.CoreM)
+_private.Lean.Meta.Coe.0.Lean.Meta.initFn._@.Lean.Meta.Coe.1863807188._hygCtx._hyg.2 = meta_startup::init_fn_coe_decl_attr

@@ -384,3 +384,5 @@ _private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta
 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.2767730534._hygCtx._hyg.2 = meta_startup::init_fn_match_congr_eqs_reserved_name_action
 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.3170112230._hygCtx._hyg.2 = meta_startup::init_fn_match_eqs_reserved_name_action
 _private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.1213293720._hygCtx._hyg.2 = meta_startup::init_fn_sparse_cases_on_eq_reserved_name_action
+_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._lam_0._@.Lean.Meta.Match.MatchPatternAttr.2799799417._hygCtx._hyg.2 = meta_startup::match_pattern_attr_validate (via Lean.Core.CoreM)
+_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._@.Lean.Meta.Match.MatchPatternAttr.2799799417._hygCtx._hyg.2 = meta_startup::init_fn_match_pattern_attr
