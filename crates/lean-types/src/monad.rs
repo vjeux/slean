@@ -211,7 +211,8 @@ pub type DelabM<'a> = Layer<
     MetaM<'a>,
 >;
 
-/// TEMP (IR adds these in its next generator batch): `TopDownAnalyze.AnalyzeM`.
+/// `TopDownAnalyze.AnalyzeM := ReaderT Context (StateRefT State MetaM)`
+/// (`Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`, the tactic-meta track).
 pub type AnalyzeM<'a> = Layer<
     'a,
     crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext,
@@ -219,7 +220,8 @@ pub type AnalyzeM<'a> = Layer<
     MetaM<'a>,
 >;
 
-/// TEMP: `Try.Collector.M`.
+/// `Try.Collector.M := ReaderT Context (StateRefT Result MetaM)`
+/// (`Lean/Meta/Tactic/Try/Collect.lean`, the tactic-meta track).
 pub type TryCollectorM<'a> = Layer<
     'a,
     crate::lean::meta::tactic::r#try::collect::Context,
