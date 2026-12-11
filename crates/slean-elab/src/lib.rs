@@ -32,6 +32,7 @@ pub mod error_utils;
 pub mod eval;
 pub mod exception;
 pub mod extra;
+pub mod frontend;
 pub mod guard_msgs;
 pub mod import;
 pub mod info_trees;

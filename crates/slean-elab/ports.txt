@@ -1661,3 +1661,11 @@ Lean.Language.Lean.instMonadLiftLeanProcessingMLeanProcessingTIO._lam_0 = langua
 Lean.Language.Lean.instMonadLiftLeanProcessingMLeanProcessingTIO = language::lean::main::inst_monad_lift_lean_processing_m_lean_processing_t_io
 Lean.Language.Lean.instMonadLiftProcessingTLeanProcessingT._redArg._lam_0 = language::lean::main::inst_monad_lift_processing_t_lean_processing_t_lam_0
 Lean.Language.Lean.instMonadLiftProcessingTLeanProcessingT = language::lean::main::inst_monad_lift_processing_t_lean_processing_t
+# Lean.Elab.Frontend (grind-elab, from elab-do's handover): src/frontend.rs.
+# pending (batch 16, written, not yet gated): Lean.Elab.IO.processCommandsIncrementally = frontend::io_process_commands_incrementally
+# pending (batch 16, written, not yet gated): _private.Lean.Elab.Frontend.0.Lean.Elab.IO.processCommandsIncrementally.go = frontend::io_process_commands_incrementally_go
+# pending (batch 16, written, not yet gated): Lean.Elab.IO.processCommands = frontend::io_process_commands
+# pending (batch 16, written, not yet gated): Lean.Elab.process = frontend::process
+# pending (batch 16, written, not yet gated): _private.Lean.Elab.Frontend.0.Lean.Elab.collectCommandLints = frontend::collect_command_lints
+# pending (batch 16, written, not yet gated): _private.Lean.Elab.Frontend.0.Lean.Elab.resolveCancelTokensForSave = frontend::resolve_cancel_tokens_for_save
+# pending (batch 16, written, not yet gated): _private.Lean.Elab.Frontend.0.Lean.Elab.setMainModule = frontend::set_main_module
