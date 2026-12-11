@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 33aeb2d657967034
+//! ports.txt fingerprint: 0dd6059ea0bddf62
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -376,21 +376,9 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_Extension, runtime_initialize_Lean_CoreM, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_While] meta [];
     forward [
-        l_Lean_Doc_MarkdownM_run_x27(O, O, O) -> O; // Lean.Doc.MarkdownM.run' def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_MarkdownM_run_x27___boxed(O, O, O, O) -> O; // Lean.Doc.MarkdownM.run' (boxed)
-        l_Lean_Doc_addBuiltinBlockMdRenderer(O, O) -> O; // Lean.Doc.addBuiltinBlockMdRenderer def (TObject, Object, Void) : Object
-        l_Lean_Doc_addBuiltinBlockMdRenderer___boxed(O, O, O) -> O; // Lean.Doc.addBuiltinBlockMdRenderer (boxed)
-        l_Lean_Doc_addBuiltinInlineMdRenderer(O, O) -> O; // Lean.Doc.addBuiltinInlineMdRenderer def (TObject, Object, Void) : Object
-        l_Lean_Doc_addBuiltinInlineMdRenderer___boxed(O, O, O) -> O; // Lean.Doc.addBuiltinInlineMdRenderer (boxed)
         l_Lean_Doc_instMarkdownBlockEmpty(O) -> O; // Lean.Doc.instMarkdownBlockEmpty def (Erased) : Object
         l_Lean_Doc_instMarkdownBlockEmpty___redArg() -> O; // Lean.Doc.instMarkdownBlockEmpty._redArg def (Void) : Object
         l_Lean_Doc_instMarkdownBlockEmpty___redArg___boxed(O) -> O; // Lean.Doc.instMarkdownBlockEmpty._redArg (boxed)
-        l_Lean_Doc_instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock(O, O, O, O) -> O; // Lean.Doc.instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock def (Erased, Erased, Object, Object) : Object
-        l_Lean_Doc_instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock___redArg(O, O) -> O; // Lean.Doc.instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock._redArg def (Object, Object) : Object
-        l_Lean_Doc_instToMarkdownInlineOfMarkdownInline(O, O) -> O; // Lean.Doc.instToMarkdownInlineOfMarkdownInline def (Erased, Object) : Object
-        l_Lean_Doc_instToMarkdownInlineOfMarkdownInline___redArg(O) -> O; // Lean.Doc.instToMarkdownInlineOfMarkdownInline._redArg def (Object) : Object
-        l_Lean_Doc_instToMarkdownPartOfMarkdownInlineOfMarkdownBlock(O, O, O, O, O) -> O; // Lean.Doc.instToMarkdownPartOfMarkdownInlineOfMarkdownBlock def (Erased, Erased, Erased, Object, Object) : Object
-        l_Lean_Doc_instToMarkdownPartOfMarkdownInlineOfMarkdownBlock___redArg(O, O) -> O; // Lean.Doc.instToMarkdownPartOfMarkdownInlineOfMarkdownBlock._redArg def (Object, Object) : Object
         l_Lean_Doc_mkBlockMdRenderer(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkBlockMdRenderer def (Erased, @& TObject, Object, Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_mkBlockMdRenderer___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkBlockMdRenderer (boxed)
         l_Lean_Doc_mkBlockMdRenderer___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkBlockMdRenderer._redArg def (@& TObject, Object, Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -399,31 +387,13 @@ lean_obj::export! {
         l_Lean_Doc_mkInlineMdRenderer___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer (boxed)
         l_Lean_Doc_mkInlineMdRenderer___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer._redArg def (@& TObject, Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_mkInlineMdRenderer___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer._redArg (boxed)
-        l_Lean_Doc_partMarkdown(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.partMarkdown def (Erased, Erased, Erased, Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_partMarkdown___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.partMarkdown (boxed)
-        l_Lean_Doc_partMarkdown___redArg(O, O, O, O, O, O, O) -> O; // Lean.Doc.partMarkdown._redArg def (Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_partMarkdown___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.partMarkdown._redArg (boxed)
         l_Lean_Doc_runMarkdown(O, O, O, O, O, O, O) -> O; // Lean.Doc.runMarkdown def (Erased, Object, Object, Object, TObject, TObject, TObject, Void) : Object
         l_Lean_Doc_runMarkdown___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.runMarkdown (boxed)
         l_Lean_Doc_runMarkdown___redArg(O, O, O, O, O, O) -> O; // Lean.Doc.runMarkdown._redArg def (Object, Object, Object, TObject, TObject, TObject, Void) : Object
         l_Lean_Doc_runMarkdown___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.runMarkdown._redArg (boxed)
-        l_Lean_Doc_withMdRendererBudget(O, O, O, O, O) -> O; // Lean.Doc.withMdRendererBudget def (Erased, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_withMdRendererBudget___boxed(O, O, O, O, O, O) -> O; // Lean.Doc.withMdRendererBudget (boxed)
-        l_Lean_Doc_withMdRendererBudget___redArg(O, O, O, O) -> O; // Lean.Doc.withMdRendererBudget._redArg def (Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_withMdRendererBudget___redArg___boxed(O, O, O, O, O) -> O; // Lean.Doc.withMdRendererBudget._redArg (boxed)
-        l_Lean_Doc_withRendererFallback(O, O, O, O, O) -> O; // Lean.Doc.withRendererFallback def (Object, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_withRendererFallback___boxed(O, O, O, O, O, O) -> O; // Lean.Doc.withRendererFallback (boxed)
-        l_Lean_findSimpleDocString_x3f(O, O, u8, O, O, O, O) -> O; // Lean.findSimpleDocString? def (Object, TObject, UInt8, Object, TObject, TObject, TObject, Void) : Object
-        l_Lean_findSimpleDocString_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.findSimpleDocString? (boxed)
-        l___private_Lean_DocString_Markdown_0__Lean_Doc_MarkdownM_addFootnote(O, O, O, O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.MarkdownM.addFootnote def (Object, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l___private_Lean_DocString_Markdown_0__Lean_Doc_MarkdownM_addFootnote___boxed(O, O, O, O, O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.MarkdownM.addFootnote (boxed)
-        l___private_Lean_DocString_Markdown_0__Lean_Doc_blockRendererForUnsafe(O, O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.blockRendererForUnsafe def (@& TObject, @& Object, @& TObject, Void) : Object
-        l___private_Lean_DocString_Markdown_0__Lean_Doc_blockRendererForUnsafe___boxed(O, O, O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.blockRendererForUnsafe (boxed)
-        l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineRendererForUnsafe(O, O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.inlineRendererForUnsafe def (@& TObject, @& Object, @& TObject, Void) : Object
-        l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineRendererForUnsafe___boxed(O, O, O, O) -> O; // _private.Lean.DocString.Markdown.0.Lean.Doc.inlineRendererForUnsafe (boxed)
     ];
     aliases [l_Lean_Doc_MarkdownM_instInhabitedInlineCtx, l_Lean_Doc_MarkdownM_instInhabitedInlineCtx_default, l_Lean_Doc_instInhabitedMdRendererState, l_Lean_Doc_instInhabitedMdRendererState_default, l_Lean_Doc_instMarkdownInlineEmpty];
-    globals [l_Lean_Doc_docBlockMdExt, l_Lean_Doc_docInlineMdExt, l_Lean_Doc_instMarkdownBlockElabInlineElabBlock, l_Lean_Doc_instMarkdownInlineElabInline, l_Lean_Doc_instToMarkdownSnippet, l_Lean_Doc_instToMarkdownVersoDocString, l_Lean_Doc_mdRendererHeartbeats, l_Lean_Doc_partMarkdown___redArg___closed__0___boxed__const__1, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinBlockMdRenderers, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinInlineMdRenderers];
+    globals [l_Lean_Doc_docBlockMdExt, l_Lean_Doc_docInlineMdExt, l_Lean_Doc_instMarkdownBlockElabInlineElabBlock, l_Lean_Doc_instMarkdownInlineElabInline, l_Lean_Doc_instToMarkdownSnippet, l_Lean_Doc_instToMarkdownVersoDocString, l_Lean_Doc_mdRendererHeartbeats, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinBlockMdRenderers, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinInlineMdRenderers];
     scalar_globals [];
     port "Lean.Doc.prefixLines" = crate::safe::markdown::entries::prefix_lines {
         fn l_Lean_Doc_prefixLines(x0: lean_obj::LString, x1: lean_obj::LArray<lean_obj::LString>) -> lean_obj::LArray<lean_obj::LString>;
@@ -498,6 +468,61 @@ lean_obj::export! {
     port "_private.Lean.DocString.Markdown.0.Lean.Doc.foldEntries" = crate::safe::markdown::entries2::fold_entries {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_foldEntries(x0: lean_obj::Obj, x1: &lean_obj::LArray<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>>) -> lean_obj::Obj;
         boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_foldEntries___boxed;
+    }
+    port "Lean.Doc.MarkdownM.run'" = crate::safe::markdown::render::run_prime {
+        fn l_Lean_Doc_MarkdownM_run_x27(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LString via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Doc_MarkdownM_run_x27___boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.MarkdownM.addFootnote" = crate::safe::markdown::render::entry_add_footnote {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_MarkdownM_addFootnote(x0: lean_obj::LString, x1: lean_obj::LString, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MarkdownM<'_>;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_MarkdownM_addFootnote___boxed;
+        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_MarkdownM_addFootnote___redArg(x0, x1, x2 borrowed, void) boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_MarkdownM_addFootnote___redArg___boxed;
+    }
+    port "Lean.Doc.withMdRendererBudget" = crate::safe::markdown::render::entry_with_md_renderer_budget {
+        fn l_Lean_Doc_withMdRendererBudget(x0: _ O, x1: lean_obj::Obj, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_withMdRendererBudget___boxed;
+        red_arg l_Lean_Doc_withMdRendererBudget___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_Doc_withMdRendererBudget___redArg___boxed;
+    }
+    port "Lean.Doc.withRendererFallback" = crate::safe::markdown::render::with_renderer_fallback {
+        fn l_Lean_Doc_withRendererFallback(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_obj::LString> via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_withRendererFallback___boxed;
+    }
+    port "Lean.Doc.partMarkdown" = crate::safe::markdown::render::entry_part_markdown {
+        fn l_Lean_Doc_partMarkdown(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::doc_string::markdown::MarkdownInline<lean_obj::Obj>, x4: lean_types::lean::doc_string::markdown::MarkdownBlock<lean_obj::Obj, lean_obj::Obj>, x5: &lean_obj::Nat, x6: lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_obj::LString> via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_partMarkdown___boxed;
+        red_arg l_Lean_Doc_partMarkdown___redArg(x3, x4, x5 borrowed, x6, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Doc_partMarkdown___redArg___boxed;
+    }
+    port "Lean.Doc.instToMarkdownInlineOfMarkdownInline" = crate::safe::markdown::render::inst_to_markdown_inline {
+        fn l_Lean_Doc_instToMarkdownInlineOfMarkdownInline(x0: _ O, x1: lean_types::lean::doc_string::markdown::MarkdownInline<lean_obj::Obj>) -> lean_types::lean::doc_string::markdown::ToMarkdown<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instToMarkdownInlineOfMarkdownInline___redArg(x1);
+    }
+    port "Lean.Doc.instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock" = crate::safe::markdown::render::inst_to_markdown_block {
+        fn l_Lean_Doc_instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock(x0: _ O, x1: _ O, x2: lean_types::lean::doc_string::markdown::MarkdownInline<lean_obj::Obj>, x3: lean_types::lean::doc_string::markdown::MarkdownBlock<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::doc_string::markdown::ToMarkdown<lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock___redArg(x2, x3);
+    }
+    port "Lean.Doc.instToMarkdownPartOfMarkdownInlineOfMarkdownBlock" = crate::safe::markdown::render::inst_to_markdown_part {
+        fn l_Lean_Doc_instToMarkdownPartOfMarkdownInlineOfMarkdownBlock(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::doc_string::markdown::MarkdownInline<lean_obj::Obj>, x4: lean_types::lean::doc_string::markdown::MarkdownBlock<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::doc_string::markdown::ToMarkdown<lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instToMarkdownPartOfMarkdownInlineOfMarkdownBlock___redArg(x3, x4);
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.inlineRendererForUnsafe" = crate::safe::markdown::render::inline_renderer_for_unsafe {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineRendererForUnsafe(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineRendererForUnsafe___boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.blockRendererForUnsafe" = crate::safe::markdown::render::block_renderer_for_unsafe {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_blockRendererForUnsafe(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_blockRendererForUnsafe___boxed;
+    }
+    port "Lean.Doc.addBuiltinInlineMdRenderer" = crate::safe::markdown::render::add_builtin_inline_md_renderer {
+        fn l_Lean_Doc_addBuiltinInlineMdRenderer(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: void) -> eio ();
+        boxed l_Lean_Doc_addBuiltinInlineMdRenderer___boxed;
+    }
+    port "Lean.Doc.addBuiltinBlockMdRenderer" = crate::safe::markdown::render::add_builtin_block_md_renderer {
+        fn l_Lean_Doc_addBuiltinBlockMdRenderer(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: void) -> eio ();
+        boxed l_Lean_Doc_addBuiltinBlockMdRenderer___boxed;
+    }
+    port "Lean.findSimpleDocString?" = crate::safe::markdown::render::find_simple_doc_string_q {
+        fn l_Lean_findSimpleDocString_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool, x3: lean_types::lean::data::options::Options, x4: lean_types::init::prelude::Name, x5: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, x6: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x7: void) -> eio lean_types::Option<lean_obj::LString>;
+        boxed l_Lean_findSimpleDocString_x3f___boxed;
     }
 }
 

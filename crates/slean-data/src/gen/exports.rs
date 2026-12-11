@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e510f8498d62ce3d
+//! ports.txt fingerprint: 91a9d37ca01ce897
 
 lean_obj::export! {
     module lean = "Lean";
@@ -412,8 +412,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Options, runtime_initialize_Init_Data_Format_Instances] meta [];
     forward [
-        l_Lean_Std_Format_pretty_x27(O, O) -> O; // Lean.Std.Format.pretty' def (TObject, @& Object) : Object
-        l_Lean_Std_Format_pretty_x27___boxed(O, O) -> O; // Lean.Std.Format.pretty' (boxed)
         l_Lean_formatKVMap(O) -> O; // Lean.formatKVMap def (TObject) : TObject
     ];
     aliases [l_Lean_instToFormatDataValue, l_Lean_instToFormatKVMap, l_Lean_instToFormatName__lean, l_Lean_instToFormatProdNameDataValue];
@@ -433,6 +431,10 @@ lean_obj::export! {
     }
     port "Lean.instToFormatName_lean._lam_0" = crate::data::options::inst_to_format_name_lam_0 {
         fn l_Lean_instToFormatName__lean___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Std.Format.pretty'" = crate::data::options::format_pretty_prime {
+        fn l_Lean_Std_Format_pretty_x27(x0: lean_types::init::data::format::basic::Format, x1: &lean_types::lean::data::options::Options) -> lean_obj::LString;
+        boxed l_Lean_Std_Format_pretty_x27___boxed;
     }
 }
 
@@ -7937,7 +7939,7 @@ lean_obj::export! {
         l_Lean_Expr_quickLt___boxed = lean_expr_quick_lt(O borrowed, O borrowed) -> u8; // Lean.Expr.quickLt (boxed, over its extern symbol)
     ];
     aliases [l_Lean_ExprStructEq_instBEq, l_Lean_ExprStructEq_instHashable, l_Lean_ExprStructEq_instToString, l_Lean_Expr_instBEq, l_Lean_Expr_instHashable, l_Lean_Expr_instToString, l_Lean_instBEqBinderInfo, l_Lean_instBEqData__1, l_Lean_instBEqFVarId, l_Lean_instBEqLiteral, l_Lean_instBEqMVarId, l_Lean_instCoeExprExprStructEq, l_Lean_instHashableBinderInfo, l_Lean_instHashableFVarId, l_Lean_instHashableLiteral, l_Lean_instHashableMVarId, l_Lean_instInhabitedLiteral, l_Lean_instInhabitedLiteral_default, l_Lean_instReprBinderInfo, l_Lean_instReprData__1, l_Lean_instReprExpr, l_Lean_instReprFVarId, l_Lean_instReprLiteral, l_Lean_instReprMVarId, l_Lean_instSingletonFVarIdFVarIdSet];
-    globals [l_Lean_Int_mkInstAdd, l_Lean_Int_mkInstDiv, l_Lean_Int_mkInstHAdd, l_Lean_Int_mkInstHDiv, l_Lean_Int_mkInstHMod, l_Lean_Int_mkInstHMul, l_Lean_Int_mkInstHPow, l_Lean_Int_mkInstHSub, l_Lean_Int_mkInstLE, l_Lean_Int_mkInstLT, l_Lean_Int_mkInstMod, l_Lean_Int_mkInstMul, l_Lean_Int_mkInstNatCast, l_Lean_Int_mkInstNeg, l_Lean_Int_mkInstPow, l_Lean_Int_mkInstPowNat, l_Lean_Int_mkInstSub, l_Lean_Int_mkType, l_Lean_MData_empty, l_Lean_Nat_mkInstAdd, l_Lean_Nat_mkInstDiv, l_Lean_Nat_mkInstHAdd, l_Lean_Nat_mkInstHDiv, l_Lean_Nat_mkInstHMod, l_Lean_Nat_mkInstHMul, l_Lean_Nat_mkInstHPow, l_Lean_Nat_mkInstHSub, l_Lean_Nat_mkInstLE, l_Lean_Nat_mkInstLT, l_Lean_Nat_mkInstMod, l_Lean_Nat_mkInstMul, l_Lean_Nat_mkInstNatPow, l_Lean_Nat_mkInstPow, l_Lean_Nat_mkInstSub, l_Lean_Nat_mkType, l_Lean_eagerReflBoolFalse, l_Lean_eagerReflBoolTrue, l_Lean_instEmptyCollectionFVarIdHashSet, l_Lean_instEmptyCollectionFVarIdSet, l_Lean_instEmptyCollectionMVarIdSet, l_Lean_instInhabitedExpr, l_Lean_instInhabitedExprStructEq, l_Lean_instInhabitedExprStructEq_default, l_Lean_instInhabitedFVarId, l_Lean_instInhabitedFVarIdHashSet, l_Lean_instInhabitedFVarIdSet, l_Lean_instInhabitedFVarId_default, l_Lean_instInhabitedMVarId, l_Lean_instInhabitedMVarIdSet, l_Lean_instInhabitedMVarId_default, l_Lean_instLTLiteral, l_Lean_reflBoolFalse, l_Lean_reflBoolTrue, l_Lean_instEmptyCollectionFVarIdHashSet___aux__1, l_Lean_instEmptyCollectionFVarIdSet___aux__1, l_Lean_instEmptyCollectionMVarIdSet___aux__1, l_Lean_instInhabitedFVarIdHashSet___aux__1, l_Lean_instInhabitedFVarIdSet___aux__1, l_Lean_instInhabitedMVarIdSet___aux__1, l___private_Lean_Expr_0__Lean_intAddFn, l___private_Lean_Expr_0__Lean_intDivFn, l___private_Lean_Expr_0__Lean_intEqPred, l___private_Lean_Expr_0__Lean_intLEPred, l___private_Lean_Expr_0__Lean_intLTPred, l___private_Lean_Expr_0__Lean_intModFn, l___private_Lean_Expr_0__Lean_intMulFn, l___private_Lean_Expr_0__Lean_intNatCastFn, l___private_Lean_Expr_0__Lean_intNegFn, l___private_Lean_Expr_0__Lean_intPowNatFn, l___private_Lean_Expr_0__Lean_intSubFn, l___private_Lean_Expr_0__Lean_natAddFn, l___private_Lean_Expr_0__Lean_natEqPred, l___private_Lean_Expr_0__Lean_natLEPred, l___private_Lean_Expr_0__Lean_natMulFn, l___private_Lean_Expr_0__Lean_natPowFn, l___private_Lean_Expr_0__Lean_natSubFn, l___private_Lean_Expr_0__Lean_propEq];
+    globals [l_Lean_MData_empty, l_Lean_instEmptyCollectionFVarIdHashSet, l_Lean_instEmptyCollectionFVarIdSet, l_Lean_instEmptyCollectionMVarIdSet, l_Lean_instInhabitedExprStructEq, l_Lean_instInhabitedExprStructEq_default, l_Lean_instInhabitedFVarId, l_Lean_instInhabitedFVarIdHashSet, l_Lean_instInhabitedFVarIdSet, l_Lean_instInhabitedFVarId_default, l_Lean_instInhabitedMVarId, l_Lean_instInhabitedMVarIdSet, l_Lean_instInhabitedMVarId_default, l_Lean_instLTLiteral, l_Lean_instEmptyCollectionFVarIdHashSet___aux__1, l_Lean_instEmptyCollectionFVarIdSet___aux__1, l_Lean_instEmptyCollectionMVarIdSet___aux__1, l_Lean_instInhabitedFVarIdHashSet___aux__1, l_Lean_instInhabitedFVarIdSet___aux__1, l_Lean_instInhabitedMVarIdSet___aux__1];
     scalar_globals [l_Lean_instInhabitedBinderInfo: u8, l_Lean_instInhabitedBinderInfo_default: u8, l_Lean_instInhabitedData__1: u64, l_Lean_instInhabitedData__1___aux__1: u64];
     port "Lean.Expr.ctorName" = crate::vocab::expr::ctor_name {
         fn l_Lean_Expr_ctorName(x0: &lean_types::lean::expr::Expr) -> lean_obj::LString;
@@ -8406,6 +8408,63 @@ lean_obj::export! {
         fn l_Lean_Expr_appFnCleanup(x0: lean_types::lean::expr::Expr, x1: _ O) -> lean_types::lean::expr::Expr;
         red_arg l_Lean_Expr_appFnCleanup___redArg(x0);
     }
+    global l_Lean_Nat_mkType = crate::vocab::expr_consts::nat_mk_type;
+    global l_Lean_Nat_mkInstAdd = crate::vocab::expr_consts::nat_mk_inst_add;
+    global l_Lean_Nat_mkInstHAdd = crate::vocab::expr_consts::nat_mk_inst_hadd;
+    global l_Lean_Nat_mkInstSub = crate::vocab::expr_consts::nat_mk_inst_sub;
+    global l_Lean_Nat_mkInstHSub = crate::vocab::expr_consts::nat_mk_inst_hsub;
+    global l_Lean_Nat_mkInstMul = crate::vocab::expr_consts::nat_mk_inst_mul;
+    global l_Lean_Nat_mkInstHMul = crate::vocab::expr_consts::nat_mk_inst_hmul;
+    global l_Lean_Nat_mkInstDiv = crate::vocab::expr_consts::nat_mk_inst_div;
+    global l_Lean_Nat_mkInstHDiv = crate::vocab::expr_consts::nat_mk_inst_hdiv;
+    global l_Lean_Nat_mkInstMod = crate::vocab::expr_consts::nat_mk_inst_mod;
+    global l_Lean_Nat_mkInstHMod = crate::vocab::expr_consts::nat_mk_inst_hmod;
+    global l_Lean_Nat_mkInstNatPow = crate::vocab::expr_consts::nat_mk_inst_nat_pow;
+    global l_Lean_Nat_mkInstPow = crate::vocab::expr_consts::nat_mk_inst_pow;
+    global l_Lean_Nat_mkInstHPow = crate::vocab::expr_consts::nat_mk_inst_hpow;
+    global l_Lean_Nat_mkInstLT = crate::vocab::expr_consts::nat_mk_inst_lt;
+    global l_Lean_Nat_mkInstLE = crate::vocab::expr_consts::nat_mk_inst_le;
+    global l_Lean_Int_mkType = crate::vocab::expr_consts::int_mk_type;
+    global l_Lean_Int_mkInstNeg = crate::vocab::expr_consts::int_mk_inst_neg;
+    global l_Lean_Int_mkInstAdd = crate::vocab::expr_consts::int_mk_inst_add;
+    global l_Lean_Int_mkInstHAdd = crate::vocab::expr_consts::int_mk_inst_hadd;
+    global l_Lean_Int_mkInstSub = crate::vocab::expr_consts::int_mk_inst_sub;
+    global l_Lean_Int_mkInstHSub = crate::vocab::expr_consts::int_mk_inst_hsub;
+    global l_Lean_Int_mkInstMul = crate::vocab::expr_consts::int_mk_inst_mul;
+    global l_Lean_Int_mkInstHMul = crate::vocab::expr_consts::int_mk_inst_hmul;
+    global l_Lean_Int_mkInstDiv = crate::vocab::expr_consts::int_mk_inst_div;
+    global l_Lean_Int_mkInstHDiv = crate::vocab::expr_consts::int_mk_inst_hdiv;
+    global l_Lean_Int_mkInstMod = crate::vocab::expr_consts::int_mk_inst_mod;
+    global l_Lean_Int_mkInstHMod = crate::vocab::expr_consts::int_mk_inst_hmod;
+    global l_Lean_Int_mkInstPow = crate::vocab::expr_consts::int_mk_inst_pow;
+    global l_Lean_Int_mkInstPowNat = crate::vocab::expr_consts::int_mk_inst_pow_nat;
+    global l_Lean_Int_mkInstHPow = crate::vocab::expr_consts::int_mk_inst_hpow;
+    global l_Lean_Int_mkInstLT = crate::vocab::expr_consts::int_mk_inst_lt;
+    global l_Lean_Int_mkInstLE = crate::vocab::expr_consts::int_mk_inst_le;
+    global l_Lean_Int_mkInstNatCast = crate::vocab::expr_consts::int_mk_inst_nat_cast;
+    global l_Lean_reflBoolTrue = crate::vocab::expr_consts::refl_bool_true;
+    global l_Lean_reflBoolFalse = crate::vocab::expr_consts::refl_bool_false;
+    global l_Lean_eagerReflBoolTrue = crate::vocab::expr_consts::eager_refl_bool_true;
+    global l_Lean_eagerReflBoolFalse = crate::vocab::expr_consts::eager_refl_bool_false;
+    global l_Lean_instInhabitedExpr = crate::vocab::expr_consts::inst_inhabited_expr;
+    global l___private_Lean_Expr_0__Lean_natAddFn = crate::vocab::expr_consts::nat_add_fn;
+    global l___private_Lean_Expr_0__Lean_natSubFn = crate::vocab::expr_consts::nat_sub_fn;
+    global l___private_Lean_Expr_0__Lean_natMulFn = crate::vocab::expr_consts::nat_mul_fn;
+    global l___private_Lean_Expr_0__Lean_natPowFn = crate::vocab::expr_consts::nat_pow_fn;
+    global l___private_Lean_Expr_0__Lean_natLEPred = crate::vocab::expr_consts::nat_le_pred;
+    global l___private_Lean_Expr_0__Lean_natEqPred = crate::vocab::expr_consts::nat_eq_pred;
+    global l___private_Lean_Expr_0__Lean_propEq = crate::vocab::expr_consts::prop_eq;
+    global l___private_Lean_Expr_0__Lean_intNegFn = crate::vocab::expr_consts::int_neg_fn;
+    global l___private_Lean_Expr_0__Lean_intAddFn = crate::vocab::expr_consts::int_add_fn;
+    global l___private_Lean_Expr_0__Lean_intSubFn = crate::vocab::expr_consts::int_sub_fn;
+    global l___private_Lean_Expr_0__Lean_intMulFn = crate::vocab::expr_consts::int_mul_fn;
+    global l___private_Lean_Expr_0__Lean_intDivFn = crate::vocab::expr_consts::int_div_fn;
+    global l___private_Lean_Expr_0__Lean_intModFn = crate::vocab::expr_consts::int_mod_fn;
+    global l___private_Lean_Expr_0__Lean_intPowNatFn = crate::vocab::expr_consts::int_pow_nat_fn;
+    global l___private_Lean_Expr_0__Lean_intNatCastFn = crate::vocab::expr_consts::int_nat_cast_fn;
+    global l___private_Lean_Expr_0__Lean_intLEPred = crate::vocab::expr_consts::int_le_pred;
+    global l___private_Lean_Expr_0__Lean_intLTPred = crate::vocab::expr_consts::int_lt_pred;
+    global l___private_Lean_Expr_0__Lean_intEqPred = crate::vocab::expr_consts::int_eq_pred;
     port "Lean.FVarIdSet.ofArray" = crate::vocab::expr_odb::fvar_id_set_of_array {
         fn l_Lean_FVarIdSet_ofArray(x0: &lean_obj::LArray<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
         boxed l_Lean_FVarIdSet_ofArray___boxed;
