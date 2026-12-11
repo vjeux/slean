@@ -633,8 +633,8 @@ const OWNERS: &[(&str, &str)] = &[
     // 12:07 (runtime): Lean.Data.Json and its submodules to elab-decl (JsonRpc stays server's).
     ("Lean.Data.Json", "elab-decl"),
     ("Lean.Expr", "runtime"),
-    ("Lean.Level", "runtime"),
-    ("Lean.Declaration", "runtime"),
+    ("Lean.Level", "elaborator core"),
+    ("Lean.Declaration", "elaborator core"),
     ("Lean.LocalContext", "runtime"),
     ("Lean.Shell", "meta-match"),
     ("Lean.Elab.Coinductive", "elab-decl"),
@@ -774,7 +774,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.Mixfix", "grind-elab"),
     ("Lean.Elab.Notation", "grind-elab"),
     // 14:12 (runtime): ConfigEval to tactic-meta but Basic (DeriveEval* are docstring's above).
-    ("Lean.Elab.ConfigEval.Basic", "runtime"),
+    ("Lean.Elab.ConfigEval.Basic", "elaborator core"),
     ("Lean.Elab.ConfigEval", "tactic-meta"),
     // The coordinator's 11:07 split (Dec 10): PreDefinition is kernel perf's.
     ("Lean.Elab.PreDefinition", "elab-decl"),
@@ -793,24 +793,11 @@ const OWNERS: &[(&str, &str)] = &[
     ("LakeMain", "build"),
     ("Lean.Server", "server"),
     ("Lean.Widget", "server"),
-    ("Lean.Environment", "olean/db"),
-    ("Lean.EnvExtension", "olean/db"),
-    ("Lean.ScopedEnvExtension", "olean/db"),
     ("Lean.CompactedRegion", "olean/db"),
     ("Lean.ImportingFlag", "olean/db"),
     ("Lean.ExtraModUses", "olean/db"),
     ("Lean.Replay", "olean/db"),
-    ("Lean.Level", "olean/db"),
-    ("Lean.Declaration", "olean/db"),
-    ("Lean.Message", "olean/db"),
-    ("Lean.Exception", "olean/db"),
-    ("Lean.Log", "olean/db"),
     ("Lean.Util.InstantiateLevelParams", "elaborator core"),
-    ("Lean.Level", "olean/db"),
-    ("Lean.Declaration", "olean/db"),
-    ("Lean.Message", "olean/db"),
-    ("Lean.Exception", "olean/db"),
-    ("Lean.Log", "olean/db"),
     ("Lean.Elab.Deriving", "tactics"),
     // The impure-phase backend passes are compiler-ir's (IR and compiler-ir, Dec 9).
     ("Lean.Compiler.LCNF.EmitC", "compiler-ir"),
@@ -856,6 +843,39 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Data.RBMap", "server"),
     ("Lean.Data.Iterators.Producers.PersistentHashMap", "server"),
     ("Lean.Util.ForEachExprWhere", "server"),
+    // 21:00 (runtime's handoff, the coordinator's rebalance): to elaborator core.
+    ("Lean.PrettyPrinter.Delaborator.Builtins", "elaborator core"),
+    ("Lean.PrettyPrinter.Delaborator.SubExpr", "elaborator core"),
+    ("Lean.PrettyPrinter.Formatter", "elaborator core"),
+    ("Lean.PrettyPrinter.Parenthesizer", "elaborator core"),
+    ("Lean.PrettyPrinter.Basic", "elaborator core"),
+    ("Lean.Linter.Extra.UnusedDecidableInType", "elaborator core"),
+    ("Lean.Linter.Extra.UnnecessarySeqFocus", "elaborator core"),
+    ("Lean.Linter.Extra.DupNamespace", "elaborator core"),
+    ("Lean.Linter.GlobalAttributeIn", "elaborator core"),
+    ("Lean.Linter.Init", "elaborator core"),
+    ("Lean.Util.Reprove", "elaborator core"),
+    ("Lean.Util.TestExtern", "elaborator core"),
+    ("Lean.Util.Profile", "elaborator core"),
+    ("Lean.Util.LeanOptions", "elaborator core"),
+    ("Lean.Util.ReplaceExpr", "elaborator core"),
+    ("Lean.Util.ForEachExpr", "elaborator core"),
+    ("Lean.Util.CollectLooseBVars", "elaborator core"),
+    ("Lean.Util.SCC", "elaborator core"),
+    ("Lean.Util.ParamMinimizer", "elaborator core"),
+    ("Lean.Util.NumApps", "elaborator core"),
+    ("Lean.Util.NumObjs", "elaborator core"),
+    ("Lean.Data.Format", "elaborator core"),
+    ("Lean.Data.Array", "elaborator core"),
+    ("Lean.Data.Trie", "elaborator core"),
+    ("Lean.Data.NameTrie", "elaborator core"),
+    ("Lean.Data.AssocList", "elaborator core"),
+    ("Lean.Data.RBTree", "elaborator core"),
+    ("Lean.Data.PersistentHashSet", "elaborator core"),
+    ("Lean.Data.PersistentHashMap", "elaborator core"),
+    ("Lean.Data.KVMap", "elaborator core"),
+    ("Lean.Parser.Basic", "elaborator core"),
+    ("Lean.Parser.Types", "elaborator core"),
     // The generic runtime rows after the specific moves above (first match wins: they shadowed
     // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
     ("Lean.Data", "runtime"),
@@ -868,7 +888,6 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Compiler.LCNF.InferBorrow", "compiler-ir"),
     ("Lean.Compiler.LCNF", "IR"),
     ("Lean.Compiler", "compiler-ir"),
-    ("LeanIR", "IR"),
     ("Leanc", "IR"),
     ("Lean.Parser", "runtime"),
     ("Lean.ParserCompiler", "runtime"),
@@ -877,7 +896,6 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.DocString.Formatter", "docstring"),
     ("Lean.DocString.Markdown", "grind-elab"),
     ("Lean.DocString.Syntax", "runtime"),
-    ("Lean.DocString.Links", "runtime"),
     ("Lean.DocString", "docstring"),
     ("Lean.Elab.DocString", "docstring"),
     (
@@ -955,9 +973,6 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.Match", "elab-decl"),
     ("Lean.Elab.PatternVar", "elab-decl"),
     // Handed from frontend to tactic-do (coordinator, Dec 10).
-    ("Lean.Elab.SyntheticMVars", "tactic-do"),
-    ("Lean.Elab.BuiltinNotation", "tactic-do"),
-    ("Lean.Elab.Calc", "tactic-do"),
     ("Lean.Elab", "frontend"),
     ("Lean.Language", "frontend"),
     ("Lean", "olean/db"),
@@ -1160,4 +1175,29 @@ fn pristine_sources(root: &Path) -> Result<PathBuf, String> {
         }
     }
     Ok(dir.join("src"))
+}
+
+#[cfg(test)]
+mod owners_tests {
+    use super::OWNERS;
+
+    /// Every OWNERS row can match: no earlier row is the same module or a prefix of it (first
+    /// match wins; Dec 10, generic Lean.Data/Lean.Util rows silently shadowed later moves).
+    #[test]
+    fn no_owners_row_is_shadowed() {
+        let mut shadowed = vec![];
+        for (i, (m, o)) in OWNERS.iter().enumerate() {
+            if let Some((p, po)) = OWNERS[..i]
+                .iter()
+                .find(|(p, _)| *m == *p || m.starts_with(&format!("{p}.")))
+            {
+                shadowed.push(format!("{m} -> {o} (shadowed by {p} -> {po})"));
+            }
+        }
+        assert!(
+            shadowed.is_empty(),
+            "shadowed OWNERS rows:\n{}",
+            shadowed.join("\n")
+        );
+    }
 }
