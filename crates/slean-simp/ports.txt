@@ -813,3 +813,7 @@ _private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.
 _private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.Attr.3725168437._hygCtx._hyg.2 = meta_startup::init_fn_simp_simp_attr
 _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.774992428._hygCtx._hyg.2 = meta_startup::init_fn_congr_hypothesis_failed_exception_id
 _private.Lean.Meta.Tactic.Simp.SimpAll.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpAll.816399212._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_simp_all
+_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3898756595._hygCtx._hyg.2 = meta_startup::init_fn_congr_extension
+_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2 = meta_startup::congr_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2 = meta_startup::congr_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2 = meta_startup::init_fn_congr_attr
