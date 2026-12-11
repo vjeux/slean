@@ -577,6 +577,66 @@ pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) 
     mk_proof_over_app_go(m, e, &ty, n, LArray::new())
 }
 
+/// `checkComputable ref` (ToLCNF.lean): nothing to report when noncomputable code is ignored, for
+/// `Quot.mk`, `Quot.lift` and `withPtrEq` (compiled specially), an extern or implemented_by
+/// declaration, or a computable one. The two errors (a noncomputable declaration or its
+/// `_unsafe_rec` implementation; an axiom, quotient, inductive or theorem) come from the original,
+/// whose messages are Lean's `m!`/`f!` interpolations.
+pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
+    use lean_types::lean::environment::{
+        ConstantKind, EnvExtensionApi as _, PersistentEnvExtensionApi as _,
+    };
+    if m.ctx().ignore_noncomputable() {
+        return Ok(());
+    }
+    let name_is = |parts: &[&str]| {
+        use lean_containers::key::Key;
+        let target = parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+        r.key_eq(&target)
+    };
+    if name_is(&["Quot", "mk"]) || name_is(&["Quot", "lift"]) || name_is(&["withPtrEq"]) {
+        return Ok(());
+    }
+    let env = m.inner().inner().env().clone();
+    if lean_calls::lean::compiler::extern_attr::is_extern(env.clone(), r.clone())
+        || lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+            env.clone(),
+            r.clone(),
+        )
+        .get()
+        .is_some()
+    {
+        return Ok(());
+    }
+    // `isNoncomputable env declName` at its default, `noncomputableExt.toEnvExtension.asyncMode`.
+    let ext = lean_calls::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT
+        .get()
+        .downcast::<lean_types::lean::environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
+        .expect("noncomputableExt is a PersistentEnvExtension");
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    let noncomputable = |n: Name| {
+        lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(
+            env.clone(),
+            n,
+            &async_mode,
+        )
+    };
+    let unsafe_rec = Name::str(r.clone(), LString::new("_unsafe_rec"));
+    if noncomputable(r.clone()) || noncomputable(unsafe_rec) {
+        return orig::check_computable(m, r).map(|_| ());
+    }
+    let kind = lean_calls::lean::original_const_kind::get_original_const_kind_q(env, r.clone());
+    if matches!(
+        kind.get().map(|k| k.get()),
+        Some(ConstantKind::Axiom | ConstantKind::Quot | ConstantKind::Induct | ConstantKind::Thm)
+    ) {
+        return orig::check_computable(m, r).map(|_| ());
+    }
+    Ok(())
+}
+
 /// `toLCNFType type`: the state's `typeCache` entry, else LCNF.toLCNFType through `liftMetaM` and
 /// `applyToAny`, cached.
 pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
@@ -687,7 +747,7 @@ pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     let f = e.get_app_fn().clone();
     if let ExprView::Const { decl_name, .. } = f.view() {
         let decl_name = decl_name.clone();
-        lt::check_computable(m, decl_name.clone())?;
+        check_computable(m, decl_name.clone())?;
         let is = |n: &Name| &decl_name == n;
         if is(&crate::closed!(Name, n2("Quot", "lift"))) {
             return lt::visit_quot_lift(m, e);
