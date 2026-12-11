@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9df0358bd42aed7f
+//! ports.txt fingerprint: 1bdcf18f06fc86e0
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -460,12 +460,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_regular_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular.elim._redArg def (TObject, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_skip_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_skip_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___redArg(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature._redArg (boxed)
-        l_Lean_PrettyPrinter_Delaborator_delabLazyBinop(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabLazyBinop def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_delabLazyBinop___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.delabLazyBinop (boxed)
     ];
     aliases [l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind, l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind_default];
     globals [l_Lean_PrettyPrinter_Delaborator_instInhabitedAppImplicitArg, l_Lean_PrettyPrinter_Delaborator_instInhabitedAppImplicitArg_default];
@@ -677,6 +671,70 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Delaborator.delabLetE" = crate::delab_builtins::entries13::delab_let_e {
         fn l_Lean_PrettyPrinter_Delaborator_delabLetE(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_delabLetE___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature" = crate::delab_builtins::entries_sig::delab_forall_params_with_signature_entry {
+        fn l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___boxed;
+        red_arg l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___redArg___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabParams" = crate::delab_builtins::entries_sig::delab_params_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParams(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParams___boxed;
+        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParams___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParams___redArg___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabParamsAux" = crate::delab_builtins::entries_sig::delab_params_aux_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux___boxed;
+        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux___redArg___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabTy" = crate::delab_builtins::entries_sig::delab_ty_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabTy(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabTy___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.processSpine" = crate::delab_builtins::entries_sig::process_spine_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_processSpine(x0: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x1: lean_types::lean::sub_expr::SubExpr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_processSpine___boxed;
+    }
+    global l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_ppPiPreserveNames = crate::delab_builtins::entries_sig::pp_pi_preserve_names_entry;
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.evalSyntaxConstantUnsafe" = crate::delab_builtins::entries_sig::eval_syntax_constant_unsafe_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_evalSyntaxConstantUnsafe(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::data::options::Options, x2: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_evalSyntaxConstantUnsafe___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.collectStructFields" = crate::delab_builtins::entries_collect_struct_fields::collect_struct_fields_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_collectStructFields(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::level::Level>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x4: lean_obj::Obj, x5: lean_types::lean::declaration::ConstructorVal, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_collectStructFields___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallBinders" = crate::delab_builtins::entries_binders::delab_forall_binders_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallBinders(x0: bool, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_types::init::prelude::Syntax>, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallBinders___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.skippingBinders" = crate::delab_builtins::entries_binders::skipping_binders_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders___boxed;
+        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders___redArg___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.skippingBinders.loop" = crate::delab_builtins::entries_binders::skipping_binders_loop_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: lean_obj::Nat, x5: lean_obj::LArray<lean_types::init::prelude::Name>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop___boxed;
+        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop___redArg___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.skippingBinders.loop.visitLambda" = crate::delab_builtins::entries_binders::skipping_binders_visit_lambda_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop_visitLambda(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: lean_obj::Nat, x5: lean_obj::LArray<lean_types::init::prelude::Name>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop_visitLambda___boxed;
+        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop_visitLambda___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop_visitLambda___redArg___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabBinders" = crate::delab_builtins::entries_binders::delab_binders_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabBinders(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: lean_obj::LArray<lean_types::init::prelude::Syntax>, x2: bool, x3: bool, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabBinders___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.delabLazyBinop" = crate::delab_builtins::entries_binders::delab_lazy_binop_entry {
+        fn l_Lean_PrettyPrinter_Delaborator_delabLazyBinop(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_delabLazyBinop___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.withoutParentProjections" = crate::delab_builtins::entries_sig::without_parent_projections_entry {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_withoutParentProjections(x0: _ O, x1: bool, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_withoutParentProjections___boxed;
+        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_withoutParentProjections___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_withoutParentProjections___redArg___boxed;
     }
     port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.shouldGroupWithNext" = crate::delab_builtins::entries14::should_group_with_next {
         fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_shouldGroupWithNext(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::DelabM<'_>;
@@ -2275,74 +2333,6 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_2" = crate::delab_consts::trav_entries::par_modify_get {
         fn l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_delaborator_builtins_pending;
-    port "Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature" = crate::delab_builtins::entries_sig::delab_forall_params_with_signature_entry {
-        fn l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
-        boxed l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___boxed;
-        red_arg l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___redArg___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabParams" = crate::delab_builtins::entries_sig::delab_params_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParams(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParams___boxed;
-        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParams___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParams___redArg___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabParamsAux" = crate::delab_builtins::entries_sig::delab_params_aux_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux___boxed;
-        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux___redArg___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabTy" = crate::delab_builtins::entries_sig::delab_ty_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabTy(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabTy___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.processSpine" = crate::delab_builtins::entries_sig::process_spine_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_processSpine(x0: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x1: lean_types::lean::sub_expr::SubExpr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_processSpine___boxed;
-    }
-    global l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_ppPiPreserveNames = crate::delab_builtins::entries_sig::pp_pi_preserve_names_entry;
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.evalSyntaxConstantUnsafe" = crate::delab_builtins::entries_sig::eval_syntax_constant_unsafe_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_evalSyntaxConstantUnsafe(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::data::options::Options, x2: lean_types::init::prelude::Name) -> lean_obj::Obj;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_evalSyntaxConstantUnsafe___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.collectStructFields" = crate::delab_builtins::entries_collect_struct_fields::collect_struct_fields_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_collectStructFields(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::level::Level>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x4: lean_obj::Obj, x5: lean_types::lean::declaration::ConstructorVal, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_collectStructFields___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallBinders" = crate::delab_builtins::entries_binders::delab_forall_binders_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallBinders(x0: bool, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_types::init::prelude::Syntax>, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallBinders___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.skippingBinders" = crate::delab_builtins::entries_binders::skipping_binders_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders___boxed;
-        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders___redArg___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.skippingBinders.loop" = crate::delab_builtins::entries_binders::skipping_binders_loop_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: lean_obj::Nat, x5: lean_obj::LArray<lean_types::init::prelude::Name>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop___boxed;
-        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop___redArg___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.skippingBinders.loop.visitLambda" = crate::delab_builtins::entries_binders::skipping_binders_visit_lambda_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop_visitLambda(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: lean_obj::Nat, x5: lean_obj::LArray<lean_types::init::prelude::Name>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop_visitLambda___boxed;
-        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop_visitLambda___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_skippingBinders_loop_visitLambda___redArg___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabBinders" = crate::delab_builtins::entries_binders::delab_binders_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabBinders(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: lean_obj::LArray<lean_types::init::prelude::Syntax>, x2: bool, x3: bool, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabBinders___boxed;
-    }
-    port "Lean.PrettyPrinter.Delaborator.delabLazyBinop" = crate::delab_builtins::entries_binders::delab_lazy_binop_entry {
-        fn l_Lean_PrettyPrinter_Delaborator_delabLazyBinop(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
-        boxed l_Lean_PrettyPrinter_Delaborator_delabLazyBinop___boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.withoutParentProjections" = crate::delab_builtins::entries_sig::without_parent_projections_entry {
-        fn l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_withoutParentProjections(x0: _ O, x1: bool, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
-        boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_withoutParentProjections___boxed;
-        red_arg l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_withoutParentProjections___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_withoutParentProjections___redArg___boxed;
     }
 }
 
