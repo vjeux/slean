@@ -72,7 +72,19 @@ partial def recvMsg (client : TCP.Socket.Client) : IO String := do
     cmd := (← IO.appPath).toString, args := #["--run", file.toString],
     stdout := .null, stderr := .null }
   let t ← server.accept |>.toIO
-  let client ← t.block
+  -- the client connects, or exits (or hangs): a dead client fails the test instead of leaving the
+  -- server waiting forever
+  let mut client? : Option TCP.Socket.Client := none
+  for _ in [0:1200] do
+    if ← IO.hasFinished t then
+      client? := some (← t.block)
+      break
+    if let some code ← child.tryWait then
+      throw <| .userError s!"the idbg client exited with {code} before connecting"
+    IO.sleep 100
+  let some client := client? | do
+    child.kill
+    throw <| .userError "the idbg client did not connect within 120 s"
   sendMsg client (Json.mkObj [("type", exprJ ty), ("value", exprJ value)]).compress
   let result ← recvMsg client
   let t ← client.shutdown |>.toIO
