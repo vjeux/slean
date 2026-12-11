@@ -793,3 +793,33 @@ macro_rules! builtin_options {
         $crate::data::options::register_builtin_int_option($n, ::lean_obj::Int::from_i64($def), $descr, $r)
     };
 }
+
+/// A deprecated `register_builtin_option <name> : Bool := { defValue, descr, deprecation? := some
+/// { since, text? } }`: its `initFn` ([`register_builtin_bool_option`] with the deprecation).
+pub fn register_builtin_bool_option_deprecated(
+    name: Name,
+    def_value: bool,
+    descr: &str,
+    r#ref: Name,
+    since: &str,
+    text: Option<&str>,
+) -> Result<LeanOption<Obj>, IoError> {
+    use lean_types::lean::data::options::{OptionDeprecation, OptionDeprecationApi as _};
+    let deprecation = OptionDeprecation::mk(
+        LString::new(since),
+        match text {
+            Some(t) => LOption::some(LString::new(t)),
+            None => LOption::none(),
+        },
+        LOption::none(),
+    );
+    let decl = OptionDecl::mk(
+        name.clone(),
+        r#ref,
+        DataValue::of_bool(def_value),
+        LString::new(descr),
+        LOption::some(deprecation),
+    );
+    register_option(name.clone(), lean_obj::Shared::new(decl).into_inner())?;
+    Ok(LeanOption::mk(name, Obj::boxed(def_value as usize)))
+}
