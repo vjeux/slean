@@ -320,7 +320,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_expandDefContract___regBuiltin_Lean_Elab_Tactic_Do_expandDefContract__1, init l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_expandDefContract___regBuiltin_Lean_Elab_Tactic_Do_expandDefContract_docString__3, init l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractEPosts___regBuiltin_Lean_Elab_Tactic_Do_elabContractEPosts__1, init l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractEPosts___regBuiltin_Lean_Elab_Tactic_Do_elabContractEPosts_docString__3, init l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractNotice___regBuiltin_Lean_Elab_Tactic_Do_elabContractNotice__1, init l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractNotice___regBuiltin_Lean_Elab_Tactic_Do_elabContractNotice_docString__3, init l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabDoAssertion___regBuiltin_Lean_Elab_Tactic_Do_elabDoAssertion__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_expandDefContract___regBuiltin_Lean_Elab_Tactic_Do_expandDefContract__1 "Lean.Elab.Tactic.Do.expandDefContract" Declare, builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_expandDefContract___regBuiltin_Lean_Elab_Tactic_Do_expandDefContract_docString__3 "Lean.Elab.Tactic.Do.expandDefContract" DocString, builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractEPosts___regBuiltin_Lean_Elab_Tactic_Do_elabContractEPosts__1 "Lean.Elab.Tactic.Do.elabContractEPosts" Declare, builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractEPosts___regBuiltin_Lean_Elab_Tactic_Do_elabContractEPosts_docString__3 "Lean.Elab.Tactic.Do.elabContractEPosts" DocString, builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractNotice___regBuiltin_Lean_Elab_Tactic_Do_elabContractNotice__1 "Lean.Elab.Tactic.Do.elabContractNotice" Declare, builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractNotice___regBuiltin_Lean_Elab_Tactic_Do_elabContractNotice_docString__3 "Lean.Elab.Tactic.Do.elabContractNotice" DocString, builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabDoAssertion___regBuiltin_Lean_Elab_Tactic_Do_elabDoAssertion__1 "Lean.Elab.Tactic.Do.elabDoAssertion" Declare] meta [];
     port "Lean.Elab.Tactic.Do.contractBinderIdents" = crate::do_::contract::exports::contract_binder_idents {
         fn l_Lean_Elab_Tactic_Do_contractBinderIdents(x0: lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
     }
@@ -486,7 +486,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Assumption_0__Lean_Elab_Tactic_Do_ProofMode_elabMAssumption___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMAssumption__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Assumption_0__Lean_Elab_Tactic_Do_ProofMode_elabMAssumption___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMAssumption__1 "Lean.Elab.Tactic.Do.ProofMode.elabMAssumption" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.MGoal.assumption" = crate::do_::proof_mode::assumption::exports::mgoal_assumption {
         fn l_Lean_Elab_Tactic_Do_ProofMode_MGoal_assumption(x0: lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_MGoal_assumption___boxed;
@@ -515,7 +515,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Basic_0__Lean_Elab_Tactic_Do_ProofMode_elabMStart___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMStart__1, init l___private_Lean_Elab_Tactic_Do_ProofMode_Basic_0__Lean_Elab_Tactic_Do_ProofMode_elabMStop___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMStop__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Basic_0__Lean_Elab_Tactic_Do_ProofMode_elabMStart___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMStart__1 "Lean.Elab.Tactic.Do.ProofMode.elabMStart" Declare, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Basic_0__Lean_Elab_Tactic_Do_ProofMode_elabMStop___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMStop__1 "Lean.Elab.Tactic.Do.ProofMode.elabMStop" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.mStart" = crate::do_::proof_mode::basic::exports::m_start {
         fn l_Lean_Elab_Tactic_Do_ProofMode_mStart(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::elab::tactic::r#do::proof_mode::basic::MStartResult via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_mStart___boxed;
@@ -557,7 +557,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Cases_0__Lean_Elab_Tactic_Do_ProofMode_initFn_00___x40_Lean_Elab_Tactic_Do_ProofMode_Cases_723085142____hygCtx___hyg_2_, init l___private_Lean_Elab_Tactic_Do_ProofMode_Cases_0__Lean_Elab_Tactic_Do_ProofMode_elabMCases___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMCases__1] meta [];
+    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Cases_0__Lean_Elab_Tactic_Do_ProofMode_initFn_00___x40_Lean_Elab_Tactic_Do_ProofMode_Cases_723085142____hygCtx___hyg_2_, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Cases_0__Lean_Elab_Tactic_Do_ProofMode_elabMCases___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMCases__1 "Lean.Elab.Tactic.Do.ProofMode.elabMCases" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.synthIsAnd" = crate::do_::proof_mode::cases::exports::synth_is_and {
         fn l_Lean_Elab_Tactic_Do_ProofMode_synthIsAnd(x0: lean_types::lean::level::Level, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_synthIsAnd___boxed;
@@ -595,7 +595,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Clear_0__Lean_Elab_Tactic_Do_ProofMode_elabMClear___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMClear__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Clear_0__Lean_Elab_Tactic_Do_ProofMode_elabMClear___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMClear__1 "Lean.Elab.Tactic.Do.ProofMode.elabMClear" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.elabMClear" = crate::do_::proof_mode::clear::exports::elab_m_clear {
         fn l_Lean_Elab_Tactic_Do_ProofMode_elabMClear(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_elabMClear___boxed;
@@ -615,7 +615,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Constructor_0__Lean_Elab_Tactic_Do_ProofMode_elabMConstructor___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMConstructor__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Constructor_0__Lean_Elab_Tactic_Do_ProofMode_elabMConstructor___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMConstructor__1 "Lean.Elab.Tactic.Do.ProofMode.elabMConstructor" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.mConstructorCore" = crate::do_::proof_mode::constructor::exports::m_constructor_core {
         fn l_Lean_Elab_Tactic_Do_ProofMode_mConstructorCore(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Prod<lean_types::lean::expr::MVarId, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_mConstructorCore___boxed;
@@ -639,7 +639,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabMGoal___regBuiltin___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabMGoal__1, init l___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabHypMarker___regBuiltin___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabHypMarker__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabMGoal___regBuiltin___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabMGoal__1 "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabMGoal" Declare, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabHypMarker___regBuiltin___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabHypMarker__1 "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabHypMarker" Declare] meta [];
     port "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabMGoal" = crate::do_::proof_mode::delab::exports::delab_mgoal {
         fn l___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabMGoal(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
         boxed l___private_Lean_Elab_Tactic_Do_ProofMode_Delab_0__Lean_Elab_Tactic_Do_ProofMode_delabMGoal___boxed;
@@ -668,7 +668,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Exact_0__Lean_Elab_Tactic_Do_ProofMode_elabMExact___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMExact__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Exact_0__Lean_Elab_Tactic_Do_ProofMode_elabMExact___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMExact__1 "Lean.Elab.Tactic.Do.ProofMode.elabMExact" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.MGoal.exact" = crate::do_::proof_mode::exact::exports::mgoal_exact {
         fn l_Lean_Elab_Tactic_Do_ProofMode_MGoal_exact(x0: lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_MGoal_exact___boxed;
@@ -695,7 +695,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Exfalso_0__Lean_Elab_Tactic_Do_ProofMode_elabMExfalso___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMExfalso__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Exfalso_0__Lean_Elab_Tactic_Do_ProofMode_elabMExfalso___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMExfalso__1 "Lean.Elab.Tactic.Do.ProofMode.elabMExfalso" Declare] meta [];
     port "_private.Lean.Elab.Tactic.Do.ProofMode.Exfalso.0.Lean.Elab.Tactic.Do.ProofMode.falseProp" = crate::do_::proof_mode::exfalso::exports::false_prop {
         fn l___private_Lean_Elab_Tactic_Do_ProofMode_Exfalso_0__Lean_Elab_Tactic_Do_ProofMode_falseProp(x0: lean_types::lean::level::Level, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
     }
@@ -762,7 +762,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Frame_0__Lean_Elab_Tactic_Do_ProofMode_elabMFrame___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMFrame__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Frame_0__Lean_Elab_Tactic_Do_ProofMode_elabMFrame___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMFrame__1 "Lean.Elab.Tactic.Do.ProofMode.elabMFrame" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.transferHypNames" = crate::do_::proof_mode::frame::exports::transfer_hyp_names {
         fn l_Lean_Elab_Tactic_Do_ProofMode_transferHypNames(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_transferHypNames___boxed;
@@ -789,7 +789,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Have_0__Lean_Elab_Tactic_Do_ProofMode_elabMDup___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMDup__1, init l___private_Lean_Elab_Tactic_Do_ProofMode_Have_0__Lean_Elab_Tactic_Do_ProofMode_elabMHave___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMHave__1, init l___private_Lean_Elab_Tactic_Do_ProofMode_Have_0__Lean_Elab_Tactic_Do_ProofMode_elabMReplace___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMReplace__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Have_0__Lean_Elab_Tactic_Do_ProofMode_elabMDup___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMDup__1 "Lean.Elab.Tactic.Do.ProofMode.elabMDup" Declare, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Have_0__Lean_Elab_Tactic_Do_ProofMode_elabMHave___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMHave__1 "Lean.Elab.Tactic.Do.ProofMode.elabMHave" Declare, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Have_0__Lean_Elab_Tactic_Do_ProofMode_elabMReplace___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMReplace__1 "Lean.Elab.Tactic.Do.ProofMode.elabMReplace" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.elabMDup" = crate::do_::proof_mode::have::exports::elab_m_dup {
         fn l_Lean_Elab_Tactic_Do_ProofMode_elabMDup(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_elabMDup___boxed;
@@ -824,7 +824,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Intro_0__Lean_Elab_Tactic_Do_ProofMode_elabMIntro___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMIntro__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Intro_0__Lean_Elab_Tactic_Do_ProofMode_elabMIntro___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMIntro__1 "Lean.Elab.Tactic.Do.ProofMode.elabMIntro" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.elabMIntro" = crate::do_::proof_mode::intro::exports::elab_m_intro {
         fn l_Lean_Elab_Tactic_Do_ProofMode_elabMIntro(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_elabMIntro___boxed;
@@ -844,7 +844,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_LeftRight_0__Lean_Elab_Tactic_Do_ProofMode_elabMLeft___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMLeft__1, init l___private_Lean_Elab_Tactic_Do_ProofMode_LeftRight_0__Lean_Elab_Tactic_Do_ProofMode_elabMRight___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMRight__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_LeftRight_0__Lean_Elab_Tactic_Do_ProofMode_elabMLeft___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMLeft__1 "Lean.Elab.Tactic.Do.ProofMode.elabMLeft" Declare, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_LeftRight_0__Lean_Elab_Tactic_Do_ProofMode_elabMRight___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMRight__1 "Lean.Elab.Tactic.Do.ProofMode.elabMRight" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.mLeftRightCore" = crate::do_::proof_mode::left_right::exports::m_left_right_core {
         fn l_Lean_Elab_Tactic_Do_ProofMode_mLeftRightCore(x0: bool, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_mLeftRightCore___boxed;
@@ -1003,7 +1003,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Pure_0__Lean_Elab_Tactic_Do_ProofMode_elabMPure___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMPure__1, init l___private_Lean_Elab_Tactic_Do_ProofMode_Pure_0__Lean_Elab_Tactic_Do_ProofMode_elabMPureIntro___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMPureIntro__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Pure_0__Lean_Elab_Tactic_Do_ProofMode_elabMPure___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMPure__1 "Lean.Elab.Tactic.Do.ProofMode.elabMPure" Declare, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Pure_0__Lean_Elab_Tactic_Do_ProofMode_elabMPureIntro___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMPureIntro__1 "Lean.Elab.Tactic.Do.ProofMode.elabMPureIntro" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.elabMPureIntro" = crate::do_::proof_mode::pure::exports::elab_m_pure_intro {
         fn l_Lean_Elab_Tactic_Do_ProofMode_elabMPureIntro(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_elabMPureIntro___boxed;
@@ -1042,7 +1042,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Refine_0__Lean_Elab_Tactic_Do_ProofMode_elabMRefine___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMRefine__1, init l___private_Lean_Elab_Tactic_Do_ProofMode_Refine_0__Lean_Elab_Tactic_Do_ProofMode_elabMExists___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMExists__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Refine_0__Lean_Elab_Tactic_Do_ProofMode_elabMRefine___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMRefine__1 "Lean.Elab.Tactic.Do.ProofMode.elabMRefine" Declare, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Refine_0__Lean_Elab_Tactic_Do_ProofMode_elabMExists___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMExists__1 "Lean.Elab.Tactic.Do.ProofMode.elabMExists" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.patAsTerm" = crate::do_::proof_mode::refine::exports::pat_as_term {
         fn l_Lean_Elab_Tactic_Do_ProofMode_patAsTerm(x0: lean_types::lean_std::tactic::r#do::syntax::MRefinePat, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_patAsTerm___boxed;
@@ -1073,7 +1073,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_RenameI_0__Lean_Elab_Tactic_Do_ProofMode_elabMRenameI___regBuiltin___private_Lean_Elab_Tactic_Do_ProofMode_RenameI_0__Lean_Elab_Tactic_Do_ProofMode_elabMRenameI__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_RenameI_0__Lean_Elab_Tactic_Do_ProofMode_elabMRenameI___regBuiltin___private_Lean_Elab_Tactic_Do_ProofMode_RenameI_0__Lean_Elab_Tactic_Do_ProofMode_elabMRenameI__1 "_private.Lean.Elab.Tactic.Do.ProofMode.RenameI.0.Lean.Elab.Tactic.Do.ProofMode.elabMRenameI" Declare] meta [];
     port "_private.Lean.Elab.Tactic.Do.ProofMode.RenameI.0.Lean.Elab.Tactic.Do.ProofMode.elabMRenameI" = crate::do_::proof_mode::rename_i::exports::elab_m_rename_i {
         fn l___private_Lean_Elab_Tactic_Do_ProofMode_RenameI_0__Lean_Elab_Tactic_Do_ProofMode_elabMRenameI(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l___private_Lean_Elab_Tactic_Do_ProofMode_RenameI_0__Lean_Elab_Tactic_Do_ProofMode_elabMRenameI___boxed;
@@ -1097,7 +1097,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Revert_0__Lean_Elab_Tactic_Do_ProofMode_elabMRevert___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMRevert__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Revert_0__Lean_Elab_Tactic_Do_ProofMode_elabMRevert___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMRevert__1 "Lean.Elab.Tactic.Do.ProofMode.elabMRevert" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.elabMRevert" = crate::do_::proof_mode::revert::exports::elab_m_revert {
         fn l_Lean_Elab_Tactic_Do_ProofMode_elabMRevert(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_elabMRevert___boxed;
@@ -1119,7 +1119,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Specialize_0__Lean_Elab_Tactic_Do_ProofMode_initFn_00___x40_Lean_Elab_Tactic_Do_ProofMode_Specialize_1458348229____hygCtx___hyg_2_, init l___private_Lean_Elab_Tactic_Do_ProofMode_Specialize_0__Lean_Elab_Tactic_Do_ProofMode_elabMSpecialize___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMSpecialize__1, init l___private_Lean_Elab_Tactic_Do_ProofMode_Specialize_0__Lean_Elab_Tactic_Do_ProofMode_elabMspecializePure___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMspecializePure__1] meta [];
+    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_ProofMode_Specialize_0__Lean_Elab_Tactic_Do_ProofMode_initFn_00___x40_Lean_Elab_Tactic_Do_ProofMode_Specialize_1458348229____hygCtx___hyg_2_, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Specialize_0__Lean_Elab_Tactic_Do_ProofMode_elabMSpecialize___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMSpecialize__1 "Lean.Elab.Tactic.Do.ProofMode.elabMSpecialize" Declare, builtin l___private_Lean_Elab_Tactic_Do_ProofMode_Specialize_0__Lean_Elab_Tactic_Do_ProofMode_elabMspecializePure___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMspecializePure__1 "Lean.Elab.Tactic.Do.ProofMode.elabMspecializePure" Declare] meta [];
     port "Lean.Elab.Tactic.Do.ProofMode.mSpecializeImpStateful" = crate::do_::proof_mode::specialize::exports::m_specialize_imp_stateful {
         fn l_Lean_Elab_Tactic_Do_ProofMode_mSpecializeImpStateful(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::init::prelude::TSyntax, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Do_ProofMode_mSpecializeImpStateful___boxed;
@@ -1162,7 +1162,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_Spec_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_Spec_1517127360____hygCtx___hyg_2_, init l___private_Lean_Elab_Tactic_Do_Spec_0__Lean_Elab_Tactic_Do_elabMSpecNoBind___regBuiltin___private_Lean_Elab_Tactic_Do_Spec_0__Lean_Elab_Tactic_Do_elabMSpecNoBind__1] meta [];
+    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_Spec_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_Spec_1517127360____hygCtx___hyg_2_, builtin l___private_Lean_Elab_Tactic_Do_Spec_0__Lean_Elab_Tactic_Do_elabMSpecNoBind___regBuiltin___private_Lean_Elab_Tactic_Do_Spec_0__Lean_Elab_Tactic_Do_elabMSpecNoBind__1 "_private.Lean.Elab.Tactic.Do.Spec.0.Lean.Elab.Tactic.Do.elabMSpecNoBind" Declare] meta [];
     port "_private.Lean.Elab.Tactic.Do.Spec.0.Lean.Elab.Tactic.Do.mkProj'" = crate::do_::spec::exports::mk_proj_prime {
         fn l___private_Lean_Elab_Tactic_Do_Spec_0__Lean_Elab_Tactic_Do_mkProj_x27(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_Do_Spec_0__Lean_Elab_Tactic_Do_mkProj_x27___boxed;
@@ -1198,7 +1198,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondNoThrow___regBuiltin___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondNoThrow__1, init l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondMayThrow___regBuiltin___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondMayThrow__1, init l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_elabTriple___regBuiltin___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_elabTriple__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondNoThrow___regBuiltin___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondNoThrow__1 "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondNoThrow" Declare, builtin l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondMayThrow___regBuiltin___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondMayThrow__1 "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondMayThrow" Declare, builtin l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_elabTriple___regBuiltin___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_elabTriple__1 "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.elabTriple" Declare] meta [];
     port "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.elabTriple" = crate::do_::syntax::exports::elab_triple {
         fn l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_elabTriple(x0: lean_types::init::prelude::Syntax, x1: &lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_elabTriple___boxed;
@@ -1232,7 +1232,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_VCGen_0__Lean_Elab_Tactic_Do_elabMVCGen___regBuiltin_Lean_Elab_Tactic_Do_elabMVCGen__1, init l___private_Lean_Elab_Tactic_Do_VCGen_0__Lean_Elab_Tactic_Do_elabMVCGenHint___regBuiltin_Lean_Elab_Tactic_Do_elabMVCGenHint__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Tactic_Do_VCGen_0__Lean_Elab_Tactic_Do_elabMVCGen___regBuiltin_Lean_Elab_Tactic_Do_elabMVCGen__1 "Lean.Elab.Tactic.Do.elabMVCGen" Declare, builtin l___private_Lean_Elab_Tactic_Do_VCGen_0__Lean_Elab_Tactic_Do_elabMVCGenHint___regBuiltin_Lean_Elab_Tactic_Do_elabMVCGenHint__1 "Lean.Elab.Tactic.Do.elabMVCGenHint" Declare] meta [];
     port "_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.ProofMode.MGoal.withNewProg" = crate::do_::vc_gen::exports::mgoal_with_new_prog {
         fn l___private_Lean_Elab_Tactic_Do_VCGen_0__Lean_Elab_Tactic_Do_ProofMode_MGoal_withNewProg(x0: lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal, x1: lean_types::lean::expr::Expr) -> lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal;
     }
@@ -1860,7 +1860,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_Elab_Tactic_VCGen_Frontend_0__experimental_vcgen];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_VCGen_Frontend_0__experimental_vcgen, init l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen___regBuiltin___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen__1, init l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen___regBuiltin___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen_docString__3, init l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_elabVCGen___regBuiltin_Lean_Elab_Tactic_VCGen_elabVCGen__1, init l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_elabVCGen___regBuiltin_Lean_Elab_Tactic_VCGen_elabVCGen_docString__3] meta [];
+    init_steps runtime [init l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_VCGen_Frontend_0__experimental_vcgen, builtin l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen___regBuiltin___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen__1 "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen" Declare, builtin l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen___regBuiltin___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen_docString__3 "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen" DocString, builtin l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_elabVCGen___regBuiltin_Lean_Elab_Tactic_VCGen_elabVCGen__1 "Lean.Elab.Tactic.VCGen.elabVCGen" Declare, builtin l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_elabVCGen___regBuiltin_Lean_Elab_Tactic_VCGen_elabVCGen_docString__3 "Lean.Elab.Tactic.VCGen.elabVCGen" DocString] meta [];
     port "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.isWPMonad" = crate::vc_gen::frontend::exports::is_wp_monad {
         fn l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_isWPMonad(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_isWPMonad___boxed;

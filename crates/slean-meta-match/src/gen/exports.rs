@@ -1314,7 +1314,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_matchPatternAttr];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_initFn_00___x40_Lean_Meta_Match_MatchPatternAttr_2799799417____hygCtx___hyg_2_ -> l_Lean_matchPatternAttr, init l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_matchPatternAttr___regBuiltin_Lean_matchPatternAttr_docString__1, init l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_matchPatternAttr___regBuiltin_Lean_matchPatternAttr_declRange__3] meta [];
+    init_steps runtime [init l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_initFn_00___x40_Lean_Meta_Match_MatchPatternAttr_2799799417____hygCtx___hyg_2_ -> l_Lean_matchPatternAttr, builtin l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_matchPatternAttr___regBuiltin_Lean_matchPatternAttr_docString__1 "Lean.matchPatternAttr" DocString, builtin l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_matchPatternAttr___regBuiltin_Lean_matchPatternAttr_declRange__3 "Lean.matchPatternAttr" DeclRange] meta [];
     port "Lean.hasMatchPatternAttribute" = crate::match_::match_pattern_attr::exports::has_match_pattern_attribute {
         fn l_Lean_hasMatchPatternAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_hasMatchPatternAttribute___boxed;
