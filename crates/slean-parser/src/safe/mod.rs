@@ -11,6 +11,7 @@ pub mod doc_entries;
 pub mod doc_extension;
 pub mod doc_formatter;
 pub mod doc_printer;
+pub mod doc_quot;
 pub mod doc_syntax;
 pub mod entries;
 pub mod entries2;

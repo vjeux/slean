@@ -84,6 +84,11 @@ static DEFAULT_INFO: LeanLazy<ParserInfo> = LeanLazy::new(|| {
     )
 });
 
+/// The default info, for the parsers of `doc_quot`.
+pub(crate) fn default_info() -> ParserInfo {
+    DEFAULT_INFO.get().clone()
+}
+
 static VERSO_TEXT: LeanLazy<Parser> =
     LeanLazy::new(|| mk_antiquot(&s("versoText"), &n("versoText"), true, false));
 /// `versoText`.
