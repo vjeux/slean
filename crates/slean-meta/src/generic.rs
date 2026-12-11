@@ -2030,3 +2030,46 @@ pub fn freshen_lctx_user_names_since_idx(
     );
     monad_bind(&monad, get_mctx, cont)
 }
+
+/// `withInstancesTypeCheckNote e x`: `x` with the lazy note appended to its error messages
+/// (`Meta.mapError`). The note is empty when `e` type-checks at `.implicit` transparency;
+/// otherwise it gives the type-check error.
+pub fn with_instances_type_check_note(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    e: Expr,
+    x: Obj,
+) -> Obj {
+    let es = lean_obj::LArray::from_vec(vec![e.clone()]);
+    let act = Closure::from_monadic_fn_with::<MetaFamily>(vec![e.into_obj()], 0, |m, caps, _| {
+        let e = Expr::cast_ref(&caps[0]).clone();
+        let r = lean_obj::except::try_catch(
+            m,
+            |m| {
+                crate::check::check(
+                    m,
+                    &e,
+                    lean_types::init::meta_types::TransparencyMode::Implicit,
+                )?;
+                Ok(lean_calls::lean::message::NIL.get().clone())
+            },
+            |_, ex: Exception| {
+                let msg = slean_core::m!(
+                    "The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investigate the source of the issue.\nFull error:",
+                    slean_core::rt::message::indent_d(
+                        lean_calls::lean::exception::to_message_data(ex)
+                    )
+                );
+                Ok(lean_calls::lean::message::note(msg))
+            },
+        );
+        r.map(Value::into_obj).map_err(Value::into_obj)
+    });
+    let note = crate::basic_misc::message_data_of_lazy_m(act.into_obj(), es);
+    let f = Closure::from_fn_with(vec![note.into_obj()], 1, |caps, args| {
+        use lean_types::lean::message::{MessageData, MessageDataApi as _};
+        let m = MessageData::from_obj(args.into_iter().next().expect("the message"));
+        MessageData::compose(m, MessageData::cast_ref(&caps[0]).clone()).into_obj()
+    });
+    map_error(ctl, monad, x, f.into_obj())
+}

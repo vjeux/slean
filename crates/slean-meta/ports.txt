@@ -1142,3 +1142,7 @@ Lean.Meta.withLocalDeclNoLocalInstanceUpdate = basic_misc::exports::with_local_d
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.synth
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.tryAnswer
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.Waiter.isRoot
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.insert = discr_tree::main::exports::insert_e
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.instInhabitedTrie = discr_tree::basic::exports::inst_inhabited_trie
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.format = discr_tree::basic::exports::format_e
+# pending (batch off until the landing gate): Lean.Meta.withInstancesTypeCheckNote = generic::with_instances_type_check_note

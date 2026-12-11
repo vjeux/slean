@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9513ca6eb79b3206
+//! ports.txt fingerprint: 8a9cca8a2182355b
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6383,6 +6383,35 @@ lean_obj::export! {
     }
     port "Lean.Meta.AbstractMVars.mkFreshFVarId" = crate::abstract_mvars::exports::mk_fresh_fvar_id_e {
         fn l_Lean_Meta_AbstractMVars_mkFreshFVarId(x0: lean_types::lean::meta::abstract_m_vars::State) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_check_pending;
+    port "Lean.Meta.withInstancesTypeCheckNote" = crate::generic::with_instances_type_check_note {
+        fn l_Lean_Meta_withInstancesTypeCheckNote(x0: _ O, x1: _ O, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withInstancesTypeCheckNote___redArg(x2, x3, x4, x5);
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_discrtree_basic_pending;
+    port "Lean.Meta.DiscrTree.instInhabitedTrie" = crate::discr_tree::basic::exports::inst_inhabited_trie {
+        fn l_Lean_Meta_DiscrTree_instInhabitedTrie(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_DiscrTree_instInhabitedTrie___redArg(void) boxed l_Lean_Meta_DiscrTree_instInhabitedTrie___redArg___boxed;
+    }
+    port "Lean.Meta.DiscrTree.format" = crate::discr_tree::basic::exports::format_e {
+        fn l_Lean_Meta_DiscrTree_format(x0: _ O, x1: lean_types::init::data::format::basic::ToFormat<lean_obj::Obj>, x2: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>) -> lean_types::init::data::format::basic::Format;
+        red_arg l_Lean_Meta_DiscrTree_format___redArg(x1, x2);
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_discrtree_main_pending;
+    port "Lean.Meta.DiscrTree.insert" = crate::discr_tree::main::exports::insert_e {
+        fn l_Lean_Meta_DiscrTree_insert(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: bool, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_DiscrTree_insert___boxed;
+        red_arg l_Lean_Meta_DiscrTree_insert___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_DiscrTree_insert___redArg___boxed;
     }
 }
 

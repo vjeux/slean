@@ -830,6 +830,24 @@ fn process<V: Value>(
 /// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
 
+    /// `DiscrTree.insert d e v noIndexAtArgs` (with its `BEq` instance): `e`'s path gets `v`.
+    pub fn insert_e(
+        m: &mut MetaM<'_>,
+        beq: lean_types::init::prelude::BEq<lean_obj::Obj>,
+        d: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>,
+        e: Expr,
+        v: lean_obj::Obj,
+        no_index_at_args: bool,
+    ) -> MetaResult<lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>> {
+        let keys = super::mk_path(m, e, no_index_at_args)?;
+        Ok(crate::discr_tree::basic::insert_key_value(
+            lean_obj::Value::into_obj(beq),
+            d,
+            &keys,
+            v,
+        ))
+    }
+
     /// `Key.arity k`: the key's argument count as Lean's `Nat` (a projection counts its
     /// structure).
     pub fn key_arity_e(k: &Key) -> Nat {

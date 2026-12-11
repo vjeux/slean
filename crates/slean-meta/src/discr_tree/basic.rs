@@ -422,6 +422,80 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
 /// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
 
+    /// `instInhabitedTrie`: `⟨.node #[] #[]⟩` (a one-field class, so the object is the value).
+    pub fn inst_inhabited_trie() -> lean_types::init::prelude::Inhabited<Trie<Obj>> {
+        use lean_types::lean::meta::discr_tree::types::TrieApi as _;
+        Value::from_obj(Trie::<Obj>::node(LArray::new(), LArray::new()).into_obj())
+    }
+    /// `Trie.format t` with the values' `ToFormat` dictionary (a one-field class: the
+    /// function itself).
+    fn trie_format(tofmt: &Obj, t: &Trie<Obj>) -> lean_types::init::data::format::basic::Format {
+        use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
+        use lean_types::lean::meta::discr_tree::types::TrieView;
+        let text = |s: &str| Format::text(lean_obj::LString::new(s));
+        let group = |f: Format| Format::group(f, FlattenBehavior::AllOrNone);
+        let paren = lean_calls::init::data::format::basic::paren;
+        match t.view() {
+            TrieView::Chain { key, child } => group(paren(Format::append(
+                Format::append(
+                    Format::append(text("chain "), super::key_format(key)),
+                    text(" => "),
+                ),
+                trie_format(tofmt, child),
+            ))),
+            TrieView::Node { vs, children } => {
+                let vs_fmt = if vs.is_empty() {
+                    Format::nil()
+                } else {
+                    let arr = lean_calls::init::data::format::instances::inst_to_format_array::<Obj>(
+                        Value::from_obj(tofmt.clone()),
+                    );
+                    let f = lean_obj::closure::Closure::from_obj(arr.into_obj())
+                        .apply1(vs.clone().into_obj());
+                    Format::append(text(" "), Format::from_obj(f))
+                };
+                let parts: Vec<Format> = children
+                    .iter()
+                    .map(|p| {
+                        Format::append(
+                            Format::line(),
+                            paren(Format::append(
+                                Format::append(super::key_format(p.fst()), text(" => ")),
+                                trie_format(tofmt, p.snd()),
+                            )),
+                        )
+                    })
+                    .collect();
+                group(paren(Format::append(
+                    Format::append(text("node"), vs_fmt),
+                    lean_calls::init::data::format::basic::join(lean_types::List::from_vec(parts)),
+                )))
+            }
+            _ => unreachable!("Trie: a constructor"),
+        }
+    }
+    /// `DiscrTree.format d`: each root entry `(k => t)`, in the root map's order, on its own
+    /// line, the whole grouped.
+    pub fn format_e(
+        tofmt: lean_types::init::data::format::basic::ToFormat<Obj>,
+        d: DiscrTree<Obj>,
+    ) -> lean_types::init::data::format::basic::Format {
+        use lean_containers::PersistentHashMapExt as _;
+        use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
+        use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
+        let tofmt = tofmt.into_obj();
+        let text = |s: &str| Format::text(lean_obj::LString::new(s));
+        let (_, r) = d.root().foldl((true, Format::nil()), |(first, acc), k, c| {
+            let sep = if first { Format::nil() } else { Format::line() };
+            let entry = lean_calls::init::data::format::basic::paren(Format::append(
+                Format::append(super::key_format(k), text(" => ")),
+                trie_format(&tofmt, c),
+            ));
+            (false, Format::append(Format::append(acc, sep), entry))
+        });
+        Format::group(r, FlattenBehavior::AllOrNone)
+    }
+
     /// `keysAsPattern keys`.
     pub fn keys_as_pattern(
         m: &mut slean_core::rt::core_m::CoreM<'_>,
