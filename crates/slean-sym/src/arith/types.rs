@@ -2,9 +2,8 @@
 //! its affiliates, Apache 2.0): the arithmetic classification state, kept in the `SymM`
 //! extension `arithExt`, and its exponent threshold.
 //!
-//! The structures are lean-types' views; `modifyArithState` and `withExpThreshold` take Lean
-//! closures and stay Lean's for compiled callers ([`modify_arith_state`] and
-//! [`with_exp_threshold`] are the Rust callers'). Safe code over lean-types handles; its C
+//! The structures are lean-types' views; `modifyArithState` and `withExpThreshold` take Rust
+//! closures ([`modify_arith_state`], [`with_exp_threshold`]), their exports Lean closures. Safe code over lean-types handles; its C
 //! entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::loose_bvars_s::small;
@@ -75,4 +74,22 @@ pub fn with_exp_threshold<T>(
     let r = k(s);
     set_exp_threshold(s, old)?;
     r
+}
+
+/// The export of `modifyArithState f` (`f` a Lean closure).
+pub fn entry_modify_arith_state(s: &mut SymM<'_>, f: Obj) -> Res<()> {
+    use lean_obj::Value as _;
+    let f = lean_obj::closure::Closure::from_obj(f);
+    modify_arith_state(s, |st| State::from_obj(f.apply1(st.into_obj())));
+    Ok(())
+}
+
+/// The export of `withExpThreshold exp k` (`k` a `SymM` closure).
+pub fn entry_with_exp_threshold(s: &mut SymM<'_>, exp: Nat, k: Obj) -> Res<Obj> {
+    use lean_obj::Value as _;
+    let k = lean_obj::closure::Closure::from_obj(k);
+    with_exp_threshold(s, exp, |s| {
+        k.call(s, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
 }
