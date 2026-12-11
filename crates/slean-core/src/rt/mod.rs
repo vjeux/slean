@@ -11,6 +11,7 @@
 pub mod builtin;
 pub mod core_m;
 pub mod imports;
+pub mod log;
 pub mod message;
 pub mod names;
 pub mod options;
