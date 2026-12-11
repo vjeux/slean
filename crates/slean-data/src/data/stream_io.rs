@@ -54,7 +54,7 @@ fn get_line(h: &Stream) -> IoResult<LString> {
     io(field(h, 3).apply1(Obj::boxed(0))).map(LString::from_obj)
 }
 /// `h.putStr s`.
-fn put_str(h: &Stream, s: LString) -> IoResult<()> {
+pub(crate) fn put_str(h: &Stream, s: LString) -> IoResult<()> {
     io(field(h, 4).apply2(s.into_obj(), Obj::boxed(0))).map(drop)
 }
 /// `h.flush`.

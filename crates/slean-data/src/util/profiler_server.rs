@@ -66,7 +66,6 @@ lean_obj::import! {
     fn serve_spec(addr: Obj, handler: Obj, config: Obj, backlog: u32) -> Obj =
         "l_Std_Http_Server_serve___at___00Lean_Firefox_Profile_serve_spec__6";
     fn of_replayable_body(b: Obj) -> Obj = "l_Std_Http_Body_Any_ofReplayableBody___at___00Lean_Firefox_Profile_serve_spec__5";
-    fn eprintln_spec(s: LString) -> Result<Obj, IoError> = "l_IO_eprintln___at___00Lean_Firefox_Profile_serve_spec__4";
     fn socket_address_port(a: &Obj) -> u16 = "l_Std_Net_SocketAddress_port";
     fn ipv4_of_parts(a: u8, b: u8, c: u8, d: u8) -> Obj = "l_Std_Net_IPv4Addr_ofParts";
     fn async_sleep(ms: &Obj) -> Obj = "l_Std_Async_sleep";
@@ -431,4 +430,16 @@ pub fn profile_serve(profile: LString) -> Result<(), IoError> {
             r.ctor().expect("an Except").field(0).clone(),
         )),
     }
+}
+
+/// `IO.eprintln s` (`String`'s, as `serve` specializes it): `IO.eprint (s.push '\n')`, the current
+/// standard error stream's `putStr`.
+fn eprintln_spec(s: LString) -> Result<Obj, IoError> {
+    let mut t = s.as_str().to_string();
+    t.push('\n');
+    crate::data::stream_io::put_str(
+        &lean_calls::init::system::io::get_stderr(),
+        LString::new(&t),
+    )?;
+    Ok(Obj::boxed(0))
 }
