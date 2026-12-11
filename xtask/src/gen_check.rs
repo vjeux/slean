@@ -94,6 +94,23 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             ]),
         },
         Generator {
+            // spec 016 FR51: slean-lake's configuration TOML decoders, from Lake's elaborated
+            // `decodeToml`/`ConfigTomlInfo` definitions (an entry switched on stays on).
+            name: "lake decoders".into(),
+            args: strs(&[
+                "abi-gen",
+                "--exports",
+                "--decoders",
+                "--lean-build",
+                "target/lean4/build/release/stage1",
+            ]),
+            inputs: with(&["lean-patches/"]),
+            outputs: strs(&[
+                "crates/slean-lake/src/gen/decoders.rs",
+                "crates/slean-lake/ports.txt",
+            ]),
+        },
+        Generator {
             name: "port exports".into(),
             args: strs(&[
                 "abi-gen",
@@ -693,6 +710,10 @@ mod tests {
         assert_eq!(
             names(&["crates/slean-lake/src/gen/encoders.rs"]),
             vec!["lake encoders"]
+        );
+        assert_eq!(
+            names(&["crates/slean-lake/src/gen/decoders.rs"]),
+            vec!["lake decoders"]
         );
         assert_eq!(
             names(&["crates/slean-elab/src/gen/exports.rs"]),

@@ -61,3 +61,33 @@ fn lake_encoders_follow_the_elaborated_chains() {
         "{pkg}"
     );
 }
+
+/// spec 016 FR51: Lake's configuration TOML decoders generated from their elaborated
+/// `ConfigTomlInfo` chains: PackageConfig decodes `srcDir` with its `DecodeToml` instance and sets
+/// it through its `ConfigField`, and hands `versionTags` to its custom `DecodeField`.
+#[test]
+fn lake_decoders_follow_the_elaborated_chains() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
+    let tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean", "Lake", "LakeMain"].map(slean_ir::name::Name::from_dotted),
+        std::slice::from_ref(&lib),
+    )
+    .expect("the toolchain's IR loads");
+    let dec = tdb.lake_decoders(&env).expect("every decoder is generated");
+    assert_eq!(dec.fns.len(), 10);
+    let pkg = dec
+        .fns
+        .iter()
+        .find(|(_, r, _)| r == "package_config_decode_toml")
+        .map(|(_, _, c)| c.clone())
+        .expect("PackageConfig's decoder");
+    assert!(pkg.contains("Some(\"srcDir\") => rt::decode_set("), "{pkg}");
+    assert!(
+        pkg.contains("Some(\"versionTags\") => rt::decode_custom("),
+        "{pkg}"
+    );
+    assert!(pkg.contains("for (k, v) in rt::items(&t)"), "{pkg}");
+}
