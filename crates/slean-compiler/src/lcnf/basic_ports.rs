@@ -10,9 +10,10 @@ pub mod entries {
     use lean_containers::key::Key;
     use lean_obj::{LArray, Nat};
     use lean_types::init::prelude::Name;
+    use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
     use lean_types::lean::compiler::lcnf::basic::{
-        Alt, AltView, Arg, ArgView, Cases, Code, CodeView, CtorInfo, FunDecl, LetDecl, LetValue,
-        LetValueView, Param, Purity,
+        Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl,
+        DeclValue, DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
     };
     use lean_types::lean::expr::{Expr, FVarId};
     use lean_types::lean::level::Level;
@@ -718,5 +719,213 @@ pub mod entries {
                 value,
             )
         }
+    }
+
+    /// `Param.toExpr` (line 72).
+    pub fn param_to_expr(_pu: Purity, p: Param) -> Expr {
+        Expr::fvar(p.fvar_id().clone())
+    }
+
+    /// `Param.toArg` (line 111).
+    pub fn param_to_arg(_pu: Purity, p: &Param) -> Arg {
+        Arg::fvar(p.fvar_id().clone())
+    }
+
+    /// `CtorInfo.isRef` (line 153): `size > 0 || usize > 0 || ssize > 0`.
+    pub fn ctor_info_is_ref(info: &CtorInfo) -> bool {
+        let zero = Nat::from_u64(0);
+        *info.size() > zero || *info.usize() > zero || *info.ssize() > zero
+    }
+
+    /// `CtorInfo.isScalar` (line 156).
+    pub fn ctor_info_is_scalar(info: &CtorInfo) -> bool {
+        !ctor_info_is_ref(info)
+    }
+
+    /// `CtorInfo.type` (line 159): `ImpureType.object` or `ImpureType.tagged`, Lean's constants.
+    pub fn ctor_info_type(info: &CtorInfo) -> Expr {
+        use lean_calls::lean::compiler::lcnf::types::{OBJECT, TAGGED};
+        if ctor_info_is_ref(info) {
+            OBJECT.get().clone()
+        } else {
+            TAGGED.get().clone()
+        }
+    }
+
+    /// `Arg.toLetValue` (line 237). The `#[]` is the module's closed term, shared by every result.
+    pub fn arg_to_let_value(_pu: Purity, arg: &Arg) -> LetValue {
+        match arg.view() {
+            ArgView::Fvar { fvar_id } => {
+                LetValue::fvar(fvar_id.clone(), crate::closed!(LArray<Arg>, LArray::new()))
+            }
+            ArgView::Erased | ArgView::Type { .. } => LetValue::erased(),
+        }
+    }
+
+    /// `FunDecl.fvarId` (line 400).
+    pub fn fun_decl_fvar_id(_pu: Purity, d: &FunDecl) -> FVarId {
+        d.fvar_id().clone()
+    }
+
+    /// `FunDecl.binderName` (line 404).
+    pub fn fun_decl_binder_name(_pu: Purity, d: &FunDecl) -> Name {
+        d.binder_name().clone()
+    }
+
+    /// `FunDecl.params` (line 408).
+    pub fn fun_decl_params(_pu: Purity, d: &FunDecl) -> LArray<Param> {
+        d.params().clone()
+    }
+
+    /// `FunDecl.type` (line 412).
+    pub fn fun_decl_type(_pu: Purity, d: &FunDecl) -> Expr {
+        d.r#type().clone()
+    }
+
+    /// `FunDecl.value` (line 416).
+    pub fn fun_decl_value(_pu: Purity, d: &FunDecl) -> Code {
+        d.value().clone()
+    }
+
+    /// `FunDecl.updateBinderName` (line 420): a new declaration.
+    pub fn fun_decl_update_binder_name(_pu: Purity, d: FunDecl, new: Name) -> FunDecl {
+        FunDecl::mk(
+            d.fvar_id().clone(),
+            new,
+            d.params().clone(),
+            d.r#type().clone(),
+            d.value().clone(),
+        )
+    }
+
+    /// `FunDecl.toParam` (line 425).
+    pub fn fun_decl_to_param(_pu: Purity, d: &FunDecl, borrow: bool) -> Param {
+        Param::mk(
+            d.fvar_id().clone(),
+            d.binder_name().clone(),
+            d.r#type().clone(),
+            borrow,
+        )
+    }
+
+    /// `Cases.typeName` (line 430).
+    pub fn cases_type_name(_pu: Purity, c: &Cases) -> Name {
+        c.type_name().clone()
+    }
+
+    /// `Cases.resultType` (line 434).
+    pub fn cases_result_type(_pu: Purity, c: &Cases) -> Expr {
+        c.result_type().clone()
+    }
+
+    /// `Cases.discr` (line 438).
+    pub fn cases_discr(_pu: Purity, c: &Cases) -> FVarId {
+        c.discr().clone()
+    }
+
+    /// `Cases.alts` (line 442).
+    pub fn cases_alts(_pu: Purity, c: &Cases) -> LArray<Alt> {
+        c.alts().clone()
+    }
+
+    /// `Cases.updateAlts` (line 446): a new `Cases.mk`.
+    pub fn cases_update_alts(_pu: Purity, c: Cases, new: LArray<Alt>) -> Cases {
+        Cases::mk(
+            c.type_name().clone(),
+            c.result_type().clone(),
+            c.discr().clone(),
+            new,
+        )
+    }
+
+    /// `FunDecl.getArity` (line 453).
+    pub fn fun_decl_get_arity(_pu: Purity, d: &FunDecl) -> Nat {
+        Nat::from_u64(d.params().len() as u64)
+    }
+
+    /// `CodeDecl.fvarId` (line 479).
+    pub fn code_decl_fvar_id(_pu: Purity, d: &CodeDecl) -> FVarId {
+        match d.view() {
+            CodeDeclView::Let { decl } => decl.fvar_id().clone(),
+            CodeDeclView::Fun { decl } | CodeDeclView::Jp { decl } => decl.fvar_id().clone(),
+            CodeDeclView::Uset { fvar_id, .. }
+            | CodeDeclView::Sset { fvar_id, .. }
+            | CodeDeclView::Inc { fvar_id, .. }
+            | CodeDeclView::Dec { fvar_id, .. }
+            | CodeDeclView::Del { fvar_id, .. }
+            | CodeDeclView::Oset { fvar_id, .. }
+            | CodeDeclView::SetTag { fvar_id, .. } => fvar_id.clone(),
+        }
+    }
+
+    /// `Alt.getCode` (line 574).
+    pub fn alt_get_code(_pu: Purity, alt: &Alt) -> Code {
+        crate::lcnf::basic::alt_code(alt).clone()
+    }
+
+    /// `Code.isDecl` (line 826).
+    pub fn code_is_decl(_pu: Purity, c: &Code) -> bool {
+        matches!(
+            c.view(),
+            CodeView::Let { .. } | CodeView::Fun { .. } | CodeView::Jp { .. }
+        )
+    }
+
+    /// `Code.isFun` (line 830).
+    pub fn code_is_fun(_pu: Purity, c: &Code) -> bool {
+        matches!(c.view(), CodeView::Fun { .. })
+    }
+
+    /// `Code.isReturnOf` (line 834).
+    pub fn code_is_return_of(_pu: Purity, c: &Code, fvar_id2: &FVarId) -> bool {
+        matches!(c.view(), CodeView::Return { fvar_id } if fvar_id.key_eq(fvar_id2))
+    }
+
+    /// `DeclValue.size` (line 931).
+    pub fn decl_value_size(pu: Purity, v: &DeclValue) -> Nat {
+        match v.view() {
+            DeclValueView::Code { code } => crate::lcnf::basic::code_size(pu, code),
+            DeclValueView::Extern { .. } => Nat::from_u64(0),
+        }
+    }
+
+    /// `Decl.size` (line 1032).
+    pub fn decl_size(pu: Purity, d: &Decl) -> Nat {
+        decl_value_size(pu, d.value())
+    }
+
+    /// `Decl.getArity` (line 1035).
+    pub fn decl_get_arity(_pu: Purity, d: &Decl) -> Nat {
+        Nat::from_u64(d.to_signature().params().len() as u64)
+    }
+
+    /// The declaration's `inlineAttr?`.
+    fn inline_kind(d: &Decl) -> Option<InlineAttributeKind> {
+        d.inline_attr_q().get().map(|k| k.get())
+    }
+
+    /// `Decl.inlineAttr` (line 1038).
+    pub fn decl_inline_attr(_pu: Purity, d: &Decl) -> bool {
+        inline_kind(d) == Some(InlineAttributeKind::Inline)
+    }
+
+    /// `Decl.noinlineAttr` (line 1041).
+    pub fn decl_noinline_attr(_pu: Purity, d: &Decl) -> bool {
+        inline_kind(d) == Some(InlineAttributeKind::Noinline)
+    }
+
+    /// `Decl.inlineIfReduceAttr` (line 1044).
+    pub fn decl_inline_if_reduce_attr(_pu: Purity, d: &Decl) -> bool {
+        inline_kind(d) == Some(InlineAttributeKind::InlineIfReduce)
+    }
+
+    /// `Decl.alwaysInlineAttr` (line 1047).
+    pub fn decl_always_inline_attr(_pu: Purity, d: &Decl) -> bool {
+        inline_kind(d) == Some(InlineAttributeKind::AlwaysInline)
+    }
+
+    /// `Decl.inlineable` (line 1051): any inline attribute but `noinline`.
+    pub fn decl_inlineable(_pu: Purity, d: &Decl) -> bool {
+        matches!(inline_kind(d), Some(k) if k != InlineAttributeKind::Noinline)
     }
 }
