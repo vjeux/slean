@@ -2053,7 +2053,7 @@ fn elab_do_elem_core(
                             .into_obj()
                         });
                         let r = LOption::<Prod<Name, lean_types::init::prelude::Except<Obj, Syntax>>>::from_obj(
-                        orig::lift_macro_m_do(m, expand.into_obj())?,
+                        slean_elab::util::lift_macro_m(m, &expand.into_obj())?,
                     );
                         if let Some(p) = r.get() {
                             let (decl, stx_new_q) = p.view();
@@ -2077,8 +2077,10 @@ fn elab_do_elem_core(
                                     _ => unreachable!("Except: ok or error"),
                                 }
                             });
-                            let stx_new =
-                                Syntax::from_obj(orig::lift_macro_m_do(m, lift.into_obj())?);
+                            let stx_new = Syntax::from_obj(slean_elab::util::lift_macro_m(
+                                m,
+                                &lift.into_obj(),
+                            )?);
                             let (s4, sn4, c4) = (raw.clone(), stx_new.clone(), cont.clone());
                             return with_term_info_context_prime_r(
                                 m,
@@ -2099,12 +2101,14 @@ fn elab_do_elem_core(
                                             .into_obj())
                                         })
                                     });
-                                    Ok(Expr::from_obj(orig::with_macro_expansion_do(
-                                        m,
-                                        s4.clone(),
-                                        sn4.clone(),
-                                        inner.into_obj(),
-                                    )?))
+                                    Ok(Expr::from_obj(
+                                        slean_elab::term::term_elab_m::with_macro_expansion_do(
+                                            m,
+                                            s4.clone(),
+                                            sn4.clone(),
+                                            |m| crate::dm::run(m, inner.as_obj(), vec![]),
+                                        )?,
+                                    ))
                                 },
                             );
                         }

@@ -248,9 +248,7 @@ pub fn elab_do_let_or_reassign(
             )
             .into_obj()
         });
-        let expanded = Syntax::from_obj(
-            lean_calls::lean::elab::builtin_do::r#let::lift_macro_m_do(m, x.into_obj())?,
-        );
+        let expanded = Syntax::from_obj(slean_elab::util::lift_macro_m(m, &x.into_obj())?);
         // `(letDecl| $(⟨…⟩):letIdDecl)`
         let q = Q::of_core(dm::core_ctx(m));
         let decl_new = q.node(K_LET_DECL.get(), vec![expanded]);
@@ -267,12 +265,9 @@ pub fn elab_do_let_or_reassign(
             .into_obj())
         });
         return Ok(Expr::from_obj(
-            lean_calls::lean::elab::builtin_do::r#let::with_macro_expansion_do(
-                m,
-                inner,
-                decl_new,
-                k.into_obj(),
-            )?,
+            slean_elab::term::term_elab_m::with_macro_expansion_do(m, inner, decl_new, |m| {
+                crate::dm::run(m, k.as_obj(), vec![])
+            })?,
         ));
     }
     // `(letDecl| $pattern:term $[: $xType?]? := $rhs)`
@@ -420,12 +415,9 @@ pub fn elab_do_let_or_reassign(
                         .into_obj(),
                     )
                 });
-                lean_calls::lean::elab::builtin_do::r#let::with_macro_expansion_do(
-                    m,
-                    r,
-                    term,
-                    k.into_obj(),
-                )
+                slean_elab::term::term_elab_m::with_macro_expansion_do(m, r, term, |m| {
+                    crate::dm::run(m, k.as_obj(), vec![])
+                })
             },
             &Syntax::missing(),
         )?;
