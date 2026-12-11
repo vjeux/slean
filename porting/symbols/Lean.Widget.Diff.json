@@ -1,0 +1,4 @@
+{"module": "Lean.Widget.Diff", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Widget.Diff","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Widget_Diff"},
+{"boxed":"l_Lean_Widget_diffInteractiveGoals___boxed","by_library":{"Lean":1},"decl":"Lean.Widget.diffInteractiveGoals","form":"call","modules":1,"references":1,"symbol":"l_Lean_Widget_diffInteractiveGoals"}
+]}

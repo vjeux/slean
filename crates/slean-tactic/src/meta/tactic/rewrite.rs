@@ -1,0 +1,268 @@
+//! `Lean.Meta.Tactic.Rewrite` (`Lean/Meta/Tactic/Rewrite.lean`): `MVarId.rewrite`, the core of
+//! `rw`: abstracts the occurrences of an equation's left-hand side and builds the `congrArg`
+//! proof of the rewritten expression.
+
+use crate::calls;
+use crate::expr_util::mk_app_n;
+use crate::meta::tactic::apply::{append_parent_tag, postprocess_app_mvars};
+use crate::meta::tactic::util::{check_not_assigned, throw_error, throw_tactic_ex};
+use crate::names;
+use lean_calls::lean::meta::binder_name_hint::{has_binder_name_hint, resolve_binder_name_hint};
+use lean_calls::lean::meta::check::{add_pp_explicit_to_expose_diff, meta_check};
+use lean_calls::lean::meta::k_abstract::kabstract;
+use lean_obj::{LeanStatic, Nat};
+use lean_types::List;
+use lean_types::expr_data::ExprDataApi;
+use lean_types::init::meta::defs::{Config as RewriteConfig, ConfigApi as RewriteConfigApi};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, MVarId};
+use lean_types::lean::meta::tactic::rewrite::{RewriteResult, RewriteResultApi};
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::{indent_d, indent_expr};
+use slean_meta::basic::{MetaOps, TransparencyMode};
+use slean_meta::imports::MetaResult;
+
+static NAME_REWRITE: LeanStatic<Name> = LeanStatic::new();
+static NAME_A: LeanStatic<Name> = LeanStatic::new();
+static NAME_CONGR_ARG: LeanStatic<Name> = LeanStatic::new();
+static NAME_EQ_MPR: LeanStatic<Name> = LeanStatic::new();
+static NAME_DECIDABLE: LeanStatic<Name> = LeanStatic::new();
+static NAME_PROPEXT: LeanStatic<Name> = LeanStatic::new();
+static NAME_IFF: LeanStatic<Name> = LeanStatic::new();
+static OPT_SKIP_ASSIGNED_INSTANCES: LeanStatic<Name> = LeanStatic::new();
+
+fn dotted(parts: &[&str]) -> Name {
+    parts.iter().fold(names::anonymous(), |n, s| {
+        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    NAME_REWRITE.set(names::simple("rewrite"));
+    NAME_A.set(names::simple("_a"));
+    NAME_CONGR_ARG.set(names::simple("congrArg"));
+    NAME_EQ_MPR.set(dotted(&["Eq", "mpr"]));
+    NAME_DECIDABLE.set(names::simple("Decidable"));
+    NAME_PROPEXT.set(names::simple("propext"));
+    NAME_IFF.set(names::simple("Iff"));
+    OPT_SKIP_ASSIGNED_INSTANCES.set(dotted(&["tactic", "skipAssignedInstances"]));
+}
+
+/// The `MetaM` context with the rewrite configuration's `transparency` and `offsetCnstrs`
+/// (`withConfig (fun oldConfig => { config, oldConfig with })`).
+fn rewrite_ctx(m: &MetaM<'_>, config: &RewriteConfig) -> lean_types::lean::meta::basic::Context {
+    use lean_types::lean::meta::basic::{ConfigApi, ConfigWithKeyApi, ContextApi};
+    let ctx = m.ctx();
+    let cfg = ctx
+        .keyed_config()
+        .config()
+        .clone()
+        .with_transparency(config.transparency())
+        .with_offset_cnstrs(config.offset_cnstrs());
+    ctx.clone()
+        .with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(cfg))
+}
+
+fn mvar_id_of(e: &Expr) -> MVarId {
+    match e.view() {
+        ExprView::Mvar { mvar_id } => mvar_id.clone(),
+        _ => unreachable!("a metavariable"),
+    }
+}
+
+/// `e.iff?`: the sides of `a ↔ b`.
+fn iff_q(e: &Expr) -> Option<(Expr, Expr)> {
+    let (f, args) = crate::expr_util::app_fn_args(e);
+    match f.view() {
+        ExprView::Const { decl_name, .. }
+            if args.len() == 2 && calls::name_beq(decl_name, NAME_IFF.get()) =>
+        {
+            Some((args[0].clone(), args[1].clone()))
+        }
+        _ => None,
+    }
+}
+
+/// `mvarId.rewrite e heq symm config`: `e` rewritten by the equation (or `↔`) `heq`, right to
+/// left when `symm`; the goal itself is not assigned.
+pub fn rewrite(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    e: Expr,
+    heq: Expr,
+    symm: bool,
+    config: &RewriteConfig,
+) -> MetaResult<RewriteResult> {
+    m.with_mvar_context(mvar_id, |m| {
+        check_not_assigned(m, mvar_id, NAME_REWRITE.get())?;
+        let heq_in = heq.clone();
+        let heq_type = m.infer_type(heq.clone())?;
+        let heq_type = m.instantiate_mvars(heq_type);
+        let (new_mvars, binder_infos, heq_type) =
+            calls::forall_meta_telescope_reducing(m, heq_type, None)?;
+        let heq = mk_app_n(heq, new_mvars.clone());
+        let (heq, heq_type) = match iff_q(&heq_type) {
+            Some((lhs, rhs)) => {
+                let ty = calls::mk_eq(m, lhs.clone(), rhs.clone())?;
+                let c = Expr::r#const(NAME_PROPEXT.get().clone(), List::nil());
+                (mk_app_n(c, vec![lhs, rhs, heq]), ty)
+            }
+            None => (heq, heq_type),
+        };
+        let Some((alpha, lhs, rhs)) = calls::match_eq(m, heq_type.clone())? else {
+            let value_descr = if calls::is_prop(m, heq_type.clone())? {
+                "a proof of"
+            } else {
+                "a value of type"
+            };
+            let msg = m!(
+                "Invalid rewrite argument: Expected an equality or iff proof or definition name, but",
+                lean_calls::lean::message::inline_expr(heq.clone(), Nat::small(30)),
+                "is ",
+                value_descr,
+                indent_expr(&heq_type)
+            );
+            return throw_error(m, msg);
+        };
+        let (heq, heq_type, lhs, rhs) = if symm {
+            let heq = calls::mk_eq_symm(m, heq)?;
+            let heq_type = calls::mk_eq(m, rhs.clone(), lhs.clone())?;
+            (heq, heq_type, rhs, lhs)
+        } else {
+            (heq, heq_type, lhs, rhs)
+        };
+        if matches!(crate::expr_util::app_fn_args(&lhs).0.view(), ExprView::Mvar { .. }) {
+            let msg = m!(
+                "Invalid rewrite argument: The pattern to be substituted is a metavariable (`",
+                lhs.clone(),
+                "`) in this equality",
+                indent_expr(&heq_type)
+            );
+            return throw_error(m, msg);
+        }
+        let e = m.instantiate_mvars(e);
+        let ctx = rewrite_ctx(m, config);
+        let e_abst = m.with_ctx(&ctx, |m| {
+            kabstract(m, e.clone(), lhs.clone(), config.occs().clone())
+        })?;
+        if e_abst.loose_bvar_range() == 0 {
+            let ctx = rewrite_ctx(m, config);
+            let p = m.with_ctx(&ctx, |m| add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone()))?;
+            let (tgt, pat) = (p.fst().clone(), p.snd().clone());
+            let msg = m!(
+                "Did not find an occurrence of the pattern",
+                indent_expr(&pat),
+                "\nin the target expression",
+                indent_expr(&tgt)
+            );
+            return throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg));
+        }
+        // The rewrite proof.
+        let e_new = calls::instantiate1(&e_abst, &rhs);
+        let e_new = m.instantiate_mvars(e_new);
+        let e_new = if has_binder_name_hint(&rhs) {
+            resolve_binder_name_hint(m.inner_mut(), e_new)?
+        } else {
+            e_new
+        };
+        let e_type = m.infer_type(e.clone())?;
+        let motive = Expr::lam(
+            NAME_A.get().clone(),
+            alpha.clone(),
+            e_abst.clone(),
+            BinderInfo::Default,
+        );
+        lean_obj::except::try_catch(
+            m,
+            |m| meta_check(m, motive.clone(), TransparencyMode::All as u8).map(drop),
+            |m, ex| {
+                let msg = m!(
+                    "motive is not type correct:",
+                    indent_d(slean_core::rt::message::of_expr(&motive)),
+                    "\nError: ",
+                    calls::exception_to_message_data(&ex),
+                    "\n\nExplanation: The rewrite tactic rewrites an expression 'e' using an equality 'a = b' by the following process. First, it looks for all 'a' in 'e'. Second, it tries to abstract these occurrences of 'a' to create a function 'm := fun _a => ...', called the *motive*, with the property that 'm a' is definitionally equal to 'e'. Third, we observe that '",
+                    calls::of_const_name(NAME_CONGR_ARG.get()),
+                    "' implies that 'm a = m b', which can be used with lemmas such as '",
+                    calls::of_const_name(NAME_EQ_MPR.get()),
+                    "' to change the goal. However, if 'e' depends on specific properties of 'a', then the motive 'm' might not typecheck.\n\nPossible solutions: use rewrite's 'occs' configuration option to limit which occurrences are rewritten, or use 'simp' or 'conv' mode, which have strategies for certain kinds of dependencies (these tactics can handle proofs and '",
+                    calls::of_const_name(NAME_DECIDABLE.get()),
+                    "' instances whose types depend on the rewritten term, and 'simp' can apply user-defined '@[congr]' theorems as well)."
+                );
+                throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg))
+            },
+        )?;
+        let non_dep = m.with_local_decl(
+            NAME_A.get().clone(),
+            BinderInfo::Default,
+            alpha.clone(),
+            |m, a| {
+                let ty = m.infer_type(calls::instantiate1(&e_abst, &a))?;
+                m.is_def_eq(ty, e_type.clone())
+            },
+        )?;
+        if !non_dep {
+            let note = lean_calls::lean::message::note(m!(
+                "The rewrite tactic cannot substitute terms on which the type of the target expression depends. The type of the expression",
+                indent_expr(&e),
+                "\ndepends on the value",
+                indent_expr(&lhs)
+            ));
+            let msg = calls::message_append(
+                m!("Motive is dependent:", indent_d(slean_core::rt::message::of_expr(&motive))),
+                note,
+            );
+            return throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg));
+        }
+        let u1 = calls::get_level(m, alpha.clone())?;
+        let u2 = calls::get_level(m, e_type.clone())?;
+        let c = Expr::r#const(
+            NAME_CONGR_ARG.get().clone(),
+            List::cons(u1, List::cons(u2, List::nil())),
+        );
+        let eq_prf = mk_app_n(c, vec![alpha, e_type, lhs, rhs, motive, heq]);
+        let opts = calls::options(m);
+        let skip = calls::options_get_bool(&opts, OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
+        postprocess_app_mvars(
+            m,
+            NAME_REWRITE.get(),
+            mvar_id,
+            &new_mvars,
+            &binder_infos,
+            !skip,
+            false,
+        )?;
+        let mut new_mvar_ids = Vec::new();
+        for x in &new_mvars {
+            let g = mvar_id_of(x);
+            if m.get_expr_mvar_assignment(&g).is_none() {
+                new_mvar_ids.push(g);
+            }
+        }
+        append_parent_tag(m, mvar_id, &new_mvars, &binder_infos)?;
+        let other = calls::get_mvars_no_delayed(m, heq_in)?;
+        let other: Vec<MVarId> = other.into_iter().filter(|g| !new_mvar_ids.contains(g)).collect();
+        new_mvar_ids.extend(other);
+        Ok(RewriteResult::mk(e_new, eq_prf, List::from_vec(new_mvar_ids)))
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn rewrite(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        e: Expr,
+        heq: Expr,
+        symm: bool,
+        config: RewriteConfig,
+    ) -> MetaResult<RewriteResult> {
+        crate::init_ports();
+        super::rewrite(m, &mvar_id, e, heq, symm, &config)
+    }
+}

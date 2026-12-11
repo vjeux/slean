@@ -1,0 +1,7 @@
+{"module": "Lean.Compiler.LCNF.ToExpr", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.ToExpr","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Compiler_LCNF_ToExpr"},
+{"boxed":"l_Lean_Compiler_LCNF_Code_toExpr___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Code.toExpr","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Code_toExpr"},
+{"boxed":"l_Lean_Compiler_LCNF_FunDecl_toExpr___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.FunDecl.toExpr","form":"call","modules":2,"references":2,"symbol":"l_Lean_Compiler_LCNF_FunDecl_toExpr"},
+{"boxed":"l___private_Lean_Compiler_LCNF_ToExpr_0__Lean_Compiler_LCNF_ToExpr_mkLambdaM_go___boxed","by_library":{"Lean":1},"decl":"_private.Lean.Compiler.LCNF.ToExpr.0.Lean.Compiler.LCNF.ToExpr.mkLambdaM.go","form":"call","modules":1,"references":1,"symbol":"l___private_Lean_Compiler_LCNF_ToExpr_0__Lean_Compiler_LCNF_ToExpr_mkLambdaM_go"},
+{"boxed":"l___private_Lean_Compiler_LCNF_ToExpr_0__Lean_Expr_abstract_x27_go___boxed","by_library":{"Lean":1},"decl":"_private.Lean.Compiler.LCNF.ToExpr.0.Lean.Expr.abstract'.go","form":"call","modules":1,"references":1,"symbol":"l___private_Lean_Compiler_LCNF_ToExpr_0__Lean_Expr_abstract_x27_go"}
+]}

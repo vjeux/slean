@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.DeclNameGen", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.DeclNameGen":5},"ctor":"_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.MkNameState.mk","field_reads":{"consts":{"Lean.Elab.DeclNameGen":4},"seen":{"Lean.Elab.DeclNameGen":4}},"fields":["seen","consts"],"matched_by":{"Lean.Elab.DeclNameGen":5}}],"type":"_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.MkNameState"}
+]}

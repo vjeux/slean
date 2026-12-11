@@ -1,0 +1,8 @@
+{"module": "Lake.Util.Proc", "symbols": [
+{"boxed":null,"by_library":{"Lake":8},"decl":"Lake.Util.Proc","form":"init","modules":8,"references":8,"symbol":"initialize_Lake_Util_Proc"},
+{"boxed":"l_Lake_captureProc_x27___boxed","by_library":{"Lake":6},"decl":"Lake.captureProc'","form":"call","modules":3,"references":6,"symbol":"l_Lake_captureProc_x27"},
+{"boxed":"l_Lake_captureProc_x3f___boxed","by_library":{"Lake":6},"decl":"Lake.captureProc?","form":"call","modules":1,"references":6,"symbol":"l_Lake_captureProc_x3f"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.mkCmdLog","form":"call","modules":4,"references":6,"symbol":"l_Lake_mkCmdLog"},
+{"boxed":"l_Lake_proc___boxed","by_library":{"Lake":26},"decl":"Lake.proc","form":"call","modules":5,"references":26,"symbol":"l_Lake_proc"},
+{"boxed":"l_Lake_testProc___boxed","by_library":{"Lake":5},"decl":"Lake.testProc","form":"call","modules":1,"references":5,"symbol":"l_Lake_testProc"}
+]}

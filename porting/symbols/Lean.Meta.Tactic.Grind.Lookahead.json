@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.Lookahead", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.Lookahead","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_Lookahead"}
+]}

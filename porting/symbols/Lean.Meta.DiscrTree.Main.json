@@ -1,0 +1,13 @@
+{"module": "Lean.Meta.DiscrTree.Main", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":1,"Lean":5,"Mathlib":1},"decl":"Lean.Meta.DiscrTree.Main","form":"init","modules":8,"references":8,"symbol":"initialize_Lean_Meta_DiscrTree_Main"},
+{"boxed":"l_Lean_Meta_DiscrTree_getMatchLiberal___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.DiscrTree.getMatchLiberal._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_DiscrTree_getMatchLiberal___redArg"},
+{"boxed":"l_Lean_Meta_DiscrTree_getMatchWithExtra___redArg___boxed","by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Meta.DiscrTree.getMatchWithExtra._redArg","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_DiscrTree_getMatchWithExtra___redArg"},
+{"boxed":null,"by_library":{"Aesop":1},"decl":"Lean.Meta.DiscrTree.getMatch._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_DiscrTree_getMatch___boxed"},
+{"boxed":"l_Lean_Meta_DiscrTree_getMatch___redArg___boxed","by_library":{"Aesop":2,"Batteries":3,"Lean":10,"Mathlib":11},"decl":"Lean.Meta.DiscrTree.getMatch._redArg","form":"call","modules":21,"references":26,"symbol":"l_Lean_Meta_DiscrTree_getMatch___redArg"},
+{"boxed":"l_Lean_Meta_DiscrTree_getUnify___redArg___boxed","by_library":{"Aesop":1,"Batteries":3,"Lean":1},"decl":"Lean.Meta.DiscrTree.getUnify._redArg","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_DiscrTree_getUnify___redArg"},
+{"boxed":null,"by_library":{"Aesop":1},"decl":"Lean.Meta.DiscrTree.insert._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_DiscrTree_insert___boxed"},
+{"boxed":"l_Lean_Meta_DiscrTree_mkPath___boxed","by_library":{"Aesop":4,"Batteries":3,"Lean":18,"Mathlib":6},"decl":"Lean.Meta.DiscrTree.mkPath","form":"call","modules":21,"references":31,"symbol":"l_Lean_Meta_DiscrTree_mkPath"},
+{"boxed":"l_Lean_Meta_DiscrTree_reduce___boxed","by_library":{"Lean":2,"Mathlib":2},"decl":"Lean.Meta.DiscrTree.reduce","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_DiscrTree_reduce"},
+{"boxed":"l_Lean_Meta_DiscrTree_reduceDT___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.DiscrTree.reduceDT","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_DiscrTree_reduceDT"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Meta.DiscrTree.reduce._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_DiscrTree_reduce___boxed"}
+]}

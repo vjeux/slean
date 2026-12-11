@@ -1,0 +1,6 @@
+{"module": "Lean.Server.Completion.ImportCompletion", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.ImportCompletion","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_Completion_ImportCompletion"},
+{"boxed":"l_Lean_Lsp_ImportCompletion_collectAvailableImports___boxed","by_library":{"Lean":2},"decl":"Lean.Lsp.ImportCompletion.collectAvailableImports","form":"call","modules":1,"references":2,"symbol":"l_Lean_Lsp_ImportCompletion_collectAvailableImports"},
+{"boxed":"l_Lean_Lsp_ImportCompletion_find___boxed","by_library":{"Lean":2},"decl":"Lean.Lsp.ImportCompletion.find","form":"call","modules":1,"references":2,"symbol":"l_Lean_Lsp_ImportCompletion_find"},
+{"boxed":"l_Lean_Lsp_ImportCompletion_isImportCompletionRequest___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.ImportCompletion.isImportCompletionRequest","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_ImportCompletion_isImportCompletionRequest"}
+]}
