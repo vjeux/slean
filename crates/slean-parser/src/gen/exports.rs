@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 22845d1b454bafe4
+//! ports.txt fingerprint: 1c6196a752b9600d
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -1219,6 +1219,9 @@ lean_obj::export! {
     port "Lean.Doc.Parser.instOrdUnorderedListType._lam_0" = crate::safe::doc_parser_rest::ord_unordered_compare {
         fn l_Lean_Doc_Parser_instOrdUnorderedListType___lam__0(x0: u8, x1: u8) -> u8;
         boxed l_Lean_Doc_Parser_instOrdUnorderedListType___lam__0___boxed;
+    }
+    port "Lean.Doc.Parser.withoutVersoSyntax._lam_0" = crate::safe::doc::without_verso_syntax_lam_0 {
+        fn l_Lean_Doc_Parser_withoutVersoSyntax___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -3174,6 +3177,9 @@ lean_obj::export! {
     }
     port "Lean.Parser.evalParserConstUnsafe" = crate::safe::extension::eval_parser_const_unsafe_rs {
         fn l_Lean_Parser_evalParserConstUnsafe(x0: lean_types::init::prelude::Name, x1: lean_types::Option<lean_obj::Obj>, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "Lean.Parser.parserOfStack._lam_0" = crate::safe::extension::parser_of_stack_lam_0 {
+        fn l_Lean_Parser_parserOfStack___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

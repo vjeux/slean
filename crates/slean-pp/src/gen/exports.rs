@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 639a4980c0057e7e
+//! ports.txt fingerprint: 2cf0f9f27e6c866b
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -228,6 +228,22 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_registerParserCompilers(x0: void) -> eio ();
         boxed l_Lean_PrettyPrinter_registerParserCompilers___boxed;
     }
+    port "Lean.MessageData.ofFormatWithInfosM._lam_0" = crate::pretty_printer::lazy_lams::of_format_with_infos_m_lam_0 {
+        fn l_Lean_MessageData_ofFormatWithInfosM___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_MessageData_ofFormatWithInfosM___lam__0___boxed;
+    }
+    port "Lean.MessageData.ofFormatWithInfosM._lam_1" = crate::pretty_printer::lazy_lams::of_format_with_infos_m_lam_1 {
+        fn l_Lean_MessageData_ofFormatWithInfosM___lam__1(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lean_MessageData_ofFormatWithInfosM___lam__1___boxed;
+    }
+    port "Lean.MessageData.ofFormatWithInfosM._lam_2" = crate::pretty_printer::lazy_lams::of_format_with_infos_m_lam_2 {
+        fn l_Lean_MessageData_ofFormatWithInfosM___lam__2(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_MessageData_ofFormatWithInfosM___lam__2___boxed;
+    }
+    port "Lean.MessageData.signature._lam_0" = crate::pretty_printer::lazy_lams::signature_lam_0 {
+        fn l_Lean_MessageData_signature___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_MessageData_signature___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -451,6 +467,10 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.delab" = crate::delab_basic::entries7::delab_at_meta {
         fn l_Lean_PrettyPrinter_delab(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
         boxed l_Lean_PrettyPrinter_delab___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.addDelabTermInfo._redArg._lam_0" = crate::delab_basic::add_delab_term_info_lam_0 {
+        fn l_Lean_PrettyPrinter_Delaborator_addDelabTermInfo___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_PrettyPrinter_Delaborator_addDelabTermInfo___redArg___lam__0___boxed;
     }
 }
 
@@ -931,6 +951,10 @@ lean_obj::export! {
     port "_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.describeMVar" = crate::delab_mvar::entries::describe_mvar {
         fn l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_describeMVar(x0: lean_types::lean::expr::MVarId, x1: &lean_obj::Nat, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LString via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_describeMVar___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.mkDescribeMVar._redArg._lam_0" = crate::delab_mvar::mk_describe_mvar_lam_0 {
+        fn l_Lean_PrettyPrinter_Delaborator_mkDescribeMVar___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_PrettyPrinter_Delaborator_mkDescribeMVar___redArg___lam__0___boxed;
     }
 }
 

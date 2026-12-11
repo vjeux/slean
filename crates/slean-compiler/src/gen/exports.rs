@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 42adc36a84251b92
+//! ports.txt fingerprint: 8ae756302ad05161
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -3330,6 +3330,10 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_PassManager_run(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::data::options::Options, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_PassManager_run___boxed;
     }
+    port "Lean.Compiler.LCNF.resumeCompilation._lam_1" = crate::lcnf::main_decls::resume_compilation_lam_1 {
+        fn l_Lean_Compiler_LCNF_resumeCompilation___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_resumeCompilation___lam__1___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3494,6 +3498,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.instInhabitedPass._lam_0" = crate::lcnf::pass_manager::inhabited_pass_lam_0 {
         fn l_Lean_Compiler_LCNF_instInhabitedPass___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_instInhabitedPass___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.Pass.mkPerDeclaration._lam_0" = crate::lcnf::pass_manager::mk_per_declaration_lam_0 {
+        fn l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___lam__0___boxed;
     }
 }
 

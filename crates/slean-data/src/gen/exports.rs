@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 89434e0be295d005
+//! ports.txt fingerprint: 4e83056c2d7f2ec2
 
 lean_obj::export! {
     module lean = "Lean";
@@ -7840,12 +7840,14 @@ lean_obj::export! {
         l_Lean_Elab_PartialContextInfo_parentDeclCtx_elim___redArg(O, O) -> O; // Lean.Elab.PartialContextInfo.parentDeclCtx.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_instMonadInfoTreeOfMonadLift(O, O, O, O) -> O; // Lean.Elab.instMonadInfoTreeOfMonadLift def (Erased, Erased, TObject, Object) : Object
         l_Lean_Elab_instMonadInfoTreeOfMonadLift___redArg(O, O) -> O; // Lean.Elab.instMonadInfoTreeOfMonadLift._redArg def (TObject, Object) : Object
-        l_Lean_Elab_setInfoState(O, O, O) -> O; // Lean.Elab.setInfoState def (Erased, Object, Object) : TObject
-        l_Lean_Elab_setInfoState___redArg(O, O) -> O; // Lean.Elab.setInfoState._redArg def (Object, Object) : TObject
     ];
     aliases [l_Lean_Elab_instInhabitedChoiceResolutionInfo, l_Lean_Elab_instInhabitedChoiceResolutionInfo_default, l_Lean_Elab_instInhabitedCommandInfo, l_Lean_Elab_instInhabitedCommandInfo_default, l_Lean_Elab_instInhabitedElabInfo, l_Lean_Elab_instInhabitedElabInfo_default, l_Lean_Elab_instReprDocElabKind];
     globals [l_Lean_Elab_instInhabitedFieldInfo, l_Lean_Elab_instInhabitedFieldInfo_default, l_Lean_Elab_instInhabitedInfo, l_Lean_Elab_instInhabitedInfoState, l_Lean_Elab_instInhabitedInfoState_default, l_Lean_Elab_instInhabitedInfoTree, l_Lean_Elab_instInhabitedInfoTree_default, l_Lean_Elab_instInhabitedInfo_default, l_Lean_Elab_instInhabitedMacroExpansionInfo, l_Lean_Elab_instInhabitedMacroExpansionInfo_default, l_Lean_Elab_instInhabitedPartialTermInfo, l_Lean_Elab_instInhabitedPartialTermInfo_default, l_Lean_Elab_instInhabitedTacticInfo, l_Lean_Elab_instInhabitedTacticInfo_default, l_Lean_Elab_instInhabitedTermInfo, l_Lean_Elab_instInhabitedTermInfo_default];
     scalar_globals [];
+    port "Lean.Elab.setInfoState" = crate::vocab::info_tree::set_info_state {
+        fn l_Lean_Elab_setInfoState(x0: _ O, x1: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>, x2: lean_types::lean::elab::info_tree::types::InfoState) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_setInfoState___redArg(x1, x2);
+    }
     port "Lean.Elab.instReprDocElabKind.repr" = crate::derived::lean_elab_inst_repr_doc_elab_kind_repr {
         fn l_Lean_Elab_instReprDocElabKind_repr(x0: u8 as lean_types::lean::elab::info_tree::types::DocElabKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_instReprDocElabKind_repr___boxed;
@@ -8254,7 +8256,7 @@ lean_obj::export! {
         l_Lean_Expr_mkData___boxed = lean_expr_mk_data(u64, O, u32, u8, u8, u8, u8) -> u64; // Lean.Expr.mkData (boxed, over its extern symbol)
         l_Lean_Expr_quickLt___boxed = lean_expr_quick_lt(O borrowed, O borrowed) -> u8; // Lean.Expr.quickLt (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_instBEqBinderInfo, l_Lean_instBEqFVarId, l_Lean_instBEqLiteral, l_Lean_instBEqMVarId, l_Lean_instCoeExprExprStructEq, l_Lean_instHashableBinderInfo, l_Lean_instHashableFVarId, l_Lean_instHashableLiteral, l_Lean_instHashableMVarId, l_Lean_instInhabitedLiteral, l_Lean_instInhabitedLiteral_default, l_Lean_instReprBinderInfo, l_Lean_instReprData__1, l_Lean_instReprExpr, l_Lean_instReprFVarId, l_Lean_instReprLiteral, l_Lean_instReprMVarId];
+    aliases [l_Lean_Expr_instHashable, l_Lean_instBEqBinderInfo, l_Lean_instBEqFVarId, l_Lean_instBEqLiteral, l_Lean_instBEqMVarId, l_Lean_instCoeExprExprStructEq, l_Lean_instHashableBinderInfo, l_Lean_instHashableFVarId, l_Lean_instHashableLiteral, l_Lean_instHashableMVarId, l_Lean_instInhabitedLiteral, l_Lean_instInhabitedLiteral_default, l_Lean_instReprBinderInfo, l_Lean_instReprData__1, l_Lean_instReprExpr, l_Lean_instReprFVarId, l_Lean_instReprLiteral, l_Lean_instReprMVarId];
     globals [l_Lean_MData_empty, l_Lean_instInhabitedExprStructEq, l_Lean_instInhabitedExprStructEq_default, l_Lean_instInhabitedFVarId, l_Lean_instInhabitedFVarId_default, l_Lean_instInhabitedMVarId, l_Lean_instInhabitedMVarId_default, l_Lean_instLTLiteral];
     scalar_globals [l_Lean_instInhabitedBinderInfo: u8, l_Lean_instInhabitedBinderInfo_default: u8];
     port "Lean.Expr.ctorName" = crate::vocab::expr::ctor_name {
@@ -8818,7 +8820,6 @@ lean_obj::export! {
     global l_Lean_ExprStructEq_instHashable = crate::vocab::expr_odb::inst_entries::expr_struct_eq_inst_hashable;
     global l_Lean_ExprStructEq_instToString = crate::vocab::expr_odb::inst_entries::expr_struct_eq_inst_to_string;
     global l_Lean_Expr_instBEq = crate::vocab::expr_odb::inst_entries::expr_inst_beq;
-    global l_Lean_Expr_instHashable = crate::vocab::expr_odb::inst_entries::expr_inst_hashable;
     global l_Lean_Expr_instToString = crate::vocab::expr_odb::inst_entries::expr_inst_to_string;
     global l_Lean_instSingletonFVarIdFVarIdSet = crate::vocab::expr_odb::inst_entries::inst_singleton_fvar_id_set;
     global l_Lean_instEmptyCollectionFVarIdSet = crate::vocab::expr_odb::inst_entries::empty_id_set;
@@ -10087,18 +10088,6 @@ lean_obj::export! {
         l_Lean_PersistentHashMap_foldlMAux___at___00Lean_PersistentHashMap_foldlM___at___00Lean_PersistentHashMap_foldl___at___00Lean_MetavarContext_getExprAssignmentDomain_spec__0_spec__0_spec__1___redArg(O, O, O) -> O; // Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.MetavarContext.getExprAssignmentDomain.spec_0.spec_0.spec_1._redArg def (TObject, @& Object, TObject) : TObject
         l_Lean_PersistentHashMap_foldlMAux___at___00Lean_PersistentHashMap_foldlM___at___00Lean_PersistentHashMap_foldl___at___00Lean_MetavarContext_getExprAssignmentDomain_spec__0_spec__0_spec__1___redArg___boxed(O, O, O) -> O; // Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.MetavarContext.getExprAssignmentDomain.spec_0.spec_0.spec_1._redArg (boxed)
         l_Lean_PersistentHashMap_insert___at___00Lean_MetavarContext_addExprMVarDecl_spec__0___redArg(O, O, O) -> O; // Lean.PersistentHashMap.insert._at_.Lean.MetavarContext.addExprMVarDecl.spec_0._redArg def (Object, TObject, TObject) : Object
-        l_Lean_exprDependsOn_x27(O, O, O, O, O) -> O; // Lean.exprDependsOn' def (Erased, Object, Object, Object, Object) : TObject
-        l_Lean_exprDependsOn_x27___redArg(O, O, O, O) -> O; // Lean.exprDependsOn'._redArg def (Object, Object, Object, Object) : TObject
-        l_Lean_findExprDependsOn(O, O, O, O, O, O) -> O; // Lean.findExprDependsOn def (Erased, Object, Object, Object, Object, Object) : TObject
-        l_Lean_findExprDependsOn___redArg(O, O, O, O, O) -> O; // Lean.findExprDependsOn._redArg def (Object, Object, Object, Object, Object) : TObject
-        l_Lean_localDeclDependsOnPred(O, O, O, O, O, O, u8) -> O; // Lean.localDeclDependsOnPred def (Erased, Object, Object, Object, Object, Object, UInt8) : TObject
-        l_Lean_localDeclDependsOnPred___boxed(O, O, O, O, O, O, O) -> O; // Lean.localDeclDependsOnPred (boxed)
-        l_Lean_localDeclDependsOnPred___redArg(O, O, O, O, O, u8) -> O; // Lean.localDeclDependsOnPred._redArg def (Object, Object, Object, Object, Object, UInt8) : TObject
-        l_Lean_localDeclDependsOnPred___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.localDeclDependsOnPred._redArg (boxed)
-        l_Lean_localDeclDependsOn_x27(O, O, O, O, O, u8) -> O; // Lean.localDeclDependsOn' def (Erased, Object, Object, Object, Object, UInt8) : TObject
-        l_Lean_localDeclDependsOn_x27___boxed(O, O, O, O, O, O) -> O; // Lean.localDeclDependsOn' (boxed)
-        l_Lean_localDeclDependsOn_x27___redArg(O, O, O, O, u8) -> O; // Lean.localDeclDependsOn'._redArg def (Object, Object, Object, Object, UInt8) : TObject
-        l_Lean_localDeclDependsOn_x27___redArg___boxed(O, O, O, O, O) -> O; // Lean.localDeclDependsOn'._redArg (boxed)
     ];
     extern_boxed [
         l_Lean_instantiateExprMVarsImp___boxed = lean_instantiate_expr_mvars(O, O) -> O; // Lean.instantiateExprMVarsImp (boxed, over its extern symbol)
@@ -10260,6 +10249,32 @@ lean_obj::export! {
         fn l_Lean_localDeclDependsOn(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::local_context::LocalDecl, x4: lean_types::lean::expr::FVarId, x5: bool) -> lean_obj::Obj;
         boxed l_Lean_localDeclDependsOn___boxed;
         red_arg l_Lean_localDeclDependsOn___redArg(x1, x2, x3, x4, x5) boxed l_Lean_localDeclDependsOn___redArg___boxed;
+    }
+    port "Lean.findExprDependsOn" = crate::vocab::metavar_context::find_expr_depends_on_e {
+        fn l_Lean_findExprDependsOn(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_findExprDependsOn___redArg(x1, x2, x3, x4, x5);
+    }
+    port "Lean.exprDependsOn'" = crate::vocab::metavar_context::expr_depends_on_prime {
+        fn l_Lean_exprDependsOn_x27(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr) -> lean_obj::Obj;
+        red_arg l_Lean_exprDependsOn_x27___redArg(x1, x2, x3, x4);
+    }
+    port "Lean.localDeclDependsOn'" = crate::vocab::metavar_context::local_decl_depends_on_prime {
+        fn l_Lean_localDeclDependsOn_x27(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::local_context::LocalDecl, x4: lean_types::lean::expr::Expr, x5: bool) -> lean_obj::Obj;
+        boxed l_Lean_localDeclDependsOn_x27___boxed;
+        red_arg l_Lean_localDeclDependsOn_x27___redArg(x1, x2, x3, x4, x5) boxed l_Lean_localDeclDependsOn_x27___redArg___boxed;
+    }
+    port "Lean.localDeclDependsOnPred" = crate::vocab::metavar_context::local_decl_depends_on_pred {
+        fn l_Lean_localDeclDependsOnPred(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::local_context::LocalDecl, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: bool) -> lean_obj::Obj;
+        boxed l_Lean_localDeclDependsOnPred___boxed;
+        red_arg l_Lean_localDeclDependsOnPred___redArg(x1, x2, x3, x4, x5, x6) boxed l_Lean_localDeclDependsOnPred___redArg___boxed;
+    }
+    port "Lean.instBEqLocalInstance._lam_0" = crate::vocab::metavar_context::local_instance_insts::beq_lam_0 {
+        fn l_Lean_instBEqLocalInstance___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_instBEqLocalInstance___lam__0___boxed;
+    }
+    port "Lean.instHashableLocalInstance._lam_0" = crate::vocab::metavar_context::local_instance_insts::hash_lam_0 {
+        fn l_Lean_instHashableLocalInstance___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lean_instHashableLocalInstance___lam__0___boxed;
     }
     port "Lean.getExprMVarAssignment?" = crate::vocab::metavar_context::get_expr_mvar_assignment_q {
         fn l_Lean_getExprMVarAssignment_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::MVarId) -> lean_obj::Obj;
@@ -10929,50 +10944,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Slice, runtime_initialize_Init_Data_Hashable, runtime_initialize_Lean_Data_Format, runtime_initialize_Init_Data_Option_Coe, runtime_initialize_Init_Data_String_Hashable, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega, runtime_initialize_Init_Syntax] meta [];
     forward [
-        l_Lean_SyntaxNode_getArg(O, O) -> O; // Lean.SyntaxNode.getArg def (@& TObject, @& TObject) : TObject
-        l_Lean_SyntaxNode_getArg___boxed(O, O) -> O; // Lean.SyntaxNode.getArg (boxed)
-        l_Lean_SyntaxNode_getArgs(O) -> O; // Lean.SyntaxNode.getArgs def (@& TObject) : Object
-        l_Lean_SyntaxNode_getArgs___boxed(O) -> O; // Lean.SyntaxNode.getArgs (boxed)
-        l_Lean_SyntaxNode_getIdAt(O, O) -> O; // Lean.SyntaxNode.getIdAt def (@& TObject, @& TObject) : TObject
-        l_Lean_SyntaxNode_getIdAt___boxed(O, O) -> O; // Lean.SyntaxNode.getIdAt (boxed)
-        l_Lean_SyntaxNode_getKind(O) -> O; // Lean.SyntaxNode.getKind def (@& TObject) : TObject
-        l_Lean_SyntaxNode_getKind___boxed(O) -> O; // Lean.SyntaxNode.getKind (boxed)
-        l_Lean_SyntaxNode_getNumArgs(O) -> O; // Lean.SyntaxNode.getNumArgs def (@& TObject) : TObject
-        l_Lean_SyntaxNode_getNumArgs___boxed(O) -> O; // Lean.SyntaxNode.getNumArgs (boxed)
-        l_Lean_SyntaxNode_modifyArgs(O, O) -> O; // Lean.SyntaxNode.modifyArgs def (TObject, Object) : TObject
-        l_Lean_SyntaxNode_withArgs(O, O, O) -> O; // Lean.SyntaxNode.withArgs def (Erased, TObject, TObject) : TObject
-        l_Lean_SyntaxNode_withArgs___redArg(O, O) -> O; // Lean.SyntaxNode.withArgs._redArg def (TObject, TObject) : TObject
-        l_Lean_Syntax_MonadTraverser_getCur(O, O, O) -> O; // Lean.Syntax.MonadTraverser.getCur def (Erased, Object, Object) : TObject
-        l_Lean_Syntax_MonadTraverser_getCur___redArg(O, O) -> O; // Lean.Syntax.MonadTraverser.getCur._redArg def (Object, Object) : TObject
-        l_Lean_Syntax_MonadTraverser_getIdx(O, O, O) -> O; // Lean.Syntax.MonadTraverser.getIdx def (Erased, Object, Object) : TObject
-        l_Lean_Syntax_MonadTraverser_getIdx___redArg(O, O) -> O; // Lean.Syntax.MonadTraverser.getIdx._redArg def (Object, Object) : TObject
-        l_Lean_Syntax_MonadTraverser_goDown(O, O, O) -> O; // Lean.Syntax.MonadTraverser.goDown def (Erased, Object, TObject) : TObject
-        l_Lean_Syntax_MonadTraverser_goDown___redArg(O, O) -> O; // Lean.Syntax.MonadTraverser.goDown._redArg def (Object, TObject) : TObject
-        l_Lean_Syntax_MonadTraverser_goLeft(O, O) -> O; // Lean.Syntax.MonadTraverser.goLeft def (Erased, Object) : TObject
-        l_Lean_Syntax_MonadTraverser_goLeft___redArg(O) -> O; // Lean.Syntax.MonadTraverser.goLeft._redArg def (Object) : TObject
-        l_Lean_Syntax_MonadTraverser_goRight(O, O) -> O; // Lean.Syntax.MonadTraverser.goRight def (Erased, Object) : TObject
-        l_Lean_Syntax_MonadTraverser_goRight___redArg(O) -> O; // Lean.Syntax.MonadTraverser.goRight._redArg def (Object) : TObject
-        l_Lean_Syntax_MonadTraverser_goUp(O, O) -> O; // Lean.Syntax.MonadTraverser.goUp def (Erased, Object) : TObject
-        l_Lean_Syntax_MonadTraverser_goUp___redArg(O) -> O; // Lean.Syntax.MonadTraverser.goUp._redArg def (Object) : TObject
-        l_Lean_Syntax_MonadTraverser_setCur(O, O, O) -> O; // Lean.Syntax.MonadTraverser.setCur def (Erased, Object, TObject) : TObject
-        l_Lean_Syntax_MonadTraverser_setCur___redArg(O, O) -> O; // Lean.Syntax.MonadTraverser.setCur._redArg def (Object, TObject) : TObject
-        l_Lean_Syntax_Range_bsize(O) -> O; // Lean.Syntax.Range.bsize def (@& Object) : TObject
-        l_Lean_Syntax_Range_bsize___boxed(O) -> O; // Lean.Syntax.Range.bsize (boxed)
-        l_Lean_Syntax_Range_contains(O, O, u8) -> u8; // Lean.Syntax.Range.contains def (@& Object, @& TObject, UInt8) : UInt8
-        l_Lean_Syntax_Range_contains___boxed(O, O, O) -> O; // Lean.Syntax.Range.contains (boxed)
-        l_Lean_Syntax_Range_includes(O, O, u8, u8) -> u8; // Lean.Syntax.Range.includes def (@& Object, @& Object, UInt8, UInt8) : UInt8
-        l_Lean_Syntax_Range_includes___boxed(O, O, O, O) -> O; // Lean.Syntax.Range.includes (boxed)
-        l_Lean_Syntax_Range_overlaps(O, O, u8, u8) -> u8; // Lean.Syntax.Range.overlaps def (@& Object, @& Object, UInt8, UInt8) : UInt8
-        l_Lean_Syntax_Range_overlaps___boxed(O, O, O, O) -> O; // Lean.Syntax.Range.overlaps (boxed)
-        l_Lean_Syntax_Traverser_setCur(O, O) -> O; // Lean.Syntax.Traverser.setCur def (Object, TObject) : Object
-        l_Lean_Syntax_getAtomVal(O) -> O; // Lean.Syntax.getAtomVal def (@& TObject) : Object
-        l_Lean_Syntax_getAtomVal___boxed(O) -> O; // Lean.Syntax.getAtomVal (boxed)
-        l_Lean_Syntax_ifNode(O, O, O, O) -> O; // Lean.Syntax.ifNode def (Erased, TObject, TObject, TObject) : TObject
-        l_Lean_Syntax_ifNodeKind(O, O, O, O, O) -> O; // Lean.Syntax.ifNodeKind def (Erased, TObject, @& TObject, TObject, TObject) : TObject
-        l_Lean_Syntax_ifNodeKind___boxed(O, O, O, O, O) -> O; // Lean.Syntax.ifNodeKind (boxed)
-        l_Lean_Syntax_ifNodeKind___redArg(O, O, O, O) -> O; // Lean.Syntax.ifNodeKind._redArg def (TObject, @& TObject, TObject, TObject) : TObject
-        l_Lean_Syntax_ifNodeKind___redArg___boxed(O, O, O, O) -> O; // Lean.Syntax.ifNodeKind._redArg (boxed)
-        l_Lean_Syntax_ifNode___redArg(O, O, O) -> O; // Lean.Syntax.ifNode._redArg def (TObject, TObject, TObject) : TObject
         l_Lean_Syntax_instBEqRange_beq(O, O) -> u8; // Lean.Syntax.instBEqRange.beq def (@& Object, @& Object) : UInt8
         l_Lean_Syntax_instBEqRange_beq___boxed(O, O) -> O; // Lean.Syntax.instBEqRange.beq (boxed)
         l_Lean_Syntax_instForInTopDownOfMonad(O, O) -> O; // Lean.Syntax.instForInTopDownOfMonad def (Erased, Object) : TObject
@@ -10986,32 +10957,12 @@ lean_obj::export! {
         l_Lean_Syntax_instReprRange_repr(O, O) -> O; // Lean.Syntax.instReprRange.repr def (Object, @& TObject) : TObject
         l_Lean_Syntax_instReprRange_repr___boxed(O, O) -> O; // Lean.Syntax.instReprRange.repr (boxed)
         l_Lean_Syntax_instReprRange_repr___redArg(O) -> O; // Lean.Syntax.instReprRange.repr._redArg def (Object) : TObject
-        l_Lean_Syntax_isAntiquot(O) -> u8; // Lean.Syntax.isAntiquot def (@& TObject) : UInt8
-        l_Lean_Syntax_isAntiquotSplice(O) -> u8; // Lean.Syntax.isAntiquotSplice def (@& TObject) : UInt8
-        l_Lean_Syntax_isAntiquotSplice___boxed(O) -> O; // Lean.Syntax.isAntiquotSplice (boxed)
-        l_Lean_Syntax_isAntiquotSuffixSplice(O) -> u8; // Lean.Syntax.isAntiquotSuffixSplice def (@& TObject) : UInt8
-        l_Lean_Syntax_isAntiquotSuffixSplice___boxed(O) -> O; // Lean.Syntax.isAntiquotSuffixSplice (boxed)
-        l_Lean_Syntax_isAntiquot___boxed(O) -> O; // Lean.Syntax.isAntiquot (boxed)
-        l_Lean_Syntax_isAnyAntiquot(O) -> u8; // Lean.Syntax.isAnyAntiquot def (TObject) : UInt8
-        l_Lean_Syntax_isAnyAntiquot___boxed(O) -> O; // Lean.Syntax.isAnyAntiquot (boxed)
-        l_Lean_Syntax_isQuot(O) -> u8; // Lean.Syntax.isQuot def (@& TObject) : UInt8
-        l_Lean_Syntax_isQuot___boxed(O) -> O; // Lean.Syntax.isQuot (boxed)
-        l_Lean_Syntax_isTokenAntiquot(O) -> u8; // Lean.Syntax.isTokenAntiquot def (TObject) : UInt8
-        l_Lean_Syntax_isTokenAntiquot___boxed(O) -> O; // Lean.Syntax.isTokenAntiquot (boxed)
-        l_Lean_Syntax_modifyArg(O, O, O) -> O; // Lean.Syntax.modifyArg def (TObject, @& TObject, Object) : TObject
-        l_Lean_Syntax_modifyArg___boxed(O, O, O) -> O; // Lean.Syntax.modifyArg (boxed)
-        l_Lean_Syntax_modifyArgs(O, O) -> O; // Lean.Syntax.modifyArgs def (TObject, Object) : TObject
         l_Lean_Syntax_replaceM(O, O, O, O) -> O; // Lean.Syntax.replaceM def (Erased, Object, TObject, TObject) : TObject
         l_Lean_Syntax_replaceM___redArg(O, O, O) -> O; // Lean.Syntax.replaceM._redArg def (Object, TObject, TObject) : TObject
-        l_Lean_Syntax_rewriteBottomUp(O, O) -> O; // Lean.Syntax.rewriteBottomUp def (Object, TObject) : TObject
         l_Lean_Syntax_rewriteBottomUpM(O, O, O, O) -> O; // Lean.Syntax.rewriteBottomUpM def (Erased, Object, TObject, TObject) : TObject
         l_Lean_Syntax_rewriteBottomUpM___redArg(O, O, O) -> O; // Lean.Syntax.rewriteBottomUpM._redArg def (Object, TObject, TObject) : TObject
-        l_Lean_Syntax_topDown(O, u8) -> O; // Lean.Syntax.topDown def (TObject, UInt8) : Object
-        l_Lean_Syntax_topDown___boxed(O, O) -> O; // Lean.Syntax.topDown (boxed)
         l_Lean_instBEqSourceInfo__lean_beq(O, O) -> u8; // Lean.instBEqSourceInfo_lean.beq def (TObject, TObject) : UInt8
         l_Lean_instBEqSourceInfo__lean_beq___boxed(O, O) -> O; // Lean.instBEqSourceInfo_lean.beq (boxed)
-        l_Lean_isLitKind(O) -> u8; // Lean.isLitKind def (@& TObject) : UInt8
-        l_Lean_isLitKind___boxed(O) -> O; // Lean.isLitKind (boxed)
         l_Lean_unreachIsNodeAtom(O, O, O, O) -> O; // Lean.unreachIsNodeAtom def (Erased, @& TObject, @& Object, Erased) : TObject
         l_Lean_unreachIsNodeAtom___boxed(O, O, O, O) -> O; // Lean.unreachIsNodeAtom (boxed)
         l_Lean_unreachIsNodeAtom___redArg() -> O; // Lean.unreachIsNodeAtom._redArg def (Void) : TObject
@@ -11194,6 +11145,135 @@ lean_obj::export! {
     port "Lean.Syntax.identComponents" = crate::vocab::syntax::ident_components {
         fn l_Lean_Syntax_identComponents(x0: lean_types::init::prelude::Syntax, x1: &lean_types::Option<lean_obj::Nat>) -> lean_types::List<lean_types::init::prelude::Syntax>;
         boxed l_Lean_Syntax_identComponents___boxed;
+    }
+    port "Lean.Syntax.Range.contains" = crate::vocab::syntax::range_contains {
+        fn l_Lean_Syntax_Range_contains(x0: &lean_types::lean::syntax::Range, x1: &lean_types::init::prelude::PosRaw, x2: bool) -> bool;
+        boxed l_Lean_Syntax_Range_contains___boxed;
+    }
+    port "Lean.Syntax.Range.includes" = crate::vocab::syntax::range_includes {
+        fn l_Lean_Syntax_Range_includes(x0: &lean_types::lean::syntax::Range, x1: &lean_types::lean::syntax::Range, x2: bool, x3: bool) -> bool;
+        boxed l_Lean_Syntax_Range_includes___boxed;
+    }
+    port "Lean.Syntax.Range.overlaps" = crate::vocab::syntax::range_overlaps {
+        fn l_Lean_Syntax_Range_overlaps(x0: &lean_types::lean::syntax::Range, x1: &lean_types::lean::syntax::Range, x2: bool, x3: bool) -> bool;
+        boxed l_Lean_Syntax_Range_overlaps___boxed;
+    }
+    port "Lean.Syntax.Range.bsize" = crate::vocab::syntax::range_bsize {
+        fn l_Lean_Syntax_Range_bsize(x0: &lean_types::lean::syntax::Range) -> lean_obj::Nat;
+        boxed l_Lean_Syntax_Range_bsize___boxed;
+    }
+    port "Lean.isLitKind" = crate::vocab::syntax::is_lit_kind {
+        fn l_Lean_isLitKind(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isLitKind___boxed;
+    }
+    port "Lean.Syntax.getAtomVal" = crate::vocab::syntax::get_atom_val {
+        fn l_Lean_Syntax_getAtomVal(x0: &lean_types::init::prelude::Syntax) -> lean_obj::LString;
+        boxed l_Lean_Syntax_getAtomVal___boxed;
+    }
+    port "Lean.Syntax.isQuot" = crate::vocab::syntax::is_quot {
+        fn l_Lean_Syntax_isQuot(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isQuot___boxed;
+    }
+    port "Lean.Syntax.isAntiquot" = crate::vocab::syntax::is_antiquot {
+        fn l_Lean_Syntax_isAntiquot(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isAntiquot___boxed;
+    }
+    port "Lean.Syntax.isAntiquotSplice" = crate::vocab::syntax::is_antiquot_splice {
+        fn l_Lean_Syntax_isAntiquotSplice(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isAntiquotSplice___boxed;
+    }
+    port "Lean.Syntax.isAntiquotSuffixSplice" = crate::vocab::syntax::is_antiquot_suffix_splice {
+        fn l_Lean_Syntax_isAntiquotSuffixSplice(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isAntiquotSuffixSplice___boxed;
+    }
+    port "Lean.Syntax.isTokenAntiquot" = crate::vocab::syntax::is_token_antiquot {
+        fn l_Lean_Syntax_isTokenAntiquot(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isTokenAntiquot___boxed;
+    }
+    port "Lean.Syntax.isAnyAntiquot" = crate::vocab::syntax::is_any_antiquot {
+        fn l_Lean_Syntax_isAnyAntiquot(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isAnyAntiquot___boxed;
+    }
+    port "Lean.SyntaxNode.getIdAt" = crate::vocab::syntax::node_entries::syntax_node_get_id_at {
+        fn l_Lean_SyntaxNode_getIdAt(x0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>, x1: &lean_obj::Nat) -> lean_types::init::prelude::Name;
+        boxed l_Lean_SyntaxNode_getIdAt___boxed;
+    }
+    port "Lean.Syntax.modifyArgs" = crate::vocab::syntax::node_entries::modify_args {
+        fn l_Lean_Syntax_modifyArgs(x0: lean_types::init::prelude::Syntax, x1: lean_obj::Obj) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.modifyArg" = crate::vocab::syntax::node_entries::modify_arg {
+        fn l_Lean_Syntax_modifyArg(x0: lean_types::init::prelude::Syntax, x1: &lean_obj::Nat, x2: lean_obj::Obj) -> lean_types::init::prelude::Syntax;
+        boxed l_Lean_Syntax_modifyArg___boxed;
+    }
+    port "Lean.Syntax.topDown" = crate::vocab::syntax::node_entries::top_down {
+        fn l_Lean_Syntax_topDown(x0: lean_types::init::prelude::Syntax, x1: bool) -> lean_types::lean::syntax::TopDown;
+        boxed l_Lean_Syntax_topDown___boxed;
+    }
+    port "Lean.Syntax.rewriteBottomUp" = crate::vocab::syntax::node_entries::rewrite_bottom_up {
+        fn l_Lean_Syntax_rewriteBottomUp(x0: lean_obj::Obj, x1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.Traverser.setCur" = crate::vocab::syntax::traverser_entries::traverser_set_cur {
+        fn l_Lean_Syntax_Traverser_setCur(x0: lean_types::lean::syntax::Traverser, x1: lean_types::init::prelude::Syntax) -> lean_types::lean::syntax::Traverser;
+    }
+    port "Lean.Syntax.MonadTraverser.getCur" = crate::vocab::syntax::traverser_entries::get_cur {
+        fn l_Lean_Syntax_MonadTraverser_getCur(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::syntax::MonadTraverser<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_MonadTraverser_getCur___redArg(x1, x2);
+    }
+    port "Lean.Syntax.MonadTraverser.setCur" = crate::vocab::syntax::traverser_entries::set_cur {
+        fn l_Lean_Syntax_MonadTraverser_setCur(x0: _ O, x1: lean_types::lean::syntax::MonadTraverser<lean_obj::Obj>, x2: lean_types::init::prelude::Syntax) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_MonadTraverser_setCur___redArg(x1, x2);
+    }
+    port "Lean.Syntax.MonadTraverser.goDown" = crate::vocab::syntax::traverser_entries::go_down {
+        fn l_Lean_Syntax_MonadTraverser_goDown(x0: _ O, x1: lean_types::lean::syntax::MonadTraverser<lean_obj::Obj>, x2: lean_obj::Nat) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_MonadTraverser_goDown___redArg(x1, x2);
+    }
+    port "Lean.Syntax.MonadTraverser.goUp" = crate::vocab::syntax::traverser_entries::go_up {
+        fn l_Lean_Syntax_MonadTraverser_goUp(x0: _ O, x1: lean_types::lean::syntax::MonadTraverser<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_MonadTraverser_goUp___redArg(x1);
+    }
+    port "Lean.Syntax.MonadTraverser.goLeft" = crate::vocab::syntax::traverser_entries::go_left {
+        fn l_Lean_Syntax_MonadTraverser_goLeft(x0: _ O, x1: lean_types::lean::syntax::MonadTraverser<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_MonadTraverser_goLeft___redArg(x1);
+    }
+    port "Lean.Syntax.MonadTraverser.goRight" = crate::vocab::syntax::traverser_entries::go_right {
+        fn l_Lean_Syntax_MonadTraverser_goRight(x0: _ O, x1: lean_types::lean::syntax::MonadTraverser<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_MonadTraverser_goRight___redArg(x1);
+    }
+    port "Lean.Syntax.MonadTraverser.getIdx" = crate::vocab::syntax::traverser_entries::get_idx {
+        fn l_Lean_Syntax_MonadTraverser_getIdx(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::syntax::MonadTraverser<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_MonadTraverser_getIdx___redArg(x1, x2);
+    }
+    port "Lean.SyntaxNode.getKind" = crate::vocab::syntax::syntax_node_entries::get_kind {
+        fn l_Lean_SyntaxNode_getKind(x0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>) -> lean_types::init::prelude::Name;
+        boxed l_Lean_SyntaxNode_getKind___boxed;
+    }
+    port "Lean.SyntaxNode.withArgs" = crate::vocab::syntax::syntax_node_entries::with_args {
+        fn l_Lean_SyntaxNode_withArgs(x0: _ O, x1: lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_SyntaxNode_withArgs___redArg(x1, x2);
+    }
+    port "Lean.SyntaxNode.getNumArgs" = crate::vocab::syntax::syntax_node_entries::get_num_args {
+        fn l_Lean_SyntaxNode_getNumArgs(x0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>) -> lean_obj::Nat;
+        boxed l_Lean_SyntaxNode_getNumArgs___boxed;
+    }
+    port "Lean.SyntaxNode.getArg" = crate::vocab::syntax::syntax_node_entries::get_arg {
+        fn l_Lean_SyntaxNode_getArg(x0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>, x1: &lean_obj::Nat) -> lean_types::init::prelude::Syntax;
+        boxed l_Lean_SyntaxNode_getArg___boxed;
+    }
+    port "Lean.SyntaxNode.getArgs" = crate::vocab::syntax::syntax_node_entries::get_args {
+        fn l_Lean_SyntaxNode_getArgs(x0: &lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>) -> lean_obj::LArray<lean_types::init::prelude::Syntax>;
+        boxed l_Lean_SyntaxNode_getArgs___boxed;
+    }
+    port "Lean.SyntaxNode.modifyArgs" = crate::vocab::syntax::syntax_node_entries::syntax_node_modify_args {
+        fn l_Lean_SyntaxNode_modifyArgs(x0: lean_types::init::prelude::Subtype<lean_types::init::prelude::Syntax, lean_obj::Obj>, x1: lean_obj::Obj) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.ifNode" = crate::vocab::syntax::syntax_node_entries::if_node {
+        fn l_Lean_Syntax_ifNode(x0: _ O, x1: lean_types::init::prelude::Syntax, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Syntax_ifNode___redArg(x1, x2, x3);
+    }
+    port "Lean.Syntax.ifNodeKind" = crate::vocab::syntax::syntax_node_entries::if_node_kind {
+        fn l_Lean_Syntax_ifNodeKind(x0: _ O, x1: lean_types::init::prelude::Syntax, x2: &lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Syntax_ifNodeKind___boxed;
+        red_arg l_Lean_Syntax_ifNodeKind___redArg(x1, x2 borrowed, x3, x4) boxed l_Lean_Syntax_ifNodeKind___redArg___boxed;
     }
 }
 
