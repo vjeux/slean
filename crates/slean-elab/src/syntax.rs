@@ -669,11 +669,17 @@ pub fn check_left_rec(
         ]);
         return throw_at_term(m, &arg(stx, 3), msg);
     }
-    *st = Some(prec.get().cloned().unwrap_or_else(|| Nat::small(0)));
+    mark_as_trailing_parser(st, prec.get().cloned().unwrap_or_else(|| Nat::small(0)));
     Ok(true)
 }
 
-fn nested(ctx: &PdCtx) -> PdCtx {
+/// `markAsTrailingParser lhsPrec` (private): `set (some lhsPrec)`.
+fn mark_as_trailing_parser(st: &mut Option<Nat>, lhs_prec: Nat) {
+    *st = Some(lhs_prec);
+}
+
+/// `withNestedParser`'s context (private): no left recursion, not first.
+fn with_nested_parser(ctx: &PdCtx) -> PdCtx {
     PdCtx {
         left_rec: false,
         first: false,
@@ -747,7 +753,7 @@ fn pd_process_seq(
         }
         let mut ds = Vec::new();
         for x in a.into_iter().skip(1) {
-            ds.push(pd_process(m, &nested(ctx), st, &x)?);
+            ds.push(pd_process(m, &with_nested_parser(ctx), st, &x)?);
         }
         return mk_parser_seq(m, ds);
     }
@@ -809,7 +815,7 @@ fn pd_process_alias(
     add_alias_info(m, id, &info)?;
     let mut a2 = Vec::new();
     for x in a {
-        a2.push(pd_process(m, &nested(ctx), st, x)?);
+        a2.push(pd_process(m, &with_nested_parser(ctx), st, x)?);
     }
     if alias == name(&["orelse"]) {
         let mut out = Vec::new();
@@ -978,13 +984,18 @@ fn pd_process_sep_by(
     stx: &Syntax,
     which: &str,
 ) -> Result<(Syntax, Nat), Exception> {
-    let p = ensure_unary_output(pd_process(m, &nested(ctx), st, &arg(stx, 1))?);
+    let p = ensure_unary_output(pd_process(m, &with_nested_parser(ctx), st, &arg(stx, 1))?);
     let sep = arg(stx, 3);
     let psep = if is_none(&arg(stx, 4)) {
         let q = term_quot(m);
         app(&q, pd_ident(&q, "symbol"), vec![sep.clone()])
     } else {
-        ensure_unary_output(pd_process(m, &nested(ctx), st, &arg(&arg(stx, 4), 1))?)
+        ensure_unary_output(pd_process(
+            m,
+            &with_nested_parser(ctx),
+            st,
+            &arg(&arg(stx, 4), 1),
+        )?)
     };
     let allow = !is_none(&arg(stx, 5));
     let q = term_quot(m);
