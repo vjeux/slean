@@ -268,35 +268,11 @@ pub fn inst_monad_lift_term_elab_m_doc_m_private_1(m: &mut DocM<'_>, act: Obj) -
     })
 }
 
-/// `throwErrorAt ref msg` at `DocM`.
-pub fn throw_error_at<T>(m: &mut DocM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
-    crate::log::throw_error_at(m, r, msg)
-}
-
-/// `throwError msg` at `DocM`.
-pub fn throw_error<T>(m: &mut DocM<'_>, msg: MessageData) -> R<T> {
-    crate::log::throw_error(m, msg)
-}
-
-/// `logErrorAt ref msg` at `DocM`.
-pub fn log_error_at(m: &mut DocM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
-    crate::log::log_error_at(m, r, msg)
-}
-
-/// `logWarningAt ref msg` at `DocM`.
-pub fn log_warning_at(m: &mut DocM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
-    crate::log::log_warning_at(m, r, msg)
-}
-
-/// `logError msg` at `DocM`.
-pub fn log_error(m: &mut DocM<'_>, msg: MessageData) -> R<()> {
-    crate::log::log_error(m, msg)
-}
-
-/// `logWarning msg` at `DocM`.
-pub fn log_warning(m: &mut DocM<'_>, msg: MessageData) -> R<()> {
-    crate::log::log_warning(m, msg)
-}
+// `throwError(At)` (each monad's `AddErrorMessageContext`, slean-doc's `log`) and `logAt`'s forms
+// (runtime's one Rust implementation, `slean_core::rt::log`), used at `DocM` here.
+pub use crate::log::{
+    log_error, log_error_at, log_warning, log_warning_at, throw_error, throw_error_at,
+};
 
 /// `pushInfoLeaf t` at `DocM` (the info state lives in Core's state, which the lifts share).
 pub fn push_info_leaf(m: &mut DocM<'_>, t: Info) {
