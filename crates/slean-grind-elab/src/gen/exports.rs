@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bf078dcbacf9e206
+//! ports.txt fingerprint: df550f4f438d8b31
 
 lean_obj::export! {
     module lean_elab_tactic_grind_anchor = "Lean.Elab.Tactic.Grind.Anchor";
@@ -109,10 +109,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Grind_ExtraTheorem_ctorElim___redArg(O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.ctorElim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Tactic_Grind_ExtraTheorem_fvar_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.fvar.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_Grind_ExtraTheorem_fvar_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.fvar.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_GrindTacticM_run(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.GrindTacticM.run def (Erased, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_GrindTacticM_run___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.GrindTacticM.run (boxed)
-        l_Lean_Elab_Tactic_Grind_GrindTacticM_run___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.GrindTacticM.run._redArg def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_GrindTacticM_run___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.GrindTacticM.run._redArg (boxed)
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim(O, u8, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim (boxed)
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim___redArg(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim._redArg def (@& TObject) : TObject
@@ -125,8 +121,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim (boxed)
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___redArg(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim._redArg def (@& TObject) : TObject
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_adaptExpander(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.adaptExpander def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_adaptExpander___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.adaptExpander (boxed)
         l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs_beq(O, O) -> u8; // Lean.Elab.Tactic.Grind.instBEqDSimpArgs.beq def (@& Object, @& Object) : UInt8
         l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs_beq___boxed(O, O) -> O; // Lean.Elab.Tactic.Grind.instBEqDSimpArgs.beq (boxed)
         l_Lean_Elab_Tactic_Grind_instBEqDSimpCacheKey_beq(O, O) -> u8; // Lean.Elab.Tactic.Grind.instBEqDSimpCacheKey.beq def (@& Object, @& Object) : UInt8
@@ -149,26 +143,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Grind_instOrElseGrindTacticM(O) -> O; // Lean.Elab.Tactic.Grind.instOrElseGrindTacticM def (Erased) : Object
         l_Lean_Elab_Tactic_Grind_instOrElseGrindTacticM___redArg() -> O; // Lean.Elab.Tactic.Grind.instOrElseGrindTacticM._redArg def (Void) : Object
         l_Lean_Elab_Tactic_Grind_instOrElseGrindTacticM___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.instOrElseGrindTacticM._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_orElse(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.orElse def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_orElse___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.orElse (boxed)
-        l_Lean_Elab_Tactic_Grind_orElse___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.orElse._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_orElse___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.orElse._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.throwNoGoalsToBeSolved def (Erased, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.throwNoGoalsToBeSolved (boxed)
-        l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved___redArg(O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.throwNoGoalsToBeSolved._redArg def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved___redArg___boxed(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.throwNoGoalsToBeSolved._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_tryCatch(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.tryCatch def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_tryCatch___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.tryCatch (boxed)
-        l_Lean_Elab_Tactic_Grind_tryCatch___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.tryCatch._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_tryCatch___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.tryCatch._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_withMacroExpansion(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.withMacroExpansion def (Erased, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_withMacroExpansion___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.withMacroExpansion (boxed)
-        l_Lean_Elab_Tactic_Grind_withMacroExpansion___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.withMacroExpansion._redArg def (TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : TObject
-        l_Lean_Elab_Tactic_Grind_withMacroExpansion___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.withMacroExpansion._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_withTacticInfoContext(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.withTacticInfoContext def (Erased, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_withTacticInfoContext___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.withTacticInfoContext (boxed)
-        l_Lean_Elab_Tactic_Grind_withTacticInfoContext___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.withTacticInfoContext._redArg def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Grind_withTacticInfoContext___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.withTacticInfoContext._redArg (boxed)
     ];
     aliases [l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs, l_Lean_Elab_Tactic_Grind_instBEqDSimpCacheKey, l_Lean_Elab_Tactic_Grind_instBEqExtraTheorem, l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey, l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs, l_Lean_Elab_Tactic_Grind_instHashableDSimpCacheKey, l_Lean_Elab_Tactic_Grind_instHashableExtraTheorem, l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey];
     globals [l_Lean_Elab_Tactic_Grind_grindTacElabAttribute, l_Lean_Elab_Tactic_Grind_instAlternativeGrindTacticM];
@@ -351,6 +325,40 @@ lean_obj::export! {
     global l_Lean_Elab_Tactic_Grind_instMonadGrindTacticM = crate::basic::inst_monad_grind_tactic_m;
     global l_Lean_Elab_Tactic_Grind_instMonadBacktrackSavedStateGrindTacticM = crate::basic::inst_monad_backtrack_saved_state_grind_tactic_m;
     global l_Lean_Elab_Tactic_Grind_instMonadExceptExceptionGrindTacticM = crate::basic::inst_monad_except_exception_grind_tactic_m;
+    port "Lean.Elab.Tactic.Grind.withTacticInfoContext" = crate::basic::exports::with_tactic_info_context {
+        fn l_Lean_Elab_Tactic_Grind_withTacticInfoContext(x0: _ O, x1: lean_types::init::prelude::Syntax, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Grind_withTacticInfoContext___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_withTacticInfoContext___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_withTacticInfoContext___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.throwNoGoalsToBeSolved" = crate::basic::exports::throw_no_goals_to_be_solved {
+        fn l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved(x0: _ O, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved___redArg(x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.tryCatch" = crate::basic::exports::try_catch {
+        fn l_Lean_Elab_Tactic_Grind_tryCatch(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Grind_tryCatch___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_tryCatch___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_tryCatch___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.orElse" = crate::basic::exports::or_else {
+        fn l_Lean_Elab_Tactic_Grind_orElse(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Grind_orElse___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_orElse___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_orElse___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.withMacroExpansion" = crate::basic::exports::with_macro_expansion {
+        fn l_Lean_Elab_Tactic_Grind_withMacroExpansion(x0: _ O, x1: lean_types::init::prelude::Syntax, x2: lean_types::init::prelude::Syntax, x3: lean_obj::Obj, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Grind_withMacroExpansion___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_withMacroExpansion___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_withMacroExpansion___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.adaptExpander" = crate::basic::exports::adapt_expander {
+        fn l_Lean_Elab_Tactic_Grind_adaptExpander(x0: lean_obj::Obj, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::GrindTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Grind_adaptExpander___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.GrindTacticM.run" = crate::basic::exports::grind_tactic_m_run {
+        fn l_Lean_Elab_Tactic_Grind_GrindTacticM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::tactic::grind::basic::Context, x3: lean_types::lean::elab::tactic::grind::basic::State, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::tactic::grind::basic::State> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Tactic_Grind_GrindTacticM_run___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_GrindTacticM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_GrindTacticM_run___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1676,44 +1684,6 @@ lean_obj::export! {
         fn l_Lean_Elab_Command_withGrindTacticM(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_withGrindTacticM___boxed;
         red_arg l_Lean_Elab_Command_withGrindTacticM___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Elab_Command_withGrindTacticM___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_grind_basic_pending;
-    port "Lean.Elab.Tactic.Grind.withTacticInfoContext" = crate::basic::exports::with_tactic_info_context {
-        fn l_Lean_Elab_Tactic_Grind_withTacticInfoContext(x0: _ O, x1: lean_types::init::prelude::Syntax, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
-        boxed l_Lean_Elab_Tactic_Grind_withTacticInfoContext___boxed;
-        red_arg l_Lean_Elab_Tactic_Grind_withTacticInfoContext___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_withTacticInfoContext___redArg___boxed;
-    }
-    port "Lean.Elab.Tactic.Grind.throwNoGoalsToBeSolved" = crate::basic::exports::throw_no_goals_to_be_solved {
-        fn l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved(x0: _ O, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
-        boxed l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved___boxed;
-        red_arg l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved___redArg(x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_throwNoGoalsToBeSolved___redArg___boxed;
-    }
-    port "Lean.Elab.Tactic.Grind.tryCatch" = crate::basic::exports::try_catch {
-        fn l_Lean_Elab_Tactic_Grind_tryCatch(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
-        boxed l_Lean_Elab_Tactic_Grind_tryCatch___boxed;
-        red_arg l_Lean_Elab_Tactic_Grind_tryCatch___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_tryCatch___redArg___boxed;
-    }
-    port "Lean.Elab.Tactic.Grind.orElse" = crate::basic::exports::or_else {
-        fn l_Lean_Elab_Tactic_Grind_orElse(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
-        boxed l_Lean_Elab_Tactic_Grind_orElse___boxed;
-        red_arg l_Lean_Elab_Tactic_Grind_orElse___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_orElse___redArg___boxed;
-    }
-    port "Lean.Elab.Tactic.Grind.withMacroExpansion" = crate::basic::exports::with_macro_expansion {
-        fn l_Lean_Elab_Tactic_Grind_withMacroExpansion(x0: _ O, x1: lean_types::init::prelude::Syntax, x2: lean_types::init::prelude::Syntax, x3: lean_obj::Obj, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
-        boxed l_Lean_Elab_Tactic_Grind_withMacroExpansion___boxed;
-        red_arg l_Lean_Elab_Tactic_Grind_withMacroExpansion___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_withMacroExpansion___redArg___boxed;
-    }
-    port "Lean.Elab.Tactic.Grind.adaptExpander" = crate::basic::exports::adapt_expander {
-        fn l_Lean_Elab_Tactic_Grind_adaptExpander(x0: lean_obj::Obj, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::GrindTacticM<'_>;
-        boxed l_Lean_Elab_Tactic_Grind_adaptExpander___boxed;
-    }
-    port "Lean.Elab.Tactic.Grind.GrindTacticM.run" = crate::basic::exports::grind_tactic_m_run {
-        fn l_Lean_Elab_Tactic_Grind_GrindTacticM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::tactic::grind::basic::Context, x3: lean_types::lean::elab::tactic::grind::basic::State, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::tactic::grind::basic::State> via lean_types::monad::TermM<'_>;
-        boxed l_Lean_Elab_Tactic_Grind_GrindTacticM_run___boxed;
-        red_arg l_Lean_Elab_Tactic_Grind_GrindTacticM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_GrindTacticM_run___redArg___boxed;
     }
 }
 
