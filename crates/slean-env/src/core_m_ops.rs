@@ -1356,3 +1356,134 @@ pub fn inst_hashable_option_flags_hash(f: u16) -> u64 {
 pub fn inst_beq_option_flags_beq(a: u16, b: u16) -> bool {
     a == b
 }
+
+// ----- `mkAuxDeclName` (Lean source: src/Lean/CoreM.lean), its binds paps of its lambdas -----
+
+lean_obj::import! {
+    pap fn madn_lam_0_pap(pure: Obj, n: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_mkAuxDeclName___redArg___lam__0" / 3;
+    pap fn madn_lam_1_pap(ngen: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_mkAuxDeclName___redArg___lam__1" / 6;
+    pap fn madn_lam_2_pap(menv: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_mkAuxDeclName___redArg___lam__2" / 6;
+}
+fn madn_field(o: &Obj, i: usize) -> Obj {
+    o.ctor().expect("a type class instance").field(i).clone()
+}
+fn madn_bind(bind: &Obj, x: Obj, f: Obj) -> Obj {
+    let c = lean_obj::closure::Closure::cast_ref(bind);
+    lean_obj::closure::Closure::from_obj(c.apply2(Obj::boxed(0), Obj::boxed(0))).apply2(x, f)
+}
+/// `mkAuxDeclName`'s `_lam_0`: `pure n`.
+pub fn madn_lam_0(pure: Obj, n: Obj, _u: Obj) -> Obj {
+    lean_obj::closure::Closure::from_obj(pure).apply2(Obj::boxed(0), n)
+}
+/// `_lam_1` (the generator and the environment): the unique name, the generator set, then the
+/// name.
+pub fn madn_lam_1(ngen: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj, env: Obj) -> Obj {
+    use lean_types::{Prod, ProdApi};
+    let r = mk_unique_name(
+        LeanEnvironment::from_obj(env),
+        lean_types::lean::core_m::DeclNameGenerator::from_obj(ngen),
+        Name::from_obj(kind),
+    );
+    let r = Prod::<Name, lean_types::lean::core_m::DeclNameGenerator>::from_obj(r.into_obj());
+    let k = madn_lam_0_pap(pure, r.fst().clone().into_obj());
+    let x = lean_obj::closure::Closure::from_obj(set).apply1(r.snd().clone().into_obj());
+    madn_bind(&bind, x, k.into_obj())
+}
+/// `_lam_2` (the generator): `getEnv`, then `_lam_1`.
+pub fn madn_lam_2(menv: Obj, kind: Obj, pure: Obj, set: Obj, bind: Obj, ngen: Obj) -> Obj {
+    let get_env = madn_field(&menv, 0);
+    let k = madn_lam_1_pap(ngen, kind, pure, set, bind.clone());
+    madn_bind(&bind, get_env, k.into_obj())
+}
+/// `mkAuxDeclName kind` in any `Monad` with `MonadEnv` and `MonadDeclNameGenerator`: the
+/// generator's unique name for `kind`, the generator advanced.
+pub fn mk_aux_decl_name(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    mngen: lean_types::lean::core_m::MonadDeclNameGenerator<Obj>,
+    kind: Name,
+) -> Obj {
+    let (monad, menv, mngen) = (monad.into_obj(), menv.into_obj(), mngen.into_obj());
+    let applicative = madn_field(&monad, 0);
+    let bind = madn_field(&monad, 1);
+    let get_ngen = madn_field(&mngen, 0);
+    let set_ngen = madn_field(&mngen, 1);
+    let pure = madn_field(&applicative, 1);
+    let k = madn_lam_2_pap(menv, kind.into_obj(), pure, set_ngen, bind.clone());
+    madn_bind(&bind, get_ngen, k.into_obj())
+}
+
+// ----- `CoreM.toIO` (Lean source: src/Lean/CoreM.lean) -----
+
+/// `IO.userError` of a `CoreM` exception as `CoreM.toIO` reports it.
+fn core_exception_to_io_error(e: Obj) -> lean_types::init::system::io_error::Error {
+    use lean_types::lean::exception::ExceptionView;
+    let msg = match Exception::from_obj(e).view() {
+        ExceptionView::Error { msg, .. } => {
+            lean_calls::lean::message::message_data_to_string(msg.clone())
+                .as_str()
+                .to_string()
+        }
+        ExceptionView::Internal { id, .. } => {
+            match lean_calls::lean::internal_exception_id::get_name(id) {
+                Ok(n) => format!(
+                    "internal exception {}",
+                    lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+                ),
+                Err(_) => format!("internal exception #{} (unknown)", id.idx()),
+            }
+        }
+    };
+    lean_calls::init::system::io_error::user_error(lean_obj::LString::new(&msg))
+}
+
+/// `CoreM.toIO x ctx s`: `x` run (`CoreM.run`: the context made consistent, its inherited trace
+/// options read, `withOptions id`'s derived fields and the kernel's diagnostics) with fresh
+/// heartbeats; the result and final state, or the exception as an `IO.userError`.
+pub fn core_m_to_io(
+    x: Obj,
+    ctx: Context,
+    s: lean_types::lean::core_m::State,
+) -> Result<
+    lean_types::Prod<Obj, lean_types::lean::core_m::State>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use lean_types::lean::data::options::OptionApi;
+    let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let st =
+        lean_obj::monad::LeanRef::<Obj>::new(st_mk_ref_c(s.into_obj())).expect("the state ref");
+    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let cold = ctx.to_cold().clone();
+    let opts = cold.options().clone();
+    let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let max_rec = slean_data::data::options::get_nat(
+        &opts,
+        rec_decl.name(),
+        rec_decl.def_value().to_u64().unwrap_or(512),
+    );
+    let flags = lean_calls::lean::core_m::of_options(&opts);
+    let cold = cold
+        .with_init_heartbeats(hb)
+        .with_inherited_trace_options(
+            lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
+        )
+        .with_max_rec_depth(max_rec);
+    let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
+    core_sync_diag(&st, flags);
+    let r = lean_obj::closure::Closure::cast_ref(&x).apply3(
+        ctx.into_obj(),
+        st.as_obj().clone(),
+        Obj::boxed(0),
+    );
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(a) => Ok(lean_types::Prod::new(
+            a,
+            lean_types::lean::core_m::State::from_obj(st.get()),
+        )),
+        Err(e) => Err(core_exception_to_io_error(e)),
+    }
+}

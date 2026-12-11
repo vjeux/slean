@@ -3342,3 +3342,170 @@ pub fn inst_inhabited_persistent_env_extension(
         .into_obj(),
     )
 }
+
+// ----- `replayConsts.replayKernel` (Lean source: src/Lean/Environment.lean) -----
+
+/// `replayConsts.replayKernel skipExisting oldEnv newEnv exts consts kenv`: the extensions'
+/// replays first (kernel checking may need them), then each new constant (unsafe ones added
+/// unchecked, the others through the kernel, uninterruptibly).
+pub fn replay_kernel_port(
+    skip_existing: bool,
+    old: &KernelEnvironment,
+    new: &KernelEnvironment,
+    exts: &LArray<EnvExtension<Obj>>,
+    consts: List<lean_types::lean::environment::AsyncConst>,
+    kenv: KernelEnvironment,
+) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, KernelEnvironment>
+{
+    use lean_types::init::prelude::{Except, ExceptApi};
+    use lean_types::lean::declaration::{ConstantInfoView, Declaration, DeclarationApi};
+    use lean_types::lean::environment::{AsyncConstApi, AsyncConstantInfoApi};
+    let mut kenv = kenv;
+    let names: List<Name> = List::from_vec(
+        consts
+            .iter()
+            .map(|c| c.const_info().name().clone())
+            .collect::<Vec<_>>(),
+    );
+    let inh = lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE.get();
+    for e in exts.iter() {
+        if let Some(replay) = e.replay_q().get() {
+            let s_old = lean_calls::lean::environment::get_state_impl(inh, e, old.extensions());
+            let s_new = lean_calls::lean::environment::get_state_impl(inh, e, new.extensions());
+            let f = Closure::cast_ref(replay).apply3(s_old, s_new, names.clone().into_obj());
+            let exts2 =
+                lean_calls::lean::environment::modify_state_impl(e, kenv.extensions().clone(), f);
+            kenv = kenv.with_extensions(exts2);
+        }
+    }
+    for c in consts.iter() {
+        let name = c.const_info().name().clone();
+        if skip_existing && kernel_find_q(kenv.clone(), name.clone()).get().is_some() {
+            continue;
+        }
+        let info = lean_calls::lean::environment::to_constant_info(c.const_info().clone());
+        if lean_calls::lean::declaration::is_unsafe(&info) {
+            // unsafe declarations need no check (nor survive one, from the old code generator)
+            kenv = kernel_add(kenv, info);
+            continue;
+        }
+        let decl = match info.view() {
+            ConstantInfoView::ThmInfo { val } => Declaration::thm_decl(val.clone()),
+            ConstantInfoView::DefnInfo { val } => Declaration::defn_decl(val.clone()),
+            ConstantInfoView::AxiomInfo { val } => Declaration::axiom_decl(val.clone()),
+            _ => {
+                let msg = format!(
+                    "PANIC at _private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel \
+                     Lean.Environment:2968:17: {} must be definition/theorem",
+                    lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+                );
+                let inh_k = lean_types::init::prelude::Inhabited::<KernelEnvironment>::from_obj(
+                    kenv.clone().into_obj(),
+                );
+                let k = lean_calls::init::prelude::panic_core(&inh_k, lean_obj::LString::new(&msg));
+                return Except::ok(k);
+            }
+        };
+        let r = lean_calls::lean::environment::environment_add_decl_core_(
+            kenv,
+            0,
+            0,
+            &decl,
+            &LOption::none(),
+        );
+        match r.view() {
+            lean_types::init::prelude::ExceptView::Ok { a0 } => kenv = a0.clone(),
+            lean_types::init::prelude::ExceptView::Error { .. } => return r,
+        }
+    }
+    Except::ok(kenv)
+}
+
+// ----- `Environment.replayConsts` (Lean source: src/Lean/Environment.lean) -----
+
+lean_obj::import! {
+    pap fn rcs_lam_0_pap(consts: Obj) -> Closure = "l_Lean_Environment_replayConsts___lam__0" / 2;
+    pap fn rcs_lam_3_pap(
+        skip: Obj,
+        exts: Obj,
+        consts: Obj,
+        new_checked: Obj,
+        prio: Obj,
+        old_checked: Obj,
+    ) -> Closure = "l_Lean_Environment_replayConsts___lam__3___boxed" / 7;
+}
+
+/// The constants `new` added over `old`, oldest first (`revList.take (new.size - old.size)
+/// |>.reverse`).
+fn rcs_new_consts(old: &AsyncConsts, new: &AsyncConsts) -> Vec<AsyncConst> {
+    let k = match (new.size().to_u64(), old.size().to_u64()) {
+        (Some(n), Some(o)) => n.saturating_sub(o) as usize,
+        _ => 0,
+    };
+    let mut v: Vec<AsyncConst> = new.rev_list().iter().take(k).cloned().collect();
+    v.reverse();
+    v
+}
+
+/// `Environment.replayConsts dest oldEnv newEnv skipExisting`: the constants `newEnv` added over
+/// `oldEnv` added to `dest` (unless present, with `skipExisting`), its kernel environment
+/// replayed (a task over the three kernel environments, its closures the compiled lambdas') and
+/// the private ones recorded as realizations.
+pub fn replay_consts(
+    dest: LeanEnvironment,
+    old: LeanEnvironment,
+    new: LeanEnvironment,
+    skip_existing: bool,
+) -> LeanEnvironment {
+    let new_private = rcs_new_consts(
+        old.async_consts_map().private(),
+        new.async_consts_map().private(),
+    );
+    let new_public = rcs_new_consts(
+        old.async_consts_map().public(),
+        new.async_consts_map().public(),
+    );
+    let exts = env_extensions_ref().get();
+    let add_all = |init: AsyncConsts, cs: &[AsyncConst]| -> AsyncConsts {
+        cs.iter().fold(init, |acc, c| {
+            if skip_existing
+                && async_consts_find_q(&acc, c.const_info().name())
+                    .get()
+                    .is_some()
+            {
+                acc
+            } else {
+                async_consts_add(acc, c.clone())
+            }
+        })
+    };
+    let private = add_all(dest.async_consts_map().private().clone(), &new_private);
+    let public = add_all(dest.async_consts_map().public().clone(), &new_public);
+    let consts = List::from_vec(new_private).into_obj();
+    let checked = task_bind_core_e(
+        dest.checked().clone().into_obj(),
+        rcs_lam_3_pap(
+            Obj::boxed(skip_existing as usize),
+            exts,
+            consts.clone(),
+            new.checked().clone().into_obj(),
+            Obj::boxed(0),
+            old.checked().clone().into_obj(),
+        )
+        .into_obj(),
+        0,
+        1,
+        0,
+    );
+    let all = task_map_core_e(
+        rcs_lam_0_pap(consts).into_obj(),
+        dest.all_realizations().clone().into_obj(),
+        0,
+        1,
+        0,
+    );
+    let map = lean_types::lean::environment::VisibilityMap::<AsyncConsts>::mk(private, public);
+    dest.with_async_consts_map(map)
+        .with_checked(Task::from_obj(checked))
+        .with_all_realizations(Task::from_obj(all))
+}

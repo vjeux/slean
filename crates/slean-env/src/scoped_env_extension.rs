@@ -726,3 +726,121 @@ pub fn register_simple_scoped_env_extension(
     );
     register_scoped_env_extension_unsafe(d).map(|e| e.into_obj())
 }
+
+// ----- The `Inhabited` defaults (Lean source: src/Lean/ScopedEnvExtension.lean), every closure a
+// pap of its exported lambda (or of the compiled `instInhabitedEIO`/`id`) -----
+
+lean_obj::import! {
+    pap fn ied_eio_default_pap(e1: Obj, e2: Obj, inst: Obj) -> Closure =
+        "l_instInhabitedEIO___aux__1___boxed" / 4;
+    pap fn ied_id_pap(e: Obj) -> Closure = "l_id___boxed" / 2;
+    pap fn ied_lam_0_pap() -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__0___boxed" / 4;
+    pap fn ied_lam_1_pap(d: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__1___boxed" / 2;
+    pap fn ied_lam_2_pap() -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__2___boxed" / 2;
+    pap fn ied_lam_3_pap() -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__3___boxed" / 2;
+    pap fn iise_lam_0_pap() -> Closure =
+        "l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__0___boxed" / 2;
+    pap fn iise_lam_1_pap() -> Closure =
+        "l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__1___boxed" / 2;
+    pap fn iise_lam_2_pap() -> Closure =
+        "l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__2___boxed" / 1;
+    pap fn iise_lam_4_pap() -> Closure =
+        "l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__4___boxed" / 3;
+}
+
+/// The `EST.Out` of `throw default` (`IO.Error`'s default: a user error).
+fn inhabited_default_throw() -> Obj {
+    lean_obj::closure::est_out(Err(lean_calls::init::system::io_error::user_error(
+        lean_obj::LString::new("(`Inhabited.default` for `IO.Error`)"),
+    )
+    .into_obj()))
+}
+
+/// `instInhabitedDescr`'s `ofOLeanEntry` (`_lam_0`, an `ImportM` action): `throw default`.
+pub fn ied_lam_0(_s: &Obj, _e: &Obj, _ctx: &Obj) -> Obj {
+    inhabited_default_throw()
+}
+/// Its `toOLeanEntry` (`_lam_1`, the state's default fixed): `fun _ => default`.
+pub fn ied_lam_1(d: &Obj, _e: &Obj) -> Obj {
+    d.clone()
+}
+/// Its `addEntry` (`_lam_2`): `fun s _ => s`.
+pub fn ied_lam_2(s: &Obj, _e: &Obj) -> Obj {
+    s.clone()
+}
+/// Its `exportEntry?` (`_lam_3`): every level gets the entry.
+pub fn ied_lam_3(_env: &Obj, e: Obj) -> Obj {
+    use lean_types::lean::environment::OLeanEntriesApi;
+    let some = LOption::<Obj>::some(e).into_obj();
+    OLeanEntries::<Obj>::mk(some.clone(), some.clone(), some).into_obj()
+}
+/// `ScopedEnvExtension.instInhabitedDescr` (given the state's default).
+pub fn inst_inhabited_descr(d: Obj) -> Descr {
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescrApi;
+    let err = lean_calls::init::system::io_error::INST_INHABITED_ERROR
+        .get()
+        .clone();
+    Descr::mk(
+        Name::anonymous(),
+        ied_eio_default_pap(Obj::boxed(0), Obj::boxed(0), err.into_obj()).into_obj(),
+        ied_lam_0_pap().into_obj(),
+        ied_lam_1_pap(d).into_obj(),
+        ied_lam_2_pap().into_obj(),
+        ied_id_pap(Obj::boxed(0)).into_obj(),
+        ied_lam_3_pap().into_obj(),
+        false,
+        false,
+        LOption::none(),
+    )
+}
+/// `ScopedEnvExtension.instInhabitedDescr` as exported (`Inhabited (Descr α β σ)`, given
+/// `Inhabited σ`).
+pub fn inst_inhabited_descr_inst(d: Inhabited<Obj>) -> Inhabited<Descr> {
+    Inhabited::from_obj(inst_inhabited_descr(d.into_obj()).into_obj())
+}
+
+/// `instInhabitedScopedEnvExtension`'s `addEntryFn` (`_lam_0`): `fun s _ => s`.
+pub fn iise_lam_0(s: &Obj, _e: &Obj) -> Obj {
+    s.clone()
+}
+/// Its `exportEntriesFn` (`_lam_1`): no entries at any level.
+pub fn iise_lam_1(_env: &Obj, _s: &Obj) -> Obj {
+    use lean_types::lean::environment::OLeanEntriesApi;
+    let empty = LArray::<Obj>::new().into_obj();
+    OLeanEntries::<Obj>::mk(empty.clone(), empty.clone(), empty).into_obj()
+}
+/// Its `statsFn` (`_lam_2`): `fun _ => .nil`.
+pub fn iise_lam_2(_s: &Obj) -> Obj {
+    lean_types::init::data::format::basic::Format::nil().into_obj()
+}
+/// Its `addImportedFn` (`_lam_4`, an `ImportM` action): `throw default`.
+pub fn iise_lam_4(_es: &Obj, _ctx: &Obj) -> Obj {
+    inhabited_default_throw()
+}
+/// `instInhabitedScopedEnvExtension.default` (given the state's default): the default descriptor
+/// over the default persistent extension.
+pub fn inst_inhabited_scoped_env_extension_default(d: Inhabited<Obj>) -> Ext {
+    let d = d.into_obj();
+    use lean_types::lean::environment::{
+        EnvExtension, PersistentEnvExtension, PersistentEnvExtensionApi,
+    };
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
+    let pext = PersistentEnvExtension::<Obj, Obj, Obj>::mk(
+        EnvExtension::from_obj(
+            crate::environment::inst_inhabited_env_extension_default().into_obj(),
+        ),
+        Name::anonymous(),
+        iise_lam_4_pap().into_obj(),
+        iise_lam_0_pap().into_obj(),
+        iise_lam_1_pap().into_obj(),
+        iise_lam_2_pap().into_obj(),
+    );
+    Ext::mk(
+        inst_inhabited_descr(d),
+        PersistentEnvExtension::from_obj(pext.into_obj()),
+    )
+}
