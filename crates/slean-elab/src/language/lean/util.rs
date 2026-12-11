@@ -36,12 +36,12 @@ mod task_imports {
 }
 
 /// `t.bind (sync := true) f`.
-fn bind_sync(t: Obj, f: Closure) -> Obj {
+pub(crate) fn bind_sync(t: Obj, f: Closure) -> Obj {
     task_imports::task_bind_core(t, f.into_obj(), 0, 1, 0)
 }
 
 /// `t.map (sync := true) f`.
-fn map_sync(t: Obj, f: Closure) -> Obj {
+pub(crate) fn map_sync(t: Obj, f: Closure) -> Obj {
     task_imports::task_map_core(f.into_obj(), t, 0, 1, 0)
 }
 

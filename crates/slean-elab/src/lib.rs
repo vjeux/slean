@@ -54,6 +54,7 @@ pub mod synthetic_m_vars;
 pub mod language {
     pub mod basic;
     pub mod lean {
+        pub mod main;
         pub mod types;
         pub mod util;
     }
