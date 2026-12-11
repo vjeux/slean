@@ -1661,6 +1661,21 @@ pub mod exports {
         use lean_obj::Value as _;
         super::origin_beq(Origin::cast_ref(a), Origin::cast_ref(b)) as u8
     }
+    lean_obj::import! {
+        // The instances' functions (Rust exports), as the instances' closures.
+        pap fn origin_beq_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_instBEqOrigin___lam__0___boxed" / 2;
+        pap fn origin_hash_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_instHashableOrigin___lam__0___boxed" / 1;
+    }
+    /// `instBEqOrigin`: `⟨beq⟩`, the closure of `instBEqOrigin._lam_0`.
+    pub fn inst_beq_origin() -> lean_obj::Obj {
+        lean_obj::Value::into_obj(origin_beq_pap())
+    }
+    /// `instHashableOrigin`: `⟨hash⟩`, the closure of `instHashableOrigin._lam_0`.
+    pub fn inst_hashable_origin() -> lean_obj::Obj {
+        lean_obj::Value::into_obj(origin_hash_pap())
+    }
     /// `instHashableOrigin._lam_0`: the instance's `hash`.
     pub fn origin_hash_lam(a: &lean_obj::Obj) -> u64 {
         use lean_obj::Value as _;

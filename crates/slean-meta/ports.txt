@@ -1310,3 +1310,7 @@ _private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr = structure
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalOption
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instToFormatUnificationHints
+# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instBEqExprVisited._lam_0 = canonicalizer::exports::expr_visited_beq
+# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instBEqExprVisited = canonicalizer::exports::inst_beq_expr_visited
+# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instHashableExprVisited._lam_0 = canonicalizer::exports::expr_visited_hash
+# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instHashableExprVisited = canonicalizer::exports::inst_hashable_expr_visited

@@ -716,3 +716,5 @@ Lean.Meta.SimpTheorems.erase = simp_theorems::exports::simp_theorems_erase_e
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.Simp.instMonadSimpSimpM
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instDecidableLtOrigin
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instBEqSimpTheorem
+# pending (batch off until the landing gate): Lean.Meta.instBEqOrigin = simp_theorems::exports::inst_beq_origin
+# pending (batch off until the landing gate): Lean.Meta.instHashableOrigin = simp_theorems::exports::inst_hashable_origin

@@ -239,6 +239,36 @@ pub fn canon_m_run_prime(
 }
 pub mod exports {
 
+    /// `unsafe instance : BEq ExprVisited`'s `beq` (`instBEqExprVisited._lam_0`):
+    /// `ptrAddrUnsafe a == ptrAddrUnsafe b` (`ExprVisited` is unboxed to its expression).
+    pub fn expr_visited_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
+        (a.addr() == b.addr()) as u8
+    }
+
+    /// `unsafe instance : Hashable ExprVisited`'s `hash` (`instHashableExprVisited._lam_0`):
+    /// `USize.toUInt64 (ptrAddrUnsafe a)`.
+    pub fn expr_visited_hash(a: &lean_obj::Obj) -> u64 {
+        a.addr() as u64
+    }
+
+    lean_obj::import! {
+        // The instances' functions (Rust exports once switched on), as the instances' closures.
+        pap fn expr_visited_beq_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_Canonicalizer_instBEqExprVisited___lam__0___boxed" / 2;
+        pap fn expr_visited_hash_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_Canonicalizer_instHashableExprVisited___lam__0___boxed" / 1;
+    }
+
+    /// `instBEqExprVisited`: `⟨beq⟩`.
+    pub fn inst_beq_expr_visited() -> lean_obj::Obj {
+        lean_obj::Value::into_obj(expr_visited_beq_pap())
+    }
+
+    /// `instHashableExprVisited`: `⟨hash⟩`.
+    pub fn inst_hashable_expr_visited() -> lean_obj::Obj {
+        lean_obj::Value::into_obj(expr_visited_hash_pap())
+    }
+
     /// `CanonM.run' x transparency s`.
     pub fn canon_m_run_prime(
         m: &mut crate::basic::MetaM<'_>,
