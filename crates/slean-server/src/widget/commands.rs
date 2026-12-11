@@ -19,12 +19,6 @@ use slean_meta::basic::MetaOps as _;
 
 type R<T> = Result<T, Exception>;
 
-/// `throwError msg` in `TermElabM` (`Exception.error` at the current reference, the message in
-/// its full context).
-fn throw_error_term<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    slean_meta::synth_instance::throw_error(m.inner_mut(), msg)
-}
-
 /// `liftMacroM (toAttributeKind attr)` in `TermElabM`: `global` (0) without a kind, `scoped` (2;
 /// in the root namespace the macro's error, thrown at its reference) or `local` (1).
 fn attribute_kind_term(m: &mut TermM<'_>, attr: &Syntax) -> R<u8> {
@@ -241,7 +235,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
             )),
             lean_calls::lean::message::indent_expr(wi_expr.clone()),
         );
-        return throw_error_term(m, msg);
+        return slean_elab::log::term_throw_error(m, msg);
     }
     {
         use lean_types::lean::declaration::{

@@ -44,11 +44,6 @@ fn text(s: &str) -> MessageData {
     lean_calls::lean::message::string_to_message_data(LString::new(s))
 }
 
-fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> Result<T> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
-}
-
 fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
@@ -198,7 +193,7 @@ pub fn derive_structure_instance(
     let mut dec_inits: Vec<Syntax> = Vec::new();
     for field_name in fields.iter() {
         if name_beq(field_name, &name(&["__rpcref"])) {
-            return throw_error(
+            return slean_elab::log::term_throw_error(
                 m,
                 text(
                     "'__rpcref' is reserved and cannot be used as a field name. See the `RpcEncodable` docstring.",
@@ -623,7 +618,7 @@ fn get_const_info_ctor(
                 ),
                 text("` is not a constructor"),
             );
-            throw_error(m, msg)
+            slean_elab::log::term_throw_error(m, msg)
         }
     }
 }
@@ -713,7 +708,7 @@ fn derive_inductive_ctor(
                 text("constructor name not a string: "),
                 lean_calls::lean::message::of_name(ctor_name.clone()),
             );
-            return throw_error(m, msg);
+            return slean_elab::log::term_throw_error(m, msg);
         }
     };
     let ctor_id = mk_ident(Name::str(Name::anonymous(), ctor));
@@ -722,7 +717,7 @@ fn derive_inductive_ctor(
         let d = slean_meta::meta_basic::exports::get_fvar_local_decl(m.inner_mut(), arg)?;
         let n = lean_calls::lean::local_context::user_name(&d);
         if name_beq(&n, &name(&["__rpcref"])) {
-            return throw_error(
+            return slean_elab::log::term_throw_error(
                 m,
                 text(
                     "'__rpcref' is reserved and cannot be used as an argument name. See the `RpcEncodable` docstring.",
