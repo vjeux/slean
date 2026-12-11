@@ -1261,3 +1261,6 @@ Lean.Meta.Sym.Arith.MonadVar = module
 # pending (batch off until the landing gate): Lean.Elab.WF.instInhabitedEqnInfo = elab::pre_definition::inhabited_defaults::wf_inst_inhabited_eqn_info
 # pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure.default = elab::pre_definition::inhabited_defaults::guess_lex_basic_measure_default
 # pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure = elab::pre_definition::inhabited_defaults::guess_lex_inst_inhabited_basic_measure
+# bv batch 11: compiled lambdas and specializations replaced
+# pending (bv batch 11): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_0 = bv_decide::prover::cegar::function::congr_tactic_proof_lam_0 (via Lean.Meta.MetaM)
+# pending (bv batch 11): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_1 = bv_decide::prover::cegar::function::congr_grind_proof_lam_1 (via Lean.Meta.MetaM)

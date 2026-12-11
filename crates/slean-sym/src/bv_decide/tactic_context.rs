@@ -21,10 +21,20 @@ crate::name! {
     META_TACTIC_SAT = "Meta.Tactic.sat",
 }
 
-lean_obj::import! {
-    /// `sat.solver.get opts`, as compiled `determineSolver` specializes `Lean.Option.get`.
-    fn sat_solver_option(opts: &lean_types::lean::data::options::Options, opt: &lean_types::lean::data::options::Option<LString>) -> LString =
-        "l_Lean_Option_get___at___00__private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver_spec__0";
+/// `opt.get opts` for a string option (`Options.get` at `String`).
+fn sat_solver_option(
+    opts: &lean_types::lean::data::options::Options,
+    opt: &lean_types::lean::data::options::Option<LString>,
+) -> LString {
+    use lean_types::lean::data::options::OptionApi as _;
+    lean_calls::lean::data::options::options_get(
+        lean_calls::lean::data::kv_map::INST_VALUE_STRING
+            .get()
+            .clone(),
+        opts,
+        opt.name(),
+        opt.def_value(),
+    )
 }
 
 /// `TacticContext.new.determineSolver`: the `sat.solver` option, or the `cadical` next to the
