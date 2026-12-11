@@ -2033,6 +2033,73 @@ pub fn bind_cases(
     Ok(Code::jp(jp_decl, result))
 }
 
+/// Port entries of `bindCases`' `BindCasesM` functions: Lean's `FVarIdMap (FunDecl .pure)` state
+/// read into [`AltJps`] in its order, and rebuilt with `Name.quickCmp` afterwards, also after an
+/// error.
+pub mod bind_cases_entries {
+    use super::*;
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Code, FunDecl};
+    use lean_types::lean::expr::FVarId;
+    use lean_types::monad::BindCasesM;
+
+    type LMap = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, FunDecl>;
+
+    fn cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    /// The state, taken out of the cell, in its order.
+    fn take(m: &mut BindCasesM<'_>) -> AltJps {
+        let mut out = Vec::new();
+        m.state().update(|s| {
+            out = s.foldl(Vec::new(), |mut acc, k, v| {
+                acc.push((k.clone(), v.clone()));
+                acc
+            });
+            LMap::empty()
+        });
+        AltJps(out)
+    }
+
+    /// The state back in the cell.
+    fn put(m: &mut BindCasesM<'_>, s: AltJps) {
+        let map =
+            s.0.into_iter()
+                .fold(LMap::empty(), |acc, (k, v)| acc.insert(cmp, k, v));
+        m.state().update(|_| map);
+    }
+
+    /// `bindCases.go code` (its `jpDecl` captured).
+    pub fn go(m: &mut BindCasesM<'_>, jp_decl: &FunDecl, code: Code) -> Res<Code> {
+        let mut s = take(m);
+        let r = bind_go(m.inner_mut(), jp_decl, &mut s, code);
+        put(m, s);
+        r
+    }
+
+    /// `bindCases.visitAlts alts`: `go` on each alternative's code (its `jpDecl` captured).
+    pub fn visit_alts(
+        m: &mut BindCasesM<'_>,
+        jp_decl: FunDecl,
+        alts: LArray<Alt>,
+    ) -> Res<LArray<Alt>> {
+        let mut s = take(m);
+        let r = crate::lcnf::basic::map_mono_m(&alts, |alt| {
+            let code = match alt.view() {
+                AltView::Alt { code, .. }
+                | AltView::Default { code }
+                | AltView::CtorAlt { code, .. } => code.clone(),
+                _ => unreachable!("bindCases: an alternative"),
+            };
+            let k = bind_go(m.inner_mut(), &jp_decl, &mut s, code)?;
+            Ok::<_, Exception>(crate::lcnf::basic::alt_update_code(alt, k))
+        });
+        put(m, s);
+        r
+    }
+}
+
 /// `seqToCode`: the sequence's elements wrapped around `k`, last innermost. An `unreach`
 /// element discards the rest; a `cases` element whose result `k` returns becomes the code itself,
 /// one producing a function becomes a local function, any other gets a join point for `k`.

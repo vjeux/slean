@@ -184,6 +184,23 @@ impl lean_obj::closure::MonadFamily for ToLcnfFamily {
     type Handle<'a> = ToLcnfM<'a>;
 }
 
+/// `ToLCNF.BindCasesM := StateRefT (FVarIdMap (FunDecl .pure)) CompilerM`
+/// (`Lean/Compiler/LCNF/ToLCNF.lean`, the IR track's LCNF share).
+pub type BindCasesM<'a> = StateLayer<
+    'a,
+    crate::lean_std::data::tree_map::basic::TreeMap<
+        crate::lean::expr::FVarId,
+        crate::lean::compiler::lcnf::basic::FunDecl,
+    >,
+    CompilerM<'a>,
+>;
+
+/// [`BindCasesM`]'s family.
+pub struct BindCasesFamily;
+impl lean_obj::closure::MonadFamily for BindCasesFamily {
+    type Handle<'a> = BindCasesM<'a>;
+}
+
 /// `GoToM := ReaderT GoToContext MetaM` (`Lean/Server/GoTo.lean`, the server track).
 pub type GoToM<'a> = ReaderLayer<'a, crate::lean::server::go_to::GoToContext, MetaM<'a>>;
 

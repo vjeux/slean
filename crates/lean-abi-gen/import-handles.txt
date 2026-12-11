@@ -71,6 +71,9 @@ Lean.Compiler.LCNF.ExtractClosed.M	ExtractClosedM	6	-r-c-c
 Lean.Compiler.LCNF.PullFunDecls.PullM	PullFunDeclsM	5	r-c-c
 # `ReaderT Context (StateRefT State CompilerM)` (the ToLCNF port).
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.M	ToLcnfM	6	-c-c-c
+# `ToLCNF.BindCasesM := StateRefT (FVarIdMap (FunDecl .pure)) CompilerM` (bindCases' go and
+# visitAlts).
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.BindCasesM	BindCasesM	5	c-c-c
 Lean.PrettyPrinter.ParenthesizerM	ParenthesizerM	4	-c-c
 # `ReaderT MethodsRef $ ReaderT Simp.Context $ StateRefT Simp.State MetaM`.
 Lean.Meta.Simp.SimpM	MetaSimpM	7	--c-c-c
