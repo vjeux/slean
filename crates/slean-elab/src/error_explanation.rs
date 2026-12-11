@@ -120,15 +120,6 @@ lean_obj::import! {
     /// `liftMacroM x` at `TermElabM`, as compiled `toParserDescr.process` specializes it.
     fn lift_macro_m(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
         "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Syntax_0__Lean_Elab_Term_toParserDescr_process_spec__0___redArg"(x, m..6);
-    /// `throwError msg` at `TermElabM`, as compiled `elabCheckedNamedError` specializes it.
-    fn throw_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-        "l_Lean_throwError___at___00Lean_Elab_ErrorExplanation_elabCheckedNamedError_spec__7___redArg"(msg, m..6);
-    /// `logWarningAt ref msg` at `TermElabM`, as compiled `elabCheckedNamedError` specializes it.
-    fn log_warning_at(m: &mut lean_types::monad::TermM<'_>, r#ref: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-        "l_Lean_logWarningAt___at___00Lean_Elab_ErrorExplanation_elabCheckedNamedError_spec__4"(r#ref, msg, m..6);
-    /// `logErrorAt ref msg` at `TermElabM`, as compiled `elabCheckedNamedError` specializes it.
-    fn log_error_at(m: &mut lean_types::monad::TermM<'_>, r#ref: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-        "l_Lean_logErrorAt___at___00Lean_Elab_ErrorExplanation_elabCheckedNamedError_spec__5"(r#ref, msg, m..6);
     /// `expandNamedErrorMacro stx` (this module's port), as a MacroM closure.
     pap fn expand_named_error_macro_pap(stx: Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_ErrorExplanation_expandNamedErrorMacro___boxed" / 3;
 }
@@ -185,8 +176,7 @@ pub fn elab_checked_named_error(
                 s("` has not been imported"),
                 hint,
             ]);
-            throw_error(m, mm)?;
-            unreachable!("throwError returned");
+            return throw_error(m, mm);
         }
     }
     let at = [
@@ -229,7 +219,7 @@ pub fn elab_checked_named_error(
                     lean_calls::lean::message::string_to_message_data(v.clone()),
                     s(" and should not be used."),
                 ]);
-                log_warning_at(m, &id, mm)?;
+                crate::log_at::log_warning_at(m, &id, mm)?;
             }
         }
         None => {
@@ -240,7 +230,7 @@ pub fn elab_checked_named_error(
                     "`. Register an explanation for this error in the `Lean.ErrorExplanation` module.",
                 ),
             ]);
-            log_error_at(m, &id, mm)?;
+            crate::log_at::log_error_at(m, &id, mm)?;
         }
     }
     let stx2 = Syntax::from_obj(lift_macro_m(
@@ -273,12 +263,6 @@ pub mod term_entries {
 // ----- `elabRegisterErrorExplanation`
 
 lean_obj::import! {
-    /// `throwErrorAt ref msg` in CommandElabM (this module's specialization).
-    fn cmd_throw_error_at<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, r: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<T0, lean_types::lean::exception::Exception> =
-        "l_Lean_throwErrorAt___at___00Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation_spec__4___redArg"(r, msg, m..2);
-    /// `throwError msg` in CommandElabM (this module's specialization).
-    fn cmd_throw_error<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, lean_types::lean::exception::Exception> =
-        "l_Lean_throwError___at___00Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation_spec__5___redArg"(msg, m..2);
     /// `recordExtraModUseFromDecl n isMeta` (this module's specialization).
     fn cmd_record_extra_mod_use(m: &mut lean_types::monad::CommandM<'_>, n: Name, is_meta: u8) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
         "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation_spec__1"(n, is_meta, m..2);
@@ -333,7 +317,7 @@ pub fn elab_register_error_explanation(
         let metadata_name = name(&["Lean", "ErrorExplanation", "Metadata"]);
         let env = m.with_state(|s| s.env().clone());
         if !lean_calls::lean::environment::contains(env, metadata_name.clone(), true) {
-            return cmd_throw_error::<lean_obj::Obj>(
+            return crate::syntax::throw_error_cmd::<()>(
                 m,
                 msg_text("To use this command, add `import Lean.ErrorExplanation` to the header of this file"),
             ).map(|_| ());
@@ -349,7 +333,7 @@ pub fn elab_register_error_explanation(
                 lean_calls::lean::message::of_syntax(id.clone()),
                 msg_text("`"),
             ]);
-            return cmd_throw_error_at::<lean_obj::Obj>(m, &id, msg).map(|_| ());
+            return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
         }
         if lean_calls::init::prelude::has_macro_scopes(&n) {
             let msg = compose_all(vec![
@@ -359,7 +343,7 @@ pub fn elab_register_error_explanation(
                     "`: Error explanations cannot have inaccessible names. This error often occurs when an error explanation is generated using a macro.",
                 ),
             ]);
-            return cmd_throw_error_at::<lean_obj::Obj>(m, &id, msg).map(|_| ());
+            return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
         }
         if lean_calls::lean::data::name::get_num_parts(&n).to_u64() != Some(2) {
             let msg = compose_all(vec![
@@ -370,7 +354,7 @@ pub fn elab_register_error_explanation(
                     "The first component of an error explanation name identifies the package from which the error originates, and the second identifies the error itself.",
                 )),
             ]);
-            return cmd_throw_error_at::<lean_obj::Obj>(m, &id, msg).map(|_| ());
+            return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
         }
         let ext = lean_calls::lean::error_explanation::ERROR_EXPLANATION_EXT
             .get()
@@ -392,7 +376,7 @@ pub fn elab_register_error_explanation(
                 lean_calls::lean::message::of_name(n.clone()),
                 msg_text("`"),
             ]);
-            return cmd_throw_error_at::<lean_obj::Obj>(m, &id, msg).map(|_| ());
+            return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
         }
         let file_map = m.ctx().file_map().clone();
         let start = lean_calls::init::prelude::syntax_get_pos_q(&id, false)
@@ -464,4 +448,17 @@ pub fn elab_register_error_explanation_lam_1(
         return Err(crate::exception::abort_term_exception());
     }
     lean_calls::lean::meta::eval::eval_expr::<lean_obj::Obj>(m.inner_mut(), ty, e, 1, b)
+}
+
+/// `throwError msg` at `TermElabM`: at the current reference, with the message's context.
+fn throw_error<T>(
+    m: &mut lean_types::monad::TermM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<T, lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::prelude::*;
+    use slean_core::rt::trace::TraceM;
+    let r = m.inner().inner().ctx().r#ref().clone();
+    let msg = m.add_message_context(msg)?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
 }

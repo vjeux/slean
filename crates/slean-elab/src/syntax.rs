@@ -184,7 +184,7 @@ use lean_types::monad::CommandM;
 
 /// `addMessageContextPartial msg` at `CommandElabM`: the environment (not recording
 /// dependencies) and the current scope's options, empty metavariable and local contexts.
-fn command_add_message_context(
+pub(crate) fn command_add_message_context(
     m: &mut CommandM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> Result<lean_types::lean::message::MessageData, Exception> {

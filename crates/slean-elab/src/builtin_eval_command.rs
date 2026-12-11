@@ -729,15 +729,6 @@ lean_obj::import! {
     /// `IO.FS.withIsolatedStreams act isolateStderr` (this module's specialization).
     fn with_isolated_streams(m: &mut CommandM<'_>, act: lean_obj::Obj, isolate_stderr: u8) -> Result<lean_obj::Obj, Exception> =
         "l_IO_FS_withIsolatedStreams___at___00Lean_Elab_Command_elabEvalCoreUnsafe_spec__13___redArg"(act, isolate_stderr, m..2);
-    /// `logException ex` (this module's specialization).
-    fn eval_log_exception(m: &mut CommandM<'_>, ex: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> =
-        "l_Lean_Elab_logException___at___00Lean_Elab_Command_elabEvalCoreUnsafe_spec__14"(ex, m..2);
-    /// `logInfo msg` (this module's specialization).
-    fn eval_log_info(m: &mut CommandM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, Exception> =
-        "l_Lean_logInfo___at___00Lean_Elab_Command_elabEvalCoreUnsafe_spec__15"(msg, m..2);
-    /// `logInfoAt ref msg` (this module's specialization).
-    fn eval_log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, Exception> =
-        "l_Lean_logInfoAt___at___00Lean_Elab_Command_elabEvalCoreUnsafe_spec__16"(r, msg, m..2);
 }
 
 /// The current scope's option `n` (`Bool`, default `d`).
@@ -789,11 +780,11 @@ pub fn elab_eval_core_unsafe(
             let msg = lean_calls::lean::message::of_format(
                 lean_types::init::data::format::basic::Format::text(output),
             );
-            eval_log_info_at(m, tk, msg)?;
+            crate::log_at::log_info_at_cmd(m, tk, msg)?;
         }
         let s = ex_or_res.ctor().expect("a Sum");
         if s.tag() == 0 {
-            eval_log_exception(m, s.field(0).clone())?;
+            crate::log_at::log_exception_cmd(m, Exception::from_obj(s.field(0).clone()))?;
             return Ok(());
         }
         let p = s.field(0).ctor().expect("a pair").clone();
@@ -807,9 +798,9 @@ pub fn elab_eval_core_unsafe(
                 lean_types::lean::message::MessageData::compose(res, msg_text(" : ")),
                 lean_calls::lean::message::of_expr(ty),
             );
-            eval_log_info(m, msg)?;
+            crate::log_at::log_info_cmd(m, msg)?;
         } else {
-            eval_log_info(m, res)?;
+            crate::log_at::log_info_cmd(m, res)?;
         }
         Ok(())
     })
