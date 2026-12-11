@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 53c44d6e88043764
+//! ports.txt fingerprint: d445be6b93753e08
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -154,6 +154,12 @@ lean_obj::export! {
     port "_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.elabDefDeriving" = crate::elab::deriving::basic::exports::elab_def_deriving {
         fn l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_elabDefDeriving(x0: lean_obj::LArray<lean_types::lean::elab::deriving::basic::DerivingClassView>, x1: lean_obj::LArray<lean_types::init::prelude::Syntax>, x2: bool, x3: lean_types::Option<lean_types::init::prelude::Syntax>, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_elabDefDeriving___boxed;
+    }
+    port "_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.Basic.393575330._hygCtx._hyg.2" = crate::elab::deriving::basic::startup::init_fn_deriving_handlers_ref {
+        fn l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_393575330____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.Basic.1443173927._hygCtx._hyg.2" = crate::elab::deriving::basic::startup::init_fn_trace_class {
+        fn l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_1443173927____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
@@ -5893,6 +5899,12 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_substDiscrEqs(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, x2: lean_obj::LArray<lean_types::lean::expr::FVarId>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_substDiscrEqs___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.initFn._@.Lean.Meta.Tactic.Split.806046213._hygCtx._hyg.2" = crate::meta::tactic::split::startup::init_fn_discr_gen_ex_id {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_initFn_00___x40_Lean_Meta_Tactic_Split_806046213____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+    }
+    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Split.3995480609._hygCtx._hyg.2" = crate::meta::tactic::split::startup::init_fn_trace_classes {
+        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Split_3995480609____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
 }
 
 lean_obj::export! {
@@ -6292,16 +6304,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_deriving_basic_pending;
-    port "_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.Basic.393575330._hygCtx._hyg.2" = crate::elab::deriving::basic::startup::init_fn_deriving_handlers_ref {
-        fn l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_393575330____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-    port "_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.Basic.1443173927._hygCtx._hyg.2" = crate::elab::deriving::basic::startup::init_fn_trace_class {
-        fn l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_1443173927____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-}
-
-lean_obj::export! {
     pending lean_elab_tactic_booltopropsimps_pending;
     port "_private.Lean.Elab.Tactic.BoolToPropSimps.0.Lean.initFn._@.Lean.Elab.Tactic.BoolToPropSimps.428426324._hygCtx._hyg.2" = crate::simp_attr_startup::init_fn_bool_to_prop {
         fn l___private_Lean_Elab_Tactic_BoolToPropSimps_0__Lean_initFn_00___x40_Lean_Elab_Tactic_BoolToPropSimps_428426324____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
@@ -6403,16 +6405,6 @@ lean_obj::export! {
     pending lean_elab_tactic_treetacattr_pending;
     port "_private.Lean.Elab.Tactic.TreeTacAttr.0.Std.Internal.initFn._@.Lean.Elab.Tactic.TreeTacAttr.1721268732._hygCtx._hyg.2" = crate::simp_attr_startup::init_fn_tree_tac_ext {
         fn l___private_Lean_Elab_Tactic_TreeTacAttr_0__Std_Internal_initFn_00___x40_Lean_Elab_Tactic_TreeTacAttr_1721268732____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_split_pending;
-    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.initFn._@.Lean.Meta.Tactic.Split.806046213._hygCtx._hyg.2" = crate::meta::tactic::split::startup::init_fn_discr_gen_ex_id {
-        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_initFn_00___x40_Lean_Meta_Tactic_Split_806046213____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
-    }
-    port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Split.3995480609._hygCtx._hyg.2" = crate::meta::tactic::split::startup::init_fn_trace_classes {
-        fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Split_3995480609____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 

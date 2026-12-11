@@ -1993,4 +1993,4 @@ Lean.Elab.ConfigEval.declareTacticConfig = config_eval::commands::declare_tactic
 Lean.Elab.ConfigEval.declareCommandConfig = config_eval::commands::declare_command_config
 
 # Lean.Elab.ConfigEval.Types' startup code (tactic-meta)
-# pending (startup, off until its landing gate): _private.Lean.Elab.ConfigEval.Types.0.Lean.Elab.ConfigEval.initFn._@.Lean.Elab.ConfigEval.Types.3111895740._hygCtx._hyg.2 = config_eval::basic::types_startup::init_fn_unsupported_expr_exception_id
+_private.Lean.Elab.ConfigEval.Types.0.Lean.Elab.ConfigEval.initFn._@.Lean.Elab.ConfigEval.Types.3111895740._hygCtx._hyg.2 = config_eval::basic::types_startup::init_fn_unsupported_expr_exception_id
