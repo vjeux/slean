@@ -698,6 +698,7 @@ Lean.logInfo = log::log_info
 Lean.logWarningAt = log::log_warning_at
 Lean.logErrorAt = log::log_error_at
 # pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.2351709485._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ref
+# pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry
