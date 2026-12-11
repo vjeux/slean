@@ -997,3 +997,19 @@ Lean.Compiler.LCNF.instInhabitedPass._lam_0 = lcnf::pass_manager::inhabited_pass
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.840336701._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_extract_closed
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2867675980._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_specialize
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.583794373._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_reuse
+# pending: Lean.Compiler.LCNF.normalizeFVarIds = lcnf::internalize::normalize_fvar_ids
+
+# kernel: forwarded declarations nothing outside their module references (spec 040 FR33, the coordinator's Dec 10 rule)
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.InternalizeM.run
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.InternalizeM.run'
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.InternalizeM.run'._redArg
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.InternalizeM.run._redArg
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.instMonadFVarSubstInternalizeMTrue
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.instMonadFVarSubstInternalizeMTrue._redArg
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.instMonadFVarSubstStateInternalizeM
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.instMonadFVarSubstStateInternalizeM._redArg
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.internalizeArg
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.internalizeArgs
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.internalizeFunDecl
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.internalizeLetDecl
+# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.cleanup

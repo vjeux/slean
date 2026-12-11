@@ -513,3 +513,53 @@ pub fn decl_internalize(
     };
     i.internalize_decl(&decl)
 }
+
+/// `Lean.Compiler.LCNF.normalizeFVarIds decl` (`CoreM`): `decl` internalized (`CompilerM.run`, from
+/// an empty state in the base phase) under a fresh name generator (`{}`: `_uniq` from 1); the
+/// caller's generator is restored afterwards, as Lean's `try … finally` does.
+pub fn normalize_fvar_ids(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pu: Purity,
+    decl: Decl,
+) -> Res<Decl> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
+    use lean_types::lean::core_m::StateApi;
+    let saved = m.with_state(|s| s.ngen().clone());
+    let fresh = NameGenerator::mk(
+        crate::closed!(Name, Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"))),
+        Nat::small(1),
+    );
+    m.state().update(|s| s.with_ngen(fresh));
+    let pu_u8 = pu as u8;
+    let x = Closure::from_monadic_fn_with::<lean_types::monad::CompilerFamily>(
+        vec![decl.into_obj()],
+        0,
+        move |m, caps, _| {
+            let decl = Decl::cast_ref(&caps[0]).clone();
+            let pu = if pu_u8 == Purity::Pure as u8 {
+                Purity::Pure
+            } else {
+                Purity::Impure
+            };
+            let subst: lean_types::lean_std::data::hash_map::basic::HashMap<FVarId, Arg> =
+                HashMapExt::empty();
+            decl_internalize(m, pu, decl, subst.into_obj(), false)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
+    let st = lean_types::lean::compiler::lcnf::compiler_m::State::mk(
+        lean_calls::lean::compiler::lcnf::l_ctx::DEFAULT.get().clone(),
+        Nat::small(1),
+    );
+    let r = lean_calls::lean::compiler::lcnf::compiler_m::run::<Decl>(
+        m,
+        x.into_obj(),
+        st,
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::Base as u8,
+    );
+    m.state().update(|s| s.with_ngen(saved));
+    r
+}
