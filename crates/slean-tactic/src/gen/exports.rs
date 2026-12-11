@@ -31,6 +31,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -785,6 +786,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -1509,6 +1511,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -2872,6 +2875,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -3923,6 +3927,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -3937,6 +3942,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {

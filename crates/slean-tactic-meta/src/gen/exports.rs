@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 70b0bb099b40fe02
+//! ports.txt fingerprint: cf5c442ec5be1817
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -141,8 +141,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Linter_MissingDocs] meta [];
     forward [
-        l_Lean_Elab_Tactic_elabConfig(u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabConfig def (UInt8, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabConfig___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabConfig (boxed)
     ];
     aliases [l_Lean_Elab_Tactic_commandConfigElab, l_Lean_Elab_Tactic_configElab];
     globals [];
@@ -158,6 +156,18 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandField" = crate::elab::tactic::config::expand_field {
         fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandField(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandField___boxed;
+    }
+    port "Lean.Elab.Tactic.elabConfig" = crate::elab::tactic::config::config_exports::elab_config {
+        fn l_Lean_Elab_Tactic_elabConfig(x0: bool, x1: lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::lean::elab::tactic::config::ConfigItemView>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Tactic_elabConfig___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab" = crate::elab::tactic::config::config_exports::check_config_elab {
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkConfigElab(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkConfigElab___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab" = crate::elab::tactic::config::config_exports::check_command_config_elab {
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab___boxed;
     }
 }
 
