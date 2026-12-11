@@ -2473,3 +2473,284 @@ pub fn with_saved_partial_info_context_entry(
         ctx_q,
     )
 }
+
+mod save_ctx_paps {
+    lean_obj::import! {
+        pub pap fn finish(env: lean_obj::Obj, mctx: lean_obj::Obj, opts: lean_obj::Obj, ns: lean_obj::Obj, open_decls: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_CommandContextInfo_saveNoFileMap___redArg___lam__0" / 7;
+        pub pap fn ngen(inst_ngen: lean_obj::Obj, env: lean_obj::Obj, mctx: lean_obj::Obj, opts: lean_obj::Obj, ns: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_CommandContextInfo_saveNoFileMap___redArg___lam__1" / 8;
+        pub pap fn open_decls(inst_ngen: lean_obj::Obj, env: lean_obj::Obj, mctx: lean_obj::Obj, opts: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, get_open_decls: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_CommandContextInfo_saveNoFileMap___redArg___lam__2" / 8;
+        pub pap fn namespace(inst_resolve: lean_obj::Obj, inst_ngen: lean_obj::Obj, env: lean_obj::Obj, mctx: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_CommandContextInfo_saveNoFileMap___redArg___lam__3" / 7;
+        pub pap fn options(inst_options: lean_obj::Obj, inst_resolve: lean_obj::Obj, inst_ngen: lean_obj::Obj, env: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_CommandContextInfo_saveNoFileMap___redArg___lam__4" / 7;
+        pub pap fn mctx(inst_mctx: lean_obj::Obj, inst_options: lean_obj::Obj, inst_resolve: lean_obj::Obj, inst_ngen: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_CommandContextInfo_saveNoFileMap___redArg___lam__5" / 7;
+        pub pap fn with_file_map(ctx: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_CommandContextInfo_save___redArg___lam__0" / 3;
+        pub pap fn file_map(to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, inst_file_map: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_CommandContextInfo_save___redArg___lam__1" / 4;
+    }
+}
+
+/// `saveNoFileMap`'s result (its `_lam_0`): `{ env, fileMap := default, mctx, options, currNamespace,
+/// openDecls, ngen }` (no command environment).
+#[allow(clippy::too_many_arguments)]
+pub fn save_no_file_map_finish(
+    env: lean_obj::Obj,
+    mctx: lean_obj::Obj,
+    opts: lean_obj::Obj,
+    ns: lean_obj::Obj,
+    open_decls: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    ngen: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi as _,
+    };
+    let ctx = CommandContextInfo::mk(
+        lean_obj::Value::from_obj(env),
+        lean_types::Option::none(),
+        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP
+            .get()
+            .default()
+            .clone(),
+        lean_obj::Value::from_obj(mctx),
+        lean_obj::Value::from_obj(opts),
+        Name::from_obj(ns),
+        lean_obj::Value::from_obj(open_decls),
+        lean_obj::Value::from_obj(ngen),
+    );
+    lean_obj::closure::Closure::cast_ref(&to_pure)
+        .apply(vec![lean_obj::Obj::boxed(0), ctx.into_obj()])
+}
+
+/// `saveNoFileMap` after the open declarations (its `_lam_1`): `getNGen`.
+#[allow(clippy::too_many_arguments)]
+pub fn save_no_file_map_ngen(
+    inst_ngen: lean_obj::Obj,
+    env: lean_obj::Obj,
+    mctx: lean_obj::Obj,
+    opts: lean_obj::Obj,
+    ns: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    open_decls: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::meta::defs::{MonadNameGenerator, MonadNameGeneratorApi as _};
+    let get = MonadNameGenerator::<lean_obj::Obj>::cast_ref(&inst_ngen)
+        .get_n_gen()
+        .clone();
+    bind(
+        &to_bind,
+        get,
+        save_ctx_paps::finish(env, mctx, opts, ns, open_decls, to_pure).into_obj(),
+    )
+}
+
+/// `saveNoFileMap` after the namespace (its `_lam_2`): `getOpenDecls`.
+#[allow(clippy::too_many_arguments)]
+pub fn save_no_file_map_open_decls(
+    inst_ngen: lean_obj::Obj,
+    env: lean_obj::Obj,
+    mctx: lean_obj::Obj,
+    opts: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    get_open_decls: lean_obj::Obj,
+    ns: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let k = save_ctx_paps::ngen(inst_ngen, env, mctx, opts, ns, to_pure, to_bind.clone());
+    bind(&to_bind, get_open_decls, k.into_obj())
+}
+
+/// `saveNoFileMap` after the options (its `_lam_3`): `getCurrNamespace`.
+pub fn save_no_file_map_namespace(
+    inst_resolve: lean_obj::Obj,
+    inst_ngen: lean_obj::Obj,
+    env: lean_obj::Obj,
+    mctx: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    opts: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::resolve_name::{MonadResolveName, MonadResolveNameApi as _};
+    let r = MonadResolveName::<lean_obj::Obj>::cast_ref(&inst_resolve);
+    let (get_ns, get_open_decls) = (r.get_curr_namespace().clone(), r.get_open_decls().clone());
+    let k = save_ctx_paps::open_decls(
+        inst_ngen,
+        env,
+        mctx,
+        opts,
+        to_pure,
+        to_bind.clone(),
+        get_open_decls,
+    );
+    bind(&to_bind, get_ns, k.into_obj())
+}
+
+/// `saveNoFileMap` after the metavariable context (its `_lam_4`): `getOptions`.
+pub fn save_no_file_map_options(
+    inst_options: lean_obj::Obj,
+    inst_resolve: lean_obj::Obj,
+    inst_ngen: lean_obj::Obj,
+    env: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    mctx: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi as _};
+    let get = MonadOptions::<lean_obj::Obj>::cast_ref(&inst_options)
+        .get_options()
+        .clone();
+    let k = save_ctx_paps::namespace(inst_resolve, inst_ngen, env, mctx, to_pure, to_bind.clone());
+    bind(&to_bind, get, k.into_obj())
+}
+
+/// `saveNoFileMap` after the environment (its `_lam_5`): `getMCtx`.
+pub fn save_no_file_map_mctx(
+    inst_mctx: lean_obj::Obj,
+    inst_options: lean_obj::Obj,
+    inst_resolve: lean_obj::Obj,
+    inst_ngen: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    env: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi as _};
+    let get = MonadMCtx::<lean_obj::Obj>::cast_ref(&inst_mctx)
+        .get_m_ctx()
+        .clone();
+    let k = save_ctx_paps::options(
+        inst_options,
+        inst_resolve,
+        inst_ngen,
+        env,
+        to_pure,
+        to_bind.clone(),
+    );
+    bind(&to_bind, get, k.into_obj())
+}
+
+/// `CommandContextInfo.saveNoFileMap` without its erased monad (its `_redArg`): the command context
+/// from the monad's environment, metavariable context, options, namespace, open declarations and
+/// name generator, with the default file map.
+pub fn save_no_file_map_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_env: lean_obj::Obj,
+    inst_mctx: lean_obj::Obj,
+    inst_options: lean_obj::Obj,
+    inst_resolve: lean_obj::Obj,
+    inst_ngen: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi as _};
+    let (to_bind, to_pure) = monad_ops(&inst_monad);
+    let get = MonadEnv::<lean_obj::Obj>::cast_ref(&inst_env)
+        .get_env()
+        .clone();
+    let k = save_ctx_paps::mctx(
+        inst_mctx,
+        inst_options,
+        inst_resolve,
+        inst_ngen,
+        to_pure,
+        to_bind.clone(),
+    );
+    bind(&to_bind, get, k.into_obj())
+}
+
+/// `CommandContextInfo.save`'s last step (its `_lam_0`): `{ ctx with fileMap }`.
+pub fn save_with_file_map(
+    ctx: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    file_map: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi as _,
+    };
+    let ctx = CommandContextInfo::from_obj(ctx).with_file_map(lean_obj::Value::from_obj(file_map));
+    lean_obj::closure::Closure::cast_ref(&to_pure)
+        .apply(vec![lean_obj::Obj::boxed(0), ctx.into_obj()])
+}
+
+/// `CommandContextInfo.save` after `saveNoFileMap` (its `_lam_1`): `getFileMap`.
+pub fn save_file_map(
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    inst_file_map: lean_obj::Obj,
+    ctx: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::data::position::{MonadFileMap, MonadFileMapApi as _};
+    let get = MonadFileMap::<lean_obj::Obj>::cast_ref(&inst_file_map)
+        .get_file_map()
+        .clone();
+    bind(
+        &to_bind,
+        get,
+        save_ctx_paps::with_file_map(ctx, to_pure).into_obj(),
+    )
+}
+
+/// `CommandContextInfo.save` without its erased monad (its `_redArg`): `saveNoFileMap` with the
+/// monad's file map.
+#[allow(clippy::too_many_arguments)]
+pub fn save_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_env: lean_obj::Obj,
+    inst_mctx: lean_obj::Obj,
+    inst_options: lean_obj::Obj,
+    inst_resolve: lean_obj::Obj,
+    inst_ngen: lean_obj::Obj,
+    inst_file_map: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let (to_bind, to_pure) = monad_ops(&inst_monad);
+    let ctx = save_no_file_map_red_arg(
+        inst_monad,
+        inst_env,
+        inst_mctx,
+        inst_options,
+        inst_resolve,
+        inst_ngen,
+    );
+    bind(
+        &to_bind,
+        ctx,
+        save_ctx_paps::file_map(to_pure, to_bind.clone(), inst_file_map).into_obj(),
+    )
+}
+
+/// `CommandContextInfo.saveNoFileMap` (its erased monad dropped).
+pub fn save_no_file_map_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst_mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    inst_resolve: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>,
+    inst_ngen: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    save_no_file_map_red_arg(
+        inst_monad.into_obj(),
+        inst_env.into_obj(),
+        inst_mctx.into_obj(),
+        inst_options.into_obj(),
+        inst_resolve.into_obj(),
+        inst_ngen.into_obj(),
+    )
+}
+
+/// `CommandContextInfo.save` (its erased monad dropped).
+#[allow(clippy::too_many_arguments)]
+pub fn save_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst_mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    inst_resolve: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>,
+    inst_ngen: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj>,
+    inst_file_map: lean_types::lean::data::position::MonadFileMap<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    save_red_arg(
+        inst_monad.into_obj(),
+        inst_env.into_obj(),
+        inst_mctx.into_obj(),
+        inst_options.into_obj(),
+        inst_resolve.into_obj(),
+        inst_ngen.into_obj(),
+        inst_file_map.into_obj(),
+    )
+}

@@ -1811,3 +1811,15 @@ _private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg
 _private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg._lam_6 = info_tree::main::with_saved_partial_info_context_run
 _private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg = info_tree::main::with_saved_partial_info_context_red_arg
 _private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext = info_tree::main::with_saved_partial_info_context_entry
+Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_0 = info_tree::main::save_no_file_map_finish
+Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_1 = info_tree::main::save_no_file_map_ngen
+Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_2 = info_tree::main::save_no_file_map_open_decls
+Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_3 = info_tree::main::save_no_file_map_namespace
+Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_4 = info_tree::main::save_no_file_map_options
+Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_5 = info_tree::main::save_no_file_map_mctx
+Lean.Elab.CommandContextInfo.saveNoFileMap._redArg = info_tree::main::save_no_file_map_red_arg
+Lean.Elab.CommandContextInfo.save._redArg._lam_0 = info_tree::main::save_with_file_map
+Lean.Elab.CommandContextInfo.save._redArg._lam_1 = info_tree::main::save_file_map
+Lean.Elab.CommandContextInfo.save._redArg = info_tree::main::save_red_arg
+Lean.Elab.CommandContextInfo.saveNoFileMap = info_tree::main::save_no_file_map_entry
+Lean.Elab.CommandContextInfo.save = info_tree::main::save_entry
