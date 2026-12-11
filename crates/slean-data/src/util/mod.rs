@@ -10,6 +10,7 @@ pub mod find_expr;
 pub mod find_level_mvar;
 pub mod find_mvar;
 pub mod fold_consts;
+pub mod for_each_expr;
 pub mod for_each_expr_where;
 pub mod fvar_subset;
 pub mod has_const_cache;

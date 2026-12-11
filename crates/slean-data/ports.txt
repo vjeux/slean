@@ -2662,6 +2662,7 @@ Lean.KVMap.instValueString = data::kv_map::inst_value_string
 # pending (batch off until the landing gate): Lean.PersistentHashMap.instForInProdOfMonad = data::persistent_hash_map::inst_for_in_prod_of_monad
 # pending (batch off until the landing gate): Lean.PersistentHashMap.instForInProdOfMonad._redArg._lam_0 = data::persistent_hash_map::inst_for_in_lam_0
 # pending (batch off until the landing gate): Lean.profileitIOUnsafe = util::profile::profileit_io_unsafe
+# pending (batch off until the landing gate): Lean.ForEachExpr.visit = util::for_each_expr::visit
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format
