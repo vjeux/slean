@@ -168,11 +168,7 @@ pub fn validate_forwarder(
 ) -> R<()> {
     use lean_types::lean::expr::ExprView;
     fn reject<T>(m: &mut MetaM<'_>, head_app: &TSyntax, reason: MessageData) -> R<T> {
-        lean_calls::lean::elab::builtin_do::forward::throw_error_fwd(
-            m,
-            forward_hint(head_app.clone(), reason),
-        )?;
-        unreachable!("throwError returns no value")
+        slean_meta::synth_instance::throw_error(m, forward_hint(head_app.clone(), reason))
     }
     let probe_ty = lean_calls::lean::meta::basic::infer_type(m, probe_expr.clone())?;
     let probe_ty = slean_meta::basic::MetaOps::instantiate_mvars(m, probe_ty);
@@ -208,43 +204,34 @@ pub fn validate_forwarder(
     let ama = std::rc::Rc::new(arg_mentions_alpha);
     let fwd_ty = lean_calls::lean::meta::basic::infer_type(m, forwarded.clone())?;
     let (pt, ha, ama1) = (probe_type.clone(), head_app.clone(), ama.clone());
-    let k1 = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
-        2,
-        move |m, args| {
-            let r = (|| -> R<()> {
-                let args_ = LArray::<Expr>::from_obj(args[0].clone());
-                let body = Expr::from_obj(args[1].clone());
-                let b = slean_meta::basic::MetaOps::instantiate_mvars(m, body);
-                let b = lean_calls::lean::meta::basic::whnf_d(m, b)?;
-                if !lean_calls::lean::meta::basic::is_def_eq(m, pt.clone(), b)? {
-                    return reject(
-                        m,
-                        &ha,
-                        text("the forwarded body's `α` differs from the wrapper's return `α`"),
-                    );
-                }
-                for arg in args_.iter() {
-                    if let Some(ty) = ama1(m, arg.clone())? {
-                        let msg = dm::msg(vec![
-                            text("`α` appears in the forwarded body's input type `"),
-                            dm::of_expr(&ty),
-                            text("`"),
-                        ]);
-                        return reject(m, &ha, msg);
-                    }
-                }
-                Ok(())
-            })();
-            r.map(|()| lean_obj::Obj::boxed(0))
-                .map_err(|e| e.into_obj())
-        },
-    );
-    lean_calls::lean::elab::builtin_do::forward::forall_telescope_reducing_fwd(
+    // the telescope's body under its binders, as a Rust continuation
+    slean_meta::basic::MetaOps::forall_telescope_reducing(
         m,
         fwd_ty,
-        k1.into_obj(),
         false,
         false,
+        |m, args_, body| -> R<()> {
+            let b = slean_meta::basic::MetaOps::instantiate_mvars(m, body);
+            let b = lean_calls::lean::meta::basic::whnf_d(m, b)?;
+            if !lean_calls::lean::meta::basic::is_def_eq(m, pt.clone(), b)? {
+                return reject(
+                    m,
+                    &ha,
+                    text("the forwarded body's `α` differs from the wrapper's return `α`"),
+                );
+            }
+            for arg in args_.iter() {
+                if let Some(ty) = ama1(m, arg.clone())? {
+                    let msg = dm::msg(vec![
+                        text("`α` appears in the forwarded body's input type `"),
+                        dm::of_expr(&ty),
+                        text("`"),
+                    ]);
+                    return reject(m, &ha, msg);
+                }
+            }
+            Ok(())
+        },
     )?;
     let fn_ty = lean_calls::lean::meta::basic::infer_type(
         m,
@@ -256,46 +243,37 @@ pub fn validate_forwarder(
         head_app.clone(),
         ama.clone(),
     );
-    let k2 = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
-        2,
-        move |m, args| {
-            let r = (|| -> R<()> {
-                let fvars = LArray::<Expr>::from_obj(args[0].clone());
-                let app_args = lean_calls::lean::expr::get_app_args(pe.clone());
-                for (fvar, app_arg) in fvars.iter().zip(app_args.iter()) {
-                    let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(
-                        m,
-                        crate::do_::basic::fvar_id_bang(fvar),
-                    )?;
-                    if lean_calls::lean::local_context::binder_info(&decl) != 0 {
-                        continue;
-                    }
-                    let app_arg_inst =
-                        slean_meta::basic::MetaOps::instantiate_mvars(m, app_arg.clone());
-                    if lean_calls::lean::expr::eqv(&app_arg_inst, &fw) {
-                        continue;
-                    }
-                    if let Some(ty) = ama2(m, app_arg_inst)? {
-                        let msg = dm::msg(vec![
-                            text("`α` appears in an applied explicit argument of type `"),
-                            dm::of_expr(&ty),
-                            text("`"),
-                        ]);
-                        return reject(m, &ha, msg);
-                    }
-                }
-                Ok(())
-            })();
-            r.map(|()| lean_obj::Obj::boxed(0))
-                .map_err(|e| e.into_obj())
-        },
-    );
-    lean_calls::lean::elab::builtin_do::forward::forall_telescope_reducing_fwd(
+    slean_meta::basic::MetaOps::forall_telescope_reducing(
         m,
         fn_ty,
-        k2.into_obj(),
         false,
         false,
+        |m, fvars, _body| -> R<()> {
+            let app_args = lean_calls::lean::expr::get_app_args(pe.clone());
+            for (fvar, app_arg) in fvars.iter().zip(app_args.iter()) {
+                let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(
+                    m,
+                    crate::do_::basic::fvar_id_bang(fvar),
+                )?;
+                if lean_calls::lean::local_context::binder_info(&decl) != 0 {
+                    continue;
+                }
+                let app_arg_inst =
+                    slean_meta::basic::MetaOps::instantiate_mvars(m, app_arg.clone());
+                if lean_calls::lean::expr::eqv(&app_arg_inst, &fw) {
+                    continue;
+                }
+                if let Some(ty) = ama2(m, app_arg_inst)? {
+                    let msg = dm::msg(vec![
+                        text("`α` appears in an applied explicit argument of type `"),
+                        dm::of_expr(&ty),
+                        text("`"),
+                    ]);
+                    return reject(m, &ha, msg);
+                }
+            }
+            Ok(())
+        },
     )?;
     Ok(())
 }

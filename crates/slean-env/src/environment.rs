@@ -191,7 +191,7 @@ pub(crate) fn env_state_ref(
     }
 }
 /// `getStateUnsafe`'s state, `None` where it panics.
-fn get_state_port(
+pub(crate) fn get_state_port(
     ext: &EnvExtension<Obj>,
     env: &LeanEnvironment,
     async_mode: &AsyncMode,
@@ -3472,4 +3472,104 @@ pub fn replay_consts(
     dest.with_async_consts_map(map)
         .with_checked(Task::from_obj(checked))
         .with_all_realizations(Task::from_obj(all))
+}
+
+// `replayConsts`'s lambdas (its tasks' closures stay paps of their exported symbols)
+
+lean_obj::import! {
+    pap fn rcs_lam_1_pap(skip: Obj, old: Obj, exts: Obj, consts: Obj, kenv: Obj) -> Closure =
+        "l_Lean_Environment_replayConsts___lam__1___boxed" / 6;
+    pap fn rcs_lam_2_pap(
+        skip: Obj,
+        exts: Obj,
+        consts: Obj,
+        kenv: Obj,
+        new_checked: Obj,
+        prio: Obj,
+    ) -> Closure = "l_Lean_Environment_replayConsts___lam__2___boxed" / 7;
+}
+
+fn rcs_prio(prio: &Obj) -> u32 {
+    Nat::cast_ref(prio)
+        .to_u64()
+        .map_or(u32::MAX, |p| p.min(u32::MAX as u64) as u32)
+}
+
+/// `replayConsts`'s `allRealizations` step (`_lam_0`): each new private constant recorded as a
+/// realization under its name.
+pub fn rcs_lam_0(consts: Obj, all: Obj) -> Obj {
+    let consts = List::<AsyncConst>::from_obj(consts);
+    let mut all = TreeMap::<Name, AsyncConst>::from_obj(all);
+    for c in consts.iter() {
+        all = all.insert(quick_cmp, c.const_info().name().clone(), c.clone());
+    }
+    all.into_obj()
+}
+
+/// Its kernel replay (`_lam_1`): `replayKernel oldKEnv newKEnv exts consts kenv |>.toOption.getD
+/// kenv`.
+pub fn rcs_lam_1(skip: u8, old: &Obj, exts: &Obj, consts: Obj, kenv: Obj, new: &Obj) -> Obj {
+    use lean_types::init::prelude::ExceptView;
+    let r = replay_kernel_port(
+        skip != 0,
+        KernelEnvironment::cast_ref(old),
+        KernelEnvironment::cast_ref(new),
+        LArray::<EnvExtension<Obj>>::cast_ref(exts),
+        List::from_obj(consts),
+        KernelEnvironment::from_obj(kenv.clone()),
+    );
+    match r.view() {
+        ExceptView::Ok { a0 } => a0.clone().into_obj(),
+        ExceptView::Error { .. } => kenv,
+    }
+}
+
+/// `oldEnv.checked.bind`'s step (`_lam_2`, given the old kernel environment): `newEnv.checked.map`
+/// of the replay.
+pub fn rcs_lam_2(
+    skip: u8,
+    exts: Obj,
+    consts: Obj,
+    kenv: Obj,
+    new_checked: Obj,
+    prio: Obj,
+    old: Obj,
+) -> Obj {
+    let p = rcs_prio(&prio);
+    task_map_core_e(
+        rcs_lam_1_pap(Obj::boxed(skip as usize), old, exts, consts, kenv).into_obj(),
+        new_checked,
+        p,
+        0,
+        0,
+    )
+}
+
+/// `dest.checked.bind`'s step (`_lam_3`, given the destination's kernel environment):
+/// `oldEnv.checked.bind (sync := true)` of `_lam_2`.
+pub fn rcs_lam_3(
+    skip: u8,
+    exts: Obj,
+    consts: Obj,
+    new_checked: Obj,
+    prio: Obj,
+    old_checked: Obj,
+    kenv: Obj,
+) -> Obj {
+    let p = rcs_prio(&prio);
+    task_bind_core_e(
+        old_checked,
+        rcs_lam_2_pap(
+            Obj::boxed(skip as usize),
+            exts,
+            consts,
+            kenv,
+            new_checked,
+            prio,
+        )
+        .into_obj(),
+        p,
+        1,
+        0,
+    )
 }

@@ -502,3 +502,34 @@ pub fn use_diagnostic_msg() -> Obj {
     )
     .into_obj()
 }
+
+/// `useDiagnosticMsg`'s message (`_lam_2`, a `BaseIO` action given the context): empty when
+/// `diagnostics` is set, otherwise the hint to set it.
+pub fn use_diagnostic_msg_lam_2(ctx: &Obj) -> Obj {
+    use lean_types::lean::data::pp_context::{PPContext, PPContextApi};
+    let opts = PPContext::cast_ref(ctx).opts();
+    let msg = if crate::core_m::get_diag(opts) {
+        lean_calls::lean::message::string_to_message_data(LString::new(""))
+    } else {
+        lean_calls::lean::message::hint_prime(lean_calls::lean::message::string_to_message_data(
+            LString::new(
+                "Additional diagnostic information may be available using the \
+                 `set_option diagnostics true` command.",
+            ),
+        ))
+    };
+    msg.into_obj()
+}
+/// `MessageData.lazy`'s default `hasSyntheticSorry` there (`_lam_1`): `fun _ => false`.
+pub fn use_diagnostic_msg_lam_1(_mctx: &Obj) -> u8 {
+    0
+}
+/// `MessageData.lazy`'s default `onMissingContext` there (`_lam_0`): `fun _ => pure (.ofFormat
+/// "(invalid MessageData.lazy, missing context)")`.
+pub fn use_diagnostic_msg_lam_0(_u: Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::of_format(Format::text(LString::new(
+        "(invalid MessageData.lazy, missing context)",
+    )))
+    .into_obj()
+}

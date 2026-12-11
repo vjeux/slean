@@ -1023,11 +1023,7 @@ pub fn finalize_import(
         env = lean_calls::init::system::io::mark_persistent(env);
     }
     if load_exts {
-        env = lean_calls::lean::environment::finalize_persistent_extensions(
-            env,
-            md_arr,
-            opts.clone(),
-        )?;
+        env = finalize_persistent_extensions(env, md_arr, opts.clone())?;
         if leak_env {
             env = lean_calls::init::system::io::mark_persistent(env);
         }
@@ -1166,4 +1162,115 @@ pub fn with_import_modules(
     // `finally env.freeRegions`: its error wins
     lean_calls::lean::environment::free_regions(env)?;
     r.map_err(IoError::from_obj)
+}
+
+// ----- `finalizePersistentExtensions` (Lean source: src/Lean/Environment.lean) -----
+
+use lean_types::lean::environment::{EnvExtension, PersistentEnvExtensionState};
+
+/// `extDescr.toEnvExtension.getState (asyncMode := .sync) env`: a persistent extension's state.
+fn fpe_get_state(e: &EnvExtension<Obj>, env: &LeanEnvironment) -> Obj {
+    let sync = AsyncMode::sync();
+    let anonymous = Name::anonymous();
+    match crate::environment::get_state_port(e, env, &sync, &anonymous, false) {
+        Some(s) => s,
+        None => {
+            // `Inhabited (PersistentEnvExtensionState EnvExtensionEntry EnvExtensionState)`
+            let inst = lean_types::init::prelude::Inhabited::mk(
+                PersistentEnvExtensionState::<Obj, Obj>::mk(
+                    LArray::from_vec(Vec::new()),
+                    crate::globals::inst_inhabited_env_extension_state(),
+                )
+                .into_obj(),
+            );
+            crate::exports::lean_environment::originals::get_state_unsafe(
+                &inst,
+                e,
+                env.clone(),
+                &sync,
+                anonymous,
+                false,
+            )
+        }
+    }
+}
+
+/// `finalizePersistentExtensions env mods opts`: `loop 0 env`.
+pub fn finalize_persistent_extensions(
+    env: LeanEnvironment,
+    mods: LArray<ModuleData>,
+    opts: lean_types::lean::data::options::Options,
+) -> Result<LeanEnvironment, IoError> {
+    finalize_persistent_extensions_loop(mods, opts, lean_obj::Nat::small(0), env)
+}
+
+/// `finalizePersistentExtensions.loop i env`: from the `i`-th persistent extension on (the array
+/// re-read each step: importing a user-defined extension grows it), the extension's imported
+/// entries added to its state; `[init]` attributes run right after `regularInitAttr`'s state is
+/// set; and when the step registered extensions or builtin attributes, their imported entries set
+/// up and the environment's attributes updated.
+pub fn finalize_persistent_extensions_loop(
+    mods: LArray<ModuleData>,
+    opts: lean_types::lean::data::options::Options,
+    i: lean_obj::Nat,
+    env: LeanEnvironment,
+) -> Result<LeanEnvironment, IoError> {
+    use lean_types::lean::environment::{ContextApi, WriteLog, WriteLogApi};
+    let mut env = env;
+    let mut i = i.to_u64().map_or(usize::MAX, |i| i as usize);
+    let init_attr = Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
+        lean_obj::LString::new("regularInitAttr"),
+    );
+    loop {
+        let descrs = persistent_env_extensions();
+        if i >= descrs.len() {
+            return Ok(env);
+        }
+        let descr = descrs.get(i).expect("checked in range").clone();
+        let ext = descr.to_env_extension().clone();
+        let e = EnvExtension::<Obj>::cast_ref(ext.as_obj());
+        let s = fpe_get_state(e, &env);
+        let s = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s).clone();
+        let prev_size = persistent_env_extensions().len();
+        let prev_attr_size = lean_calls::lean::environment::get_num_builtin_attributes()?;
+        let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
+        let new_state =
+            lean_obj::closure::decode_est_out(Closure::cast_ref(descr.add_imported_fn()).apply3(
+                s.imported_entries().clone().into_obj(),
+                ctx.into_obj(),
+                Obj::boxed(0),
+            ))
+            .map_err(IoError::from_obj)?;
+        // unlogged: nothing has been recorded against this environment yet
+        env = crate::environment::env_ext_set_state(
+            EnvExtension::from_obj(ext.into_obj()),
+            env,
+            PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), new_state)
+                .into_obj(),
+            &AsyncMode::sync(),
+            WriteLog::unlogged(),
+        );
+        if descr.name() == &init_attr {
+            // `[init]` attributes run once `regularInitAttr`'s entries are set, before later
+            // (user-defined) extensions use the declarations they initialize
+            lean_calls::lean::environment::run_init_attrs(env.clone(), opts.clone())?;
+        }
+        env = lean_calls::lean::environment::lean_ensure_extensions_array_size(env)?;
+        if persistent_env_extensions().len() > prev_size
+            || lean_calls::lean::environment::get_num_builtin_attributes()? > prev_attr_size
+        {
+            // the step imported a user-defined extension (the `init` attribute's): its imported
+            // entries, then the attributes' environment
+            let kenv = env.base().private().clone();
+            let exts = set_imported_entries(
+                kenv.extensions().clone(),
+                mods.clone(),
+                lean_obj::Nat::small(prev_size),
+            )?;
+            env = lean_calls::lean::environment::set_checked_sync(env, kenv.with_extensions(exts));
+            env = lean_calls::lean::environment::update_env_attributes(env)?;
+        }
+        i += 1;
+    }
 }
