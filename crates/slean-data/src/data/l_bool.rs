@@ -30,3 +30,16 @@ pub fn to_string(a: LBool) -> LString {
 pub fn bool_to_lbool(b: bool) -> LBool {
     if b { LBool::True } else { LBool::False }
 }
+
+/// `toLBoolM x` (src/Lean/Data/LBool.lean): `pure (← x).toLBool`.
+pub fn to_lbool_m(
+    inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let d = crate::monad::Dict::new(&inst);
+    d.bind_with(x, vec![d.inst()], |c, b| {
+        // `Bool.toLBool`: `false` → `.false` (0), `true` → `.true` (1), as boxed scalars
+        let l = if b.unbox() == Some(1) { 1 } else { 0 };
+        crate::monad::Dict::of(&c[0]).pure(lean_obj::Obj::boxed(l))
+    })
+}

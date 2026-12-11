@@ -20,3 +20,12 @@ pub fn option_to_loption(a: LeanOption<Obj>) -> LOption<Obj> {
         None => LOption::none(),
     }
 }
+
+/// `toLOptionM x` (src/Lean/Data/LOption.lean): `return (← x).toLOption`.
+pub fn to_loption_m(inst: lean_types::init::prelude::Monad<Obj>, x: Obj) -> Obj {
+    let d = crate::monad::Dict::new(&inst);
+    d.bind_with(x, vec![d.inst()], |c, b| {
+        let o = option_to_loption(LeanOption::<Obj>::from_obj(b));
+        crate::monad::Dict::of(&c[0]).pure(lean_obj::Value::into_obj(o))
+    })
+}

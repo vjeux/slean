@@ -8,3 +8,8 @@ pub fn remove_root(n: Name) -> Name {
     let root = Name::str(Name::anonymous(), LString::new("_root_"));
     lean_calls::init::meta::defs::replace_prefix(n, &root, &Name::anonymous())
 }
+
+/// `rootNamespace := `_root_` (src/Lean/Data/OpenDecl.lean).
+pub fn root_namespace() -> Name {
+    Name::str(Name::anonymous(), LString::new("_root_"))
+}

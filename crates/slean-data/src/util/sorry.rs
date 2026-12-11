@@ -145,3 +145,14 @@ pub fn declaration_fold_expr_m(
         crate::monad::step_item,
     )
 }
+
+/// `Declaration.hasSyntheticSorry d`: `d.foldExprM (fun r e => r || e.hasSyntheticSorry) false`.
+pub fn declaration_has_synthetic_sorry(d: &lean_types::lean::declaration::Declaration) -> bool {
+    declaration_exprs(d).iter().any(has_synthetic_sorry)
+}
+
+/// `Declaration.hasNonSyntheticSorry d`: `d.foldExprM (fun r e => r || e.hasNonSyntheticSorry)
+/// false`.
+pub fn declaration_has_non_synthetic_sorry(d: &lean_types::lean::declaration::Declaration) -> bool {
+    declaration_exprs(d).iter().any(has_non_synthetic_sorry)
+}
