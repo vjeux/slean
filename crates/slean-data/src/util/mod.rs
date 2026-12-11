@@ -21,6 +21,7 @@ pub mod num_objs;
 pub mod param_minimizer;
 pub mod path;
 pub mod profiler;
+pub mod profiler_server;
 pub mod ptr_set;
 pub mod recognizers;
 pub mod replace_level;

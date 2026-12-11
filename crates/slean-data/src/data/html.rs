@@ -2335,53 +2335,148 @@ fn escape_text(s: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
 }
-fn render_into(acc: &mut String, h: &Html) {
-    match h.view() {
-        HtmlView::Element {
-            tag,
-            attrs,
-            children,
-        } => {
-            let tag = tag.as_str();
-            acc.push('<');
-            acc.push_str(tag);
-            for a in attrs.iter() {
-                let (k, v) = (a.fst().as_str(), a.snd().as_str());
+/// `RenderWorkItemKind`: what an entry of [`RenderWorkItemStack`] stands for.
+#[derive(Clone, Copy)]
+enum RenderWorkItemKind {
+    Html,
+    Attr,
+    EndAttrs,
+    EndElement,
+    EndVoidElement,
+}
+
+/// `RenderWorkItemStack`: `render.go`'s pending work (its kinds, and the forests and strings
+/// they use).
+struct RenderWorkItemStack {
+    kinds: Vec<RenderWorkItemKind>,
+    htmls: Vec<Html>,
+    strs: Vec<LString>,
+}
+
+impl RenderWorkItemStack {
+    /// `RenderWorkItemStack.pushKind q kind`.
+    fn push_kind(mut self, kind: RenderWorkItemKind) -> Self {
+        self.kinds.push(kind);
+        self
+    }
+
+    /// `RenderWorkItemStack.pushHtml q value`.
+    fn push_html(mut self, value: Html) -> Self {
+        self.htmls.push(value);
+        self
+    }
+
+    /// `RenderWorkItemStack.pushStr q str`.
+    fn push_str(mut self, str: LString) -> Self {
+        self.strs.push(str);
+        self
+    }
+
+    /// `RenderWorkItemStack.popKind q h` (`h : q.kinds.size ≠ 0`).
+    fn pop_kind(mut self) -> (RenderWorkItemKind, Self) {
+        let kind = self.kinds.pop().expect("popKind: a kind (h)");
+        (kind, self)
+    }
+
+    /// `RenderWorkItemStack.popHtml! q` (`render` pushes a forest with each `.html` kind).
+    fn pop_html_bang(mut self) -> (Html, Self) {
+        let value = self.htmls.pop().expect("popHtml!: a forest for each .html kind");
+        (value, self)
+    }
+
+    /// `RenderWorkItemStack.popStr! q` (`render` pushes the strings each kind pops).
+    fn pop_str_bang(mut self) -> (LString, Self) {
+        let str = self.strs.pop().expect("popStr!: the strings of each kind");
+        (str, self)
+    }
+}
+
+/// `Html.render h`: HTML5 syntax, attribute values double-quoted, empty values minimized.
+pub fn render(h: Html) -> LString {
+    use RenderWorkItemKind as K;
+    let q = RenderWorkItemStack {
+        kinds: vec![K::Html],
+        htmls: vec![h],
+        strs: Vec::new(),
+    };
+    LString::new(&render_go(String::new(), q))
+}
+
+/// `Html.render.go acc q`: the work items in stack order (a loop, as Lean's tail calls).
+fn render_go(mut acc: String, mut q: RenderWorkItemStack) -> String {
+    use RenderWorkItemKind as K;
+    while !q.kinds.is_empty() {
+        let (kind, q1) = q.pop_kind();
+        q = q1;
+        match kind {
+            K::Html => {
+                let (h, q1) = q.pop_html_bang();
+                q = q1;
+                match h.view() {
+                    HtmlView::Element {
+                        tag,
+                        attrs,
+                        children,
+                    } => {
+                        q = if is_empty_u(children) {
+                            if void_element(tag.as_str()) {
+                                q.push_kind(K::EndVoidElement)
+                            } else {
+                                q.push_kind(K::EndElement)
+                                    .push_str(tag.clone())
+                                    .push_kind(K::EndAttrs)
+                            }
+                        } else {
+                            q.push_kind(K::EndElement)
+                                .push_str(tag.clone())
+                                .push_kind(K::Html)
+                                .push_html(children.clone())
+                                .push_kind(K::EndAttrs)
+                        };
+                        // `attrs.foldr (init := q) fun (k, v) q => …`: the first attribute on top.
+                        for a in attrs.iter().collect::<Vec<_>>().into_iter().rev() {
+                            q = q
+                                .push_kind(K::Attr)
+                                .push_str(a.snd().clone())
+                                .push_str(a.fst().clone());
+                        }
+                        acc.push('<');
+                        acc.push_str(tag.as_str());
+                    }
+                    HtmlView::Text { a0 } => acc.push_str(&escape_text(a0.as_str())),
+                    HtmlView::Raw { a0 } => acc.push_str(a0.as_str()),
+                    HtmlView::Seq { a0 } => {
+                        for h in a0.iter().collect::<Vec<_>>().into_iter().rev() {
+                            q = q.push_kind(K::Html).push_html(h.clone());
+                        }
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            K::Attr => {
+                let (k, q1) = q.pop_str_bang();
+                let (v, q2) = q1.pop_str_bang();
+                q = q2;
                 acc.push(' ');
-                acc.push_str(k);
-                if !v.is_empty() {
+                acc.push_str(k.as_str());
+                if !v.as_str().is_empty() {
                     acc.push_str("=\"");
-                    acc.push_str(&escape_attr_val(v));
+                    acc.push_str(&escape_attr_val(v.as_str()));
                     acc.push('"');
                 }
             }
-            if is_empty_u(children) && void_element(tag) {
-                acc.push_str("/>");
-            } else {
-                acc.push('>');
-                if !is_empty_u(children) {
-                    render_into(acc, children);
-                }
+            K::EndAttrs => acc.push('>'),
+            K::EndElement => {
+                let (tag, q1) = q.pop_str_bang();
+                q = q1;
                 acc.push_str("</");
-                acc.push_str(tag);
+                acc.push_str(tag.as_str());
                 acc.push('>');
             }
+            K::EndVoidElement => acc.push_str("/>"),
         }
-        HtmlView::Text { a0 } => acc.push_str(&escape_text(a0.as_str())),
-        HtmlView::Raw { a0 } => acc.push_str(a0.as_str()),
-        HtmlView::Seq { a0 } => {
-            for h in a0.iter() {
-                render_into(acc, h);
-            }
-        }
-        _ => {}
     }
-}
-/// `Html.render h`: HTML5 syntax, attribute values double-quoted, empty values minimized.
-pub fn render(h: Html) -> LString {
-    let mut acc = String::new();
-    render_into(&mut acc, &h);
-    LString::new(&acc)
+    acc
 }
 
 // Lean/Data/Html/Basic.lean: `rewritePost` and the `Quote Html` instance's `q`.
@@ -2734,4 +2829,80 @@ fn from_json_go(j: &lean_types::lean::data::json::basic::Json) -> Result<Html, L
             compress(j)
         ))),
     }
+}
+
+// Lean.Data.Html.Basic's instances (from runtime, Dec 10): the constants as compiled code builds
+// them, paps of the ported functions' C entries, and the two lambdas in Rust.
+
+lean_obj::import! {
+    pap fn html_append_pap() -> lean_obj::closure::Closure = "l_Lean_Html_append" / 2;
+    pap fn html_of_array_pap() -> lean_obj::closure::Closure = "l_Lean_Html_ofArray___boxed" / 1;
+    pap fn html_of_list_pap() -> lean_obj::closure::Closure = "l_Lean_Html_ofList___boxed" / 1;
+    pap fn html_of_option_pap() -> lean_obj::closure::Closure = "l_Lean_Html_ofOption___boxed" / 1;
+    pap fn html_to_json_to_pap() -> lean_obj::closure::Closure = "l_Lean_Html_instToJson_to" / 1;
+    pap fn html_quote_q_pap() -> lean_obj::closure::Closure = "l_Lean_Html_instQuoteMkStr1_q" / 1;
+}
+
+/// `instance : Coe String Html := ⟨.text⟩`.
+pub fn inst_coe_string() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    crate::data::lsp::closure_fn(1, |mut a| {
+        Html::text(LString::from_obj(a.pop().expect("the string"))).into_obj()
+    })
+    .into_obj()
+}
+
+/// `instance : Append Html := ⟨.append⟩`.
+pub fn inst_append() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    html_append_pap().into_obj()
+}
+
+/// `instance : Coe (Array Html) Html := ⟨ofArray⟩`.
+pub fn inst_coe_array() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    html_of_array_pap().into_obj()
+}
+
+/// `instance : Coe (List Html) Html := ⟨ofList⟩`.
+pub fn inst_coe_list() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    html_of_list_pap().into_obj()
+}
+
+/// `instance : Coe (Option Html) Html := ⟨ofOption⟩`.
+pub fn inst_coe_option() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    html_of_option_pap().into_obj()
+}
+
+/// `instance : ToJson Html where toJson := to`.
+pub fn inst_to_json() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    html_to_json_to_pap().into_obj()
+}
+
+/// `instance : FromJson Html`: `from? j`, its error prefixed with `Failed to deserialize HTML
+/// from JSON {j.compress}: `.
+pub fn inst_from_json() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
+    crate::data::lsp::closure_fn(1, |mut a| {
+        let j = lean_types::lean::data::json::basic::Json::from_obj(a.pop().expect("the JSON"));
+        let r = from_json_from_q(j.clone());
+        let msg = match r.view() {
+            ExceptView::Error { a0 } => a0.clone(),
+            _ => return r.into_obj(),
+        };
+        let compressed = crate::data::json::compress(j);
+        let s = format!("Failed to deserialize HTML from JSON {}: {}", compressed.as_str(), msg.as_str());
+        Except::<LString, Html>::error(LString::new(&s)).into_obj()
+    })
+    .into_obj()
+}
+
+/// `instance : Quote Html `term where quote := q`.
+pub fn inst_quote_mk_str1() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    html_quote_q_pap().into_obj()
 }

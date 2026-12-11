@@ -146,6 +146,11 @@ impl Builder {
         self.stack_map.insert((frame, parent), i);
         i
     }
+    /// `addTrace pp thread trace`: the trace's samples, stacks and frames added to the thread
+    /// (`(·.2) <$> StateT.run (go none none trace) thread`).
+    fn add_trace(&mut self, pp: bool, trace: &MessageData) {
+        self.go(pp, None, None, trace);
+    }
     /// `addTrace.go parentStackIdx? ctx? msg`.
     fn go(
         &mut self,
@@ -395,7 +400,7 @@ pub fn profile_export(
                     b.s_cpu.extend([0.0, 0.0]);
                 }
             }
-            b.go(pp, None, None, m);
+            b.add_trace(pp, m);
         }
         threads.push(b.to_thread());
     }
@@ -482,4 +487,76 @@ pub fn profile_collide(ps: LArray<Profile>) -> LOption<Profile> {
         base.libs().clone(),
         LArray::from_vec(vec![b.to_thread()]),
     ))
+}
+
+// The `Milliseconds` and `Microseconds` instances: the constants as compiled code builds them
+// (a structure of one `Float` is that `Float`).
+
+lean_obj::import! {
+    pap fn float_of_scientific_pap() -> lean_obj::closure::Closure = "l_Float_ofScientific___boxed" / 3;
+    pap fn float_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Float_toJson___boxed" / 1;
+    pap fn float_add_pap() -> lean_obj::closure::Closure = "l_Float_add___boxed" / 2;
+}
+
+/// A `Float → Float` closure scaling by `k` (`fun s => .mk (s * k)`).
+fn scale_closure(k: f64) -> Obj {
+    crate::data::lsp::closure_fn(1, move |mut a| {
+        Boxed::new(Boxed::<f64>::from_obj(a.pop().expect("the float")).get() * k).into_obj()
+    })
+    .into_obj()
+}
+
+/// `instFromJsonMilliseconds`'s `fromJson? j := Milliseconds.mk <$> fromJson? j` (also
+/// `instFromJsonMicroseconds`'s, as compiled).
+fn from_json_float_closure() -> Obj {
+    crate::data::lsp::closure_fn(1, |mut a| {
+        let j = Json::from_obj(a.pop().expect("the JSON"));
+        lean_calls::lean::data::json::from_to_json::basic::float_from_json_q(j).into_obj()
+    })
+    .into_obj()
+}
+
+/// `instance : Coe Float Milliseconds := ⟨fun s => .mk (s * 1000)⟩`.
+pub fn inst_coe_float_milliseconds() -> Obj {
+    scale_closure(1000.0)
+}
+
+/// `instance : OfScientific Milliseconds := ⟨fun m s e => .mk (OfScientific.ofScientific m s e)⟩`.
+pub fn inst_of_scientific_milliseconds() -> Obj {
+    float_of_scientific_pap().into_obj()
+}
+
+/// `instance : ToJson Milliseconds where toJson x := toJson x.ms`.
+pub fn inst_to_json_milliseconds() -> Obj {
+    float_to_json_pap().into_obj()
+}
+
+/// `instance : FromJson Milliseconds`.
+pub fn inst_from_json_milliseconds() -> Obj {
+    from_json_float_closure()
+}
+
+/// `instance : Add Milliseconds where add x y := ⟨x.ms + y.ms⟩`.
+pub fn inst_add_milliseconds() -> Obj {
+    float_add_pap().into_obj()
+}
+
+/// `instance : Coe Float Microseconds := ⟨fun s => .mk (s * 1000000)⟩`.
+pub fn inst_coe_float_microseconds() -> Obj {
+    scale_closure(1000000.0)
+}
+
+/// `instance : OfScientific Microseconds`.
+pub fn inst_of_scientific_microseconds() -> Obj {
+    float_of_scientific_pap().into_obj()
+}
+
+/// `instance : ToJson Microseconds where toJson x := toJson x.μs`.
+pub fn inst_to_json_microseconds() -> Obj {
+    float_to_json_pap().into_obj()
+}
+
+/// `instance : FromJson Microseconds`.
+pub fn inst_from_json_microseconds() -> Obj {
+    from_json_float_closure()
 }
