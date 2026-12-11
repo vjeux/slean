@@ -13,6 +13,12 @@
 //! - inductives: `#[lean(ctor = "baz", variant = Baz, mk = <expr>, fields(a: T = "x", b: U = _))]`
 //!   per constructor: the view variant, its fields (view field, type, binder name or `_` for a
 //!   macro-scoped one) and the constructor over them.
+//! - `LeanConfig` (the descriptor of a configuration type, spec 002 FR20): on structures,
+//!   `#[lean(proj = "S.x", of = "x")]` per flattened field (the projection of the structure
+//!   declaring it), `#[lean(arg = getter, ty = T)]` per constructor field in order (subobjects
+//!   whole) and `#[lean(struct_ctor = "S.mk")]`; `#[lean(config_unsupported)]` on a type Lean's
+//!   `EvalTerm`/`EvalExpr` handler rejects; kind `trivial` (with its field's `arg`) for a
+//!   structure represented by its only field, a configuration structure.
 
 #![forbid(unsafe_code)]
 
@@ -86,6 +92,13 @@ struct ConfigItems {
     /// `config_unsupported`: Lean's deriving handler rejects the type (no derived
     /// `EvalTerm`/`EvalExpr`), so its descriptor type is `Unsupported`.
     unsupported: bool,
+    /// A trivial structure: the same object as its only field (a configuration structure),
+    /// whose descriptor it takes under its own name.
+    trivial: bool,
+    /// `dflt_arg = <expr>` per constructor field, in order: the field's default (`LeanDefault`).
+    dflt_args: Vec<Expr>,
+    /// `dflt_set = "f", value = <expr>`: an inherited field's default this structure overrides.
+    dflt_sets: Vec<(String, Expr)>,
 }
 
 /// The items of one `#[lean(..)]` attribute.
@@ -110,6 +123,10 @@ enum Item {
     StructCtor(String),
     /// `config_unsupported` (LeanConfig).
     ConfigUnsupported,
+    /// `dflt_arg = <expr>` (LeanConfig).
+    DfltArg(Expr),
+    /// `dflt_set = "f", value = <expr>` (LeanConfig).
+    DfltSet(String, Expr),
 }
 
 fn key(input: ParseStream, k: &str) -> syn::Result<()> {
@@ -276,6 +293,17 @@ impl Parse for Item {
                 let _: Ident = input.parse()?;
                 Ok(Item::ConfigUnsupported)
             }
+            "dflt_arg" => {
+                key(input, "dflt_arg")?;
+                Ok(Item::DfltArg(input.parse()?))
+            }
+            "dflt_set" => {
+                key(input, "dflt_set")?;
+                let f = input.parse::<LitStr>()?.value();
+                comma(input)?;
+                key(input, "value")?;
+                Ok(Item::DfltSet(f, input.parse()?))
+            }
             _ => Err(syn::Error::new(
                 head.span(),
                 "unknown `lean` attribute item",
@@ -306,6 +334,8 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             Item::Arg(g, t) => config.args.push((g, t)),
             Item::StructCtor(c) => config.struct_ctor = Some(c),
             Item::ConfigUnsupported => config.unsupported = true,
+            Item::DfltArg(e) => config.dflt_args.push(e),
+            Item::DfltSet(f, e) => config.dflt_sets.push((f, e)),
             Item::EnumCtor(..) => {
                 return Err(syn::Error::new_spanned(
                     a,
@@ -331,6 +361,16 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             ctors,
             repr: repr_ctors,
         },
+        // A trivial structure (represented by its only field), for `LeanConfig` only.
+        "trivial" => {
+            config.trivial = true;
+            Shape::Structure {
+                repr: Vec::new(),
+                fields: Vec::new(),
+                raw: Vec::new(),
+                mk: None,
+            }
+        }
         "enumeration" => {
             let syn::Data::Enum(e) = &input.data else {
                 return Err(syn::Error::new_spanned(
@@ -868,6 +908,9 @@ fn config_setter(rust: &Path, f: &Field) -> Tokens {
 fn lean_config(info: &Info) -> Tokens {
     let rt = quote!(crate::derive_config);
     let rust = &info.rust;
+    if info.config.trivial {
+        return lean_config_trivial(info);
+    }
     if info.config.unsupported {
         // No derived `EvalTerm`/`EvalExpr`: the type is `Unsupported`, and an enumeration still
         // converts as a field value.
@@ -875,12 +918,12 @@ fn lean_config(info: &Info) -> Tokens {
             quote! {
                 impl #rt::FromConfigValue for #rust {
                     fn from_config_value(v: lean_obj::Obj) -> Self {
-                        <#rust as lean_obj::Value>::from_obj(v)
+                        #rt::unbox_scalar(v)
                     }
                 }
                 impl #rt::IntoConfigValue for #rust {
                     fn into_config_value(self) -> lean_obj::Obj {
-                        lean_obj::Value::into_obj(self)
+                        #rt::box_scalar(self)
                     }
                 }
             }
@@ -974,12 +1017,12 @@ fn lean_config(info: &Info) -> Tokens {
             extra = quote! {
                 impl #rt::FromConfigValue for #rust {
                     fn from_config_value(v: lean_obj::Obj) -> Self {
-                        <#rust as lean_obj::Value>::from_obj(v)
+                        #rt::unbox_scalar(v)
                     }
                 }
                 impl #rt::IntoConfigValue for #rust {
                     fn into_config_value(self) -> lean_obj::Obj {
-                        lean_obj::Value::into_obj(self)
+                        #rt::box_scalar(self)
                     }
                 }
             };
@@ -990,7 +1033,7 @@ fn lean_config(info: &Info) -> Tokens {
                         name: #full,
                         fields: &[],
                         mk: |_: Vec<lean_obj::Obj>| -> lean_obj::Obj {
-                            lean_obj::Value::into_obj(#rust::#variant)
+                            #rt::box_scalar(#rust::#variant)
                         },
                     }
                 }
@@ -1031,9 +1074,11 @@ fn lean_config(info: &Info) -> Tokens {
             (quote!(&[#(#cs),*]), quote!(None), quote!())
         }
     };
+    let dflt = lean_default(info);
     quote! {
         #desc
         #extra
+        #dflt
         impl #rt::LeanConfigTy for #rust {
             const TY: #rt::ConfigTy = #rt::ConfigTy::Ind({
                 fn ind() -> &'static #rt::ConfigInd {
@@ -1055,4 +1100,94 @@ fn lean_config(info: &Info) -> Tokens {
 #[proc_macro_derive(LeanConfig, attributes(lean))]
 pub fn derive_lean_config(input: TokenStream) -> TokenStream {
     run(input, lean_config)
+}
+
+/// `LeanConfig` for a trivial structure: the same object as its only field, a configuration
+/// structure, so its descriptor is that structure's fields under the trivial structure's name,
+/// and its constructor is the identity.
+fn lean_config_trivial(info: &Info) -> Tokens {
+    let rt = quote!(crate::derive_config);
+    let rust = &info.rust;
+    let name = lit(&info.name);
+    let dflt = lean_default(info);
+    let Some((_, pty)) = info.config.args.first() else {
+        return syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "a trivial structure needs its field's `arg`",
+        )
+        .to_compile_error();
+    };
+    let ctor = lit(&info
+        .config
+        .struct_ctor
+        .clone()
+        .unwrap_or_else(|| format!("{}.mk", info.name)));
+    let vs = hyg("vs");
+    quote! {
+        #dflt
+        impl #rt::LeanConfig for #rust {
+            fn config_desc() -> &'static #rt::ConfigDesc {
+                static DESC: std::sync::OnceLock<#rt::ConfigDesc> = std::sync::OnceLock::new();
+                DESC.get_or_init(|| #rt::ConfigDesc {
+                    name: #name,
+                    fields: <#pty as #rt::LeanConfig>::config_desc().fields,
+                })
+            }
+        }
+        impl #rt::LeanConfigTy for #rust {
+            const TY: #rt::ConfigTy = #rt::ConfigTy::Ind({
+                fn ind() -> &'static #rt::ConfigInd {
+                    static IND: #rt::ConfigInd = #rt::ConfigInd {
+                        name: #name,
+                        ctors: &[#rt::ConfigCtor {
+                            name: #ctor,
+                            fields: &[<#pty as #rt::LeanConfigTy>::TY],
+                            mk: |#vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
+                                #vs.into_iter().next().expect("one field")
+                            },
+                        }],
+                        structure: Some(<#rust as #rt::LeanConfig>::config_desc),
+                    };
+                    &IND
+                }
+                ind
+            });
+        }
+    }
+}
+
+/// `LeanDefault` from the `dflt_arg` and `dflt_set` items: the constructor over the fields'
+/// defaults, then the overridden inherited fields set through the descriptor (nothing when the
+/// structure has no such items).
+fn lean_default(info: &Info) -> Tokens {
+    if info.config.dflt_args.is_empty() {
+        return quote!();
+    }
+    let rt = quote!(crate::derive_config);
+    let rust = &info.rust;
+    let api = api_path(rust);
+    let args = &info.config.dflt_args;
+    let sets = info.config.dflt_sets.iter().map(|(f, v)| {
+        let f = lit(f);
+        quote! {
+            o = #rt::set_named(
+                <#rust as #rt::LeanConfig>::config_desc(),
+                o,
+                #f,
+                #rt::IntoConfigValue::into_config_value(#v),
+            );
+        }
+    });
+    quote! {
+        impl #rt::LeanDefault for #rust {
+            fn lean_default() -> Self {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #[allow(unused_mut)]
+                let mut o = lean_obj::Value::into_obj(<#rust as #api>::mk(#(#args),*));
+                #(#sets)*
+                <#rust as lean_obj::Value>::from_obj(o)
+            }
+        }
+    }
 }

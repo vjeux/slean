@@ -171,3 +171,47 @@ impl<T: Value> IntoConfigValue for &LArray<T> {
         self.clone().into_obj()
     }
 }
+
+/// An enumeration's value as a Lean object (`box(n)`).
+pub fn box_scalar<T: crate::BoxedScalar>(v: T) -> Obj {
+    use crate::prelude::*;
+    crate::Boxed::new(v).into_obj()
+}
+
+/// An enumeration's value from a Lean object.
+pub fn unbox_scalar<T: crate::BoxedScalar>(v: Obj) -> T {
+    use crate::prelude::*;
+    crate::Boxed::<T>::from_obj(v).get()
+}
+
+/// A structure's default value, `({} : S)` from its fields' declared defaults (`S.f._default`),
+/// when every field has one lean-abi-gen can state (spec 002 FR20).
+pub trait LeanDefault: Sized {
+    fn lean_default() -> Self;
+}
+
+/// `{ o with f := v }` for the flattened field `f` of the structure `desc` describes.
+pub fn set_named(desc: &ConfigDesc, o: Obj, f: &str, v: Obj) -> Obj {
+    let field = desc
+        .fields
+        .iter()
+        .find(|x| x.name == f)
+        .unwrap_or_else(|| panic!("{}: no field `{f}`", desc.name));
+    (field.set)(o, v)
+}
+
+macro_rules! owned_values {
+    ($($t:ty),*) => {$(
+        impl IntoConfigValue for $t {
+            fn into_config_value(self) -> Obj {
+                self.into_obj()
+            }
+        }
+    )*};
+}
+owned_values!(Nat, Int, LString);
+impl<K: lean_obj::Kind> IntoConfigValue for lean_obj::Lean<K> {
+    fn into_config_value(self) -> Obj {
+        self.into_obj()
+    }
+}

@@ -8,6 +8,9 @@
 //! This crate has no `unsafe` code: everything goes through lean-obj's checked core.
 
 #![forbid(unsafe_code)]
+// Configuration structures such as `Grind.Config` carry a few hundred `#[lean]` items for their
+// derives (spec 002 FR20), more than the default limit of 128 allows.
+#![recursion_limit = "512"]
 
 pub mod containers;
 pub mod derive;
