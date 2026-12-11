@@ -1902,3 +1902,4 @@ Lean.Elab.nestedExceptionToMessageData = util::nested_exception_to_message_data_
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.theorem.elim._redArg
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.instToSnapshotTreeDefsParsedSnapshot
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot
+# pending (batch off until the landing gate): Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation._lam_1 = error_explanation::elab_register_error_explanation_lam_1 (via Lean.Elab.Term.TermElabM)

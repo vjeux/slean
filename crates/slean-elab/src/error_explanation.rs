@@ -435,3 +435,33 @@ pub fn elab_register_error_explanation(
         Ok(())
     })
 }
+
+/// `elabRegisterErrorExplanation._lam_1 ty t b`: the metadata: `t` elaborated against `ty`
+/// (`ErrorExplanation.Metadata`), refused when it has synthetic sorries, then evaluated
+/// (`evalExpr`, safe, `checkMeta := b`).
+pub fn elab_register_error_explanation_lam_1(
+    m: &mut lean_types::monad::TermM<'_>,
+    ty: lean_obj::Obj,
+    t: lean_obj::Obj,
+    b: u8,
+    _vars: &lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_types::prelude::*;
+    let (ty, t, b) = (
+        <lean_types::lean::expr::Expr as lean_obj::Value>::from_obj(ty),
+        <Syntax as lean_obj::Value>::from_obj(t),
+        b != 0,
+    );
+    let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+        m,
+        t,
+        lean_types::Option::some(ty.clone()),
+        b,
+        b,
+        lean_types::Option::none(),
+    )?;
+    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+        return Err(crate::exception::abort_term_exception());
+    }
+    lean_calls::lean::meta::eval::eval_expr::<lean_obj::Obj>(m.inner_mut(), ty, e, 1, b)
+}
