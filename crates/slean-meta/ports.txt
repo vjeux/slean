@@ -1315,3 +1315,7 @@ _private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr = structure
 # pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instHashableExprVisited._lam_0 = canonicalizer::exports::expr_visited_hash
 # pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instHashableExprVisited = canonicalizer::exports::inst_hashable_expr_visited
 # pending (batch off until the landing gate): Lean.Meta.viewSubexpr = generic::view_subexpr
+# pending (batch off until the landing gate): Lean.Meta.instMonadMetaM = inst_globals::inst_monad_meta_m
+# pending (batch off until the landing gate): Lean.Meta.instAddMessageContextMetaM = inst_globals::inst_add_message_context_meta_m
+# pending (batch off until the landing gate): Lean.Meta.instAlternativeMetaM._lam_0 = inst_globals::inst_alternative_meta_m_failure
+# pending (batch off until the landing gate): Lean.Meta.instAlternativeMetaM = inst_globals::inst_alternative_meta_m

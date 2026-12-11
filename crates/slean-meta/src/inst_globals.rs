@@ -490,3 +490,110 @@ pub fn suggestion_style_as_hypothesis() -> lean_types::lean::data::json::basic::
 pub fn suggestion_style_as_inaccessible() -> lean_types::lean::data::json::basic::Json {
     class_name_style("goal-inaccessible pointer dim")
 }
+
+/// The paps MetaM's `Monad`, `AddMessageContext` and `Alternative` instances are built from: the
+/// exported lambdas of `Meta.Basic` and the compiled Init/`Lean.Message` functions they apply.
+mod meta_m_paps {
+    lean_obj::import! {
+        pub pap fn pure() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
+        pub pap fn bind() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__1___boxed" / 9;
+        pub pap fn failure(monad: lean_obj::Obj, err: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Meta_instAlternativeMetaM___lam__0___boxed" / 8;
+        pub pap fn or_else() -> lean_obj::closure::Closure = "l_Lean_Meta_orElse___boxed" / 8;
+        pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
+            "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+        pub pap fn state_ref_t_lift(w: lean_obj::Obj, s: lean_obj::Obj, m: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_StateRefT_x27_lift___boxed" / 6;
+        #[allow(clippy::too_many_arguments)]
+        pub pap fn add_message_context_full(
+            m: lean_obj::Obj,
+            monad: lean_obj::Obj,
+            env: lean_obj::Obj,
+            mctx: lean_obj::Obj,
+            lctx: lean_obj::Obj,
+            opts: lean_obj::Obj,
+        ) -> lean_obj::closure::Closure = "l_Lean_addMessageContextFull" / 7;
+    }
+}
+
+/// `instance : Monad MetaM := let i : Monad MetaM := inferInstance; { pure := i.pure, bind :=
+/// i.bind }`: the ReaderT-over-StateRefT instance over CoreM's (Init's compiled builders), its
+/// `pure` and `bind` the exported `_lam_0`/`_lam_1`.
+pub fn inst_monad_meta_m() -> lean_types::init::prelude::Monad<Obj> {
+    use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
+    let core = lc::core_m::INST_MONAD_CORE_M.get().clone();
+    let inner = lean_calls::init::control::state_ref::inst_monad(core);
+    let i = lean_calls::init::prelude::reader_t_inst_monad(inner);
+    let app: Applicative<Obj> = i.to_applicative().clone();
+    let app = app.with_to_pure(lean_types::init::prelude::Pure::from_obj(
+        meta_m_paps::pure().into_obj(),
+    ));
+    Monad::mk(
+        app,
+        lean_types::init::prelude::Bind::from_obj(meta_m_paps::bind().into_obj()),
+    )
+}
+
+/// MetaM's `MonadOptions`, as `inferInstance` finds it: lifted twice
+/// (`instMonadOptionsOfMonadLift`) from CoreM's, through StateRefT's and ReaderT's `MonadLift`.
+fn monad_options_meta_m() -> lean_types::lean::data::options::MonadOptions<Obj> {
+    let erased = || Obj::boxed(0);
+    let core = lc::core_m::INST_MONAD_OPTIONS_CORE_M.get().clone();
+    let lift1 = lean_types::init::prelude::MonadLift::from_obj(
+        meta_m_paps::state_ref_t_lift(erased(), erased(), erased()).into_obj(),
+    );
+    let mid = lc::data::options::inst_monad_options_of_monad_lift::<Obj, Obj>(lift1, core);
+    let lift2 =
+        lean_types::init::prelude::MonadLift::from_obj(meta_m_paps::reader_t_lift().into_obj());
+    lc::data::options::inst_monad_options_of_monad_lift::<Obj, Obj>(lift2, mid)
+}
+
+/// `instance : AddMessageContext MetaM := ⟨addMessageContextFull⟩`: the generic
+/// `addMessageContextFull` applied to MetaM's instances (the structure is its one field).
+pub fn inst_add_message_context_meta_m() -> Obj {
+    meta_m_paps::add_message_context_full(
+        Obj::boxed(0),
+        inst_monad_meta_m().into_obj(),
+        inst_monad_env_meta_m().into_obj(),
+        inst_monad_mctx_meta_m().into_obj(),
+        inst_monad_lctx_meta_m().into_obj(),
+        monad_options_meta_m().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instAlternativeMetaM._lam_0`: `failure := fun {_} => throwError "failed"`, applied to MetaM's
+/// four contexts (its captured `Monad`/`MonadError` dictionaries are not consulted: MetaM's own
+/// `throwError` runs, as a MetaM action applied to the contexts).
+pub fn inst_alternative_meta_m_failure(
+    _monad: Obj,
+    _err: Obj,
+    ctx: &Obj,
+    sref: &Obj,
+    cctx: &Obj,
+    csref: &Obj,
+) -> Obj {
+    let act = crate::generic::meta_action(vec![], |m, _| {
+        crate::imports::throw_error_meta(m, slean_core::m!("failed"))
+    });
+    Closure::from_obj(act).apply(vec![
+        ctx.clone(),
+        sref.clone(),
+        cctx.clone(),
+        csref.clone(),
+        Obj::boxed(0),
+    ])
+}
+
+/// `instance : Alternative MetaM where failure := throwError "failed"; orElse := Meta.orElse`:
+/// MetaM's applicative, the failure lambda and `Meta.orElse`.
+pub fn inst_alternative_meta_m() -> lean_types::init::control::basic::Alternative<Obj> {
+    use lean_types::init::control::basic::{Alternative, AlternativeApi as _};
+    use lean_types::init::prelude::MonadApi as _;
+    let app = inst_monad_meta_m().to_applicative().clone();
+    Alternative::mk(
+        app,
+        meta_m_paps::failure(Obj::boxed(0), Obj::boxed(0)).into_obj(),
+        meta_m_paps::or_else().into_obj(),
+    )
+}

@@ -2241,7 +2241,10 @@ pub fn declaration_for_each_sorry_m(
 }
 
 /// A Lean `MetaM` action running the Rust `act` on its captures.
-fn meta_action(caps: Vec<Obj>, act: fn(&mut MetaM<'_>, &[Obj]) -> MetaResult<Obj>) -> Obj {
+pub(crate) fn meta_action(
+    caps: Vec<Obj>,
+    act: fn(&mut MetaM<'_>, &[Obj]) -> MetaResult<Obj>,
+) -> Obj {
     Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, move |m, caps, _| {
         act(m, caps).map_err(Value::into_obj)
     })
