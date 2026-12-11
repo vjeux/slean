@@ -661,7 +661,10 @@ fn boxed_literal(d: &slean_ir::types::Decl) -> Option<(&'static str, u64)> {
 fn specialization_owner(name: &str) -> Option<&str> {
     let (_, rest) = name.split_once("._at_.")?;
     let end = rest.rfind(".spec_")?;
-    Some(&rest[..end])
+    let owner = &rest[..end];
+    // A specialization made inside another (`f._at_.g._at_.h.spec_0.spec_1`) is made in the
+    // innermost one's module.
+    Some(specialization_owner(owner).unwrap_or(owner))
 }
 
 /// spec 016 FR39: module names in the order rustfmt gives `pub mod` lines, which sorts a raw
@@ -2293,6 +2296,13 @@ mod tests {
             Some("Lean.Foo._lam_0")
         );
         assert_eq!(super::specialization_owner("Lean.Foo._lam_0"), None);
+        // A specialization made inside another belongs to the innermost declaration.
+        assert_eq!(
+            super::specialization_owner(
+                "Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0.spec_3.spec_9"
+            ),
+            Some("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux")
+        );
     }
 
     /// spec 016 FR39: lean-calls' `pub mod` lines come in rustfmt's order (a raw identifier by its

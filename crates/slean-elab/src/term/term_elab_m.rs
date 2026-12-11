@@ -5352,3 +5352,49 @@ pub fn for_each_expr_with_exposed_level_mvars_visit_level_export(
 ) -> TermResult<()> {
     for_each_expr_with_exposed_level_mvars_visit_level(m, u, &e, &f)
 }
+
+/// `throwError msg` in `TermElabM` (`Lean.throwError` through
+/// `instAddErrorMessageContextTermElabM`): the reference improved by the macro stack
+/// (`getBetterRef`), the message given the full context (`addMessageContextFull`) and the macro
+/// stack (`addMacroStack`).
+pub fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
+    use lean_types::lean::exception::ExceptionApi as _;
+    use lean_types::lean::message::{
+        MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
+    };
+    let macro_stack = m.ctx().macro_stack().clone();
+    let r = crate::util::get_better_ref(m.inner().inner().ctx().r#ref(), &macro_stack);
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let mctx = m.inner().with_state(|s| s.mctx().clone());
+    let lctx = m.inner().ctx().lctx().clone();
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let msg = MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts.clone()), msg);
+    let msg = crate::util::add_macro_stack_msg(&opts, msg, &macro_stack);
+    Err(Exception::error(r, msg))
+}
+
+/// `Lean.throwError` specialized in `elabTermAux` (`TermElabM`; the symbol hand-written Rust calls
+/// through lean-calls): [`throw_error`].
+pub fn throw_error_spec(m: &mut TermM<'_>, msg: Obj) -> TermResult<Obj> {
+    throw_error(m, MessageData::from_obj(msg))
+}
+
+/// `instantiateMVars e` in `TermElabM` (specialized in `MVarErrorInfo.logError`; the symbol
+/// hand-written Rust calls through lean-calls).
+pub fn instantiate_mvars_spec(m: &mut TermM<'_>, e: Obj) -> TermResult<Obj> {
+    use slean_meta::basic::MetaOps as _;
+    Ok(m.inner_mut()
+        .instantiate_mvars(Expr::from_obj(e))
+        .into_obj())
+}
+
+/// `mvarId.isAssigned` in `TermElabM` (specialized in `synthesizeInstMVarCore`; the symbol
+/// hand-written Rust calls through lean-calls): whether the metavariable context assigns it.
+pub fn mvar_id_is_assigned_spec(m: &mut TermM<'_>, mvar_id: &Obj) -> TermResult<Obj> {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    let assigned = m
+        .inner()
+        .with_state(|s| s.mctx().e_assignment().contains(MVarId::cast_ref(mvar_id)));
+    Ok(Obj::boxed(assigned as usize))
+}
