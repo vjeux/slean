@@ -671,9 +671,18 @@ fn lift_io<T>(m: &MetaM<'_>, r: Result<T, IoError>) -> Result<T, Exception> {
     })
 }
 
-/// `findMarkdownDocString? n` (built-in docstrings included) at `MetaM`: `findDocString?` with the
-/// environment, the current namespace and the open declarations, default options, its IO lifted.
+/// `findMarkdownDocString? n` (built-in docstrings included) at `MetaM`.
 fn find_doc(m: &mut MetaM<'_>, n: Name) -> Result<LOption<LString>, Exception> {
+    find_markdown_doc_string_q(m, n, true)
+}
+
+/// `findMarkdownDocString? n includeBuiltin` at `MetaM`: `findDocString?` with the environment, the
+/// current namespace and the open declarations, default options, its IO lifted.
+pub fn find_markdown_doc_string_q(
+    m: &mut MetaM<'_>,
+    n: Name,
+    include_builtin: bool,
+) -> Result<LOption<LString>, Exception> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use slean_meta::basic::MetaOps as _;
     let env = m.env();
@@ -683,7 +692,7 @@ fn find_doc(m: &mut MetaM<'_>, n: Name) -> Result<LOption<LString>, Exception> {
     let r = lean_calls::lean::doc_string::find_doc_string_q(
         env,
         n,
-        true,
+        include_builtin,
         slean_data::data::options::consts::options_empty(),
         ns,
         open_decls,
@@ -692,7 +701,7 @@ fn find_doc(m: &mut MetaM<'_>, n: Name) -> Result<LOption<LString>, Exception> {
 }
 
 /// `getErrorExplanation? name` at `MetaM`: the environment's explanation table at `name`.
-fn get_error_explanation(
+pub fn get_error_explanation(
     m: &MetaM<'_>,
     name: &Name,
 ) -> LOption<lean_types::lean::error_explanation::ErrorExplanation> {
@@ -702,7 +711,7 @@ fn get_error_explanation(
 
 /// `findModuleOf? declName` at `MetaM`: the declaration must exist (`getConstInfo`); the module
 /// importing it, none for the current module's.
-fn find_module_of(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Name>, Exception> {
+pub fn find_module_of(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Name>, Exception> {
     use slean_meta::basic::MetaOps as _;
     let env = m.env();
     if slean_meta::imports::environment_find_q(&env, &decl).is_none() {

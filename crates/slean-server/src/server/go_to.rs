@@ -333,7 +333,7 @@ pub fn location_links_from_decl_decl_mod_q(
     m: &mut GoToM<'_>,
     decl_name: Name,
 ) -> MResult<LOption<Prod<Name, LString>>> {
-    let decl_mod = info_util::find_module_of_q_at_fmt_module_q(m.inner_mut(), decl_name)?;
+    let decl_mod = slean_elab::info_tree::util::find_module_of(m.inner_mut(), decl_name)?;
     match decl_mod.get() {
         Some(decl_mod_name) => {
             let uri = lift_io(m.inner(), document_uri_from_module_q(decl_mod_name.clone()))?;
@@ -452,7 +452,7 @@ pub fn location_links_from_error_name_info(
     eni: &ErrorNameInfo,
 ) -> MResult<Links> {
     let Some(explan) =
-        info_util::get_error_explanation_q_at_doc_string_q(m.inner_mut(), eni.error_name())?
+        slean_elab::info_tree::util::get_error_explanation(m.inner(), eni.error_name())
             .get()
             .cloned()
     else {
