@@ -928,6 +928,11 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Compiler.LCNF.BaseTypes", "lake-config"),
     // 01:38 (frontend): to tactics.
     ("Lean.Elab.DeprecatedSyntax", "tactics"),
+    // 02:20 (frontend, the coordinator's load balance): to server.
+    ("Lean.Elab.Binders", "server"),
+    ("Lean.Elab.DeclModifiers", "server"),
+    ("Lean.Elab.Exception", "server"),
+    ("Lean.Elab.BuiltinTerm", "server"),
     // The generic runtime rows after the specific moves above (first match wins: they shadowed
     // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
     ("Lean.Data", "runtime"),
