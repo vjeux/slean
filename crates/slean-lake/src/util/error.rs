@@ -70,3 +70,77 @@ pub fn inst_monad_error_io_lam_0(msg: Obj) -> Obj {
     let e = lean_calls::init::system::io_error::user_error(lean_obj::LString::from_obj(msg));
     Obj::new_ctor(1, [e.into_obj()], 0).finish()
 }
+
+// ----- `MonadError.runEIO`/`runIO`
+
+lean_obj::import! {
+    pap fn eio_to_base_io_pap(e1: Obj, e2: Obj, act: Obj) -> Closure = "l_EIO_toBaseIO___boxed" / 4;
+    pap fn run_eio_k_pap(to_string: Obj, error: Obj, pure: Obj) -> Closure = "l_Lake_MonadError_runEIO___redArg___lam__0" / 4;
+    pap fn run_io_k_pap(error: Obj, pure: Obj) -> Closure = "l_Lake_MonadError_runIO___redArg___lam__0" / 3;
+}
+
+fn efield(o: &Obj, i: usize) -> Obj {
+    o.ctor().expect("an instance").field(i).clone()
+}
+
+fn eapp(f: &Obj, args: Vec<Obj>) -> Obj {
+    Closure::cast_ref(f).apply(args)
+}
+
+/// `liftM act.toBaseIO >>= k`.
+fn run_base(monad: &Obj, lift: &Obj, act: Obj, k: Obj) -> Obj {
+    let bind = efield(monad, 1);
+    let base = eio_to_base_io_pap(Obj::boxed(0), Obj::boxed(0), act).into_obj();
+    let x = eapp(lift, vec![Obj::boxed(0), base]);
+    eapp(&bind, vec![Obj::boxed(0), Obj::boxed(0), x, k])
+}
+
+/// `Lake.MonadError.runEIO x`: `x`'s value, or `error (toString e)`.
+pub fn run_eio(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    error: Obj,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    to_string: lean_types::init::data::to_string::basic::ToString<Obj>,
+    act: Obj,
+) -> Obj {
+    let (monad, lift, to_string) = (monad.into_obj(), lift.into_obj(), to_string.into_obj());
+    let pure = efield(&efield(&monad, 0), 1);
+    let k = run_eio_k_pap(to_string, error, pure).into_obj();
+    run_base(&monad, &lift, act, k)
+}
+
+/// Its continuation.
+pub fn run_eio_lam_0(to_string: Obj, error: Obj, pure: Obj, r: Obj) -> Obj {
+    let c = r.ctor().expect("an Except");
+    if c.tag() == 0 {
+        let msg = eapp(&to_string, vec![c.field(0).clone()]);
+        eapp(&error, vec![Obj::boxed(0), msg])
+    } else {
+        eapp(&pure, vec![Obj::boxed(0), c.field(0).clone()])
+    }
+}
+
+/// `Lake.MonadError.runIO x`: `x`'s value, or `error e.toString`.
+pub fn run_io(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    error: Obj,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    act: Obj,
+) -> Obj {
+    let (monad, lift) = (monad.into_obj(), lift.into_obj());
+    let pure = efield(&efield(&monad, 0), 1);
+    let k = run_io_k_pap(error, pure).into_obj();
+    run_base(&monad, &lift, act, k)
+}
+
+/// Its continuation.
+pub fn run_io_lam_0(error: Obj, pure: Obj, r: Obj) -> Obj {
+    let c = r.ctor().expect("an Except");
+    if c.tag() == 0 {
+        let e = lean_types::init::system::io_error::Error::from_obj(c.field(0).clone());
+        let msg = lean_calls::init::system::io_error::to_string(e).into_obj();
+        eapp(&error, vec![Obj::boxed(0), msg])
+    } else {
+        eapp(&pure, vec![Obj::boxed(0), c.field(0).clone()])
+    }
+}

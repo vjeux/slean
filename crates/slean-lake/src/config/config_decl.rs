@@ -228,3 +228,20 @@ pub fn inst_type_name_config_decl() -> Obj {
 pub fn by_rfl_auto_param() -> Obj {
     crate::util::insts::by_rfl_syntax()
 }
+
+lean_obj::import! {
+    pap fn partial_key_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg___lam__0___boxed" / 1;
+}
+
+/// `instance : CoeOut (KConfigDecl k) PartialBuildKey` (`.packageTarget .anonymous decl.name`).
+pub fn inst_coe_out_partial_build_key(
+    _k: &lean_types::init::prelude::Name,
+) -> lean_types::init::coe::CoeOut<Obj> {
+    Value::from_obj(partial_key_pap().into_obj())
+}
+
+/// Its coercion: `BuildKey.packageTarget .anonymous decl.name` (constructor 3).
+pub fn inst_coe_out_partial_build_key_lam_0(decl: &Obj) -> Obj {
+    let n = decl.ctor().expect("a config declaration").field(1).clone();
+    Obj::new_ctor(3, [Obj::boxed(0), n], 0).finish()
+}
