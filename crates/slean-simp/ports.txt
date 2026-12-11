@@ -710,3 +710,6 @@ Lean.Meta.SimpTheorems.erase = simp_theorems::exports::simp_theorems_erase_e
 # pending (batch off until the landing gate): Lean.Meta.Simp.instInhabitedSimpM._redArg._lam_0 = types::exports::inst_inhabited_simp_m_lam
 # pending (batch off until the landing gate): Lean.Meta.Simp.instInhabitedSimpM = types::exports::inst_inhabited_simp_m
 # pending (batch off until the landing gate): Lean.Meta.Simp.instInhabitedSimpM._redArg = types::exports::inst_inhabited_simp_m_red_arg
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.updateUsedSimpsWithZetaDelta
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Simp.SimpAll.0.Lean.Meta.SimpAll.getSimpTheorems
