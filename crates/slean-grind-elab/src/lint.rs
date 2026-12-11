@@ -2,7 +2,7 @@
 //! its affiliates, Apache 2.0): the `#grind_lint` commands (skip, mute, inspect, check) and their
 //! helpers.
 //!
-//! Stay Lean's: the extensions' registration and `defaultConfig` (closed terms). The extensions'
+//! Stay Lean's: the extensions' registration (closed terms). The extensions'
 //! `getState`/`addEntry` (inlined into Lean's callers) go through the compiled
 //! `PersistentEnvExtension` ones at the extension's own async mode.
 //!
@@ -261,6 +261,24 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
+/// `defaultConfig`: `#grind_lint`'s configuration, `{}` (Grind.Config's declared defaults, its
+/// derived `Inhabited` value) with fewer splits, no lookahead or model-based theory combination,
+/// and more E-matching rounds and instances.
+pub fn default_config() -> lean_types::init::grind::config::Config {
+    use lean_types::init::grind::config::ConfigApi as _;
+    lean_calls::init::grind::config::DEFAULT
+        .get()
+        .clone()
+        .with_splits(Nat::small(0))
+        .with_lookahead(false)
+        .with_mbtc(false)
+        .with_ematch(Nat::small(20))
+        .with_instances(Nat::small(100))
+        .with_gen(Nat::small(10))
+        .with_min(Nat::small(10))
+        .with_detailed(Nat::small(50))
+}
+
 /// `mkConfig items`: the configuration items over `#grind_lint`'s default configuration.
 pub fn mk_config(
     m: &mut TermM<'_>,
@@ -268,9 +286,7 @@ pub fn mk_config(
 ) -> Res<lean_types::init::grind::config::Config> {
     lean_calls::lean::elab::tactic::grind::config::elab_config_items(
         m,
-        lean_calls::lean::elab::tactic::grind::lint::DEFAULT_CONFIG
-            .get()
-            .clone(),
+        default_config(),
         items.clone(),
     )
 }
