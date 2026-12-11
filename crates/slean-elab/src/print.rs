@@ -66,12 +66,12 @@ fn indent_d(m: MessageData) -> MessageData {
 
 /// `logInfo msg` in `CommandElabM`.
 fn log_info(m: &mut CommandM<'_>, msg: MessageData) -> R<()> {
-    crate::log_at::log_info_cmd(m, msg)
+    slean_core::rt::log::log_info(m, msg)
 }
 
 /// `logInfoAt ref msg` in `CommandElabM`.
 fn log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
-    crate::log_at::log_info_at_cmd(m, r, msg)
+    slean_core::rt::log::log_info_at(m, r, msg)
 }
 
 lean_obj::import! {
@@ -1059,10 +1059,6 @@ lean_obj::import! {
 }
 
 lean_obj::import! {
-    /// `getConstInfo n` in `TermElabM` (as `printStructure` specializes it; runtime's
-    /// `slean_core::rt::monad_env` replaces it when it lands).
-    fn get_const_info_term(m: &mut lean_types::monad::TermM<'_>, n: Name) -> Result<ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__5"(n, m..6);
     /// `ofExcept x` in `TermElabM` (an error string thrown; elab-do's throwError replaces it when it
     /// lands).
     fn of_except_syntax(m: &mut lean_types::monad::TermM<'_>, x: Obj) -> Result<Syntax, Exception> =
@@ -1095,7 +1091,7 @@ fn get_structure_resolution_order(
 
 /// `logInfo msg` in `TermElabM`.
 fn log_info_term(m: &mut lean_types::monad::TermM<'_>, msg: MessageData) -> R<()> {
-    crate::log_at::log_info(m, msg)
+    slean_core::rt::log::log_info(m, msg)
 }
 
 /// `instantiateStructDefaultValueFn? defFn (some levels) params (pure ∘ fieldMap.find?)` in
@@ -1112,7 +1108,7 @@ fn instantiate_struct_default_value(
     use lean_containers::TreeMapExt as _;
     use lean_types::lean::expr::ExprView;
     use slean_meta::basic::MetaOps as _;
-    let cinfo = get_const_info_term(m, def_fn.clone())?;
+    let cinfo = slean_core::rt::monad_env::get_const_info(m, def_fn.clone())?;
     if levels.iter().count()
         != lean_calls::lean::declaration::level_params(&cinfo)
             .iter()
@@ -1319,7 +1315,7 @@ fn print_structure_body(
             // Fields: the auto-param tactics, which are all on the flat constructor.
             let flat_ctor_name =
                 lean_calls::lean::structure::mk_flat_ctor_of_struct_ctor_name(ctor.clone());
-            let flat_ctor_info = get_const_info_term(m, flat_ctor_name)?;
+            let flat_ctor_info = slean_core::rt::monad_env::get_const_info(m, flat_ctor_name)?;
             let (ctx3, args, _) = crate::port_util::forall_telescope_ctx(
                 m.inner_mut(),
                 lean_calls::lean::declaration::r_type(&flat_ctor_info),

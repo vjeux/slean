@@ -1794,18 +1794,6 @@ fn list_of<T: Value + Clone>(v: Vec<T>) -> lean_types::List<T> {
     l
 }
 
-/// `getConstInfo declName` in `MetaM`.
-fn get_const_info(
-    m: &mut MetaM<'_>,
-    decl_name: &Name,
-) -> Res<lean_types::lean::declaration::ConstantInfo> {
-    let env = m.inner().env();
-    match slean_meta::imports::environment_find_q(&env, decl_name) {
-        Some(info) => Ok(info),
-        None => slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
-    }
-}
-
 /// `preprocessDeclPattern declName zetaReduceLHSOnly`: the theorem's type with its universe
 /// parameters renamed `_uvar.i`, preprocessed and its levels normalized.
 pub fn preprocess_decl_pattern(
@@ -1813,7 +1801,7 @@ pub fn preprocess_decl_pattern(
     decl_name: &Name,
     zeta_reduce_lhs_only: bool,
 ) -> Res<(Vec<Name>, Expr)> {
-    let info = get_const_info(m, decl_name)?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let cv = lean_calls::lean::declaration::to_constant_val(&info);
     let n = cv.level_params().iter().count();
     let level_params: Vec<Name> = (0..n).map(uvar).collect();

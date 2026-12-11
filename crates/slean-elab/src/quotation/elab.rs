@@ -454,7 +454,7 @@ fn find_used_alts_go(map: &TreeMap<Name, Nat>, stx: Syntax, used: &mut HashSet<N
 
 /// `logErrorAt ref msg` in `TermElabM`.
 fn log_error_at(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
-    crate::log_at::log_error_at(m, r, msg)
+    slean_core::rt::log::log_error_at(m, r, msg)
 }
 
 /// `checkUnusedAlts stx alts altIdxMap ignoreIfUnused` (private): an error at every alternative
@@ -909,7 +909,12 @@ fn check_private_in_public(
                 "` accessed publicly; this is allowed only because the `backward.privateInPublic` option is enabled. \n\nDisable `backward.privateInPublic.warn` to silence this warning.",
             ),
         );
-        crate::log_at::log(m, msg, lean_types::lean::message::MessageSeverity::Warning)?;
+        slean_core::rt::log::log(
+            m,
+            msg,
+            lean_types::lean::message::MessageSeverity::Warning,
+            false,
+        )?;
     }
     Ok(())
 }
@@ -1702,7 +1707,7 @@ fn quote_name_list(xs: List<Name>) -> Syntax {
 
 /// `logError msg` in `TermElabM`.
 pub(crate) fn log_error(m: &mut TermM<'_>, msg: MessageData) -> R<()> {
-    crate::log_at::log_error(m, msg)
+    slean_core::rt::log::log_error(m, msg)
 }
 
 /// `panic msg` at `TermElabM Syntax`: Lean's panic with `instInhabitedTermElabM`'s default action,

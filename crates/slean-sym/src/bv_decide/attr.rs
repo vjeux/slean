@@ -22,9 +22,6 @@ crate::name! {
 }
 
 lean_obj::import! {
-    /// `getConstInfo declName` at `CoreM`, as compiled `isPotentialTypeAnalysisType` specializes it.
-    fn get_const_info(m: &mut CoreM<'_>, n: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType_spec__0"(n, m..2);
     /// `isEnumType declName` at `CoreM`, as compiled `isPotentialTypeAnalysisType` specializes it.
     fn is_enum_type(m: &mut CoreM<'_>, n: Name) -> Result<bool, Exception> =
         "l_Lean_isEnumType___at___00Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType_spec__1"(n, m..2);
@@ -65,7 +62,7 @@ pub fn is_potential_type_analysis_type(
     if !cfg.structures() || !lean_calls::lean::structure::is_structure(env, decl_name.clone()) {
         return Ok(false);
     }
-    let info = get_const_info(m, decl_name.clone())?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ConstantInfoView::InductInfo { val } = info.view() else {
         return Ok(false);
     };
