@@ -1983,3 +1983,11 @@ _private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Language.Snapsho
 _private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go._lam_0 = language::basic::wait_all_go_lam_0
 Lean.Language.SnapshotTask.cancelRec._redArg._lam_0 = language::basic::cancel_rec_lam_0 (unchecked)
 Lean.Language.SnapshotTask.cancelRec._redArg._lam_1 = language::basic::cancel_rec_lam_1 (unchecked)
+# pending (docstring batch 11): Lean.Language.SnapshotTask.bindIO._redArg._lam_0 = language::basic::bind_io_lam_0
+# pending (docstring batch 11): Lean.Language.mkIncrementalProcessor._redArg._lam_0 = language::basic::mk_incremental_processor_lam_0
+# pending (docstring batch 11): Lean.Language.SnapshotTask.transformWith._redArg._lam_0 = language::basic::transform_with_lam_0
+# pending (docstring batch 11): _private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Language.SnapshotTree.transform.spec_0._lam_0 = language::basic::tree_transform_lam_0
+# pending (docstring batch 11): _private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go._lam_0 = language::basic::wait_all_go_lam_0
+# pending (docstring batch 11): Lean.Language.SnapshotTask.cancelRec._redArg._lam_0 = language::basic::cancel_rec_lam_0 (unchecked)
+# pending (docstring batch 11): Lean.Language.SnapshotTask.cancelRec._redArg._lam_1 = language::basic::cancel_rec_lam_1 (unchecked)
+# pending (docstring batch 11): Lean.Language.SnapshotTask.cancelRec = language::basic::entry_cancel_rec_full (unchecked)
