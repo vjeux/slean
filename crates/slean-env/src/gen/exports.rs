@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 389a686bac36b91f
+//! ports.txt fingerprint: af3ec6bf4aa1b554
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1399,8 +1399,6 @@ lean_obj::export! {
         l_Lean_Kernel_Exception_unknownConstant_elim___redArg(O, O) -> O; // Lean.Kernel.Exception.unknownConstant.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Kernel_isDefEqGuarded(O, O, O, O) -> u8; // Lean.Kernel.isDefEqGuarded def (Object, Object, Object, Object) : UInt8
         l_Lean_Kernel_isDefEqGuarded___boxed(O, O, O, O) -> O; // Lean.Kernel.isDefEqGuarded (boxed)
-        l_Lean_ModuleIdx_toNat(O) -> O; // Lean.ModuleIdx.toNat def (@& TObject) : TObject
-        l_Lean_ModuleIdx_toNat___boxed(O) -> O; // Lean.ModuleIdx.toNat (boxed)
         l_Lean_OLeanLevel_ctorElim(O, O, u8, O, O) -> O; // Lean.OLeanLevel.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
         l_Lean_OLeanLevel_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.OLeanLevel.ctorElim (boxed)
         l_Lean_OLeanLevel_ctorElim___redArg(O) -> O; // Lean.OLeanLevel.ctorElim._redArg def (@& TObject) : TObject
@@ -1419,8 +1417,6 @@ lean_obj::export! {
         l_Lean_OLeanLevel_server_elim___boxed(O, O, O, O) -> O; // Lean.OLeanLevel.server.elim (boxed)
         l_Lean_OLeanLevel_server_elim___redArg(O) -> O; // Lean.OLeanLevel.server.elim._redArg def (@& TObject) : TObject
         l_Lean_OLeanLevel_server_elim___redArg___boxed(O) -> O; // Lean.OLeanLevel.server.elim._redArg (boxed)
-        l_Lean_getMainModule(O, O, O) -> O; // Lean.getMainModule def (Erased, Object, Object) : TObject
-        l_Lean_getMainModule___redArg(O, O) -> O; // Lean.getMainModule._redArg def (Object, Object) : TObject
         l_Lean_instDecidableEqOLeanLevel(u8, u8) -> u8; // Lean.instDecidableEqOLeanLevel def (UInt8, UInt8) : UInt8
         l_Lean_instDecidableEqOLeanLevel___boxed(O, O) -> O; // Lean.instDecidableEqOLeanLevel (boxed)
         l_Lean_instGetElemArrayModuleIdxLtNatToNatSize(O) -> O; // Lean.instGetElemArrayModuleIdxLtNatToNatSize def (Erased) : TObject
@@ -1446,18 +1442,10 @@ lean_obj::export! {
         l_Lean_instMonadEnvOfMonadLift___redArg___lam__0(O, O, O) -> O; // Lean.instMonadEnvOfMonadLift._redArg._lam_0 def (TObject, TObject, Object) : TObject
         l_Lean_instOrdOLeanLevel_ord(u8, u8) -> u8; // Lean.instOrdOLeanLevel.ord def (UInt8, UInt8) : UInt8
         l_Lean_instOrdOLeanLevel_ord___boxed(O, O) -> O; // Lean.instOrdOLeanLevel.ord (boxed)
-        l_Lean_mkDefinitionValInferringUnsafe(O, O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValInferringUnsafe def (Erased, Object, Object, TObject, TObject, Object, Object, TObject) : TObject
-        l_Lean_mkDefinitionValInferringUnsafe___redArg(O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValInferringUnsafe._redArg def (Object, Object, TObject, TObject, Object, Object, TObject) : TObject
-        l_Lean_mkThmOrUnsafeDef(O, O, O, O) -> O; // Lean.mkThmOrUnsafeDef def (Erased, Object, Object, Object) : TObject
-        l_Lean_mkThmOrUnsafeDef___redArg(O, O, O) -> O; // Lean.mkThmOrUnsafeDef._redArg def (Object, Object, Object) : TObject
         l_Lean_throwAlreadyImported(O, O, O, O, O) -> O; // Lean.throwAlreadyImported def (Erased, @& Object, @& Object, @& TObject, TObject, Void) : Object
         l_Lean_throwAlreadyImported___boxed(O, O, O, O, O, O) -> O; // Lean.throwAlreadyImported (boxed)
         l_Lean_throwAlreadyImported___redArg(O, O, O, O) -> O; // Lean.throwAlreadyImported._redArg def (@& Object, @& Object, @& TObject, TObject, Void) : Object
         l_Lean_throwAlreadyImported___redArg___boxed(O, O, O, O, O) -> O; // Lean.throwAlreadyImported._redArg (boxed)
-        l_Lean_useDefaultIfOtherFieldGiven(O, O, O, O) -> O; // Lean.useDefaultIfOtherFieldGiven def (Erased, Erased, @& TObject, @& TObject) : TObject
-        l_Lean_useDefaultIfOtherFieldGiven___boxed(O, O, O, O) -> O; // Lean.useDefaultIfOtherFieldGiven (boxed)
-        l_Lean_useDefaultIfOtherFieldGiven___redArg(O) -> O; // Lean.useDefaultIfOtherFieldGiven._redArg def (@& TObject) : TObject
-        l_Lean_useDefaultIfOtherFieldGiven___redArg___boxed(O) -> O; // Lean.useDefaultIfOtherFieldGiven._redArg (boxed)
         l_Lean_withExporting(O, O, O, O, O, O, O, u8) -> O; // Lean.withExporting def (Erased, Erased, Object, Object, TObject, @& Object, TObject, UInt8) : TObject
         l_Lean_withExporting___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.withExporting (boxed)
         l_Lean_withExporting___redArg(O, O, O, O, u8) -> O; // Lean.withExporting._redArg def (Object, Object, TObject, TObject, UInt8) : TObject
@@ -2037,6 +2025,34 @@ lean_obj::export! {
     port "_private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel" = crate::environment::replay_kernel_port {
         fn l___private_Lean_Environment_0__Lean_Environment_replayConsts_replayKernel(x0: bool, x1: &lean_types::lean::environment::KernelEnvironment, x2: &lean_types::lean::environment::KernelEnvironment, x3: &lean_obj::LArray<lean_types::lean::environment::EnvExtension<lean_obj::Obj>>, x4: lean_types::List<lean_types::lean::environment::AsyncConst>, x5: lean_types::lean::environment::KernelEnvironment) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_types::lean::environment::KernelEnvironment>;
         boxed l___private_Lean_Environment_0__Lean_Environment_replayConsts_replayKernel___boxed;
+    }
+    port "Lean.ModuleIdx.toNat" = crate::environment::module_idx_to_nat {
+        fn l_Lean_ModuleIdx_toNat(x0: &lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_ModuleIdx_toNat___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.VisibilityMap.const" = crate::environment::visibility_map_const {
+        fn l___private_Lean_Environment_0__Lean_VisibilityMap_const(x0: _ O, x1: lean_obj::Obj) -> lean_types::lean::environment::VisibilityMap<lean_obj::Obj>;
+        red_arg l___private_Lean_Environment_0__Lean_VisibilityMap_const___redArg(x1);
+    }
+    port "Lean.useDefaultIfOtherFieldGiven" = crate::environment::use_default_if_other_field_given {
+        fn l_Lean_useDefaultIfOtherFieldGiven(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_useDefaultIfOtherFieldGiven___boxed;
+        red_arg l_Lean_useDefaultIfOtherFieldGiven___redArg(x2 borrowed) boxed l_Lean_useDefaultIfOtherFieldGiven___redArg___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.Environment.setCheckedSync" = crate::environment::set_checked_sync {
+        fn l___private_Lean_Environment_0__Lean_Environment_setCheckedSync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::environment::KernelEnvironment) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.getMainModule" = crate::environment::get_main_module {
+        fn l_Lean_getMainModule(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_getMainModule___redArg(x1, x2);
+    }
+    port "Lean.mkDefinitionValInferringUnsafe" = crate::environment::mk_definition_val_inferring_unsafe {
+        fn l_Lean_mkDefinitionValInferringUnsafe(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: lean_types::List<lean_types::init::prelude::Name>, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_types::lean::declaration::ReducibilityHints) -> lean_obj::Obj;
+        red_arg l_Lean_mkDefinitionValInferringUnsafe___redArg(x1, x2, x3, x4, x5, x6, x7);
+    }
+    port "Lean.mkThmOrUnsafeDef" = crate::environment::mk_thm_or_unsafe_def {
+        fn l_Lean_mkThmOrUnsafeDef(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::declaration::TheoremVal) -> lean_obj::Obj;
+        red_arg l_Lean_mkThmOrUnsafeDef___redArg(x1, x2, x3);
     }
     port "Lean.Environment.replayConsts" = crate::environment::replay_consts {
         fn l_Lean_Environment_replayConsts(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::lean::environment::LeanEnvironment, x3: bool, x4: void) -> lean_types::lean::environment::LeanEnvironment;

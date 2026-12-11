@@ -3700,3 +3700,126 @@ pub fn ensure_gens_array_size_port(gens: LArray<Nat>) -> LArray<Nat> {
     }
     gens
 }
+
+// ----- Small definitions of src/Lean/Environment.lean -----
+
+/// `ModuleIdx.toNat midx`: the index itself.
+pub fn module_idx_to_nat(midx: &Nat) -> Nat {
+    midx.clone()
+}
+
+/// `VisibilityMap.const a` (private): `a` for both visibilities.
+pub fn visibility_map_const(a: Obj) -> lean_types::lean::environment::VisibilityMap<Obj> {
+    use lean_types::lean::environment::{VisibilityMap, VisibilityMapApi};
+    VisibilityMap::<Obj>::mk(a.clone(), a)
+}
+
+/// `useDefaultIfOtherFieldGiven default _otherField`: `default`.
+pub fn use_default_if_other_field_given(default: &Obj, _other: &Obj) -> Obj {
+    default.clone()
+}
+
+/// `setCheckedSync env newChecked` (private): `{ env with checked := .pure newChecked,
+/// base.private := newChecked }` (the private base taken out before it is replaced).
+pub fn set_checked_sync(env: LeanEnvironment, new_checked: KernelEnvironment) -> LeanEnvironment {
+    let base = env.base().clone();
+    let env = env.with_base(lean_obj::Lean::from_obj(Obj::boxed(0)));
+    let base = base.with_private(new_checked.clone());
+    env.with_checked(lean_types::Task::pure(new_checked))
+        .with_base(base)
+}
+
+/// `getMainModule`: `return (← getEnv).header.mainModule`.
+pub fn get_main_module(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    d.bind_with(menv.get_env().clone(), vec![monad.into_obj()], |c, env| {
+        let monad = lean_types::init::prelude::Monad::<Obj>::from_obj(c[0].clone());
+        let env = LeanEnvironment::from_obj(env);
+        slean_data::monad::Dict::new(&monad).pure(header(&env).main_module().clone().into_obj())
+    })
+}
+
+/// `mkDefinitionValInferringUnsafe name levelParams type value hints`: the definition, `unsafe`
+/// when its type or value mentions an unsafe constant.
+pub fn mk_definition_val_inferring_unsafe(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    name: Name,
+    level_params: List<Name>,
+    ty: Expr,
+    value: Expr,
+    hints: lean_types::lean::declaration::ReducibilityHints,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    let caps = vec![
+        monad.into_obj(),
+        name.into_obj(),
+        level_params.into_obj(),
+        ty.into_obj(),
+        value.into_obj(),
+        hints.into_obj(),
+    ];
+    d.bind_with(menv.get_env().clone(), caps, |c, env| {
+        use lean_types::lean::declaration::{
+            ConstantVal, ConstantValApi, DefinitionSafety, DefinitionVal, DefinitionValApi,
+        };
+        let monad = lean_types::init::prelude::Monad::<Obj>::from_obj(c[0].clone());
+        let env = LeanEnvironment::from_obj(env);
+        let name = Name::from_obj(c[1].clone());
+        let ty = Expr::from_obj(c[3].clone());
+        let value = Expr::from_obj(c[4].clone());
+        let safety = if has_unsafe(env.clone(), &ty) || has_unsafe(env, &value) {
+            DefinitionSafety::Unsafe
+        } else {
+            DefinitionSafety::Safe
+        };
+        let val = DefinitionVal::mk(
+            ConstantVal::mk(name.clone(), List::from_obj(c[2].clone()), ty),
+            value,
+            lean_types::lean::declaration::ReducibilityHints::from_obj(c[5].clone()),
+            safety,
+            // `all := [name]`
+            List::from_vec(vec![name]),
+        );
+        slean_data::monad::Dict::new(&monad).pure(val.into_obj())
+    })
+}
+
+/// `mkThmOrUnsafeDef thm`: the theorem, or an opaque unsafe definition when its type or proof
+/// mentions an unsafe constant.
+pub fn mk_thm_or_unsafe_def(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    thm: lean_types::lean::declaration::TheoremVal,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    let caps = vec![monad.into_obj(), thm.into_obj()];
+    d.bind_with(menv.get_env().clone(), caps, |c, env| {
+        use lean_types::lean::declaration::{
+            ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
+            DefinitionValApi, ReducibilityHints, ReducibilityHintsApi, TheoremVal, TheoremValApi,
+        };
+        let monad = lean_types::init::prelude::Monad::<Obj>::from_obj(c[0].clone());
+        let env = LeanEnvironment::from_obj(env);
+        let thm = TheoremVal::from_obj(c[1].clone());
+        let ty = thm.to_constant_val().r#type().clone();
+        let decl = if has_unsafe(env.clone(), &ty) || has_unsafe(env, thm.value()) {
+            Declaration::defn_decl(DefinitionVal::mk(
+                thm.to_constant_val().clone(),
+                thm.value().clone(),
+                ReducibilityHints::opaque(),
+                DefinitionSafety::Unsafe,
+                thm.all().clone(),
+            ))
+        } else {
+            Declaration::thm_decl(thm)
+        };
+        slean_data::monad::Dict::new(&monad).pure(decl.into_obj())
+    })
+}
