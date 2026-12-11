@@ -319,6 +319,24 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     // Hand-written lines after a generated block's end marker must survive the regeneration
     // (tactic-do, Dec 10: the derived-instances regeneration rewrote slean-data's ports.txt from
     // its marker to the end of the file and silently dropped 7 hand-written lines).
+    // The same dependency line added on both sides of a merge at different places is doubled,
+    // which cargo refuses (olean/db, Dec 10: eight crates' `slean-data` keys): keep the first.
+    if dedupe_manifests(dir) {
+        let _ = git(dir, &["add", "-u"]);
+        let _ = git(
+            dir,
+            &[
+                "-c",
+                "user.name=Christopher Chedeau",
+                "-c",
+                "user.email=vjeuxx@gmail.com",
+                "commit",
+                "-q",
+                "-m",
+                "Cargo.toml: identical keys a merge doubled, deduplicated (lander)",
+            ],
+        );
+    }
     let tails = ports_tails(dir);
     let regen = Command::new("cargo")
         .args(["xtask", "gen-check", "--base", "origin/main"])
@@ -680,4 +698,37 @@ fn dropped_tail_lines(_dir: &Path, tails: &[(std::path::PathBuf, Vec<String>)]) 
         }
     }
     out
+}
+
+/// Drops repeated identical lines (the same `key = value`) within a TOML section of every
+/// crate's Cargo.toml; whether any file changed.
+fn dedupe_manifests(dir: &Path) -> bool {
+    let mut changed = false;
+    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
+        return false;
+    };
+    for e in rd.flatten() {
+        let p = e.path().join("Cargo.toml");
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut out = String::new();
+        let mut dropped = false;
+        for l in text.lines() {
+            let t = l.trim();
+            if t.starts_with('[') {
+                seen.clear();
+            } else if t.contains('=') && !t.starts_with('#') && !seen.insert(t.to_string()) {
+                dropped = true;
+                continue;
+            }
+            out.push_str(l);
+            out.push('\n');
+        }
+        if dropped && std::fs::write(&p, out).is_ok() {
+            changed = true;
+        }
+    }
+    changed
 }
