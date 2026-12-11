@@ -1573,3 +1573,25 @@ Lean.Language.Lean.findCmdDataAtPos = language::lean::util::find_cmd_data_at_pos
 Lean.Language.Lean.findInfoTreeAtPos = language::lean::util::find_info_tree_at_pos
 # Batch X (kernel-perf, handed over by elab-do): Elab.Eval's evalTerm.
 # pending: Lean.Elab.Term.evalTerm = eval::entry_eval_term
+# Batch X (kernel-perf, handed over by elab-do): Elab.Quotation.Precheck.
+# pending: Lean.Elab.Term.Quotation.withNewLocal = quotation::precheck::entry_with_new_local
+# pending: Lean.Elab.Term.Quotation.withNewLocals = quotation::precheck::entry_with_new_locals
+# pending: Lean.Elab.Term.Quotation.precheck = quotation::precheck::entries::precheck
+# pending: _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheck.hasQuotedIdent = quotation::precheck::entries::has_quoted_ident
+# pending: Lean.Elab.Term.Quotation.runPrecheck = quotation::precheck::entries::run_precheck
+# pending: _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isSectionVariable = quotation::precheck::entries::is_section_variable
+# pending: Lean.Elab.Term.Quotation.precheckIdent = quotation::precheck::entries::precheck_ident
+# pending: Lean.Elab.Term.Quotation.precheckApp = quotation::precheck::entries::precheck_app
+# pending: Lean.Elab.Term.Quotation.precheckTypeAscription = quotation::precheck::entries::precheck_type_ascription
+# pending: Lean.Elab.Term.Quotation.precheckExplicit = quotation::precheck::entries::precheck_explicit
+# pending: Lean.Elab.Term.Quotation.precheckChoice = quotation::precheck::entries::precheck_choice
+# pending: Lean.Elab.Term.Quotation.elabPrecheckedQuot = quotation::precheck::entries::elab_prechecked_quot
+# pending: Lean.Elab.Term.Quotation.elabPrecheckedQuot._lam_0 = quotation::precheck::entry_elab_prechecked_quot_lam_0 (via Lean.Elab.Term.TermElabM)
+# pending: Lean.Elab.Term.Quotation.precheckBinrel = quotation::precheck::entries::precheck_binrel
+# pending: Lean.Elab.Term.Quotation.precheckBinrelNoProp = quotation::precheck::entries::precheck_binrel_no_prop
+# pending: Lean.Elab.Term.Quotation.precheckBinop = quotation::precheck::entries::precheck_binop
+# pending: Lean.Elab.Term.Quotation.precheckBinopLazy = quotation::precheck::entries::precheck_binop_lazy
+# pending: Lean.Elab.Term.Quotation.precheckLeftact = quotation::precheck::entries::precheck_leftact
+# pending: Lean.Elab.Term.Quotation.precheckRightact = quotation::precheck::entries::precheck_rightact
+# pending: Lean.Elab.Term.Quotation.precheckUnop = quotation::precheck::entries::precheck_unop
+# pending: Lean.Elab.Term.Quotation.precheckHygieneInfo = quotation::precheck::entries::precheck_hygiene_info

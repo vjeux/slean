@@ -93,6 +93,7 @@ pub mod notation;
 pub mod quot;
 pub mod struct_inst_hint;
 pub mod quotation {
+    pub mod precheck;
     pub mod util;
 }
 pub mod rec_app_syntax;
