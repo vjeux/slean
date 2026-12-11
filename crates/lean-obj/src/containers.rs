@@ -206,6 +206,27 @@ impl<T: Value> ArrayMut<'_, T> {
         }
     }
 
+    /// `a.insertIdx i v`: `v` appended, then moved down to slot `i`, the elements from `i` on
+    /// shifted up by one slot. Lean's `Array.insertIdx` swaps it down one slot at a time (two reads
+    /// and two writes per step); this moves each element once (a take and a set). Panics when
+    /// `i > len`.
+    pub fn insert(&mut self, i: usize, v: T) {
+        let n = self.len();
+        assert!(i <= n, "insert at {i} into an array of {n} elements");
+        self.push(v);
+        if i == n {
+            return;
+        }
+        let last = self.take(n);
+        let mut j = n;
+        while j > i {
+            let x = self.take(j - 1);
+            self.set(j, x);
+            j -= 1;
+        }
+        self.set(i, last);
+    }
+
     /// Appends `v` (growing the array as Lean's `Array.push` does).
     pub fn push(&mut self, v: T) {
         let a = std::mem::replace(&mut self.arr.obj, Obj::boxed(0));

@@ -44,10 +44,10 @@ pub fn key_lt(a: &Key, b: &Key) -> bool {
     match (a.view(), b.view()) {
         (KeyView::Lit { a0: v1 }, KeyView::Lit { a0: v2 }) => lit_lt(v1, v2),
         (KeyView::Fvar { a0: n1, a1: x1 }, KeyView::Fvar { a0: n2, a1: x2 }) => {
-            lc::data::name::quick_lt(n1.name(), n2.name()) || (n1 == n2 && x1 < x2)
+            name_quick_lt(n1.name(), n2.name()) || (n1 == n2 && x1 < x2)
         }
         (KeyView::Const { a0: n1, a1: x1 }, KeyView::Const { a0: n2, a1: x2 }) => {
-            lc::data::name::quick_lt(n1, n2) || (n1 == n2 && x1 < x2)
+            name_quick_lt(n1, n2) || (n1 == n2 && x1 < x2)
         }
         (
             KeyView::Proj {
@@ -60,11 +60,7 @@ pub fn key_lt(a: &Key, b: &Key) -> bool {
                 a1: i2,
                 a2: x2,
             },
-        ) => {
-            lc::data::name::quick_lt(s1, s2)
-                || (s1 == s2 && i1 < i2)
-                || (s1 == s2 && i1 == i2 && x1 < x2)
-        }
+        ) => name_quick_lt(s1, s2) || (s1 == s2 && i1 < i2) || (s1 == s2 && i1 == i2 && x1 < x2),
         _ => key_ctor_idx(a) < key_ctor_idx(b),
     }
 }
@@ -97,6 +93,12 @@ fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
     t
 }
 
+/// `Name.quickLt a b`: lean-containers' `quickCmp` directly (the same function slean-data's
+/// export wraps), without an export crossing per key comparison.
+fn name_quick_lt(a: &lean_types::init::prelude::Name, b: &lean_types::init::prelude::Name) -> bool {
+    lean_containers::name::quick_cmp(a, b) == std::cmp::Ordering::Less
+}
+
 /// The values' `BEq`: Lean's instance (the closure `BEq.beq`, a trivial structure) or a Rust
 /// equality with the same meaning.
 type Beq<'a> = &'a dyn Fn(&Obj, &Obj) -> bool;
@@ -115,18 +117,7 @@ fn insert_val(beq: Beq<'_>, vs: LArray<Obj>, v: Obj) -> LArray<Obj> {
 /// `as.insertIdx i v` (push, then swap down to `i`).
 fn insert_idx(arr: LArray<Child>, i: usize, v: Child) -> LArray<Child> {
     let mut arr = arr;
-    {
-        let mut m = arr.make_mut();
-        m.push(v);
-        let mut j = m.len() - 1;
-        while j > i {
-            let a = m.take(j - 1);
-            let b = m.take(j);
-            m.set(j - 1, b);
-            m.set(j, a);
-            j -= 1;
-        }
-    }
+    arr.make_mut().insert(i, v);
     arr
 }
 
@@ -205,47 +196,80 @@ fn take2(o: Obj) -> (Obj, Obj) {
     (c.take(0), c.take(1))
 }
 
-/// `insertAux keys v i t`.
+/// `insertAux keys v i t`. An exclusive node is updated in place (its fields moved out and
+/// back), as compiled code reuses the matched constructor's memory (`reset`/`reuse`); a shared one
+/// is copied first (`make_mut`).
 fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>) -> Trie<Obj> {
     use lean_types::lean::meta::discr_tree::types::TrieView;
-    let is_chain = matches!(t.view(), TrieView::Chain { .. });
-    if is_chain {
-        let (k, c) = take2(t.into_obj());
-        let (k, c) = (Key::from_obj(k), Trie::<Obj>::from_obj(c));
-        if i < keys.len() {
-            let ki = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
-            if key_beq(&ki, &k) {
-                Trie::chain(k, insert_aux(beq, keys, v, i + 1, c))
-            } else {
+    let chain_key_matches = match t.view() {
+        TrieView::Chain { key: k, .. } => Some(
+            i < keys.len() && {
+                let ki = keys.get(i).unwrap_or_else(|| unreachable!());
+                key_beq(ki, k)
+            },
+        ),
+        _ => None,
+    };
+    match chain_key_matches {
+        Some(true) => {
+            // `.chain k c` with `keys[i] == k`: `.chain k (insertAux keys v (i+1) c)`.
+            let mut o = t.into_obj();
+            {
+                let mut c = o.make_mut().unwrap_or_else(|| unreachable!());
+                let child = Trie::<Obj>::from_obj(c.take(1));
+                c.set(1, insert_aux(beq, keys, v, i + 1, child).into_obj());
+            }
+            Trie::from_obj(o)
+        }
+        Some(false) => {
+            let (k, c) = take2(t.into_obj());
+            let (k, c) = (Key::from_obj(k), Trie::<Obj>::from_obj(c));
+            if i < keys.len() {
+                let ki = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
                 let x = || Child::new(ki.clone(), create_nodes(keys, v, i + 1));
                 let arr = bin_insert_m(LArray::from_vec(vec![Child::new(k, c)]), &ki, |_| x(), x);
                 Trie::node(LArray::new(), arr)
+            } else {
+                Trie::node(
+                    LArray::from_vec(vec![v.clone()]),
+                    LArray::from_vec(vec![Child::new(k, c)]),
+                )
             }
-        } else {
-            Trie::node(
-                LArray::from_vec(vec![v.clone()]),
-                LArray::from_vec(vec![Child::new(k, c)]),
-            )
         }
-    } else {
-        let (vs, cs) = take2(t.into_obj());
-        let (vs, cs) = (LArray::<Obj>::from_obj(vs), LArray::<Child>::from_obj(cs));
-        if i < keys.len() {
-            let k = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
-            let k2 = k.clone();
-            let c = bin_insert_m(
-                cs,
-                &k,
-                |p| {
-                    let (_, s) = take2(p.into_obj());
-                    let s = insert_aux(beq, keys, v, i + 1, Trie::from_obj(s));
-                    Child::new(k2, s)
-                },
-                || Child::new(k.clone(), create_nodes(keys, v, i + 1)),
-            );
-            Trie::node(vs, c)
-        } else {
-            Trie::node(insert_val(beq, vs, v.clone()), cs)
+        None => {
+            // `.node vs cs`: the child for `keys[i]` merged or added, or `v` inserted at the end.
+            let mut o = t.into_obj();
+            {
+                let mut c = o.make_mut().unwrap_or_else(|| unreachable!());
+                if i < keys.len() {
+                    let k = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
+                    let k2 = k.clone();
+                    let cs = LArray::<Child>::from_obj(c.take(1));
+                    let cs = bin_insert_m(
+                        cs,
+                        &k,
+                        |p| {
+                            // `(k, insertAux keys v (i+1) s)`, the pair updated in place. It gets
+                            // `k`, the inserted path's own key object, as in Lean (equal to the
+                            // old key, but another object).
+                            let mut p = p.into_obj();
+                            {
+                                let mut pc = p.make_mut().unwrap_or_else(|| unreachable!());
+                                let s = Trie::<Obj>::from_obj(pc.take(1));
+                                pc.set(0, k2.into_obj());
+                                pc.set(1, insert_aux(beq, keys, v, i + 1, s).into_obj());
+                            }
+                            Child::from_obj(p)
+                        },
+                        || Child::new(k.clone(), create_nodes(keys, v, i + 1)),
+                    );
+                    c.set(1, cs.into_obj());
+                } else {
+                    let vs = LArray::<Obj>::from_obj(c.take(0));
+                    c.set(0, insert_val(beq, vs, v.clone()).into_obj());
+                }
+            }
+            Trie::from_obj(o)
         }
     }
 }
@@ -261,7 +285,7 @@ pub fn empty() -> DiscrTree<Obj> {
 /// message and gives the empty tree (`default`).
 pub fn insert_key_value(beq: Obj, d: DiscrTree<Obj>, keys: &LArray<Key>, v: Obj) -> DiscrTree<Obj> {
     let beq = lean_obj::closure::Closure::from_obj(beq);
-    let eq = |a: &Obj, b: &Obj| beq.apply(vec![a.clone(), b.clone()]).unbox() == Some(1);
+    let eq = |a: &Obj, b: &Obj| beq.apply2(a.clone(), b.clone()).unbox() == Some(1);
     insert_key_value_with(&eq, d, keys, v)
 }
 
@@ -565,7 +589,7 @@ pub mod exports {
         t: Trie<Obj>,
     ) -> Trie<Obj> {
         let beq = lean_obj::closure::Closure::from_obj(beq.into_obj());
-        let eq = |a: &Obj, b: &Obj| beq.apply(vec![a.clone(), b.clone()]).unbox() == Some(1);
+        let eq = |a: &Obj, b: &Obj| beq.apply2(a.clone(), b.clone()).unbox() == Some(1);
         super::insert_aux(
             &eq,
             &keys,
@@ -581,7 +605,7 @@ pub mod exports {
         v: Obj,
     ) -> LArray<Obj> {
         let beq = lean_obj::closure::Closure::from_obj(beq.into_obj());
-        let eq = |a: &Obj, b: &Obj| beq.apply(vec![a.clone(), b.clone()]).unbox() == Some(1);
+        let eq = |a: &Obj, b: &Obj| beq.apply2(a.clone(), b.clone()).unbox() == Some(1);
         super::insert_val(&eq, vs, v)
     }
     use super::*;

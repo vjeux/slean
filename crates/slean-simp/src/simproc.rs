@@ -584,25 +584,32 @@ pub fn simprocs_add_core(
     post: bool,
     proc: Proc,
 ) -> Simprocs {
+    // `{ pre, post, simprocNames, erased }`: the fields move out of an exclusive `s` and back, as
+    // compiled code reuses the structure (a shared `s` is copied first, one level), so the tree
+    // and the sets are updated in place instead of copied.
     use lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry;
-    let names = PersistentHashSet::<Name>::from_obj(s.simproc_names().clone().into_obj())
-        .insert(decl_name.clone());
-    let erased =
-        PersistentHashSet::<Name>::from_obj(s.erased().clone().into_obj()).erase(&decl_name);
-    let s = s
-        .with_simproc_names(Value::from_obj(names.into_obj()))
-        .with_erased(Value::from_obj(erased.into_obj()));
-    let entry = SimprocEntry::mk(SimprocOLeanEntry::mk(decl_name, post, keys.clone()), proc);
+    let entry = SimprocEntry::mk(
+        SimprocOLeanEntry::mk(decl_name.clone(), post, keys.clone()),
+        proc,
+    );
     let beq = lc::meta::tactic::simp::simproc::INST_B_EQ_SIMPROC_ENTRY
         .get()
         .clone();
-    if post {
-        let t = lc::meta::discr_tree::basic::insert_key_value(beq, s.post().clone(), keys, entry);
-        s.with_post(t)
-    } else {
-        let t = lc::meta::discr_tree::basic::insert_key_value(beq, s.pre().clone(), keys, entry);
-        s.with_pre(t)
+    let mut o = s.into_obj();
+    {
+        let mut c = o
+            .make_mut()
+            .unwrap_or_else(|| unreachable!("a Simprocs structure"));
+        let names = PersistentHashSet::<Name>::from_obj(c.take(2)).insert(decl_name.clone());
+        c.set(2, names.into_obj());
+        let erased = PersistentHashSet::<Name>::from_obj(c.take(3)).erase(&decl_name);
+        c.set(3, erased.into_obj());
+        let i = if post { 1 } else { 0 };
+        let tree = lean_types::lean::meta::discr_tree::types::DiscrTree::from_obj(c.take(i));
+        let tree = lc::meta::discr_tree::basic::insert_key_value(beq, tree, keys, entry);
+        c.set(i, tree.into_obj());
     }
+    Simprocs::from_obj(o)
 }
 
 /// `registerBuiltinSimprocCore declName key proc`: only while initializing, once per name.
