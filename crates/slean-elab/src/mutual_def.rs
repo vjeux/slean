@@ -2396,11 +2396,15 @@ pub fn command_elab_mutual_def(
     );
     let defs_parsed_snap = DefsParsedSnapshot::mk(snapshot, LArray::from_vec(defs));
     if let Some(snap) = snap_q.get() {
-        let dynamic =
-            lean_calls::lean::elab::mutual_def::dynamic_snapshot_of_typed_at_elab_mutual_def(
-                defs_parsed_type_name.clone().into_obj(),
-                defs_parsed_snap.clone(),
-            );
+        // `.ofTyped defsParsedSnap` (the generic declaration on the snapshot's `TypeName` and
+        // `ToSnapshotTree`)
+        let dynamic = lean_calls::lean::language::basic::of_typed(
+            lean_types::init::dynamic::TypeName::from_obj(defs_parsed_type_name.clone().into_obj()),
+            lean_calls::lean::elab::def_view::INST_TO_SNAPSHOT_TREE_DEFS_PARSED_SNAPSHOT
+                .get()
+                .clone(),
+            defs_parsed_snap.clone(),
+        );
         lean_calls::init::system::promise::resolve(dynamic, snap.new());
     }
     let sc = crate::command::get_scope(m)?;
