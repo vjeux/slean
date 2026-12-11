@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.ExprLens", "symbols": [
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":3},"decl":"Lean.Meta.ExprLens","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_ExprLens"},
+{"boxed":"l_Lean_Meta_viewSubexpr___redArg___boxed","by_library":{"Mathlib":1},"decl":"Lean.Meta.viewSubexpr._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_viewSubexpr___redArg"}
+]}

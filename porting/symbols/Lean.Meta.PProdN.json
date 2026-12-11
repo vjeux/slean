@@ -1,0 +1,18 @@
+{"module": "Lean.Meta.PProdN", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.PProdN","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_PProdN"},
+{"boxed":"l_Lean_Meta_PProdN_genMk___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.PProdN.genMk._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_PProdN_genMk___redArg"},
+{"boxed":"l_Lean_Meta_PProdN_mk___boxed","by_library":{"Lean":16},"decl":"Lean.Meta.PProdN.mk","form":"call","modules":5,"references":16,"symbol":"l_Lean_Meta_PProdN_mk"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.PProdN.mkLambdas._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_PProdN_mkLambdas___boxed"},
+{"boxed":"l_Lean_Meta_PProdN_pack___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.PProdN.pack","form":"call","modules":3,"references":7,"symbol":"l_Lean_Meta_PProdN_pack"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.PProdN.packLambdas._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_PProdN_packLambdas___boxed"},
+{"boxed":"l_Lean_Meta_PProdN_proj___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.PProdN.proj","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_PProdN_proj"},
+{"boxed":"l_Lean_Meta_PProdN_projM___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.PProdN.projM","form":"call","modules":3,"references":8,"symbol":"l_Lean_Meta_PProdN_projM"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.PProdN.projs","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_PProdN_projs"},
+{"boxed":"l_Lean_Meta_PProdN_reduceProjs___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.PProdN.reduceProjs","form":"call","modules":2,"references":7,"symbol":"l_Lean_Meta_PProdN_reduceProjs"},
+{"boxed":"l_Lean_Meta_PProdN_stripProjs___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.PProdN.stripProjs","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_PProdN_stripProjs"},
+{"boxed":"l_Lean_Meta_PProdN_unpack___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.PProdN.unpack._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_PProdN_unpack___redArg"},
+{"boxed":"l_Lean_Meta_mkPProd___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.mkPProd","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_mkPProd"},
+{"boxed":"l_Lean_Meta_mkPProdFstM___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.mkPProdFstM","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_mkPProdFstM"},
+{"boxed":"l_Lean_Meta_mkPProdMk___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkPProdMk","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkPProdMk"},
+{"boxed":"l_Lean_Meta_mkPProdSndM___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.mkPProdSndM","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_mkPProdSndM"}
+]}

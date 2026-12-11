@@ -1,0 +1,10 @@
+{"module": "Lake.Util.Date", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Util.Date","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Util_Date"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Date.fromJson?","form":"call","modules":1,"references":1,"symbol":"l_Lake_Date_fromJson_x3f"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Date.ofString?","form":"call","modules":2,"references":3,"symbol":"l_Lake_Date_ofString_x3f"},
+{"boxed":null,"by_library":{"Lake":8},"decl":"Lake.Date.toString","form":"call","modules":3,"references":8,"symbol":"l_Lake_Date_toString"},
+{"boxed":"l_Lake_instDecidableEqDate_decEq___boxed","by_library":{"Lake":6},"decl":"Lake.instDecidableEqDate.decEq","form":"call","modules":2,"references":6,"symbol":"l_Lake_instDecidableEqDate_decEq"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instInhabitedDate.default","form":"global","modules":1,"references":1,"symbol":"l_Lake_instInhabitedDate_default"},
+{"boxed":"l_Lake_instOrdDate_ord___boxed","by_library":{"Lake":3},"decl":"Lake.instOrdDate.ord","form":"call","modules":2,"references":3,"symbol":"l_Lake_instOrdDate_ord"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instReprDate.repr._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_instReprDate_repr___redArg"}
+]}

@@ -1,0 +1,10 @@
+{"module": "Lean.Compiler.Options", "symbols": [
+{"boxed":null,"by_library":{"Lake":2,"Lean":9},"decl":"Lean.Compiler.Options","form":"init","modules":11,"references":11,"symbol":"initialize_Lean_Compiler_Options"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.compiler.check","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_compiler_check"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Compiler.compiler.checkMeta","form":"global","modules":2,"references":2,"symbol":"l_Lean_Compiler_compiler_checkMeta"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Compiler.compiler.ignoreBorrowAnnotation","form":"global","modules":1,"references":2,"symbol":"l_Lean_Compiler_compiler_ignoreBorrowAnnotation"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Compiler.compiler.inLeanIR","form":"global","modules":1,"references":2,"symbol":"l_Lean_Compiler_compiler_inLeanIR"},
+{"boxed":null,"by_library":{"Lake":12,"Lean":9},"decl":"Lean.Compiler.compiler.postponeCompile","form":"global","modules":10,"references":21,"symbol":"l_Lean_Compiler_compiler_postponeCompile"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Compiler.compiler.relaxedMetaCheck","form":"global","modules":4,"references":4,"symbol":"l_Lean_Compiler_compiler_relaxedMetaCheck"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.compiler.traceUnnormalized","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_compiler_traceUnnormalized"}
+]}

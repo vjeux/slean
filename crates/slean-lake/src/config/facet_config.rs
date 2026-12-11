@@ -1,0 +1,102 @@
+//! Port of Lake's `Lake.Config.FacetConfig` (`src/lake/Lake/Config/FacetConfig.lean`): facet
+//! configuration lookups. Inserting into the map (the tree map's balancing) and the facet job
+//! builders are the original's. Lake code is not under a heartbeat budget.
+//!
+//! A `FacetConfigMap` is a `DNameMap`: a size-balanced tree whose inner nodes hold the size, key,
+//! value and the two subtrees (constructor 0) and whose leaf is constructor 1, ordered by
+//! `Name.quickCmp`. A `FacetConfig` holds its `kind` first; a `KFacetConfig` is its
+//! `FacetConfig` (the kind equation is a proof).
+
+#![forbid(unsafe_code)]
+
+use crate::build::key::name_quick_cmp;
+use crate::config::glob::name_eq;
+use lean_obj::{Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
+use lean_types::init::prelude::Name;
+use std::cmp::Ordering;
+
+/// `Lake.FacetConfigMap.get? name self`: the tree's binary search.
+pub fn facet_config_map_get_q(name: &Name, map: &Obj) -> LOption<Obj> {
+    let mut t = map;
+    while let Some(c) = t.ctor().filter(|c| c.tag() == 0) {
+        match name_quick_cmp(name, Name::cast_ref(c.field(1))) {
+            Ordering::Less => t = c.field(3),
+            Ordering::Greater => t = c.field(4),
+            Ordering::Equal => return LOption::some(c.field(2).clone()),
+        }
+    }
+    LOption::none()
+}
+
+/// `Lake.FacetConfig.toKind? kind self`: the configuration itself when its kind is `kind` (the
+/// facet's name, an implicit argument, comes first).
+pub fn to_kind_q(_name: &Name, kind: &Name, cfg: Obj) -> LOption<Obj> {
+    let k = Name::cast_ref(cfg.ctor().expect("a FacetConfig is a structure").field(0));
+    if name_eq(k, kind) {
+        LOption::some(cfg.clone())
+    } else {
+        LOption::none()
+    }
+}
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+/// `Lake.instTypeNameModuleFacetDecl` (and its `unsafe_1`): at run time the type's name.
+pub fn inst_type_name_module_facet_decl() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.ModuleFacetDecl"))
+}
+
+/// `Lake.instTypeNamePackageFacetDecl` (and its `unsafe_1`).
+pub fn inst_type_name_package_facet_decl() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.PackageFacetDecl"))
+}
+
+/// `Lake.instTypeNameLibraryFacetDecl` (and its `unsafe_1`).
+pub fn inst_type_name_library_facet_decl() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.LibraryFacetDecl"))
+}
+
+/// `Lake.KFacetConfig.kind_eq._autoParam`: the `by rfl` of the field.
+pub fn by_rfl_auto_param() -> lean_obj::Obj {
+    crate::util::insts::by_rfl_syntax()
+}
+
+// ----- `FacetConfig.name` and `KFacetConfig.run`
+
+/// `Lake.FacetConfig.name self`: the facet's name (the type index).
+pub fn facet_config_name(
+    name: &lean_types::init::prelude::Name,
+    _cfg: &Obj,
+) -> lean_types::init::prelude::Name {
+    name.clone()
+}
+
+/// `Lake.KFacetConfig.run self info`: `self.fetchFn info` (in `FetchM`: its context arguments
+/// and the world follow).
+#[allow(clippy::too_many_arguments)]
+pub fn k_facet_config_run(
+    _kind: &lean_types::init::prelude::Name,
+    _facet: &lean_types::init::prelude::Name,
+    cfg: Obj,
+    info: Obj,
+    a1: Obj,
+    a2: &lean_types::Option<Obj>,
+    a3: &Obj,
+    a4: &crate::build::job_m::Store,
+    a5: &Obj,
+    a6: Obj,
+) -> Obj {
+    let fetch = cfg.ctor().expect("a KFacetConfig").field(1).clone();
+    lean_obj::closure::Closure::cast_ref(&fetch).apply(vec![
+        info,
+        a1,
+        a2.as_obj().clone(),
+        a3.clone(),
+        a4.as_obj().clone(),
+        a5.clone(),
+        a6,
+        Obj::boxed(0),
+    ])
+}

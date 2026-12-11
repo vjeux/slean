@@ -1,0 +1,16 @@
+# The monads with a handle in lean_abi::monad, one per line, tab-separated: the monad's Lean name,
+# the handle's type, and the fields holding the arguments it stands for, in their order, separated
+# by spaces. Read by lean-abi-gen (calls/skeleton.rs HANDLES; spec 016 FR40).
+Lean.Core.CoreM	crate::monad::CoreM<'_>	ctx st
+Lean.Meta.MetaM	crate::monad::MetaM<'_>	ctx st core.ctx core.st
+Lean.PrettyPrinter.FormatterM	crate::monad::FormatterM<'_>	ctx st core.ctx core.st
+Lean.PrettyPrinter.ParenthesizerM	crate::monad::ParenthesizerM<'_>	ctx st core.ctx core.st
+Lean.PrettyPrinter.Delaborator.DelabM	crate::monad::DelabM<'_>	ctx st meta.ctx meta.st meta.core.ctx meta.core.st
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.M	crate::monad::ToLcnfM<'_>	ctx st compiler.ctx compiler.st compiler.core.ctx compiler.core.st
+Lean.Elab.Term.TermElabM	crate::monad::TermM<'_>	ctx st meta.ctx meta.st meta.core.ctx meta.core.st
+Lean.Elab.Tactic.TacticM	crate::monad::TacticM<'_>	ctx st term.ctx term.st term.meta.ctx term.meta.st term.meta.core.ctx term.meta.core.st
+Lean.Elab.Term.ElabAppArgs.M	crate::monad::ElabAppArgsM<'_>	ctx st term.ctx term.st term.meta.ctx term.meta.st term.meta.core.ctx term.meta.core.st
+Lean.Elab.Term.ElabElim.M	crate::monad::ElabElimM<'_>	ctx st term.ctx term.st term.meta.ctx term.meta.st term.meta.core.ctx term.meta.core.st
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstM	crate::monad::StructInstM<'_>	ctx st term.ctx term.st term.meta.ctx term.meta.st term.meta.core.ctx term.meta.core.st
+Lean.PrettyPrinter.Delaborator.TopDownAnalyze.AnalyzeM	crate::monad::AnalyzeM<'_>	ctx st meta.ctx meta.st meta.core.ctx meta.core.st
+Lean.Meta.Try.Collector.M	crate::monad::TryCollectorM<'_>	ctx st meta.ctx meta.st meta.core.ctx meta.core.st

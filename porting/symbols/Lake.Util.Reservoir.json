@@ -1,0 +1,4 @@
+{"module": "Lake.Util.Reservoir", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Util.Reservoir","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Util_Reservoir"},
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.Reservoir.lakeHeaders","form":"global","modules":3,"references":7,"symbol":"l_Lake_Reservoir_lakeHeaders"}
+]}

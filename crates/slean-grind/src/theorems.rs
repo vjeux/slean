@@ -1,0 +1,385 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Theorems.lean` (Copyright Amazon.com,
+//! Inc. or its affiliates, Apache 2.0): collections of E-matching and injectivity theorems
+//! indexed by symbol and by origin. The `MetaM` functions (getProofWithFreshMVarLevels,
+//! Theorems.eraseDecl, getProofForDecl) and the derived instances stay Lean's.
+//!
+//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
+//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+
+use lean_calls::init::prelude::panic;
+use lean_calls::lean::expr::mk_f_var;
+use lean_calls::lean::message::{of_const_name, of_expr, of_name, of_syntax};
+use lean_containers::{PersistentHashMapExt, PersistentHashSetExt};
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::containers::ListView;
+use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+use lean_types::lean::head_index::{HeadIndex, HeadIndexView};
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView, TheoremLike, Theorems};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+
+type SMap = PersistentHashMap<Name, List<Obj>>;
+type OMap = PersistentHashMap<Origin, List<Obj>>;
+type OSet = PersistentHashSet<Origin>;
+
+fn smap(s: &Theorems<Obj>) -> &SMap {
+    SMap::cast_ref(s.smap())
+}
+
+fn omap(s: &Theorems<Obj>) -> &OMap {
+    OMap::cast_ref(s.omap())
+}
+
+fn origins(s: &Theorems<Obj>) -> &OSet {
+    OSet::cast_ref(s.origins())
+}
+
+fn erased(s: &Theorems<Obj>) -> &OSet {
+    OSet::cast_ref(s.erased())
+}
+
+/// `Origin.key o`: the name identifying the origin.
+pub fn key(o: &Origin) -> Name {
+    match o.view() {
+        OriginView::Decl { decl_name } => decl_name.clone(),
+        OriginView::Fvar { fvar_id } => fvar_id.name().clone(),
+        OriginView::Stx { id, .. } => id.clone(),
+        OriginView::Local { id } => id.clone(),
+    }
+}
+
+/// `Origin.pp o`.
+pub fn pp(o: Origin) -> MessageData {
+    match o.view() {
+        OriginView::Decl { decl_name } => of_const_name(decl_name.clone(), false),
+        OriginView::Fvar { fvar_id } => of_expr(mk_f_var(fvar_id.clone())),
+        OriginView::Stx { r#ref, .. } => of_syntax(r#ref.clone()),
+        OriginView::Local { id } => of_name(id.clone()),
+    }
+}
+
+/// `Theorems.mkEmpty α`: `{}`.
+pub fn mk_empty() -> Theorems<Obj> {
+    Theorems::mk(
+        SMap::empty().into_obj(),
+        OSet::empty().into_obj(),
+        OSet::empty().into_obj(),
+        OMap::empty().into_obj(),
+    )
+}
+
+/// `m.insert k (v :: thms)` when `k` has theorems `thms`, else `m.insert k [v]`.
+fn push_at<K: lean_containers::Key>(
+    m: PersistentHashMap<K, List<Obj>>,
+    k: K,
+    v: Obj,
+) -> PersistentHashMap<K, List<Obj>> {
+    let thms = m.find(&k).cloned().unwrap_or_else(List::nil);
+    m.insert(k, List::cons(v, thms))
+}
+
+/// `Theorems.insert s thm`: `thm` under its first symbol, with that symbol dropped from it.
+pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Obj> {
+    let syms =
+        List::<HeadIndex>::from_obj(Closure::cast_ref(inst.get_symbols()).apply1(thm.clone()));
+    let (decl_name, rest) = match syms.view() {
+        ListView::Cons { head, tail } => match head.view() {
+            HeadIndexView::Const { const_name } => (const_name.clone(), tail.clone()),
+            _ => return unreachable_insert(),
+        },
+        ListView::Nil => return unreachable_insert(),
+    };
+    let thm = Closure::cast_ref(inst.set_symbols()).apply2(thm, rest.into_obj());
+    let origin = Origin::from_obj(Closure::cast_ref(inst.get_origin()).apply1(thm.clone()));
+    let new_origins = origins(&s).clone().insert(origin.clone());
+    let new_erased = erased(&s).clone().erase(&origin);
+    let new_smap = push_at(smap(&s).clone(), decl_name, thm.clone());
+    let new_omap = push_at(omap(&s).clone(), origin, thm);
+    Theorems::mk(
+        new_smap.into_obj(),
+        new_origins.into_obj(),
+        new_erased.into_obj(),
+        new_omap.into_obj(),
+    )
+}
+
+/// `Theorems.insert`'s `unreachable!`: Lean's panic, then the default theorems.
+fn unreachable_insert() -> Theorems<Obj> {
+    let msg = LString::new(
+        "PANIC at Lean.Meta.Grind.Theorems.insert Lean.Meta.Tactic.Grind.Theorems:83:6: unreachable code has been reached",
+    );
+    panic(&Inhabited::mk(mk_empty()), msg)
+}
+
+/// `Theorems.contains s origin`.
+pub fn contains(s: &Theorems<Obj>, origin: &Origin) -> bool {
+    origins(s).contains(origin)
+}
+
+/// `Theorems.erase s origin`: marked erased and removed from the origins.
+pub fn erase(s: Theorems<Obj>, origin: Origin) -> Theorems<Obj> {
+    let new_erased = erased(&s).clone().insert(origin.clone());
+    let new_origins = origins(&s).clone().erase(&origin);
+    s.with_erased(new_erased.into_obj())
+        .with_origins(new_origins.into_obj())
+}
+
+/// `Theorems.isErased s origin`.
+pub fn is_erased(s: &Theorems<Obj>, origin: &Origin) -> bool {
+    erased(s).contains(origin)
+}
+
+/// `Theorems.retrieve? s sym`: the theorems under `sym`, removed from `s`.
+pub fn retrieve_q(s: Theorems<Obj>, sym: Name) -> LOption<Prod<List<Obj>, Theorems<Obj>>> {
+    match retrieve(s, &sym) {
+        Some((thms, s)) => LOption::some(Prod::new(thms, s)),
+        None => LOption::none(),
+    }
+}
+
+fn retrieve(s: Theorems<Obj>, sym: &Name) -> Option<(List<Obj>, Theorems<Obj>)> {
+    let thms = smap(&s).find(sym)?.clone();
+    let new_smap = smap(&s).clone().erase(sym);
+    Some((thms, s.with_smap(new_smap.into_obj())))
+}
+
+/// `Theorems.find s origin`: the theorems of `origin`.
+pub fn find(s: &Theorems<Obj>, origin: &Origin) -> List<Obj> {
+    omap(s).find(origin).cloned().unwrap_or_else(List::nil)
+}
+
+/// `Theorems.getOrigins s`: `s.origins.toList` (the fold's order, reversed).
+pub fn get_origins(s: &Theorems<Obj>) -> List<Origin> {
+    origins(s).fold(List::nil(), |l, o| List::cons(o.clone(), l))
+}
+
+/// `l₁ ++ l₂`.
+fn append(l1: &List<Obj>, l2: List<Obj>) -> List<Obj> {
+    if l2.is_nil() {
+        return l1.clone();
+    }
+    let front: Vec<Obj> = l1.iter().cloned().collect();
+    front.into_iter().rev().fold(l2, |l, x| List::cons(x, l))
+}
+
+/// `TheoremsArray.retrieve? s sym`: the theorems under `sym` in every element, removed.
+pub fn array_retrieve_q(s: Obj, sym: Name) -> LOption<Prod<List<Obj>, Obj>> {
+    let mut arr: Vec<Theorems<Obj>> = LArray::<Theorems<Obj>>::from_obj(s)
+        .iter()
+        .cloned()
+        .collect();
+    let mut result = List::nil();
+    for slot in arr.iter_mut() {
+        if let Some((thms, a)) = retrieve(slot.clone(), &sym) {
+            result = append(&result, thms);
+            *slot = a;
+        }
+    }
+    if result.is_nil() {
+        return LOption::none();
+    }
+    LOption::some(Prod::new(result, LArray::from_vec(arr).into_obj()))
+}
+
+/// `TheoremsArray.insert s thm`: into the first element (a new one when `s` is empty).
+pub fn array_insert(inst: TheoremLike<Obj>, s: Obj, thm: Obj) -> Obj {
+    let mut arr: Vec<Theorems<Obj>> = LArray::<Theorems<Obj>>::from_obj(s)
+        .iter()
+        .cloned()
+        .collect();
+    if arr.is_empty() {
+        return LArray::from_vec(vec![insert(inst, mk_empty(), thm)]).into_obj();
+    }
+    arr[0] = insert(inst, arr[0].clone(), thm);
+    LArray::from_vec(arr).into_obj()
+}
+
+/// `TheoremsArray.isErased s origin`.
+pub fn array_is_erased(s: &Obj, origin: &Origin) -> bool {
+    LArray::<Theorems<Obj>>::cast_ref(s)
+        .iter()
+        .any(|t| is_erased(t, origin))
+}
+
+/// `TheoremsArray.find s origin`: the theorems of `origin` in every element, in order.
+pub fn array_find(s: &Obj, origin: &Origin) -> List<Obj> {
+    LArray::<Theorems<Obj>>::cast_ref(s)
+        .iter()
+        .fold(List::nil(), |r, t| {
+            let thms = find(t, origin);
+            if thms.is_nil() { r } else { append(&r, thms) }
+        })
+}
+
+/// `getProofForDecl declName` (`Theorems.lean`): the constant at its universe parameters, a
+/// definition (not originally a theorem) required to have a propositional type.
+pub fn get_proof_for_decl(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+) -> crate::handles::Res<lean_types::lean::expr::Expr> {
+    let decl_name = &decl_name;
+    use lean_types::lean::declaration::ConstantValApi;
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::level::Level;
+    let info = lean_calls::lean::meta::infer_type::get_const_val_at_infer_const_type(
+        m,
+        decl_name.clone(),
+    )?;
+    let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
+    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone())
+        && !lean_calls::lean::meta::infer_type::is_prop(m, info.r#type().clone())?
+    {
+        let msg = slean_core::m!(
+            "invalid `grind` theorem `",
+            of_const_name(decl_name.clone(), false),
+            "`, type is not a proposition"
+        );
+        return slean_meta::synth_instance::throw_error(m, msg);
+    }
+    let us: Vec<Level> = info
+        .level_params()
+        .iter()
+        .map(|n| Level::param(n.clone()))
+        .collect();
+    Ok(Expr::r#const(
+        decl_name.clone(),
+        lean_types::List::from_vec(us),
+    ))
+}
+
+/// `instEmptyCollectionTheorems` (`Theorems.lean`): `⟨Theorems.mkEmpty α⟩`, a one-field class
+/// (the value itself; `α` erased).
+pub fn inst_empty_collection_theorems() -> Theorems<Obj> {
+    mk_empty()
+}
+
+/// `Theorems.eraseDecl s declName` (`Theorems.lean`): `s` without `declName`'s theorem, or
+/// without its equation theorems when it is a definition; an error when it was not there.
+pub fn erase_decl(
+    m: &mut lean_types::monad::MetaM<'_>,
+    s: Theorems<Obj>,
+    decl_name: Name,
+) -> crate::handles::Res<Theorems<Obj>> {
+    use lean_types::lean::meta::tactic::grind::theorems::OriginApi;
+    use slean_core::rt::core_m::CoreOps;
+    let throw_err = |m: &mut lean_types::monad::MetaM<'_>| -> crate::handles::Res<Theorems<Obj>> {
+        use slean_core::rt::trace::TraceM;
+        let r = m.inner_mut().ref_();
+        let msg = slean_core::m!(
+            "`",
+            of_const_name(decl_name.clone(), false),
+            "` is not marked with the `[grind]` attribute"
+        );
+        let msg = m.add_message_context(msg)?;
+        Err(lean_types::lean::exception::Exception::error(r, msg))
+    };
+    let env = m.inner_mut().env();
+    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
+        let Some(eqns) = lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name.clone())?
+            .get()
+            .cloned()
+        else {
+            return throw_err(m);
+        };
+        if !eqns
+            .iter()
+            .all(|eqn| contains(&s, &Origin::decl(eqn.clone())))
+        {
+            return throw_err(m);
+        }
+        return Ok(eqns
+            .iter()
+            .fold(s, |s, eqn| erase(s, Origin::decl(eqn.clone()))));
+    }
+    if !contains(&s, &Origin::decl(decl_name.clone())) {
+        return throw_err(m);
+    }
+    Ok(erase(s, Origin::decl(decl_name)))
+}
+
+/// `getProofWithFreshMVarLevels thm` (`Theorems.lean`, over the `TheoremLike` dictionary): `thm`'s
+/// proof with fresh universe metavariables for its universe parameters (a constant proof's own
+/// parameters when the theorem lists none).
+pub fn get_proof_with_fresh_mvar_levels(
+    m: &mut lean_types::monad::MetaM<'_>,
+    inst: TheoremLike<Obj>,
+    thm: Obj,
+) -> crate::handles::Res<lean_types::lean::expr::Expr> {
+    use lean_types::lean::expr::{Expr, ExprView};
+    use slean_core::rt::core_m::CoreOps;
+    let proof = Expr::from_obj(Closure::cast_ref(inst.get_proof()).apply1(thm.clone()));
+    let us = LArray::<Name>::from_obj(Closure::cast_ref(inst.get_level_params()).apply1(thm));
+    if us.is_empty() {
+        if let ExprView::Const { decl_name, .. } = proof.view() {
+            let decl_name = decl_name.clone();
+            let env = m.inner_mut().env();
+            let Some(info) =
+                lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+                    .get()
+                    .cloned()
+            else {
+                use slean_core::rt::trace::TraceM;
+                let r = m.inner_mut().ref_();
+                let msg =
+                    m.add_message_context(slean_core::m!("Unknown constant `", decl_name, "`"))?;
+                return Err(lean_types::lean::exception::Exception::error(r, msg));
+            };
+            if matches!(
+                lean_calls::lean::declaration::level_params(&info).view(),
+                ListView::Nil
+            ) {
+                return Ok(proof);
+            }
+            return lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m, decl_name);
+        }
+        return Ok(proof);
+    }
+    let mut us2 = Vec::with_capacity(us.len());
+    for _ in us.iter() {
+        us2.push(lean_calls::lean::meta::basic::mk_fresh_level_m_var(m)?);
+    }
+    Ok(
+        slean_meta::level_params::exports::instantiate_level_params_array(
+            &proof,
+            us,
+            LArray::from_vec(us2),
+        ),
+    )
+}
+
+// `Origin`'s `BEq` and `Hashable` instances (by `key`), built as Lean builds them: paps over
+// their lambdas.
+
+lean_obj::import! {
+    pap fn origin_beq_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqOrigin___lam__0___boxed" / 2;
+    pap fn origin_hash_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableOrigin___lam__0___boxed" / 1;
+}
+
+/// `instBEqOrigin`'s `beq a b := a.key == b.key`.
+pub fn inst_beq_origin_lam(a: &Obj, b: &Obj) -> u8 {
+    use lean_types::derive::BEq;
+    key(Origin::cast_ref(a)).beq(&key(Origin::cast_ref(b))) as u8
+}
+
+/// `instHashableOrigin`'s `hash a := hash a.key`.
+pub fn inst_hashable_origin_lam(a: &Obj) -> u64 {
+    lean_types::derive::Hashable::hash(&key(Origin::cast_ref(a)))
+}
+
+/// `instBEqOrigin`.
+pub fn inst_beq_origin() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(origin_beq_closure()));
+    V.get().clone()
+}
+
+/// `instHashableOrigin`.
+pub fn inst_hashable_origin() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(origin_hash_closure()));
+    V.get().clone()
+}

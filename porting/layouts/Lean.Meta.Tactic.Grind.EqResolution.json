@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.EqResolution", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.EqResolution":4},"ctor":"Lean.Meta.Grind.TopSort.State.mk","field_reads":{"permMark":{"Lean.Meta.Tactic.Grind.EqResolution":2},"result":{"Lean.Meta.Tactic.Grind.EqResolution":3},"tempMark":{"Lean.Meta.Tactic.Grind.EqResolution":2}},"fields":["tempMark","permMark","result"],"matched_by":{"Lean.Meta.Tactic.Grind.EqResolution":3}}],"type":"Lean.Meta.Grind.TopSort.State"}
+]}

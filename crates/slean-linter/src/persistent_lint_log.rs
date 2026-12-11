@@ -1,0 +1,188 @@
+//! Port of Lean v4.36.0's `src/Lean/Linter/PersistentLintLog.lean` (Copyright Lean FRO,
+//! Apache 2.0) on lean-obj's safe API: reading every imported module's recorded lints and
+//! code-quality entries.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::Prod;
+use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::lean::environment::{
+    EnvironmentHeaderApi as _, LeanEnvironment, PersistentEnvExtension,
+};
+use lean_types::lean::linter::persistent_lint_log::{CodeQualityLogEntry, LintEntry};
+use lean_types::prelude::*;
+
+lean_obj::global! {
+    /// `lintLogExt`.
+    pub static LINT_LOG_EXT: Obj = "l_Lean_Linter_lintLogExt";
+    /// `codeQualityLogExt`.
+    pub static CODE_QUALITY_LOG_EXT: Obj = "l_Lean_Linter_codeQualityLogExt";
+}
+
+/// `env.header.moduleNames.mapIdx fun i mod => (mod, ext.getModuleEntries env i (level := .server))`.
+fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod<Name, LArray<T>>> {
+    let header = lean_calls::lean::environment::header(env);
+    let ext = PersistentEnvExtension::<T, Obj, Obj>::from_obj(ext.clone());
+    // The state's `Inhabited` instance, as compiled `getAllLints` passes it: `#[]`.
+    let inst = || Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj());
+    let mut out = Vec::new();
+    for (i, m) in header.module_names().iter().enumerate() {
+        // `OLeanLevel.server`.
+        let entries =
+            lean_calls::lean::environment::get_module_entries(inst(), &ext, env, &Nat::small(i), 1);
+        out.push(Prod::new(m.clone(), entries));
+    }
+    LArray::from_vec(out)
+}
+
+/// `getAllLints env`: each imported module with the lints its build recorded.
+pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntry>>> {
+    all_module_entries(env, LINT_LOG_EXT.get())
+}
+
+/// `getAllCodeQualityEntries env`: each imported module with its recorded code-quality entries.
+pub fn get_all_code_quality_entries(
+    env: &LeanEnvironment,
+) -> LArray<Prod<Name, LArray<CodeQualityLogEntry>>> {
+    all_module_entries(env, CODE_QUALITY_LOG_EXT.get())
+}
+
+/// `recordLints fileMap env commandLints`: each command's linter messages (those whose data
+/// `isLinterMessage` with a non-anonymous kind), serialized and added to `lintLogExt` with the
+/// position of the command's declaration range (tactic-meta track).
+pub fn record_lints(
+    file_map: &lean_types::lean::data::position::FileMap,
+    env: LeanEnvironment,
+    command_lints: &LArray<
+        Prod<
+            lean_types::Option<lean_types::init::prelude::Syntax>,
+            lean_types::lean::message::MessageLog,
+        >,
+    >,
+) -> LeanEnvironment {
+    use lean_types::lean::data::declaration_range::DeclarationRangeApi as _;
+    use lean_types::lean::linter::persistent_lint_log::LintEntryApi as _;
+    use lean_types::lean::message::BaseMessageApi as _;
+    use lean_types::lean::syntax::RangeApi as _;
+    let ext =
+        PersistentEnvExtension::<LintEntry, LintEntry, Obj>::from_obj(LINT_LOG_EXT.get().clone());
+    let mut env = env;
+    for p in command_lints.iter() {
+        // `getDeclarationRange? stx`: the range of the command, from its source positions.
+        let position = p.fst().get().and_then(|stx| {
+            lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+                .get()
+                .map(|r| {
+                    lean_calls::lean::data::lsp::utf16::of_string_positions(
+                        file_map.clone(),
+                        r.start(),
+                        r.stop(),
+                    )
+                    .pos()
+                    .clone()
+                })
+        });
+        use lean_containers::persistent_array::PersistentArrayExt as _;
+        let msgs = lean_calls::lean::message::reported_plus_unreported(p.snd().clone());
+        let msgs: Vec<_> = msgs.foldl(Vec::new(), |mut v, x| {
+            v.push(x.clone());
+            v
+        });
+        for m in msgs.iter() {
+            if !lean_calls::lean::linter::init::is_linter_message(m.data().clone()) {
+                continue;
+            }
+            let kind = lean_calls::lean::message::message_data_kind(m.data());
+            if kind == Name::anonymous() {
+                continue;
+            }
+            let sm = lean_calls::lean::message::serialize(m.clone());
+            let entry = LintEntry::mk(
+                kind,
+                sm,
+                lean_types::Option::from_option(position.clone()),
+                m.file_name().clone(),
+            );
+            let mode = ext.to_env_extension().async_mode().clone();
+            env = lean_calls::lean::environment::add_entry(
+                ext.clone(),
+                env,
+                entry,
+                &mode,
+                Name::anonymous(),
+                lean_types::lean::environment::WriteLog::missing(),
+            );
+        }
+    }
+    env
+}
+
+/// Port entries of `Lean.Linter.PersistentLintLog`.
+/// `logCodeQualityEntry e` at a monad with `MonadEnv`: its `modifyEnv` applied to
+/// `codeQualityLogExt.addEntry · { linter? := none, entry := e }` (the returned value is that action).
+pub fn log_code_quality_entry(
+    inst: lean_types::lean::environment::MonadEnv<Obj>,
+    e: lean_types::lean::linter::code_quality::basic::Entry,
+) -> Obj {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, MonadEnvApi as _, PersistentEnvExtension,
+        PersistentEnvExtensionApi as _, WriteLog, WriteLogApi as _,
+    };
+    use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntryApi as _;
+    let entry = CodeQualityLogEntry::mk(lean_types::Option::none(), e);
+    let f = lean_obj::closure::Closure::from_fn_with(vec![entry.into_obj()], 1, |caps, args| {
+        let env = LeanEnvironment::from_obj(args[0].clone());
+        let ext =
+            PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(CODE_QUALITY_LOG_EXT.get()).clone();
+        let mode = ext.to_env_extension().async_mode().clone();
+        slean_env::environment::add_entry(
+            ext,
+            env,
+            caps[0].clone(),
+            &mode,
+            Name::anonymous(),
+            WriteLog::missing(),
+        )
+        .into_obj()
+    });
+    lean_obj::closure::Closure::cast_ref(inst.modify_env()).apply1(f.into_obj())
+}
+
+pub mod entries {
+    use super::*;
+
+    /// `logCodeQualityEntry e` (its monad argument erased, `Monad` unused).
+    pub fn log_code_quality_entry(
+        _monad: &lean_types::init::prelude::Monad<Obj>,
+        inst: lean_types::lean::environment::MonadEnv<Obj>,
+        e: lean_types::lean::linter::code_quality::basic::Entry,
+    ) -> Obj {
+        super::log_code_quality_entry(inst, e)
+    }
+
+    /// `recordLints fileMap env commandLints` (`BaseIO`).
+    pub fn record_lints(
+        file_map: &lean_types::lean::data::position::FileMap,
+        env: LeanEnvironment,
+        command_lints: &LArray<
+            Prod<
+                lean_types::Option<lean_types::init::prelude::Syntax>,
+                lean_types::lean::message::MessageLog,
+            >,
+        >,
+    ) -> LeanEnvironment {
+        super::record_lints(file_map, env, command_lints)
+    }
+
+    /// `getAllLints`.
+    pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntry>>> {
+        super::get_all_lints(env)
+    }
+    /// `getAllCodeQualityEntries`.
+    pub fn get_all_code_quality_entries(
+        env: &LeanEnvironment,
+    ) -> LArray<Prod<Name, LArray<CodeQualityLogEntry>>> {
+        super::get_all_code_quality_entries(env)
+    }
+}

@@ -1,0 +1,197 @@
+//! `Lean.Elab.Tactic.VCGen.RuleCache` (`Lean/Elab/Tactic/VCGen/RuleCache.lean`): the `VCGenM`-level
+//! caches around the `SymM` rule constructors of `VCGen.RuleConstruction`.
+
+use super::handles::{meta_v, sym_v};
+use super::util::backward_rule_share_common;
+use super::wp_app::inst_wp;
+use crate::name;
+use lean_containers::hash_map::HashMapExt;
+use lean_obj::Nat;
+use lean_types::Prod;
+use lean_types::init::prelude::Name;
+use lean_types::lean::elab::tactic::r#do::attr::{
+    VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheoremApi,
+};
+use lean_types::lean::elab::tactic::r#do::vc_gen::split::{SplitInfo, SplitInfoView};
+use lean_types::lean::elab::tactic::vc_gen::context::StateApi;
+use lean_types::lean::elab::tactic::vc_gen::frame_proc::{
+    FrameBackwardRule, FrameBackwardRuleApi, FrameProc,
+};
+use lean_types::lean::elab::tactic::vc_gen::lattice_op::{LatticeOp, LatticeOpApi};
+use lean_types::lean::elab::tactic::vc_gen::wp_app::{WPApp, WPAppApi};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
+use lean_types::lean::meta::sym::apply::BackwardRule;
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::monad::VCGenM;
+use lean_types::prelude::*;
+use slean_meta::basic::MetaOps;
+use slean_meta::imports::MetaResult;
+
+name! {
+    ITE = "ite",
+    DITE = "dite",
+    COND = "cond",
+}
+
+/// `ExprPtr.mk e`: the expression, compared and hashed by address.
+fn expr_ptr(e: &Expr) -> ExprPtr {
+    ExprPtr::from_obj(e.clone().into_obj())
+}
+
+/// The `(instWP, excessArgs.size)` part of the spec, split and frame keys.
+fn wp_key(info: &WPApp) -> Prod<ExprPtr, Nat> {
+    Prod::new(
+        expr_ptr(&inst_wp(info)),
+        Nat::small(info.excess_args().len()),
+    )
+}
+
+/// `mkBackwardRuleFromSpecCached specThm info`: `tryMkBackwardRuleFromSpec` (in a fresh metavariable
+/// context depth), its rule shared and cached under `(proof key, instWP, excessArgs.size)`; `none`
+/// when the spec does not give a rule.
+pub fn mk_backward_rule_from_spec_cached(
+    v: &mut VCGenM<'_>,
+    spec_thm: &VCGenSpecAttrSpecTheorem,
+    info: &WPApp,
+) -> MetaResult<Option<BackwardRule>> {
+    let key = Prod::new(
+        crate::do_::attr::spec_proof_key(spec_thm.proof()),
+        wp_key(info),
+    );
+    if let Some(rule) = v.with_state(|s| s.spec_backward_rule_cache().get(&key).cloned()) {
+        return Ok(Some(rule));
+    }
+    let Some(rule) = meta_v(v).with_new_mctx_depth(false, |m| {
+        super::rule_construction::try_mk_backward_rule_from_spec(m, spec_thm, info, &[])
+    })?
+    else {
+        return Ok(None);
+    };
+    let rule = backward_rule_share_common(sym_v(v), &rule)?;
+    let r2 = rule.clone();
+    v.state().update(|st| {
+        let cache = st.spec_backward_rule_cache().clone().insert(key, r2);
+        st.with_spec_backward_rule_cache(cache)
+    });
+    Ok(Some(rule))
+}
+
+/// `mkBackwardRuleForSplitCached splitInfo info`: `mkBackwardRuleForSplit`, its rule shared and
+/// cached under `(splitter name, instWP, excessArgs.size)`.
+pub fn mk_backward_rule_for_split_cached(
+    v: &mut VCGenM<'_>,
+    split_info: &SplitInfo,
+    info: &WPApp,
+) -> MetaResult<BackwardRule> {
+    let cache_key: Name = match split_info.view() {
+        SplitInfoView::Ite { .. } => ITE.get().clone(),
+        SplitInfoView::Dite { .. } => DITE.get().clone(),
+        SplitInfoView::Cond { .. } => COND.get().clone(),
+        SplitInfoView::Matcher { matcher_app } => matcher_app.matcher_name().clone(),
+        _ => unreachable!(),
+    };
+    let key = Prod::new(cache_key, wp_key(info));
+    if let Some(rule) = v.with_state(|s| s.split_backward_rule_cache().get(&key).cloned()) {
+        return Ok(rule);
+    }
+    let rule = super::rule_construction::mk_backward_rule_for_split(meta_v(v), split_info, info)?;
+    let rule = backward_rule_share_common(sym_v(v), &rule)?;
+    let r2 = rule.clone();
+    v.state().update(|st| {
+        let cache = st.split_backward_rule_cache().clone().insert(key, r2);
+        st.with_split_backward_rule_cache(cache)
+    });
+    Ok(rule)
+}
+
+/// `mkLatticeOpRuleCached rhs op`: the lattice split's backward rule for the operator heading
+/// `rhs`, cached under the `head … cₙ` prefix of its constant arguments (which the rule bakes in) and
+/// the argument count.
+pub fn mk_lattice_op_rule_cached(
+    v: &mut VCGenM<'_>,
+    rhs: &Expr,
+    op: &LatticeOp,
+) -> MetaResult<BackwardRule> {
+    let prefix = slean_data::vocab::expr::get_app_prefix(rhs, op.num_const());
+    let key = Prod::new(
+        expr_ptr(&prefix),
+        lean_calls::lean::expr::get_app_num_args(rhs),
+    );
+    if let Some(rule) = v.with_state(|s| s.lattice_backward_rule_cache().get(&key).cloned()) {
+        return Ok(rule);
+    }
+    let rule = super::lattice_op::mk_lattice_op_rule(sym_v(v), rhs, op)?;
+    let rule = backward_rule_share_common(sym_v(v), &rule)?;
+    let r2 = rule.clone();
+    v.state().update(|st| {
+        let cache = st.lattice_backward_rule_cache().clone().insert(key, r2);
+        st.with_lattice_backward_rule_cache(cache)
+    });
+    Ok(rule)
+}
+
+/// `mkFrameBackwardRuleCached fp info`: `mkFrameBackwardRule`, its rule shared and cached under
+/// `(instWP, excessArgs.size)` (the operator is determined by the monad).
+pub fn mk_frame_backward_rule_cached(
+    v: &mut VCGenM<'_>,
+    fp: &FrameProc,
+    info: &WPApp,
+) -> MetaResult<FrameBackwardRule> {
+    let key = wp_key(info);
+    if let Some(rule) = v.with_state(|s| s.frame_backward_rule_cache().get(&key).cloned()) {
+        return Ok(rule);
+    }
+    let frule = super::rule_construction::mk_frame_backward_rule(meta_v(v), fp, info)?;
+    let shared = backward_rule_share_common(sym_v(v), frule.rule())?;
+    let frule = frule.with_rule(shared);
+    let r2 = frule.clone();
+    v.state().update(|st| {
+        let cache = st.frame_backward_rule_cache().clone().insert(key, r2);
+        st.with_frame_backward_rule_cache(cache)
+    });
+    Ok(frule)
+}
+
+pub mod exports {
+    use super::*;
+    use lean_types::Option as LOption;
+
+    pub fn mk_backward_rule_from_spec_cached(
+        v: &mut VCGenM<'_>,
+        spec_thm: VCGenSpecAttrSpecTheorem,
+        info: WPApp,
+    ) -> MetaResult<LOption<BackwardRule>> {
+        crate::util::init();
+        Ok(LOption::from_option(
+            super::mk_backward_rule_from_spec_cached(v, &spec_thm, &info)?,
+        ))
+    }
+
+    pub fn mk_backward_rule_for_split_cached(
+        v: &mut VCGenM<'_>,
+        split_info: SplitInfo,
+        info: WPApp,
+    ) -> MetaResult<BackwardRule> {
+        crate::util::init();
+        super::mk_backward_rule_for_split_cached(v, &split_info, &info)
+    }
+
+    pub fn mk_lattice_op_rule_cached(
+        v: &mut VCGenM<'_>,
+        rhs: Expr,
+        op: LatticeOp,
+    ) -> MetaResult<BackwardRule> {
+        crate::util::init();
+        super::mk_lattice_op_rule_cached(v, &rhs, &op)
+    }
+
+    pub fn mk_frame_backward_rule_cached(
+        v: &mut VCGenM<'_>,
+        fp: FrameProc,
+        info: WPApp,
+    ) -> MetaResult<FrameBackwardRule> {
+        crate::util::init();
+        super::mk_frame_backward_rule_cached(v, &fp, &info)
+    }
+}

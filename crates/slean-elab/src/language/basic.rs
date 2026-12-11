@@ -1,0 +1,809 @@
+//! Port of Lean v4.36.0's `src/Lean/Language/Basic.lean` (Copyright Lean FRO, Apache 2.0): the
+//! generic snapshot interface of language processors, in safe Rust over lean-types (SAFETY.md
+//! tier 3). Snapshot tasks are Lean tasks: finished ones through `LTask`, spawned and bound ones
+//! through the runtime's `BaseIO.asTask`/`bindTask`, with the closures compiled Lean builds
+//! (import!'s `pap` form); `SnapshotTask.map` through `lean_task_map_core` (lean.h's inline
+//! `lean_task_map` has no symbol). Still compiled: the `[ToSnapshotTree α]`-generic `cancelRec`, the
+//! `[Monad m]`-generic `forM`/`foldM`, `DynamicSnapshot.toTyped?` (`TypeName`), the generic instances, the
+//! options and `Snapshot.desc`'s auto-param syntax.
+
+use lean_calls::init::data::to_string::name::to_string as name_to_string;
+use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state, mk_ref};
+use lean_calls::init::system::io_error::to_string as io_error_to_string;
+use lean_calls::lean::data::json::printer::compress;
+use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
+use lean_calls::lean::data::options::{find_q as options_find_q, options_get_bool};
+use lean_calls::lean::data::persistent_array::{empty as pa_empty, to_array as pa_to_array};
+use lean_calls::lean::data::position::to_position;
+use lean_calls::lean::elab::info_tree::basic::{add_trailing, add_trailing_q};
+use lean_calls::lean::language::basic::{MAX_ERRORS, PRINT_MESSAGE_END_POS};
+use lean_calls::lean::message::{
+    EMPTY as MESSAGE_LOG_EMPTY, add as message_log_add, message_data_kind, message_to_json,
+    message_to_string, of_format,
+};
+use lean_calls::lean::syntax::{add_trailing as syntax_add_trailing, syntax_get_range_q};
+use lean_obj::closure::{Closure, decode_est_out};
+use lean_obj::{LArray, LString, LTask, LeanLazy, Nat, Obj, Value};
+use lean_types::containers::ListView;
+use lean_types::init::data::format::basic::Format;
+use lean_types::init::prelude::{Name, PosRaw, SubstringRaw, Syntax};
+use lean_types::init::system::cancel_token::CancelToken;
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::kv_map::DataValueView;
+use lean_types::lean::data::options::Options;
+use lean_types::lean::data::position::Position;
+use lean_types::lean::elab::info_tree::types::InfoTree;
+use lean_types::lean::language::basic::{
+    Diagnostics, ProcessingContext, ReportingRange, Snapshot, SnapshotTask, SnapshotTree,
+    SnapshotTreeTransform, ToSnapshotTree, TransformedSnap,
+};
+use lean_types::lean::message::{BaseMessage, MessageLog, MessageSeverity};
+use lean_types::lean::parser::types::InputContext;
+use lean_types::lean::syntax::Range;
+use lean_types::lean::util::trace::TraceState;
+use lean_types::prelude::*;
+use lean_types::{Boxed, List, Option as LOption};
+
+lean_obj::import! {
+    /// `SnapshotTask.bindIO`'s `fun a => (·.task) <$> act a`, over `act`.
+    pap fn bind_io_lam_0_pap(act: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTask_bindIO___redArg___lam__0___boxed" / 3;
+    /// `mkIncrementalProcessor`'s processor `fun ictx => ...`, over the old snapshot's cell and
+    /// `process`.
+    pap fn mk_incremental_processor_lam_0_pap(old_ref: lean_obj::Obj, process: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_mkIncrementalProcessor___redArg___lam__0___boxed" / 4;
+}
+
+/// `Task.Priority.default`
+fn default_priority() -> Nat {
+    Nat::small(0)
+}
+
+/// `Snapshot.Diagnostics.empty := { msgLog := .empty, interactiveDiagsRef? := none }`
+pub fn diagnostics_empty() -> Diagnostics {
+    Diagnostics::mk(MESSAGE_LOG_EMPTY.get().clone(), LOption::none())
+}
+
+/// `SnapshotTask.ReportingRange.ofOptionInheriting`: `some range` as `.some range`, `none` as
+/// `.inherit`.
+pub fn of_option_inheriting(range: LOption<Range>) -> ReportingRange {
+    match range.get() {
+        Some(r) => ReportingRange::some(r.clone()),
+        None => ReportingRange::inherit(),
+    }
+}
+
+/// `SnapshotTask.defaultReportingRange stx? := .ofOptionInheriting <| stx?.bind
+/// (·.getRange? (canonicalOnly := true))`
+pub fn default_reporting_range(stx: &LOption<Syntax>) -> ReportingRange {
+    match stx.get() {
+        Some(stx) => of_option_inheriting(syntax_get_range_q(stx, true)),
+        None => ReportingRange::inherit(),
+    }
+}
+
+/// `SnapshotTask.ofIO stx? cancelTk? reportingRange act`: `act` as a task.
+pub fn of_io(
+    stx: LOption<Syntax>,
+    cancel_tk: LOption<CancelToken>,
+    reporting_range: ReportingRange,
+    act: Obj,
+) -> SnapshotTask<Obj> {
+    let task = base_io_as_task::<Obj>(act, default_priority());
+    SnapshotTask::mk(stx, reporting_range, cancel_tk, task)
+}
+
+/// `SnapshotTask.finished stx? a`: a finished task, reported nowhere.
+pub fn finished(stx: LOption<Syntax>, a: Obj) -> SnapshotTask<Obj> {
+    SnapshotTask::mk(stx, ReportingRange::skip(), LOption::none(), LTask::pure(a))
+}
+
+/// `SnapshotTask.bindIO t act stx? reportingRange cancelTk? sync`: `act` on `t`'s result, as a
+/// task.
+pub fn bind_io(
+    t: SnapshotTask<Obj>,
+    act: Obj,
+    stx: LOption<Syntax>,
+    reporting_range: ReportingRange,
+    cancel_tk: LOption<CancelToken>,
+    sync: bool,
+) -> SnapshotTask<Obj> {
+    let task = base_io_bind_task::<Obj, Obj>(
+        t.task().clone(),
+        bind_io_lam_0_pap(act).into_obj(),
+        default_priority(),
+        sync,
+    );
+    SnapshotTask::mk(stx, reporting_range, cancel_tk, task)
+}
+
+/// `SnapshotTask.get t := t.task.get`
+pub fn get(t: SnapshotTask<Obj>) -> Obj {
+    t.task().get().clone()
+}
+
+/// `IO.TaskState.finished`
+const TASK_FINISHED: u8 = 2;
+
+/// `SnapshotTask.get? t`: the result if the task has finished.
+pub fn get_q(t: SnapshotTask<Obj>) -> LOption<Obj> {
+    let task = t.task();
+    if get_task_state(task) == TASK_FINISHED {
+        LOption::some(task.get().clone())
+    } else {
+        LOption::none()
+    }
+}
+
+/// `SnapshotTreeTransform.isIdentity trans := trans.addTrailing.isEmpty`
+pub fn is_identity(trans: &SnapshotTreeTransform) -> bool {
+    let t = trans.add_trailing();
+    t.stop_pos()
+        .byte_idx()
+        .sub(t.start_pos().byte_idx())
+        .is_zero()
+}
+
+/// `SnapshotTreeTransform.transformSyntax trans stx := stx.addTrailing trans.addTrailing`
+pub fn transform_syntax(trans: SnapshotTreeTransform, stx: Syntax) -> Syntax {
+    syntax_add_trailing(stx, trans.add_trailing().clone())
+}
+
+/// `SnapshotTreeTransform.transformInfoTree trans t := t.addTrailing trans.addTrailing`
+pub fn transform_info_tree(trans: SnapshotTreeTransform, t: InfoTree) -> InfoTree {
+    add_trailing(trans.add_trailing().clone(), t)
+}
+
+/// `SnapshotTreeTransform.transformInfoTree? trans t := t.addTrailing? trans.addTrailing`
+pub fn transform_info_tree_q(trans: SnapshotTreeTransform, t: InfoTree) -> LOption<InfoTree> {
+    add_trailing_q(trans.add_trailing().clone(), t)
+}
+
+/// `SnapshotTreeTransform.compose outer inner`: `inner` first, then `outer`; the trailing
+/// whitespace joins when `inner`'s ends where `outer`'s starts.
+pub fn compose(
+    outer: SnapshotTreeTransform,
+    inner: &SnapshotTreeTransform,
+) -> SnapshotTreeTransform {
+    let (o, i) = (outer.add_trailing(), inner.add_trailing());
+    if i.stop_pos().byte_idx() == o.start_pos().byte_idx() {
+        SnapshotTreeTransform::mk(SubstringRaw::mk(
+            i.str().clone(),
+            i.start_pos().clone(),
+            o.stop_pos().clone(),
+        ))
+    } else {
+        inner.clone()
+    }
+}
+
+/// `Snapshot.transform s` (in `ToSnapshotTreeM`, a reader of the transformation): the info tree
+/// transformed, unless the transformation is the identity or leaves it unchanged.
+pub fn snapshot_transform(s: Snapshot, trans: &SnapshotTreeTransform) -> Obj {
+    snapshot_transform_core(s, trans).into_obj()
+}
+
+/// `Snapshot.transform`, typed.
+fn snapshot_transform_core(s: Snapshot, trans: &SnapshotTreeTransform) -> Snapshot {
+    if is_identity(trans) {
+        return s;
+    }
+    let Some(t) = s.info_tree_q().get().cloned() else {
+        return s;
+    };
+    match add_trailing_q(trans.add_trailing().clone(), t).get() {
+        Some(t) => s.with_info_tree_q(LOption::some(t.clone())),
+        None => s,
+    }
+}
+
+/// `TransformedSnap.compose outer s := { s with transform := outer.compose s.transform }`
+pub fn transformed_snap_compose(
+    outer: SnapshotTreeTransform,
+    s: TransformedSnap<Obj>,
+) -> TransformedSnap<Obj> {
+    let transform = compose(outer, s.transform());
+    s.with_transform(transform)
+}
+
+/// `default : SnapshotTreeTransform`: no trailing whitespace (`"".toRawSubstring`).
+static DEFAULT_TRANSFORM: LeanLazy<SnapshotTreeTransform> = LeanLazy::new(|| {
+    SnapshotTreeTransform::mk(SubstringRaw::mk(
+        LString::new(""),
+        PosRaw::mk(Nat::small(0)),
+        PosRaw::mk(Nat::small(0)),
+    ))
+});
+
+/// `default : SnapshotTreeTransform`.
+pub fn default_transform() -> SnapshotTreeTransform {
+    DEFAULT_TRANSFORM.get().clone()
+}
+
+/// `toSnapshotTree a := toSnapshotTreeM a |>.run default`, through the instance's function.
+pub fn to_snapshot_tree(inst: ToSnapshotTree<Obj>, a: Obj) -> SnapshotTree {
+    SnapshotTree::from_obj(
+        Closure::cast_ref(inst.as_obj()).apply2(a, DEFAULT_TRANSFORM.get().clone().into_obj()),
+    )
+}
+
+/// `SnapshotTree.getAll s`: every snapshot of the tree in preorder, waiting on the children.
+pub fn get_all(s: SnapshotTree) -> LArray<Snapshot> {
+    fn go(s: &SnapshotTree, acc: LArray<Snapshot>) -> LArray<Snapshot> {
+        let mut acc = acc.push(s.element().clone());
+        for c in s.children().iter() {
+            acc = go(c.task().get(), acc);
+        }
+        acc
+    }
+    go(&s, LArray::new())
+}
+
+/// `opt.get opts` for a `Nat` option: its `ofNat` value, else its default.
+fn option_get_nat(opts: &Options, name: &Name, default: &Nat) -> Nat {
+    match options_find_q(opts, name).get() {
+        Some(v) => match v.view() {
+            DataValueView::OfNat { v } => v.clone(),
+            _ => default.clone(),
+        },
+        None => default.clone(),
+    }
+}
+
+/// `IO.print s` at `IO`, through the standard output's `putStr`.
+fn print(s: LString) -> Result<Obj, IoError> {
+    let stdout = lean_calls::init::system::io::get_stdout();
+    let r = Closure::cast_ref(stdout.put_str()).apply2(s.into_obj(), Obj::boxed(0));
+    decode_est_out(r).map_err(IoError::from_obj)
+}
+
+/// `reportMessages msgLog opts json severityOverrides numErrors` (private in Lean): prints the
+/// log's unreported messages (as JSON lines when `json`), with their kinds' severity overrides,
+/// and returns the new error count; at more than `maxErrors` errors, the message says so and the
+/// process exits.
+pub fn report_messages(
+    msg_log: MessageLog,
+    opts: &Options,
+    json: bool,
+    severity_overrides: &Obj,
+    num_errors: Nat,
+) -> Result<Nat, IoError> {
+    let end_pos_opt = PRINT_MESSAGE_END_POS.get();
+    let include_end_pos =
+        options_get_bool(opts, end_pos_opt.name(), end_pos_opt.def_value().view());
+    let max_errors_opt = MAX_ERRORS.get();
+    let mut num_errors = num_errors;
+    for msg in pa_to_array(msg_log.unreported()).iter() {
+        let is_silent = msg.is_silent();
+        let kind = message_data_kind(msg.data());
+        let mut msg = match name_map_find_q::<Boxed<u8>>(severity_overrides, &kind).get() {
+            Some(severity) => msg
+                .clone()
+                .with_severity(MessageSeverity::from_repr(severity.view())),
+            None => msg.clone(),
+        };
+        if msg.severity() == MessageSeverity::Error {
+            num_errors = num_errors.add(&Nat::small(1));
+        }
+        let max_errors = option_get_nat(opts, max_errors_opt.name(), max_errors_opt.def_value());
+        let max_errors_reached = !max_errors.is_zero() && num_errors > max_errors;
+        if max_errors_reached {
+            let text = format!(
+                "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
+            );
+            msg = msg
+                .with_data(of_format(Format::text(LString::new(&text))))
+                .with_severity(MessageSeverity::Error);
+        }
+        if !is_silent {
+            if json {
+                let j = message_to_json(msg);
+                crate::parse_imports_fast::println(compress(j))?;
+            } else {
+                print(message_to_string(msg, include_end_pos))?;
+            }
+        }
+        if max_errors_reached {
+            lean_calls::init::system::io::exit::<Obj>(1)?;
+        }
+    }
+    Ok(num_errors)
+}
+
+/// `SnapshotTree.runAndReport s opts json severityOverrides`: reports every snapshot's messages in
+/// preorder, waiting on the children; whether any error was reported.
+pub fn run_and_report(
+    s: SnapshotTree,
+    opts: &Options,
+    json: bool,
+    severity_overrides: &Obj,
+) -> Result<bool, IoError> {
+    fn go(
+        s: &SnapshotTree,
+        opts: &Options,
+        json: bool,
+        severity_overrides: &Obj,
+        e: Nat,
+    ) -> Result<Nat, IoError> {
+        let msg_log = s.element().diagnostics().msg_log().clone();
+        let mut e = report_messages(msg_log, opts, json, severity_overrides, e)?;
+        for c in s.children().iter() {
+            e = go(c.task().get(), opts, json, severity_overrides, e)?;
+        }
+        Ok(e)
+    }
+    let num_errors = go(&s, opts, json, severity_overrides, Nat::small(0))?;
+    Ok(!num_errors.is_zero())
+}
+
+/// `Snapshot.Diagnostics.ofMessageLog msgLog`: with a fresh cell for the server's interactive
+/// diagnostics.
+pub fn of_message_log(msg_log: MessageLog) -> Diagnostics {
+    let r = mk_ref(LOption::<Obj>::none());
+    Diagnostics::mk(msg_log, LOption::some(r))
+}
+
+/// `diagnosticsOfHeaderError msg`: one error spanning the whole file.
+pub fn diagnostics_of_header_error(msg: LString, ctx: &ProcessingContext) -> Diagnostics {
+    let input_ctx: &InputContext = ctx.to_input_context();
+    let file_map = input_ctx.file_map();
+    let source_end = Nat::from_u64(file_map.source().as_bytes().len() as u64);
+    let end_pos = to_position(file_map.clone(), &PosRaw::mk(source_end));
+    let msg = BaseMessage::mk(
+        LString::new("<input>"),
+        Position::mk(Nat::small(1), Nat::small(0)),
+        LOption::some(end_pos),
+        false,
+        MessageSeverity::Error,
+        false,
+        LString::new(""),
+        of_format(Format::text(msg)),
+    );
+    of_message_log(message_log_add(msg, MESSAGE_LOG_EMPTY.get().clone()))
+}
+
+/// `Snapshot.desc`'s default where `withHeaderExceptions` builds a snapshot: its name.
+static WITH_HEADER_EXCEPTIONS_DESC: LeanLazy<LString> = LeanLazy::new(|| {
+    let n = Name::str(Name::anonymous(), LString::new("Lean"));
+    let n = Name::str(n, LString::new("Language"));
+    name_to_string(Name::str(n, LString::new("withHeaderExceptions")), true)
+});
+
+/// `withHeaderExceptions ex act`: `act`, or `ex` of a snapshot with its exception as a header
+/// error.
+pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj {
+    let r = Closure::cast_ref(&act).apply2(ctx.clone().into_obj(), Obj::boxed(0));
+    match decode_est_out(r) {
+        Ok(a) => a,
+        Err(e) => {
+            let msg = io_error_to_string(IoError::from_obj(e));
+            let diagnostics = diagnostics_of_header_error(msg, ctx);
+            let snap = Snapshot::mk(
+                WITH_HEADER_EXCEPTIONS_DESC.get().clone(),
+                diagnostics,
+                LOption::none(),
+                TraceState::mk(0, pa_empty()),
+                false,
+            );
+            Closure::cast_ref(&ex).apply1(snap.into_obj())
+        }
+    }
+}
+
+/// `Language.mkIncrementalProcessor process`: a processor that passes each call the previous
+/// call's snapshot.
+pub fn mk_incremental_processor(process: Obj) -> Obj {
+    let old_ref = mk_ref(LOption::<Obj>::none());
+    mk_incremental_processor_lam_0_pap(old_ref, process).into_obj()
+}
+
+lean_obj::import! {
+    /// `SnapshotTask.transformWith`'s `(f · |>.run trans)`, over `f` and `trans`.
+    pap fn transform_with_lam_0_pap(f: lean_obj::Obj, trans: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTask_transformWith___redArg___lam__0___boxed" / 3;
+    /// `SnapshotTree.transform`'s `(·.transform trans)` for a child, over `trans`.
+    pap fn tree_transform_lam_0_pap(trans: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Language_SnapshotTree_transform_spec__0___lam__0___boxed" / 2;
+    /// `SnapshotTree.waitAll.go`'s `fun t => go (t.children.toList ++ ts)`, over `ts`.
+    pap fn wait_all_go_lam_0_pap(ts: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Language_Basic_0__Lean_Language_SnapshotTree_waitAll_go___lam__0___boxed" / 3;
+}
+
+/// `SnapshotTask.transformWith t f`: `t`'s snapshot as a tree through `f`, under the current
+/// transformation `trans`, mapped synchronously.
+pub fn transform_with(t: SnapshotTask<Obj>, f: Obj, trans: &SnapshotTreeTransform) -> Obj {
+    let g = transform_with_lam_0_pap(f, trans.clone().into_obj()).into_obj();
+    let (stx, range) = (t.stx_q().clone(), t.reporting_range().clone());
+    lean_calls::lean::language::basic::map::<Obj, SnapshotTree>(t, g, stx, range, true).into_obj()
+}
+
+/// `SnapshotTask.transform t := t.transformWith toSnapshotTreeM`, the instance's function.
+pub fn task_transform(
+    inst: ToSnapshotTree<Obj>,
+    t: SnapshotTask<Obj>,
+    trans: &SnapshotTreeTransform,
+) -> Obj {
+    transform_with(t, inst.into_obj(), trans)
+}
+
+/// `SnapshotTree.transform t`: the transformation applied to the node and, as each child's
+/// snapshot arrives, to the child.
+pub fn tree_transform(t: SnapshotTree, trans: &SnapshotTreeTransform) -> Obj {
+    if is_identity(trans) {
+        return t.into_obj();
+    }
+    let element = snapshot_transform_core(t.element().clone(), trans);
+    let mut children = Vec::with_capacity(t.children().len());
+    for c in t.children().iter() {
+        let g = tree_transform_lam_0_pap(trans.clone().into_obj()).into_obj();
+        let (stx, range) = (c.stx_q().clone(), c.reporting_range().clone());
+        children.push(lean_calls::lean::language::basic::map::<
+            SnapshotTree,
+            SnapshotTree,
+        >(c.clone(), g, stx, range, true));
+    }
+    SnapshotTree::mk(element, LArray::from_vec(children)).into_obj()
+}
+
+/// `SnapshotTree.waitAll.go ts` (private in Lean): a task that waits on the tasks `ts` and, as
+/// each finishes, its children.
+pub fn wait_all_go(ts: List<SnapshotTask<SnapshotTree>>) -> LTask<Obj> {
+    match ts.view() {
+        ListView::Nil => LTask::pure(Obj::boxed(0)),
+        ListView::Cons { head, tail } => {
+            let k = wait_all_go_lam_0_pap(tail.clone().into_obj()).into_obj();
+            base_io_bind_task::<SnapshotTree, Obj>(head.task().clone(), k, default_priority(), true)
+        }
+    }
+}
+
+/// `SnapshotTree.waitAll s`: a task that waits on every snapshot of the tree.
+pub fn wait_all(s: SnapshotTree) -> LTask<Obj> {
+    wait_all_go(List::from_vec(s.children().iter().cloned().collect()))
+}
+
+/// `SnapshotTask.transform._redArg` (its arguments as the compiled `_redArg` passes them).
+pub fn task_transform_red_arg(inst: Obj, t: Obj, trans: &Obj) -> Obj {
+    task_transform(
+        Value::from_obj(inst),
+        Value::from_obj(t),
+        &SnapshotTreeTransform::from_obj(trans.clone()),
+    )
+}
+
+mod task_map_imports {
+    lean_obj::import! {
+        /// `Task.map f t prio sync` (lean.h's inline `lean_task_map`: not kept alive).
+        pub fn task_map_core(f: lean_obj::Obj, t: lean_obj::Obj, prio: u32, sync: u8, keep_alive: u8) -> lean_obj::Obj = "lean_task_map_core";
+    }
+}
+
+/// `SnapshotTask.map t f stx? reportingRange sync`: the task's value mapped by `f` (`Task.map`, at
+/// the default priority), with the given syntax and reporting range and `t`'s cancellation token.
+pub fn snapshot_task_map(
+    t: lean_types::lean::language::basic::SnapshotTask<Obj>,
+    f: Obj,
+    stx_q: lean_types::Option<Syntax>,
+    reporting_range: lean_types::lean::language::basic::ReportingRange,
+    sync: bool,
+) -> lean_types::lean::language::basic::SnapshotTask<Obj> {
+    use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi as _};
+    let task = task_map_imports::task_map_core(f, t.task().clone().into_obj(), 0, sync as u8, 0);
+    SnapshotTask::mk(
+        stx_q,
+        reporting_range,
+        t.cancel_tk_q().clone(),
+        lean_types::Task::from_obj(task),
+    )
+}
+
+/// `DynamicSnapshot.ofTyped val`: `val` as a `Dynamic` (paired with its `TypeName`) with its
+/// snapshot tree.
+pub fn dynamic_snapshot_of_typed(
+    inst_type_name: lean_types::init::dynamic::TypeName<Obj>,
+    inst_to_tree: lean_types::lean::language::basic::ToSnapshotTree<Obj>,
+    val: Obj,
+) -> lean_types::lean::language::basic::DynamicSnapshot {
+    use lean_types::lean::language::basic::{DynamicSnapshot, DynamicSnapshotApi as _};
+    // `Dynamic.mk val`: the type name (the `TypeName` instance's one field) paired with the value.
+    let dynamic = lean_types::Prod::<Obj, Obj>::new(inst_type_name.into_obj(), val.clone());
+    let tree = Closure::cast_ref(inst_to_tree.as_obj()).apply1(val);
+    DynamicSnapshot::mk(dynamic.into_obj(), Value::from_obj(tree))
+}
+
+/// The `toSnapshotTreeM` of `instToSnapshotTreeSnapshotLeaf` (its `_lam_0`): the leaf's snapshot
+/// transformed, without children.
+pub fn inst_to_snapshot_tree_snapshot_leaf_fn(s: Obj, trans: &Obj) -> Obj {
+    use lean_types::lean::language::basic::{
+        SnapshotLeaf, SnapshotLeafApi as _, SnapshotTree, SnapshotTreeApi as _,
+    };
+    let leaf = SnapshotLeaf::from_obj(s);
+    let snap = snapshot_transform(
+        leaf.to_snapshot().clone(),
+        SnapshotTreeTransform::cast_ref(trans),
+    );
+    SnapshotTree::mk(Value::from_obj(snap), LArray::new()).into_obj()
+}
+
+/// The `toSnapshotTreeM` of `instToSnapshotTreeDynamicSnapshot` (its `_lam_0`): the snapshot's own
+/// tree function applied to the transformation.
+pub fn inst_to_snapshot_tree_dynamic_snapshot_fn(s: Obj, trans: &Obj) -> Obj {
+    use lean_types::lean::language::basic::{DynamicSnapshot, DynamicSnapshotApi as _};
+    let d = DynamicSnapshot::from_obj(s);
+    Closure::cast_ref(d.to_snapshot_tree_m()).apply1(trans.clone())
+}
+
+/// The `monadLift` of `instMonadLiftProcessingMProcessingTIO` (its `_lam_0`): the `BaseIO` action
+/// run under the context, its value as `IO`'s result.
+pub fn inst_monad_lift_processing_m_fn(act: Obj, ctx: Obj) -> Obj {
+    let v = Closure::cast_ref(&act).apply2(ctx, Obj::boxed(0));
+    lean_obj::closure::est_out(Ok(v))
+}
+
+mod snapshot_tree_paps {
+    lean_obj::import! {
+        pub pap fn leaf() -> lean_obj::closure::Closure = "l_Lean_Language_instToSnapshotTreeSnapshotLeaf___lam__0___boxed" / 2;
+        pub pap fn dynamic() -> lean_obj::closure::Closure = "l_Lean_Language_instToSnapshotTreeDynamicSnapshot___lam__0___boxed" / 2;
+        pub pap fn tree() -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTree_transform___boxed" / 2;
+        pub pap fn monad_lift() -> lean_obj::closure::Closure = "l_Lean_Language_instMonadLiftProcessingMProcessingTIO___lam__0___boxed" / 4;
+    }
+}
+
+/// `instToSnapshotTreeSnapshotLeaf`.
+pub fn inst_to_snapshot_tree_snapshot_leaf() -> Obj {
+    snapshot_tree_paps::leaf().into_obj()
+}
+
+/// `instToSnapshotTreeDynamicSnapshot`.
+pub fn inst_to_snapshot_tree_dynamic_snapshot() -> Obj {
+    snapshot_tree_paps::dynamic().into_obj()
+}
+
+/// `instToSnapshotTreeSnapshotTree`: `SnapshotTree.transform`.
+pub fn inst_to_snapshot_tree_snapshot_tree() -> Obj {
+    snapshot_tree_paps::tree().into_obj()
+}
+
+/// `instMonadLiftProcessingMProcessingTIO`.
+pub fn inst_monad_lift_processing_m_processing_t_io() -> Obj {
+    snapshot_tree_paps::monad_lift().into_obj()
+}
+
+// ---------------------------------------------------------------------------------------------
+// The generic leftovers (docstring track, handed over by frontend): the `Inhabited` and
+// `ToSnapshotTree` instances, `cancelRec`, `toTyped?`, and the `[Monad m]`-generic `forM`/`foldM`
+// on their callers' `Monad m` dictionaries (slean_data::monad::Dict, the compiled bind structure).
+
+lean_obj::global! {
+    /// `Snapshot.instInhabitedDiagnostics.default`.
+    pub static DIAGNOSTICS_DEFAULT: lean_obj::Obj = "l_Lean_Language_Snapshot_instInhabitedDiagnostics_default";
+    /// `instInhabitedSnapshotTree.default`.
+    pub static SNAPSHOT_TREE_DEFAULT: lean_obj::Obj = "l_Lean_Language_instInhabitedSnapshotTree_default";
+}
+
+mod leftover_paps {
+    lean_obj::import! {
+        /// `instToSnapshotTreeTransformedSnap._redArg._lam_0 inst`.
+        pub pap fn transformed_snap(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Language_instToSnapshotTreeTransformedSnap___redArg___lam__0___boxed" / 3;
+        /// `instToSnapshotTreeOption._redArg._lam_0 inst`.
+        pub pap fn option(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0___boxed" / 3;
+        /// `SnapshotTask.cancelRec._redArg._lam_0 inst` (the recursion at `SnapshotTree`).
+        pub pap fn cancel_rec_lam_0(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__0___boxed" / 3;
+        /// `SnapshotTask.cancelRec._redArg._lam_1 inst instMonadBaseIO rec`: the children's
+        /// cancellation once the task's snapshot is there.
+        pub pap fn cancel_rec_lam_1(inst: lean_obj::Obj, monad: lean_obj::Obj, rec: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__1___boxed" / 5;
+    }
+}
+
+/// The empty trace state (`{}`).
+fn trace_state_default() -> TraceState {
+    use lean_types::lean::util::trace::TraceStateApi;
+    TraceState::mk(0, pa_empty())
+}
+
+/// `instance : Inhabited Snapshot`: no description, the default diagnostics.
+pub fn inst_inhabited_snapshot() -> Snapshot {
+    Snapshot::mk(
+        LString::new(""),
+        Diagnostics::from_obj(DIAGNOSTICS_DEFAULT.get().clone()),
+        LOption::none(),
+        trace_state_default(),
+        false,
+    )
+}
+
+/// `instance : Inhabited SnapshotLeaf` (a leaf is its snapshot).
+pub fn inst_inhabited_snapshot_leaf() -> Snapshot {
+    inst_inhabited_snapshot()
+}
+
+/// `instance : Inhabited DynamicSnapshot`: an empty leaf, described by the instance's name (the
+/// `desc` auto-param).
+pub fn inst_inhabited_dynamic_snapshot() -> lean_types::lean::language::basic::DynamicSnapshot {
+    let n = ["Lean", "Language", "instInhabitedDynamicSnapshot"]
+        .iter()
+        .fold(
+            <Name as lean_types::init::prelude::NameApi>::anonymous(),
+            |n, s| <Name as lean_types::init::prelude::NameApi>::str(n, LString::new(s)),
+        );
+    let leaf = Snapshot::mk(
+        name_to_string(n, true),
+        diagnostics_empty(),
+        LOption::none(),
+        trace_state_default(),
+        false,
+    );
+    let leaf_type = ["Lean", "Language", "SnapshotLeaf"].iter().fold(
+        <Name as lean_types::init::prelude::NameApi>::anonymous(),
+        |n, s| <Name as lean_types::init::prelude::NameApi>::str(n, LString::new(s)),
+    );
+    dynamic_snapshot_of_typed(
+        lean_types::init::dynamic::TypeName::from_obj(leaf_type.into_obj()),
+        ToSnapshotTree::from_obj(inst_to_snapshot_tree_snapshot_leaf()),
+        leaf.into_obj(),
+    )
+}
+
+/// `instance [Inhabited α] : Inhabited (TransformedSnap α)`: the default value, untransformed.
+pub fn inst_inhabited_transformed_snap(inst: Obj) -> Obj {
+    use lean_types::lean::language::basic::{TransformedSnap, TransformedSnapApi};
+    TransformedSnap::<Obj>::mk(inst, DEFAULT_TRANSFORM.get().clone()).into_obj()
+}
+
+/// `instance [ToSnapshotTree α] : ToSnapshotTree (TransformedSnap α)`.
+pub fn inst_to_snapshot_tree_transformed_snap(inst: Obj) -> Obj {
+    leftover_paps::transformed_snap(inst).into_obj()
+}
+
+/// `instToSnapshotTreeTransformedSnap._lam_0 inst s r`: `s.raw`'s tree under `r` composed with
+/// `s`'s transform.
+pub fn inst_to_snapshot_tree_transformed_snap_lam_0(inst: Obj, s: Obj, r: &Obj) -> Obj {
+    use lean_types::lean::language::basic::{TransformedSnap, TransformedSnapApi};
+    let s = TransformedSnap::<Obj>::from_obj(s);
+    let r = compose(SnapshotTreeTransform::cast_ref(r).clone(), s.transform());
+    Closure::cast_ref(&inst).apply2(s.raw().clone(), r.into_obj())
+}
+
+/// `instance [ToSnapshotTree α] : ToSnapshotTree (Option α)`.
+pub fn inst_to_snapshot_tree_option(inst: Obj) -> Obj {
+    leftover_paps::option(inst).into_obj()
+}
+
+/// `instToSnapshotTreeOption._lam_0 inst a? r`: `a`'s tree, or the default one.
+pub fn inst_to_snapshot_tree_option_lam_0(inst: Obj, a: Obj, r: &Obj) -> Obj {
+    match LOption::<Obj>::from_obj(a).get() {
+        Some(a) => Closure::cast_ref(&inst).apply2(a.clone(), r.clone()),
+        None => SNAPSHOT_TREE_DEFAULT.get().clone(),
+    }
+}
+
+/// `SnapshotTask.cancelRec t`: `t`'s cancellation token set, and its children's once its
+/// snapshot is there (asynchronously).
+pub fn cancel_rec(inst: Obj, t: SnapshotTask<Obj>) {
+    if let Some(tk) = t.cancel_tk_q().get() {
+        let _ = lean_calls::init::system::cancel_token::set(tk);
+    }
+    let rec = leftover_paps::cancel_rec_lam_0(inst_to_snapshot_tree_snapshot_tree());
+    let k = leftover_paps::cancel_rec_lam_1(
+        inst,
+        lean_calls::init::system::io::INST_MONAD_BASE_IO
+            .get()
+            .clone()
+            .into_obj(),
+        rec.into_obj(),
+    );
+    let _ = lean_calls::init::system::io::base_io_chain_task(
+        t.task().clone(),
+        k.into_obj(),
+        Nat::small(0),
+        true,
+    );
+}
+
+/// `DynamicSnapshot.toTyped? α snap`: the value when it is of type `α` (by its `TypeName`).
+pub fn to_typed_q(
+    inst: &Obj,
+    snap: &lean_types::lean::language::basic::DynamicSnapshot,
+) -> LOption<Obj> {
+    use lean_types::lean::language::basic::DynamicSnapshotApi;
+    lean_calls::init::dynamic::get_q_impl(
+        snap.val().as_obj(),
+        lean_types::init::dynamic::TypeName::<Obj>::cast_ref(inst),
+    )
+}
+
+/// `SnapshotTree.forM s f` at the `Monad m` instance `inst`: `f` on each snapshot, in preorder,
+/// each child task waited for.
+pub fn snapshot_tree_for_m(inst: Obj, s: SnapshotTree, f: Obj) -> Obj {
+    let d = slean_data::monad::Dict::of(&inst);
+    let x = Closure::cast_ref(&f).apply1(s.element().clone().into_obj());
+    d.bind_with(x, vec![inst, s.children().clone().into_obj(), f], |c, _| {
+        slean_data::monad::Dict::of(&c[0]).fold_with(
+            LArray::<Obj>::from_obj(c[1].clone()),
+            0,
+            Obj::boxed(0),
+            vec![c[0].clone(), c[2].clone()],
+            |_, caps, _, child| {
+                let tree =
+                    SnapshotTree::from_obj(get(SnapshotTask::<Obj>::cast_ref(child).clone()));
+                snapshot_tree_for_m(caps[0].clone(), tree, caps[1].clone())
+            },
+        )
+    })
+}
+
+/// `SnapshotTree.foldM s f init` at the `Monad m` instance `inst`: `f` folded over each snapshot,
+/// in preorder, each child task waited for.
+pub fn snapshot_tree_fold_m(inst: Obj, s: SnapshotTree, f: Obj, init: Obj) -> Obj {
+    let d = slean_data::monad::Dict::of(&inst);
+    let x = Closure::cast_ref(&f).apply2(init, s.element().clone().into_obj());
+    d.bind_with(x, vec![inst, s.children().clone().into_obj(), f], |c, a| {
+        slean_data::monad::Dict::of(&c[0]).fold_with(
+            LArray::<Obj>::from_obj(c[1].clone()),
+            0,
+            a,
+            vec![c[0].clone(), c[2].clone()],
+            |_, caps, acc, child| {
+                let tree =
+                    SnapshotTree::from_obj(get(SnapshotTask::<Obj>::cast_ref(child).clone()));
+                snapshot_tree_fold_m(caps[0].clone(), tree, caps[1].clone(), acc)
+            },
+        )
+    })
+}
+
+// ----- The leftovers' entries
+
+/// `instInhabitedSnapshot`.
+pub fn entry_inst_inhabited_snapshot() -> Snapshot {
+    inst_inhabited_snapshot()
+}
+
+/// `instInhabitedSnapshotLeaf`.
+pub fn entry_inst_inhabited_snapshot_leaf() -> Snapshot {
+    inst_inhabited_snapshot_leaf()
+}
+
+/// `instInhabitedDynamicSnapshot`.
+pub fn entry_inst_inhabited_dynamic_snapshot() -> lean_types::lean::language::basic::DynamicSnapshot
+{
+    inst_inhabited_dynamic_snapshot()
+}
+
+/// `instInhabitedTransformedSnap` (`α` erased).
+pub fn entry_inst_inhabited_transformed_snap(inst: Obj) -> Obj {
+    inst_inhabited_transformed_snap(inst)
+}
+
+/// `instToSnapshotTreeTransformedSnap` (`α` erased).
+pub fn entry_inst_to_snapshot_tree_transformed_snap(inst: ToSnapshotTree<Obj>) -> Obj {
+    inst_to_snapshot_tree_transformed_snap(inst.into_obj())
+}
+
+/// `instToSnapshotTreeOption` (`α` erased).
+pub fn entry_inst_to_snapshot_tree_option(inst: ToSnapshotTree<Obj>) -> Obj {
+    inst_to_snapshot_tree_option(inst.into_obj())
+}
+
+/// `SnapshotTask.cancelRec` (`α` erased).
+pub fn entry_cancel_rec(inst: Obj, t: Obj) -> Obj {
+    cancel_rec(inst, SnapshotTask::<Obj>::from_obj(t));
+    Obj::boxed(0)
+}
+
+/// `DynamicSnapshot.toTyped?` (`α` erased).
+pub fn entry_to_typed_q(
+    inst: &lean_types::init::dynamic::TypeName<Obj>,
+    snap: &lean_types::lean::language::basic::DynamicSnapshot,
+) -> LOption<Obj> {
+    to_typed_q(inst.as_obj(), snap)
+}
+
+/// `SnapshotTree.forM` (`m` erased).
+pub fn entry_snapshot_tree_for_m(inst: Obj, s: Obj, f: Obj) -> Obj {
+    snapshot_tree_for_m(inst, SnapshotTree::from_obj(s), f)
+}
+
+/// `SnapshotTree.foldM` (`m` and `α` erased).
+pub fn entry_snapshot_tree_fold_m(inst: Obj, s: Obj, f: Obj, init: Obj) -> Obj {
+    snapshot_tree_fold_m(inst, SnapshotTree::from_obj(s), f, init)
+}

@@ -1,0 +1,580 @@
+//! Type inference: the types of terms (in an environment of values) and of values, as
+//! values. Follows Lean 4's `infer_type_core` (v4.36.0, as ported in [`crate::tc`]).
+
+use slean_term::decl::*;
+use slean_term::*;
+
+use super::Vk;
+use super::value::*;
+use crate::tc::{R, reject};
+
+/// Entries of the direct-mapped cache in front of the memos of inference.
+pub(super) const INFER_CACHE: usize = 1 << 13;
+
+/// An entry of the inference cache: term, environment, substitution, type, the
+/// universe parameters it is valid under (`LevelsId::EMPTY`: any), and whether the
+/// term was checked (a checked result also answers inference-only queries).
+#[derive(Clone, Copy)]
+pub(super) struct InferEntry {
+    pub e: u32,
+    pub env: u32,
+    pub sub: u32,
+    pub t: V,
+    pub tag: LevelsId,
+    pub checked: bool,
+}
+
+impl InferEntry {
+    pub(super) const EMPTY: InferEntry = InferEntry {
+        e: u32::MAX,
+        env: 0,
+        sub: 0,
+        t: V(0),
+        tag: LevelsId::EMPTY,
+        checked: false,
+    };
+}
+
+#[inline(always)]
+fn infer_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
+    let h = mix2(u64::from(e.0) | (u64::from(sub.0) << 32), u64::from(env.0));
+    (h as usize) & (INFER_CACHE - 1)
+}
+
+/// Entries of the projected inference table ([`Vk::infer_slow`]): open applications by
+/// term and substitution, with the environment of their last inference.
+pub(super) const INFER_PROJ: usize = 1 << 15;
+
+#[inline(always)]
+fn proj_slot(e: ExprId, sub: Sub) -> usize {
+    (mix2(u64::from(e.0), u64::from(sub.0)) as usize) & (INFER_PROJ - 1)
+}
+
+impl Vk<'_> {
+    /// The type of term `e` in `env` with substitution `sub`. In check mode
+    /// (`infer_only == false`) the term is also checked. The cache lookup is inlined; a
+    /// miss calls [`Vk::infer_slow`].
+    #[inline(always)]
+    pub(super) fn infer(&mut self, e: ExprId, env: EnvId, sub: Sub, infer_only: bool) -> R<V> {
+        let n = self.ex(e);
+        self.infer_node(e, n, env, sub, infer_only)
+    }
+
+    /// [`Vk::infer`] of term `e`, whose node `n` the caller has read.
+    #[inline(always)]
+    pub(super) fn infer_node(
+        &mut self,
+        e: ExprId,
+        n: &ExprNode,
+        env: EnvId,
+        sub: Sub,
+        infer_only: bool,
+    ) -> R<V> {
+        if n.kind() == ExprKind::BVar {
+            let v = self.env_get(env, n.raw_a())?;
+            return self.type_of(v);
+        }
+        let env = if n.loose_bvar_range() == 0 {
+            EnvId::EMPTY
+        } else {
+            env
+        };
+        stat!(self.infers);
+        let slot = infer_slot(e, env, sub);
+        let c = self.infer_cache[slot];
+        if c.e == e.0
+            && c.env == env.0
+            && c.sub == sub.0
+            && (c.checked || infer_only)
+            && (c.tag == LevelsId::EMPTY || c.tag == self.uparams)
+        {
+            if c.tag != LevelsId::EMPTY {
+                self.scoped += 1;
+            }
+            return Ok(c.t);
+        }
+        self.infer_slow(e, env, sub, infer_only, slot)
+    }
+
+    #[inline(never)]
+    fn infer_slow(
+        &mut self,
+        e: ExprId,
+        env: EnvId,
+        sub: Sub,
+        infer_only: bool,
+        slot: usize,
+    ) -> R<V> {
+        let n = self.ex(e);
+        let key = (e.0, env.0, sub.0);
+        if let Some(&(t, tag)) = self.infer_memo[0].get(&key)
+            && (tag == LevelsId::EMPTY || tag == self.uparams)
+        {
+            if tag != LevelsId::EMPTY {
+                self.scoped += 1;
+            }
+            self.infer_cache[slot] = InferEntry {
+                e: e.0,
+                env: env.0,
+                sub: sub.0,
+                t,
+                tag,
+                checked: true,
+            };
+            return Ok(t);
+        }
+        if infer_only && let Some(&(t, _)) = self.infer_memo[1].get(&key) {
+            return Ok(t);
+        }
+        // An open application inferred before in an environment that agrees with this one
+        // on every variable it reads has the same type (nano-lean's projected inference).
+        let proj = env != EnvId::EMPTY && n.kind() != ExprKind::BVar;
+        let pslot = proj_slot(e, sub);
+        if proj {
+            let c = self.infer_proj[pslot];
+            if c.e == e.0
+                && c.sub == sub.0
+                && (c.checked || infer_only)
+                && (c.tag == LevelsId::EMPTY || c.tag == self.uparams)
+                && self.agree(EnvId(c.env), env, e)
+            {
+                stat!(self.infer_proj_hits);
+                if c.tag != LevelsId::EMPTY {
+                    self.scoped += 1;
+                }
+                self.infer_cache[slot] = InferEntry { env: env.0, ..c };
+                return Ok(c.t);
+            }
+        }
+        stat!(self.infer_misses);
+        self.guard()?;
+        let mark = self.scoped;
+        let t = self.infer_miss(e, n, env, sub, infer_only)?;
+        let tag = if infer_only || self.scoped == mark {
+            LevelsId::EMPTY
+        } else {
+            self.uparams
+        };
+        self.infer_memo[infer_only as usize].insert(key, (t, tag));
+        let entry = InferEntry {
+            e: e.0,
+            env: env.0,
+            sub: sub.0,
+            t,
+            tag,
+            checked: !infer_only,
+        };
+        self.infer_cache[slot] = entry;
+        if proj {
+            self.infer_proj[pslot] = entry;
+        }
+        Ok(t)
+    }
+
+    /// Whether environments `a` and `b` hold the same values in every slot term `e`
+    /// reads.
+    fn agree(&mut self, a: EnvId, b: EnvId, e: ExprId) -> bool {
+        if a == b {
+            return true;
+        }
+        let mut m = self.support(e);
+        if m == u64::MAX {
+            return false;
+        }
+        while m != 0 {
+            let i = m.trailing_zeros();
+            m &= m - 1;
+            match (self.env_get(a, i), self.env_get(b, i)) {
+                (Ok(x), Ok(y)) if x == y => {}
+                _ => return false,
+            }
+        }
+        true
+    }
+
+    fn infer_miss(
+        &mut self,
+        e: ExprId,
+        n: &ExprNode,
+        env: EnvId,
+        sub: Sub,
+        infer_only: bool,
+    ) -> R<V> {
+        match n.view() {
+            ExprView::BVar(i) => {
+                let v = self.env_get(env, i)?;
+                self.type_of(v)
+            }
+            ExprView::Sort(l) => {
+                if !infer_only {
+                    self.check_level(l)?;
+                }
+                let l = self.subst_level(sub, l);
+                let l1 = self.st.mk_succ(l);
+                Ok(self.mk_sort(l1))
+            }
+            ExprView::Const(c, ls) => {
+                let Some(d) = self.decl(c) else {
+                    return reject(format!("unknown constant '{}'", self.name_str(c)));
+                };
+                let nls = self.st.levels(ls).len();
+                if d.cval().level_params.len() != nls {
+                    return reject(format!(
+                        "incorrect number of universe levels parameters for '{}', #{} expected, #{nls} provided",
+                        self.name_str(c),
+                        d.cval().level_params.len(),
+                    ));
+                }
+                if !infer_only {
+                    if d.is_unsafe() {
+                        return reject(format!(
+                            "invalid declaration, it uses unsafe declaration '{}'",
+                            self.name_str(c)
+                        ));
+                    }
+                    if let ConstantInfo::Defn(x) = d
+                        && x.safety == DefinitionSafety::Partial
+                    {
+                        return reject(format!(
+                            "invalid declaration, safe declaration must not contain partial declaration '{}'",
+                            self.name_str(c)
+                        ));
+                    }
+                    let levels: Vec<LevelId> = self.st.levels(ls).to_vec();
+                    for l in levels {
+                        self.check_level(l)?;
+                    }
+                }
+                let ls = self.subst_levels(sub, ls);
+                self.const_type(c, ls)
+            }
+            ExprView::App(..) => self.infer_app(e, env, sub, infer_only),
+            ExprView::Lam(_, t, b, _) => {
+                let d = self.eval(t, env, sub)?;
+                if !infer_only {
+                    let s = self.infer(t, env, sub, false)?;
+                    self.ensure_sort(s)?;
+                    let x = self.open_local(d, V::NONE);
+                    let env2 = self.push(env, x);
+                    let r = self.infer(b, env2, sub, false);
+                    self.close(x);
+                    r?;
+                }
+                let env = self.trim(env, e);
+                let open = self.open(d) || self.env_open(env);
+                Ok(self.intern(Node::new(Tag::PiTyped, open, e.0, env.0, sub.0, d.0)))
+            }
+            ExprView::Pi(_, t, b, _) => {
+                let s = self.infer(t, env, sub, infer_only)?;
+                let u = self.ensure_sort(s)?;
+                let d = self.eval(t, env, sub)?;
+                let x = self.open_local(d, V::NONE);
+                let env2 = self.push(env, x);
+                let r = self.infer(b, env2, sub, infer_only);
+                self.close(x);
+                let s2 = r?;
+                let v = self.ensure_sort(s2)?;
+                let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, v);
+                Ok(self.mk_sort(l))
+            }
+            ExprView::Let(_, t, val, b, _) => {
+                if !infer_only {
+                    let s = self.infer(t, env, sub, false)?;
+                    self.ensure_sort(s)?;
+                    let tv = self.eval(t, env, sub)?;
+                    let vt = self.infer(val, env, sub, false)?;
+                    if !self.def_eq(vt, tv)? {
+                        return reject("type mismatch at let-declaration");
+                    }
+                }
+                let v = self.eval(val, env, sub)?;
+                let env2 = self.push(env, v);
+                self.infer(b, env2, sub, infer_only)
+            }
+            ExprView::NatSmall(_) => Ok(self.w.nat),
+            ExprView::NatBig(id) => {
+                if self.base.nat(id).bits() > 8 * 128 * 1024 * 1024 {
+                    return reject(
+                        "the kernel refused a `Nat` numeral because its size exceeds the maximum",
+                    );
+                }
+                Ok(self.w.nat)
+            }
+            ExprView::Str(_) => Ok(self.w.string),
+            ExprView::MData(_, x) => self.infer(x, env, sub, infer_only),
+            ExprView::Proj(s, i, x) => {
+                let xt = self.infer(x, env, sub, infer_only)?;
+                let xv = self.eval(x, env, sub)?;
+                self.proj_type(s, i, xv, xt)
+            }
+            ExprView::FVar(_) => reject("unexpected free variable in a declaration"),
+            ExprView::MVar(_) => reject("kernel type checker does not support meta variables"),
+        }
+    }
+
+    fn infer_app(&mut self, e: ExprId, env: EnvId, sub: Sub, infer_only: bool) -> R<V> {
+        let mut args: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
+        let mut f = e;
+        loop {
+            let fnode = self.ex(f);
+            if fnode.kind() != ExprKind::App {
+                break;
+            }
+            args.push(fnode.app_arg());
+            f = fnode.app_fn();
+        }
+        args.reverse();
+        let mut ft = self.infer(f, env, sub, infer_only)?;
+        for &a in &args {
+            let an = self.ex(a);
+            let p = self.ensure_pi(ft)?;
+            if !infer_only {
+                let d = V(self.node(p).d);
+                if an.kind() == ExprKind::Lam && self.node(d).tag == Tag::Pi {
+                    if !self.check_lam(a, env, sub, d)? {
+                        return reject("application type mismatch");
+                    }
+                } else {
+                    let at = self.infer_node(a, an, env, sub, false)?;
+                    // Equal values need neither the comparison nor its mode.
+                    if at != d {
+                        if !self.is_eager_reduce(an) {
+                            if !self.def_eq(at, d)? {
+                                return reject("application type mismatch");
+                            }
+                        } else {
+                            let saved = std::mem::replace(&mut self.eager, true);
+                            let r = self.def_eq(at, d);
+                            self.eager = saved;
+                            if !r? {
+                                return reject("application type mismatch");
+                            }
+                        }
+                    }
+                }
+            }
+            let x = if self.uses_arg(p) {
+                self.eval_node(a, an, env, sub)?
+            } else {
+                self.w.dummy
+            };
+            ft = self.inst(p, x)?;
+        }
+        Ok(ft)
+    }
+
+    /// Whether `n` is `eagerReduce _ _`.
+    fn is_eager_reduce(&self, n: &ExprNode) -> bool {
+        if n.kind() != ExprKind::App {
+            return false;
+        }
+        let f = self.ex(n.app_fn());
+        f.kind() == ExprKind::App
+            && matches!(self.ex(f.app_fn()).view(), ExprView::Const(c, _) if c == self.names.eager_reduce)
+    }
+
+    /// Checks the lambda `e` (in `env`) against the Pi value `want`: what inferring its type
+    /// and comparing that with `want` decides, without building the lambda's type. Each
+    /// binder's type must be a type equal to the expected domain, and the body is checked
+    /// against the codomain instantiated with the same local.
+    pub(super) fn check_lam(&mut self, e: ExprId, env: EnvId, sub: Sub, want: V) -> R<bool> {
+        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let r = self.check_lam_in(e, env, sub, want, &mut opened);
+        for &x in opened.iter().rev() {
+            self.close(x);
+        }
+        r
+    }
+
+    fn check_lam_in(
+        &mut self,
+        mut e: ExprId,
+        mut env: EnvId,
+        sub: Sub,
+        mut want: V,
+        opened: &mut smallvec::SmallVec<[V; 8]>,
+    ) -> R<bool> {
+        while let ExprView::Lam(_, t, b, _) = self.ex(e).view() {
+            let wn = self.node(want);
+            if wn.tag != Tag::Pi {
+                break;
+            }
+            let s = self.infer(t, env, sub, false)?;
+            self.ensure_sort(s)?;
+            let d = self.eval(t, env, sub)?;
+            if !self.def_eq(d, V(wn.d))? {
+                return Ok(false);
+            }
+            let x = self.open_local(d, V::NONE);
+            opened.push(x);
+            env = self.push(env, x);
+            want = self.inst(want, x)?;
+            e = b;
+        }
+        let bt = self.infer(e, env, sub, false)?;
+        self.def_eq(bt, want)
+    }
+
+    /// The type of constant `c` at levels `ls`.
+    pub(super) fn const_type(&mut self, c: NameId, ls: LevelsId) -> R<V> {
+        if let Some(&t) = self.const_ty.get(&(c, ls)) {
+            return Ok(t);
+        }
+        let Some(d) = self.decl(c) else {
+            return reject(format!("unknown constant '{}'", self.name_str(c)));
+        };
+        let sub = self.mk_sub(&d.cval().level_params, ls);
+        let t = self.eval(d.cval().ty, EnvId::EMPTY, sub)?;
+        self.const_ty.insert((c, ls), t);
+        Ok(t)
+    }
+
+    /// `ensure_sort_core`: the level of a type.
+    pub(super) fn ensure_sort(&mut self, t: V) -> R<LevelId> {
+        let n = self.node(t);
+        if n.tag == Tag::Sort {
+            return Ok(LevelId(n.a));
+        }
+        let w = self.whnf(t)?;
+        let n = self.node(w);
+        if n.tag == Tag::Sort {
+            Ok(LevelId(n.a))
+        } else {
+            reject("type expected")
+        }
+    }
+
+    /// `ensure_pi_core`: a `Pi` value.
+    pub(super) fn ensure_pi(&mut self, t: V) -> R<V> {
+        if matches!(self.tag(t), Tag::Pi | Tag::PiTyped) {
+            return Ok(t);
+        }
+        let w = self.whnf(t)?;
+        if matches!(self.tag(w), Tag::Pi | Tag::PiTyped) {
+            Ok(w)
+        } else {
+            reject("function expected")
+        }
+    }
+
+    /// Whether the type `t` is a proposition. Its type must reduce to a sort (lean4 PR
+    /// #14807: a stuck sort is "type expected", not "not a proposition").
+    pub(super) fn is_prop(&mut self, t: V) -> R<bool> {
+        let s = self.type_of(t)?;
+        let l = self.ensure_sort(s)?;
+        Ok(crate::level::LevelOps::normalizes_to_zero(&self.st, l))
+    }
+
+    /// The type of a value.
+    pub(super) fn type_of(&mut self, v: V) -> R<V> {
+        let m = self.memo(v).ty;
+        if !m.is_none() {
+            return Ok(m);
+        }
+        self.guard()?;
+        let n = self.node(v);
+        let t = match n.tag {
+            Tag::Sort => {
+                let l = self.st.mk_succ(LevelId(n.a));
+                self.mk_sort(l)
+            }
+            Tag::Nat | Tag::NatBig => self.w.nat,
+            Tag::Str => self.w.string,
+            Tag::Pi | Tag::PiTyped => {
+                let d = V(n.d);
+                let s1 = self.type_of(d)?;
+                let u = self.ensure_sort(s1)?;
+                let x = self.open_local(d, V::NONE);
+                let r = self.inst(v, x);
+                self.close(x);
+                let b = r?;
+                // For a lambda's type, `b` is the type of the body: its sort is the codomain's.
+                let s2 = self.type_of(b)?;
+                let w = self.ensure_sort(s2)?;
+                let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
+                self.mk_sort(l)
+            }
+            Tag::Lam => {
+                let d = self.dom(v)?;
+                let open = self.open(d) || self.env_open(EnvId(n.b));
+                self.intern(Node::new(Tag::PiTyped, open, n.a, n.b, n.c, d.0))
+            }
+            Tag::Const => self.const_type(NameId(n.a), LevelsId(n.b))?,
+            Tag::FVar => self.lctx[n.a as usize].ty,
+            Tag::Proj => {
+                let x = V(n.c);
+                let xt = self.type_of(x)?;
+                self.proj_type(NameId(n.a), n.b, x, xt)?
+            }
+            Tag::App => {
+                let mut t = self.type_of(V(n.a))?;
+                for i in 0..n.c {
+                    let p = self.ensure_pi(t)?;
+                    let x = if self.uses_arg(p) {
+                        self.spine[(n.b + i) as usize]
+                    } else {
+                        self.w.dummy
+                    };
+                    t = self.inst(p, x)?;
+                }
+                t
+            }
+        };
+        self.memo_mut(v).ty = t;
+        Ok(t)
+    }
+
+    /// The type of the projection `s.i x`, where `x` has type `xt` (Lean's `infer_proj`).
+    pub(super) fn proj_type(&mut self, s: NameId, idx: u32, x: V, xt: V) -> R<V> {
+        let ty = self.whnf(xt)?;
+        let Some((i_name, i_levels, nargs)) = self.const_head(ty) else {
+            return reject("invalid projection");
+        };
+        if i_name != s {
+            return reject("invalid projection");
+        }
+        let Some(ConstantInfo::Induct(i_val)) = self.decl(i_name) else {
+            return reject("invalid projection");
+        };
+        if i_val.ctors.len() != 1 || nargs != i_val.num_params + i_val.num_indices {
+            return reject("invalid projection");
+        }
+        let nparams = i_val.num_params as usize;
+        let ctor = i_val.ctors[0];
+        let args = self.args(ty);
+        let mut r = self.const_type(ctor, i_levels)?;
+        for &a in args.iter().take(nparams) {
+            r = self.whnf(r)?;
+            if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
+                return reject("invalid projection");
+            }
+            r = self.inst(r, a)?;
+        }
+        let is_prop_type = self.is_prop(ty)?;
+        for k in 0..idx {
+            r = self.whnf(r)?;
+            if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
+                return reject("invalid projection");
+            }
+            if self.uses_arg(r) {
+                let d = V(self.node(r).d);
+                if is_prop_type && !self.is_prop(d)? {
+                    return reject("invalid projection");
+                }
+                let p = self.proj(i_name, k, x);
+                r = self.inst(r, p)?;
+            } else {
+                r = self.inst(r, self.w.dummy)?;
+            }
+        }
+        r = self.whnf(r)?;
+        if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
+            return reject("invalid projection");
+        }
+        let d = V(self.node(r).d);
+        if is_prop_type && !self.is_prop(d)? {
+            return reject("invalid projection");
+        }
+        Ok(d)
+    }
+}
