@@ -29,6 +29,10 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 - **FR12 — References.** A Lean `IO.Ref`/`ST.Ref` (a builtin reference such as `Lean.Parser.parserAliasesRef`, or a new one) MUST be readable and writable from safe Rust as `ST.Ref.get` (a new reference), `ST.Ref.set` and `ST.Ref.modify` (the value taken out while the function runs, then replaced) do, and an object that is not a reference MUST be refused (`LeanRef`).
 - **FR13 — One throwError.** *(review)* Typed Rust monads MUST throw through slean-core's `rt::monad_env::throw_error` / `throw_error_at` (any `TraceM`: the message's context added, at the current reference, `throw_error_at` replacing it as `withRef` does). slean-env's `exception` module serves the forms that are generic over Lean's instances. No crate MUST define its own.
 - **FR14 — `liftMacroM` from any elaborator handle.** `Lean.Elab.liftMacroM x` MUST be callable from safe Rust on any handle implementing `slean_elab::util::MacroLiftM` (today `TermElabM`, `TacticM` and `DoElabM`; a layer over `TermElabM` forwards every method to it), with Lean's semantics. The `Macro.Context` is built from the handle: its methods `expandMacro?`, `getCurrNamespace`, `hasDecl`, `resolveNamespace` and `resolveGlobalName` over the environment, checked options, current namespace and open declarations; its reference; its current macro scope; the Core context's `quotContext` (not the main module); and its recursion depth and maximum. The macro starts from the handle's next macro scope, and its final scope is written back. `Macro.Exception.error ref msg` MUST surface as the handle's `throwErrorAt ref msg`, and `unsupportedSyntax` as `throwUnsupportedSyntax`. The macro's recorded extra module uses MUST be recorded and its trace messages added to the handle's trace log, in order.
+- **FR15 — One shared layer for Lean's monad-generic helpers.** These MUST each have exactly one Rust implementation, in `slean_core::rt` (`log`, `monad_env`, `defaults`, `names`): logging (`logAt` and its forms, `log`, `logException`, `logLint`/`logLintIf`, `getLinterOptions`); `MonadEnv` queries (`getConstInfo`/`getAsyncConstInfo` and their `_with` forms, `getConstInfoDefn`/`Induct`/`Ctor`/`Rec`, `throwUnknownConstant`, `mkUnknownIdentifierMessage(Core)`); the `{}` contexts and states of `MetaM`/`TermElabM`; and the name builders (`name`, `hygienic_private_name`, `static_name!`). The exception is the `Lean.Exception` throws, which live in `slean_env::exception`. A port MUST call these: it MUST NOT keep a local copy, and MUST NOT call a compiled specialization of the generic declaration (`logAt._at_…`, `throwError._redArg`, …). A monad whose instance differs gets a `_with` form that takes that instance (for example `AddErrorMessageContext`), not a copy.
+- **FR16 — Lean's generic semantics at every monad.** Each helper MUST behave as the generic Lean declaration does with that monad's instances: `logAt` drops errors on synthetic sorries and honours `warningAsError`; the position comes from `replaceRef`/`getRefPos` and the file map; the message goes through the monad's `AddMessageContext`; `getConstInfo` raises the unknown-constant error with `mkUnknownIdentifierMessage`'s hint, computed over the environment; throws go through the monad's `AddErrorMessageContext`.
+- **FR17 — Dictionary forms read the compiled layouts.** Compiled code calls the instance-generic forms (`rt::log::log_at`, `log`) for any monad. They MUST read class fields at the compiled layout: fields in declaration order; a parent field holds the parent instance; a single-field class is represented by that field. (v4.36's `MonadOptions` has two fields, so `getOptions` is field 0.)
+- **FR18 — `{}` as compiled.** `rt::defaults`' contexts and states MUST equal, field by field, the closed constants that compiled Lean builds for `{}`. That covers the scalar fields (taken from the `sset` lines) and the key of the `isDefEq` configuration.
 
 ## Verification plan
 
@@ -48,6 +52,10 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR12 | `lean_ref_gets_sets_and_modifies` | unit |
 | FR13 | the oracle's hourly duplicate-helper listing; `review: no crate defines its own throwError` | unit, review |
 | FR14 | `oracle lean-tests` (tests/pkg/*: hygiene of macros expanded in module-system private scopes, which caught the main-module quotation context on Dec 11; 4561/0/2) | integration |
+| FR15 | `review: no local copy of a shared helper outside slean-core/slean-env, and no Rust naming a compiled logAt/throwError/getConstInfo specialization`; the oracle's hourly copy list; `refscan --calls` | review, CI |
+| FR16 | `oracle lean-tests` (message, synthetic-sorry and warningAsError tests); `oracle slean-tests` (unknown-constant messages, tests/lean/meta/linter_*.lean) | integration |
+| FR17 | `oracle slean-tests` on linter_init_generic.lean and unused_decidable_linter.lean (compiled generic callers on MetaM's dictionaries); `log_at_reads_monad_options_field_0` | integration, unit |
+| FR18 | `defaults_match_the_compiled_closed_constants` (structural equality against the compiled `{}` constants) | unit |
 
 ## Decision log
 
@@ -58,3 +66,7 @@ The handles live in the tier-1 core (`lean-obj`), which the generated views depe
 ### DEC-2 — `&mut` handles instead of `Copy` handles
 
 With `Copy` handles, "never hold a state cell's contents across a call into Lean" would be a convention, and a copy captured in a closure could break it. With `&mut` handles and guards the compiler enforces it (SAFETY.md). 2026-12-08.
+
+### DEC-3 — The shared layer sits in slean-core
+
+Every port crate depends on slean-core, so one copy of the monad-generic helpers (FR15) is reachable from all of them. The throws live in slean-env because they need its message helpers. The layer was built after the per-crate copies drifted apart (the oracle's hourly copy list). 2026-12-11.
