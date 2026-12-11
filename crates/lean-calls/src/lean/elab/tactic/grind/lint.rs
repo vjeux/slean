@@ -102,8 +102,3 @@ lean_obj::global! {
     /// `_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.muteExt`
     pub static MUTE_EXT: lean_obj::Obj = "l___private_Lean_Elab_Tactic_Grind_Lint_0__Lean_Elab_Tactic_Grind_muteExt";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.mkConstWithLevelParams._at_._private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.thmsToMessageData.spec_1` (calls-aux.txt)
-    pub fn meta_mk_const_with_level_params(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_mkConstWithLevelParams___at___00__private_Lean_Elab_Tactic_Grind_Lint_0__Lean_Elab_Tactic_Grind_thmsToMessageData_spec__1"(decl_name, m..4);
-}

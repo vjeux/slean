@@ -362,9 +362,7 @@ pub fn thms_to_message_data(m: &mut MetaM<'_>, thms: &Obj) -> Res<MessageData> {
     });
     let mut children = Vec::new();
     for (decl_name, counter) in data {
-        let e = lean_calls::lean::elab::tactic::grind::lint::meta_mk_const_with_level_params(
-            m, decl_name,
-        )?;
+        let e = slean_elab::info_tree::main::mk_const_with_level_params(m.inner_mut(), &decl_name)?;
         let msg = m!(
             lean_calls::lean::pretty_printer::of_const(e),
             " ↦ ",
