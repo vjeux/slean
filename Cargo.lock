@@ -1643,6 +1643,7 @@ dependencies = [
  "slean-leanobj",
  "slean-linter",
  "slean-meta",
+ "slean-parser",
  "slean-rt",
  "slean-simp",
 ]

@@ -18,7 +18,6 @@ use lean_calls::init::prelude::{
     NULL_KIND, get_arg, get_num_args, is_ident, is_of_kind, syntax_get_pos_q, syntax_get_tail_pos_q,
 };
 use lean_calls::lean::data::position::to_position;
-use lean_calls::lean::elab::info_tree::util as util_calls;
 use lean_calls::lean::expr::const_name_q;
 use lean_calls::lean::syntax::{contains as range_contains, syntax_get_range_q};
 use lean_containers::TreeMapExt;
@@ -672,9 +671,63 @@ fn lift_io<T>(m: &MetaM<'_>, r: Result<T, IoError>) -> Result<T, Exception> {
     })
 }
 
-/// `findMarkdownDocString? n` (built-in docstrings included), as `Info.docString?` specializes it.
+/// `findMarkdownDocString? n` (built-in docstrings included) at `MetaM`: `findDocString?` with the
+/// environment, the current namespace and the open declarations, default options, its IO lifted.
 fn find_doc(m: &mut MetaM<'_>, n: Name) -> Result<LOption<LString>, Exception> {
-    util_calls::find_markdown_doc_string_q_at_doc_string_q(m, n, true)
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_meta::basic::MetaOps as _;
+    let env = m.env();
+    let cold = m.inner().ctx().to_cold().clone();
+    let ns = cold.curr_namespace().clone();
+    let open_decls = cold.open_decls().clone();
+    let r = lean_calls::lean::doc_string::find_doc_string_q(
+        env,
+        n,
+        true,
+        slean_data::data::options::consts::options_empty(),
+        ns,
+        open_decls,
+    );
+    lift_io(m, r)
+}
+
+/// `getErrorExplanation? name` at `MetaM`: the environment's explanation table at `name`.
+fn get_error_explanation(
+    m: &MetaM<'_>,
+    name: &Name,
+) -> LOption<lean_types::lean::error_explanation::ErrorExplanation> {
+    use slean_meta::basic::MetaOps as _;
+    lean_calls::lean::error_explanation::get_error_explanation_raw_q(m.env(), name)
+}
+
+/// `findModuleOf? declName` at `MetaM`: the declaration must exist (`getConstInfo`); the module
+/// importing it, none for the current module's.
+fn find_module_of(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Name>, Exception> {
+    use slean_meta::basic::MetaOps as _;
+    let env = m.env();
+    if slean_meta::imports::environment_find_q(&env, &decl).is_none() {
+        slean_meta::imports::throw_unknown_constant::<lean_obj::Obj>(m, decl.clone())?;
+    }
+    let env = m.env();
+    Ok(
+        match lean_calls::lean::environment::get_module_idx_for_q(&env, &decl).get() {
+            None => LOption::none(),
+            Some(idx) => {
+                let names = lean_calls::lean::environment::all_imported_module_names(&env);
+                LOption::some(match idx.to_small().and_then(|i| names.get(i)) {
+                    Some(n) => n.clone(),
+                    None => panic_at(
+                        "Init.GetElem",
+                        "outOfBounds",
+                        18,
+                        2,
+                        "index out of bounds",
+                        Name::anonymous(),
+                    ),
+                })
+            }
+        },
+    )
 }
 
 /// `Info.docString? i`: the docstring of the constant, field, option, error name, documentation
@@ -716,7 +769,7 @@ pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exce
             ));
         }
         InfoView::OfErrorNameInfo { i: eni } => {
-            let e = util_calls::get_error_explanation_q_at_doc_string_q(m, eni.error_name())?;
+            let e = get_error_explanation(m, eni.error_name());
             return Ok(LOption::from_option(
                 e.get()
                     .map(lean_calls::lean::error_explanation::summary_with_severity),
@@ -755,7 +808,7 @@ fn lean_block(f: Format) -> Format {
 
 /// `Info.fmtHover?.fmtModule? decl` (private in Lean): `*import M*` for the module declaring `decl`.
 pub fn fmt_module_q(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Format>, Exception> {
-    let module = util_calls::find_module_of_q_at_fmt_module_q(m, decl)?;
+    let module = find_module_of(m, decl)?;
     Ok(LOption::from_option(module.get().map(|module| {
         let name = lean_calls::init::data::to_string::name::to_string(module.clone(), true);
         append(append(text("*import "), Format::text(name)), text("*"))
@@ -784,12 +837,18 @@ pub fn fmt_term_and_module_q(
     match i.view() {
         InfoView::OfTermInfo { i: ti } => {
             let is_displayable_term = ti.is_displayable_term();
-            let e = util_calls::instantiate_mvars_at_fmt_term_and_module_q(m, ti.expr().clone())?;
+            let e = {
+                use slean_meta::basic::MetaOps as _;
+                m.instantiate_mvars(ti.expr().clone())
+            };
             if matches!(e.view(), ExprView::Sort { .. }) {
                 return Ok(none());
             }
             let tp = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
-            let tp = util_calls::instantiate_mvars_at_fmt_term_and_module_q(m, tp)?;
+            let tp = {
+                use slean_meta::basic::MetaOps as _;
+                m.instantiate_mvars(tp)
+            };
             let tp_fmt = lean_calls::lean::meta::basic::pp_expr(m, tp)?;
             if let ExprView::Const { decl_name, .. } = e.view() {
                 let e_fmt = lean_calls::lean::pretty_printer::pp_signature(m, decl_name.clone())?;

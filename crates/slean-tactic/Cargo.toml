@@ -22,3 +22,4 @@ slean-env = { path = "../slean-env" }
 slean-linter = { path = "../slean-linter" }
 # The shared configuration elaborator (`declare_config_elab`, spec 002 FR20).
 slean-elab = { path = "../slean-elab" }
+slean-parser = { path = "../slean-parser" }

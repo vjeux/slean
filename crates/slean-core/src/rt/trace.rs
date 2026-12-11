@@ -114,6 +114,16 @@ pub fn add_trace<'a>(m: &mut impl TraceM<'a>, cls: &Name, msg: MessageData) -> C
     Ok(())
 }
 
+/// `addRawTrace msg`: the message, in its context, appended to the traces at the current reference
+/// (no trace class or node).
+pub fn add_raw_trace<'a>(m: &mut impl TraceM<'a>, msg: MessageData) -> CoreResult<()> {
+    let r = m.trace_core().ref_();
+    let msg = m.add_message_context(msg)?;
+    let elem = TraceElem::mk(r, msg);
+    modify_traces(m.trace_core_mut(), |t| lean::persistent_array_push(t, elem));
+    Ok(())
+}
+
 /// `trace[cls] msg`: `msg` built only when the class is enabled.
 pub fn trace<'a>(
     m: &mut impl TraceM<'a>,

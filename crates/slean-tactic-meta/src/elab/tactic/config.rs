@@ -250,22 +250,12 @@ slean_sym::name! {
 }
 
 lean_obj::import! {
-    // This module's specializations at `TermElabM` (`logException`, `addCompletionInfo`,
-    // `getConstInfo`, `throwErrorAt`, `withoutModifyingStateWithInfoAndMessages`).
+    // This module's specialization at `TermElabM` (`logException`, which the
+    // generic logging replaces when it lands).
     #[slot]
     fn log_exception(m: &mut lean_types::monad::TermM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00Lean_Elab_Tactic_elabConfig_spec__0"(ex, m..6);
-    #[slot]
-    fn add_completion_info(m: &mut lean_types::monad::TermM<'_>, info: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addCompletionInfo___at___00Lean_Elab_Tactic_elabConfig_spec__1"(info, m..6);
-    #[slot]
-    fn get_const_info(m: &mut lean_types::monad::TermM<'_>, n: Name) -> core::result::Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> = "l_Lean_getConstInfo___at___00Lean_Elab_Tactic_elabConfig_spec__2"(n, m..6);
-    #[slot]
-    fn throw_error_at(m: &mut lean_types::monad::TermM<'_>, r: Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00Lean_Elab_Tactic_elabConfig_spec__3___redArg"(r, msg, m..6);
-    #[slot]
-    fn without_modifying_state_with_info_and_messages(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_withoutModifyingStateWithInfoAndMessages___at___00Lean_Elab_Tactic_elabConfig_spec__8___redArg"(x, m..6);
     // The actions `elabConfig` wraps (as compiled Lean builds them): `withSaveInfoContext x`,
     // `withLCtx lctx localInsts x`, `Term.elabTermEnsuringType stx expectedType? ...`.
-    pap fn with_save_info_context_pap(alpha: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withSaveInfoContext___at___00Lean_Elab_Tactic_elabConfig_spec__6___boxed" / 9;
-    pap fn with_lctx_pap(alpha: lean_obj::Obj, lctx: lean_obj::Obj, local_insts: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_withLCtx___at___00Lean_Elab_Tactic_elabConfig_spec__7___boxed" / 11;
     pap fn elab_term_ensuring_type_pap(stx: lean_obj::Obj, expected_type: lean_obj::Obj, catch_ex_postpone: lean_obj::Obj, implicit_lambda: lean_obj::Obj, error_msg_header: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_elabTermEnsuringType___boxed" / 12;
     fn with_synthesize_imp(m: &mut lean_types::monad::TermM<'_>, alpha: lean_obj::Obj, k: lean_obj::Obj, postpone: u8) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_withSynthesizeImp"(alpha, k, postpone, m..6);
 }
@@ -437,7 +427,7 @@ fn elab_config_item(
         lean_calls::lean::local_context::EMPTY.get().clone(),
         struct_name.clone(),
     );
-    add_completion_info(t, info.into_obj())?;
+    slean_elab::info_tree::main::add_completion_info(t, info);
     // `withRef item.option <| expandField structName option`.
     let r = lean_calls::init::prelude::replace_ref(&option_stx, core_ctx(t).r#ref());
     let p = {
@@ -450,7 +440,7 @@ fn elab_config_item(
     };
     let (path, proj_fn) = (p.fst().clone(), p.snd().clone());
     if item.bool() {
-        let ci = get_const_info(t, proj_fn)?;
+        let ci = slean_tactic::meta::tactic::util::get_const_info(t.inner_mut(), &proj_fn)?;
         let body =
             lean_calls::lean::expr::binding_body_bang(&lean_calls::lean::declaration::r_type(&ci));
         let bool_ty = Expr::r#const(N_BOOL.get().clone(), lean_types::List::nil());
@@ -460,7 +450,7 @@ fn elab_config_item(
                 lean_calls::lean::message::of_name(option.clone()),
                 " := ...)` syntax must be used"
             );
-            throw_error_at(t, item.r#ref().clone(), msg)?;
+            return slean_tactic::elab::tactic::basic::throw_error_at_term(t, item.r#ref(), msg);
         }
     }
     // `(opt := by tacs)` uses the `tacs` syntax itself: `Unhygienic.run `(tacticSeq| $seq)`.
@@ -539,21 +529,21 @@ pub fn elab_config(
             let struct_name = Name::cast_ref(&c[0]).clone();
             let recover = c[1].unbox() != Some(0);
             let items = LArray::<ConfigItemView>::cast_ref(&c[2]).clone();
-            elab_config_body(t, &struct_name, recover, &items)
-                .map(|e| e.into_obj())
-                .map_err(|e| e.into_obj())
+            // `withLCtx {} {} (withSaveInfoContext body)`.
+            let empty = lean_calls::lean::local_context::EMPTY.get().clone();
+            with_lctx_term(t, empty, LArray::new(), |t| {
+                slean_tactic::elab::tactic::basic::with_save_info_context_term(t, |t| {
+                    elab_config_body(t, &struct_name, recover, &items)
+                })
+            })
+            .map(|e| e.into_obj())
+            .map_err(|e| e.into_obj())
         });
-    let x = with_save_info_context_pap(lean_obj::Obj::boxed(0), body.into_obj());
-    let x = with_lctx_pap(
-        lean_obj::Obj::boxed(0),
-        lean_calls::lean::local_context::EMPTY
-            .get()
-            .clone()
-            .into_obj(),
-        LArray::<lean_obj::Obj>::new().into_obj(),
-        x.into_obj(),
-    );
-    without_modifying_state_with_info_and_messages(t, x.into_obj()).map(Expr::from_obj)
+    slean_elab::term::term_elab_m::without_modifying_state_with_info_and_messages_impl(
+        t,
+        body.into_obj(),
+    )
+    .map(Expr::from_obj)
 }
 
 fn elab_config_body(
@@ -630,4 +620,18 @@ pub mod config_exports {
     ) -> Res<()> {
         super::check_command_config_elab(c, stx)
     }
+}
+
+/// `Meta.withLCtx lctx localInsts x` at `TermElabM`: `x` under the local context and instances.
+fn with_lctx_term<R>(
+    t: &mut lean_types::monad::TermM<'_>,
+    lctx: lean_types::lean::local_context::LocalContext,
+    local_insts: LArray<lean_types::lean::metavar_context::LocalInstance>,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> R,
+) -> R {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let ctx = slean_core::rt::core_m::copy_of(t.inner().ctx())
+        .with_lctx(lctx)
+        .with_local_instances(local_insts);
+    t.with_inner(|m| m.rebind(&ctx), x)
 }

@@ -119,12 +119,6 @@ lean_obj::import! {
     // compiled for the shared configuration engine).
     #[slot]
     fn elab_impossible_config(m: &mut lean_types::monad::TacticM<'_>, cfg: lean_types::init::prelude::Syntax, init: bool, log_exceptions: bool) -> core::result::Result<bool, Exception> = "l_Lean_Elab_Tactic_elabImpossibleConfig"(cfg, init, log_exceptions, m..8);
-    // `mkAuxDeclName kind` at `TacticM` and `Elab.async.set opts v` (this module's
-    // specializations).
-    #[slot]
-    fn mk_aux_decl_name(m: &mut lean_types::monad::TacticM<'_>, kind: Name) -> core::result::Result<Name, Exception> = "l_Lean_mkAuxDeclName___at___00Lean_Elab_Tactic_evalImpossible_spec__3"(kind, m..8);
-    #[slot]
-    fn option_set(opts: lean_types::lean::data::options::Options, opt: lean_types::lean::data::options::Option<lean_types::Boxed<bool>>, v: bool) -> lean_types::lean::data::options::Options = "l_Lean_Option_set___at___00Lean_Elab_Tactic_evalImpossible_spec__5"(opts, opt, v);
 }
 
 /// `evalImpossible`: `impossible (cfg)? by tacs` proves the negation of the (reverted) goal with
@@ -199,10 +193,10 @@ pub fn eval_impossible(
         let proof = meta(t).instantiate_mvars(Expr::mvar(neg_mvar_id.clone()));
         let ty = meta(t).instantiate_mvars(neg_type.clone());
         let r = slean_meta::closure::mk_value_type_closure(meta(t), &ty, &proof, false)?;
-        let aux_name = mk_aux_decl_name(t, N_IMPOSSIBLE_KIND.get().clone())?;
+        let aux_name = mk_aux_decl_name(t, N_IMPOSSIBLE_KIND.get().clone());
         with_options(
             t,
-            |opts| option_set(opts, ELAB_ASYNC.get().clone(), false),
+            |opts| option_set_bool(opts, ELAB_ASYNC.get(), false),
             |t| {
                 let level_params = List::from_vec(r.level_params.iter().cloned().collect());
                 let decl = Declaration::thm_decl(TheoremVal::mk(
@@ -238,4 +232,28 @@ pub mod exports {
     ) -> Res<()> {
         super::eval_impossible(t, stx)
     }
+}
+
+/// `mkAuxDeclName kind` at `TacticM` (`CoreM`'s `MonadDeclNameGenerator`): a name unique in the
+/// environment from the state's `auxDeclNGen`, which advances.
+fn mk_aux_decl_name(t: &mut lean_types::monad::TacticM<'_>, kind: Name) -> Name {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::{Prod, ProdApi as _};
+    let core = t.inner_mut().inner_mut().inner_mut();
+    let ngen = core.with_state(|s| s.aux_decl_n_gen().clone());
+    let env = slean_core::rt::core_m::CoreOps::env(core);
+    let p: Prod<Name, _> = slean_env::core_m_ops::mk_unique_name(env, ngen, kind);
+    let (n, ngen) = (p.fst().clone(), p.snd().clone());
+    core.state().update(|s| s.with_aux_decl_n_gen(ngen));
+    n
+}
+
+/// `opt.set opts v` for a Boolean option (`Option.set`: `opts.set opt.name v`).
+fn option_set_bool(
+    opts: lean_types::lean::data::options::Options,
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    v: bool,
+) -> lean_types::lean::data::options::Options {
+    use lean_types::lean::data::options::OptionApi as _;
+    slean_data::data::options::set_bool(opts, opt.name().clone(), v)
 }

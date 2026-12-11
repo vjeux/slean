@@ -35,17 +35,20 @@ pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResul
         }
         let tag = get_tag(m, mvar_id)?;
         // `lctx.forM fun localDecl => unless localDecl.fvarId == fvarId do if (← localDeclDependsOn
-        // localDecl fvarId) then throwTacticEx ...`: this module's specialization, whose dependency scan
-        // runs at `MetaM` directly.
-        lctx_for_m_check_deps(
-            m,
-            fvar_id.clone(),
-            mvar_id.clone(),
-            lctx.clone(),
-            &lean_obj::Nat::from_u64(0),
-        )?;
+        // localDecl fvarId) then throwTacticEx ...`, the declarations in order.
+        use slean_meta::basic::LocalDeclExt as _;
+        for decl in calls::lctx_decls(&lctx) {
+            if decl.fvar_id() == fvar_id {
+                continue;
+            }
+            if calls::local_decl_depends_on(m, &decl, fvar_id)? {
+                let y = Expr::fvar(decl.fvar_id().clone());
+                let msg = m!("variable '", y, "' depends on '", x.clone(), "'");
+                return throw_tactic_ex(m, clear, mvar_id, Some(&msg));
+            }
+        }
         let mvar_decl = m.get_mvar_decl(mvar_id)?;
-        if expr_depends_on_at_meta(m, mvar_decl.r#type().clone(), fvar_id.clone())? {
+        if slean_meta::expr_def_eq::expr_depends_on(m, mvar_decl.r#type(), fvar_id)? {
             let msg = m!("target depends on '", x, "'");
             return throw_tactic_ex(m, clear, mvar_id, Some(&msg));
         }
@@ -169,12 +172,4 @@ pub mod exports {
         let (g, rest) = super::try_clear_many_prime(m, &goal, &ids)?;
         Ok(Prod::new(g, LArray::from_vec(rest)))
     }
-}
-
-lean_obj::import! {
-    // `LocalContext.forM` specialized in `MVarId.clear` (this module's): the forward-dependency
-    // check over the local context from index `start`, throwing `clear`'s tactic error.
-    fn lctx_for_m_check_deps(m: &mut MetaM<'_>, fvar_id: FVarId, mvar_id: MVarId, lctx: lean_types::lean::local_context::LocalContext, start: &lean_obj::Nat) -> MetaResult<lean_obj::Obj> = "l_Lean_LocalContext_forM___at___00Lean_MVarId_clear_spec__1"(fvar_id, mvar_id, lctx, start, m..4);
-    // `exprDependsOn` specialized at `MetaM` in `MVarId.clear` (this module's).
-    fn expr_depends_on_at_meta(m: &mut MetaM<'_>, e: Expr, fvar_id: FVarId) -> MetaResult<bool> = "l_Lean_exprDependsOn___at___00Lean_MVarId_clear_spec__3"(e, fvar_id, m..4);
 }

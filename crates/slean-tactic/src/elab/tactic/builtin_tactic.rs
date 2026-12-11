@@ -486,7 +486,7 @@ fn eval_sep_tactics_closure() -> lean_obj::Obj {
 }
 
 /// `Term.withNarrowedArgTacticReuse argIdx act stx` at `TacticM`.
-fn with_narrowed_arg_tactic_reuse(
+pub(crate) fn with_narrowed_arg_tactic_reuse(
     t: &mut TacticM<'_>,
     arg_idx: usize,
     act: lean_obj::Obj,
@@ -1024,13 +1024,14 @@ pub fn eval_all_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub fn eval_unknown(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
     let info = CompletionInfo::tactic(stx.clone());
-    add_completion_info(t, info).map(drop)
+    slean_elab::info_tree::main::add_completion_info(t, info);
+    Ok(())
 }
 
 /// `evalTraceState`: the unsolved goals as a raw trace.
 pub fn eval_trace_state(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     let gs = get_unsolved_goals(t);
-    add_raw_trace(t, crate::elab::tactic::basic::goals_to_message_data(&gs)).map(drop)
+    slean_core::rt::trace::add_raw_trace(t, crate::elab::tactic::basic::goals_to_message_data(&gs))
 }
 
 /// `evalTraceMessage`: `trace "msg"` as a raw trace at the tactic token.
@@ -1040,7 +1041,9 @@ pub fn eval_trace_message(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
         Some(msg) => {
             let r = syntax::arg(stx, 0);
             let msg = calls::string_to_message_data(msg.as_str());
-            crate::elab::tactic::basic::with_ref(t, &r, |t| add_raw_trace(t, msg)).map(drop)
+            crate::elab::tactic::basic::with_ref(t, &r, |t| {
+                slean_core::rt::trace::add_raw_trace(t, msg)
+            })
         }
     }
 }
@@ -1059,24 +1062,19 @@ pub fn eval_dbg_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 lean_obj::import! {
-    // `addRawTrace` at `TacticM` (this module's specialization).
-    #[slot]
-    fn add_raw_trace(m: &mut TacticM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_addRawTrace___at___00Lean_Elab_Tactic_evalTraceState_spec__0"(msg, m..8);
-    // `throwIllFormedSyntax` at `TacticM` (this module's specialization; `α` erased).
-    #[slot]
-    fn throw_ill_formed_syntax_c(m: &mut TacticM<'_>, alpha: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_throwIllFormedSyntax___at___00Lean_Elab_Tactic_evalTraceMessage_spec__0"(alpha, m..8);
-    // `addCompletionInfo` at `TacticM` (this module's specialization).
-    #[slot]
-    fn add_completion_info(m: &mut TacticM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addCompletionInfo___at___00Lean_Elab_elabSetOption___at___00Lean_Elab_Tactic_elabSetOption_spec__0_spec__0"(info, m..8);
     // `liftMacroM` at `TacticM` (this module's specialization; `α` erased).
     #[slot]
     fn lift_macro_m_intro_match(m: &mut TacticM<'_>, alpha: lean_obj::Obj, x: lean_obj::Obj) -> core::result::Result<Syntax, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Tactic_evalIntroMatch_spec__0"(alpha, x, m..8);
     fn expand_match_alts_into_match_tactic_boxed(r: lean_obj::Obj, alts: lean_obj::Obj, ctx: lean_obj::Obj, st: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Term_expandMatchAltsIntoMatchTactic___boxed";
 }
 
-/// `throwIllFormedSyntax`.
+/// `throwIllFormedSyntax`: `throwError "ill-formed syntax"` at `TacticM` (the default
+/// `AddErrorMessageContext`: the current reference, the message in its full context).
 fn throw_ill_formed_syntax(t: &mut TacticM<'_>) -> TacticResult<()> {
-    throw_ill_formed_syntax_c(t, lean_obj::Obj::boxed(0)).map(drop)
+    use slean_core::rt::trace::TraceM as _;
+    let r = slean_core::rt::core_m::CoreOps::ref_(t.inner().inner().inner());
+    let msg = t.add_message_context(slean_core::rt::message::of_text("ill-formed syntax"))?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
 }
 
 /// `Term.expandMatchAltsIntoMatchTactic stx matchAlts`, run with `liftMacroM`.
@@ -1775,12 +1773,7 @@ pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 lean_obj::import! {
-    // `pushScope`, `popScope` and `elabOpenDecl decl` at `TacticM` (this module's
-    // specializations).
-    #[slot]
-    fn push_scope_spec(m: &mut TacticM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_pushScope___at___00Lean_Elab_Tactic_evalOpen_spec__2"(m..8);
-    #[slot]
-    fn pop_scope_spec(m: &mut TacticM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_popScope___at___00Lean_Elab_Tactic_evalOpen_spec__0"(m..8);
+    // `elabOpenDecl decl` at `TacticM` (this module's specialization).
     #[slot]
     fn elab_open_decl_spec(m: &mut TacticM<'_>, decl: Syntax) -> core::result::Result<lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, lean_types::lean::exception::Exception> = "l_Lean_Elab_OpenDecl_elabOpenDecl___at___00Lean_Elab_Tactic_evalOpen_spec__3"(decl, m..8);
 }
@@ -1793,7 +1786,7 @@ pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     }
     let (decl, tac) = (syntax::arg(stx, 1), syntax::arg(stx, 3));
     let r = (|| -> TacticResult<()> {
-        push_scope_spec(t)?;
+        push_or_pop_scope(t, true);
         let open_decls = elab_open_decl_spec(t, decl)?;
         let ctx = meta(t).inner().ctx().clone();
         let cold = ctx.to_cold().clone().with_open_decls(open_decls);
@@ -1804,7 +1797,7 @@ pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         )
     })();
     // `finally popScope`
-    pop_scope_spec(t)?;
+    push_or_pop_scope(t, false);
     r
 }
 
@@ -2412,4 +2405,30 @@ pub fn eval_focus(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 /// Whether `s` is a null node.
 fn is_null_node(s: &Syntax) -> bool {
     syntax::is_node_of(s, KIND_NULL.get(), syntax::args(s).iter().count())
+}
+
+/// `pushScope` (`push`) or `popScope` at `TacticM`: each registered scoped environment extension's
+/// scope pushed or popped, one `modifyEnv` each.
+fn push_or_pop_scope(t: &mut TacticM<'_>, push: bool) {
+    let exts = lean_obj::monad::LeanRef::<lean_obj::LArray<lean_obj::Obj>>::new(
+        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("scopedEnvExtensionsRef: an IO.Ref")
+    .get();
+    for ext in exts.iter() {
+        let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+            lean_obj::Obj,
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >::from_obj(ext.clone());
+        slean_meta::imports::meta_modify_env(meta(t), |env| {
+            if push {
+                slean_env::scoped_env_extension::push_scope(ext, env)
+            } else {
+                slean_env::scoped_env_extension::pop_scope(ext, env)
+            }
+        });
+    }
 }

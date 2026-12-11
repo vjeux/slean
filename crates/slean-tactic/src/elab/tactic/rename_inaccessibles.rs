@@ -22,9 +22,6 @@ pub fn init() {
 }
 
 lean_obj::import! {
-    /// `withSaveInfoContext` at `TermElabM` (this module's specialization).
-    #[slot]
-    fn with_save_info_context(m: &mut TermM<'_>, x: Obj) -> core::result::Result<Obj, Exception> = "l_Lean_Elab_withSaveInfoContext___at___00Lean_Elab_Tactic_renameInaccessibles_spec__2___redArg"(x, m..6);
     /// `logError` at `TermElabM` (this module's specialization).
     #[slot]
     fn log_error(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<Obj, Exception> = "l_Lean_logError___at___00Lean_Elab_Tactic_renameInaccessibles_spec__4"(msg, m..6);
@@ -154,7 +151,9 @@ pub fn rename_inaccessibles(
         })();
         r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
-    with_save_info_context(t, x.into_obj())?;
+    crate::elab::tactic::basic::with_save_info_context_term(t, |t| {
+        x.call(t, Vec::new()).map(drop).map_err(Exception::from_obj)
+    })?;
     calls::assign(meta(t), mvar_id, mvar_new);
     Ok(new_id)
 }

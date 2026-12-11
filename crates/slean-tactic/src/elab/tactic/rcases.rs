@@ -296,21 +296,7 @@ fn process_constructor(
     }
 }
 
-/// `mkConstWithLevelParams c`.
-fn mk_const_with_level_params(m: &mut MetaM<'_>, c: &Name) -> MetaResult<Expr> {
-    let info = lean_calls::lean::environment::environment_find_q_(m.env(), c.clone(), false);
-    let Some(info) = info.get().cloned() else {
-        return slean_meta::imports::throw_unknown_constant(m, c.clone());
-    };
-    let cv = calls::constant_info_val(&info);
-    use lean_types::lean::declaration::ConstantValApi;
-    let lvls: Vec<_> = cv
-        .level_params()
-        .iter()
-        .map(|n| lean_types::lean::level::Level::param(n.clone()))
-        .collect();
-    Ok(Expr::r#const(c.clone(), List::from_vec(lvls)))
-}
+use crate::meta::tactic::util::mk_const_with_level_params;
 
 /// `processConstructors ref params altVarNames cs ps`: the names `cases` gets, and each
 /// constructor's field patterns.

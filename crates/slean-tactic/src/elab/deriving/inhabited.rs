@@ -57,13 +57,7 @@ lean_obj::import! {
     // `Lean.enableRealizationsForConst n`.
     #[slot]
     fn enable_realizations_for_const(m: &mut lean_types::monad::CoreM<'_>, n: Name) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_enableRealizationsForConst"(n, m..2);
-    // `withExporting x isExporting` at `TermElabM` (this module's specialization).
-    #[slot]
-    fn with_exporting(m: &mut TermM<'_>, x: Obj, is_exporting: bool) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_withExporting___at___00__private_Lean_Elab_Deriving_Inhabited_0__Lean_Elab_Deriving_mkInhabitedInstanceUsing_mkInstanceCmd_x3f_spec__1___redArg"(x, is_exporting, m..6);
     // `Term.withDeclName name x`.
-    // `getConstInfoInduct` at `CommandElabM` (this module's specialization).
-    #[slot]
-    fn get_const_info_induct_cmd(m: &mut CommandM<'_>, n: Name) -> core::result::Result<InductiveVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoInduct___at___00__private_Lean_Elab_Deriving_Inhabited_0__Lean_Elab_Deriving_mkInhabitedInstance_spec__0"(n, m..2);
     #[slot]
     fn with_decl_name(m: &mut TermM<'_>, name: Name, x: Obj) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_withDeclName___redArg"(name, x, m..6);
 }
@@ -489,15 +483,7 @@ impl Using {
     /// `none` when no default value could be built.
     fn mk_instance_cmd_q(&self, t: &mut TermM<'_>) -> MetaResult<Option<Syntax>> {
         let is_exporting = !lean_calls::lean::private_name::is_private_name(&self.ctor_name);
-        let add = self.add_hypotheses;
-        let x = Closure::from_monadic_fn_with::<TermFamily>(self.caps(), 0, move |t, c, _| {
-            Using::of_caps(c, add)
-                .mk_instance_cmd_q_body(t)
-                .map(|o| lean_types::Option::from_option(o).into_obj())
-                .map_err(|e| e.into_obj())
-        });
-        let r = with_exporting(t, x.into_obj(), is_exporting)?;
-        Ok(lean_types::Option::<Syntax>::from_obj(r).get().cloned())
+        with_exporting_term(t, is_exporting, |t| self.mk_instance_cmd_q_body(t))
     }
 
     fn mk_instance_cmd_q_body(&self, t: &mut TermM<'_>) -> MetaResult<Option<Syntax>> {
@@ -792,7 +778,7 @@ pub fn mk_inhabited_instance_using(
 pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: &Name) -> MetaResult<()> {
     let n = decl_name.clone();
     super::util::cmd::without_expose_from_ctors(c, decl_name, move |c| {
-        let ind_val = get_const_info_induct_cmd(c, n.clone())?;
+        let ind_val = super::util::get_const_info_induct_cmd(c, &n)?;
         let ctors: Vec<Name> = ind_val.ctors().iter().cloned().collect();
         let do_it = |c: &mut CommandM<'_>, add: bool| -> MetaResult<bool> {
             for ctor in &ctors {
@@ -883,4 +869,33 @@ pub mod exports {
         };
         u.mk_instance_cmd_q(t).map(lean_types::Option::from_option)
     }
+}
+
+/// `withExporting x isExporting` at `TermElabM`: `x` with the environment's exporting flag set
+/// (restored after `x`, error or not), or plainly when the flag already has the value or the
+/// module is not a `module` (no `modifyEnv`, which resets `Meta.State.cache`).
+fn with_exporting_term<T>(
+    t: &mut TermM<'_>,
+    is_exporting: bool,
+    x: impl FnOnce(&mut TermM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let (is_module, old) = {
+        let env = t.inner().env();
+        (
+            lean_calls::lean::environment::header(&env).is_module(),
+            env.is_exporting(),
+        )
+    };
+    if !is_module || old == is_exporting {
+        return x(t);
+    }
+    slean_meta::imports::meta_modify_env(t.inner_mut(), |env| {
+        lean_calls::lean::environment::set_exporting(env, is_exporting)
+    });
+    let r = x(t);
+    slean_meta::imports::meta_modify_env(t.inner_mut(), |env| {
+        lean_calls::lean::environment::set_exporting(env, old)
+    });
+    r
 }

@@ -25,21 +25,12 @@ use slean_core::m;
 use slean_meta::imports::MetaResult;
 
 lean_obj::import! {
-    // `getDocStringText doc` at `CommandElabM` (this module's specialization).
-    #[slot]
-    fn get_doc_string_text(m: &mut CommandM<'_>, doc: TSyntax) -> core::result::Result<LString, Exception> = "l_Lean_getDocStringText___at___00__private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_docCommentMarkdown_spec__0"(doc, m..2);
     // The actions `docCommentMarkdown` lifts: `parseVersoDocString doc` (CoreM),
     // `(Doc.elabBlocks blocks).execForModule` (TermElabM) and `MarkdownM.run' act` (CoreM).
     pap fn parse_verso_doc_string(doc: TSyntax) -> lean_obj::closure::Closure = "l_Lean_parseVersoDocString___boxed" / 4;
     pap fn elab_blocks(blocks: Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_elabBlocks___boxed" / 11;
     pap fn exec_for_module(alpha: Obj, act: Obj, suggestion_mode: Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_DocM_execForModule___boxed" / 10;
     pap fn markdown_run(act: Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_MarkdownM_run_x27___boxed" / 4;
-    // `throwErrorAt ref msg` and `throwError msg` at `CommandElabM` (this module's
-    // specializations).
-    #[slot]
-    fn throw_error_at_cmd(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_throwErrorAt___at___00Lean_getDocStringText___at___00__private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_docCommentMarkdown_spec__0_spec__0___redArg"(r, msg, m..2);
-    #[slot]
-    fn throw_error_cmd(m: &mut CommandM<'_>, msg: MessageData) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_getDocStringText___at___00__private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_docCommentMarkdown_spec__0_spec__0_spec__1___redArg"(msg, m..2);
 }
 
 /// `docCommentMarkdown doc`: the text of a documentation comment as Markdown. A Verso comment is
@@ -67,17 +58,11 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
 }
 
 fn throw_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<T> {
-    match throw_error_at_cmd(c, r, msg) {
-        Err(e) => Err(e),
-        Ok(_) => unreachable!("throwErrorAt returned"),
-    }
+    slean_elab::syntax::throw_error_at_cmd(c, r, msg)
 }
 
 fn throw<T>(c: &mut CommandM<'_>, msg: &str) -> MetaResult<T> {
-    match throw_error_cmd(c, crate::calls::string_to_message_data(msg)) {
-        Err(e) => Err(e),
-        Ok(_) => unreachable!("throwError returned"),
-    }
+    slean_elab::syntax::throw_error_cmd(c, crate::calls::string_to_message_data(msg))
 }
 
 fn env(c: &CommandM<'_>) -> LeanEnvironment {
@@ -354,12 +339,7 @@ pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> O
 }
 
 lean_obj::import! {
-    // `customTacticName n`, `allTagsWithInfo` and `logInfo msg` at `CommandElabM` (this
-    // module's specializations).
-    #[slot]
-    fn custom_tactic_name_cmd(m: &mut CommandM<'_>, tac: Name) -> core::result::Result<lean_types::Option<LString>, Exception> = "l_Lean_Parser_Tactic_Doc_customTacticName___at___00__private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_showParserName___at___00Lean_Elab_Tactic_Doc_elabPrintTacTags_spec__6_spec__9"(tac, m..2);
-    #[slot]
-    fn all_tags_with_info_cmd(m: &mut CommandM<'_>) -> core::result::Result<lean_types::List<lean_types::Prod<Name, lean_types::Prod<LString, lean_types::Option<LString>>>>, Exception> = "l_Lean_Parser_Tactic_Doc_allTagsWithInfo___at___00Lean_Elab_Tactic_Doc_elabPrintTacTags_spec__10"(m..2);
+    // `logInfo msg` at `CommandElabM` (this module's specialization).
     #[slot]
     fn log_info_cmd(m: &mut CommandM<'_>, msg: MessageData) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_logInfo___at___00Lean_Elab_Tactic_Doc_elabPrintTacTags_spec__12"(msg, m..2);
 }
@@ -378,7 +358,7 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::level::{Level, LevelApi};
     let env = env(c);
-    let consts = lean_calls::lean::environment::constants(env);
+    let consts = lean_calls::lean::environment::constants(env.clone());
     let params: lean_types::List<Level> = match lean_containers::SMapExt::find_prime(&consts, n) {
         Some(ci) => lean_types::List::from_vec(
             lean_calls::lean::declaration::level_params(ci)
@@ -388,7 +368,7 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
         ),
         None => lean_types::List::nil(),
     };
-    let custom = custom_tactic_name_cmd(c, n.clone())?.get().cloned();
+    let custom = slean_parser::safe::tactic_doc::custom_tactic_name_in(env.clone(), &n);
     let tok = match custom {
         Some(s) => Format::text(s),
         None => match tree::get_entry(&name_cmp, firsts, n.as_obj()) {
@@ -459,7 +439,11 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
             }
         }
     };
-    let tags = all_tags_with_info_cmd(c)?;
+    let tags = lean_types::List::<
+        lean_types::Prod<Name, lean_types::Prod<LString, lean_types::Option<LString>>>,
+    >::from_obj(
+        slean_parser::safe::tactic_doc::enumerate_entries::all_tags_with_info_in(env.clone()),
+    );
     let mut descrs = Vec::new();
     for t in tags.iter() {
         let (name, user, docs) = (t.fst(), t.snd().fst(), t.snd().snd().get());
@@ -671,4 +655,36 @@ pub mod exports {
         crate::init_ports();
         super::add_first_tokens(&tactics, &table, firsts)
     }
+}
+
+/// `getDocStringText doc` at `CommandElabM`: the text of the comment's body, or an error at `doc`.
+fn get_doc_string_text(
+    c: &mut CommandM<'_>,
+    doc: TSyntax,
+) -> core::result::Result<LString, Exception> {
+    let raw = doc.raw().clone();
+    let body = lean_calls::init::prelude::get_arg(&raw, &lean_obj::Nat::small(1));
+    if let lean_types::init::prelude::SyntaxView::Node { kind, args, .. } = body.view()
+        && *kind == comment_body_kind()
+        && args.len() == 2
+        && let lean_types::init::prelude::SyntaxView::Atom { val, .. } =
+            args.get(0).expect("two").view()
+    {
+        return Ok(val.clone());
+    }
+    slean_elab::syntax::throw_error_at_cmd(
+        c,
+        &raw,
+        slean_core::m!(
+            "unexpected doc string",
+            slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(&raw))
+        ),
+    )
+}
+
+/// `` `Lean.Parser.Command.commentBody ``.
+fn comment_body_kind() -> Name {
+    ["Lean", "Parser", "Command", "commentBody"]
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }

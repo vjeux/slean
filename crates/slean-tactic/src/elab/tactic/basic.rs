@@ -485,15 +485,9 @@ lean_obj::import! {
     // `checkDeprecatedSyntax` at `TacticM` (this module's specialization).
     #[slot]
     fn check_deprecated_syntax(m: &mut TacticM<'_>, stx: Syntax, macro_stack: List<lean_types::lean::elab::util::MacroStackElem>) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_Elab_checkDeprecatedSyntax___at___00Lean_Elab_Tactic_evalTactic_spec__2"(stx, macro_stack, m..8);
-    // `isIncrementalElab` at `TacticM` (this module's specialization).
-    #[slot]
-    fn is_incremental_elab(m: &mut TacticM<'_>, decl: Name) -> core::result::Result<lean_types::Boxed<bool>, Exception> = "l_Lean_Elab_isIncrementalElab___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_eval_spec__2"(decl, m..8);
     // `recordExtraModUseFromDecl` at `TacticM` (this module's specialization).
     #[slot]
     fn record_extra_mod_use_from_decl(m: &mut TacticM<'_>, decl: Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_recordExtraModUseFromDecl___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_eval_spec__3"(decl, is_meta, m..8);
-    // `throwMaxRecDepthAt` at `TacticM` (this module's specialization; `α` erased).
-    #[slot]
-    fn throw_max_rec_depth_at(m: &mut TacticM<'_>, alpha: lean_obj::Obj, r: Syntax) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_throwMaxRecDepthAt___at___00Lean_Elab_Tactic_evalTactic_spec__6"(alpha, r, m..8);
     fn is_deprecated_syntax(env: lean_types::lean::environment::LeanEnvironment, k: &Name) -> bool = "l_Lean_Elab_isDeprecatedSyntax";
 }
 
@@ -693,8 +687,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
     let ctx = ctx.with_ref(r.clone());
     let curr = ctx.curr_rec_depth().clone();
     if curr == *ctx.to_cold().max_rec_depth() {
-        throw_max_rec_depth_at(t, lean_obj::Obj::boxed(0), r)?;
-        unreachable!("throwMaxRecDepthAt returned");
+        return Err(slean_core::rt::core_m::max_rec_depth_error(r));
     }
     let ctx = ctx.with_curr_rec_depth(curr.add(&Nat::small(1)));
     let st = core(t).with_state(|s| s.clone());
@@ -936,7 +929,7 @@ pub fn eval(
     lean_obj::except::try_catch(
         t,
         |t| {
-            let incremental = is_incremental_elab(t, decl_name.clone())?.get();
+            let incremental = is_incremental_elab(t, &decl_name);
             without_tactic_incrementality(t, !incremental, |t| {
                 with_elaborator(t, &decl_name, |t| {
                     with_tactic_info_context(t, stx, |t| {
@@ -2254,4 +2247,87 @@ pub fn lift_meta_finishing_tactic(
         tac(m, g)?;
         Ok(List::nil())
     })
+}
+
+/// `isIncrementalElab decl` at `TacticM`: `decl` registered by `[builtin_incremental]` (the
+/// `builtinIncrementalElabs` reference) or tagged `[incremental]`.
+fn is_incremental_elab(t: &mut TacticM<'_>, decl: &Name) -> bool {
+    use lean_containers::TreeSetExt as _;
+    let builtin = lean_obj::monad::LeanRef::<
+        lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    >::new(
+        lean_calls::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
+            .get()
+            .clone(),
+    )
+    .expect("builtinIncrementalElabs: an IO.Ref")
+    .get();
+    if builtin.contains(lean_containers::name::quick_cmp, decl) {
+        return true;
+    }
+    let env = slean_core::rt::core_m::CoreOps::env(meta(t).inner());
+    slean_env::attributes::has_tag(
+        lean_calls::lean::elab::term::INCREMENTAL_ATTR.get(),
+        env,
+        decl.clone(),
+    )
+}
+
+/// `addMacroStack msg macroStack` (Lean/Elab/Util.lean) under the options `opts`: with
+/// `pp.macroStack`, the innermost expansion and then each macro call the message came from.
+pub fn add_macro_stack(
+    opts: &lean_types::lean::data::options::Options,
+    msg: MessageData,
+    stack: &List<lean_types::lean::elab::util::MacroStackElem>,
+) -> MessageData {
+    use lean_types::lean::data::options::OptionApi as _;
+    use lean_types::lean::elab::util::MacroStackElemApi as _;
+    use lean_types::lean::message::MessageDataApi as _;
+    use slean_core::rt::message::{indent_d, of_format, of_syntax, of_text};
+    let opt = lean_calls::lean::elab::util::MACRO_STACK.get();
+    if !slean_core::rt::options::get_bool(opts, opt.name(), opt.def_value().get()) {
+        return msg;
+    }
+    let Some(top) = stack.iter().next() else {
+        return msg;
+    };
+    let line = || of_format(lean_types::init::data::format::basic::Format::line());
+    let mut msg = MessageData::compose(
+        MessageData::compose(
+            MessageData::compose(msg, line()),
+            of_text("with resulting expansion"),
+        ),
+        indent_d(of_syntax(top.after())),
+    );
+    for elem in stack.iter() {
+        msg = MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(msg, line()),
+                of_text("while expanding"),
+            ),
+            indent_d(of_syntax(elem.before())),
+        );
+    }
+    msg
+}
+
+/// `throwErrorAt ref msg` at `TermElabM`: at `ref` (`withRef`), through `TermElabM`'s
+/// `AddErrorMessageContext` (`getBetterRef` over the macro stack, the message in its context and
+/// `addMacroStack`).
+pub fn throw_error_at_term<T>(
+    t: &mut lean_types::monad::TermM<'_>,
+    r: &Syntax,
+    msg: MessageData,
+) -> TacticResult<T> {
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use slean_core::rt::trace::TraceM as _;
+    let cur = t.inner().inner().ctx().r#ref().clone();
+    let r = lean_calls::init::prelude::replace_ref(r, &cur);
+    let stack = t.ctx().macro_stack().clone();
+    let r = slean_elab::util::get_better_ref(&r, &stack);
+    let msg = t.inner_mut().add_message_context(msg)?;
+    let opts = slean_env::core_m_ops::checked_options(t.inner().inner().ctx());
+    let msg = add_macro_stack(&opts, msg, &stack);
+    Err(Exception::error(r, msg))
 }

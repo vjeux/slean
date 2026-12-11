@@ -1881,9 +1881,6 @@ lean_obj::import! {
     /// `recordExtraModUse` at `TacticM` (this module's specialization).
     #[slot]
     fn record_extra_mod_use(m: &mut lean_types::monad::TacticM<'_>, mod_name: Name, is_meta: bool) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtraModUse___at___00Lean_Elab_Tactic_Omega_omegaTactic_spec__3"(mod_name, is_meta, m..8);
-    /// `getLocalHyps` at `MetaM` (this module's specialization).
-    #[slot]
-    fn get_local_hyps(m: &mut MetaM<'_>) -> core::result::Result<LArray<Expr>, lean_types::lean::exception::Exception> = "l_Lean_getLocalHyps___at___00Lean_Elab_Tactic_Omega_omegaTactic_spec__0"(m..4);
 }
 
 /// `omegaTactic cfg`: closes the main goal with `omega`, as an auxiliary theorem.
@@ -1909,7 +1906,7 @@ pub fn omega_tactic(
                 ty.clone(),
                 crate::names::anonymous(),
             )?;
-            let hyps: Vec<Expr> = get_local_hyps(m)?.iter().cloned().collect();
+            let hyps: Vec<Expr> = get_local_hyps(m);
             let mut hyp_types = Vec::with_capacity(hyps.len());
             for h in &hyps {
                 hyp_types.push(m.infer_type(h.clone())?);
@@ -2240,4 +2237,15 @@ pub mod exports {
         crate::init_ports();
         super::omega(m, facts, &g, cfg)
     }
+}
+
+/// `getLocalHyps` at `MetaM`: the local context's declarations other than implementation details,
+/// in order, as free variables.
+fn get_local_hyps(m: &MetaM<'_>) -> Vec<Expr> {
+    use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
+    crate::calls::lctx_decls(m.lctx())
+        .iter()
+        .filter(|d| !d.is_implementation_detail())
+        .map(|d| Expr::fvar(d.fvar_id().clone()))
+        .collect()
 }

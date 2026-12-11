@@ -346,6 +346,13 @@ fn with_env_pure(
     )
 }
 
+/// `customTacticName tac` on an environment (the generic entry's pure core): the tactic's custom
+/// name in `tacticNameExt`.
+pub fn custom_tactic_name_in(env: LeanEnvironment, tac: &Name) -> Option<lean_obj::LString> {
+    use lean_obj::Value as _;
+    name_map_ext_find(TACTIC_NAME_EXT.get(), env, tac).map(lean_obj::LString::from_obj)
+}
+
 /// Entries of `tagInfo` and `customTacticName`.
 pub mod lookup_entries {
     use super::*;
@@ -473,6 +480,13 @@ pub mod enumerate_entries {
         inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
     ) -> lean_obj::Obj {
         with_env_pure(inst_monad, inst_env, vec![], |_, env| {
+            all_tags_with_info_in(env)
+        })
+    }
+
+    /// `allTagsWithInfo` on an environment (the generic entry's pure core).
+    pub fn all_tags_with_info_in(env: LeanEnvironment) -> lean_obj::Obj {
+        {
             type Map = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, lean_obj::Obj>;
             let mut found = Map::empty();
             for (tag, info) in ext_entries(KNOWN_TACTIC_TAG_EXT.get(), env) {
@@ -486,6 +500,6 @@ pub mod enumerate_entries {
             let out: Vec<Prod<Name, lean_obj::Obj>> =
                 arr.into_iter().map(|(k, v)| Prod::new(k, v)).collect();
             lean_types::List::from_vec(out).into_obj()
-        })
+        }
     }
 }

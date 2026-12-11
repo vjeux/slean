@@ -253,10 +253,10 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let (used, gs) = ext_core(t.inner_mut(), &g, &pats, depth, true)?;
     let opts = lean_calls::lean::core_m::checked_options(t.inner().inner().inner().context());
     let linter = lean_calls::lean::elab::tactic::r_cases::UNUSED_R_CASES_PATTERN.get();
-    if lean_calls::lean::elab::tactic::ext::option_get_bool_at_ext(
-        &opts,
-        lean_obj::Value::as_obj(linter),
-    ) && used < pats.len()
+    if {
+        use lean_types::lean::data::options::OptionApi as _;
+        slean_core::rt::options::get_bool(&opts, linter.name(), linter.def_value().get())
+    } && used < pats.len()
     {
         let rest = &pats[used..];
         let unused = lean_calls::lean::message::and_list(List::from_vec(
@@ -356,11 +356,7 @@ pub fn with_ext_hyps<R>(
             ),
         );
     }
-    let struct_c =
-        lean_calls::lean::elab::tactic::ext::mk_const_with_level_params_at_with_ext_hyps(
-            m,
-            struct_name.clone(),
-        )?;
+    let struct_c = crate::meta::tactic::util::mk_const_with_level_params(m, struct_name)?;
     let ty = m.infer_type(struct_c.clone())?;
     let struct_name = struct_name.clone();
     m.forall_telescope(ty, false, move |m, params, _| {
@@ -486,7 +482,7 @@ pub fn mk_ext_iff_type(
     );
     let ext_thm_name = ext_thm_name.clone();
     m.with_local_context(empty, LArray::new(), move |m| {
-        let info = lean_calls::lean::elab::tactic::ext::get_const_info_at_mk_ext_iff_type(m, ext_thm_name.clone())?;
+        let info = crate::meta::tactic::util::get_const_info(m, &ext_thm_name)?;
         let ty = lean_calls::lean::declaration::r_type(&info);
         m.forall_telescope_reducing(ty, false, false, move |m, args, ty| {
             let fail_not_eq = |m: &mut MetaM<'_>, ty: &Expr| -> MRes<Expr> {

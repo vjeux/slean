@@ -1123,11 +1123,11 @@ fn eval_alts_with_reuse(
         })();
         r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+    crate::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse(
         t,
-        Nat::from_u64(induction_alts_pos(stx) as u64),
+        induction_alts_pos(stx),
         act.into_obj(),
-        stx.clone(),
+        stx,
     )?;
     Ok(())
 }
@@ -2747,15 +2747,20 @@ fn eval_alts_apply_alt_stx(
                 let act3 = move |alt_stx2: Syntax| {
                     let (gs, add_info) = (gs.clone(), add_info.clone());
                     Closure::from_monadic_fn::<TacticFamily>(1, move |t, _| {
-                        let (gs, add_info, alt_stx2) = (gs.clone(), add_info.clone(), alt_stx2.clone());
+                        let (gs, add_info, alt_stx2) =
+                            (gs.clone(), add_info.clone(), alt_stx2.clone());
                         (|| -> TacticResult<()> {
                             let cond = gs.len() != 1 || is_alt_wildcard(&alt_stx2);
-                            crate::elab::tactic::basic::without_tactic_incrementality(t, cond, |t| {
-                                for g in &gs {
-                                    eval_alt(t, g, &alt_stx2, add_info.clone())?;
-                                }
-                                Ok(())
-                            })
+                            crate::elab::tactic::basic::without_tactic_incrementality(
+                                t,
+                                cond,
+                                |t| {
+                                    for g in &gs {
+                                        eval_alt(t, g, &alt_stx2, add_info.clone())?;
+                                    }
+                                    Ok(())
+                                },
+                            )
                         })()
                         .map(|()| lean_obj::Obj::boxed(0))
                         .map_err(|e| e.into_obj())
@@ -2765,34 +2770,33 @@ fn eval_alts_apply_alt_stx(
                     let act3 = act3.clone();
                     Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
                         let rhs_q = Syntax::from_obj(args.pop().expect("one argument"));
-                        lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+                        crate::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse(
                             t,
-                            Nat::small(1),
+                            1,
                             act3(alt_stx2.clone()).into_obj(),
-                            rhs_q,
+                            &rhs_q,
                         )
-                        .map(|_| lean_obj::Obj::boxed(0))
+                        .map(|()| lean_obj::Obj::boxed(0))
                         .map_err(|e| e.into_obj())
                     })
                 };
                 let act1 = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
                     let alt_stx2 = Syntax::from_obj(args.pop().expect("one argument"));
-                    lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+                    crate::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse(
                         t,
-                        Nat::small(1),
+                        1,
                         act2(alt_stx2.clone()).into_obj(),
-                        alt_stx2,
+                        &alt_stx2,
                     )
-                    .map(|_| lean_obj::Obj::boxed(0))
+                    .map(|()| lean_obj::Obj::boxed(0))
                     .map_err(|e| e.into_obj())
                 });
-                lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+                crate::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse(
                     t,
-                    Nat::from_u64(alt_stx_idx as u64),
+                    alt_stx_idx,
                     act1.into_obj(),
-                    null_alts,
+                    &null_alts,
                 )
-                .map(drop)
             },
         )
     })

@@ -24,12 +24,10 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 }
 
 lean_obj::import! {
-    // `logWarningAt ref msg` at `TacticM` and `cbv.warning.get opts` (this module's
+    // `logWarningAt ref msg` at `TacticM` (this module's
     // specializations).
     #[slot]
     fn log_warning_at(m: &mut TacticM<'_>, r: &Syntax, msg: MessageData) -> core::result::Result<Obj, Exception> = "l_Lean_logWarningAt___at___00Lean_Elab_Tactic_Cbv_evalCbv_spec__3"(r, msg, m..8);
-    #[slot]
-    fn cbv_warning_get(opts: &Options, opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>) -> bool = "l_Lean_Option_get___at___00Lean_Elab_Tactic_Cbv_evalCbv_spec__2"(opts, opt);
 }
 
 /// `cbvLocalDecl fvarId`: the type of the hypothesis reduced by `cbv`, in its own `SymM`
@@ -173,4 +171,13 @@ pub mod exports {
         crate::init_ports();
         super::eval_decide_cbv(t, &stx)
     }
+}
+
+/// `cbv.warning.get opts` (`Option.get`: the option's value in `opts`, else its default).
+fn cbv_warning_get(
+    opts: &Options,
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+) -> bool {
+    use lean_types::lean::data::options::OptionApi as _;
+    slean_core::rt::options::get_bool(opts, opt.name(), opt.def_value().get())
 }

@@ -7,9 +7,7 @@ use crate::quote::{Q, mk_c_ident, mk_ident};
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi, Syntax};
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi, InductiveVal, InductiveValApi,
-};
+use lean_types::lean::declaration::{ConstantValApi, InductiveVal, InductiveValApi};
 use lean_types::lean::elab::deriving::util::{Context, ContextApi as _, Header, HeaderApi};
 use lean_types::lean::expr::Expr;
 use lean_types::monad::{MetaM, TermM};
@@ -64,25 +62,32 @@ fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
 
 /// `getConstInfoInduct n`.
 pub fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> MetaResult<InductiveVal> {
-    let info = lean_calls::lean::environment::environment_find_q_(m.env(), n.clone(), false);
-    match info.get().map(|i| i.view()) {
-        Some(ConstantInfoView::InductInfo { val }) => Ok(val.clone()),
-        Some(_) => crate::meta::tactic::util::throw_error(
-            m,
-            slean_core::m!(
-                "`",
-                lean_calls::lean::message::of_const_name(n.clone(), false),
-                "` is not an inductive type"
-            ),
-        ),
-        None => crate::meta::tactic::util::throw_error(
-            m,
-            slean_core::m!(
-                "Unknown constant `",
-                lean_calls::lean::message::of_const_name(n.clone(), false),
-                "`"
-            ),
-        ),
+    match slean_env::monad_env::is_inductive_core_q(m.env(), n.clone()).get() {
+        Some(val) => Ok(val.clone()),
+        None => crate::meta::tactic::util::throw_error(m, not_inductive_msg(n)),
+    }
+}
+
+/// `getConstInfoInduct`'s error: `` `n` is not an inductive type``.
+fn not_inductive_msg(n: &Name) -> lean_types::lean::message::MessageData {
+    slean_core::m!(
+        "`",
+        lean_calls::lean::message::of_const_name(n.clone(), false),
+        "` is not an inductive type"
+    )
+}
+
+/// `getConstInfoInduct n` at `CommandElabM` (`isInductiveCore?`, the environment's
+/// asynchronous constants included).
+pub fn get_const_info_induct_cmd(
+    c: &mut lean_types::monad::CommandM<'_>,
+    n: &Name,
+) -> Result<InductiveVal, lean_types::lean::exception::Exception> {
+    use lean_types::lean::elab::command::StateApi as _;
+    let env = c.with_state(|s| s.env().clone());
+    match slean_env::monad_env::is_inductive_core_q(env, n.clone()).get() {
+        Some(val) => Ok(val.clone()),
+        None => slean_elab::syntax::throw_error_cmd(c, not_inductive_msg(n)),
     }
 }
 
@@ -686,7 +691,7 @@ pub(crate) mod cmd {
 
     /// `liftTermElabM x`: `x` gets the Lean values `caps` (the closure's captures, spec 003 FR13).
     pub fn lift_term<R: Value>(
-        c: &mut CommandM<'_>,
+        c: &mut lean_types::monad::CommandM<'_>,
         caps: Vec<lean_obj::Obj>,
         x: impl Fn(&mut TermM<'_>, &[lean_obj::Obj]) -> MetaResult<R> + Send + Sync + 'static,
     ) -> MetaResult<R> {
@@ -694,12 +699,6 @@ pub(crate) mod cmd {
             x(t, c).map(|r| r.into_obj()).map_err(|e| e.into_obj())
         });
         lean_calls::lean::elab::command::lift_term_elab_m::<R>(c, k.into_obj())
-    }
-
-    lean_obj::import! {
-        // `getConstInfoInduct` and `throwError` at `CommandElabM` (this module's specializations).
-        #[slot]
-        fn get_const_info_induct_cmd(m: &mut CommandM<'_>, n: Name) -> core::result::Result<lean_types::lean::declaration::InductiveVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoInduct___at___00Lean_Elab_Deriving_withoutExposeFromCtors_spec__1"(n, m..2);
     }
 
     /// `· matches `(Parser.Term.attrInstance| expose)`.
@@ -735,17 +734,17 @@ pub(crate) mod cmd {
     /// scope's `[expose]` attributes when the type has private constructors (an error when the
     /// type itself is public and `@[expose]` was asked for).
     pub fn without_expose_from_ctors<R: Value>(
-        c: &mut CommandM<'_>,
+        c: &mut lean_types::monad::CommandM<'_>,
         type_name: &Name,
         cont: impl Fn(&mut CommandM<'_>) -> MetaResult<R> + 'static,
     ) -> MetaResult<R> {
         use lean_types::lean::declaration::InductiveValApi;
         use lean_types::lean::elab::command::scope::ScopeApi;
         use lean_types::prelude::*;
-        let ind_val = get_const_info_induct_cmd(c, type_name.clone())?;
+        let ind_val = super::get_const_info_induct_cmd(c, &type_name)?;
         let mut type_infos = Vec::new();
         for n in ind_val.all().iter() {
-            type_infos.push(get_const_info_induct_cmd(c, n.clone())?);
+            type_infos.push(super::get_const_info_induct_cmd(c, n)?);
         }
         let private_ctors = type_infos.iter().any(|i| {
             i.ctors()
@@ -807,7 +806,7 @@ pub(crate) mod cmd {
     /// environment's exporting flag set, restored afterwards; nothing changes outside a module
     /// or when the flag already has that value.
     pub fn with_exporting<R>(
-        c: &mut CommandM<'_>,
+        c: &mut lean_types::monad::CommandM<'_>,
         is_exporting: bool,
         x: impl FnOnce(&mut CommandM<'_>) -> MetaResult<R>,
     ) -> MetaResult<R> {
@@ -844,7 +843,7 @@ pub(crate) mod cmd {
 
     /// `withoutExposeFromCtors declName do let cmds ← liftTermElabM (mk declName); cmds.forM elabCommand`.
     pub fn derive_each(
-        c: &mut CommandM<'_>,
+        c: &mut lean_types::monad::CommandM<'_>,
         decl_name: &Name,
         mk: fn(&mut TermM<'_>, &Name) -> MetaResult<Vec<Syntax>>,
     ) -> MetaResult<()> {

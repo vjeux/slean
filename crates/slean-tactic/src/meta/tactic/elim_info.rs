@@ -329,9 +329,63 @@ pub fn mk_custom_eliminator(
     })
 }
 
-lean_obj::import! {
-    // `SMap.insert` at `(Bool × Array Name) ↦ Name` (this module's specialization).
-    fn smap_insert(map: lean_obj::Obj, key: lean_obj::Obj, value: Name) -> lean_obj::Obj = "l_Lean_SMap_insert___at___00Lean_Meta_addCustomEliminatorEntry_spec__0___redArg";
+/// The custom eliminators' map key `(induction, typeNames) : Bool × Array Name`, hashed and
+/// compared by Lean's instances: `mixHash (hash b) (hash ns)` with `hash true = 11`,
+/// `hash false = 13` and `hash ns = ns.foldl (fun r n => mixHash r (hash n)) 7`; `(b₁, ns₁) ==
+/// (b₂, ns₂)` is `b₁ == b₂ && ns₁ == ns₂` (`Array.isEqv` over `Name.beq`).
+pub struct ElimKeyKind;
+
+impl lean_obj::Kind for ElimKeyKind {
+    type View<'a> = &'a lean_obj::Obj;
+    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
+        o
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+fn elim_key_parts(o: &lean_obj::Obj) -> (bool, &LArray<Name>) {
+    use lean_obj::Value as _;
+    use lean_types::ProdApi as _;
+    let p = lean_types::Prod::<lean_types::Boxed<bool>, LArray<Name>>::cast_ref(o);
+    (p.fst().get(), p.snd())
+}
+
+impl lean_obj::HashEq for ElimKeyKind {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        use lean_containers::key::Key as _;
+        use lean_types::hash_eq::mix_hash;
+        let (b, ns) = elim_key_parts(o);
+        let hb = if b { 11 } else { 13 };
+        let hns = ns.iter().fold(7u64, |r, n| mix_hash(r, n.key_hash()));
+        mix_hash(hb, hns)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        use lean_containers::key::Key as _;
+        let ((ba, na), (bb, nb)) = (elim_key_parts(a), elim_key_parts(b));
+        ba == bb && na.len() == nb.len() && na.iter().zip(nb.iter()).all(|(x, y)| x.key_eq(y))
+    }
+}
+
+type ElimKey = lean_obj::Lean<ElimKeyKind>;
+
+/// `SMap.insert` at `(Bool × Array Name) ↦ Name` (Lean's `Hashable`/`BEq` instances of the key).
+fn smap_insert(map: lean_obj::Obj, key: lean_obj::Obj, value: Name) -> lean_obj::Obj {
+    let key = ElimKey::from_obj(key);
+    use lean_containers::smap::SMapExt;
+    lean_types::lean::data::s_map::SMap::<ElimKey, Name>::from_obj(map)
+        .insert(key, value)
+        .into_obj()
+}
+
+/// `SMap.find?` at the custom eliminators' map.
+fn smap_find(map: &lean_obj::Obj, key: lean_obj::Obj) -> Option<Name> {
+    use lean_containers::smap::SMapExt;
+    use lean_obj::Value as _;
+    lean_types::lean::data::s_map::SMap::<ElimKey, Name>::cast_ref(map)
+        .find(&ElimKey::from_obj(key))
+        .cloned()
 }
 
 /// `addCustomEliminator declName attrKind induction`: the eliminator registered in
@@ -364,8 +418,6 @@ lean_obj::import! {
     // `ScopedEnvExtension.getState ext env asyncMode asyncDecl` (`_redArg`: the `Inhabited σ`
     // instance first).
     fn scoped_env_ext_get_state(inst: &lean_obj::Obj, ext: &lean_obj::Obj, env: lean_obj::Obj, async_mode: &lean_obj::Obj, async_decl: u8) -> lean_obj::Obj = "l_Lean_ScopedEnvExtension_getState___redArg";
-    // `SMap.find?` at the custom eliminators' map (`(induction, key)`).
-    fn custom_eliminators_find_q(map: &lean_obj::Obj, key: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_SMap_find_x3f___at___00Lean_Meta_getCustomEliminator_x3f_spec__1___redArg";
 }
 
 /// `getCustomEliminator? targets induction`: the custom eliminator registered for the head
@@ -389,8 +441,7 @@ pub fn get_custom_eliminator_q(
     let state = custom_eliminators_state(m.env().into_obj());
     let k =
         lean_types::Prod::new(lean_types::Boxed::new(induction), LArray::from_vec(key)).into_obj();
-    let r = custom_eliminators_find_q(&state, &k);
-    Ok(lean_types::Option::<Name>::from_obj(r).get().cloned())
+    Ok(smap_find(&state, k))
 }
 
 /// `addCustomEliminatorEntry es e`: `e`'s eliminator registered under `(e.induction,
