@@ -546,7 +546,6 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 
 | crate | tier | unsafe blocks | unsafe fns | budget | under budget by |
 |---|---|--:|--:|--:|--:|
-| lean-abi | pending | 48750 | 30057 | 48751 | 1 |
 | lean-abi-gen | pending | 17 | 2 | 26 | 9 |
 | lean-calls | 2 (glue) | 0 | 0 | — | — |
 | lean-containers | 3 (forbid) | 0 | 0 | 0 | 0 |

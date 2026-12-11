@@ -62,7 +62,7 @@ Lean's implementation, minus the library people import (`Init`, `Std`), is about
 
 **One crate per subsystem:**
 ```
-lean-abi        generated: views, symbol forms, registration data, calls into Lean closures
+lean-types      generated: safe views of Lean's types (lean-calls: calls into compiled Lean)
 slean-core      Name/Level/Expr/Syntax functions, Lean.Data, Util, Environment, extensions, CoreM, messages, traces
 slean-meta      MetaM: whnf, isDefEq, inferType, instantiateMVars, type classes, discrimination trees, Match
 slean-simp      simp, simprocs, rewriting, bv_decide's frontend

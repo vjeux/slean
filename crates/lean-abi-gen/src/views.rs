@@ -1099,7 +1099,7 @@ fn is_scalar_like(ty: &RustTy) -> bool {
 }
 
 /// Types the runtime represents its own way (scalar arrays, strings, big numbers, thunks, tasks):
-/// their logical layouts are not their objects', and lean-abi's containers stand for them.
+/// their logical layouts are not their objects', and the runtime's containers stand for them.
 pub(crate) const BUILTIN_REPR: [&str; 9] = [
     "Nat",
     "Int",

@@ -2,7 +2,7 @@
 
 Which constructors and fields of the types of Init, Std, Lean and Lake compiled code builds,
 matches and reads (PORT-DESIGN.md §2, "Layouts"). A type whose layout any remaining compiled code
-touches keeps Lean's layout (a generated view, `crates/lean-abi`); a type only its own subsystem
+touches keeps Lean's layout (a generated view, `crates/lean-types`); a type only its own subsystem
 touches can become plain Rust once that subsystem is ported.
 
 Regenerate with `cargo xtask abi-gen --scan-layouts --mathlib <mathlib4 checkout>` ($LEAN_SYSROOT =

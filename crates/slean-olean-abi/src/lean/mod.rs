@@ -11,8 +11,10 @@ pub fn port_status() -> Vec<(&'static str, usize, usize)> {
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = Vec::new();
-    // slean-core's test entry points (crates/slean-core/tests/lean).
+    // slean-core's test entry points (crates/slean-core/tests/lean, and tests/abi's of the
+    // generated glue: `cargo xtask abi-selftest`).
     v.extend(slean_core::selftest::entry_points());
+    v.extend(slean_core::abi_selftest::entry_points());
     // Lean.Environment, Lean.EnvExtension and Lean.ScopedEnvExtension on the safe API (slean-env,
     // generated export! entries).
     v.extend(slean_env::exports::entry_points());

@@ -11,7 +11,7 @@ use std::process::Command;
 pub const USAGE: &str = "  gen-check [--all] [--base REV]
       spec 004 FR1: regenerates the generated sources whose inputs or outputs the commits since
       REV (default origin/main) touch (--all: every one) — lean-calls (`abi-gen --calls`), the
-      lean-abi views (`abi-gen`), the safe views and glue (`abi-gen --safe`), the port exports
+      safe views and glue (`abi-gen --safe`), the port exports
       (`abi-gen --exports`), the grammar modules (`grammar-gen --emit`) and the apply table
       (`gen-apply`) — runs `cargo fmt --all`, and fails when any file differs from the commit
       (the regenerated files are left in the tree, to commit). LEAN_SYSROOT defaults to elan's
@@ -45,12 +45,6 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             args: strs(&["abi-gen", "--calls"]),
             inputs: with(&[]),
             outputs: strs(&["crates/lean-calls/src/"]),
-        },
-        Generator {
-            name: "lean-abi views".into(),
-            args: strs(&["abi-gen"]),
-            inputs: with(&[]),
-            outputs: strs(&["crates/lean-abi/src/gen/"]),
         },
         Generator {
             name: "safe views and glue".into(),

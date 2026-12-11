@@ -1,7 +1,7 @@
 //! Exceptions and Lean's catch combinators (spec 003 FR11, spec 021 FR5).
 //!
 //! A computation in a Lean monad returns `Result<T, E>`, `E` the monad's exception type
-//! (`Lean.Exception`, generated in lean-abi, implements [`LeanException`]). Ported code catches
+//! (`Lean.Exception`, generated in lean-types, implements [`LeanException`]). Ported code catches
 //! only through the combinators here, which have the semantics of Lean's own:
 //!
 //! - [`try_catch`] is `Core.tryCatch` (the `MonadExcept` instance of `CoreM`, `MetaM` and

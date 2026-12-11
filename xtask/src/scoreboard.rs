@@ -228,7 +228,7 @@ pub fn pilots_section() -> Result<String, String> {
         .flatten()
     {
         let name = e.file_name().to_string_lossy().to_string();
-        if name == "lean-abi" || name == "slean-oracle" {
+        if name == "slean-oracle" {
             continue;
         }
         let mut found = vec![];
