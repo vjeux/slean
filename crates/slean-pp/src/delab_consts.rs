@@ -207,3 +207,45 @@ pub fn options_per_pos_insert_at(
     let opts = lean_calls::lean::data::options::insert(opts, name, value);
     options_per_pos.insert(cmp, pos, opts)
 }
+
+/// `OptionsPerPos.merge opts1 opts2` (src/Lean/PrettyPrinter/Delaborator/SubExpr.lean):
+/// `Std.TreeMap.mergeWith (fun _ => Options.mergeBy (fun _ _ dv => dv))`: each of `opts2`'s
+/// positions, in order, inserted into `opts1`, the options at a position of both merged with
+/// `opts2`'s values winning.
+pub fn options_per_pos_merge(
+    opts1: lean_types::lean_std::data::tree_map::basic::TreeMap<
+        lean_obj::Nat,
+        lean_types::lean::data::options::Options,
+    >,
+    opts2: lean_types::lean_std::data::tree_map::basic::TreeMap<
+        lean_obj::Nat,
+        lean_types::lean::data::options::Options,
+    >,
+) -> lean_types::lean_std::data::tree_map::basic::TreeMap<
+    lean_obj::Nat,
+    lean_types::lean::data::options::Options,
+> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    let cmp = |a: &lean_obj::Nat, b: &lean_obj::Nat| a.cmp(b);
+    // `fun _ _ dv => dv`
+    let second = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, a| a[2].clone());
+    opts2.foldl(opts1, |t, pos, o2| {
+        let merged = match t.get(cmp, pos).cloned() {
+            Some(o1) => lean_calls::lean::data::options::merge_by(
+                lean_obj::Value::into_obj(second.clone()),
+                o1,
+                o2.clone(),
+            ),
+            None => o2.clone(),
+        };
+        t.insert(cmp, pos.clone(), merged)
+    })
+}
+
+/// `HoleIterator.toPos iter`: its current position.
+pub fn hole_iterator_to_pos(
+    iter: &lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator,
+) -> lean_obj::Nat {
+    use lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIteratorApi as _;
+    iter.curr().clone()
+}
