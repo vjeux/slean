@@ -679,6 +679,8 @@ lean_obj::import! {
     ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 20;
     /// `ST.Prim.Ref.get`.
     fn st_ref_get_c(r: &Obj) -> Obj = "lean_st_ref_get";
+    /// `ST.Prim.mkRef`.
+    fn st_mk_ref_c(v: Obj) -> Obj = "lean_st_mk_ref";
 }
 
 /// `wrapAsync`'s closure (`_lam_1`, given the forked context's fields and state; an `EIO` action
@@ -1192,4 +1194,145 @@ pub fn throw_max_heartbeat(
     );
     let msg = MessageData::tagged(N_RUNTIME_MAX_HEARTBEATS.get().clone(), msg);
     Err(Exception::error(m.ctx().r#ref().clone(), msg))
+}
+
+// ----- `ImportM.runCoreM` (Lean source: src/Lean/CoreM.lean) -----
+
+static S_IMPORT_M: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("<ImportM>"));
+static N_UNIQ: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::NameApi;
+    Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"))
+});
+
+/// `CoreM.run`'s prologue on the state ref: the kernel's diagnostics switched to what the
+/// context's `diagnostics` flag asks (the cache reset with the environment).
+fn core_sync_diag(st: &lean_obj::monad::LeanRef<Obj>, flags: u16) {
+    use lean_types::lean::core_m::{State, StateApi};
+    let diag = flags & 512 != 0;
+    let s = State::from_obj(st.get());
+    if crate::environment::kernel_is_diagnostics_enabled(s.env()) != diag {
+        let env = crate::environment::kernel_enable_diag(s.env().clone(), diag);
+        st.set(
+            s.with_env(env)
+                .with_cache(
+                    lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+                        .get()
+                        .clone(),
+                )
+                .into_obj(),
+        );
+    }
+}
+
+/// `ImportM.runCoreM x`: `x` run in `CoreM` (`CoreM.toIO`) over the importing environment and
+/// options, a fresh state and a `<ImportM>` context; its exception an `IO.userError`.
+pub fn import_m_run_core_m(
+    x: Obj,
+    ictx: &lean_types::lean::environment::Context,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
+    use lean_types::lean::core_m::{
+        Cold, ColdApi, ContextApi, DeclNameGenerator, DeclNameGeneratorApi, State, StateApi,
+    };
+    use lean_types::lean::data::options::{OptionApi, Options};
+    use lean_types::lean::environment::ContextApi as _;
+    use lean_types::lean::exception::ExceptionView;
+    let state = State::mk(
+        ictx.env().clone(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .add(&Nat::small(1)),
+        NameGenerator::mk(N_UNIQ.get().clone(), Nat::small(1)),
+        DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil()),
+        lean_calls::lean::util::trace::INST_INHABITED_TRACE_STATE_DEFAULT
+            .get()
+            .clone(),
+        lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone(),
+        lean_calls::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+            .get()
+            .clone(),
+        lean_calls::lean::message::EMPTY.get().clone(),
+        lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
+            .get()
+            .clone(),
+        LArray::new(),
+    );
+    let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
+    let st =
+        lean_obj::monad::LeanRef::<Obj>::new(st_mk_ref_c(state.into_obj())).expect("the state ref");
+    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let max_rec = |opts: &Options| {
+        slean_data::data::options::get_nat(
+            opts,
+            rec_decl.name(),
+            rec_decl.def_value().to_u64().unwrap_or(512),
+        )
+    };
+    let empty = lean_calls::lean::data::options::EMPTY.get().clone();
+    // `{ fileName := "<ImportM>", fileMap := default }` with every other field its default
+    let flags = lean_calls::lean::core_m::of_options(&empty);
+    core_sync_diag(&st, flags);
+    // `withOptions (fun _ => ctx.opts)`
+    let opts = ictx.opts().clone();
+    let cold = Cold::mk(
+        S_IMPORT_M.get().clone(),
+        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+            .get()
+            .clone(),
+        opts.clone(),
+        max_rec(&opts),
+        Name::anonymous(),
+        lean_types::List::nil(),
+        init_heartbeats,
+        lean_calls::lean::core_m::get_max_heartbeats(&empty),
+        Name::anonymous(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        lean_types::Option::none(),
+        lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
+    );
+    let flags = lean_calls::lean::core_m::of_options(&opts);
+    let ctx = Context::mk(
+        cold,
+        Nat::small(0),
+        lean_types::init::prelude::Syntax::missing(),
+        flags,
+        false,
+        false,
+    );
+    core_sync_diag(&st, flags);
+    let r = lean_obj::closure::Closure::cast_ref(&x).apply3(
+        ctx.into_obj(),
+        st.as_obj().clone(),
+        Obj::boxed(0),
+    );
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(a) => Ok(a),
+        Err(e) => {
+            let msg = match Exception::from_obj(e).view() {
+                ExceptionView::Error { msg, .. } => {
+                    lean_calls::lean::message::message_data_to_string(msg.clone())
+                        .as_str()
+                        .to_string()
+                }
+                ExceptionView::Internal { id, .. } => {
+                    match lean_calls::lean::internal_exception_id::get_name(id) {
+                        Ok(n) => format!(
+                            "internal exception {}",
+                            lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+                        ),
+                        Err(_) => format!("internal exception #{} (unknown)", id.idx()),
+                    }
+                }
+            };
+            Err(lean_calls::init::system::io_error::user_error(
+                lean_obj::LString::new(&msg),
+            ))
+        }
+    }
 }
