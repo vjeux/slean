@@ -51,7 +51,7 @@ mod main;
 pub mod simp_m;
 pub mod simp_value;
 pub mod used;
-pub use main::decl_simp;
+pub use main::{decl_simp, decl_simp_go};
 
 type Res<T> = Result<T, Exception>;
 

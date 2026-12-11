@@ -198,6 +198,7 @@ Lean.Compiler.LCNF.Decl.elimDeadBranches = lcnf::elim_dead_branches::decl_elim_d
 Lean.Compiler.LCNF.elimDeadBranches = lcnf::elim_dead_branches::elim_dead_branches
 Lean.Compiler.LCNF.UnreachableBranches.Value.maxValueDepth = lcnf::elim_dead_branches::max_value_depth
 Lean.Compiler.LCNF.Decl.simp = lcnf::simp::decl_simp
+_private.Lean.Compiler.LCNF.Simp.0.Lean.Compiler.LCNF.Decl.simp.go = lcnf::simp::decl_simp_go
 Lean.Compiler.LCNF.Simp.simpJpCases? = lcnf::simp::jp_cases::simp_jp_cases_entry
 Lean.Compiler.LCNF.Simp.isJpCases? = lcnf::simp::jp_cases::entries::is_jp_cases_q
 _private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.isJpCases?.go = lcnf::simp::jp_cases::entries::is_jp_cases_q_go

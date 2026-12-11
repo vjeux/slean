@@ -1111,22 +1111,42 @@ pub fn decl_simp(
     decl: Decl,
     config: lean_types::lean::compiler::lcnf::simp::config::Config,
 ) -> Res<Decl> {
-    use lean_types::lean::compiler::lcnf::simp::config::ConfigApi as _;
-    let mut config = Config {
-        eta_poly: config.eta_poly(),
-        inline_partial: config.inline_partial(),
-        implemented_by: config.implemented_by(),
-        inline_defs: config.inline_defs(),
-    };
+    let mut config = config_of(&config);
     // No eta-expansion or partial inlining in template-like code, which gets no code.
     if lean_calls::lean::compiler::lcnf::basic::is_template_like(m.inner_mut(), PURE, decl.clone())?
     {
         config.eta_poly = false;
         config.inline_partial = false;
     }
+    simp_loop(m, decl, config)
+}
+
+/// The simplifier's flags of Lean's `Simp.Config`.
+fn config_of(config: &lean_types::lean::compiler::lcnf::simp::config::Config) -> Config {
+    use lean_types::lean::compiler::lcnf::simp::config::ConfigApi as _;
+    Config {
+        eta_poly: config.eta_poly(),
+        inline_partial: config.inline_partial(),
+        implemented_by: config.implemented_by(),
+        inline_defs: config.inline_defs(),
+    }
+}
+
+/// `Decl.simp.go`'s loop: `Decl.simp?` steps from a fresh state until one changes nothing.
+fn simp_loop(m: &mut CompilerM<'_>, decl: Decl, config: Config) -> Res<Decl> {
     let mut decl = decl;
     while let Some(d) = decl_simp_step(m, &decl, config)? {
         decl = d;
     }
     Ok(decl)
+}
+
+/// `Decl.simp.go decl config` (Simp.lean; the config already adjusted for template-like code),
+/// exported.
+pub fn decl_simp_go(
+    m: &mut CompilerM<'_>,
+    decl: Decl,
+    config: lean_types::lean::compiler::lcnf::simp::config::Config,
+) -> Res<Decl> {
+    simp_loop(m, decl, config_of(&config))
 }
