@@ -3019,8 +3019,6 @@ pub fn throw_or_nest_entry(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Exce
 
 mod lean_paps {
     lean_obj::import! {
-        /// `fun w => EIO.toIO' ((act.run cctx).run cmdState)` (`lean.runCommand`'s action).
-        pub pap fn run_command_action(cmd_state: lean_obj::Obj, act: lean_obj::Obj, cctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_runCommand___lam__0___boxed" / 4;
         /// `Command.elabCommand stx`, a `CommandElabM Unit` closure.
         pub pap fn elab_command(stx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabCommand___boxed" / 4;
     }
@@ -3028,19 +3026,6 @@ mod lean_paps {
 
 type CmdContext = lean_types::lean::elab::command::Context;
 type CmdState = lean_types::lean::elab::command::State;
-
-/// An `IO` result in `DocM`: an error becomes an error at the current reference.
-fn doc_lift_io<T>(m: &DocM<'_>, r: Result<T, lean_types::init::system::io_error::Error>) -> R<T> {
-    use lean_types::lean::exception::ExceptionApi;
-    match r {
-        Ok(v) => Ok(v),
-        Err(e) => {
-            let r = ds::get_ref(m);
-            let s = lean_calls::init::system::io_error::to_string(e);
-            Err(Exception::error(r, msg::of_text_string(s)))
-        }
-    }
-}
 
 /// `lean.runCommand act stx cctx cmdState`: `act` run from `cmdState` with the standard streams
 /// captured (an exception is logged and leaves the state); any output is then logged as
@@ -3052,21 +3037,25 @@ pub fn lean_run_command(
     cctx: CmdContext,
     cmd_state: CmdState,
 ) -> R<CmdState> {
-    use lean_types::init::prelude::ExceptView;
-    let action =
-        lean_paps::run_command_action(cmd_state.clone().into_obj(), act, cctx.clone().into_obj());
-    let r = doc_lift_io(
-        m,
-        c::doc_with_isolated_streams_run_command(action.into_obj(), true),
-    )?;
-    let output = r.fst().clone();
-    let cmd_state = match r.snd().view() {
-        ExceptView::Error { a0: e } => {
-            ds::log_error(m, lean_calls::lean::exception::to_message_data(e.clone()))?;
+    // `withIsolatedStreams (EIO.toIO' ((act.run cctx).run cmdState))`: the command run from
+    // `cmdState` (its `StateRefT` cell), its exception kept as a value.
+    let (output, (r, st)) = {
+        let io = ds::io(m);
+        with_isolated_streams(true, || {
+            lean_obj::monad::Layer::run(&cctx, cmd_state.clone(), io, |cm| {
+                use lean_obj::monad::MonadHandle as _;
+                let mut cm = cm.reborrow();
+                lean_obj::closure::Closure::cast_ref(&act).call(&mut cm, vec![])
+            })
+        })
+    };
+    let cmd_state = match r {
+        Err(e) => {
+            let e = Exception::from_obj(e);
+            ds::log_error(m, lean_calls::lean::exception::to_message_data(e))?;
             cmd_state
         }
-        ExceptView::Ok { a0: p } => p.snd().clone(),
-        _ => unreachable!("an Except is an error or a value"),
+        Ok(_) => st,
     };
     if trim_ascii(output.as_str()).is_empty() {
         return Ok(cmd_state);
@@ -3080,8 +3069,8 @@ pub fn lean_run_command(
         use lean_obj::monad::MonadHandle as _;
         let mut cm = cm.reborrow();
         match tok.get() {
-            Some(tok) => c::cmd_log_info_at_run_command(&mut cm, tok, out_msg),
-            None => c::cmd_log_info_run_command(&mut cm, out_msg),
+            Some(tok) => cmd_log_info(&mut cm, Some(tok.clone()), out_msg),
+            None => cmd_log_info(&mut cm, None, out_msg),
         }
     });
     match r {
@@ -3393,4 +3382,57 @@ pub mod constants {
     pub fn inst_append_doc_code() -> Obj {
         paps::append().into_obj()
     }
+}
+
+/// `logInfoAt tok msg` (or `logInfo msg` without a token) in `CommandElabM`, over its `Monad`,
+/// `MonadLog`, `AddMessageContext` and `MonadOptions` instances.
+fn cmd_log_info(
+    cm: &mut lean_types::monad::CommandM<'_>,
+    tok: Option<Syntax>,
+    msg: MessageData,
+) -> R<Obj> {
+    use lean_calls::lean::elab::command as cmd;
+    let (monad, log, ctx, opts) = (
+        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+    );
+    let action = match tok {
+        Some(tok) => lean_calls::lean::log::log_info_at::<Obj>(monad, log, ctx, opts, tok, msg),
+        None => lean_calls::lean::log::log_info::<Obj>(monad, log, ctx, opts, msg),
+    };
+    lean_obj::closure::Closure::from_obj(action)
+        .call(cm, vec![])
+        .map_err(Exception::from_obj)
+}
+
+/// `IO.FS.withIsolatedStreams x isolateStderr` (at `IO`, `x` unable to fail): `x` with stdin an
+/// empty buffer and stdout (and stderr, when isolated) a buffer, whose contents (`String.fromUTF8!`)
+/// are returned with `x`'s result; the previous streams restored, innermost first.
+fn with_isolated_streams<T>(isolate_stderr: bool, x: impl FnOnce() -> T) -> (LString, T) {
+    use lean_calls::init::system::io::{mk_ref, of_buffer, set_stderr, set_stdin, set_stdout};
+    use lean_types::init::system::io::{Buffer, BufferApi as _};
+    let empty = || {
+        Buffer::mk(
+            lean_calls::init::prelude::BYTE_ARRAY_EMPTY.get().clone(),
+            lean_obj::Nat::small(0),
+        )
+    };
+    let b_in = mk_ref(empty());
+    let b_out = mk_ref(empty());
+    let prev_in = set_stdin(of_buffer(b_in));
+    let prev_out = set_stdout(of_buffer(b_out.clone()));
+    let prev_err = isolate_stderr.then(|| set_stderr(of_buffer(b_out.clone())));
+    let r = x();
+    if let Some(p) = prev_err {
+        set_stderr(p);
+    }
+    set_stdout(prev_out);
+    set_stdin(prev_in);
+    let buf = lean_obj::monad::LeanRef::<Buffer>::new(b_out)
+        .expect("an IO.Ref")
+        .get();
+    let out = lean_calls::init::data::string::basic::from_utf8_bang(buf.data().clone());
+    (out, r)
 }
