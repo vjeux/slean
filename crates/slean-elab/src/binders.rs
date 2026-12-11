@@ -2819,7 +2819,7 @@ fn quote_auto_tactic_args(
 
 /// `mkAuxDeclName kind` at `TermElabM` (`CoreM`'s declaration name generator): a name unique in
 /// the environment, the generator advanced.
-fn term_mk_aux_decl_name(m: &mut TermM<'_>, kind: Name) -> Name {
+pub(crate) fn term_mk_aux_decl_name(m: &mut TermM<'_>, kind: Name) -> Name {
     use lean_types::lean::core_m::StateApi as _;
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.inner().inner().env().clone();

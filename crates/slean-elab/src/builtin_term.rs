@@ -38,6 +38,122 @@ fn arg(stx: &Syntax, i: u64) -> Syntax {
     lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(i))
 }
 
+// ---------------------------------------------------------------------------------------------
+// The monad operations these elaborators run at `TermElabM`, in Rust (no compiled
+// specializations of them).
+
+/// `Lean.Elab.SetOption`'s operations at `TermElabM` (`getRef`, `getOptions` as `CoreM` checks
+/// it, `throwError`, `logWarning`).
+impl crate::set_option::SetOptionM for TermM<'_> {
+    fn get_ref(&mut self) -> Syntax {
+        use lean_types::lean::core_m::ContextApi as _;
+        self.inner().inner().ctx().r#ref().clone()
+    }
+    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
+        lean_calls::lean::core_m::checked_options(self.inner().inner().ctx())
+    }
+    fn throw_error<T>(&mut self, msg: MessageData) -> Result<T> {
+        throw_error(self, msg)
+    }
+    fn log_warning(&mut self, msg: MessageData) -> Result<()> {
+        crate::log_at::log_warning(self, msg)
+    }
+}
+
+/// `withLCtx lctx localInsts x` at `TermElabM` (`mapMetaM` over `withLocalContextImp`).
+fn term_with_lctx<T>(
+    m: &mut TermM<'_>,
+    lctx: lean_types::lean::local_context::LocalContext,
+    local_insts: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
+    x: impl FnOnce(&mut TermM<'_>) -> Result<T>,
+) -> Result<T> {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let ctx = m
+        .inner()
+        .ctx()
+        .clone()
+        .with_lctx(lctx)
+        .with_local_instances(local_insts);
+    m.with_inner(|meta| meta.rebind(&ctx), |m| x(m))
+}
+
+/// `withErasedFVars fvarIds k` at `TermElabM`: `k` in the local context with the variables
+/// erased and without the local instances on them.
+fn term_with_erased_fvars<T>(
+    m: &mut TermM<'_>,
+    fvar_ids: &[lean_types::lean::expr::FVarId],
+    k: impl FnOnce(&mut TermM<'_>) -> Result<T>,
+) -> Result<T> {
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    let same = |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
+        lean_calls::init::prelude::name_beq(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
+    };
+    let meta_ctx = m.inner().ctx().clone();
+    let mut lctx = meta_ctx.lctx().clone();
+    for f in fvar_ids {
+        lctx = lean_calls::lean::local_context::erase(lctx, f);
+    }
+    let insts: Vec<_> = meta_ctx
+        .local_instances()
+        .iter()
+        .filter(|li| match li.fvar().view() {
+            ExprView::Fvar { fvar_id } => !fvar_ids.iter().any(|f| same(f, fvar_id)),
+            // `fvarId!` of a non-variable (never a local instance) is the default id.
+            _ => true,
+        })
+        .cloned()
+        .collect();
+    term_with_lctx(m, lctx, lean_obj::LArray::from_vec(insts), k)
+}
+
+/// `pushScope` (or `popScope`) at `TermElabM`: each registered scoped extension's scope pushed
+/// (or popped), through `MetaM`'s `modifyEnv`.
+fn term_push_pop_scope(m: &mut TermM<'_>, push: bool) {
+    let exts = lean_obj::monad::LeanRef::<lean_obj::LArray<lean_obj::Obj>>::new(
+        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("scopedEnvExtensionsRef: an IO.Ref")
+    .get();
+    for ext in exts.iter() {
+        let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+            lean_obj::Obj,
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >::from_obj(ext.clone());
+        crate::port_util::meta_modify_env(m.inner_mut(), |env| {
+            if push {
+                lean_calls::lean::scoped_env_extension::scoped_env_extension_push_scope(ext, env)
+            } else {
+                lean_calls::lean::scoped_env_extension::scoped_env_extension_pop_scope(ext, env)
+            }
+        });
+    }
+}
+
+/// `withExporting x` at `MetaM`: `x` with the environment's exporting flag on (module files
+/// only; `modifyEnv` resets the caches, so it is skipped when the flag does not change), the flag
+/// restored afterwards, also when `x` throws.
+fn meta_with_exporting<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T>,
+) -> Result<T> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = m.inner().env().clone();
+    let old = env.is_exporting();
+    if !lean_calls::lean::environment::header(&env).is_module() || old {
+        return x(m);
+    }
+    crate::port_util::meta_modify_env(m, |e| lean_calls::lean::environment::set_exporting(e, true));
+    let r = x(m);
+    crate::port_util::meta_modify_env(m, |e| lean_calls::lean::environment::set_exporting(e, old));
+    r
+}
+
 static WAIT_FOR_EXPECTED_TYPE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "waitForExpectedType"]));
 static TACTIC_SEQ1_INDENTED: LeanLazy<Name> =
@@ -558,11 +674,7 @@ pub fn elab_synthetic_hole(
     {
         Some(val) => {
             let val = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val)?;
-            if lean_calls::lean::elab::builtin_term::is_well_formed_at_elab_synthetic_hole(
-                m,
-                &lctx,
-                val.clone(),
-            )? {
+            if crate::term_dicts::is_well_formed(m, lctx.clone(), val.clone())? {
                 return Ok(val);
             }
             let msg = MessageData::compose(
@@ -571,24 +683,12 @@ pub fn elab_synthetic_hole(
                 ),
                 indent_expr(val),
             );
-            let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-                vec![msg.into_obj()],
-                0,
-                |m, caps, _| {
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(
-                        m,
-                        Value::from_obj(caps[0].clone()),
-                    )
-                    .map_err(|e| e.into_obj())
-                },
-            );
-            let r = lean_calls::lean::elab::builtin_term::with_lctx_at_elab_synthetic_hole(
+            term_with_lctx(
                 m,
                 decl.lctx().clone(),
                 decl.local_instances().clone(),
-                lean_obj::Value::into_obj(k),
-            )?;
-            Ok(Expr::from_obj(r))
+                |m| throw_error(m, msg),
+            )
         }
         None => {
             if lean_calls::lean::elab::builtin_term::is_delayed_assigned_at_elab_synthetic_hole(
@@ -635,7 +735,7 @@ pub fn elab_omission(
          These options can be further adjusted using 'pp.deepTerms.threshold' and 'pp.proofs.threshold'. \
          If this '⋯' was copied from the Infoview, the hover there for the original '⋯' explains which of these options led to the omission.",
     );
-    lean_calls::lean::elab::builtin_term::log_warning_at_elab_omission(m, msg)?;
+    crate::log_at::log_warning(m, msg)?;
     elab_hole(m, stx, expected_type_q)
 }
 
@@ -1025,19 +1125,12 @@ pub fn elab_value_of(
         .get()
         .cloned()
     else {
-        lean_calls::lean::elab::builtin_term::throw_unknown_constant_at_elab_value_of(
-            m,
-            &ident,
-            lean_calls::init::prelude::get_id(&ident),
-        )?;
-        unreachable!("throwUnknownConstantAt returns no value");
+        let n = lean_calls::init::prelude::get_id(&ident);
+        return crate::term_dicts::throw_unknown_constant_at(m, ident.clone(), n);
     };
     match e.view() {
         ExprView::Const { decl_name, us } => {
-            let cinfo = lean_calls::lean::elab::builtin_term::get_const_info_at_elab_value_of(
-                m,
-                decl_name.clone(),
-            )?;
+            let cinfo = crate::term_dicts::get_const_info(m, decl_name.clone())?;
             if !lean_calls::lean::declaration::has_value(&cinfo, false) {
                 lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
                     m,
@@ -1107,11 +1200,7 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
     let body = lean_calls::init::prelude::get_arg(stx, &n(3));
     let can_clear = (|| -> Result<bool> {
         if let Some(et) = expected_type_q.get().cloned() {
-            if lean_calls::lean::elab::builtin_term::expr_depends_on_at_elab_clear(
-                m,
-                et,
-                fvar_id.clone(),
-            )? {
+            if slean_meta::expr_def_eq::expr_depends_on(m.inner_mut(), &et, &fvar_id)? {
                 return Ok(false);
             }
         }
@@ -1130,27 +1219,9 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
     if !can_clear {
         return tem::elab_term(m, body, expected_type_q, true, true);
     }
-    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-        vec![body.clone().into_obj(), expected_type_q.clone().into_obj()],
-        0,
-        move |m, caps, _args| {
-            tem::elab_term(
-                m,
-                Syntax::from_obj(caps[0].clone()),
-                LOption::<Expr>::from_obj(caps[1].clone()),
-                true,
-                true,
-            )
-            .map(Value::into_obj)
-            .map_err(|e| e.into_obj())
-        },
-    );
-    let r = lean_calls::lean::elab::builtin_term::with_erased_fvars_at_elab_clear(
-        m,
-        &lean_obj::LArray::from_vec(vec![fvar_id]),
-        k.into_obj(),
-    )?;
-    Ok(Expr::from_obj(r))
+    term_with_erased_fvars(m, &[fvar_id], move |m| {
+        tem::elab_term(m, body, expected_type_q, true, true)
+    })
 }
 
 /// `elabDoubleQuotedName`: ``` ``c ```: the resolved constant name as an expression (private
@@ -1167,12 +1238,16 @@ pub fn elab_double_quoted_name(
         |m, caps, _args| {
             let id = Syntax::from_obj(caps[0].clone());
             (|| -> Result<Expr> {
-            let n = crate::info_tree::main::realize_global_const_no_overload_with_info(m.inner_mut().inner_mut(), &id, None)?;
-            lean_calls::lean::elab::builtin_term::record_extra_mod_use_from_decl_at_elab_double_quoted_name(m, n.clone(), false)?;
-            Ok(lean_calls::lean::to_expr::name_to_expr_aux(n))
-        })()
-        .map(Value::into_obj)
-        .map_err(|e| e.into_obj())
+                let n = crate::info_tree::main::realize_global_const_no_overload_with_info(
+                    m.inner_mut().inner_mut(),
+                    &id,
+                    None,
+                )?;
+                crate::term_dicts::record_extra_mod_use_from_decl(m, n.clone(), false)?;
+                Ok(lean_calls::lean::to_expr::name_to_expr_aux(n))
+            })()
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
         },
     );
     let r = lean_calls::lean::elab::builtin_term::without_exporting_at_elab_double_quoted_name(
@@ -1194,7 +1269,7 @@ pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
     let decl = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(1));
     let e = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(3));
     let r = (|| -> Result<Expr> {
-        lean_calls::lean::elab::builtin_term::push_scope_at_elab_open(m)?;
+        term_push_pop_scope(m, true);
         let open_decls = crate::open::elab_open_decl(m, &decl)?;
         let core_ctx = m.inner().inner().ctx().clone();
         let cold = core_ctx.to_cold().clone().with_open_decls(open_decls);
@@ -1225,7 +1300,7 @@ pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
         )?;
         Ok(Expr::from_obj(r))
     })();
-    lean_calls::lean::elab::builtin_term::pop_scope_at_elab_open(m)?;
+    term_push_pop_scope(m, false);
     r
 }
 
@@ -1301,10 +1376,7 @@ pub fn elab_private_decl(
     if !env.is_exporting() {
         return tem::elab_term(m, e, expected_type_q, true, true);
     }
-    let name = lean_calls::lean::elab::builtin_term::mk_aux_decl_name_at_elab_private_decl(
-        m,
-        name_of(&["_private"]),
-    )?;
+    let name = crate::binders::term_mk_aux_decl_name(m, name_of(&["_private"]));
     let caps = vec![
         e.clone().into_obj(),
         expected_type_q.clone().into_obj(),
@@ -1497,7 +1569,11 @@ pub fn elab_infer_instance_as(
     let is_meta = decl_name_q.get().is_some_and(|d| {
         lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
     });
-    let exposed = lean_calls::lean::elab::builtin_term::with_exporting_is_def_eq_guarded_at_elab_infer_instance_as(m.inner_mut(), ty, expected_type.clone(), true)?;
+    // `withExporting <| isDefEqGuarded type expectedType`.
+    let et = expected_type.clone();
+    let exposed = meta_with_exporting(m.inner_mut(), move |mm| {
+        lean_calls::lean::meta::basic::is_def_eq_guarded(mm, ty, et)
+    })?;
     let inst = lean_calls::lean::meta::wrap_instance::wrap_instance(
         m.inner_mut(),
         inst,
@@ -1525,20 +1601,12 @@ pub fn elab_set_option(
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
     use lean_obj::closure::Closure;
-    use lean_types::ProdApi as _;
     let (id, val) = (crate::quot::arg(stx, 1), crate::quot::arg(stx, 3));
-    let r = lean_calls::lean::elab::builtin_term::elab_set_option_at_elab_set_option(
-        m,
-        id.clone(),
-        val,
-    )?;
-    let (options, decl) = (r.fst().clone(), r.snd().clone());
+    let (options, decl) = crate::set_option::elab_set_option(m, &id, &val)?;
     let name = lean_calls::init::prelude::get_id(&id);
     let erased = lean_calls::init::prelude::erase_macro_scopes(&name);
     tem::with_ref(m, &id, |m| {
-        lean_calls::lean::elab::builtin_term::check_deprecated_option_at_elab_set_option(
-            m, erased, decl,
-        )
+        crate::set_option::check_deprecated_option(m, &erased, &decl)
     })?;
     let is_diag = lean_containers::name::quick_cmp(&name, &name_of(&["diagnostics"]))
         == std::cmp::Ordering::Equal;

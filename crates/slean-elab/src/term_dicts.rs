@@ -394,3 +394,78 @@ pub fn log_lint_if(
     );
     run(t, a).map(drop)
 }
+
+/// `MonadMCtx TermElabM`: `MetaM`'s metavariable context (in `Meta.State`).
+pub fn mctx() -> lean_types::lean::metavar_context::MonadMCtx<Obj> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    use lean_types::lean::metavar_context::MonadMCtxApi as _;
+    lean_types::lean::metavar_context::MonadMCtx::mk(
+        action(0, |t, _| {
+            Ok(t.inner().with_state(|s| s.mctx().clone()).into_obj())
+        }),
+        action(1, |t, args| {
+            let f = Closure::from_obj(args[0].clone());
+            t.inner_mut().state().update(|s| {
+                let m = lean_types::lean::metavar_context::MetavarContext::from_obj(
+                    f.apply1(s.mctx().clone().into_obj()),
+                );
+                s.with_mctx(m)
+            });
+            Ok(Obj::boxed(0))
+        }),
+    )
+}
+
+/// `MetavarContext.isWellFormed lctx e` at `TermElabM` (the generic declaration over these
+/// dictionaries).
+pub fn is_well_formed(
+    t: &mut TermM<'_>,
+    lctx: lean_types::lean::local_context::LocalContext,
+    e: lean_types::lean::expr::Expr,
+) -> R<bool> {
+    let a = lean_calls::lean::metavar_context::is_well_formed::<Obj>(monad(), mctx(), lctx, e);
+    run(t, a).map(|b| b.unbox() == Some(1))
+}
+
+/// `throwUnknownConstantAt ref constName` at `TermElabM` (the generic declaration over these
+/// dictionaries).
+pub fn throw_unknown_constant_at<T>(
+    t: &mut TermM<'_>,
+    r: lean_types::init::prelude::Syntax,
+    n: lean_types::init::prelude::Name,
+) -> R<T> {
+    let a = lean_calls::lean::exception::throw_unknown_constant_at::<Obj>(
+        monad(),
+        env(),
+        error(),
+        r,
+        n,
+    );
+    run(t, a)?;
+    unreachable!("throwUnknownConstantAt returned")
+}
+
+/// `getConstInfo constName` at `TermElabM`: the environment's declaration, else
+/// `throwUnknownConstant` (the generic declaration over these dictionaries).
+pub fn get_const_info(
+    t: &mut TermM<'_>,
+    n: lean_types::init::prelude::Name,
+) -> R<lean_types::lean::declaration::ConstantInfo> {
+    use lean_types::OptionApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = t.inner().inner().env().clone();
+    if let Some(info) = lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+        .get()
+        .cloned()
+    {
+        return Ok(info);
+    }
+    let a = lean_calls::lean::exception::throw_unknown_constant::<Obj>(
+        monad(),
+        self::env(),
+        error(),
+        n,
+    );
+    run(t, a)?;
+    unreachable!("throwUnknownConstant returned")
+}
