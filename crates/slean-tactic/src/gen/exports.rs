@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e32ef93282231b83
+//! ports.txt fingerprint: 984c1ba1bfa11a7c
 
 lean_obj::export! {
     module lean_elab_deriving_beq = "Lean.Elab.Deriving.BEq";
@@ -2840,6 +2840,119 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_tactic_omega_frontend = "Lean.Elab.Tactic.Omega.Frontend";
+    initializers runtime_initialize_Lean_Elab_Tactic_Omega_Frontend, meta_initialize_Lean_Elab_Tactic_Omega_Frontend, initialize_Lean_Elab_Tactic_Omega_Frontend;
+    imports [
+        Lean_Elab_Tactic_Omega_Core: runtime_initialize_Lean_Elab_Tactic_Omega_Core, initialize_Lean_Elab_Tactic_Omega_Core;
+        Lean_Elab_Tactic_FalseOrByContra: runtime_initialize_Lean_Elab_Tactic_FalseOrByContra, initialize_Lean_Elab_Tactic_FalseOrByContra;
+        Lean_Elab_ConfigEval: runtime_initialize_Lean_Elab_ConfigEval, initialize_Lean_Elab_ConfigEval;
+        Lean_Meta_Tactic_Simp_Attr: runtime_initialize_Lean_Meta_Tactic_Simp_Attr, initialize_Lean_Meta_Tactic_Simp_Attr;
+        Lean_Elab_Tactic_BuiltinTactic: runtime_initialize_Lean_Elab_Tactic_BuiltinTactic, initialize_Lean_Elab_Tactic_BuiltinTactic;
+        Init_Data_Int_Pow: runtime_initialize_Init_Data_Int_Pow, initialize_Init_Data_Int_Pow;
+        Init_Data_List_MapIdx: runtime_initialize_Init_Data_List_MapIdx, initialize_Init_Data_List_MapIdx;
+        Init_Data_Nat_Dvd: runtime_initialize_Init_Data_Nat_Dvd, initialize_Init_Data_Nat_Dvd;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Tactic_Omega_Core, runtime_initialize_Lean_Elab_Tactic_FalseOrByContra, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Meta_Tactic_Simp_Attr, runtime_initialize_Lean_Elab_Tactic_BuiltinTactic, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Data_List_MapIdx, runtime_initialize_Init_Data_Nat_Dvd] meta [];
+    forward [
+        l_Lean_Elab_Tactic_Omega_elabOmegaConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.elabOmegaConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_Omega_elabOmegaConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.elabOmegaConfig (boxed)
+        l_Lean_Elab_Tactic_Omega_elabOmegaConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.Omega.elabOmegaConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Tactic_Omega_elabOmegaConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.elabOmegaConfig._redArg (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Elab_Tactic_Omega_bitvec__to__nat, l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig];
+    scalar_globals [];
+    port "Lean.Elab.Tactic.Omega.succ?" = crate::elab::tactic::omega::frontend::exports::succ_q {
+        fn l_Lean_Elab_Tactic_Omega_succ_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;
+    }
+    port "Lean.Elab.Tactic.Omega.MetaProblem.pushNot" = crate::elab::tactic::omega::frontend::exports::push_not {
+        fn l_Lean_Elab_Tactic_Omega_MetaProblem_pushNot(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_MetaProblem_pushNot___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.MetaProblem.addIntEquality" = crate::elab::tactic::omega::frontend::exports::add_int_equality {
+        fn l_Lean_Elab_Tactic_Omega_MetaProblem_addIntEquality(x0: lean_types::lean::elab::tactic::omega::frontend::MetaProblem, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot restored, x4: slot cell, x5: slot, x6: slot scalar u8, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::elab::tactic::omega::frontend::MetaProblem via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_MetaProblem_addIntEquality___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.MetaProblem.addIntInequality" = crate::elab::tactic::omega::frontend::exports::add_int_inequality {
+        fn l_Lean_Elab_Tactic_Omega_MetaProblem_addIntInequality(x0: lean_types::lean::elab::tactic::omega::frontend::MetaProblem, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot restored, x4: slot cell, x5: slot, x6: slot scalar u8, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::elab::tactic::omega::frontend::MetaProblem via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_MetaProblem_addIntInequality___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.MetaProblem.addFact" = crate::elab::tactic::omega::frontend::exports::add_fact {
+        fn l_Lean_Elab_Tactic_Omega_MetaProblem_addFact(x0: lean_types::lean::elab::tactic::omega::frontend::MetaProblem, x1: lean_types::lean::expr::Expr, x2: slot restored, x3: slot cell, x4: slot, x5: slot scalar u8, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::lean::elab::tactic::omega::frontend::MetaProblem, lean_obj::Nat> via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_MetaProblem_addFact___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.MetaProblem.processFacts" = crate::elab::tactic::omega::frontend::exports::process_facts {
+        fn l_Lean_Elab_Tactic_Omega_MetaProblem_processFacts(x0: lean_types::lean::elab::tactic::omega::frontend::MetaProblem, x1: slot restored, x2: slot cell, x3: slot, x4: slot scalar u8, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::elab::tactic::omega::frontend::MetaProblem, lean_obj::Nat> via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_MetaProblem_processFacts___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.asLinearCombo" = crate::elab::tactic::omega::frontend::exports::as_linear_combo {
+        fn l_Lean_Elab_Tactic_Omega_asLinearCombo(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot cell, x3: slot, x4: slot scalar u8, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::init::omega::linear_combo::LinearCombo, lean_types::Prod<lean_obj::Obj, lean_types::List<lean_types::lean::expr::Expr>>> via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_asLinearCombo___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.asLinearComboImpl" = crate::elab::tactic::omega::frontend::exports::as_linear_combo_impl {
+        fn l_Lean_Elab_Tactic_Omega_asLinearComboImpl(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot cell, x3: slot, x4: slot scalar u8, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::init::omega::linear_combo::LinearCombo, lean_types::Prod<lean_obj::Obj, lean_types::List<lean_types::lean::expr::Expr>>> via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_asLinearComboImpl___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.mkAtomLinearCombo" = crate::elab::tactic::omega::frontend::exports::mk_atom_linear_combo {
+        fn l_Lean_Elab_Tactic_Omega_mkAtomLinearCombo(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot cell, x3: slot, x4: slot scalar u8, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::init::omega::linear_combo::LinearCombo, lean_types::Prod<lean_obj::Obj, lean_types::List<lean_types::lean::expr::Expr>>> via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_mkAtomLinearCombo___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.varNameOf" = crate::elab::tactic::omega::frontend::exports::var_name_of {
+        fn l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_formatErrorMessage_varNameOf(x0: &lean_obj::Nat) -> lean_obj::LString;
+        boxed l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_formatErrorMessage_varNameOf___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyConstraint" = crate::elab::tactic::omega::frontend::exports::pretty_constraint {
+        fn l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_formatErrorMessage_prettyConstraint(x0: lean_obj::LString, x1: &lean_types::init::omega::constraint::Constraint) -> lean_obj::LString;
+        boxed l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_formatErrorMessage_prettyConstraint___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyCoeffs" = crate::elab::tactic::omega::frontend::exports::pretty_coeffs {
+        fn l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_formatErrorMessage_prettyCoeffs(x0: &lean_obj::LArray<lean_obj::LString>, x1: lean_types::List<lean_obj::Int>) -> lean_obj::LString;
+        boxed l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_formatErrorMessage_prettyCoeffs___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.formatErrorMessage" = crate::elab::tactic::omega::frontend::exports::format_error_message {
+        fn l_Lean_Elab_Tactic_Omega_formatErrorMessage(x0: lean_types::lean::elab::tactic::omega::core::Problem, x1: slot restored, x2: slot cell, x3: slot, x4: slot scalar u8, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_formatErrorMessage___boxed;
+        red_arg l_Lean_Elab_Tactic_Omega_formatErrorMessage___redArg(x0, x2 borrowed, void) boxed l_Lean_Elab_Tactic_Omega_formatErrorMessage___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.omega" = crate::elab::tactic::omega::frontend::exports::omega {
+        fn l_Lean_Elab_Tactic_Omega_omega(x0: lean_types::List<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::MVarId, x2: lean_types::init::meta::defs::OmegaConfig, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_omega___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.omegaImpl" = crate::elab::tactic::omega::frontend::exports::omega_impl {
+        fn l_Lean_Elab_Tactic_Omega_omegaImpl(x0: lean_types::lean::elab::tactic::omega::frontend::MetaProblem, x1: slot restored, x2: slot cell, x3: slot, x4: slot scalar u8, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_omegaImpl___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.splitDisjunction" = crate::elab::tactic::omega::frontend::exports::split_disjunction {
+        fn l_Lean_Elab_Tactic_Omega_splitDisjunction(x0: lean_types::lean::elab::tactic::omega::frontend::MetaProblem, x1: slot restored, x2: slot cell, x3: slot, x4: slot scalar u8, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_splitDisjunction___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.omegaTactic" = crate::elab::tactic::omega::frontend::exports::omega_tactic {
+        fn l_Lean_Elab_Tactic_Omega_omegaTactic(x0: lean_types::init::meta::defs::OmegaConfig, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_omegaTactic___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.omegaDefault" = crate::elab::tactic::omega::frontend::exports::omega_default {
+        fn l_Lean_Elab_Tactic_Omega_omegaDefault(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_omegaDefault___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.evalOmega" = crate::elab::tactic::omega::frontend::exports::eval_omega {
+        fn l_Lean_Elab_Tactic_Omega_evalOmega(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_evalOmega___boxed;
+    }
+    global l_Lean_Elab_Tactic_Omega_MetaProblem_trivial = crate::elab::tactic::omega::frontend::meta_problem_trivial;
+    global l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited = crate::elab::tactic::omega::frontend::meta_problem_inst_inhabited;
+    port "Lean.Elab.Tactic.Omega.mkEvalRflProof" = crate::elab::tactic::omega::frontend::exports::mk_eval_rfl_proof {
+        fn l_Lean_Elab_Tactic_Omega_mkEvalRflProof(x0: lean_types::lean::expr::Expr, x1: &lean_types::init::omega::linear_combo::LinearCombo, x2: slot restored, x3: slot cell, x4: slot, x5: slot scalar u8, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_mkEvalRflProof___boxed;
+        red_arg l_Lean_Elab_Tactic_Omega_mkEvalRflProof___redArg(x0, x1 borrowed, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Omega_mkEvalRflProof___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.mkCoordinateEvalAtomsEq" = crate::elab::tactic::omega::frontend::exports::mk_coordinate_eval_atoms_eq {
+        fn l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: slot restored, x3: slot cell, x4: slot, x5: slot scalar u8, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq___boxed;
+        red_arg l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq___redArg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_tactic_omega_minnatabs = "Lean.Elab.Tactic.Omega.MinNatAbs";
     initializers runtime_initialize_Lean_Elab_Tactic_Omega_MinNatAbs, meta_initialize_Lean_Elab_Tactic_Omega_MinNatAbs, initialize_Lean_Elab_Tactic_Omega_MinNatAbs;
     imports [
@@ -2878,14 +2991,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Canonicalizer, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Elab_Tactic_Omega_commitWhen(O, O, O, O, O, u8, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.commitWhen def (Erased, Object, @& TObject, @& TObject, @& Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Omega_commitWhen___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.commitWhen (boxed)
-        l_Lean_Elab_Tactic_Omega_commitWhen___redArg(O, O, O, O, u8, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.commitWhen._redArg def (Object, @& TObject, @& TObject, @& Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Omega_commitWhen___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.commitWhen._redArg (boxed)
-        l_Lean_Elab_Tactic_Omega_withoutModifyingState(O, O, O, O, O, u8, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.withoutModifyingState def (Erased, Object, @& TObject, @& TObject, @& Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Omega_withoutModifyingState___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.withoutModifyingState (boxed)
-        l_Lean_Elab_Tactic_Omega_withoutModifyingState___redArg(O, O, O, O, u8, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.withoutModifyingState._redArg def (Object, @& TObject, @& TObject, @& Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Omega_withoutModifyingState___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.withoutModifyingState._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -2939,6 +3044,16 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Omega_OmegaM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::meta::defs::OmegaConfig, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Omega_OmegaM_run___boxed;
         red_arg l_Lean_Elab_Tactic_Omega_OmegaM_run___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Elab_Tactic_Omega_OmegaM_run___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.commitWhen" = crate::elab::tactic::omega::frontend::exports::commit_when {
+        fn l_Lean_Elab_Tactic_Omega_commitWhen(x0: _ O, x1: lean_obj::Obj, x2: slot restored, x3: slot cell, x4: slot, x5: slot scalar u8, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_commitWhen___boxed;
+        red_arg l_Lean_Elab_Tactic_Omega_commitWhen___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Omega_commitWhen___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Omega.withoutModifyingState" = crate::elab::tactic::omega::frontend::exports::without_modifying_state {
+        fn l_Lean_Elab_Tactic_Omega_withoutModifyingState(x0: _ O, x1: lean_obj::Obj, x2: slot restored, x3: slot cell, x4: slot, x5: slot scalar u8, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::OmegaM<'_>;
+        boxed l_Lean_Elab_Tactic_Omega_withoutModifyingState___boxed;
+        red_arg l_Lean_Elab_Tactic_Omega_withoutModifyingState___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Omega_withoutModifyingState___redArg___boxed;
     }
 }
 
@@ -5857,5 +5972,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_deriving_beq, lean_elab_deriving_deceq, lean_elab_deriving_fromtojson, lean_elab_deriving_hashable, lean_elab_deriving_inhabited, lean_elab_deriving_lawfulbeq, lean_elab_deriving_nonempty, lean_elab_deriving_ord, lean_elab_deriving_reflbeq, lean_elab_deriving_repr, lean_elab_deriving_sizeof, lean_elab_deriving_toexpr, lean_elab_deriving_util, lean_elab_tactic_asauxlemma, lean_elab_tactic_basic, lean_elab_tactic_builtintactic, lean_elab_tactic_cbv, lean_elab_tactic_change, lean_elab_tactic_congr, lean_elab_tactic_conv_basic, lean_elab_tactic_conv_change, lean_elab_tactic_conv_congr, lean_elab_tactic_conv_delta, lean_elab_tactic_conv_lets, lean_elab_tactic_conv_pattern, lean_elab_tactic_conv_rewrite, lean_elab_tactic_conv_simp, lean_elab_tactic_conv_unfold, lean_elab_tactic_decide, lean_elab_tactic_delta, lean_elab_tactic_discrtreekey, lean_elab_tactic_doc, lean_elab_tactic_elabterm, lean_elab_tactic_exposenames, lean_elab_tactic_ext, lean_elab_tactic_falseorbycontra, lean_elab_tactic_generalize, lean_elab_tactic_guard, lean_elab_tactic_induction, lean_elab_tactic_injection, lean_elab_tactic_lets, lean_elab_tactic_librarysearch, lean_elab_tactic_location, lean_elab_tactic_match, lean_elab_tactic_monotonicity, lean_elab_tactic_normcast, lean_elab_tactic_omega_core, lean_elab_tactic_omega_minnatabs, lean_elab_tactic_omega_omegam, lean_elab_tactic_rcases, lean_elab_tactic_renameinaccessibles, lean_elab_tactic_repeat, lean_elab_tactic_rewrite, lean_elab_tactic_rfl, lean_elab_tactic_show, lean_elab_tactic_showterm, lean_elab_tactic_simp, lean_elab_tactic_solvebyelim, lean_elab_tactic_split, lean_elab_tactic_symm, lean_elab_tactic_unfold, lean_meta_tactic_ac_main, lean_meta_tactic_acyclic, lean_meta_tactic_apply, lean_meta_tactic_assert, lean_meta_tactic_assumption, lean_meta_tactic_backtrack, lean_meta_tactic_cases, lean_meta_tactic_casesonstucklhs, lean_meta_tactic_cleanup, lean_meta_tactic_clear, lean_meta_tactic_congr, lean_meta_tactic_constructor, lean_meta_tactic_contradiction, lean_meta_tactic_delta, lean_meta_tactic_eliminfo, lean_meta_tactic_exposenames, lean_meta_tactic_fvarsubst, lean_meta_tactic_funindcollect, lean_meta_tactic_funindinfo, lean_meta_tactic_generalize, lean_meta_tactic_induction, lean_meta_tactic_injection, lean_meta_tactic_intro, lean_meta_tactic_lets, lean_meta_tactic_librarysearch, lean_meta_tactic_normcast, lean_meta_tactic_refl, lean_meta_tactic_rename, lean_meta_tactic_repeat, lean_meta_tactic_replace, lean_meta_tactic_revert, lean_meta_tactic_rewrite, lean_meta_tactic_rewrites, lean_meta_tactic_rfl, lean_meta_tactic_solvebyelim, lean_meta_tactic_split, lean_meta_tactic_splitif, lean_meta_tactic_subst, lean_meta_tactic_symm, lean_meta_tactic_unfold, lean_meta_tactic_unifyeq, lean_meta_tactic_util];
+    entry_points [lean_elab_deriving_beq, lean_elab_deriving_deceq, lean_elab_deriving_fromtojson, lean_elab_deriving_hashable, lean_elab_deriving_inhabited, lean_elab_deriving_lawfulbeq, lean_elab_deriving_nonempty, lean_elab_deriving_ord, lean_elab_deriving_reflbeq, lean_elab_deriving_repr, lean_elab_deriving_sizeof, lean_elab_deriving_toexpr, lean_elab_deriving_util, lean_elab_tactic_asauxlemma, lean_elab_tactic_basic, lean_elab_tactic_builtintactic, lean_elab_tactic_cbv, lean_elab_tactic_change, lean_elab_tactic_congr, lean_elab_tactic_conv_basic, lean_elab_tactic_conv_change, lean_elab_tactic_conv_congr, lean_elab_tactic_conv_delta, lean_elab_tactic_conv_lets, lean_elab_tactic_conv_pattern, lean_elab_tactic_conv_rewrite, lean_elab_tactic_conv_simp, lean_elab_tactic_conv_unfold, lean_elab_tactic_decide, lean_elab_tactic_delta, lean_elab_tactic_discrtreekey, lean_elab_tactic_doc, lean_elab_tactic_elabterm, lean_elab_tactic_exposenames, lean_elab_tactic_ext, lean_elab_tactic_falseorbycontra, lean_elab_tactic_generalize, lean_elab_tactic_guard, lean_elab_tactic_induction, lean_elab_tactic_injection, lean_elab_tactic_lets, lean_elab_tactic_librarysearch, lean_elab_tactic_location, lean_elab_tactic_match, lean_elab_tactic_monotonicity, lean_elab_tactic_normcast, lean_elab_tactic_omega_core, lean_elab_tactic_omega_frontend, lean_elab_tactic_omega_minnatabs, lean_elab_tactic_omega_omegam, lean_elab_tactic_rcases, lean_elab_tactic_renameinaccessibles, lean_elab_tactic_repeat, lean_elab_tactic_rewrite, lean_elab_tactic_rfl, lean_elab_tactic_show, lean_elab_tactic_showterm, lean_elab_tactic_simp, lean_elab_tactic_solvebyelim, lean_elab_tactic_split, lean_elab_tactic_symm, lean_elab_tactic_unfold, lean_meta_tactic_ac_main, lean_meta_tactic_acyclic, lean_meta_tactic_apply, lean_meta_tactic_assert, lean_meta_tactic_assumption, lean_meta_tactic_backtrack, lean_meta_tactic_cases, lean_meta_tactic_casesonstucklhs, lean_meta_tactic_cleanup, lean_meta_tactic_clear, lean_meta_tactic_congr, lean_meta_tactic_constructor, lean_meta_tactic_contradiction, lean_meta_tactic_delta, lean_meta_tactic_eliminfo, lean_meta_tactic_exposenames, lean_meta_tactic_fvarsubst, lean_meta_tactic_funindcollect, lean_meta_tactic_funindinfo, lean_meta_tactic_generalize, lean_meta_tactic_induction, lean_meta_tactic_injection, lean_meta_tactic_intro, lean_meta_tactic_lets, lean_meta_tactic_librarysearch, lean_meta_tactic_normcast, lean_meta_tactic_refl, lean_meta_tactic_rename, lean_meta_tactic_repeat, lean_meta_tactic_replace, lean_meta_tactic_revert, lean_meta_tactic_rewrite, lean_meta_tactic_rewrites, lean_meta_tactic_rfl, lean_meta_tactic_solvebyelim, lean_meta_tactic_split, lean_meta_tactic_splitif, lean_meta_tactic_subst, lean_meta_tactic_symm, lean_meta_tactic_unfold, lean_meta_tactic_unifyeq, lean_meta_tactic_util];
 }

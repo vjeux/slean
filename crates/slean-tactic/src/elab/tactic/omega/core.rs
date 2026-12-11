@@ -232,7 +232,7 @@ fn app_n(
 /// `Justification.tidyProof s x v prf`.
 pub fn tidy_proof(s: &Constraint, x: &Coeffs, v: &Expr, prf: Expr) -> Expr {
     app_n(
-        omega_const(&["Lean", "Omega", "tidy_sat"]),
+        closed!(omega_const(&["Lean", "Omega", "tidy_sat"])),
         vec![constraint_to_expr(s), coeffs_to_expr(x), v.clone(), prf],
     )
 }
@@ -247,7 +247,12 @@ pub fn combine_proof(
     pt: Expr,
 ) -> Expr {
     app_n(
-        omega_const(&["Lean", "Omega", "Constraint", "combine_sat'"]),
+        closed!(omega_const(&[
+            "Lean",
+            "Omega",
+            "Constraint",
+            "combine_sat'"
+        ])),
         vec![
             constraint_to_expr(s),
             constraint_to_expr(t),
@@ -273,7 +278,7 @@ pub fn combo_proof(
     py: Expr,
 ) -> Expr {
     app_n(
-        omega_const(&["Lean", "Omega", "combo_sat'"]),
+        closed!(omega_const(&["Lean", "Omega", "combo_sat'"])),
         vec![
             constraint_to_expr(s),
             constraint_to_expr(t),
@@ -304,18 +309,21 @@ pub fn bmod_proof(
     let i = nat_to_expr(i);
     let x = coeffs_to_expr(x);
     let le = app_n(
-        E::r#const(
+        closed!(E::r#const(
             dotted_name(&["LE", "le"]),
             lean_types::List::cons(
                 lean_types::lean::level::Level::zero(),
                 lean_types::List::nil(),
             ),
-        ),
+        )),
         vec![
-            E::r#const(dotted_name(&["Nat"]), lean_types::List::nil()),
-            E::r#const(dotted_name(&["instLENat"]), lean_types::List::nil()),
+            closed!(E::r#const(dotted_name(&["Nat"]), lean_types::List::nil())),
+            closed!(E::r#const(
+                dotted_name(&["instLENat"]),
+                lean_types::List::nil()
+            )),
             E::app(
-                omega_const(&["Lean", "Omega", "Coeffs", "length"]),
+                closed!(omega_const(&["Lean", "Omega", "Coeffs", "length"])),
                 x.clone(),
             ),
             i.clone(),
@@ -323,16 +331,16 @@ pub fn bmod_proof(
     );
     let h = lean_calls::lean::meta::app_builder::mk_decide_proof(mm, le)?;
     let lhs = app_n(
-        omega_const(&["Lean", "Omega", "Coeffs", "get"]),
+        closed!(omega_const(&["Lean", "Omega", "Coeffs", "get"])),
         vec![v.clone(), i.clone()],
     );
     let rhs = app_n(
-        omega_const(&["Lean", "Omega", "bmod_div_term"]),
+        closed!(omega_const(&["Lean", "Omega", "bmod_div_term"])),
         vec![m.clone(), x.clone(), v.clone()],
     );
     let p = super::omega_m::mk_eq_refl_with_expected_type(mm, lhs, rhs)?;
     Ok(app_n(
-        omega_const(&["Lean", "Omega", "bmod_sat"]),
+        closed!(omega_const(&["Lean", "Omega", "bmod_sat"])),
         vec![m, r, i, x, v.clone(), h, p, w],
     ))
 }
@@ -414,17 +422,30 @@ pub fn prove_false(
     let s = constraint_to_expr(s);
     let mm = meta_of(m);
     let lhs = E::app(
-        omega_const(&["Lean", "Omega", "Constraint", "isImpossible"]),
+        closed!(omega_const(&[
+            "Lean",
+            "Omega",
+            "Constraint",
+            "isImpossible"
+        ])),
         s.clone(),
     );
     let eq = calls::mk_eq(
         mm,
         lhs,
-        E::r#const(dotted_name(&["Bool", "true"]), lean_types::List::nil()),
+        closed!(E::r#const(
+            dotted_name(&["Bool", "true"]),
+            lean_types::List::nil()
+        )),
     )?;
     let impossible = lean_calls::lean::meta::app_builder::mk_decide_proof(mm, eq)?;
     Ok(app_n(
-        omega_const(&["Lean", "Omega", "Constraint", "not_sat'_of_isImpossible"]),
+        closed!(omega_const(&[
+            "Lean",
+            "Omega",
+            "Constraint",
+            "not_sat'_of_isImpossible"
+        ])),
         vec![s, impossible, x, v, prf],
     ))
 }
@@ -485,7 +506,12 @@ pub fn add_inequality_proof(m: &mut OmegaM<'_>, c: &Int, x: &Coeffs, p: &Obj) ->
     let v = super::omega_m::atoms_coeffs(m)?;
     let prf = run_proof(m, p)?;
     Ok(app_n(
-        omega_const(&["Lean", "Omega", "Constraint", "addInequality_sat"]),
+        closed!(omega_const(&[
+            "Lean",
+            "Omega",
+            "Constraint",
+            "addInequality_sat"
+        ])),
         vec![int_to_expr(c), coeffs_to_expr(x), v, prf],
     ))
 }
@@ -495,7 +521,12 @@ pub fn add_equality_proof(m: &mut OmegaM<'_>, c: &Int, x: &Coeffs, p: &Obj) -> M
     let v = super::omega_m::atoms_coeffs(m)?;
     let prf = run_proof(m, p)?;
     Ok(app_n(
-        omega_const(&["Lean", "Omega", "Constraint", "addEquality_sat"]),
+        closed!(omega_const(&[
+            "Lean",
+            "Omega",
+            "Constraint",
+            "addEquality_sat"
+        ])),
         vec![int_to_expr(c), coeffs_to_expr(x), v, prf],
     ))
 }
@@ -720,7 +751,7 @@ pub fn deal_with_hard_equality(m: &mut OmegaM<'_>, p: Problem, c: &Coeffs) -> Me
     let mm = min_nat_abs(c).add(&Nat::small(1));
     let v = super::omega_m::atoms_coeffs(m)?;
     let x = app_n(
-        omega_const(&["Lean", "Omega", "bmod_div_term"]),
+        closed!(omega_const(&["Lean", "Omega", "bmod_div_term"])),
         vec![nat_to_expr(&mm), coeffs_to_expr(c), v],
     );
     let (i, facts) = super::omega_m::lookup(m, x)?;
@@ -1155,7 +1186,7 @@ fn int_to_expr(i: &Int) -> lean_types::lean::expr::Expr {
 }
 
 /// `toExpr (c : List Int)` (`List.toExprAux` with `ToExpr (List Int)`'s `nil` and `cons`).
-fn coeffs_to_expr(c: &Coeffs) -> lean_types::lean::expr::Expr {
+pub(crate) fn coeffs_to_expr(c: &Coeffs) -> lean_types::lean::expr::Expr {
     use lean_types::lean::expr::Expr;
     let items: Vec<Int> = c.iter().cloned().collect();
     items
@@ -1173,6 +1204,18 @@ fn option_int_to_expr(o: &lean_types::Option<Int>) -> lean_types::lean::expr::Ex
         None => OPTION_NONE_INT.get().clone(),
         Some(a) => Expr::app(OPTION_SOME_INT.get().clone(), int_to_expr(a)),
     }
+}
+
+/// `toExpr lc` with `toExpr lc.coeffs` already built (`coeffs`), shared with its other uses.
+pub(crate) fn linear_combo_to_expr_with(
+    c: &Int,
+    coeffs: lean_types::lean::expr::Expr,
+) -> lean_types::lean::expr::Expr {
+    use lean_types::lean::expr::Expr;
+    Expr::app(
+        Expr::app(LINEAR_COMBO_MK.get().clone(), int_to_expr(c)),
+        coeffs,
+    )
 }
 
 /// `toExpr lc` (`instToExprLinearCombo`).

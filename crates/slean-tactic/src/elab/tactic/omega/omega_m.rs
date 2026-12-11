@@ -5,10 +5,11 @@
 //! Not ported yet (the compiled originals run): `OmegaM.run`, `commitWhen` and
 //! `withoutModifyingState`, which run `OmegaM` closures.
 
+use super::ConstName;
 use crate::calls;
 use lean_calls::lean::meta::app_builder as ab;
 use lean_obj::closure::Closure;
-use lean_obj::{Int, LArray, LeanStatic, Nat, Obj, Value};
+use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::init::meta::defs::{OmegaConfig, OmegaConfigApi};
 use lean_types::init::prelude::{BEq, Hashable, Name};
 use lean_types::lean::elab::tactic::omega::omega_m::{ContextApi, State, StateApi};
@@ -21,47 +22,47 @@ use lean_types::{List, Prod};
 use slean_core::rt::views::ExprExt;
 use slean_meta::imports::MetaResult;
 
-static NAME_NAT_CAST: LeanStatic<Name> = LeanStatic::new();
-static NAME_HADD: LeanStatic<Name> = LeanStatic::new();
-static NAME_HMUL: LeanStatic<Name> = LeanStatic::new();
-static NAME_HSUB: LeanStatic<Name> = LeanStatic::new();
-static NAME_HDIV: LeanStatic<Name> = LeanStatic::new();
-static NAME_HPOW: LeanStatic<Name> = LeanStatic::new();
-static NAME_HMOD: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT: LeanStatic<Name> = LeanStatic::new();
-static NAME_NAT: LeanStatic<Name> = LeanStatic::new();
-static NAME_COEFFS_OF_LIST: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_NAT_CAST_NONNEG: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_OF_NAT_SUB_DICHOTOMY: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_NAT_ABS: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_LE_NAT_ABS: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_NEG_LE_NAT_ABS: LeanStatic<Name> = LeanStatic::new();
-static NAME_FIN_VAL: LeanStatic<Name> = LeanStatic::new();
-static NAME_FIN_IS_LT: LeanStatic<Name> = LeanStatic::new();
-static NAME_BITVEC_TO_NAT: LeanStatic<Name> = LeanStatic::new();
-static NAME_BITVEC_IS_LT: LeanStatic<Name> = LeanStatic::new();
-static NAME_NE: LeanStatic<Name> = LeanStatic::new();
-static NAME_LT_LT: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_INST_LT_INT: LeanStatic<Name> = LeanStatic::new();
-static NAME_INST_LT_NAT: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_MUL_EDIV_SELF_LE: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_LT_MUL_EDIV_SELF_ADD: LeanStatic<Name> = LeanStatic::new();
-static NAME_OMEGA_INT_POS_POW_OF_POS: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_EMOD_NONNEG: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_NE_OF_GT: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_EMOD_LT_OF_POS: LeanStatic<Name> = LeanStatic::new();
-static NAME_NAT_POW_POS: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_OF_NAT_POS_OF_POS: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_EMOD_OF_NAT_NONNEG: LeanStatic<Name> = LeanStatic::new();
-static NAME_MIN_MIN: LeanStatic<Name> = LeanStatic::new();
-static NAME_MAX_MAX: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_MIN_LE_LEFT: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_MIN_LE_RIGHT: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_LE_MAX_LEFT: LeanStatic<Name> = LeanStatic::new();
-static NAME_INT_LE_MAX_RIGHT: LeanStatic<Name> = LeanStatic::new();
-static NAME_ITE: LeanStatic<Name> = LeanStatic::new();
-static NAME_ITE_DISJUNCTION: LeanStatic<Name> = LeanStatic::new();
-static NAME_TRACE_OMEGA: LeanStatic<Name> = LeanStatic::new();
+static NAME_NAT_CAST: ConstName = ConstName::new();
+static NAME_HADD: ConstName = ConstName::new();
+static NAME_HMUL: ConstName = ConstName::new();
+static NAME_HSUB: ConstName = ConstName::new();
+static NAME_HDIV: ConstName = ConstName::new();
+static NAME_HPOW: ConstName = ConstName::new();
+static NAME_HMOD: ConstName = ConstName::new();
+static NAME_INT: ConstName = ConstName::new();
+static NAME_NAT: ConstName = ConstName::new();
+static NAME_COEFFS_OF_LIST: ConstName = ConstName::new();
+static NAME_INT_NAT_CAST_NONNEG: ConstName = ConstName::new();
+static NAME_INT_OF_NAT_SUB_DICHOTOMY: ConstName = ConstName::new();
+static NAME_INT_NAT_ABS: ConstName = ConstName::new();
+static NAME_INT_LE_NAT_ABS: ConstName = ConstName::new();
+static NAME_INT_NEG_LE_NAT_ABS: ConstName = ConstName::new();
+static NAME_FIN_VAL: ConstName = ConstName::new();
+static NAME_FIN_IS_LT: ConstName = ConstName::new();
+static NAME_BITVEC_TO_NAT: ConstName = ConstName::new();
+static NAME_BITVEC_IS_LT: ConstName = ConstName::new();
+static NAME_NE: ConstName = ConstName::new();
+static NAME_LT_LT: ConstName = ConstName::new();
+static NAME_INT_INST_LT_INT: ConstName = ConstName::new();
+static NAME_INST_LT_NAT: ConstName = ConstName::new();
+static NAME_INT_MUL_EDIV_SELF_LE: ConstName = ConstName::new();
+static NAME_INT_LT_MUL_EDIV_SELF_ADD: ConstName = ConstName::new();
+static NAME_OMEGA_INT_POS_POW_OF_POS: ConstName = ConstName::new();
+static NAME_INT_EMOD_NONNEG: ConstName = ConstName::new();
+static NAME_INT_NE_OF_GT: ConstName = ConstName::new();
+static NAME_INT_EMOD_LT_OF_POS: ConstName = ConstName::new();
+static NAME_NAT_POW_POS: ConstName = ConstName::new();
+static NAME_INT_OF_NAT_POS_OF_POS: ConstName = ConstName::new();
+static NAME_INT_EMOD_OF_NAT_NONNEG: ConstName = ConstName::new();
+static NAME_MIN_MIN: ConstName = ConstName::new();
+static NAME_MAX_MAX: ConstName = ConstName::new();
+static NAME_INT_MIN_LE_LEFT: ConstName = ConstName::new();
+static NAME_INT_MIN_LE_RIGHT: ConstName = ConstName::new();
+static NAME_INT_LE_MAX_LEFT: ConstName = ConstName::new();
+static NAME_INT_LE_MAX_RIGHT: ConstName = ConstName::new();
+static NAME_ITE: ConstName = ConstName::new();
+static NAME_ITE_DISJUNCTION: ConstName = ConstName::new();
+static NAME_TRACE_OMEGA: ConstName = ConstName::new();
 
 /// The module's closed terms, built once at initialization.
 fn dotted(parts: &[&str]) -> Name {
@@ -124,12 +125,12 @@ fn app_fn_args(e: &Expr) -> (Option<Name>, Vec<Expr>) {
     }
 }
 
-fn is(f: &Option<Name>, n: &LeanStatic<Name>) -> bool {
+fn is(f: &Option<Name>, n: &ConstName) -> bool {
     f.as_ref().is_some_and(|f| calls::name_beq(f, n.get()))
 }
 
-fn cnst(n: &LeanStatic<Name>, us: Vec<Level>) -> Expr {
-    Expr::r#const(n.get().clone(), List::from_vec(us))
+fn cnst(n: &ConstName, us: Vec<Level>) -> Expr {
+    n.expr(us)
 }
 
 fn int_ty() -> Expr {
@@ -352,7 +353,7 @@ pub fn atoms_coeffs(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
     Ok(Expr::app(cnst(&NAME_COEFFS_OF_LIST, vec![]), l))
 }
 
-fn app(f: &LeanStatic<Name>, us: Vec<Level>, args: Vec<Expr>) -> Expr {
+fn app(f: &ConstName, us: Vec<Level>, args: Vec<Expr>) -> Expr {
     args.into_iter().fold(cnst(f, us), Expr::app)
 }
 
@@ -368,7 +369,7 @@ fn list_insert(l: Vec<Expr>, a: Expr) -> Vec<Expr> {
     }
 }
 
-fn lt(ty: &LeanStatic<Name>, inst: &LeanStatic<Name>, a: Expr, b: Expr) -> Expr {
+fn lt(ty: &ConstName, inst: &ConstName, a: Expr, b: Expr) -> Expr {
     app(
         &NAME_LT_LT,
         vec![Level::zero()],
@@ -379,7 +380,7 @@ fn lt(ty: &LeanStatic<Name>, inst: &LeanStatic<Name>, a: Expr, b: Expr) -> Expr 
 /// `analyzeAtom e`: the facts recorded for a new atom.
 pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
     let (f, args) = app_fn_args(e);
-    let zero = || int_to_expr(&Int::from_i64(0));
+    let zero = || closed!(int_to_expr(&Int::from_i64(0)));
     if is(&f, &NAME_NAT_CAST) && args.len() == 3 {
         if let ExprView::Const { decl_name, us } = args[0].view() {
             if calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil() {
@@ -433,11 +434,13 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
             None => Ok(Vec::new()),
             Some(n) if n.is_zero() => Ok(Vec::new()),
             Some(_) => {
-                let ne_zero = app(
-                    &NAME_NE,
-                    vec![Level::succ(Level::zero())],
-                    vec![int_ty(), k.clone(), zero()],
-                );
+                let ne_one = closed!(Expr::r#const(
+                    NAME_NE.get().clone(),
+                    List::cons(Level::succ(Level::zero()), List::nil())
+                ));
+                let ne_zero = [int_ty(), k.clone(), zero()]
+                    .into_iter()
+                    .fold(ne_one, Expr::app);
                 let pos = lt(&NAME_INT, &NAME_INT_INST_LT_INT, zero(), k.clone());
                 let p1 = ab::mk_decide_proof(meta(m), ne_zero)?;
                 let a = app(

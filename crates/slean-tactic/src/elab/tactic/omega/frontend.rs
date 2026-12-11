@@ -5,11 +5,12 @@
 //! helpers, `formatErrorMessage`, `splitDisjunction`, `omegaImpl`, `omega`, `omegaTactic` and
 //! `evalOmega`.
 
+use super::ConstName;
 use crate::calls;
 use crate::meta::tactic::util::throw_error;
 use lean_calls::lean::elab::tactic::omega::frontend as orig;
 use lean_obj::closure::Closure;
-use lean_obj::{Int, LArray, LeanStatic, Nat, Obj, Value};
+use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::init::meta::defs::OmegaConfigApi;
 use lean_types::init::omega::linear_combo::LinearComboApi;
 use lean_types::init::prelude::{BEq, Hashable, Name};
@@ -26,7 +27,7 @@ use slean_meta::imports::MetaResult;
 
 macro_rules! names {
     ($($s:ident = [$($p:literal),*];)*) => {
-        $(static $s: LeanStatic<Name> = LeanStatic::new();)*
+        $(static $s: super::ConstName = super::ConstName::new();)*
         /// The module's closed terms, built once at initialization.
         pub fn init() {
             $($s.set(dotted(&[$($p),*]));)*
@@ -173,11 +174,11 @@ names! {
     N_FIN_OF_NAT_VAL_NAT_CAST = ["Lean", "Omega", "Fin", "ofNat_val_natCast"];
 }
 
-fn cnst(n: &LeanStatic<Name>, us: Vec<Level>) -> Expr {
-    Expr::r#const(n.get().clone(), List::from_vec(us))
+fn cnst(n: &ConstName, us: Vec<Level>) -> Expr {
+    n.expr(us)
 }
 
-fn app(n: &LeanStatic<Name>, args: Vec<Expr>) -> Expr {
+fn app(n: &ConstName, args: Vec<Expr>) -> Expr {
     args.into_iter().fold(cnst(n, vec![]), Expr::app)
 }
 
@@ -187,7 +188,7 @@ fn prop_decidable(p: &Expr) -> Expr {
 
 /// `match_expr e with | f a₁ … aₙ => …`: the arguments when `e`, its annotations cleaned up at
 /// each application, is `f` applied to exactly `n` arguments.
-fn match_app(e: &Expr, f: &LeanStatic<Name>, n: usize) -> Option<Vec<Expr>> {
+fn match_app(e: &Expr, f: &ConstName, n: usize) -> Option<Vec<Expr>> {
     let mut e = lean_calls::lean::expr::cleanup_annotations(e.clone());
     let mut args = Vec::with_capacity(n);
     for _ in 0..n {
@@ -238,13 +239,13 @@ pub fn succ_q(e: &Expr) -> Option<Expr> {
         return Some(args[0].clone());
     }
     if calls::name_beq(decl_name, N_HADD.get()) && args.len() == 6 {
-        let one = {
+        let one = closed!({
             let inst = lean_calls::lean::to_expr::INST_TO_EXPR_NAT.get();
             Expr::from_obj(
                 Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
                     .apply1(Nat::small(1).into_obj()),
             )
-        };
+        });
         return if calls::expr_eqv(&args[5], &one) {
             Some(args[4].clone())
         } else {
@@ -612,9 +613,9 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
             let rel = |m: &mut OmegaM<'_>,
                        p: MetaProblem,
                        a: Vec<Expr>,
-                       int: &LeanStatic<Name>,
-                       nat: &LeanStatic<Name>,
-                       fin: Option<&LeanStatic<Name>>,
+                       int: &ConstName,
+                       nat: &ConstName,
+                       fin: Option<&ConstName>,
                        h: Expr|
              -> MetaResult<(MetaProblem, Nat)> {
                 let (x, y) = (a[a.len() - 2].clone(), a[a.len() - 1].clone());
@@ -784,13 +785,9 @@ fn lc_to_expr(lc: &Lc) -> Expr {
     super::core::linear_combo_to_expr(lc)
 }
 
-/// `toExpr (c : Coeffs)`: the coefficients argument of `toExpr` of a linear combination.
+/// `toExpr (c : Coeffs)`.
 fn coeffs_to_expr(c: &List<Int>) -> Expr {
-    let lc = Lc::mk(Int::from_i64(0), c.clone());
-    match lc_to_expr(&lc).view() {
-        ExprView::App { arg, .. } => arg.clone(),
-        _ => unreachable!("LinearCombo.mk c x"),
-    }
+    super::core::coeffs_to_expr(c)
 }
 
 fn int_to_expr(i: &Int) -> Expr {
@@ -815,8 +812,18 @@ fn proof_fn_with(
     caps: Vec<Obj>,
     f: impl Fn(&mut OmegaM<'_>, &[Obj]) -> Result<Expr, Obj> + Send + Sync + 'static,
 ) -> Obj {
-    Closure::from_monadic_fn_with::<OmegaFamily>(caps, 0, move |m, caps, _| {
-        f(m, caps).map(|e| e.into_obj())
+    // A closure holds at most 15 captures and arguments and an `OmegaM` action takes 10 of
+    // them, so more than 5 captures travel in one array.
+    if caps.len() <= 5 {
+        return Closure::from_monadic_fn_with::<OmegaFamily>(caps, 0, move |m, caps, _| {
+            f(m, caps).map(|e| e.into_obj())
+        })
+        .into_obj();
+    }
+    let packed = LArray::<Obj>::from_vec(caps).into_obj();
+    Closure::from_monadic_fn_with::<OmegaFamily>(vec![packed], 0, move |m, c, _| {
+        let caps: Vec<Obj> = LArray::<Obj>::cast_ref(&c[0]).iter().cloned().collect();
+        f(m, &caps).map(|e| e.into_obj())
     })
     .into_obj()
 }
@@ -832,7 +839,7 @@ fn app_parts(e: &Expr) -> (Option<Name>, Vec<Expr>) {
     }
 }
 
-fn is(f: &Option<Name>, n: &LeanStatic<Name>) -> bool {
+fn is(f: &Option<Name>, n: &ConstName) -> bool {
     f.as_ref().is_some_and(|f| calls::name_beq(f, n.get()))
 }
 
@@ -841,7 +848,7 @@ pub fn mk_eval_rfl_proof(m: &mut OmegaM<'_>, e: &Expr, lc: &Lc) -> MetaResult<Ex
     let atoms = super::omega_m::atoms_coeffs(m)?;
     let rhs = Expr::app(
         Expr::app(
-            Expr::r#const(N_LC_EVAL.get().clone(), List::nil()),
+            N_LC_EVAL.expr(vec![]),
             super::core::linear_combo_to_expr(lc),
         ),
         atoms,
@@ -851,29 +858,39 @@ pub fn mk_eval_rfl_proof(m: &mut OmegaM<'_>, e: &Expr, lc: &Lc) -> MetaResult<Ex
 
 /// `mkCoordinateEvalAtomsEq e n`: for the `n`-th atom `e`, `e = (coordinate n).eval atoms`.
 pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: &Expr, n: &Nat) -> MetaResult<Expr> {
-    let lc_name = |s: &str| {
-        lean_types::init::prelude::Name::str(
+    fn lc_const(s: &str) -> Expr {
+        let n = lean_types::init::prelude::Name::str(
             crate::elab::deriving::dotted(&["Lean", "Omega", "LinearCombo"]),
             lean_obj::LString::new(s),
-        )
-    };
+        );
+        Expr::r#const(n, List::nil())
+    }
     match n.to_u64() {
         Some(k) if k < 10 => {
             let k = k as usize;
             let atoms = super::omega_m::atoms(m);
-            let int = Expr::r#const(crate::elab::deriving::dotted(&["Int"]), List::nil());
+            let int = N_INT.expr(vec![]);
             let rest: Vec<Expr> = atoms.iter().skip(k + 1).cloned().collect();
             let tail = lean_calls::lean::meta::app_builder::mk_list_lit(
                 meta(m),
                 int,
                 List::from_vec(rest),
             )?;
-            let lem = lc_name(&format!("coordinate_eval_{k}"));
+            let lem = match k {
+                0 => closed!(lc_const("coordinate_eval_0")),
+                1 => closed!(lc_const("coordinate_eval_1")),
+                2 => closed!(lc_const("coordinate_eval_2")),
+                3 => closed!(lc_const("coordinate_eval_3")),
+                4 => closed!(lc_const("coordinate_eval_4")),
+                5 => closed!(lc_const("coordinate_eval_5")),
+                6 => closed!(lc_const("coordinate_eval_6")),
+                7 => closed!(lc_const("coordinate_eval_7")),
+                8 => closed!(lc_const("coordinate_eval_8")),
+                _ => closed!(lc_const("coordinate_eval_9")),
+            };
             let mut args: Vec<Expr> = atoms.iter().take(k + 1).cloned().collect();
             args.push(tail);
-            let app = args
-                .into_iter()
-                .fold(Expr::r#const(lem, List::nil()), Expr::app);
+            let app = args.into_iter().fold(lem, Expr::app);
             lean_calls::lean::meta::app_builder::mk_eq_symm(meta(m), app)
         }
         _ => {
@@ -881,19 +898,16 @@ pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: &Expr, n: &Nat) -> Met
             let ne = lean_calls::lean::expr::mk_nat_lit(n.clone());
             let get = Expr::app(
                 Expr::app(
-                    Expr::r#const(
+                    closed!(Expr::r#const(
                         crate::elab::deriving::dotted(&["Lean", "Omega", "Coeffs", "get"]),
                         List::nil(),
-                    ),
+                    )),
                     atoms.clone(),
                 ),
                 ne.clone(),
             );
             let eq = super::omega_m::mk_eq_refl_with_expected_type(meta(m), e.clone(), get)?;
-            let ce = Expr::app(
-                Expr::app(Expr::r#const(lc_name("coordinate_eval"), List::nil()), ne),
-                atoms,
-            );
+            let ce = Expr::app(Expr::app(closed!(lc_const("coordinate_eval")), ne), atoms);
             let symm = lean_calls::lean::meta::app_builder::mk_eq_symm(meta(m), ce)?;
             lean_calls::lean::meta::app_builder::mk_eq_trans(meta(m), eq, symm)
         }
@@ -1014,7 +1028,7 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
 /// `mkEqTrans (← mkAppM congr (← prfs…)) (← mkEqSymm eval)`.
 fn congr_proof(
     m: &mut OmegaM<'_>,
-    congr: &LeanStatic<Name>,
+    congr: &ConstName,
     prfs: &[Obj],
     eval: Expr,
 ) -> Result<Expr, Obj> {
@@ -1114,18 +1128,37 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
         let (yl, yp, yf) = as_linear_combo(m, &args[5])?;
         let zero = |c: &List<Int>| c.iter().all(|x| x == &Int::from_i64(0));
         if zero(xl.coeffs()) || zero(yl.coeffs()) {
-            let caps = vec![xl.clone().into_obj(), yl.clone().into_obj(), xp, yp];
+            // The proposition `mkDecideProof` gets is an argument of the action's first bind, so
+            // Lean builds it once, with the coefficients' expressions, when it builds the proof
+            // action, and every run of the action (the cache reruns it) shares them.
+            let (cx, cy) = (coeffs_to_expr(xl.coeffs()), coeffs_to_expr(yl.coeffs()));
+            let is_zero = |c: &Expr| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), c.clone());
+            let or = app(&N_OR, vec![is_zero(&cx), is_zero(&cy)]);
+            let caps = vec![
+                xl.clone().into_obj(),
+                yl.clone().into_obj(),
+                xp,
+                yp,
+                or.into_obj(),
+                cx.into_obj(),
+                cy.into_obj(),
+            ];
             let prf = proof_fn_with(caps, |m, c| {
                 let (a, b) = (Lc::cast_ref(&c[0]), Lc::cast_ref(&c[1]));
                 let (xp, yp) = (&c[2], &c[3]);
-                let is_zero =
-                    |c: &List<Int>| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), coeffs_to_expr(c));
-                let or = app(&N_OR, vec![is_zero(a.coeffs()), is_zero(b.coeffs())]);
                 let h = meta_err(lean_calls::lean::meta::app_builder::mk_decide_proof(
                     meta(m),
-                    or,
+                    Expr::cast_ref(&c[4]).clone(),
                 ))?;
-                let eval = [lc_to_expr(a), lc_to_expr(b), atoms_coeffs_err(m)?, h]
+                let xe = super::core::linear_combo_to_expr_with(
+                    a.r#const(),
+                    Expr::cast_ref(&c[5]).clone(),
+                );
+                let ye = super::core::linear_combo_to_expr_with(
+                    b.r#const(),
+                    Expr::cast_ref(&c[6]).clone(),
+                );
+                let eval = [xe, ye, atoms_coeffs_err(m)?, h]
                     .into_iter()
                     .fold(cnst(&N_LC_MUL_EVAL, vec![]), Expr::app);
                 congr_proof(m, &N_INT_MUL_CONGR, &[xp.clone(), yp.clone()], eval)
@@ -1259,7 +1292,7 @@ fn handle_nat_cast(m: &mut OmegaM<'_>, e: &Expr, i: &Expr, n: &Expr) -> MetaResu
     }
     let (f, a) = app_parts(n);
     let k = a.len();
-    let two = |m: &mut OmegaM<'_>, lemma: &LeanStatic<Name>| {
+    let two = |m: &mut OmegaM<'_>, lemma: &ConstName| {
         rewrite(m, e, app(lemma, vec![a[4].clone(), a[5].clone()]))
     };
     if is(&f, &N_NAT_SUCC) && k == 1 {
