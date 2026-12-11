@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: af43bfb0248c3828
+//! ports.txt fingerprint: a2d63eed3f1d3746
 
 lean_obj::export! {
     module lean = "Lean";
@@ -8894,6 +8894,12 @@ lean_obj::export! {
     port "_private.Lean.ImportingFlag.0.Lean.setInitializing" = crate::util::importing_flag::set_initializing {
         fn lean_set_initializing(x0: bool, x1: void) -> ();
         boxed l___private_Lean_ImportingFlag_0__Lean_setInitializing___boxed;
+    }
+    port "_private.Lean.ImportingFlag.0.Lean.initFn._@.Lean.ImportingFlag.1124607303._hygCtx._hyg.2" = crate::util::importing_flag_startup::init_fn_importing_ref {
+        fn l___private_Lean_ImportingFlag_0__Lean_initFn_00___x40_Lean_ImportingFlag_1124607303____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.ImportingFlag.0.Lean.initFn._@.Lean.ImportingFlag.2251799370._hygCtx._hyg.2" = crate::util::importing_flag_startup::init_fn_run_initializers_ref {
+        fn l___private_Lean_ImportingFlag_0__Lean_initFn_00___x40_Lean_ImportingFlag_2251799370____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 
