@@ -1576,8 +1576,7 @@ pub fn elab_set_option(
     )
 }
 
-static INCLUDE_STR: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "includeStr"]));
+static INCLUDE_STR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "includeStr"]));
 static FILE_PATH: LeanLazy<Name> = LeanLazy::new(|| name_of(&["System", "FilePath"]));
 
 /// `evalFilePathUnsafe stx` (private in Lean): the `System.FilePath` value of the term `stx`.
