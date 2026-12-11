@@ -935,3 +935,8 @@ Lean.Elab.Tactic.BVDecide.evalBvTraceTactic = elab::tactic::bv_decide::entry_eva
 # pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.BoolToPropSimps.0.Lean.initFn._@.Lean.Elab.Tactic.BoolToPropSimps.428426324._hygCtx._hyg.2 = simp_attr_startup::init_fn_bool_to_prop
 # Lean.Elab.Tactic.TreeTacAttr:
 # pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.TreeTacAttr.0.Std.Internal.initFn._@.Lean.Elab.Tactic.TreeTacAttr.1721268732._hygCtx._hyg.2 = simp_attr_startup::init_fn_tree_tac_ext
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.28371769._hygCtx._hyg.4 = options_startup::init_fn_tactic_custom_eliminators
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3941137370._hygCtx._hyg.4 = options_startup::init_fn_tactic_fun_induction_unfolding
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.4163081528._hygCtx._hyg.4 = options_startup::init_fn_backward_split
