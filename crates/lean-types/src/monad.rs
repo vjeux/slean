@@ -211,6 +211,22 @@ pub type DelabM<'a> = Layer<
     MetaM<'a>,
 >;
 
+/// TEMP (IR adds these in its next generator batch): `TopDownAnalyze.AnalyzeM`.
+pub type AnalyzeM<'a> = Layer<
+    'a,
+    crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext,
+    crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState,
+    MetaM<'a>,
+>;
+
+/// TEMP: `Try.Collector.M`.
+pub type TryCollectorM<'a> = Layer<
+    'a,
+    crate::lean::meta::tactic::r#try::collect::Context,
+    crate::lean::meta::tactic::r#try::collect::Result,
+    MetaM<'a>,
+>;
+
 /// `Lean.Elab.Tactic.Do.VCGenM := ReaderT Context (StateRefT State MetaM)`
 /// (`Lean/Elab/Tactic/Do/VCGen/Basic.lean`, the legacy `mvcgen`'s monad).
 pub type DoVCGenM<'a> = Layer<
