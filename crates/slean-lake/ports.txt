@@ -3530,3 +3530,67 @@ Lake.Target.repr._redArg = build::target_basic::target_repr_red_arg
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Trace.0.Lake.instComputeTraceIOMTimeOfGetMTime
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Check.Compare.0.Lake.Check.Compare.addWorklist
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Check.Compare.0.Lake.Check.Compare.addRelevantConsts
+# Lake.CLI.Serve (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lake.CLI.Serve --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lake.CLI.Serve's own On or replaced declarations): Lake.noConfigFileCode
+
+# Lake.Reservoir (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lake.Reservoir --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations): Lake.RegistryPkg.fromJson?
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations): Lake.RegistryPkg.toJson
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations): Lake.RegistrySrc.data
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations): Lake.RegistrySrc.fromJson?
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations): Lake.RegistrySrc.isGit
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations): Lake.RegistrySrc.toJson
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations): Lake.RegistryVer.fromJson?
+
+# Lake.Load.Toml (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lake.Load.Toml --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.decodeFieldCore
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.decodeRoots
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.decodeTableValue
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.decodeVersionTags
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeFieldLeanLibConfigMkStr1
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeFieldLeanLibConfigMkStr1_1
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeFieldOfDecodeTomlOfConfigField
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeFieldPackageConfigMkStr1
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlDependency
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlDependencySrc
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlOption
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlPatternDescrOfIsPattern
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlPatternOfIsPattern
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.instDecodeTomlTarget
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.PathPatDescr.decodeToml
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.Pattern.decodeToml
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): Lake.PatternDescr.decodeToml
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): _private.Lake.Load.Toml.0.Lake.decodeTomlConfig
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): _private.Lake.Load.Toml.0.Lake.genDecodeToml
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): _private.Lake.Load.Toml.0.Lake.takeName
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): _private.Lake.Load.Toml.0.Lake.takeNamePart
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): _private.Lake.Load.Toml.0.Lake.TomlFieldInfos.empty
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Toml's own On or replaced declarations): _private.Lake.Load.Toml.0.Lake.TomlFieldInfos.insert
+
+# Lake.Load.Manifest (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lake.Load.Manifest --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.Manifest.addPackage
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntry.dirName
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntry.inDirectory
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntry.inputRev?
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntry.prettyName
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntry.setConfigFile
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntry.setInherited
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntry.setManifestFile
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntrySrc.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntrySrc.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntrySrc.git.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntrySrc.git.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntrySrc.path.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): Lake.PackageEntrySrc.path.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Manifest's own On or replaced declarations): _private.Lake.Load.Manifest.0.Lake.PackageEntry.ofV6
+
+# Lake.Load.Lean.Eval (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lake.Load.Lean.Eval --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Lean.Eval's own On or replaced declarations): _private.Lake.Load.Lean.Eval.0.Lake.mkDTagMap
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Lean.Eval's own On or replaced declarations): _private.Lake.Load.Lean.Eval.0.Lake.mkOrdTagMap
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Lean.Eval's own On or replaced declarations): _private.Lake.Load.Lean.Eval.0.Lake.mkTagMap
+
+# Lake.Version (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lake.Version --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Version's own On or replaced declarations): Lake.version.isRelease
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Version's own On or replaced declarations): Lake.version.major
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Version's own On or replaced declarations): Lake.version.minor
+# unreferenced (oracle refscan 54671572: no reference outside Lake.Version's own On or replaced declarations): Lake.version.patch

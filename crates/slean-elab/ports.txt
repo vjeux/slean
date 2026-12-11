@@ -1884,3 +1884,20 @@ Lean.Elab.nestedExceptionToMessageData = util::nested_exception_to_message_data_
 # pending (startup, off until its landing gate): _private.Lean.Elab.GuardMsgs.0.Lean.initFn._@.Lean.Elab.GuardMsgs.2868335979._hygCtx._hyg.4 = options_startup::init_fn_guard_msgs_diff
 # pending (startup, off until its landing gate): _private.Lean.Elab.Match.0.Lean.Elab.Term.initFn._@.Lean.Elab.Match.209675103._hygCtx._hyg.4 = options_startup::init_fn_match_ignore_unused_alts
 # pending (startup, off until its landing gate): _private.Lean.Elab.Quotation.Util.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Util.137815056._hygCtx._hyg.4 = options_startup::init_fn_hygiene
+# Lean.Elab.DefView (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.Elab.DefView --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.abbrev.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.abbrev.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.def.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.def.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.example.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.example.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.instance.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.instance.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.opaque.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.opaque.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.theorem.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.theorem.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.instToSnapshotTreeDefsParsedSnapshot
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot
