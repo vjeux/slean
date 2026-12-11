@@ -3931,72 +3931,51 @@ pub fn expose_level_mvars(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
 ) -> core::result::Result<Expr, Exception> {
-    use lean_types::lean::expr::ExprView;
-    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
-    let pre = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
-        1,
-        |_m, args| {
-            let e = Expr::from_obj(args[0].clone());
-            let step = if lean_calls::lean::util::sorry::is_sorry(&e) {
-                TransformStep::done(e)
-            } else {
-                TransformStep::r#continue(LOption::none())
-            };
-            Ok(step.into_obj())
-        },
-    );
-    let post = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
-        1,
-        |_m, args| {
-            let e = Expr::from_obj(args[0].clone());
-            let set_option = |e: Expr, parts: &[&str]| {
-                lean_calls::lean::elab::term::term_elab_m::set_option_at_expose_level_mvars(
-                    e,
-                    crate::options::name_of(parts),
-                    true,
-                )
-            };
-            let e2 = match e.view() {
-                ExprView::Const { us, .. } => {
-                    if us.iter().any(lean_calls::lean::level::level_has_m_var) {
-                        lean_calls::lean::expr::set_pp_universes(e.clone(), true)
-                    } else {
-                        e.clone()
-                    }
-                }
-                ExprView::Sort { u } => {
-                    if lean_calls::lean::level::level_has_m_var(u) {
-                        lean_calls::lean::expr::set_pp_universes(e.clone(), true)
-                    } else {
-                        e.clone()
-                    }
-                }
-                ExprView::Lam { binder_type, .. } => {
-                    if lean_calls::lean::expr::expr_has_level_m_var(binder_type) {
-                        set_option(e.clone(), &["pp", "funBinderTypes"])
-                    } else {
-                        e.clone()
-                    }
-                }
-                ExprView::LetE { r#type, .. } => {
-                    if lean_calls::lean::expr::expr_has_level_m_var(r#type) {
-                        set_option(e.clone(), &["pp", "letVarTypes"])
-                    } else {
-                        e.clone()
-                    }
-                }
-                _ => e.clone(),
-            };
-            Ok(TransformStep::done(e2).into_obj())
-        },
-    );
-    let r = lean_calls::lean::elab::term::term_elab_m::core_transform_at_expose_level_mvars(
-        m,
-        e,
-        pre.into_obj(),
-        post.into_obj(),
-    )?;
-    Ok(Expr::from_obj(r))
+    use lean_types::lean::expr::{ExprApi as _, ExprView};
+    use slean_meta::transform::Step;
+    // `e.setOption optionName true`: `mkMData (MData.empty.set optionName true) e`.
+    let set_option = |e: Expr, parts: &[&str]| {
+        let empty =
+            <lean_types::lean::data::kv_map::KVMap as lean_types::lean::data::kv_map::KVMapApi>::mk(
+                List::nil(),
+            );
+        let data =
+            lean_calls::lean::data::kv_map::set_bool(empty, crate::options::name_of(parts), true);
+        Expr::mdata(data, e)
+    };
+    let mut pre = |_: &mut lean_types::monad::CoreM<'_>, e: &Expr| {
+        Ok(if lean_calls::lean::util::sorry::is_sorry(e) {
+            Step::Done(e.clone())
+        } else {
+            Step::Continue(None)
+        })
+    };
+    let mut post = |_: &mut lean_types::monad::CoreM<'_>, e: &Expr| {
+        let e2 = match e.view() {
+            ExprView::Const { us, .. }
+                if us.iter().any(lean_calls::lean::level::level_has_m_var) =>
+            {
+                lean_calls::lean::expr::set_pp_universes(e.clone(), true)
+            }
+            ExprView::Sort { u } if lean_calls::lean::level::level_has_m_var(u) => {
+                lean_calls::lean::expr::set_pp_universes(e.clone(), true)
+            }
+            ExprView::Lam { binder_type, .. }
+                if lean_calls::lean::expr::expr_has_level_m_var(binder_type) =>
+            {
+                set_option(e.clone(), &["pp", "funBinderTypes"])
+            }
+            ExprView::LetE { r#type, .. }
+                if lean_calls::lean::expr::expr_has_level_m_var(r#type) =>
+            {
+                set_option(e.clone(), &["pp", "letVarTypes"])
+            }
+            _ => e.clone(),
+        };
+        Ok(Step::Done(e2))
+    };
+    // `Core.transform` (its callbacks read nothing of `MetaM`).
+    slean_meta::transform::core_transform(m.inner_mut(), &e, &mut pre, &mut post)
 }
 
 /// `getInfoTreeWithContext?`: the single info tree (holes substituted) wrapped in the current
