@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d08d695be24bfe9e
+//! ports.txt fingerprint: 97cf064e3368ea2d
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -724,6 +724,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic] meta [];
     forward [
+        l_Lean_Elab_Structural_addSmartUnfoldingDef(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.addSmartUnfoldingDef def (Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Structural_addSmartUnfoldingDef___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.addSmartUnfoldingDef (boxed)
     ];
     aliases [];
     globals [];
@@ -732,10 +734,6 @@ lean_obj::export! {
     port "Lean.Elab.Structural.addSmartUnfoldingDefAux" = crate::elab::pre_definition::structural::smart_unfolding::entry_add_smart_unfolding_def_aux {
         fn l_Lean_Elab_Structural_addSmartUnfoldingDefAux(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Structural_addSmartUnfoldingDefAux___boxed;
-    }
-    port "Lean.Elab.Structural.addSmartUnfoldingDef" = crate::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def {
-        fn l_Lean_Elab_Structural_addSmartUnfoldingDef(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_types::lean::elab::pre_definition::basic::PreDefinition, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
-        boxed l_Lean_Elab_Structural_addSmartUnfoldingDef___boxed;
     }
 }
 
@@ -748,6 +746,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Binders, runtime_initialize_Init_Omega] meta [];
     forward [
+        l_Lean_Elab_TerminationMeasure_delab(O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.delab def (@& TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_TerminationMeasure_delab___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.delab (boxed)
+        l_Lean_Elab_TerminationMeasure_elab(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.elab def (TObject, Object, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_TerminationMeasure_elab___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.elab (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_instInhabitedTerminationMeasure, l_Lean_Elab_instInhabitedTerminationMeasure_default];
@@ -755,14 +757,6 @@ lean_obj::export! {
     port "Lean.Elab.TerminationMeasure.structuralArg" = crate::elab::pre_definition::termination_measure::entry_structural_arg {
         fn l_Lean_Elab_TerminationMeasure_structuralArg(x0: lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Nat via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_TerminationMeasure_structuralArg___boxed;
-    }
-    port "Lean.Elab.TerminationMeasure.elab" = crate::elab::pre_definition::termination_measure::elab {
-        fn l_Lean_Elab_TerminationMeasure_elab(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_obj::Nat, x3: lean_obj::Nat, x4: lean_types::lean::elab::pre_definition::termination_hint::TerminationBy, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure via lean_types::monad::TermM<'_>;
-        boxed l_Lean_Elab_TerminationMeasure_elab___boxed;
-    }
-    port "Lean.Elab.TerminationMeasure.delab" = crate::elab::pre_definition::termination_measure::entry_delab {
-        fn l_Lean_Elab_TerminationMeasure_delab(x0: &lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_TerminationMeasure_delab___boxed;
     }
 }
 
@@ -1092,6 +1086,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_ArgsPacker, runtime_initialize_Lean_Elab_PreDefinition_WF_Eqns] meta [];
     forward [
+        l_Lean_Elab_WF_packCalls(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.packCalls def (Object, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_WF_packCalls___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.packCalls (boxed)
+        l_Lean_Elab_WF_withAppN(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.withAppN def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_WF_withAppN___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.withAppN (boxed)
     ];
     aliases [];
     globals [];
@@ -1104,14 +1102,6 @@ lean_obj::export! {
     port "Lean.Elab.WF.packMutual" = crate::elab::pre_definition::wf::pack_mutual::entry_pack_mutual {
         fn l_Lean_Elab_WF_packMutual(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_packMutual___boxed;
-    }
-    port "Lean.Elab.WF.withAppN" = crate::elab::pre_definition::wf::pack_mutual::entry_with_app_n {
-        fn l_Lean_Elab_WF_withAppN(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_withAppN___boxed;
-    }
-    port "Lean.Elab.WF.packCalls" = crate::elab::pre_definition::wf::pack_mutual::entry_pack_calls {
-        fn l_Lean_Elab_WF_packCalls(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_packCalls___boxed;
     }
     port "Lean.Elab.WF.varyingVarNames" = crate::elab::pre_definition::wf::pack_mutual::entry_varying_var_names {
         fn l_Lean_Elab_WF_varyingVarNames(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_obj::Nat, x2: lean_types::lean::elab::pre_definition::basic::PreDefinition, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
@@ -7399,46 +7389,10 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_predefinition_eqns_pending;
-    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq" = crate::elab::pre_definition::eqns::derived_entries::eqn_types_key_beq {
-        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq(x0: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey, x1: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> bool;
-        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq___boxed;
-    }
-    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash" = crate::elab::pre_definition::eqns::derived_entries::eqn_types_key_hash {
-        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash(x0: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> u64;
-        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash___boxed;
-    }
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_b_eq_eqn_types_key;
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_hashable_eqn_types_key;
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_1132255812____hygCtx___hyg_9_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types;
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_2651471495____hygCtx___hyg_59_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types_key;
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypes = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types;
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types_key;
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_partialfixpoint_eqns_pending;
-    global l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default = crate::elab::pre_definition::inhabited_defaults::partial_fixpoint_eqn_info_default;
-    global l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo = crate::elab::pre_definition::inhabited_defaults::partial_fixpoint_inst_inhabited_eqn_info;
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_structural_eqns_pending;
-    global l_Lean_Elab_Structural_instInhabitedEqnInfo_default = crate::elab::pre_definition::inhabited_defaults::structural_eqn_info_default;
-    global l_Lean_Elab_Structural_instInhabitedEqnInfo = crate::elab::pre_definition::inhabited_defaults::structural_inst_inhabited_eqn_info;
-}
-
-lean_obj::export! {
     pending lean_elab_predefinition_wf_basic_pending;
     port "_private.Lean.Elab.PreDefinition.WF.Basic.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Basic.753368024._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_raw_decreasing_by_goal {
         fn l___private_Lean_Elab_PreDefinition_WF_Basic_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Basic_753368024____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_wf_eqns_pending;
-    global l_Lean_Elab_WF_instInhabitedEqnInfo_default = crate::elab::pre_definition::inhabited_defaults::wf_eqn_info_default;
-    global l_Lean_Elab_WF_instInhabitedEqnInfo = crate::elab::pre_definition::inhabited_defaults::wf_inst_inhabited_eqn_info;
 }
 
 lean_obj::export! {
@@ -7453,8 +7407,6 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.initFn._@.Lean.Elab.PreDefinition.WF.GuessLex.3783957888._hygCtx._hyg.4" = crate::options_startup::init_fn_show_inferred_termination_by {
         fn l___private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_initFn_00___x40_Lean_Elab_PreDefinition_WF_GuessLex_3783957888____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
-    global l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure_default = crate::elab::pre_definition::inhabited_defaults::guess_lex_basic_measure_default;
-    global l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure = crate::elab::pre_definition::inhabited_defaults::guess_lex_inst_inhabited_basic_measure;
 }
 
 lean_obj::export! {
@@ -7485,6 +7437,30 @@ lean_obj::export! {
     pending lean_meta_tactic_bvdecide_attr_pending;
     port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1794396972._hygCtx._hyg.4" = crate::options_startup::init_fn_sat_solver {
         fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::LString>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_normalize_rewrite_pending;
+    port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0" = crate::bv_decide::normalize::rewrite::rewrite_rules_stats_header value_only {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_1" = crate::bv_decide::normalize::rewrite::rewrite_rules_pre value_only {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_prover_cegar_function_pending;
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_0" = crate::bv_decide::prover::cegar::function::congr_tactic_proof_lam_0 {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__0___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_1" = crate::bv_decide::prover::cegar::function::congr_grind_proof_lam_1 {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__1___boxed;
     }
 }
 
