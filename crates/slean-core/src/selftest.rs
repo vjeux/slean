@@ -64,6 +64,7 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanCore_nameRBMapInsert as *const (),
         l_SleanCore_nameRBMapErase as *const (),
         l_SleanCore_nameRBMapFind as *const (),
+        l_SleanCore_defaultsMismatch as *const (),
     ]
 }
 
@@ -326,4 +327,94 @@ pub unsafe extern "C" fn l_SleanCore_nameRBMapFind(t: Obj, k: Obj) -> Obj {
                 .map(|v| ffi::into_raw(v.clone())),
         )
     }
+}
+
+/// The first difference between two Lean values, compared structurally: the same scalar, or the
+/// same kind of object with the same constructor tag, shape, scalar bytes and fields (recursively),
+/// the same string, array elements or big number; closures compared by kind only (their code is
+/// not comparable across the two builders). `None` when they agree.
+fn first_difference(path: &str, a: &lean_obj::Obj, b: &lean_obj::Obj) -> Option<String> {
+    use lean_obj::{LArray, LString, Nat, Value};
+    match (a.tag(), b.tag()) {
+        (None, None) => (a.unbox() != b.unbox())
+            .then(|| format!("{path}: scalar {:?} vs {:?}", a.unbox(), b.unbox())),
+        (Some(ta), Some(tb)) if ta != tb => Some(format!("{path}: tag {ta} vs {tb}")),
+        (Some(t), Some(_)) if t == LeanClosure => None,
+        (Some(t), Some(_)) if t == LeanString => {
+            let (x, y) = (LString::cast_ref(a).as_str(), LString::cast_ref(b).as_str());
+            (x != y).then(|| format!("{path}: string {x:?} vs {y:?}"))
+        }
+        (Some(t), Some(_)) if t == LeanMPZ => {
+            let (x, y) = (Nat::cast_ref(a), Nat::cast_ref(b));
+            (x != y).then(|| format!("{path}: big number differs"))
+        }
+        (Some(t), Some(_)) if t == LeanArray => {
+            let (x, y) = (
+                LArray::<lean_obj::Obj>::cast_ref(a),
+                LArray::<lean_obj::Obj>::cast_ref(b),
+            );
+            if x.len() != y.len() {
+                return Some(format!("{path}: array size {} vs {}", x.len(), y.len()));
+            }
+            (0..x.len())
+                .find_map(|i| first_difference(&format!("{path}[{i}]"), x.get(i)?, y.get(i)?))
+        }
+        (Some(t), Some(_)) if t <= LeanMaxCtorTag => {
+            let (x, y) = (
+                a.ctor().expect("a constructor"),
+                b.ctor().expect("a constructor"),
+            );
+            if x.num_objs() != y.num_objs() || x.scalar_size() != y.scalar_size() {
+                return Some(format!(
+                    "{path}: shape {}+{} vs {}+{}",
+                    x.num_objs(),
+                    x.scalar_size(),
+                    y.num_objs(),
+                    y.scalar_size()
+                ));
+            }
+            if let Some(off) = (0..x.scalar_size()).find(|&o| x.u8(o) != y.u8(o)) {
+                return Some(format!(
+                    "{path}: scalar byte {off}: {} vs {}",
+                    x.u8(off),
+                    y.u8(off)
+                ));
+            }
+            (0..x.num_objs())
+                .find_map(|i| first_difference(&format!("{path}.{i}"), x.field(i), y.field(i)))
+        }
+        (Some(t), Some(_)) => {
+            (!a.ptr_eq(b)).then(|| format!("{path}: object of kind {t} not comparable"))
+        }
+        _ => Some(format!("{path}: scalar vs object")),
+    }
+}
+
+/// `SleanCore.defaultsMismatch mctx ms tctx ts` (spec 021 FR18): the first difference between the
+/// `{}` contexts and states of `MetaM` and `TermElabM` that Lean's compiled code builds (the
+/// arguments, borrowed) and `rt::defaults`'s, or `""`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_defaultsMismatch(mc: Obj, ms: Obj, tc: Obj, ts: Obj) -> Obj {
+    use crate::rt::defaults;
+    use lean_obj::{LString, ffi};
+    // SAFETY: the four arguments are borrowed Lean values, alive for the call.
+    let (mc, ms, tc, ts) = unsafe {
+        (
+            ffi::borrow::<lean_obj::Obj>(&mc),
+            ffi::borrow::<lean_obj::Obj>(&ms),
+            ffi::borrow::<lean_obj::Obj>(&tc),
+            ffi::borrow::<lean_obj::Obj>(&ts),
+        )
+    };
+    let rust = [
+        ("Meta.Context", mc, defaults::meta_context().into_obj()),
+        ("Meta.State", ms, defaults::meta_state().into_obj()),
+        ("Term.Context", tc, defaults::term_context().into_obj()),
+        ("Term.State", ts, defaults::term_state().into_obj()),
+    ];
+    let out = rust
+        .iter()
+        .find_map(|(label, lean, rust)| first_difference(label, lean, rust))
+        .unwrap_or_default();
+    ffi::into_raw(LString::new(&out))
 }
