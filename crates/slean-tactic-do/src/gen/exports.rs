@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e2f280cfe9bdc695
+//! ports.txt fingerprint: 5a86ade73722ff78
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -294,6 +294,35 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecExtension_addSimpSpecTheoremsFromConst(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: lean_obj::Nat, x3: u8 as lean_types::lean::attributes::AttributeKind, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecExtension_addSimpSpecTheoremsFromConst___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1315642830._hygCtx._hyg.2" = crate::attr_startup::init_fn_trace_spec_attr {
+        fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1315642830____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.3373485604._hygCtx._hyg.2" = crate::attr_startup::init_fn_mvcgen_simp_ext {
+        fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_3373485604____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1654486625._hygCtx._hyg.2" = crate::attr_startup::init_fn_do_spec_ext {
+        fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486625____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.VCGen.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1654486626._hygCtx._hyg.2" = crate::attr_startup::init_fn_vcgen_spec_ext {
+        fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_VCGen_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486626____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.3903886647._hygCtx._hyg.2" = crate::attr_startup::init_fn_spec_attr {
+        fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_3903886647____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.545748732._hygCtx._hyg.2" = crate::attr_startup::init_fn_spec_invariant_attr {
+        fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+    }
+    port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._lam_0._@.Lean.Elab.Tactic.Do.Attr.545748732._hygCtx._hyg.2" = crate::attr_startup::init_fn_spec_invariant_validate {
+        fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn___lam__0_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_1" = crate::attr_startup::spec_attr_add {
+        fn l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: &lean_obj::Obj, x8: u8, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1___boxed;
+    }
+    port "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_2" = crate::attr_startup::spec_attr_erase {
+        fn l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -511,6 +540,38 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Do_over1Of2(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_types::Prod<lean_obj::Obj, lean_obj::Obj>) -> lean_types::Prod<lean_obj::Obj, lean_obj::Obj>;
         red_arg l_Lean_Elab_Tactic_Do_over1Of2___redArg(x3, x4);
     }
+}
+
+lean_obj::export! {
+    module lean_elab_tactic_do_proofmode = "Lean.Elab.Tactic.Do.ProofMode";
+    initializers runtime_initialize_Lean_Elab_Tactic_Do_ProofMode, meta_initialize_Lean_Elab_Tactic_Do_ProofMode, initialize_Lean_Elab_Tactic_Do_ProofMode;
+    imports [
+        Lean_Elab_Tactic_Do_ProofMode_MGoal: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal, initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal;
+        Lean_Elab_Tactic_Do_ProofMode_Delab: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Delab, initialize_Lean_Elab_Tactic_Do_ProofMode_Delab;
+        Lean_Elab_Tactic_Do_ProofMode_Basic: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Basic, initialize_Lean_Elab_Tactic_Do_ProofMode_Basic;
+        Lean_Elab_Tactic_Do_ProofMode_Clear: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Clear, initialize_Lean_Elab_Tactic_Do_ProofMode_Clear;
+        Lean_Elab_Tactic_Do_ProofMode_Intro: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Intro, initialize_Lean_Elab_Tactic_Do_ProofMode_Intro;
+        Lean_Elab_Tactic_Do_ProofMode_Revert: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Revert, initialize_Lean_Elab_Tactic_Do_ProofMode_Revert;
+        Lean_Elab_Tactic_Do_ProofMode_Exact: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Exact, initialize_Lean_Elab_Tactic_Do_ProofMode_Exact;
+        Lean_Elab_Tactic_Do_ProofMode_Assumption: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Assumption, initialize_Lean_Elab_Tactic_Do_ProofMode_Assumption;
+        Lean_Elab_Tactic_Do_ProofMode_Pure: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Pure, initialize_Lean_Elab_Tactic_Do_ProofMode_Pure;
+        Lean_Elab_Tactic_Do_ProofMode_Frame: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Frame, initialize_Lean_Elab_Tactic_Do_ProofMode_Frame;
+        Lean_Elab_Tactic_Do_ProofMode_LeftRight: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_LeftRight, initialize_Lean_Elab_Tactic_Do_ProofMode_LeftRight;
+        Lean_Elab_Tactic_Do_ProofMode_Constructor: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Constructor, initialize_Lean_Elab_Tactic_Do_ProofMode_Constructor;
+        Lean_Elab_Tactic_Do_ProofMode_RenameI: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_RenameI, initialize_Lean_Elab_Tactic_Do_ProofMode_RenameI;
+        Lean_Elab_Tactic_Do_ProofMode_Specialize: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Specialize, initialize_Lean_Elab_Tactic_Do_ProofMode_Specialize;
+        Lean_Elab_Tactic_Do_ProofMode_Cases: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Cases, initialize_Lean_Elab_Tactic_Do_ProofMode_Cases;
+        Lean_Elab_Tactic_Do_ProofMode_Exfalso: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Exfalso, initialize_Lean_Elab_Tactic_Do_ProofMode_Exfalso;
+        Lean_Elab_Tactic_Do_ProofMode_Have: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Have, initialize_Lean_Elab_Tactic_Do_ProofMode_Have;
+        Lean_Elab_Tactic_Do_ProofMode_Refine: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Refine, initialize_Lean_Elab_Tactic_Do_ProofMode_Refine;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Delab, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Basic, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Clear, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Intro, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Revert, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Exact, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Assumption, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Pure, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Frame, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_LeftRight, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Constructor, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_RenameI, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Specialize, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Cases, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Exfalso, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Have, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Refine] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -1436,6 +1497,9 @@ lean_obj::export! {
         boxed l_Lean_Elab_Tactic_Do_elabConfig___boxed;
         red_arg l_Lean_Elab_Tactic_Do_elabConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Do_elabConfig___redArg___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.1636623291._hygCtx._hyg.4" = crate::options_startup::init_fn_mvcgen_warning {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_1636623291____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
 }
 
 lean_obj::export! {
@@ -2006,6 +2070,9 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.VCGen.elabVCGen" = crate::vc_gen::frontend::exports::elab_vcgen {
         fn l_Lean_Elab_Tactic_VCGen_elabVCGen(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_VCGen_elabVCGen___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4" = crate::options_startup::init_fn_experimental_vcgen {
+        fn l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 
@@ -2601,19 +2668,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_tactic_do_vcgen_basic_pending;
-    port "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.1636623291._hygCtx._hyg.4" = crate::options_startup::init_fn_mvcgen_warning {
-        fn l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_1636623291____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_vcgen_frontend_pending;
-    port "_private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4" = crate::options_startup::init_fn_experimental_vcgen {
-        fn l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-}
-
-lean_obj::export! {
-    entry_points [lean_elab_tactic_do, lean_elab_tactic_do_attr, lean_elab_tactic_do_conjunctivepre, lean_elab_tactic_do_contract, lean_elab_tactic_do_letelim, lean_elab_tactic_do_proofmode_assumption, lean_elab_tactic_do_proofmode_basic, lean_elab_tactic_do_proofmode_cases, lean_elab_tactic_do_proofmode_clear, lean_elab_tactic_do_proofmode_constructor, lean_elab_tactic_do_proofmode_delab, lean_elab_tactic_do_proofmode_exact, lean_elab_tactic_do_proofmode_exfalso, lean_elab_tactic_do_proofmode_focus, lean_elab_tactic_do_proofmode_frame, lean_elab_tactic_do_proofmode_have, lean_elab_tactic_do_proofmode_intro, lean_elab_tactic_do_proofmode_leftright, lean_elab_tactic_do_proofmode_mgoal, lean_elab_tactic_do_proofmode_pure, lean_elab_tactic_do_proofmode_refine, lean_elab_tactic_do_proofmode_renamei, lean_elab_tactic_do_proofmode_revert, lean_elab_tactic_do_proofmode_specialize, lean_elab_tactic_do_spec, lean_elab_tactic_do_syntax, lean_elab_tactic_do_vcgen, lean_elab_tactic_do_vcgen_basic, lean_elab_tactic_do_vcgen_split, lean_elab_tactic_do_vcgen_suggestinvariant, lean_elab_tactic_vcgen, lean_elab_tactic_vcgen_bindername, lean_elab_tactic_vcgen_context, lean_elab_tactic_vcgen_driver, lean_elab_tactic_vcgen_entails, lean_elab_tactic_vcgen_excessargsframe, lean_elab_tactic_vcgen_frameproc, lean_elab_tactic_vcgen_frameprocattr, lean_elab_tactic_vcgen_frontend, lean_elab_tactic_vcgen_latticeop, lean_elab_tactic_vcgen_reduce, lean_elab_tactic_vcgen_rulecache, lean_elab_tactic_vcgen_ruleconstruction, lean_elab_tactic_vcgen_solve, lean_elab_tactic_vcgen_specdb, lean_elab_tactic_vcgen_util, lean_elab_tactic_vcgen_wpapp];
+    entry_points [lean_elab_tactic_do, lean_elab_tactic_do_attr, lean_elab_tactic_do_conjunctivepre, lean_elab_tactic_do_contract, lean_elab_tactic_do_letelim, lean_elab_tactic_do_proofmode, lean_elab_tactic_do_proofmode_assumption, lean_elab_tactic_do_proofmode_basic, lean_elab_tactic_do_proofmode_cases, lean_elab_tactic_do_proofmode_clear, lean_elab_tactic_do_proofmode_constructor, lean_elab_tactic_do_proofmode_delab, lean_elab_tactic_do_proofmode_exact, lean_elab_tactic_do_proofmode_exfalso, lean_elab_tactic_do_proofmode_focus, lean_elab_tactic_do_proofmode_frame, lean_elab_tactic_do_proofmode_have, lean_elab_tactic_do_proofmode_intro, lean_elab_tactic_do_proofmode_leftright, lean_elab_tactic_do_proofmode_mgoal, lean_elab_tactic_do_proofmode_pure, lean_elab_tactic_do_proofmode_refine, lean_elab_tactic_do_proofmode_renamei, lean_elab_tactic_do_proofmode_revert, lean_elab_tactic_do_proofmode_specialize, lean_elab_tactic_do_spec, lean_elab_tactic_do_syntax, lean_elab_tactic_do_vcgen, lean_elab_tactic_do_vcgen_basic, lean_elab_tactic_do_vcgen_split, lean_elab_tactic_do_vcgen_suggestinvariant, lean_elab_tactic_vcgen, lean_elab_tactic_vcgen_bindername, lean_elab_tactic_vcgen_context, lean_elab_tactic_vcgen_driver, lean_elab_tactic_vcgen_entails, lean_elab_tactic_vcgen_excessargsframe, lean_elab_tactic_vcgen_frameproc, lean_elab_tactic_vcgen_frameprocattr, lean_elab_tactic_vcgen_frontend, lean_elab_tactic_vcgen_latticeop, lean_elab_tactic_vcgen_reduce, lean_elab_tactic_vcgen_rulecache, lean_elab_tactic_vcgen_ruleconstruction, lean_elab_tactic_vcgen_solve, lean_elab_tactic_vcgen_specdb, lean_elab_tactic_vcgen_util, lean_elab_tactic_vcgen_wpapp];
 }
