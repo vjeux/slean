@@ -1,0 +1,339 @@
+//! The lander (spec 004 FR16/FR17): agents `cargo xtask submit` their gated HEAD to
+//! `land/<holder>`; one `cargo xtask lander` loop composes every ready branch onto main in a
+//! warm persistent worktree, checks the union once (incremental regeneration and build, through
+//! `cargo xtask push`, which also takes the push lock for the push itself), lands it, and bounces
+//! a branch that conflicts or fails (`bounced/<holder>`, the error in its message).
+
+use std::path::Path;
+use std::process::Command;
+
+fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
+    // Fetches and pushes authenticate like `cargo xtask push` (the GitHub CLI's token).
+    let mut full: Vec<String> = vec![];
+    if matches!(args.first(), Some(&"push") | Some(&"fetch")) {
+        full.extend(crate::push::auth_options());
+    }
+    full.extend(args.iter().map(|a| a.to_string()));
+    let o = Command::new("git")
+        .args(&full)
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("git {args:?}: {e}"))?;
+    let mut s = String::from_utf8_lossy(&o.stdout).to_string();
+    s.push_str(&String::from_utf8_lossy(&o.stderr));
+    Ok((o.status.success(), s))
+}
+
+fn holder() -> Result<String, String> {
+    std::env::var("SLEAN_PUSH_HOLDER")
+        .ok()
+        .map(|h| h.trim().replace([' ', '/'], "-"))
+        .filter(|h| !h.is_empty())
+        .ok_or_else(|| "set SLEAN_PUSH_HOLDER".to_string())
+}
+
+/// `cargo xtask submit [--status]`: push HEAD (gated by the agent) to `land/<holder>`, or print
+/// that branch's state.
+pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let dir = std::env::current_dir().map_err(|e| e.to_string())?;
+    let h = holder()?;
+    if args.iter().any(|a| a == "--status") {
+        let _ = git(
+            &dir,
+            &[
+                "fetch",
+                "-q",
+                "origin",
+                "+refs/heads/main:refs/remotes/origin/main",
+                &format!("+refs/heads/land/{h}:refs/remotes/origin/land/{h}"),
+                &format!("+refs/heads/bounced/{h}:refs/remotes/origin/bounced/{h}"),
+            ],
+        );
+        let (b, msg) = git(
+            &dir,
+            &["log", "-1", "--format=%B", &format!("origin/bounced/{h}")],
+        )?;
+        if b {
+            println!("bounced: {}", msg.trim());
+        }
+        let (l, tip) = git(&dir, &["rev-parse", &format!("origin/land/{h}")])?;
+        if l {
+            println!("pending: land/{h} at {}", tip.trim());
+        } else {
+            println!("no land/{h} branch (landed, bounced or never submitted)");
+        }
+        return Ok(());
+    }
+    let (ok, out) = git(
+        &dir,
+        &["push", "-f", "origin", &format!("HEAD:refs/heads/land/{h}")],
+    )?;
+    if !ok {
+        return Err(format!("submit: {out}"));
+    }
+    let _ = git(
+        &dir,
+        &["push", "origin", &format!(":refs/heads/bounced/{h}")],
+    );
+    println!("submit: HEAD is on land/{h}; the lander lands it (cargo xtask submit --status)");
+    Ok(())
+}
+
+struct Branch {
+    holder: String,
+    tip: String,
+    time: u64,
+}
+
+fn ready(dir: &Path) -> Result<Vec<Branch>, String> {
+    git(
+        dir,
+        &[
+            "fetch",
+            "-q",
+            "--prune",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+            "+refs/heads/land/*:refs/remotes/origin/land/*",
+        ],
+    )?;
+    let (_, list) = git(
+        dir,
+        &[
+            "for-each-ref",
+            "--format=%(refname:strip=3) %(objectname) %(committerdate:unix)",
+            "refs/remotes/origin/land/",
+        ],
+    )?;
+    let mut out = vec![];
+    for l in list.lines() {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        if f.len() < 3 {
+            continue;
+        }
+        let (holder, tip) = (f[0].to_string(), f[1].to_string());
+        let landed = git(dir, &["merge-base", "--is-ancestor", &tip, "origin/main"])?.0;
+        if landed {
+            delete_land(dir, &holder, &tip);
+            continue;
+        }
+        out.push(Branch {
+            holder,
+            tip,
+            time: f[2].parse().unwrap_or(0),
+        });
+    }
+    out.sort_by_key(|b| b.time);
+    Ok(out)
+}
+
+fn delete_land(dir: &Path, holder: &str, tip: &str) {
+    let _ = git(
+        dir,
+        &[
+            "push",
+            &format!("--force-with-lease=refs/heads/land/{holder}:{tip}"),
+            "origin",
+            &format!(":refs/heads/land/{holder}"),
+        ],
+    );
+}
+
+fn bounce(dir: &Path, b: &Branch, why: &str) {
+    let tail: String = why
+        .lines()
+        .rev()
+        .take(40)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect::<Vec<_>>()
+        .join("\n");
+    let msg = format!(
+        "bounced by the lander: land/{} at {}\n\n{tail}",
+        b.holder, b.tip
+    );
+    if let Ok((true, c)) = git(
+        dir,
+        &[
+            "commit-tree",
+            &format!("{}^{{tree}}", b.tip),
+            "-p",
+            &b.tip,
+            "-m",
+            &msg,
+        ],
+    ) {
+        let _ = git(
+            dir,
+            &[
+                "push",
+                "-f",
+                "origin",
+                &format!("{}:refs/heads/bounced/{}", c.trim(), b.holder),
+            ],
+        );
+    }
+    delete_land(dir, &b.holder, &b.tip);
+    println!(
+        "lander: bounced land/{}: {}",
+        b.holder,
+        why.lines().last().unwrap_or("")
+    );
+    crate::push::append_push_log(
+        dir,
+        "origin",
+        &crate::push::auth_options(),
+        &format!(
+            "lander: bounced {} [{}]",
+            b.holder,
+            &b.tip[..12.min(b.tip.len())]
+        ),
+    );
+}
+
+/// Composes `set` onto origin/main in `dir` (main's side for generated-only conflicts); the
+/// branch whose rebase stops on a source conflict, with git's output.
+fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
+    let e = |s: String| (usize::MAX, s);
+    let _ = git(dir, &["rebase", "--abort"]);
+    git(dir, &["checkout", "-q", "-f", "--detach", "origin/main"]).map_err(e)?;
+    for (i, b) in set.iter().enumerate() {
+        let head = git(dir, &["rev-parse", "HEAD"])
+            .map_err(e)?
+            .1
+            .trim()
+            .to_string();
+        let base = git(dir, &["merge-base", "origin/main", &b.tip])
+            .map_err(e)?
+            .1
+            .trim()
+            .to_string();
+        git(dir, &["branch", "-f", "lander-tmp", &b.tip]).map_err(e)?;
+        if let Err(out) = crate::push::rebase_collect(
+            dir,
+            &["rebase", "-q", "--onto", &head, &base, "lander-tmp"],
+            true,
+        ) {
+            let _ = git(dir, &["rebase", "--abort"]);
+            return Err((i, out));
+        }
+        git(dir, &["checkout", "-q", "--detach", "lander-tmp"]).map_err(e)?;
+    }
+    Ok(())
+}
+
+/// Lands `set` (composed, checked and pushed by `cargo xtask push`), bisecting by halves on a
+/// failure; the number of branches landed.
+fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
+    if set.is_empty() {
+        return 0;
+    }
+    let _ = git(
+        dir,
+        &[
+            "fetch",
+            "-q",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        ],
+    );
+    match compose(dir, &set) {
+        Err((i, why)) if i < set.len() => {
+            bounce(
+                dir,
+                set[i],
+                &format!("source conflict with main or an earlier branch:\n{why}"),
+            );
+            let rest: Vec<&Branch> = set
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .map(|(_, b)| *b)
+                .collect();
+            return attempt(dir, rest);
+        }
+        Err((_, why)) => {
+            println!("lander: composing failed: {why}");
+            return 0;
+        }
+        Ok(()) => {}
+    }
+    let names: Vec<&str> = set.iter().map(|b| b.holder.as_str()).collect();
+    println!(
+        "lander: checking and pushing the union of {}",
+        names.join(", ")
+    );
+    let o = Command::new("cargo")
+        .args(["xtask", "push"])
+        .env("SLEAN_PUSH_HOLDER", "lander")
+        .current_dir(dir)
+        .output();
+    let (ok, out) = match o {
+        Ok(o) => (
+            o.status.success(),
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ),
+        ),
+        Err(e) => (false, e.to_string()),
+    };
+    if ok {
+        for b in &set {
+            delete_land(dir, &b.holder, &b.tip);
+        }
+        let main = git(dir, &["rev-parse", "--short=12", "HEAD"])
+            .map(|r| r.1.trim().to_string())
+            .unwrap_or_default();
+        println!("lander: landed {} as {main}", names.join(", "));
+        crate::push::append_push_log(
+            dir,
+            "origin",
+            &crate::push::auth_options(),
+            &format!(
+                "lander: landed {} branch(es) ({}) as {main}",
+                set.len(),
+                names.join(", ")
+            ),
+        );
+        return set.len();
+    }
+    if set.len() == 1 {
+        bounce(dir, set[0], &out);
+        return 0;
+    }
+    let half = set.len() / 2;
+    let (a, b) = (set[..half].to_vec(), set[half..].to_vec());
+    attempt(dir, a) + attempt(dir, b)
+}
+
+/// `cargo xtask lander [--once]`: the loop, run in a warm persistent checkout (its target
+/// directory makes every union build incremental).
+pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let dir = std::env::current_dir().map_err(|e| e.to_string())?;
+    loop {
+        match ready(&dir) {
+            Ok(set) if !set.is_empty() => {
+                let names: Vec<String> = set.iter().map(|b| b.holder.clone()).collect();
+                println!(
+                    "lander: {} ready branch(es): {}",
+                    set.len(),
+                    names.join(", ")
+                );
+                let refs: Vec<&Branch> = set.iter().collect();
+                let n = attempt(&dir, refs);
+                println!("lander: {n} of {} landed", set.len());
+            }
+            Ok(_) => {}
+            Err(e) => println!("lander: {e}"),
+        }
+        if args.iter().any(|a| a == "--once") {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_secs(60));
+    }
+}
