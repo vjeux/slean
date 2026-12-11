@@ -273,16 +273,34 @@ pub fn signature(
                     // `TermElab`, `CommandElab`), whose binders are the declaration's own and the
                     // monad comes after them, or of a monad's application (`Formatter :=
                     // FormatterM Unit`). A known monad, or a monad's building block, is not one
-                    // (`ReaderT ρ m α` unfolds to a function type too).
+                    // (`ReaderT ρ m α` unfolds to a function type too). The abbreviation may name
+                    // another one first (`InlineMdRenderer := InlineMdRendererOf Dynamic`, which is
+                    // the function type ending in `MarkdownM`): the chain is followed, a few steps
+                    // at most, through abbreviations that are not monads.
                     if let Some(n) = name.as_deref()
                         && !is_monad(n)
-                        && let Some(next) = unfold_step(tdb, st, e)
-                        && (matches!(st.expr_view(next), ExprView::Pi(..))
-                            || crate::calls::head_const(st, next)
-                                .is_some_and(|m| is_monad(&tdb.name(m))))
                     {
-                        e = next;
-                        continue;
+                        let mut next = unfold_step(tdb, st, e);
+                        let mut steps = 0;
+                        while let Some(x) = next {
+                            let head = crate::calls::head_const(st, x).map(|m| tdb.name(m));
+                            if matches!(st.expr_view(x), ExprView::Pi(..))
+                                || head.as_deref().is_some_and(is_monad)
+                            {
+                                break;
+                            }
+                            next = match head {
+                                Some(h) if steps < 8 && !is_monad(&h) => {
+                                    steps += 1;
+                                    unfold_step(tdb, st, x)
+                                }
+                                _ => None,
+                            };
+                        }
+                        if let Some(x) = next {
+                            e = x;
+                            continue;
+                        }
                     }
                     // spec 016 FR41/FR42: `StateRefT' ω σ m α` or `ReaderT ρ m α` over a monad
                     // with a handle, keyed by the spelled state or context type and `m`

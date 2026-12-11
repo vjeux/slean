@@ -125,6 +125,16 @@ fn transformers_and_abbreviations_get_handles() {
         bind.contains("pub fn code_bind_go(m: &mut lean_types::monad::CodeBindM<'_>, pu0: u8, f1: lean_obj::Obj, c2: lean_types::lean::compiler::lcnf::basic::Code) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Code, lean_types::lean::exception::Exception> = \"l___private_Lean_Compiler_LCNF_Bind_0__Lean_Compiler_LCNF_CompilerM_codeBind_go\"(pu0, f1, c2, m..5);"),
         "{bind}"
     );
+    // An abbreviation naming another first (`InlineMdRenderer := InlineMdRendererOf Dynamic`, the
+    // function type ending in `MarkdownM`): the chain is followed, so mkInlineMdRenderer takes the
+    // MarkdownM handle (tactics' request, Dec 11).
+    let md = imports("Lean.DocString.Markdown", &mut st);
+    assert!(
+        md.contains(
+            "pub fn mk_inline_md_renderer<T0: lean_obj::Value>(m: &mut lean_types::monad::MarkdownM<'_>"
+        ),
+        "{md}"
+    );
 }
 
 /// spec 016 FR32: a `_redArg` whose full form no longer calls it (the simplifier inlined the
