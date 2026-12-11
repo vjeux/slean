@@ -1959,3 +1959,6 @@ Lean.Language.DynamicSnapshot.toTyped? = language::basic::entry_to_typed_q
 Lean.Language.SnapshotTree.forM._redArg = language::basic::entry_snapshot_tree_for_m (unchecked)
 Lean.Language.SnapshotTree.foldM._redArg = language::basic::entry_snapshot_tree_fold_m (unchecked)
 Lean.Elab.Term.StructInst.mkMissingFieldsHint._lam_0 = struct_inst_hint::code_action_title
+# Lean.Elab.Open and Lean.Elab.SetOption: Rust over traits for Rust callers (Internal); the modules swap whole (spec 016 FR31) so the all-Rust startup owns their initializers
+# pending (batch 22, written, not yet gated): Lean.Elab.Open = module
+# pending (batch 22, written, not yet gated): _private.Lean.Elab.SetOption.0.Lean.Elab.initFn._@.Lean.Elab.SetOption.1989029226._hygCtx._hyg.4 = set_option_startup::init_fn_linter_deprecated_options

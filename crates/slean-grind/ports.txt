@@ -2078,3 +2078,5 @@ _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkRewriter._
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.ematchCore = ematch_round::entry_ematch_core
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignUnassignedLevelMVars = e_match_add::assign_unassigned_level_mvars
 # unreferenced (oracle refscan e90ffd83: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.ematchOnly.go
+# CommRing.DenoteExpr: Rust over traits for Rust callers (Internal); the module swaps whole (spec 016 FR31) so the all-Rust startup owns its initializer
+# pending (batch 22, written, not yet gated): Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr = module

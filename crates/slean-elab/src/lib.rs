@@ -74,6 +74,7 @@ pub(crate) mod port_util;
 pub mod print;
 pub mod scoped;
 pub mod set_option;
+pub mod set_option_startup;
 pub mod pre_definition {
     pub mod basic;
     pub mod eq_unfold;
