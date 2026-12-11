@@ -18,6 +18,15 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
+/// A name built once per call site (compiled code hoists such names as closed terms; the
+/// coordinator's perf item, Dec 11).
+macro_rules! static_name {
+    ($($p:literal),+) => {{
+        static N: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&[$($p),+]));
+        N.get()
+    }};
+}
+
 /// `getStack`.
 pub fn get_stack(m: &mut FormatterM<'_>) -> FResult<LArray<Format>> {
     Ok(f::get_stack(m))
@@ -196,31 +205,31 @@ pub fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
 }
 /// `charLitNoAntiquot.formatter`: `visitAtom charLitKind`.
 pub fn char_lit_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    f::visit_atom(m, name(&["char"]))
+    f::visit_atom(m, static_name!("char").clone())
 }
 /// `strLitNoAntiquot.formatter`: `visitAtom strLitKind`.
 pub fn str_lit_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    f::visit_atom(m, name(&["str"]))
+    f::visit_atom(m, static_name!("str").clone())
 }
 /// `nameLitNoAntiquot.formatter`: `visitAtom nameLitKind`.
 pub fn name_lit_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    f::visit_atom(m, name(&["name"]))
+    f::visit_atom(m, static_name!("name").clone())
 }
 /// `numLitNoAntiquot.formatter`: `visitAtom numLitKind`.
 pub fn num_lit_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    f::visit_atom(m, name(&["num"]))
+    f::visit_atom(m, static_name!("num").clone())
 }
 /// `scientificLitNoAntiquot.formatter`: `visitAtom scientificLitKind`.
 pub fn scientific_lit_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    f::visit_atom(m, name(&["scientific"]))
+    f::visit_atom(m, static_name!("scientific").clone())
 }
 /// `fieldIdx.formatter`: `visitAtom fieldIdxKind`.
 pub fn field_idx_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    f::visit_atom(m, name(&["fieldIdx"]))
+    f::visit_atom(m, static_name!("fieldIdx").clone())
 }
 /// `hexnum.formatter`: `visitAtom hexnumKind`.
 pub fn hexnum_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    f::visit_atom(m, name(&["hexnum"]))
+    f::visit_atom(m, static_name!("hexnum").clone())
 }
 /// `manyNoAntiquot.formatter`, `many1NoAntiquot.formatter`.
 pub fn many_no_antiquot_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
