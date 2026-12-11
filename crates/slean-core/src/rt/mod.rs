@@ -10,6 +10,7 @@
 
 pub mod builtin;
 pub mod core_m;
+pub mod defaults;
 pub mod imports;
 pub mod log;
 pub mod message;

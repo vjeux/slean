@@ -12,7 +12,7 @@
 //! (`lean_obj::Shared`).
 
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprApi as _};
@@ -23,12 +23,7 @@ type IoError = lean_types::init::system::io_error::Error;
 type R<T> = Result<T, Exception>;
 type LOption<T> = lean_types::Option<T>;
 
-/// A name from its components.
-fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
+use slean_core::rt::names::name;
 
 fn konst(parts: &[&str], levels: Vec<lean_types::lean::level::Level>) -> Expr {
     Expr::r#const(name(parts), lean_types::List::from_vec(levels))
@@ -44,146 +39,12 @@ fn to_expr_name(n: Name) -> Expr {
 }
 
 // ----- `x |>.run {} {}` from `CoreM` -----
-
-/// An empty `PersistentHashMap` (the same object whatever its key and value types).
-fn empty_phm<T: Value>() -> T {
-    use lean_containers::phash_map::PersistentHashMapExt as _;
-    let m: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Nat, Obj> =
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    T::from_obj(m.into_obj())
-}
-
-/// The empty `Std.TreeMap`/`TreeSet` (`Impl.leaf`, the second constructor).
-fn leaf() -> Obj {
-    Obj::boxed(1)
-}
-
-/// `Meta.Context`'s `{}`.
-fn default_meta_context() -> lean_types::lean::meta::basic::Context {
-    use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
-    use lean_types::lean::meta::basic::{
-        Config, ConfigApi as _, ConfigWithKey, ConfigWithKeyApi as _, Context, ContextApi as _,
-        ProjReductionKind,
-    };
-    let config = Config::mk(
-        false,
-        false,
-        false,
-        false,
-        false,
-        true,
-        true,
-        false,
-        true,
-        TransparencyMode::from_repr(1),
-        EtaStructMode::from_repr(0),
-        true,
-        true,
-        true,
-        ProjReductionKind::from_repr(2),
-        true,
-        true,
-        true,
-        true,
-        false,
-    );
-    let key = lean_calls::lean::meta::basic::to_key(&config);
-    Context::mk(
-        ConfigWithKey::mk(config, key),
-        false,
-        lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(leaf()),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
-        LArray::new(),
-        LOption::none(),
-        Nat::small(0),
-        LOption::none(),
-        false,
-        false,
-        true,
-    )
-}
-
-/// `Meta.State`'s `{}`.
-fn default_meta_state() -> lean_types::lean::meta::basic::State {
-    use lean_containers::persistent_array::PersistentArrayExt as _;
-    use lean_types::lean::meta::basic::{
-        Cache, CacheApi as _, Diagnostics, DiagnosticsApi as _, State, StateApi as _,
-    };
-    let mctx = lean_types::lean::metavar_context::MetavarContext::from_obj(
-        lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
-            .get()
-            .clone()
-            .into_obj(),
-    );
-    State::mk(
-        mctx,
-        Cache::mk(
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-        ),
-        lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(leaf()),
-        lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        Diagnostics::mk(
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-        ),
-    )
-}
-
-/// `Term.Context`'s `{}`.
-fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
-    use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi as _};
-    let never = Closure::from_fn_with(Vec::new(), 1, |_, _| Obj::boxed(0));
-    Context::mk(
-        LOption::none(),
-        lean_types::List::nil(),
-        true,
-        true,
-        LOption::none(),
-        never.into_obj(),
-        leaf(),
-        leaf(),
-        true,
-        true,
-        false,
-        false,
-        false,
-        false,
-        LOption::none(),
-        true,
-        false,
-        true,
-        LArray::new(),
-    )
-}
-
-/// `Term.State`'s `{}`.
-fn default_term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
-    use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
-    TermState::mk(
-        lean_types::List::nil(),
-        leaf(),
-        lean_types::List::nil(),
-        lean_types::List::nil(),
-        lean_types::List::nil(),
-        leaf(),
-        lean_types::List::nil(),
-    )
-}
-
 /// `x.run' {} {}` for a `MetaM` computation, from `CoreM`.
 fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
     use lean_obj::monad::MonadHandle as _;
     let (r, _) = lean_obj::monad::Layer::run(
-        &default_meta_context(),
-        default_meta_state(),
+        &slean_core::rt::defaults::meta_context(),
+        slean_core::rt::defaults::meta_state(),
         core.reborrow(),
         |m2| {
             let mut m3 = m2.reborrow();
@@ -204,8 +65,8 @@ fn run_term<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut TermM<'_>) -> R<T>) -> 
         let mctx = mctx.with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(cfg));
         m.with_ctx(&mctx, |m| {
             let (r, _) = lean_obj::monad::Layer::run(
-                &default_term_context(),
-                default_term_state(),
+                &slean_core::rt::defaults::term_context(),
+                slean_core::rt::defaults::term_state(),
                 m.reborrow(),
                 |t2| {
                     let mut t3 = t2.reborrow();

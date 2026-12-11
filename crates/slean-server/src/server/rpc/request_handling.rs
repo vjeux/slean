@@ -344,154 +344,6 @@ pub fn eval_rpc_procedure_unsafe(
     ))
 }
 
-/// An empty `PersistentHashMap` (the same object whatever its key and value types).
-fn empty_phm<T: Value>() -> T {
-    use lean_containers::phash_map::PersistentHashMapExt as _;
-    let m: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Nat, Obj> =
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    T::from_obj(m.into_obj())
-}
-
-/// The contexts and states `MetaM.run'`/`TermElabM.run'` start from by default (`{}`), as the
-/// compiled `registerRpcProcedure` builds them.
-fn default_meta_context() -> lean_types::lean::meta::basic::Context {
-    use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
-    use lean_types::lean::meta::basic::{
-        Config, ConfigApi as _, ConfigWithKey, ConfigWithKeyApi as _, Context, ContextApi as _,
-        ProjReductionKind,
-    };
-    let config = Config::mk(
-        false,
-        false,
-        false,
-        false,
-        false,
-        true,
-        true,
-        false,
-        true,
-        TransparencyMode::from_repr(1),
-        EtaStructMode::from_repr(0),
-        true,
-        true,
-        true,
-        ProjReductionKind::from_repr(2),
-        true,
-        true,
-        true,
-        true,
-        false,
-    );
-    let key = lean_calls::lean::meta::basic::to_key(&config);
-    Context::mk(
-        ConfigWithKey::mk(config, key),
-        false,
-        lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
-            lean_calls::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
-                .get()
-                .clone()
-                .into_obj(),
-        ),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
-        lean_obj::LArray::new(),
-        LOption::none(),
-        Nat::small(0),
-        LOption::none(),
-        false,
-        false,
-        true,
-    )
-}
-
-fn default_meta_state() -> lean_types::lean::meta::basic::State {
-    use lean_containers::persistent_array::PersistentArrayExt as _;
-    use lean_types::lean::meta::basic::{
-        Cache, CacheApi as _, Diagnostics, DiagnosticsApi as _, State, StateApi as _,
-    };
-    let mctx = lean_types::lean::metavar_context::MetavarContext::from_obj(
-        lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
-            .get()
-            .clone()
-            .into_obj(),
-    );
-    State::mk(
-        mctx,
-        Cache::mk(
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-        ),
-        lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
-            lean_calls::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
-                .get()
-                .clone()
-                .into_obj(),
-        ),
-        lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        Diagnostics::mk(
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-        ),
-    )
-}
-
-/// `{ errToSorry := false }` (the default term context under `withoutErrToSorry`).
-fn default_term_context_without_err_to_sorry() -> lean_types::lean::elab::term::term_elab_m::Context
-{
-    use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi as _};
-    // An empty `Std.TreeMap` (`DTreeMap.Internal.Impl.leaf`, the second constructor).
-    let leaf = || {
-        use lean_containers::tree_map::TreeMapExt as _;
-        lean_types::lean_std::data::tree_map::basic::TreeMap::<Nat, Obj>::empty().into_obj()
-    };
-    let forbidden = crate::support::closure_fn(1, |_| support::of_bool(false));
-    Context::mk(
-        LOption::none(),
-        lean_types::List::nil(),
-        true,
-        false,
-        LOption::none(),
-        forbidden.into_obj(),
-        leaf(),
-        leaf(),
-        true,
-        true,
-        false,
-        false,
-        false,
-        false,
-        LOption::none(),
-        true,
-        false,
-        true,
-        lean_obj::LArray::new(),
-    )
-}
-
-fn default_term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
-    use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
-    // An empty `Std.TreeMap` (`DTreeMap.Internal.Impl.leaf`, the second constructor).
-    let leaf = || {
-        use lean_containers::tree_map::TreeMapExt as _;
-        lean_types::lean_std::data::tree_map::basic::TreeMap::<Nat, Obj>::empty().into_obj()
-    };
-    TermState::mk(
-        lean_types::List::nil(),
-        leaf(),
-        lean_types::List::nil(),
-        lean_types::List::nil(),
-        lean_types::List::nil(),
-        leaf(),
-        lean_types::List::nil(),
-    )
-}
-
 /// `quote n` for a name: the name literal when it can be written, else `quoteNameMk n`.
 fn quote_name(n: &Name) -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
@@ -642,8 +494,11 @@ pub fn register_rpc_procedure(
             lean_calls::lean::elab::term::term_elab_m::run_prime::<Obj>(
                 m,
                 action.get().clone(),
-                default_term_context_without_err_to_sorry(),
-                default_term_state(),
+                {
+                    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+                    slean_core::rt::defaults::term_context().with_err_to_sorry(false)
+                },
+                slean_core::rt::defaults::term_state(),
             )
             .map_err(Value::into_obj)
         })
@@ -652,8 +507,8 @@ pub fn register_rpc_procedure(
         lean_types::lean::expr::Expr::from_obj(lean_calls::lean::meta::basic::run_prime::<Obj>(
             m,
             meta_action.into_obj(),
-            default_meta_context(),
-            default_meta_state(),
+            slean_core::rt::defaults::meta_context(),
+            slean_core::rt::defaults::meta_state(),
         )?);
     let decl = Declaration::defn_decl(DefinitionVal::mk(
         ConstantVal::mk(wrapped_name.clone(), lean_types::List::nil(), proc_t),
