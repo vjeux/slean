@@ -3,9 +3,10 @@
 //! goal queries, in safe Rust over lean-types (SAFETY.md tier 3).
 //!
 //! The pure traversals run Lean's `visitM`/`foldInfo` at `Id` directly: their closure arguments
-//! are applied in the order compiled Lean applies them. Stay compiled: the `[Monad m]`-generic
-//! traversals (`visitM`, `visitM'`, `collectNodesBottomUpM`, `deepestNodesM`, `foldInfoM`,
-//! `collectTermInfoM`, `hoverableInfoAtM?`) and the `LE`/`Max`/`Ord` instance objects (closures).
+//! are applied in the order compiled Lean applies them. The `[Monad m]`-generic traversals
+//! (`visitM`, `visitM'`, `collectNodesBottomUpM`, `deepestNodesM`, `foldInfoM`,
+//! `collectTermInfoM`, `hoverableInfoAtM?`) build their computations through the monad's
+//! dictionary, with the binds compiled Lean runs.
 
 use super::basic::{
     Trees, apply_bool, completion_info_lctx, empty_lctx, info_stx, merge_into_outer_q, pa_find_map,
@@ -425,50 +426,7 @@ fn hoverable_info_at(
         &mut |ctx, info, children, results: Vec<Option<Option<Hover>>>| {
             let results: Vec<Hover> = results.into_iter().flatten().flatten().collect();
             let results = filter(info, results);
-            let max_prio = results.iter().map(|r| &r.0).fold(None, |acc, x| match acc {
-                Some(a) if compare_prio(a, x) == Ordering::Greater => Some(a),
-                _ => Some(x),
-            });
-            if let Some(m) = max_prio
-                && let Some(best) = results.iter().find(|r| hoverable_info_prio_beq(&r.0, m))
-            {
-                return Some(best.clone());
-            }
-            let stx = info_stx(info);
-            let elab = to_elab_info_q(info.clone());
-            let is_aux = is_of_kind(stx.clone(), NULL_KIND.get())
-                || elab
-                    .get()
-                    .is_some_and(|e| e.elaborator() == EVAL_WITH_ANNOTATE_STATE.get());
-            if is_aux {
-                return None;
-            }
-            let is_eligible = matches!(
-                info.view(),
-                InfoView::OfFieldInfo { .. }
-                    | InfoView::OfOptionInfo { .. }
-                    | InfoView::OfErrorNameInfo { .. }
-            ) || elab.get().is_some();
-            let r = syntax_get_range_q(&stx, true);
-            let r = r.get()?;
-            if !range_contains(r, hover_pos, include_stop) || !is_eligible {
-                return None;
-            }
-            let is_variable_info = match info.view() {
-                InfoView::OfTermInfo { i } => matches!(i.expr().view(), ExprView::Fvar { .. }),
-                _ => false,
-            };
-            let is_partial_term_info = matches!(info.view(), InfoView::OfPartialTermInfo { .. });
-            let priority = HoverableInfoPrio::mk(
-                byte_idx(r.stop()) == byte_idx(hover_pos),
-                byte_idx(r.stop()).sub(byte_idx(r.start())),
-                is_variable_info,
-                is_partial_term_info,
-            );
-            Some((
-                priority,
-                InfoWithCtx::mk(ctx.clone(), info.clone(), children.clone()),
-            ))
+            hover_node(ctx, info, children, results, hover_pos, include_stop)
         },
         LOption::none(),
         t,
@@ -480,6 +438,62 @@ fn hoverable_info_at(
         return None;
     }
     Some(best)
+}
+
+/// `hoverableInfoAtM?`'s `postNode` after the filter: the best of the (filtered) children's
+/// results by priority, else this node when it is eligible and its range contains `hoverPos`.
+fn hover_node(
+    ctx: &ContextInfo,
+    info: &Info,
+    children: &Trees,
+    results: Vec<Hover>,
+    hover_pos: &PosRaw,
+    include_stop: bool,
+) -> Option<Hover> {
+    let max_prio = results.iter().map(|r| &r.0).fold(None, |acc, x| match acc {
+        Some(a) if compare_prio(a, x) == Ordering::Greater => Some(a),
+        _ => Some(x),
+    });
+    if let Some(m) = max_prio
+        && let Some(best) = results.iter().find(|r| hoverable_info_prio_beq(&r.0, m))
+    {
+        return Some(best.clone());
+    }
+    let stx = info_stx(info);
+    let elab = to_elab_info_q(info.clone());
+    let is_aux = is_of_kind(stx.clone(), NULL_KIND.get())
+        || elab
+            .get()
+            .is_some_and(|e| e.elaborator() == EVAL_WITH_ANNOTATE_STATE.get());
+    if is_aux {
+        return None;
+    }
+    let is_eligible = matches!(
+        info.view(),
+        InfoView::OfFieldInfo { .. }
+            | InfoView::OfOptionInfo { .. }
+            | InfoView::OfErrorNameInfo { .. }
+    ) || elab.get().is_some();
+    let r = syntax_get_range_q(&stx, true);
+    let r = r.get()?;
+    if !range_contains(r, hover_pos, include_stop) || !is_eligible {
+        return None;
+    }
+    let is_variable_info = match info.view() {
+        InfoView::OfTermInfo { i } => matches!(i.expr().view(), ExprView::Fvar { .. }),
+        _ => false,
+    };
+    let is_partial_term_info = matches!(info.view(), InfoView::OfPartialTermInfo { .. });
+    let priority = HoverableInfoPrio::mk(
+        byte_idx(r.stop()) == byte_idx(hover_pos),
+        byte_idx(r.stop()).sub(byte_idx(r.start())),
+        is_variable_info,
+        is_partial_term_info,
+    );
+    Some((
+        priority,
+        InfoWithCtx::mk(ctx.clone(), info.clone(), children.clone()),
+    ))
 }
 
 /// `InfoTree.termGoalAt? t hoverPos`: the hoverable info at `hoverPos` (stop included), where in
@@ -934,4 +948,482 @@ mod max_paps {
 /// `instMaxHoverableInfoPrio : Max HoverableInfoPrio`.
 pub fn inst_max_hoverable_info_prio() -> Obj {
     max_paps::max().into_obj()
+}
+
+// ----- The `[Monad m]`-generic traversals: the binds compiled Lean runs -----
+
+lean_obj::import! {
+    // `List.mapM.loop f as acc` (Init's compiled generic definition).
+    fn list_map_m_loop(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, xs: Obj, acc: Obj) -> Obj = "l_List_mapM_loop___redArg"(inst, f, xs, acc);
+}
+
+/// A `Monad m` dictionary's `bind` and `pure`.
+struct Dict {
+    inst: lean_types::init::prelude::Monad<Obj>,
+    to_bind: Obj,
+    to_pure: Obj,
+}
+
+impl Dict {
+    fn new(inst: &lean_types::init::prelude::Monad<Obj>) -> Dict {
+        Dict {
+            inst: inst.clone(),
+            to_bind: inst.to_bind().bind().clone(),
+            to_pure: inst.to_applicative().to_pure().pure().clone(),
+        }
+    }
+}
+
+/// `pure a` through the dictionary's `pure` field.
+fn m_pure(to_pure: &Obj, a: Obj) -> Obj {
+    Closure::from_obj(to_pure.clone()).apply(vec![Obj::boxed(0), a])
+}
+
+/// `x >>= k` through the dictionary's `bind` field.
+fn m_bind(to_bind: &Obj, x: Obj, k: Obj) -> Obj {
+    Closure::from_obj(to_bind.clone()).apply(vec![Obj::boxed(0), Obj::boxed(0), x, k])
+}
+
+fn apply_n(f: &Obj, args: Vec<Obj>) -> Obj {
+    Closure::from_obj(f.clone()).apply(args)
+}
+
+/// `fun a => pure (some a)` (`visitM.go`'s last step).
+fn pure_some(to_pure: Obj) -> Obj {
+    Closure::from_fn_with(vec![to_pure], 1, |c, mut args| {
+        let a = args.pop().expect("one argument");
+        m_pure(&c[0], LOption::some(a).into_obj())
+    })
+    .into_obj()
+}
+
+/// `InfoTree.visitM.go preNode postNode ctx? t` at any monad.
+pub fn visit_m_go(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    pre: Obj,
+    post: Obj,
+    mut ctx: LOption<ContextInfo>,
+    mut t: InfoTree,
+) -> Obj {
+    loop {
+        let (i, children) = match t.view() {
+            InfoTreeView::Context { i, t: t2 } => {
+                ctx = merge_into_outer_q(i.clone(), ctx);
+                t = t2.clone();
+                continue;
+            }
+            InfoTreeView::Node { i, children } => (i.clone(), children.clone()),
+            _ => return m_pure(inst.to_applicative().to_pure().pure(), Obj::boxed(0)),
+        };
+        let d = Dict::new(&inst);
+        let Some(c) = ctx.get().cloned() else {
+            let default = m_pure(&d.to_pure, Obj::boxed(0));
+            return panic_at(
+                "Lean.Elab.InfoTree.Util",
+                "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
+                65,
+                21,
+                "unexpected context-free info tree node",
+                default,
+            );
+        };
+        let some = pure_some(d.to_pure.clone());
+        // `fun as => postNode ctx i cs as >>= pure ∘ some`.
+        let after = Closure::from_fn_with(
+            vec![
+                post.clone(),
+                c.clone().into_obj(),
+                i.clone().into_obj(),
+                children.clone().into_obj(),
+                d.to_bind.clone(),
+                some.clone(),
+            ],
+            1,
+            |c, mut args| {
+                let r = apply_n(
+                    &c[0],
+                    vec![
+                        c[1].clone(),
+                        c[2].clone(),
+                        c[3].clone(),
+                        args.pop().expect("one argument"),
+                    ],
+                );
+                m_bind(&c[4], r, c[5].clone())
+            },
+        );
+        let k = Closure::from_fn_with(
+            vec![
+                post.clone(),
+                c.clone().into_obj(),
+                i.clone().into_obj(),
+                children.clone().into_obj(),
+                d.to_bind.clone(),
+                some,
+                ctx.clone().into_obj(),
+                d.inst.clone().into_obj(),
+                pre.clone(),
+                after.into_obj(),
+            ],
+            1,
+            |c, mut args| {
+                let visit_children = args.pop().expect("one argument").unbox() != Some(0);
+                if !visit_children {
+                    let r = apply_n(
+                        &c[0],
+                        vec![c[1].clone(), c[2].clone(), c[3].clone(), Obj::boxed(0)],
+                    );
+                    return m_bind(&c[4], r, c[5].clone());
+                }
+                let info = Info::cast_ref(&c[2]);
+                let child_ctx =
+                    update_context_q(LOption::<ContextInfo>::cast_ref(&c[6]).clone(), info);
+                let go = Closure::from_fn_with(
+                    vec![
+                        c[7].clone(),
+                        c[8].clone(),
+                        c[0].clone(),
+                        child_ctx.into_obj(),
+                    ],
+                    1,
+                    |g, mut args| {
+                        visit_m_go(
+                            lean_types::init::prelude::Monad::from_obj(g[0].clone()),
+                            g[1].clone(),
+                            g[2].clone(),
+                            LOption::<ContextInfo>::from_obj(g[3].clone()),
+                            InfoTree::from_obj(args.pop().expect("one argument")),
+                        )
+                    },
+                );
+                let cs = lean_calls::lean::data::persistent_array::to_list(Trees::cast_ref(&c[3]));
+                let as_ = list_map_m_loop(
+                    lean_types::init::prelude::Monad::from_obj(c[7].clone()),
+                    go.into_obj(),
+                    cs.into_obj(),
+                    Obj::boxed(0),
+                );
+                m_bind(&c[4], as_, c[9].clone())
+            },
+        );
+        let r = apply_n(&pre, vec![c.into_obj(), i.into_obj(), children.into_obj()]);
+        return m_bind(&d.to_bind, r, k.into_obj());
+    }
+}
+
+/// `InfoTree.visitM preNode postNode ctx? t` at any monad.
+pub fn visit_m(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    pre: Obj,
+    post: Obj,
+    ctx: LOption<ContextInfo>,
+    t: InfoTree,
+) -> Obj {
+    visit_m_go(inst, pre, post, ctx, t)
+}
+
+/// `InfoTree.visitM' preNode postNode ctx? t`: `visitM` with `postNode` ignoring the children's
+/// results, its result discarded (`Functor.mapConst ()`).
+pub fn visit_m_prime(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    pre: Obj,
+    post: Obj,
+    ctx: LOption<ContextInfo>,
+    t: InfoTree,
+) -> Obj {
+    let map_const = inst.to_applicative().to_functor().map_const().clone();
+    let post = Closure::from_fn_with(vec![post], 4, |c, args| {
+        apply_n(
+            &c[0],
+            vec![args[0].clone(), args[1].clone(), args[2].clone()],
+        )
+    });
+    let r = visit_m_go(inst, pre, post.into_obj(), ctx, t);
+    apply_n(
+        &map_const,
+        vec![Obj::boxed(0), Obj::boxed(0), Obj::boxed(0), r],
+    )
+}
+
+/// `fun _ _ _ => pure true` (the default `preNode`).
+fn pre_true(to_pure: Obj) -> Obj {
+    Closure::from_fn_with(vec![to_pure], 3, |c, _| m_pure(&c[0], Obj::boxed(1))).into_obj()
+}
+
+/// `InfoTree.collectNodesBottomUpM p t` at any monad: `(·.getD []) <$> visitM` with `postNode`
+/// passing `p` the concatenation of the children's lists.
+pub fn collect_nodes_bottom_up_m(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    p: Obj,
+    t: InfoTree,
+) -> Obj {
+    let map = inst.to_applicative().to_functor().map().clone();
+    let to_pure = inst.to_applicative().to_pure().pure().clone();
+    let post = Closure::from_fn_with(vec![p], 4, |c, mut args| {
+        let rs = List::<Obj>::from_obj(args.pop().expect("four arguments"));
+        let rs: Vec<Option<List<Obj>>> = rs
+            .iter()
+            .map(|r| LOption::<List<Obj>>::cast_ref(r).get().cloned())
+            .collect();
+        let flat = List::from_vec(concat(rs));
+        apply_n(
+            &c[0],
+            vec![
+                args[0].clone(),
+                args[1].clone(),
+                args[2].clone(),
+                flat.into_obj(),
+            ],
+        )
+    });
+    let r = visit_m_go(inst, pre_true(to_pure), post.into_obj(), LOption::none(), t);
+    let get_d = Closure::from_fn(1, |mut args| {
+        match LOption::<Obj>::from_obj(args.pop().expect("one argument")).get() {
+            Some(v) => v.clone(),
+            None => Obj::boxed(0),
+        }
+    });
+    apply_n(
+        &map,
+        vec![Obj::boxed(0), Obj::boxed(0), get_d.into_obj(), r],
+    )
+}
+
+/// `InfoTree.deepestNodesM p t` at any monad: `p` at the nodes none of whose descendants gave a
+/// result.
+pub fn deepest_nodes_m(inst: lean_types::init::prelude::Monad<Obj>, p: Obj, t: InfoTree) -> Obj {
+    let d = Dict::new(&inst);
+    // `fun r? => pure (r?.toList)`.
+    let to_list = Closure::from_fn_with(vec![d.to_pure.clone()], 1, |c, mut args| {
+        let r = LOption::<Obj>::from_obj(args.pop().expect("one argument"));
+        let l = match r.get() {
+            None => List::<Obj>::nil(),
+            Some(v) => List::cons(v.clone(), List::nil()),
+        };
+        m_pure(&c[0], l.into_obj())
+    });
+    let node = Closure::from_fn_with(
+        vec![d.to_pure.clone(), p, d.to_bind.clone(), to_list.into_obj()],
+        4,
+        |c, args| {
+            let rs = List::<Obj>::cast_ref(&args[3]);
+            if rs.iter().next().is_some() {
+                return m_pure(&c[0], args[3].clone());
+            }
+            let r = apply_n(
+                &c[1],
+                vec![args[0].clone(), args[1].clone(), args[2].clone()],
+            );
+            m_bind(&c[2], r, c[3].clone())
+        },
+    );
+    collect_nodes_bottom_up_m(inst, node.into_obj(), t)
+}
+
+/// `InfoTree.foldInfoM.go f ctx? a t` at any monad.
+pub fn fold_info_m_go(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    f: Obj,
+    mut ctx: LOption<ContextInfo>,
+    a: Obj,
+    mut t: InfoTree,
+) -> Obj {
+    loop {
+        let (i, children) = match t.view() {
+            InfoTreeView::Context { i, t: t2 } => {
+                ctx = merge_into_outer_q(i.clone(), ctx);
+                t = t2.clone();
+                continue;
+            }
+            InfoTreeView::Node { i, children } => (i.clone(), children.clone()),
+            _ => return m_pure(inst.to_applicative().to_pure().pure(), a),
+        };
+        let d = Dict::new(&inst);
+        // `fun a => children.foldlM (go f (i.updateContext? ctx?)) a`.
+        let rest = Closure::from_fn_with(
+            vec![
+                ctx.clone().into_obj(),
+                i.clone().into_obj(),
+                inst.clone().into_obj(),
+                f.clone(),
+                children.into_obj(),
+            ],
+            1,
+            |c, mut args| {
+                let a = args.pop().expect("one argument");
+                let child_ctx = update_context_q(
+                    LOption::<ContextInfo>::cast_ref(&c[0]).clone(),
+                    Info::cast_ref(&c[1]),
+                );
+                let go = Closure::from_fn_with(
+                    vec![c[2].clone(), c[3].clone(), child_ctx.into_obj()],
+                    2,
+                    |g, args| {
+                        fold_info_m_go(
+                            lean_types::init::prelude::Monad::from_obj(g[0].clone()),
+                            g[1].clone(),
+                            LOption::<ContextInfo>::from_obj(g[2].clone()),
+                            args[0].clone(),
+                            InfoTree::from_obj(args[1].clone()),
+                        )
+                    },
+                );
+                lean_calls::lean::data::persistent_array::foldl_m::<InfoTree, Obj, Obj>(
+                    lean_types::init::prelude::Monad::from_obj(c[2].clone()),
+                    Trees::from_obj(c[4].clone()),
+                    go.into_obj(),
+                    a,
+                    &Nat::small(0),
+                )
+            },
+        );
+        let k = Closure::from_fn_with(vec![rest.into_obj()], 1, |c, mut args| {
+            apply_n(&c[0], vec![args.pop().expect("one argument")])
+        });
+        let first = match ctx.get() {
+            None => m_pure(&d.to_pure, a),
+            Some(c) => apply_n(&f, vec![c.clone().into_obj(), i.into_obj(), a]),
+        };
+        return m_bind(&d.to_bind, first, k.into_obj());
+    }
+}
+
+/// `InfoTree.foldInfoM f init t` at any monad.
+pub fn fold_info_m(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    f: Obj,
+    init: Obj,
+    t: InfoTree,
+) -> Obj {
+    fold_info_m_go(inst, f, LOption::none(), init, t)
+}
+
+/// `InfoTree.collectTermInfoM t f` at any monad: the term infos for which `f` gives a value.
+pub fn collect_term_info_m(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    t: InfoTree,
+    f: Obj,
+) -> Obj {
+    let d = Dict::new(&inst);
+    let step = Closure::from_fn_with(
+        vec![d.to_pure.clone(), f, d.to_bind.clone()],
+        3,
+        |c, args| {
+            let (ctx, info, result) = (args[0].clone(), Info::cast_ref(&args[1]), args[2].clone());
+            let InfoView::OfTermInfo { i } = info.view() else {
+                return m_pure(&c[0], result);
+            };
+            let k = Closure::from_fn_with(vec![c[0].clone(), result], 1, |k, mut args| {
+                let r = LOption::<Obj>::from_obj(args.pop().expect("one argument"));
+                let out = match r.get() {
+                    None => k[1].clone(),
+                    Some(a) => {
+                        List::cons(a.clone(), List::<Obj>::from_obj(k[1].clone())).into_obj()
+                    }
+                };
+                m_pure(&k[0], out)
+            });
+            let r = apply_n(&c[1], vec![ctx, i.clone().into_obj()]);
+            m_bind(&c[2], r, k.into_obj())
+        },
+    );
+    fold_info_m(inst, step.into_obj(), Obj::boxed(0), t)
+}
+
+/// `InfoTree.hoverableInfoAtM? t hoverPos includeStop filter` at any monad.
+pub fn hoverable_info_at_m_q(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    t: InfoTree,
+    hover_pos: PosRaw,
+    include_stop: bool,
+    filter: Obj,
+) -> Obj {
+    let d = Dict::new(&inst);
+    let post = Closure::from_fn_with(
+        vec![
+            d.to_pure.clone(),
+            hover_pos.into_obj(),
+            Obj::boxed(include_stop as usize),
+            filter,
+            d.to_bind.clone(),
+        ],
+        4,
+        |c, args| {
+            let (ctx, info, children) = (args[0].clone(), args[1].clone(), args[2].clone());
+            // `results.filterMap (·.join)`.
+            let rs: Vec<Obj> = List::<Obj>::cast_ref(&args[3])
+                .iter()
+                .filter_map(|r| {
+                    LOption::<LOption<Obj>>::cast_ref(r)
+                        .get()
+                        .and_then(|r| r.get().cloned())
+                })
+                .collect();
+            let k = Closure::from_fn_with(
+                vec![
+                    c[0].clone(),
+                    info.clone(),
+                    ctx.clone(),
+                    children.clone(),
+                    c[1].clone(),
+                    c[2].clone(),
+                ],
+                1,
+                |k, mut args| {
+                    let results: Vec<Hover> =
+                        List::<Obj>::from_obj(args.pop().expect("one argument"))
+                            .iter()
+                            .map(|r| {
+                                let p = Prod::<HoverableInfoPrio, InfoWithCtx>::cast_ref(r);
+                                (p.fst().clone(), p.snd().clone())
+                            })
+                            .collect();
+                    let r = hover_node(
+                        ContextInfo::cast_ref(&k[2]),
+                        Info::cast_ref(&k[1]),
+                        Trees::cast_ref(&k[3]),
+                        results,
+                        PosRaw::cast_ref(&k[4]),
+                        k[5].unbox() != Some(0),
+                    );
+                    let r = match r {
+                        None => LOption::<Prod<HoverableInfoPrio, InfoWithCtx>>::none(),
+                        Some((p, i)) => LOption::some(Prod::new(p, i)),
+                    };
+                    m_pure(&k[0], r.into_obj())
+                },
+            );
+            let filtered = apply_n(
+                &c[3],
+                vec![ctx, info, children, List::from_vec(rs).into_obj()],
+            );
+            m_bind(&c[4], filtered, k.into_obj())
+        },
+    );
+    let last = Closure::from_fn_with(vec![d.to_pure.clone()], 1, |c, mut args| {
+        let r = LOption::<LOption<Prod<HoverableInfoPrio, InfoWithCtx>>>::from_obj(
+            args.pop().expect("one argument"),
+        );
+        let best = r.get().and_then(|r| r.get()).map(|p| p.snd().clone());
+        let out = match best {
+            Some(b) => match b.info().view() {
+                InfoView::OfTermInfo { i: ti }
+                    if lean_calls::lean::util::sorry::is_synthetic_sorry(ti.expr()) =>
+                {
+                    LOption::<InfoWithCtx>::none()
+                }
+                _ => LOption::some(b),
+            },
+            None => LOption::none(),
+        };
+        m_pure(&c[0], out.into_obj())
+    });
+    let r = visit_m_go(
+        inst,
+        pre_true(d.to_pure.clone()),
+        post.into_obj(),
+        LOption::none(),
+        t,
+    );
+    m_bind(&d.to_bind, r, last.into_obj())
 }

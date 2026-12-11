@@ -69,11 +69,56 @@ pub fn plural_string(x: &LString) -> LString {
     LString::new(&format!("{}s", x.as_str()))
 }
 
+/// `"s"` as a message (the lambda's closed term).
+static S_MESSAGE: lean_obj::LeanLazy<MessageData> = lean_obj::LeanLazy::new(|| {
+    lean_calls::lean::message::string_to_message_data(LString::new("s"))
+});
+
 /// `instance : HasPluralDefaults MessageData`'s `plural`: `m!"{·}s"`.
 pub fn plural_message_data(x: MessageData) -> MessageData {
-    MessageData::compose(
-        x,
-        lean_calls::lean::message::string_to_message_data(LString::new("s")),
+    MessageData::compose(x, S_MESSAGE.get().clone())
+}
+
+/// `instance : HasOxfordStrings String`.
+pub fn inst_has_oxford_strings_string() -> HasOxfordStrings<LString> {
+    use lean_types::lean::elab::error_utils::HasOxfordStringsApi;
+    HasOxfordStrings::mk(
+        LString::new(""),
+        LString::new(" and "),
+        LString::new(", "),
+        LString::new(", and "),
+    )
+}
+
+/// `instance : HasOxfordStrings MessageData`: each string as `MessageData.ofFormat (.text s)`.
+pub fn inst_has_oxford_strings_message_data() -> HasOxfordStrings<MessageData> {
+    use lean_types::lean::elab::error_utils::HasOxfordStringsApi;
+    let m = |s: &str| {
+        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+            LString::new(s),
+        ))
+    };
+    HasOxfordStrings::mk(m(""), m(" and "), m(", "), m(", and "))
+}
+
+/// `instance : HasPluralDefaults String`: `singular := ""`, `plural := (· ++ "s")`.
+pub fn inst_has_plural_defaults_string() -> HasPluralDefaults<LString> {
+    use lean_types::lean::elab::error_utils::HasPluralDefaultsApi;
+    let plural = Closure::from_fn(1, |mut args| {
+        plural_string(LString::cast_ref(&args.pop().expect("one argument"))).into_obj()
+    });
+    HasPluralDefaults::mk(LString::new(""), plural.into_obj())
+}
+
+/// `instance : HasPluralDefaults MessageData`: `singular := .nil`, `plural := m!"{·}s"`.
+pub fn inst_has_plural_defaults_message_data() -> HasPluralDefaults<MessageData> {
+    use lean_types::lean::elab::error_utils::HasPluralDefaultsApi;
+    let plural = Closure::from_fn(1, |mut args| {
+        plural_message_data(MessageData::from_obj(args.pop().expect("one argument"))).into_obj()
+    });
+    HasPluralDefaults::mk(
+        lean_calls::lean::message::NIL.get().clone(),
+        plural.into_obj(),
     )
 }
 
