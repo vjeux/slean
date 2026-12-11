@@ -30,6 +30,20 @@ struct Cache {
     keep: Vec<Expr>,
 }
 
+impl Cache {
+    /// `FlattenM.isCached e`: whether `e` was looked at (by identity, as `Sym.ExprPtr`).
+    fn is_cached(&self, e: &Expr) -> bool {
+        self.seen.contains(&e.obj().addr())
+    }
+
+    /// `FlattenM.cache e`: `e` marked as looked at (kept alive so its address stays its own).
+    fn cache(&mut self, e: &Expr) {
+        if self.seen.insert(e.obj().addr()) {
+            self.keep.push(e.clone());
+        }
+    }
+}
+
 fn cst(n: &lean_types::init::prelude::Name, ls: Vec<Level>) -> Expr {
     let ls = ls
         .into_iter()
@@ -50,10 +64,10 @@ fn let_expr(e: &Expr, n: &lean_types::init::prelude::Name, arity: usize) -> Opti
 /// `andFlatteningPass.trySplit hyp`.
 fn try_split(m: &mut PreProcessM<'_>, cache: &mut Cache, hyp: &Hyp) -> Res<Option<(Hyp, Hyp)>> {
     let typ = hyp.r#type().clone();
-    if !cache.seen.insert(typ.obj().addr()) {
+    if cache.is_cached(&typ) {
         return Ok(None);
     }
-    cache.keep.push(typ.clone());
+    cache.cache(&typ);
     let Some(eq) = let_expr(&typ, EQ.get(), 3) else {
         return Ok(None);
     };

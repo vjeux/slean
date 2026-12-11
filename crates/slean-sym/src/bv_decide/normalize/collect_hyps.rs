@@ -90,6 +90,11 @@ struct Collect<'c> {
     hyps: Vec<Hyp>,
 }
 
+/// `recordHyp hyp`: `hyp` added to the collected hypotheses.
+fn record_hyp(c: &mut Collect<'_>, hyp: Hyp) {
+    c.hyps.push(hyp);
+}
+
 /// `collectGoalHyps.collectTrue`: every proposition in the `True` class but `True` itself.
 fn collect_true(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
     let true_expr = crate::sym_m::get_true_expr(sym(g))?;
@@ -99,7 +104,7 @@ fn collect_true(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
         }
         let p = lean_calls::lean::meta::tactic::grind::types::mk_eq_true_proof(g, prop.clone())?;
         let value = lean_calls::lean::meta::app_builder::mk_of_eq_true(meta(g), p)?;
-        c.hyps.push(grind_hyp(prop, value));
+        record_hyp(c, grind_hyp(prop, value));
     }
     Ok(())
 }
@@ -115,7 +120,7 @@ fn collect_false(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
             crate::sym_m::share_common_inc(sym(g), lean_calls::lean::expr::mk_not(prop.clone()))?;
         let p = lean_calls::lean::meta::tactic::grind::types::mk_eq_false_proof(g, prop)?;
         let value = lean_calls::lean::meta::app_builder::mk_of_eq_false(meta(g), p)?;
-        c.hyps.push(grind_hyp(ty, value));
+        record_hyp(c, grind_hyp(ty, value));
     }
     Ok(())
 }
@@ -269,7 +274,7 @@ fn collect_relevant_equalities(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()
                 e,
                 representative.clone(),
             )?;
-            c.hyps.push(grind_hyp(ty, value));
+            record_hyp(c, grind_hyp(ty, value));
         }
     }
     Ok(())
@@ -298,7 +303,7 @@ fn collect_num_bits(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
         let ty = crate::sym_m::share_common_inc(sym(g), eq)?;
         let value =
             lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, num_bits, constant)?;
-        c.hyps.push(grind_hyp(ty, value));
+        record_hyp(c, grind_hyp(ty, value));
     }
     Ok(())
 }

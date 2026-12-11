@@ -1068,3 +1068,4 @@ Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps = bv_decide::prover::cegar::lemma
 # pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp = bv_decide::normalize::basic::inst_hashable_hyp
 # pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp._lam_0 = bv_decide::normalize::basic::to_message_data_hyp
 # pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp = bv_decide::normalize::basic::inst_to_message_data_hyp
+# pending (bv batch 8): _private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.builtinTypes = bv_decide::normalize::type_analysis::builtin_types

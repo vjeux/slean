@@ -37,8 +37,8 @@ crate::name! {
     ISIZE = "ISize",
 }
 
-/// `isBuiltIn n`: `builtinTypes.contains n`.
-fn is_built_in(n: &Name) -> bool {
+/// The names of `builtinTypes`, in order.
+fn builtin_type_names() -> [&'static Name; 12] {
     [
         BITVEC.get(),
         BOOL.get(),
@@ -53,8 +53,18 @@ fn is_built_in(n: &Name) -> bool {
         INT64.get(),
         ISIZE.get(),
     ]
-    .iter()
-    .any(|b| lean_calls::init::prelude::name_beq(b, n))
+}
+
+/// `builtinTypes`: the types the analysis knows.
+pub fn builtin_types() -> lean_obj::LArray<Name> {
+    lean_obj::LArray::from_vec(builtin_type_names().iter().map(|n| (*n).clone()).collect())
+}
+
+/// `isBuiltIn n`: `builtinTypes.contains n`.
+fn is_built_in(n: &Name) -> bool {
+    builtin_type_names()
+        .iter()
+        .any(|b| lean_calls::init::prelude::name_beq(b, n))
 }
 
 fn env<'a, M: MetaStack<'a>>(m: &mut M) -> lean_types::lean::environment::LeanEnvironment {
