@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ac74d953bc34d6cd
+//! ports.txt fingerprint: 28e440321836e7f5
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -781,6 +781,14 @@ lean_obj::export! {
     globals [l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo, l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo_default, l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind, l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind_default, l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo, l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo_default, l_Lean_Elab_Command_Structure_instInhabitedStructView, l_Lean_Elab_Command_Structure_instInhabitedStructView_default, l_Lean_Elab_Command_structureDiamondWarning, l_Lean_Elab_Command_structure_strictResolutionOrder];
     scalar_globals [];
     global l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_defaultCtorName = crate::structure::default_ctor_name;
+    port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM" = crate::structure::inst_inhabited_struct_elab_m {
+        fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg(void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM._redArg._lam_0" = crate::structure::inst_inhabited_struct_elab_m_lam_0 {
+        fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg___lam__0___boxed;
+    }
     port "Lean.Elab.Command.Structure.StructView.ctor" = crate::structure::struct_view_ctor {
         fn l_Lean_Elab_Command_Structure_StructView_ctor(x0: &lean_types::lean::elab::structure::StructView) -> lean_types::lean::elab::mutual_inductive::CtorView;
         boxed l_Lean_Elab_Command_Structure_StructView_ctor___boxed;
@@ -1040,18 +1048,6 @@ lean_obj::export! {
     port "_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgClientLoopImpl" = crate::idbg::idbg_client_loop_impl {
         fn lean_idbg_client_loop(x0: lean_obj::LString, x1: lean_obj::LArray<lean_types::lean::setup::Import>, x2: lean_obj::Obj, x3: void) -> eio ();
         boxed l___private_Lean_Elab_Idbg_0__Lean_Idbg_idbgClientLoopImpl___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_structure_pending;
-    port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM" = crate::structure::inst_inhabited_struct_elab_m {
-        fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
-        red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg(void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg___boxed;
-    }
-    port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM._redArg._lam_0" = crate::structure::inst_inhabited_struct_elab_m_lam_0 {
-        fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
-        boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg___lam__0___boxed;
     }
 }
 
