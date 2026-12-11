@@ -2003,3 +2003,19 @@ Lean.Meta.Grind.normalizeImp = normalizer::normalize_imp
 # pending: Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr = arith::linear::var::poly_denote_as_int_module_expr
 # pending: Lean.Grind.CommRing.Poly.toIntModuleExpr = arith::linear::var::poly_to_int_module_expr
 # pending: Lean.Meta.Grind.mkLetOfMap = arith::linear::proof::entry_mk_let_of_map
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.withoutReportingMVarIssues
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.withProtectedMCtx
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.lookahead
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Grind.Linarith.Expr.denoteExpr
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Linear.DiseqCnstr.denoteExpr
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Linear.IneqCnstr.denoteExpr
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Linear.EqCnstr.denoteExpr
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.nonzeroCharInst?
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.InstGraph.addEdge
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.forEachTargetOf
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.CollectParams.0.Lean.Meta.Grind.Collector.main
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.CollectParams.0.Lean.Meta.Grind.collectParams
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.SimpUtil.0.Lean.Meta.Grind.addDeclToUnfold
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.MarkNestedSubsingletons.0.Lean.Meta.Grind.markNestedProof
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.ProveEq.0.Lean.Meta.Grind.withIncOffset
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Action.maxIterationsDefault

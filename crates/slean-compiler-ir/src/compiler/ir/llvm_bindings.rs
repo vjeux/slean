@@ -93,3 +93,121 @@ pub fn const_int_size_t(ctx: usize, value: u64, sign_extend: bool) -> usize {
 pub fn const_int_unsigned(ctx: usize, value: u64, sign_extend: bool) -> usize {
     const_int_prime(ctx, 32, value, sign_extend)
 }
+
+// The `Visibility`, `DLLStorageClass` and `Linkage` constants: one-field structures of a `UInt64`,
+// represented by the value itself.
+
+/// `Visibility.default` (`{ val := 0 }`).
+pub fn visibility_default() -> u64 {
+    0
+}
+
+/// `Visibility.hidden` (`{ val := 1 }`).
+pub fn visibility_hidden() -> u64 {
+    1
+}
+
+/// `Visibility.protected` (`{ val := 2 }`).
+pub fn visibility_protected() -> u64 {
+    2
+}
+
+/// `DLLStorageClass.default` (`{ val := 0 }`).
+pub fn dll_storage_class_default() -> u64 {
+    0
+}
+
+/// `DLLStorageClass.import` (`{ val := 1 }`).
+pub fn dll_storage_class_import() -> u64 {
+    1
+}
+
+/// `DLLStorageClass.export` (`{ val := 2 }`).
+pub fn dll_storage_class_export() -> u64 {
+    2
+}
+
+/// `Linkage.external` (`{ val := 0 }`).
+pub fn linkage_external() -> u64 {
+    0
+}
+
+/// `Linkage.availableExternally` (`{ val := 1 }`).
+pub fn linkage_available_externally() -> u64 {
+    1
+}
+
+/// `Linkage.linkOnceAny` (`{ val := 2 }`).
+pub fn linkage_link_once_any() -> u64 {
+    2
+}
+
+/// `Linkage.linkOnceODR` (`{ val := 3 }`).
+pub fn linkage_link_once_odr() -> u64 {
+    3
+}
+
+/// `Linkage.linkOnceODRAutoHide` (`{ val := 4 }`).
+pub fn linkage_link_once_odr_auto_hide() -> u64 {
+    4
+}
+
+/// `Linkage.weakAny` (`{ val := 5 }`).
+pub fn linkage_weak_any() -> u64 {
+    5
+}
+
+/// `Linkage.weakODR` (`{ val := 6 }`).
+pub fn linkage_weak_odr() -> u64 {
+    6
+}
+
+/// `Linkage.appending` (`{ val := 7 }`).
+pub fn linkage_appending() -> u64 {
+    7
+}
+
+/// `Linkage.internal` (`{ val := 8 }`).
+pub fn linkage_internal() -> u64 {
+    8
+}
+
+/// `Linkage.private` (`{ val := 9 }`).
+pub fn linkage_private() -> u64 {
+    9
+}
+
+/// `Linkage.dllImport` (`{ val := 10 }`).
+pub fn linkage_dll_import() -> u64 {
+    10
+}
+
+/// `Linkage.dllExport` (`{ val := 11 }`).
+pub fn linkage_dll_export() -> u64 {
+    11
+}
+
+/// `Linkage.externalWeak` (`{ val := 12 }`).
+pub fn linkage_external_weak() -> u64 {
+    12
+}
+
+/// `Linkage.ghost` (`{ val := 13 }`).
+pub fn linkage_ghost() -> u64 {
+    13
+}
+
+/// `Linkage.common` (`{ val := 14 }`).
+pub fn linkage_common() -> u64 {
+    14
+}
+
+/// `Linkage.linkerPrivate` (`{ val := 15 }`).
+pub fn linkage_linker_private() -> u64 {
+    15
+}
+
+/// `Linkage.linkerPrivateWeak` (`{ val := 16 }`).
+pub fn linkage_linker_private_weak() -> u64 {
+    16
+}

@@ -241,8 +241,20 @@ pub fn no_code(c: &crate::port_context::Chunk) -> bool {
     ) || (matches!(c.kind, "def" | "abbrev")
         && last.starts_with(|ch: char| ch.is_ascii_uppercase()))
         || (c.kind == "opaque" && implemented_by(c).is_none() && type_valued(c))
+        || (c.kind == "opaque" && extern_attr(c))
         || (c.kind == "instance" && prop_instance(c))
         || noncomputable(c)
+}
+
+/// Whether a declaration carries `@[extern]`: an extern `opaque` has no code to port (its code is the
+/// runtime's, or an `@[export]` implementation's, counted where that is defined: the coordinator,
+/// Dec 10, on LLVMBindings).
+fn extern_attr(c: &crate::port_context::Chunk) -> bool {
+    let Some(at) = c.text.find(c.kind) else {
+        return false;
+    };
+    let attrs = &c.text[..at];
+    attrs.contains("@[extern") || attrs.contains(", extern")
 }
 
 /// Whether a declaration is `noncomputable` (no IR, nothing compiled: the coordinator, Dec 10,
@@ -1061,6 +1073,27 @@ pub fn wip_lines(
 mod tests {
     use super::*;
 
+    /// spec 040 FR26: an `@[extern]` opaque has no code to port; a plain opaque value does.
+    #[test]
+    fn extern_opaques_have_no_code() {
+        let chunk = |name: &str, text: &str| crate::port_context::Chunk {
+            name: name.to_string(),
+            start: 1,
+            end: 2,
+            text: text.to_string(),
+            kind: "opaque",
+        };
+        assert!(no_code(&chunk(
+            "Lean.LLVM.createContext",
+            "@[extern \"lean_llvm_create_context\"]\nopaque createContext : BaseIO (Context ctx)",
+        )));
+        assert!(no_code(&chunk(
+            "Lean.Meta.Grind.mkEqProof",
+            "@[extern \"lean_grind_mk_eq_proof\"] -- forward definition\nopaque mkEqProof (a b : Expr) : GoalM Expr",
+        )));
+        assert!(!no_code(&chunk("Lean.x", "opaque x : Nat")));
+    }
+
     /// spec 040 FR26: a driver's port (a bin crate's Rust `main`, whose header names
     /// `src/LeanChecker.lean`) mirrors its module like a library port does; a Lean file outside
     /// the ported trees names no module.
@@ -1075,6 +1108,32 @@ mod tests {
             vec!["LeanIR".to_string()]
         );
         assert!(ported_modules("//! Reads `tests/Foo.lean`.\n").is_empty());
+        // Positive control: a driver function in a file without the module header stays Left.
+        let root = std::env::temp_dir().join(format!("slean-drivers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("crates/a/src")).unwrap();
+        std::fs::create_dir_all(root.join("crates/b/src")).unwrap();
+        std::fs::write(
+            root.join("crates/a/src/driver.rs"),
+            "//! Port of lean4 `src/LeanChecker.lean`.\n\npub fn check_olean() {}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("crates/b/src/other.rs"),
+            "//! Unrelated helpers.\n\npub fn check_export() {}\n",
+        )
+        .unwrap();
+        let fns = rust_fns(&root);
+        let none = BTreeSet::new();
+        assert_eq!(
+            status("checkOlean", "LeanChecker", &none, &none, &fns),
+            Status::Internal
+        );
+        assert_eq!(
+            status("checkExport", "LeanChecker", &none, &none, &fns),
+            Status::Left
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// spec 040 FR33: a `# unreferenced (…): name` line (a private declaration the Rust engine
