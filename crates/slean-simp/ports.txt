@@ -718,3 +718,11 @@ Lean.Meta.Simp.instInhabitedSimpM._redArg = types::exports::inst_inhabited_simp_
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instBEqSimpTheorem
 Lean.Meta.instBEqOrigin = simp_theorems::exports::inst_beq_origin
 Lean.Meta.instHashableOrigin = simp_theorems::exports::inst_hashable_origin
+# pending (batch off until the landing gate): Lean.Meta.mkSimpExt = simp_theorems::exports::mk_simp_ext
+# pending (batch off until the landing gate): Lean.Meta.mkSimpExt._lam_0 = simp_theorems::exports::mk_simp_ext_export_entry
+# pending (batch off until the landing gate): Lean.Meta.mkSimpExt._lam_1 = simp_theorems::exports::mk_simp_ext_finalize_import
+# pending (batch off until the landing gate): Lean.Meta.mkSimpAttr = attr::exports::mk_simp_attr
+# pending (batch off until the landing gate): Lean.Meta.mkSimpAttr._lam_0 = attr::exports::mk_simp_attr_add
+# pending (batch off until the landing gate): Lean.Meta.mkSimpAttr._lam_1 = attr::exports::mk_simp_attr_lam_1
+# pending (batch off until the landing gate): Lean.Meta.mkSimpAttr._lam_2 = attr::exports::mk_simp_attr_erase
+# pending (batch off until the landing gate): Lean.Meta.registerSimpAttr = attr::exports::register_simp_attr

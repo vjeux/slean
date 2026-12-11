@@ -1244,7 +1244,10 @@ slean_core::static_name! {
 }
 
 /// `stx[i]`: a node's argument, `Syntax.missing` past the end or off a node.
-fn stx_arg(stx: &lean_types::init::prelude::Syntax, i: usize) -> lean_types::init::prelude::Syntax {
+pub(crate) fn stx_arg(
+    stx: &lean_types::init::prelude::Syntax,
+    i: usize,
+) -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{Syntax, SyntaxApi, SyntaxView};
     match stx.view() {
         SyntaxView::Node { args, .. } => args.get(i).cloned().unwrap_or_else(Syntax::missing),
@@ -1253,7 +1256,7 @@ fn stx_arg(stx: &lean_types::init::prelude::Syntax, i: usize) -> lean_types::ini
 }
 
 /// `stx.isNone`: an empty null node, or missing.
-fn stx_is_none(stx: &lean_types::init::prelude::Syntax) -> bool {
+pub(crate) fn stx_is_none(stx: &lean_types::init::prelude::Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
         SyntaxView::Node { kind, args, .. } => kind == N_NULL_KIND.get() && args.is_empty(),
@@ -1263,7 +1266,7 @@ fn stx_is_none(stx: &lean_types::init::prelude::Syntax) -> bool {
 }
 
 /// `stx.getKind`.
-fn stx_kind(stx: &lean_types::init::prelude::Syntax) -> Name {
+pub(crate) fn stx_kind(stx: &lean_types::init::prelude::Syntax) -> Name {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
         SyntaxView::Node { kind, .. } => kind.clone(),

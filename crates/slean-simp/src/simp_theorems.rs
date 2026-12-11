@@ -1305,6 +1305,47 @@ pub fn erase(m: &mut MetaM<'_>, d: SimpTheorems, thm_id: &Origin) -> R<SimpTheor
     Ok(d)
 }
 
+/// `SimpTheorems.erase d thmId` at `AttrM` (`CoreM`, as `mkSimpAttr`'s erase runs it): as
+/// [`erase`], the warning logged through CoreM's `logWarning`.
+pub(crate) fn erase_attr_m(
+    core: &mut slean_core::rt::core_m::CoreM<'_>,
+    d: SimpTheorems,
+    thm_id: &Origin,
+) -> slean_core::rt::core_m::CoreResult<SimpTheorems> {
+    let direct = is_lemma(&d, thm_id)
+        || match thm_id.view() {
+            OriginView::Decl { decl_name, .. } => {
+                is_decl_to_unfold(&d, decl_name) || to_unfold_thms(&d).contains(decl_name)
+            }
+            _ => false,
+        };
+    if direct {
+        return Ok(erase_core(d, thm_id));
+    }
+    if let Some(o) = origin_converse(thm_id) {
+        if is_lemma(&d, &o) {
+            return Ok(erase_core(d, &o));
+        }
+    }
+    use lean_calls::lean::core_m as cm;
+    let msg = m!(
+        "`",
+        of_name(&origin_key(thm_id)),
+        "` does not have the `[simp]` attribute"
+    );
+    let act = lc::log::log_warning::<lean_obj::Obj>(
+        cm::INST_MONAD_CORE_M.get().clone(),
+        cm::INST_MONAD_LOG_CORE_M.get().clone(),
+        cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
+        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        msg,
+    );
+    lean_obj::closure::Closure::from_obj(act)
+        .call(core, vec![])
+        .map_err(lean_obj::Value::from_obj)?;
+    Ok(d)
+}
+
 /// `SimpTheorems.addSimpEntry d e`.
 pub fn add_simp_entry(d: SimpTheorems, e: &SimpEntry) -> SimpTheorems {
     match e.view() {
@@ -1499,6 +1540,79 @@ pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    lean_obj::import! {
+        // mkSimpExt's descriptor functions: SimpTheorems.addSimpEntry and the two lambdas below
+        // (Rust exports once switched on).
+        pap fn add_simp_entry_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_SimpTheorems_addSimpEntry" / 2;
+        pap fn export_entry_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_mkSimpExt___lam__0___boxed" / 2;
+        pap fn finalize_import_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_mkSimpExt___lam__1___boxed" / 1;
+    }
+
+    /// `mkSimpExt`'s `exportEntry? := fun _ e => …` (`_lam_0`): an entry about a private
+    /// declaration is exported to the private part only (`⟨none, none, some e⟩`), any other to all
+    /// three (`.uniform (some e)`). A theorem whose origin is not a declaration is unreachable
+    /// (Lean's panic, then the default name, which is not private).
+    pub fn mk_simp_ext_export_entry(_env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
+        use lean_obj::Value as _;
+        let entry = SimpEntry::cast_ref(&e);
+        let decl_name = match entry.view() {
+            SimpEntryView::Thm { a0 } => match a0.origin().view() {
+                OriginView::Decl { decl_name, .. } => decl_name.clone(),
+                _ => lean_calls::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+                    lean_obj::LString::new(
+                        "PANIC at Lean.Meta.mkSimpExt Lean.Meta.Tactic.Simp.SimpTheorems:742:17: unreachable code has been reached",
+                    ),
+                ),
+            },
+            SimpEntryView::ToUnfold { a0 } => a0.clone(),
+            SimpEntryView::ToUnfoldThms { a0, .. } => a0.clone(),
+            _ => Name::anonymous(),
+        };
+        let some = || lean_types::Option::some(e.clone()).into_obj();
+        if lc::private_name::is_private_name(&decl_name) {
+            let none = lean_types::Option::<lean_obj::Obj>::none().into_obj();
+            lean_obj::Obj::new_ctor(0, [none.clone(), none, some()], 0).finish()
+        } else {
+            lean_obj::Obj::new_ctor(0, [some(), some(), some()], 0).finish()
+        }
+    }
+
+    /// `mkSimpExt`'s `finalizeImport := id` (`_lam_1`).
+    pub fn mk_simp_ext_finalize_import(s: &lean_obj::Obj) -> lean_obj::Obj {
+        s.clone()
+    }
+
+    /// `mkSimpExt name`: `registerSimpleScopedEnvExtension` of the descriptor with `initial := {}`,
+    /// `addEntry := SimpTheorems.addSimpEntry`, the two lambdas above, `trackGen`/`logWrites`
+    /// false and no `entryDecl?`.
+    pub fn mk_simp_ext(
+        name: Name,
+    ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+        use lean_obj::Value as _;
+        use lean_types::lean::scoped_env_extension::{
+            SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
+        };
+        let initial: SimpTheorems =
+            lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
+                .get()
+                .clone();
+        let descr = SimpleScopedEnvExtensionDescr::<lean_obj::Obj, SimpTheorems>::mk(
+            name,
+            add_simp_entry_pap().into_obj(),
+            initial,
+            finalize_import_pap().into_obj(),
+            export_entry_pap().into_obj(),
+            false,
+            false,
+            lean_types::Option::none(),
+        );
+        lc::scoped_env_extension::register_simple_scoped_env_extension(descr)
+    }
 
     /// `ppOrigin o` at a monad `m` (its `Monad` dictionary): `pure` of the message.
     pub fn pp_origin_e(
