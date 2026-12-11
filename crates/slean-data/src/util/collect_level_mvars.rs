@@ -132,8 +132,8 @@ pub fn collect_level_mvars(s: State, e: Expr) -> State {
     main(e, s)
 }
 
-/// `instance : Inhabited State := ⟨{}⟩`: an empty visited set (`Std.HashSet.empty`, 16 buckets)
-/// and no result.
+/// `instance : Inhabited State := ⟨{}⟩` (src/Lean/Util/CollectLevelMVars.lean): empty visited level
+/// and expression sets (`Std.HashSet.empty`, 16 buckets) and no result.
 pub fn inst_inhabited_state() -> lean_obj::Obj {
     let buckets: LArray<lean_obj::Obj> = LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
     let set = lean_obj::Obj::new_ctor(
@@ -143,5 +143,5 @@ pub fn inst_inhabited_state() -> lean_obj::Obj {
     )
     .finish();
     let empty: LArray<lean_obj::Obj> = LArray::new();
-    lean_obj::Obj::new_ctor(0, [set, empty.into_obj()], 0).finish()
+    lean_obj::Obj::new_ctor(0, [set.clone(), set, empty.into_obj()], 0).finish()
 }
