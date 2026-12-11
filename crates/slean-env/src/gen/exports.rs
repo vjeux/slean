@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d2a29a9e006d4421
+//! ports.txt fingerprint: cc664ebbed74e385
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2653,7 +2653,6 @@ lean_obj::export! {
     forward [
         l_Lean_instMonadLogOfMonadLift(O, O, O, O) -> O; // Lean.instMonadLogOfMonadLift def (Erased, Erased, TObject, Object) : Object
         l_Lean_instMonadLogOfMonadLift___redArg(O, O) -> O; // Lean.instMonadLogOfMonadLift._redArg def (TObject, Object) : Object
-        l___private_Lean_Log_0__Lean_MessageData_appendDescriptionWidgetIfNamed(O) -> O; // _private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed def (Object) : Object
     ];
     aliases [];
     globals [l_Lean_warningAsError];
@@ -2719,6 +2718,12 @@ lean_obj::export! {
         fn l_Lean_logAt(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::Syntax, x6: lean_types::lean::message::MessageData, x7: u8 as lean_types::lean::message::MessageSeverity, x8: bool) -> lean_obj::Obj;
         boxed l_Lean_logAt___boxed;
         red_arg l_Lean_logAt___redArg(x1, x2, x3, x4, x5, x6, x7, x8) boxed l_Lean_logAt___redArg___boxed;
+    }
+    port "_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed" = crate::log::append_description_widget_if_named {
+        fn l___private_Lean_Log_0__Lean_MessageData_appendDescriptionWidgetIfNamed(x0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData;
+    }
+    port "_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed._lam_0" = crate::log::append_description_widget_if_named_lam_0 {
+        fn l___private_Lean_Log_0__Lean_MessageData_appendDescriptionWidgetIfNamed___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.log" = crate::log::log {
         fn l_Lean_log(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::message::MessageData, x6: u8 as lean_types::lean::message::MessageSeverity, x7: bool) -> lean_obj::Obj;

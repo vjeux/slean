@@ -782,6 +782,8 @@ Lean.hasPPNoDotAttribute = pp_attributes::has_pp_no_dot_attribute
 _private.Lean.Log.0.Lean.initFn._@.Lean.Log.3265821404._hygCtx._hyg.4 = log::init_fn_warning_as_error
 Lean.instMonadLiftImportMAttrM._lam_0 = attributes::instance_lams::monad_lift_import_m_attr_m_lam_0 (via Lean.Core.CoreM)
 Lean.logAt = log::log_at
+_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed = log::append_description_widget_if_named
+_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed._lam_0 = log::append_description_widget_if_named_lam_0
 Lean.log = log::log
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)

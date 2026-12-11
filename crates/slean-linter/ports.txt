@@ -83,6 +83,9 @@ Lean.Linter.Extra.UnreachableTactic.getTactics = unreachable_tactic::m_entries::
 Lean.Linter.Extra.UnreachableTactic.eraseUsedTactics = unreachable_tactic::m_entries::erase_used_tactics
 Lean.Linter.Extra.UnreachableTactic.eraseUsedTacticsList = unreachable_tactic::m_entries::erase_used_tactics_list
 Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter._lam_0 = unreachable_tactic::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter = constants::unreachable_tactic_linter
+_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.UnreachableTactic.initFn._@.Lean.Linter.Extra.UnreachableTactic.949854657._hygCtx._hyg.2 = unreachable_tactic::init_fn_ignore_tactic_kinds_ref
+_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.UnreachableTactic.initFn._@.Lean.Linter.Extra.UnreachableTactic.1366347041._hygCtx._hyg.2 = unreachable_tactic::init_fn_add_linter
 
 # Linters (Extra, List, Builtin, EnvLinter, PersistentLintLog), Tactic/Term.Doc, ParserCompiler.getDeclFor?, the rest of PrettyPrinter and ConfigEval helpers (batch switched on after its landing gate):
 Lean.Linter.unusedSimpArgs._lam_0 = unused_simp_args::entries::lam_0 (via Lean.Elab.Command.CommandElabM)

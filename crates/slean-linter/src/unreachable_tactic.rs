@@ -10,7 +10,7 @@ use lean_containers::hash_map::HashMapExt;
 use lean_containers::hash_set::HashSetExt;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LString, Obj};
-use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, NameView, Syntax, SyntaxView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeView, InfoView};
 use lean_types::lean::exception::Exception;
@@ -23,11 +23,7 @@ use lean_types::prelude::*;
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 type TacMap = HashMap<Range, Syntax>;
 
-fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
+use slean_core::rt::names::name;
 
 lean_obj::import! {}
 
@@ -255,4 +251,32 @@ pub mod m_entries {
         st.modify(|m| super::erase_used_tactics_list(&trees, m));
         Ok(())
     }
+}
+
+// Startup code (spec 002 FR24): the module's `initialize`/`builtin_initialize` blocks.
+
+/// `initialize ignoreTacticKindsRef : IO.Ref NameHashSet ← IO.mkRef <| (∅ : NameHashSet)
+/// |>.insert …`: its `initFn` (the eight kinds in Lean's order, each `insertIfNew`).
+pub fn init_fn_ignore_tactic_kinds_ref() -> IoResult<Obj> {
+    let kinds: [&[&str]; 8] = [
+        &["Lean", "Parser", "Term", "binderTactic"],
+        &["Lean", "Parser", "Term", "dynamicQuot"],
+        &["Lean", "Parser", "Tactic", "quotSeq"],
+        &["Lean", "Parser", "Tactic", "tacticStop_"],
+        &["Lean", "Parser", "Command", "notation"],
+        &["Lean", "Parser", "Command", "mixfix"],
+        &["Lean", "Parser", "Command", "registerTryTactic"],
+        &["Lean", "Parser", "Tactic", "discharger"],
+    ];
+    let set = kinds
+        .iter()
+        .fold(HashSet::<Name>::empty(), |s, k| s.insert(name(k)));
+    let v = lean_obj::Shared::new(set.into_obj()).into_inner();
+    Ok(lean_obj::monad::LeanRef::<Obj>::alloc(v).as_obj().clone())
+}
+
+/// `builtin_initialize addLinter unreachableTacticLinter`: its `initFn`.
+pub fn init_fn_add_linter() -> IoResult<()> {
+    lean_calls::lean::elab::command::add_linter(crate::constants::unreachable_tactic_linter())
+        .map(drop)
 }
