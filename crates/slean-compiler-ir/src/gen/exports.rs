@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b4f5825e9b8a614e
+//! ports.txt fingerprint: 70b748a5573b15fe
 
 lean_obj::export! {
     module lean_compiler_borrowedannotation = "Lean.Compiler.BorrowedAnnotation";
@@ -2307,6 +2307,31 @@ lean_obj::export! {
     port "Lean.Compiler.hasWeakSpecializeAttribute" = crate::compiler::specialize::has_weak_specialize_attribute {
         fn l_Lean_Compiler_hasWeakSpecializeAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Compiler_hasWeakSpecializeAttribute___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_options_pending;
+    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.1849413889._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_check {
+        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_1849413889____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3304370316._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_trace_unnormalized {
+        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_3304370316____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3249429079._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_check_meta {
+        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_3249429079____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.4218354360._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_relaxed_meta_check {
+        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_4218354360____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.17255182._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_ignore_borrow_annotation {
+        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_17255182____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.222989792._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_postpone_compile {
+        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_222989792____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3877235242._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_in_lean_ir {
+        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_3877235242____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 
