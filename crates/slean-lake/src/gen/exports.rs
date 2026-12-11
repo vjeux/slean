@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c06796af6a604ab5
+//! ports.txt fingerprint: a48786dd4851bc94
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -4344,8 +4344,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Config_Lang, runtime_initialize_Lake_Config_Package, runtime_initialize_Lean_PrettyPrinter, runtime_initialize_Lake_CLI_Translate_Toml, runtime_initialize_Lake_CLI_Translate_Lean, runtime_initialize_Lake_Load_Lean_Elab] meta [];
     forward [
-        l_Lake_Package_mkConfigString(O, u8, O) -> O; // Lake.Package.mkConfigString def (Object, UInt8, Object, Void) : Object
-        l_Lake_Package_mkConfigString___boxed(O, O, O, O) -> O; // Lake.Package.mkConfigString (boxed)
     ];
     aliases [];
     globals [];
@@ -4358,6 +4356,10 @@ lean_obj::export! {
         fn l___private_Lake_CLI_Translate_0__Lake_descopeTSyntax(x0: &lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::TSyntax;
         boxed l___private_Lake_CLI_Translate_0__Lake_descopeTSyntax___boxed;
         red_arg l___private_Lake_CLI_Translate_0__Lake_descopeTSyntax___redArg(x1);
+    }
+    port "Lake.Package.mkConfigString" = crate::cli::translate::package_mk_config_string {
+        fn l_Lake_Package_mkConfigString(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_Package_mkConfigString___boxed;
     }
 }
 
@@ -14987,14 +14989,6 @@ lean_obj::export! {
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPriv = crate::cli::shake::needs_kind_meta_priv;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPub = crate::cli::shake::needs_kind_meta_pub;
-}
-
-lean_obj::export! {
-    pending lake_cli_translate_pending;
-    port "Lake.Package.mkConfigString" = crate::cli::translate::package_mk_config_string {
-        fn l_Lake_Package_mkConfigString(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
-        boxed l_Lake_Package_mkConfigString___boxed;
-    }
 }
 
 lean_obj::export! {

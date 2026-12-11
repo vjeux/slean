@@ -3785,4 +3785,4 @@ _private.Lake.CLI.Build.0.Lake.resolveDefaultPackageTarget = cli::build::resolve
 _private.Lake.CLI.Build.0.Lake.resolvePackageTarget = cli::build::resolve_package_target_port
 
 # build track (session 4653518b): Lake.CLI.Translate's mkConfigString (Dec 11).
-# pending (batch off until the landing gate): Lake.Package.mkConfigString = cli::translate::package_mk_config_string
+Lake.Package.mkConfigString = cli::translate::package_mk_config_string
