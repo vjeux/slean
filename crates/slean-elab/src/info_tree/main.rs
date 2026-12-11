@@ -2214,3 +2214,71 @@ pub fn with_macro_expansion_info_entry(
         x,
     )
 }
+
+mod parent_decl_paps {
+    lean_obj::import! {
+        pub pap fn parent_decl_ctx(to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withSaveParentDeclInfoContext___redArg___lam__0" / 2;
+    }
+}
+
+/// `withSaveParentDeclInfoContext`'s `return some (.parentDeclCtx declName)` (`none` without a
+/// parent declaration; its `_lam_0`).
+pub fn with_save_parent_decl_info_context_ctx(
+    to_pure: lean_obj::Obj,
+    decl_name_q: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        PartialContextInfo, PartialContextInfoApi as _,
+    };
+    let p = match lean_types::Option::<Name>::from_obj(decl_name_q)
+        .get()
+        .cloned()
+    {
+        Some(n) => lean_types::Option::some(PartialContextInfo::parent_decl_ctx(n)),
+        None => lean_types::Option::none(),
+    };
+    lean_obj::closure::Closure::cast_ref(&to_pure)
+        .apply(vec![lean_obj::Obj::boxed(0), p.into_obj()])
+}
+
+/// `withSaveParentDeclInfoContext x` without its erased types (its `_redArg`): `x` under the parent
+/// declaration's partial context.
+pub fn with_save_parent_decl_info_context_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    inst_finally: lean_obj::Obj,
+    get_parent_decl_name_q: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let (to_bind, to_pure) = monad_ops(&inst_monad);
+    let ctx_q = bind(
+        &to_bind,
+        get_parent_decl_name_q,
+        parent_decl_paps::parent_decl_ctx(to_pure).into_obj(),
+    );
+    lean_calls::lean::elab::info_tree::main::with_saved_partial_info_context_red_arg(
+        inst_monad,
+        inst_info_tree,
+        inst_finally,
+        x,
+        ctx_q,
+    )
+}
+
+/// `withSaveParentDeclInfoContext x` (its erased types dropped).
+pub fn with_save_parent_decl_info_context_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    inst_finally: lean_types::init::control::except::MonadFinally<lean_obj::Obj>,
+    inst_parent_decl: lean_types::lean::elab::info_tree::types::MonadParentDecl<lean_obj::Obj>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    with_save_parent_decl_info_context_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        inst_finally.into_obj(),
+        inst_parent_decl.into_obj(),
+        x,
+    )
+}

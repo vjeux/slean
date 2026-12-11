@@ -1800,3 +1800,6 @@ Lean.Elab.withMacroExpansionInfo._redArg = info_tree::main::with_macro_expansion
 Lean.Elab.withSaveInfoContext = info_tree::main::with_save_info_context_entry
 Lean.Elab.withSaveAutoImplicitInfoContext = info_tree::main::with_save_auto_implicit_info_context_entry
 Lean.Elab.withMacroExpansionInfo = info_tree::main::with_macro_expansion_info_entry
+Lean.Elab.withSaveParentDeclInfoContext._redArg._lam_0 = info_tree::main::with_save_parent_decl_info_context_ctx
+Lean.Elab.withSaveParentDeclInfoContext._redArg = info_tree::main::with_save_parent_decl_info_context_red_arg
+Lean.Elab.withSaveParentDeclInfoContext = info_tree::main::with_save_parent_decl_info_context_entry
