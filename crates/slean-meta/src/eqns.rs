@@ -138,7 +138,7 @@ fn already_generated_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name
 }
 
 /// `mkThmOrUnsafeDef thm`.
-fn mk_thm_or_unsafe_def(env: &Environment, thm: TheoremVal) -> Declaration {
+pub fn mk_thm_or_unsafe_def(env: &Environment, thm: TheoremVal) -> Declaration {
     let cval = thm.to_constant_val().clone();
     if lc::environment::has_unsafe(env.clone(), cval.r#type())
         || lc::environment::has_unsafe(env.clone(), thm.value())

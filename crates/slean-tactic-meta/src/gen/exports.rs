@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 86f8f8639f92d120
+//! ports.txt fingerprint: 3388fc7bd81a7f23
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -1740,6 +1740,9 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.FunInd.0.initFn._@.Lean.Meta.Tactic.FunInd.922168289._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_fun_ind {
         fn l___private_Lean_Meta_Tactic_FunInd_0__initFn_00___x40_Lean_Meta_Tactic_FunInd_922168289____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._@.Lean.Meta.Tactic.FunInd.4256658486._hygCtx._hyg.2" = crate::meta_startup::init_fn_fun_ind_reserved_names {
+        fn l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_initFn_00___x40_Lean_Meta_Tactic_FunInd_4256658486____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
