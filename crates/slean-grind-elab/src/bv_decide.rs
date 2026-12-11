@@ -400,7 +400,7 @@ fn bv_check_warn(cfg: Syntax, tk: Syntax, types: Option<Syntax>) -> Obj {
             let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
                 "This goal can be closed by only applying bv_normalize, no need to keep the LRAT proof around.",
             ));
-            crate::log::log_warning(m, msg).map_err(Value::into_obj)?;
+            slean_core::rt::log::log_warning(m, msg).map_err(Value::into_obj)?;
             add_try_this(
                 m.inner_mut(),
                 tk,

@@ -275,7 +275,7 @@ pub fn eval_check(
         let Some(msg) = pp(slean_grind::handles::sym(g), &goal)?.get().cloned() else {
             return Ok(());
         };
-        crate::log::log_info(g, msg)
+        slean_core::rt::log::log_info(g, msg)
     })
 }
 
@@ -907,7 +907,7 @@ pub fn show_state_at(
                 })
             })
         }
-        None => crate::log::log_at(
+        None => slean_core::rt::log::log_at(
             t,
             r,
             m!("no grind state"),

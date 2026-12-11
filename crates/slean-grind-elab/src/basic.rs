@@ -10,9 +10,9 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::runtime::{
-    Res, core, core_ctx, get, goals, log_error, log_error_at, log_exception, meta, modify, set,
-    term, throw_error, throw_error_at, with_core_ctx, with_ctx, with_info_context,
-    with_macro_expansion_info, with_mvar_context, with_term_ctx,
+    Res, core, core_ctx, get, goals, log_exception, meta, modify, set, term, throw_error,
+    throw_error_at, with_core_ctx, with_ctx, with_info_context, with_macro_expansion_info,
+    with_mvar_context, with_term_ctx,
 };
 use lean_calls::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID;
 use lean_obj::closure::Closure;
@@ -550,7 +550,7 @@ pub fn without_recover<R>(
 /// `throwOrLogErrorAt ref msg`: logged when error recovery is on.
 pub fn throw_or_log_error_at(t: &mut GrindTacticM<'_>, r: &Syntax, msg: MessageData) -> Res<()> {
     if t.ctx().to_context().recover() {
-        log_error_at(t, r, msg)
+        slean_core::rt::log::log_error_at(t, r, msg)
     } else {
         throw_error_at(t, r, msg)
     }
@@ -814,7 +814,7 @@ pub fn done(t: &mut GrindTacticM<'_>) -> Res<()> {
         TACTIC_UNSOLVED_GOALS.get().clone(),
         m!("unsolved goals\n", msg),
     );
-    log_error(t, msg)?;
+    slean_core::rt::log::log_error(t, msg)?;
     for goal in gs.iter() {
         slean_tactic::elab::tactic::basic::admit_goal(meta(t), goal.mvar_id(), true)?;
     }

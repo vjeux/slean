@@ -170,7 +170,7 @@ impl slean_elab::set_option::SetOptionM for InfoHandle<'_, '_> {
         throw_error(self.0, msg)
     }
     fn log_warning(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
-        crate::log::log_warning(self.0, msg)
+        slean_core::rt::log::log_warning(self.0, msg)
     }
 }
 
@@ -205,21 +205,6 @@ pub fn with_macro_expansion_info<R>(
             lctx, stx, output,
         )))
     })
-}
-
-/// `logErrorAt ref msg` (the `TermElabM` instance `GrindTacticM` lifts).
-pub fn log_error_at(
-    t: &mut GrindTacticM<'_>,
-    r: &Syntax,
-    msg: lean_types::lean::message::MessageData,
-) -> Res<()> {
-    crate::log::log_error_at(t, r, msg)
-}
-
-/// `logError msg`: at the current reference.
-pub fn log_error(t: &mut GrindTacticM<'_>, msg: lean_types::lean::message::MessageData) -> Res<()> {
-    let r = core_ctx(t).r#ref().clone();
-    log_error_at(t, &r, msg)
 }
 
 /// `logException ex`.

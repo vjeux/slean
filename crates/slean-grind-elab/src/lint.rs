@@ -463,11 +463,11 @@ pub fn analyze_e_match_theorem(
                 " additional `grind` theorem instantiations"
             )
         };
-        crate::log::log_info(m, msg)?;
+        slean_core::rt::log::log_info(m, msg)?;
     }
     if s > *cfg.detailed() {
         let details = thms_to_message_data(m, &thms)?;
-        crate::log::log_info(
+        slean_core::rt::log::log_info(
             m,
             m!(slean_core::rt::message::of_name(&decl_name), "\n", details),
         )?;
@@ -714,7 +714,7 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                             " failed with ",
                             lean_calls::lean::exception::to_message_data(e)
                         );
-                        crate::log::log_error(m, msg)?;
+                        slean_core::rt::log::log_error(m, msg)?;
                     }
                 }
             }

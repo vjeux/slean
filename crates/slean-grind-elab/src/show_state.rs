@@ -64,11 +64,6 @@ fn elab_filter(t: &mut GrindTacticM<'_>, filter: lean_types::Option<TSyntax>) ->
     lean_calls::lean::elab::tactic::grind::filter::elab_filter(t, filter)
 }
 
-/// `logInfo msg` at `GrindTacticM`.
-fn log_info(t: &mut GrindTacticM<'_>, msg: MessageData) -> Res<()> {
-    crate::log::log_info(t, msg)
-}
-
 /// `e.isTrue` / `e.isFalse`: the constants `True` / `False`.
 fn is_const_of(e: &Expr, n: &Name) -> bool {
     use lean_types::lean::expr::ExprView;
@@ -121,7 +116,7 @@ pub fn eval_show_asserted(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let Some(msg) = pp_asserted_q(t, filter, false)?.get().cloned() else {
             return throw_error(t, m!("no facts"));
         };
-        log_info(t, msg)
+        slean_core::rt::log::log_info(t, msg)
     })
 }
 
@@ -185,7 +180,7 @@ pub fn show_props(
             };
             return throw_error(t, slean_tactic::calls::string_to_message_data(s));
         };
-        log_info(t, msg)
+        slean_core::rt::log::log_info(t, msg)
     })
 }
 
@@ -303,7 +298,7 @@ pub fn eval_show_eqcs(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let Some(msg) = pp_eqcs_q(t, filter, false)?.get().cloned() else {
             return throw_error(t, m!("no equivalence classes"));
         };
-        log_info(t, msg)
+        slean_core::rt::log::log_info(t, msg)
     })
 }
 
@@ -328,7 +323,7 @@ pub fn show_state(t: &mut GrindTacticM<'_>, filter: Filter, is_silent: bool) -> 
     let msgs = push_if_some(msgs, pp_eqcs_q(t, filter, false)?);
     let r = core_ctx(t).r#ref().clone();
     let msg = MessageData::trace(trace_data(GRIND.get(), false), m!("Grind state"), msgs);
-    crate::log::log_at(
+    slean_core::rt::log::log_at(
         t,
         &r,
         msg,
@@ -358,7 +353,7 @@ pub fn eval_show_term(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     eval_grind_tactic(t, seq)?;
     with_mvar_context(t, &mvar_id.clone(), move |t| {
         let e = slean_meta::basic::MetaOps::instantiate_mvars(meta(t), Expr::mvar(mvar_id));
-        log_info(t, slean_core::rt::message::of_expr(&e))
+        slean_core::rt::log::log_info(t, slean_core::rt::message::of_expr(&e))
     })
 }
 
@@ -430,7 +425,7 @@ pub fn eval_show_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             m!("Case split candidates"),
             LArray::from_vec(msgs),
         );
-        log_info(t, msg)
+        slean_core::rt::log::log_info(t, msg)
     })
 }
 
@@ -459,6 +454,6 @@ pub fn eval_show_local_thms(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> 
             m!("Local theorems"),
             LArray::from_vec(msgs),
         );
-        log_info(t, msg)
+        slean_core::rt::log::log_info(t, msg)
     })
 }

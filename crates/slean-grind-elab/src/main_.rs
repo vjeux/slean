@@ -449,7 +449,7 @@ pub fn eval_grind_core(
     };
     let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
     if slean_core::rt::options::get_bool(&opts, OPT_GRIND_WARNING.get(), false) {
-        crate::log::log_warning_at(
+        slean_core::rt::log::log_warning_at(
             t,
             r,
             slean_core::m!(
@@ -793,7 +793,7 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    crate::log::log_warning(
+    slean_core::rt::log::log_warning(
         t,
         slean_core::m!("`cutsat` has been deprecated, use `lia` instead"),
     )?;

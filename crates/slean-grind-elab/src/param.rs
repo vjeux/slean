@@ -17,7 +17,7 @@ use lean_types::containers::ListView;
 use lean_types::init::prelude::{ExceptView, Name, Syntax, TSyntax};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::declaration::ConstantValApi;
-use lean_types::lean::environment::{AsyncConstantInfo, AsyncConstantInfoApi, ConstantKind};
+use lean_types::lean::environment::{AsyncConstantInfoApi, ConstantKind};
 use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::attr::AttrKind;
@@ -256,15 +256,6 @@ pub fn ensure_no_min_indexable(m: &mut MetaM<'_>, min_indexable: bool) -> Res<()
     Ok(())
 }
 
-/// `getAsyncConstInfo declName` at `MetaM`.
-fn get_async_const_info(m: &mut MetaM<'_>, decl_name: Name) -> Res<AsyncConstantInfo> {
-    let env = m.inner().env();
-    match lean_calls::lean::environment::find_async_q(env, decl_name.clone(), false).get() {
-        Some(info) => Ok(info.clone()),
-        None => slean_meta::imports::throw_unknown_constant(m, decl_name),
-    }
-}
-
 /// `params.extra.push thm`.
 fn push_extra(params: Params, thm: EMatchTheorem) -> Params {
     let extra = PersistentArray::<EMatchTheorem>::from_obj(params.extra().clone()).push(thm);
@@ -299,7 +290,7 @@ pub fn add_e_match_theorem(
     suggest: bool,
     warn: bool,
 ) -> Res<Params> {
-    let info = get_async_const_info(m, decl_name.clone())?;
+    let info = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     let prios: SymbolPriorities = params.sym_prios().clone();
     match info.kind() {
         ConstantKind::Thm | ConstantKind::Axiom | ConstantKind::Ctor => match kind.view() {
@@ -446,7 +437,7 @@ pub fn add_e_match_theorem(
 /// `isFactDecl declName symPrios`: a universe-monomorphic theorem, axiom or constructor whose
 /// statement is a non-`∀` proposition that cannot be E-matched.
 pub fn is_fact_decl(m: &mut MetaM<'_>, decl_name: Name, sym_prios: SymbolPriorities) -> Res<bool> {
-    let info = get_async_const_info(m, decl_name.clone())?;
+    let info = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     if !matches!(
         info.kind(),
         ConstantKind::Thm | ConstantKind::Axiom | ConstantKind::Ctor
@@ -596,7 +587,7 @@ pub fn warn_redundant_e_match_arg(
         kinds,
         "`"
     );
-    crate::log::log_warning(m, msg)
+    slean_core::rt::log::log_warning(m, msg)
 }
 
 /// `withRef ref x` at `TermElabM`.
