@@ -193,6 +193,14 @@ Lean.Elab.Structural.IndGroupInst.nestedTypeFormers = pre_definition::structural
 Lean.Elab.Term.addNamedArg = arg::add_named_arg
 Lean.Elab.Term.expandArgs = arg::expand_args
 Lean.Elab.Term.expandApp = arg::expand_app
+# unreferenced (oracle refscan e0e95643: no reference in slean or Mathlib's compiled code): Lean.Elab.checkNotAlreadyDeclared
+# unreferenced (oracle refscan e0e95643: no reference in slean or Mathlib's compiled code): Lean.Elab.elabVisibility
+# unreferenced (oracle refscan e0e95643: no reference in slean or Mathlib's compiled code): Lean.Elab.expandOptDocComment?
+# unreferenced (oracle refscan e0e95643: no reference in slean or Mathlib's compiled code): Lean.Elab.elabModifiers
+# unreferenced (oracle refscan e0e95643: no reference in slean or Mathlib's compiled code): Lean.Elab.applyVisibility
+# unreferenced (oracle refscan e0e95643: no reference in slean or Mathlib's compiled code): Lean.Elab.checkIfShadowingStructureField
+# unreferenced (oracle refscan e0e95643: no reference in slean or Mathlib's compiled code): Lean.Elab.mkDeclName
+# unreferenced (oracle refscan e0e95643: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.withDeprecationContextFromAttrs
 Lean.Elab.Visibility.isPrivate = decl_modifiers::visibility_is_private
 Lean.Elab.Visibility.isPublic = decl_modifiers::visibility_is_public
 Lean.Elab.Visibility.isInferredPublic = decl_modifiers::visibility_is_inferred_public
