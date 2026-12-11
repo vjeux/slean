@@ -1394,6 +1394,7 @@ Lean.Firefox.instOfScientificMicroseconds = util::profiler::inst_of_scientific_m
 Lean.Firefox.instToJsonMicroseconds = util::profiler::inst_to_json_microseconds
 Lean.Firefox.instFromJsonMicroseconds = util::profiler::inst_from_json_microseconds
 _private.Lean.Util.ProfilerServer.0.Lean.Firefox.openInBrowser = util::profiler_server::open_in_browser
+Lean.Firefox.Profile.serve = util::profiler_server::profile_serve
 Lean.SubExpr.Pos.foldl = vocab::sub_expr::pos_foldl
 Lean.SubExpr.Pos.foldr = vocab::sub_expr::pos_foldr
 Lean.SubExpr.Pos.all = vocab::sub_expr::pos_all
