@@ -83,7 +83,8 @@ fn reduce_bin(
     Ok(TransformStep::done(to_expr(&op(&a, &b))))
 }
 
-fn reduce_bin_int_nat(
+/// `reduceBinIntNatOp name op e` (private): `op` on an `Int` and a `Nat` numeral.
+fn reduce_bin_int_nat_op(
     m: &mut SimpM<'_>,
     e: &Expr,
     decl: &Name,
@@ -249,12 +250,12 @@ pub mod exports {
         })
     }
     pub fn reduce_bdiv(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin_int_nat(m, &e, N_BDIV.get(), |a, b| {
+        reduce_bin_int_nat_op(m, &e, N_BDIV.get(), |a, b| {
             lean_calls::init::data::int::div_mod::basic::bdiv(a, b)
         })
     }
     pub fn reduce_bmod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin_int_nat(m, &e, N_BMOD.get(), |a, b| {
+        reduce_bin_int_nat_op(m, &e, N_BMOD.get(), |a, b| {
             lean_calls::init::data::int::div_mod::basic::bmod(a, b)
         })
     }

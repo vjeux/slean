@@ -141,6 +141,25 @@ fn reduce_bool_pred(
     })
 }
 
+/// `reduceNatOp declName arity f op e` (private): `op v : Fin (f v)` for a numeral argument `v`
+/// (`op` gives the bound and the value).
+fn reduce_nat_op(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    decl: &Name,
+    arity: usize,
+    op: impl FnOnce(Nat) -> (Nat, Nat),
+) -> R<TransformStep> {
+    if !is_app_of_arity(e, decl, arity) {
+        return Ok(dcontinue());
+    }
+    let Some(v) = nat_value(m, &lc::expr::app_arg_bang(e))? else {
+        return Ok(dcontinue());
+    };
+    let (n, val) = op(v);
+    Ok(TransformStep::done(to_expr(&n, val)))
+}
+
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -161,13 +180,7 @@ pub mod exports {
         })
     }
     pub fn reduce_last(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        if !is_app_of_arity(e, N_LAST.get(), 1) {
-            return Ok(dcontinue());
-        }
-        let Some(v) = nat_value(m, &lc::expr::app_arg_bang(e))? else {
-            return Ok(dcontinue());
-        };
-        Ok(TransformStep::done(to_expr(&v.add(&one()), v)))
+        reduce_nat_op(m, e, N_LAST.get(), 1, |v| (v.add(&one()), v))
     }
     pub fn reduce_add(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, e, N_HADD.get(), |n, a, b| a.add(b).modulo(n))
