@@ -410,10 +410,7 @@ pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
     check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
     let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m, mvar_id.clone())?;
-    let lctx = lean_calls::lean::meta::tactic::grind::util::instantiate_lctx_mvars_at_instantiate_goal_mvars(
-        m,
-        decl.lctx().clone(),
-    )?;
+    let lctx = instantiate_lctx_mvars(m, decl.lctx())?;
     let ty = m.instantiate_mvars(decl.r#type().clone());
     let mvar_new = lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
         m,
@@ -471,4 +468,92 @@ pub fn mvar_id_abstract_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId>
         assign(m, &mvar_id, val);
         Ok(new_mvar_id(&mvar_new))
     })
+}
+
+/// `instantiateLCtxMVars lctx` (`Lean/MetavarContext.lean`) at `MetaM`: the local context rebuilt
+/// declaration by declaration with its types and values instantiated (an auxiliary declaration
+/// keeps its full name; one without is Lean's panic).
+pub fn instantiate_lctx_mvars(
+    m: &mut MetaM<'_>,
+    lctx: &lean_types::lean::local_context::LocalContext,
+) -> Res<lean_types::lean::local_context::LocalContext> {
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::local_context::{LocalContextApi, LocalDeclKind, LocalDeclView};
+    use slean_meta::basic::MetaOps;
+    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<
+        lean_types::lean::expr::FVarId,
+        Name,
+    >::from_obj(lctx.aux_decl_to_full_name().clone());
+    let fvar_cmp = |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    };
+    let mut out = lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+    for d in decls.iter().filter_map(|d| d.get().cloned()) {
+        match d.view() {
+            LocalDeclView::Cdecl {
+                fvar_id,
+                user_name,
+                r#type,
+                bi,
+                kind,
+                ..
+            } => {
+                let ty = m.instantiate_mvars(r#type.clone());
+                if kind as u8 == LocalDeclKind::AuxDecl as u8 {
+                    let Some(full_name) = aux.get(fvar_cmp, fvar_id).cloned() else {
+                        let user = lean_calls::init::data::to_string::name::to_string(
+                            user_name.clone(),
+                            true,
+                        );
+                        return crate::handles::panic_m(&format!(
+                            "PANIC at Lean.instantiateLCtxMVars Lean.MetavarContext:674:12: Invalid auxiliary declaration found in local context: {} does not have an associated full name.",
+                            user.as_str()
+                        ));
+                    };
+                    out = lean_calls::lean::local_context::mk_aux_decl(
+                        out,
+                        fvar_id.clone(),
+                        user_name.clone(),
+                        ty,
+                        full_name,
+                    );
+                } else {
+                    out = lean_calls::lean::local_context::mk_local_decl(
+                        out,
+                        fvar_id.clone(),
+                        user_name.clone(),
+                        ty,
+                        bi as u8,
+                        kind as u8,
+                    );
+                }
+            }
+            LocalDeclView::Ldecl {
+                fvar_id,
+                user_name,
+                r#type,
+                value,
+                nondep,
+                kind,
+                ..
+            } => {
+                let ty = m.instantiate_mvars(r#type.clone());
+                let v = m.instantiate_mvars(value.clone());
+                out = lean_calls::lean::local_context::mk_let_decl(
+                    out,
+                    fvar_id.clone(),
+                    user_name.clone(),
+                    ty,
+                    v,
+                    nondep,
+                    kind as u8,
+                );
+            }
+            _ => unreachable!(),
+        }
+    }
+    Ok(out)
 }
