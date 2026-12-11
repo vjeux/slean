@@ -21,12 +21,6 @@ pub fn init() {
     K_BINDER_IDENT.set(crate::elab::deriving::dotted(&["Lean", "binderIdent"]));
 }
 
-lean_obj::import! {
-    /// `logError` at `TermElabM` (this module's specialization).
-    #[slot]
-    fn log_error(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<Obj, Exception> = "l_Lean_logError___at___00Lean_Elab_Tactic_renameInaccessibles_spec__4"(msg, m..6);
-}
-
 fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
     t.inner_mut()
 }
@@ -107,7 +101,7 @@ pub fn rename_inaccessibles(
         found.push(user_name);
     }
     if !hs.is_empty() {
-        log_error(
+        slean_core::rt::log::log_error(
             t,
             calls::string_to_message_data("too many variable names provided"),
         )?;

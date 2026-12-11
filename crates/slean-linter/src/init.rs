@@ -344,8 +344,18 @@ pub fn log_lint_generic(
     msg: lean_types::lean::message::MessageData,
 ) -> lean_obj::Obj {
     use lean_types::lean::data::options::OptionApi as _;
+    let msg = lint_message(opt.name().clone(), stx.clone(), msg);
+    lean_calls::lean::log::log_warning_at::<lean_obj::Obj>(monad, mlog, amc, mopts, stx, msg)
+}
+
+/// `logLint`'s warning: `msg` with the note on disabling the option, tagged with the linter tag
+/// and the option's name, and originating at `stx` (for the callers' own `logWarningAt stx`).
+pub fn lint_message(
+    opt_name: Name,
+    stx: lean_types::init::prelude::Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> lean_types::lean::message::MessageData {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let opt_name = opt.name().clone();
     let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
     let disable = MessageData::compose(
         MessageData::compose(
@@ -359,8 +369,7 @@ pub fn log_lint_generic(
         opt_name,
         MessageData::tagged(crate::init::linter_message_tag(), body),
     );
-    let msg = MessageData::of_originating_syntax(stx.clone(), tagged);
-    lean_calls::lean::log::log_warning_at::<lean_obj::Obj>(monad, mlog, amc, mopts, stx, msg)
+    MessageData::of_originating_syntax(stx, tagged)
 }
 
 /// `logLintIf linterOption stx msg` (`… [MonadEnv m]`): `getLinterOptions`, then `logLint` when
