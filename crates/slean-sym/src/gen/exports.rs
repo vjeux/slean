@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1fa5b2d0f1184ea1
+//! ports.txt fingerprint: de24a6a0a254f6e4
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -2338,6 +2338,9 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_Arith_withExpThreshold___boxed;
         red_arg l_Lean_Meta_Sym_Arith_withExpThreshold___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Sym_Arith_withExpThreshold___redArg___boxed;
     }
+    port "_private.Lean.Meta.Sym.Arith.Types.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Types.1023037793._hygCtx._hyg.2" = crate::sym_startup::init_fn_arith_ext {
+        fn l___private_Lean_Meta_Sym_Arith_Types_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Types_1023037793____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::sym::sym_m::SymExtension<lean_types::lean::meta::sym::arith::types::State>;
+    }
     port "_private.Lean.Meta.Sym.Arith.Types.0.Lean.Meta.Sym.Arith.initFn._lam_0._@.Lean.Meta.Sym.Arith.Types.1023037793._hygCtx._hyg.2" = crate::sym_startup::init_fn_arith_ext_lam_0 {
         fn l___private_Lean_Meta_Sym_Arith_Types_0__Lean_Meta_Sym_Arith_initFn___lam__0_00___x40_Lean_Meta_Sym_Arith_Types_1023037793____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
     }
@@ -2433,6 +2436,9 @@ lean_obj::export! {
     port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isFalseCond" = crate::canon::entry_is_false_cond {
         fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_isFalseCond(x0: lean_types::lean::expr::Expr) -> bool;
         boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_isFalseCond___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.initFn._@.Lean.Meta.Sym.Canon.1925315962._hygCtx._hyg.2" = crate::sym_startup::init_fn_canon {
+        fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_initFn_00___x40_Lean_Meta_Sym_Canon_1925315962____hygCtx___hyg_2_(x0: void) -> eio ();
     }
     port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult._lam_0" = crate::canon::entry_inst_repr_should_canon_result_lam_0 {
         fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instReprShouldCanonResult___lam__0(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;
@@ -3037,6 +3043,9 @@ lean_obj::export! {
     globals [l_Lean_Meta_Sym_DSimp_symDSimpVariantExtension];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_DSimp_symDSimpVariantExtension] meta [];
+    port "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2" = crate::sym_startup::init_fn_dsimp_variant_extension {
+        fn l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
     port "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_0._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2" = crate::sym_startup::init_fn_dsimp_variant_extension_lam_0 {
         fn l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn___lam__0_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -3931,6 +3940,9 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Meta_Sym_Simp_symSimpExtension, l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1, l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1];
     scalar_globals [];
+    port "_private.Lean.Meta.Sym.Simp.Attr.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Attr.3736676144._hygCtx._hyg.2" = crate::sym_startup::init_fn_sym_simp_extension {
+        fn l___private_Lean_Meta_Sym_Simp_Attr_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Attr_3736676144____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
     port "Lean.Meta.Sym.Simp.addSymSimpTheorem" = crate::simp::attr::entry_add_sym_simp_theorem {
         fn l_Lean_Meta_Sym_Simp_addSymSimpTheorem(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_Simp_addSymSimpTheorem___boxed;
@@ -4383,6 +4395,9 @@ lean_obj::export! {
         fn lean_sym_simp(x0: lean_types::lean::expr::Expr, x1: slot owned, x2: slot owned, x3: slot owned restored, x4: slot owned, x5: slot owned restored, x6: slot owned, x7: slot owned cell, x8: slot owned, x9: slot owned cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l___private_Lean_Meta_Sym_Simp_Main_0__Lean_Meta_Sym_Simp_simpImpl___boxed;
     }
+    port "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Main.2936340881._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_main {
+        fn l___private_Lean_Meta_Sym_Simp_Main_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Main_2936340881____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
 }
 
 lean_obj::export! {
@@ -4732,6 +4747,9 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Simp_mkTheoremFromExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::sym::simp::theorems::Theorem via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_Simp_mkTheoremFromExpr___boxed;
     }
+    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Theorems.3071968463._hygCtx._hyg.2" = crate::sym_startup::init_fn_sym_simp_extension_map_ref {
+        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Theorems_3071968463____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
     port "Lean.Meta.Sym.Simp.instBEqTheorem._lam_0" = crate::simp::theorems::entry_inst_beq_theorem_lam_0 {
         fn l_Lean_Meta_Sym_Simp_instBEqTheorem___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_Lean_Meta_Sym_Simp_instBEqTheorem___lam__0___boxed;
@@ -4789,6 +4807,9 @@ lean_obj::export! {
     globals [l_Lean_Meta_Sym_Simp_symSimpVariantExtension];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_Simp_symSimpVariantExtension] meta [];
+    port "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_variant_extension {
+        fn l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
     port "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_0._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_variant_extension_lam_0 {
         fn l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn___lam__0_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -7444,55 +7465,6 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.1646479203._hygCtx._hyg.4" = crate::arith::norm_startup::init_fn_sym_arith_max_degree {
         fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_1646479203____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_arith_types_pending;
-    port "_private.Lean.Meta.Sym.Arith.Types.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Types.1023037793._hygCtx._hyg.2" = crate::sym_startup::init_fn_arith_ext {
-        fn l___private_Lean_Meta_Sym_Arith_Types_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Types_1023037793____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::sym::sym_m::SymExtension<lean_types::lean::meta::sym::arith::types::State>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_canon_pending;
-    port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.initFn._@.Lean.Meta.Sym.Canon.1925315962._hygCtx._hyg.2" = crate::sym_startup::init_fn_canon {
-        fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_initFn_00___x40_Lean_Meta_Sym_Canon_1925315962____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_dsimp_variant_pending;
-    port "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2" = crate::sym_startup::init_fn_dsimp_variant_extension {
-        fn l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_simp_attr_pending;
-    port "_private.Lean.Meta.Sym.Simp.Attr.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Attr.3736676144._hygCtx._hyg.2" = crate::sym_startup::init_fn_sym_simp_extension {
-        fn l___private_Lean_Meta_Sym_Simp_Attr_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Attr_3736676144____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_simp_main_pending;
-    port "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Main.2936340881._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_main {
-        fn l___private_Lean_Meta_Sym_Simp_Main_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Main_2936340881____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_simp_theorems_pending;
-    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Theorems.3071968463._hygCtx._hyg.2" = crate::sym_startup::init_fn_sym_simp_extension_map_ref {
-        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Theorems_3071968463____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_simp_variant_pending;
-    port "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2" = crate::sym_startup::init_fn_simp_variant_extension {
-        fn l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 
