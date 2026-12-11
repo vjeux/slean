@@ -1842,7 +1842,7 @@ fn gate_link_files(
         "/* spec 004 FR18: symbols the no-LTO gate link leaves unresolved (cargo xtask slean). */\n",
     );
     for s in &list {
-        ld.push_str(&format!("PROVIDE({s} = slean_gate_unresolved);\n"));
+        ld.push_str(&format!("PROVIDE_HIDDEN({s} = slean_gate_unresolved);\n"));
     }
     let key = {
         use std::hash::{Hash, Hasher};
