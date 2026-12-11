@@ -1903,3 +1903,13 @@ Lean.Elab.nestedExceptionToMessageData = util::nested_exception_to_message_data_
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.instToSnapshotTreeDefsParsedSnapshot
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot
 Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation._lam_1 = error_explanation::elab_register_error_explanation_lam_1 (via Lean.Elab.Term.TermElabM)
+Lean.Elab.checkSyntaxNodeKind._redArg._lam_0 = util::check_syntax_node_kind_fail
+Lean.Elab.checkSyntaxNodeKind._redArg._lam_1 = util::check_syntax_node_kind_private
+Lean.Elab.checkSyntaxNodeKind._redArg._lam_2 = util::check_syntax_node_kind_private_name
+Lean.Elab.checkSyntaxNodeKind._redArg._lam_3 = util::check_syntax_node_kind_try_private
+Lean.Elab.checkSyntaxNodeKind._redArg._lam_4 = util::check_syntax_node_kind_check
+Lean.Elab.checkSyntaxNodeKind._redArg = util::check_syntax_node_kind_red_arg
+Lean.Elab.checkSyntaxNodeKind = util::check_syntax_node_kind_entry
+Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg._lam_0 = util::check_syntax_node_kind_at_namespaces_prefix
+Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg = util::check_syntax_node_kind_at_namespaces_red_arg
+Lean.Elab.checkSyntaxNodeKindAtNamespaces = util::check_syntax_node_kind_at_namespaces_entry

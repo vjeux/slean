@@ -823,3 +823,246 @@ pub fn nested_exception_to_message_data_entry(
         ex.into_obj(),
     )
 }
+
+mod check_kind_paps {
+    lean_obj::import! {
+        pub pap fn fail(inst_monad: lean_obj::Obj, inst_error: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__0" / 3;
+        pub pap fn check_private(k: lean_obj::Obj, fail: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__1" / 4;
+        pub pap fn private_name(k: lean_obj::Obj, fail: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__2___boxed" / 6;
+        pub pap fn try_private(fail: lean_obj::Obj, k: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__3___boxed" / 6;
+        pub pap fn check(k: lean_obj::Obj, fail: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj, f: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__4" / 7;
+        pub pap fn at_prefix(inst_monad: lean_obj::Obj, inst_env: lean_obj::Obj, inst_error: lean_obj::Obj, k: lean_obj::Obj, pre: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___redArg___lam__0___boxed" / 6;
+    }
+}
+
+/// `throwError "failed"` (the message of the syntax node kind checks).
+fn throw_failed(inst_monad: lean_obj::Obj, inst_error: lean_obj::Obj) -> lean_obj::Obj {
+    lean_calls::lean::exception::throw_error::<lean_obj::Obj>(
+        lean_obj::Value::from_obj(inst_monad),
+        lean_obj::Value::from_obj(inst_error),
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("failed")),
+    )
+}
+
+/// `checkSyntaxNodeKind`'s failure (its `_lam_0`): `throwError "failed"`.
+pub fn check_syntax_node_kind_fail(
+    inst_monad: lean_obj::Obj,
+    inst_error: lean_obj::Obj,
+    _r: lean_obj::Obj,
+) -> lean_obj::Obj {
+    throw_failed(inst_monad, inst_error)
+}
+
+/// `checkSyntaxNodeKind`'s private-name check (its `_lam_1`).
+pub fn check_syntax_node_kind_private(
+    k: lean_obj::Obj,
+    fail: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    env: lean_obj::Obj,
+) -> lean_obj::Obj {
+    if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(
+        lean_obj::Value::from_obj(env),
+        Name::from_obj(k.clone()),
+    ) {
+        return lean_obj::closure::Closure::cast_ref(&to_pure)
+            .apply(vec![lean_obj::Obj::boxed(0), k]);
+    }
+    lean_obj::closure::Closure::cast_ref(&fail).apply(vec![lean_obj::Obj::boxed(0)])
+}
+
+/// `checkSyntaxNodeKind`'s `mkPrivateName (← getEnv) k` (its `_lam_2`).
+pub fn check_syntax_node_kind_private_name(
+    k: lean_obj::Obj,
+    fail: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    get_env: lean_obj::Obj,
+    env: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let k = lean_calls::lean::modifiers::mk_private_name(
+        lean_obj::Value::cast_ref(env),
+        Name::from_obj(k),
+    );
+    let f = check_kind_paps::check_private(k.into_obj(), fail, to_pure);
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        get_env,
+        f.into_obj(),
+    ])
+}
+
+/// `checkSyntaxNodeKind`'s `if !(← getEnv).isExporting && !isPrivateName k` (its `_lam_3`).
+pub fn check_syntax_node_kind_try_private(
+    fail: lean_obj::Obj,
+    k: &lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    get_env: lean_obj::Obj,
+    f: lean_obj::Obj,
+    env: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
+    if !LeanEnvironment::cast_ref(env).is_exporting()
+        && !lean_calls::lean::private_name::is_private_name(Name::cast_ref(k))
+    {
+        return lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            get_env,
+            f,
+        ]);
+    }
+    lean_obj::closure::Closure::cast_ref(&fail).apply(vec![lean_obj::Obj::boxed(0)])
+}
+
+/// `checkSyntaxNodeKind`'s first check (its `_lam_4`).
+#[allow(clippy::too_many_arguments)]
+pub fn check_syntax_node_kind_check(
+    k: lean_obj::Obj,
+    fail: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    get_env: lean_obj::Obj,
+    f: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    env: lean_obj::Obj,
+) -> lean_obj::Obj {
+    if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(
+        lean_obj::Value::from_obj(env),
+        Name::from_obj(k.clone()),
+    ) {
+        return lean_obj::closure::Closure::cast_ref(&to_pure)
+            .apply(vec![lean_obj::Obj::boxed(0), k]);
+    }
+    let g = check_kind_paps::try_private(fail, k, to_bind.clone(), get_env.clone(), f);
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        get_env,
+        g.into_obj(),
+    ])
+}
+
+/// `checkSyntaxNodeKind k` without its erased monad (its `_redArg`): `k` when it is a syntax node
+/// kind, else its private version when that is one, else `throwError "failed"`.
+pub fn check_syntax_node_kind_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_env: lean_obj::Obj,
+    inst_error: lean_obj::Obj,
+    k: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi as _};
+    let m = Monad::<lean_obj::Obj>::cast_ref(&inst_monad);
+    let (to_bind, to_pure) = (
+        m.to_bind().clone().into_obj(),
+        m.to_applicative().to_pure().clone().into_obj(),
+    );
+    let get_env = MonadEnv::<lean_obj::Obj>::cast_ref(&inst_env)
+        .get_env()
+        .clone();
+    let fail = check_kind_paps::fail(inst_monad, inst_error).into_obj();
+    let f2 = check_kind_paps::private_name(
+        k.clone(),
+        fail.clone(),
+        to_pure.clone(),
+        to_bind.clone(),
+        get_env.clone(),
+    );
+    let f4 = check_kind_paps::check(
+        k,
+        fail,
+        to_bind.clone(),
+        get_env.clone(),
+        f2.into_obj(),
+        to_pure,
+    );
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        get_env,
+        f4.into_obj(),
+    ])
+}
+
+/// `checkSyntaxNodeKind k` (its erased monad dropped).
+pub fn check_syntax_node_kind_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    k: Name,
+) -> lean_obj::Obj {
+    check_syntax_node_kind_red_arg(
+        inst_monad.into_obj(),
+        inst_env.into_obj(),
+        inst_error.into_obj(),
+        k.into_obj(),
+    )
+}
+
+/// `checkSyntaxNodeKindAtNamespaces`'s fallback to the parent namespace (its `_lam_0`).
+pub fn check_syntax_node_kind_at_namespaces_prefix(
+    inst_monad: lean_obj::Obj,
+    inst_env: lean_obj::Obj,
+    inst_error: lean_obj::Obj,
+    k: lean_obj::Obj,
+    pre: lean_obj::Obj,
+    _ex: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    check_syntax_node_kind_at_namespaces_red_arg(inst_monad, inst_env, inst_error, k, pre)
+}
+
+/// `checkSyntaxNodeKindAtNamespaces k ns` without its erased monad (its `_redArg`): `k` checked
+/// under `ns` and each of its parents (`<|>`), then at the root.
+pub fn check_syntax_node_kind_at_namespaces_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_env: lean_obj::Obj,
+    inst_error: lean_obj::Obj,
+    k: lean_obj::Obj,
+    ns: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{MonadExceptOfApi as _, NameView};
+    use lean_types::lean::exception::{MonadError, MonadErrorApi as _};
+    let ns = Name::from_obj(ns);
+    match ns.view() {
+        NameView::Str { pre, .. } => {
+            let try_catch = MonadError::<lean_obj::Obj>::cast_ref(&inst_error)
+                .to_monad_except_of()
+                .try_catch()
+                .clone();
+            let h = check_kind_paps::at_prefix(
+                inst_monad.clone(),
+                inst_env.clone(),
+                inst_error.clone(),
+                k.clone(),
+                pre.clone().into_obj(),
+            );
+            let full = lean_calls::init::prelude::name_append(ns.clone(), Name::from_obj(k));
+            let x =
+                check_syntax_node_kind_red_arg(inst_monad, inst_env, inst_error, full.into_obj());
+            lean_obj::closure::Closure::cast_ref(&try_catch).apply(vec![
+                lean_obj::Obj::boxed(0),
+                x,
+                h.into_obj(),
+            ])
+        }
+        NameView::Anonymous => check_syntax_node_kind_red_arg(inst_monad, inst_env, inst_error, k),
+        _ => throw_failed(inst_monad, inst_error),
+    }
+}
+
+/// `checkSyntaxNodeKindAtNamespaces k ns` (its erased monad dropped).
+pub fn check_syntax_node_kind_at_namespaces_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    k: Name,
+    ns: Name,
+) -> lean_obj::Obj {
+    check_syntax_node_kind_at_namespaces_red_arg(
+        inst_monad.into_obj(),
+        inst_env.into_obj(),
+        inst_error.into_obj(),
+        k.into_obj(),
+        ns.into_obj(),
+    )
+}
