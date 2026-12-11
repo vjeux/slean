@@ -4,11 +4,11 @@
 
 #![forbid(unsafe_code)]
 
+use crate::rt_helpers::{get_linter_options, log_lint};
 use lean_obj::{LString, Nat, Obj};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
-use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
@@ -18,15 +18,6 @@ fn name(parts: &[&str]) -> Name {
     parts
         .iter()
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
-
-lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `suspiciousUnexpanderPatterns` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_suspiciousUnexpanderPatterns_spec__0"(m..2);
-    /// `logLint` at `CommandElabM`, as compiled `suspiciousUnexpanderPatterns` specializes it.
-    fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLint___at___00Lean_Linter_suspiciousUnexpanderPatterns_spec__4"(opt, stx, msg, m..2);
 }
 
 lean_obj::global! {

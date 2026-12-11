@@ -5,12 +5,12 @@
 
 #![forbid(unsafe_code)]
 
+use crate::rt_helpers::get_linter_options;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
@@ -22,9 +22,6 @@ fn name(parts: &[&str]) -> Name {
 }
 
 lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `unusedSimpArgs` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_unusedSimpArgs_spec__0"(m..2);
     /// `throwErrorAt ref msg` at `CommandElabM`, as compiled `unusedSimpArgs` specializes it.
     fn throw_error_at(m: &mut CommandM<'_>, r#ref: Syntax, msg: MessageData) -> Result<Obj, Exception> =
         "l_Lean_throwErrorAt___at___00Lean_Linter_unusedSimpArgs_spec__4___redArg"(r#ref, msg, m..2);
