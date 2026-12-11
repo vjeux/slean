@@ -516,3 +516,21 @@ pub fn inhabited_pass_lam_0(
 ) -> Result<Obj, Exception> {
     Ok(decls)
 }
+
+/// `Pass.mkPerDeclaration._lam_0` (src/Lean/Compiler/LCNF/PassManager.lean): `fun xs => xs.mapM fun
+/// decl => do checkSystem "LCNF compiler"; run decl`.
+pub fn mk_per_declaration_lam_0(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    run: Obj,
+    decls: Obj,
+) -> Result<Obj, Exception> {
+    use slean_core::rt::core_m::CoreOps as _;
+    let run = Closure::from_obj(run);
+    let decls = LArray::<Obj>::from_obj(decls);
+    let mut out = Vec::with_capacity(decls.len());
+    for d in decls.iter() {
+        m.inner_mut().check_system("LCNF compiler")?;
+        out.push(run.call(m, vec![d.clone()]).map_err(Exception::from_obj)?);
+    }
+    Ok(LArray::from_vec(out).into_obj())
+}

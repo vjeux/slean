@@ -986,3 +986,17 @@ fn run_body(
     }
     Ok(())
 }
+
+/// `resumeCompilation._lam_1` (src/Lean/Compiler/LCNF/Main.lean): `fun s => declNames.foldl
+/// (·.erase) s` over `postponedCompileDeclsExt`'s `NameMap` state.
+pub fn resume_compilation_lam_1(decl_names: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_containers::TreeMapExt as _;
+    use lean_obj::Value as _;
+    let names = lean_obj::LArray::<Name>::cast_ref(decl_names);
+    let map =
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, lean_obj::Obj>::from_obj(s);
+    names
+        .iter()
+        .fold(map, |m, n| m.erase(lean_containers::name::quick_cmp, n))
+        .into_obj()
+}
