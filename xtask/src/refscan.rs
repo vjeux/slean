@@ -133,6 +133,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .position(|a| a == "--module")
         .and_then(|i| args.get(i + 1))
         .cloned();
+    // --owners FILE: the owner and module of each C symbol in FILE.
+    if let Some(f) = value("--owners") {
+        return owners_of(&lean_c, &f);
+    }
     // --calls [--list]: compiled Lean code hand-written Rust calls through lean-calls.
     if args.iter().any(|a| a == "--calls") {
         return calls(&root, &lean_c, args.iter().any(|a| a == "--list"));
@@ -1264,4 +1268,71 @@ fn rust_provided(root: &Path) -> std::collections::HashSet<String> {
         }
     }
     out
+}
+
+/// `refscan --owners FILE`: each C symbol in FILE (one per line, e.g. link-check's unresolved
+/// list) with the module whose compiled C defines it and that module's owner, grouped by owner
+/// (the coordinator, Dec 10: every owner works its all-Rust unresolved list).
+pub fn owners_of(lean_c: &Path, file: &Path) -> Result<(), String> {
+    use std::collections::{BTreeMap, HashMap};
+    let wanted = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut sym_module: HashMap<String, String> = HashMap::new();
+    let mut cfiles = vec![];
+    c_files(lean_c, &mut cfiles);
+    for f in &cfiles {
+        let Ok(t) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        let module = f
+            .strip_prefix(lean_c)
+            .unwrap_or(f)
+            .with_extension("")
+            .to_string_lossy()
+            .replace('/', ".");
+        for l in t.lines() {
+            if l.starts_with([' ', '\t', '#']) {
+                continue;
+            }
+            let head = if l.trim_end().ends_with('{') {
+                l
+            } else if let Some((lhs, _)) = l.split_once(" = ") {
+                lhs
+            } else {
+                continue;
+            };
+            let first: String = head
+                .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .filter(|w| w.starts_with("l_") || w.starts_with("initialize_"))
+                .take(1)
+                .collect();
+            if !first.is_empty() {
+                sym_module.entry(first).or_insert_with(|| module.clone());
+            }
+        }
+    }
+    let mut by_owner: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    for s in wanted.lines().map(str::trim).filter(|s| !s.is_empty()) {
+        let bare = s.strip_prefix("slean_lean_").unwrap_or(s);
+        let module = sym_module
+            .get(bare)
+            .cloned()
+            .or_else(|| {
+                bare.strip_prefix("initialize_")
+                    .map(|m| m.replace('_', "."))
+            })
+            .unwrap_or_else(|| "(unknown)".into());
+        let owner = crate::porting::owner(&module).to_string();
+        by_owner
+            .entry(owner)
+            .or_default()
+            .push((module, s.to_string()));
+    }
+    for (owner, mut rows) in by_owner {
+        rows.sort();
+        println!("## {owner}: {} symbol(s)", rows.len());
+        for (m, s) in rows {
+            println!("{owner}\t{m}\t{s}");
+        }
+    }
+    Ok(())
 }

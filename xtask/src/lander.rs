@@ -605,9 +605,33 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                 );
                 // A branch changing generator code forces a full serial regeneration (~20 min): it lands
                 // alone, after the plain branches, so it holds up no one else (the coordinator, Dec 10).
+                // Holders listed in ~/.cache/slean/lander-first.txt land first, each alone, before any
+                // other union of the cycle (the coordinator: IR's registry, bounced three times by
+                // branches that landed ahead of it).
+                let first: Vec<String> = std::env::var_os("HOME")
+                    .and_then(|h| {
+                        std::fs::read_to_string(
+                            std::path::PathBuf::from(h).join(".cache/slean/lander-first.txt"),
+                        )
+                        .ok()
+                    })
+                    .unwrap_or_default()
+                    .lines()
+                    .map(|l| l.trim().to_string())
+                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                    .collect();
+                let mut n = 0;
+                for h in &first {
+                    if let Some(b) = set.iter().find(|b| &b.holder == h) {
+                        println!("lander: {h} first (lander-first.txt)");
+                        n += attempt(&dir, vec![b]);
+                    }
+                }
+                let rest: Vec<&Branch> =
+                    set.iter().filter(|b| !first.contains(&b.holder)).collect();
                 let (generator, plain): (Vec<&Branch>, Vec<&Branch>) =
-                    set.iter().partition(|b| touches_generator(&dir, b));
-                let mut n = attempt(&dir, plain);
+                    rest.into_iter().partition(|b| touches_generator(&dir, b));
+                n += attempt(&dir, plain);
                 for g in generator {
                     n += attempt(&dir, vec![g]);
                 }
