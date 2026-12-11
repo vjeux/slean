@@ -385,3 +385,35 @@ pub mod exports {
         }
     }
 }
+
+/// `reduceUnary declName arity op e` (private, inline): `op` on the literal argument of an
+/// application of `declName` to `arity` arguments.
+fn reduce_unary(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    decl: &Name,
+    arity: usize,
+    op: impl Fn(&Int) -> Int,
+) -> R<TransformStep> {
+    if !is_app_of_arity(e, decl, arity) {
+        return Ok(dcontinue());
+    }
+    let Some(n) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        return Ok(dcontinue());
+    };
+    Ok(TransformStep::done(to_expr(&op(&n))))
+}
+
+/// The export of `reduceUnary` (its compiled symbol's arguments: `op` a closure).
+pub fn entry_reduce_unary(
+    m: &mut SimpM<'_>,
+    decl: &Name,
+    arity: lean_obj::Nat,
+    op: lean_obj::Obj,
+    e: &Expr,
+) -> R<TransformStep> {
+    let arity = arity.to_u64().map_or(usize::MAX, |a| a as usize);
+    reduce_unary(m, e, decl, arity, |n| {
+        Int::from_obj(lean_obj::closure::Closure::cast_ref(&op).apply1(n.clone().into_obj()))
+    })
+}

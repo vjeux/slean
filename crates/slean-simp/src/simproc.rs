@@ -1426,3 +1426,111 @@ pub fn register_simproc_attr(
     .modify(|map| map.insert(attr_name, ext.clone()));
     Ok(ext)
 }
+
+/// `MetaM.run' x` from `CoreM` on Meta.Context/State `{}` (their derived `Inhabited` values).
+fn run_meta_default<T>(
+    core: &mut lean_types::monad::CoreM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lc::meta::basic::INST_INHABITED_STATE_DEFAULT.get().clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
+
+slean_core::static_name! {
+    N_SUM_INL = "Sum.inl";
+    N_SUM_INR = "Sum.inr";
+    N_DECLARE = "declare";
+    N_BOOL_TRUE = "Bool.true";
+    N_BOOL_FALSE = "Bool.false";
+}
+
+/// `addBuiltin declName stx addDeclName` (private, `AttrM`): a builtin simproc's registration
+/// `addDeclName declName post proc`, declared as a builtin initializer of a fresh
+/// `declName.declare` name (`post` unless the syntax says `↓`; `proc` the declaration as a
+/// `Simproc ⊕ DSimproc`).
+pub fn add_builtin(
+    c: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Name,
+    stx: &lean_types::init::prelude::Syntax,
+    add_decl_name: Name,
+) -> R<()> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
+    use lean_types::lean::level::{Level, LevelApi as _};
+    run_meta_default(c, |m| {
+        let s1 = stx_arg(stx, 1);
+        let post = if stx_is_none(&s1) {
+            true
+        } else {
+            stx_kind(&stx_arg(&s1, 0)) == *N_SIMP_POST.get()
+        };
+        let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+        let konst =
+            |n: &Name, us: Vec<Level>| Expr::r#const(n.clone(), lean_types::List::from_vec(us));
+        let zero = || vec![Level::zero(), Level::zero()];
+        let info_ty = slean_data::vocab::declaration::to_constant_val(&info)
+            .r#type()
+            .clone();
+        let sum_ctor = match info_ty.view() {
+            ExprView::Const { decl_name: n, .. } if n == N_SIMPROC_TYPE.get() => Some(&N_SUM_INL),
+            ExprView::Const { decl_name: n, .. } if n == N_DSIMPROC_TYPE.get() => Some(&N_SUM_INR),
+            _ => None,
+        };
+        let Some(sum_ctor) = sum_ctor else {
+            let tp = info_ty.clone();
+            let msg = m!(
+                "Unexpected simproc type: Expected ",
+                lc::message::of_const_name(N_SIMPROC_TYPE.get().clone(), false),
+                " or ",
+                lc::message::of_const_name(N_DSIMPROC_TYPE.get().clone(), false),
+                ", but `",
+                lc::message::of_const_name(decl_name.clone(), false),
+                "` has type",
+                slean_core::rt::message::indent_expr(&tp)
+            );
+            return slean_meta::synth_instance::throw_error(m, msg);
+        };
+        let proc_expr = Expr::app(
+            Expr::app(
+                Expr::app(
+                    konst(sum_ctor.get(), zero()),
+                    konst(N_SIMPROC_TYPE.get(), vec![]),
+                ),
+                konst(N_DSIMPROC_TYPE.get(), vec![]),
+            ),
+            konst(&decl_name, vec![]),
+        );
+        let post_expr = konst(
+            if post {
+                N_BOOL_TRUE.get()
+            } else {
+                N_BOOL_FALSE.get()
+            },
+            vec![],
+        );
+        let val = Expr::app(
+            Expr::app(
+                Expr::app(
+                    konst(&add_decl_name, vec![]),
+                    lc::to_expr::name_to_expr_aux(decl_name.clone()),
+                ),
+                post_expr,
+            ),
+            proc_expr,
+        );
+        let core = m.inner_mut();
+        let init_decl_name = lc::core_m::mk_fresh_user_name(
+            core,
+            lean_calls::init::prelude::name_append(decl_name.clone(), N_DECLARE.get().clone()),
+        )?;
+        lc::compiler::init_attr::declare_builtin(core, init_decl_name, val).map(drop)
+    })
+}
