@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bb3e8022d06608d1
+//! ports.txt fingerprint: 023b1ffa85fc4ca8
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6247,6 +6247,16 @@ lean_obj::export! {
     port "Lean.Meta.checkpointDefEq" = crate::meta_basic::exports::checkpoint_def_eq_e {
         fn l_Lean_Meta_checkpointDefEq(x0: lean_obj::Obj, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_checkpointDefEq___boxed;
+    }
+    port "Lean.Meta.MetaM.run" = crate::basic_misc::exports::meta_m_run {
+        fn l_Lean_Meta_MetaM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::basic::Context, x3: lean_types::lean::meta::basic::State, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::basic::State> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_MetaM_run___boxed;
+        red_arg l_Lean_Meta_MetaM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_run___redArg___boxed;
+    }
+    port "Lean.Meta.MetaM.run'" = crate::basic_misc::exports::meta_m_run_prime {
+        fn l_Lean_Meta_MetaM_run_x27(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::basic::Context, x3: lean_types::lean::meta::basic::State, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_MetaM_run_x27___boxed;
+        red_arg l_Lean_Meta_MetaM_run_x27___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_run_x27___redArg___boxed;
     }
 }
 

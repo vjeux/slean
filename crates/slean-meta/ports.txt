@@ -1006,3 +1006,5 @@ Lean.Meta.whenUndefDo = expr_def_eq::exports::when_undef_do_e
 # pending (batch off until the landing gate): Lean.Meta.instantiateLambdaWithParamInfos = basic_misc::exports::instantiate_lambda_with_param_infos
 # pending (batch off until the landing gate): Lean.Meta.orElse = basic_misc::exports::or_else
 # pending (batch off until the landing gate): Lean.Meta.checkpointDefEq = meta_basic::exports::checkpoint_def_eq_e
+# pending (batch off until the landing gate): Lean.Meta.MetaM.run = basic_misc::exports::meta_m_run
+# pending (batch off until the landing gate): Lean.Meta.MetaM.run' = basic_misc::exports::meta_m_run_prime

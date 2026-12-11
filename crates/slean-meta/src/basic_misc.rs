@@ -799,6 +799,36 @@ pub fn map_forall_telescope_core(
 /// The compiled entries.
 pub mod exports {
 
+    /// `MetaM.run x ctx s`: the Lean action run in `CoreM` with that context and state, its value
+    /// and final state.
+    pub fn meta_m_run(
+        core: &mut slean_core::rt::core_m::CoreM<'_>,
+        x: lean_obj::Obj,
+        ctx: lean_types::lean::meta::basic::Context,
+        s: lean_types::lean::meta::basic::State,
+    ) -> slean_core::rt::core_m::CoreResult<
+        lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::basic::State>,
+    > {
+        use lean_obj::monad::MonadHandle as _;
+        let (r, s) = lean_obj::monad::Layer::run(&ctx, s, core.reborrow(), |m2| {
+            let mut m3 = m2.reborrow();
+            let m: &mut MetaM<'_> = &mut m3;
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x)
+                .call(m, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        });
+        Ok(lean_types::Prod::new(r?, s))
+    }
+    /// `MetaM.run' x ctx s`: `MetaM.run`'s value.
+    pub fn meta_m_run_prime(
+        core: &mut slean_core::rt::core_m::CoreM<'_>,
+        x: lean_obj::Obj,
+        ctx: lean_types::lean::meta::basic::Context,
+        s: lean_types::lean::meta::basic::State,
+    ) -> slean_core::rt::core_m::CoreResult<lean_obj::Obj> {
+        Ok(meta_m_run(core, x, ctx, s)?.fst().clone())
+    }
+
     /// `instantiateLambdaWithParamInfos e args cleanupAnnotations`.
     pub fn instantiate_lambda_with_param_infos(
         m: &mut MetaM<'_>,
