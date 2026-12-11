@@ -77,6 +77,23 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             outputs: strs(&["/src/gen/constants.rs", "/ports.txt"]),
         },
         Generator {
+            // spec 016 FR50: slean-lake's configuration encoders, from Lake's elaborated
+            // `mkDeclFields`/`toToml` definitions (an entry switched on stays on).
+            name: "lake encoders".into(),
+            args: strs(&[
+                "abi-gen",
+                "--exports",
+                "--encoders",
+                "--lean-build",
+                "target/lean4/build/release/stage1",
+            ]),
+            inputs: with(&["lean-patches/"]),
+            outputs: strs(&[
+                "crates/slean-lake/src/gen/encoders.rs",
+                "crates/slean-lake/ports.txt",
+            ]),
+        },
+        Generator {
             name: "port exports".into(),
             args: strs(&[
                 "abi-gen",
@@ -671,6 +688,11 @@ mod tests {
         assert_eq!(
             names(&["crates/slean-elab/src/gen/constants.rs"]),
             vec!["closed constants"]
+        );
+        // spec 016 FR50: the generated encoders rerun their generator alone.
+        assert_eq!(
+            names(&["crates/slean-lake/src/gen/encoders.rs"]),
+            vec!["lake encoders"]
         );
         assert_eq!(
             names(&["crates/slean-elab/src/gen/exports.rs"]),
