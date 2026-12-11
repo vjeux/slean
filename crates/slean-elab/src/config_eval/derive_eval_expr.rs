@@ -71,3 +71,101 @@ pub mod entries {
         super::with_simple_eval_expr(m, &c, &f, &e)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// `evalMetaEval` (tactic-meta track, module handed over by runtime).
+
+lean_obj::import! {
+    /// `recordExtraModUseFromDecl declName isMeta` at `MetaM`, as compiled `evalMetaEval`
+    /// specializes it.
+    fn record_extra_mod_use_from_decl_meta(m: &mut MetaM<'_>, decl: Name, is_meta: bool) -> Result<Obj, Exception> =
+        "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_ConfigEval_evalMetaEval_spec__2"(decl, is_meta, m..4);
+}
+
+/// `evalMetaEval α typeName moduleName? e` (`unsafe`): `e`'s value as a `typeName`, compiled and
+/// run by `Meta.evalExpr'` (`safety := .partial`) without keeping what that adds to the
+/// environment.
+pub fn eval_meta_eval(
+    m: &mut MetaM<'_>,
+    type_name: &Name,
+    module_name: Option<&Name>,
+    e: &Expr,
+) -> Result<Obj, Exception> {
+    use slean_core::m;
+    use slean_core::rt::core_m::CoreOps as _;
+    use slean_meta::basic::MetaOps as _;
+    let of_name = |n: &Name| lean_calls::lean::message::of_name(n.clone());
+    if !lean_calls::lean::environment::contains(m.inner().env(), type_name.clone(), true) {
+        let from = match module_name {
+            Some(mn) => m!(" (from `", of_name(mn), "`)"),
+            None => m!(""),
+        };
+        let msg = m!(
+            "Error evaluating configuration: the type `",
+            of_name(type_name),
+            "`",
+            from,
+            " is not in scope here"
+        );
+        return crate::port_util::throw_error(m, msg);
+    }
+    record_extra_mod_use_from_decl_meta(m, type_name.clone(), true)?;
+    let e_type = m.infer_type(e.clone())?;
+    let c = Expr::r#const(type_name.clone(), lean_types::List::nil());
+    if !slean_meta::meta_basic::is_expr_def_eq_guarded(m, c.clone(), e_type.clone())? {
+        let has = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+            m,
+            e_type,
+            c,
+            lean_types::Option::none(),
+            &lean_obj::LArray::new(),
+        )?;
+        let msg = m!(
+            "Type mismatch. Option value",
+            lean_calls::lean::message::inline_expr(e.clone(), lean_obj::Nat::small(30)),
+            has
+        );
+        return crate::port_util::throw_error(m, msg);
+    }
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            // `withoutModifyingEnv`: the environment restored whatever the evaluation does.
+            let env = m.inner().env();
+            // `DefinitionSafety.partial` is 2.
+            let r = lean_calls::lean::meta::eval::eval_expr_prime::<Obj>(
+                m,
+                type_name.clone(),
+                e.clone(),
+                2,
+                true,
+            );
+            m.inner_mut().modify_env(|_| env);
+            r
+        },
+        |m, ex| {
+            let msg = m!(
+                "Error evaluating",
+                slean_core::rt::message::indent_expr(e),
+                "\n\nException: ",
+                slean_core::rt::imports::exception_to_message_data(ex)
+            );
+            crate::port_util::throw_error(m, msg)
+        },
+    )
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod meta_eval_entries {
+    use super::*;
+
+    /// `evalMetaEval α typeName moduleName? e` (its type argument erased).
+    pub fn eval_meta_eval(
+        m: &mut MetaM<'_>,
+        type_name: Name,
+        module_name: lean_types::Option<Name>,
+        e: Expr,
+    ) -> Result<Obj, Exception> {
+        super::eval_meta_eval(m, &type_name, module_name.get(), &e)
+    }
+}
