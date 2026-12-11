@@ -166,6 +166,40 @@ pub fn get_local_decl_at(
     unrecorded(|| orig::get_local_decl_at(m, decl_name, phase as u8))
 }
 
+type DeclWithPurity = lean_types::init::core::Sigma<lean_types::Boxed<Purity>, Obj>;
+
+/// `⟨phase.toPurity, decl⟩`, a found declaration with its purity.
+fn with_purity(phase: Phase, d: LOption<Decl>) -> LOption<DeclWithPurity> {
+    let pu = match phase {
+        Phase::Impure => Purity::Impure,
+        Phase::Base | Phase::Mono => Purity::Pure,
+    };
+    match d.get() {
+        Some(decl) => LOption::some(DeclWithPurity::mk(
+            lean_types::Boxed::new(pu),
+            decl.clone().into_obj(),
+        )),
+        None => LOption::none(),
+    }
+}
+
+/// `getDecl? declName`: `getDeclAt? declName (← getPhase)` with the phase's purity.
+pub fn get_decl_q(m: &mut CompilerM<'_>, decl_name: Name) -> CoreResult<LOption<DeclWithPurity>> {
+    let phase = m.ctx().phase();
+    let d = get_decl_at(m.inner_mut(), decl_name, phase)?;
+    Ok(with_purity(phase, d))
+}
+
+/// `getLocalDecl? declName`: `getLocalDeclAt? declName (← getPhase)` with the phase's purity.
+pub fn get_local_decl_q(
+    m: &mut CompilerM<'_>,
+    decl_name: &Name,
+) -> CoreResult<LOption<DeclWithPurity>> {
+    let phase = m.ctx().phase();
+    let d = get_local_decl_at(m, decl_name, phase)?;
+    Ok(with_purity(phase, d))
+}
+
 /// The writes of saving `decl` in `phase`: its extension at its name (and, for the impure phase,
 /// its signature in `impureSigExt`).
 fn record_save(phase: Phase, decl: &Decl) {
