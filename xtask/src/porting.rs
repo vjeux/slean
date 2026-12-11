@@ -837,6 +837,12 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Util.Profiler", "server"),
     ("Lean.Data.Html.CharRef", "runtime"),
     ("Lean.Data.Html", "server"),
+    // 18:46 (elaborator core, the coordinator's rebalance): five Meta modules to build.
+    ("Lean.Meta.Transform", "build"),
+    ("Lean.Meta.Hint", "build"),
+    ("Lean.Meta.CollectMVars", "build"),
+    ("Lean.Meta.Sorry", "build"),
+    ("Lean.Meta.Structure", "build"),
     ("Lean.Compiler.LCNF.FixedParams", "runtime"),
     ("Lean.Compiler.LCNF.Visibility", "runtime"),
     ("Lean.Compiler.LCNF.SimpleGroundExpr", "compiler-ir"),
