@@ -952,14 +952,15 @@ mod process {
         x: impl FnOnce(&mut TermM<'_>) -> R<T>,
     ) -> R<T> {
         use slean_core::rt::core_m::CoreOps as _;
+        // TermElabM's `modifyEnv` is MetaM's: each change also resets the Meta cache.
         let old = m.inner().inner().env().is_exporting();
-        m.inner_mut()
-            .inner_mut()
-            .modify_env(|env| slean_env::environment::set_exporting(env, b));
+        slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+            slean_env::environment::set_exporting(env, b)
+        });
         let r = x(m);
-        m.inner_mut()
-            .inner_mut()
-            .modify_env(|env| slean_env::environment::set_exporting(env, old));
+        slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+            slean_env::environment::set_exporting(env, old)
+        });
         r
     }
 
@@ -1316,9 +1317,9 @@ mod process {
                         Declaration::defn_decl(dval),
                         false,
                     )?;
-                    use slean_core::rt::core_m::CoreOps as _;
+                    // `modifyEnv` at TermElabM (MetaM's): the Meta cache is reset too.
                     let n = inst_name.clone();
-                    m.inner_mut().inner_mut().modify_env(|env| {
+                    slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
                         lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(env, n)
                     });
                 } else {

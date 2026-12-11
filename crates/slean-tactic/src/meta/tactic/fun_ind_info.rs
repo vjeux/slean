@@ -133,7 +133,6 @@ lean_obj::global! {
 /// environment changed through `modifyEnv`, which resets the cache); `assert!` of its absence
 /// first, whose violation panics with Lean's message and throws the default exception.
 pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
-    use lean_obj::Value as _;
     use lean_types::lean::env_extension::MapDeclarationExtension;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::meta::tactic::fun_ind_info::FunIndInfoApi as _;

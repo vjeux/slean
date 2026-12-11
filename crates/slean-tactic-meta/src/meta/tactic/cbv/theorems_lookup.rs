@@ -51,9 +51,10 @@ fn modify_cache(
     captures: Vec<lean_obj::Obj>,
     f: fn(&[lean_obj::Obj], CbvTheoremsLookupState) -> CbvTheoremsLookupState,
 ) {
-    use slean_core::rt::core_m::CoreOps;
-    m.inner_mut()
-        .modify_env(|env| crate::ext::env_ext_modify_state(&ext(), env, captures, f));
+    // MetaM's `modifyEnv`: the Meta cache is reset too.
+    slean_meta::imports::meta_modify_env(m, |env| {
+        crate::ext::env_ext_modify_state(&ext(), env, captures, f)
+    });
 }
 
 type NameMap<V> = PersistentHashMap<Name, V>;
