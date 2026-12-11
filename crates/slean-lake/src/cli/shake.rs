@@ -2068,3 +2068,20 @@ pub fn needs_kind_meta_priv() -> Obj {
 pub fn needs_kind_meta_pub() -> Obj {
     needs_kind(true, true)
 }
+
+/// `instOrdImport_lake._lam_0 imp`: `(!imp.isExported, imp.module.toString)`, the key the local
+/// `Ord Import` compares on (`compareOn` under `lexOrd`).
+pub fn import_key_lam(imp: Obj) -> Obj {
+    let c = imp.ctor().expect("an Import");
+    let exported = c.u8(1) != 0;
+    let module = lean_calls::init::data::to_string::name::to_string(
+        lean_types::init::prelude::Name::cast_ref(c.field(0)).clone(),
+        true,
+    );
+    Obj::new_ctor(
+        0,
+        [Obj::boxed(usize::from(!exported)), module.into_obj()],
+        0,
+    )
+    .finish()
+}

@@ -3716,3 +3716,6 @@ Lake.DSL.mkPackageFacetDecl._redArg._lam_0 = dsl::targets::package_facet_fetch_l
 Lake.DSL.mkLibraryFacetDecl._redArg._lam_0 = dsl::targets::library_facet_fetch_lam
 Lake.DSL.mkTargetDecl._redArg._lam_0 = dsl::targets::target_fetch_lam
 Lake.DSL.mkExternLibDecl._redArg._lam_0 = dsl::targets::extern_lib_get_path_lam
+
+# build track (session 4653518b): aux replacements (Dec 11).
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.instOrdImport_lake._lam_0 = cli::shake::import_key_lam
