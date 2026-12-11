@@ -1865,3 +1865,7 @@ Lean.Elab.adaptMacro = util::adapt_macro_entry
 Lean.Elab.logException._redArg._lam_0 = util::log_exception_internal
 Lean.Elab.logException._redArg = util::log_exception_red_arg
 Lean.Elab.logException = util::log_exception_entry
+Lean.Elab.nestedExceptionToMessageData._redArg._lam_0 = util::nested_exception_with_position
+Lean.Elab.nestedExceptionToMessageData._redArg._lam_1 = util::nested_exception_at_pos
+Lean.Elab.nestedExceptionToMessageData._redArg = util::nested_exception_to_message_data_red_arg
+Lean.Elab.nestedExceptionToMessageData = util::nested_exception_to_message_data_entry

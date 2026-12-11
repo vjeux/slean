@@ -702,3 +702,124 @@ pub fn log_exception_entry(
         ex.into_obj(),
     )
 }
+
+mod nested_exception_paps {
+    lean_obj::import! {
+        pub pap fn with_position(ex_pos: lean_obj::Obj, ex: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_nestedExceptionToMessageData___redArg___lam__0___boxed" / 4;
+        pub pap fn at_pos(ex: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, get_file_map: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_nestedExceptionToMessageData___redArg___lam__1___boxed" / 5;
+    }
+}
+
+/// `nestedExceptionToMessageData`'s `m!"{exPosition.line}:{exPosition.column} {ex.toMessageData}"`
+/// (its `_lam_0`).
+pub fn nested_exception_with_position(
+    ex_pos: &lean_obj::Obj,
+    ex: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    file_map: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::data::position::PositionApi as _;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let p = lean_calls::lean::data::position::to_position(
+        lean_obj::Value::from_obj(file_map),
+        lean_obj::Value::cast_ref(ex_pos),
+    );
+    use lean_types::init::data::format::basic::FormatApi as _;
+    let num = |n: &lean_obj::Nat| {
+        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+            lean_obj::LString::new(&n.to_string()),
+        ))
+    };
+    let text =
+        |s: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s));
+    let msg = MessageData::compose(
+        MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(num(p.line()), text(":")),
+                num(p.column()),
+            ),
+            text(" "),
+        ),
+        lean_calls::lean::exception::to_message_data(lean_obj::Value::from_obj(ex)),
+    );
+    lean_obj::closure::Closure::cast_ref(&to_pure)
+        .apply(vec![lean_obj::Obj::boxed(0), msg.into_obj()])
+}
+
+/// `nestedExceptionToMessageData` after `getRefPos` (its `_lam_1`): the exception's message, with
+/// its position in front when it is not at the current reference's.
+pub fn nested_exception_at_pos(
+    ex: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    get_file_map: lean_obj::Obj,
+    pos: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::{PosRaw, PosRawApi as _};
+    use lean_types::lean::exception::Exception;
+    let e = Exception::cast_ref(&ex);
+    let ex_pos = lean_calls::init::prelude::syntax_get_pos_q(
+        &lean_calls::lean::exception::get_ref(e),
+        false,
+    );
+    match ex_pos.get().cloned() {
+        Some(p) if p.byte_idx() != PosRaw::cast_ref(pos).byte_idx() => {
+            let k = nested_exception_paps::with_position(p.into_obj(), ex, to_pure);
+            lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+                lean_obj::Obj::boxed(0),
+                lean_obj::Obj::boxed(0),
+                get_file_map,
+                k.into_obj(),
+            ])
+        }
+        _ => {
+            let msg = lean_calls::lean::exception::to_message_data(Exception::from_obj(ex));
+            lean_obj::closure::Closure::cast_ref(&to_pure)
+                .apply(vec![lean_obj::Obj::boxed(0), msg.into_obj()])
+        }
+    }
+}
+
+/// `nestedExceptionToMessageData ex` without its erased monad (its `_redArg`).
+pub fn nested_exception_to_message_data_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_log: lean_obj::Obj,
+    ex: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
+    use lean_types::lean::log::{MonadLog, MonadLogApi as _};
+    let m = Monad::<lean_obj::Obj>::cast_ref(&inst_monad);
+    let (to_bind, to_pure) = (
+        m.to_bind().clone().into_obj(),
+        m.to_applicative().to_pure().clone().into_obj(),
+    );
+    let get_file_map = MonadLog::<lean_obj::Obj>::cast_ref(&inst_log)
+        .to_monad_file_map()
+        .clone()
+        .into_obj();
+    let pos = lean_calls::lean::log::get_ref_pos::<lean_obj::Obj>(
+        lean_obj::Value::from_obj(inst_monad),
+        lean_obj::Value::from_obj(inst_log),
+    );
+    let k = nested_exception_paps::at_pos(ex, to_pure, to_bind.clone(), get_file_map);
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        pos,
+        k.into_obj(),
+    ])
+}
+
+/// `nestedExceptionToMessageData ex` (its erased monad dropped).
+pub fn nested_exception_to_message_data_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_log: lean_types::lean::log::MonadLog<lean_obj::Obj>,
+    ex: lean_types::lean::exception::Exception,
+) -> lean_obj::Obj {
+    nested_exception_to_message_data_red_arg(
+        inst_monad.into_obj(),
+        inst_log.into_obj(),
+        ex.into_obj(),
+    )
+}
