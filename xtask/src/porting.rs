@@ -750,7 +750,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Meta.LazyDiscrTree", "olean/db"),
     ("Lean.Elab.BuiltinCommand", "docstring"),
     ("Lean.Elab.Declaration", "docstring"),
-    ("Lean.Elab.DefView", "docstring"),
+    ("Lean.Elab.DefView", "build"),
     ("Lean.Elab.MutualDef", "elab-decl"),
     ("Lean.Elab.LetRec", "elab-decl"),
     ("Lean.Elab.DeclNameGen", "elab-decl"),
@@ -888,6 +888,19 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Meta.Tactic.Grind.Arith.Cutsat.Types", "tactics"),
     ("Lean.Meta.Tactic.Grind.BVDecide.Types", "tactics"),
     ("Lean.Meta.Tactic.Grind.Arith.Linear.Types", "tactics"),
+    // 21:33 (docstring, the coordinator's load balance): to build (AC's Op entries land with
+    // docstring's bv batch 10; porting/owner-splits.md).
+    ("Lean.Meta.Tactic.BVDecide.Normalize.Enums", "build"),
+    ("Lean.Meta.Tactic.BVDecide.Normalize.Basic", "build"),
+    ("Lean.Meta.Tactic.BVDecide.Normalize.AC", "build"),
+    ("Lean.Elab.DocString.Builtin.Parsing", "build"),
+    ("Lean.DocString.Add", "build"),
+    ("Lean.DocString.Extension", "build"),
+    ("Lean.DocString.View", "build"),
+    ("Lean.Elab.DocString!", "build"),
+    ("Lean.Elab.DocString.Builtin!", "build"),
+    ("Lean.Elab.DocString.Builtin.Keywords", "build"),
+    ("Lean.DocString!", "build"),
     // The generic runtime rows after the specific moves above (first match wins: they shadowed
     // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
     ("Lean.Data", "runtime"),

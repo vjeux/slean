@@ -4,4 +4,4 @@
 
 | Date | From | To | Declarations (module) |
 |---|---|---|---|
-| Dec 10 21:32 | docstring | build | Normalize.Enums' realizers (bv_decide Frontend Normalize.Enums); Normalize.Basic's PreProcessM helpers, Pass.run and withDoneResult (bv_decide Frontend Normalize.Basic); Builtin.Parsing's generic helpers; DocString.Add, DocString.Extension and DocString.View's generic helpers; AC's VarStateM, SharedCoefficients and CoefficientsMap; Elab.DocString, DefView's ToSnapshotTree instances, findMarkdownDocString?, Builtin.Keywords and Builtin.strLitRange (~690 lines) |
+| Dec 10 21:33 | build | docstring | AC's Op entries (toExpr, neutralElement, isSameKind, instToMessageData) in Lean.Meta.Tactic.BVDecide.Normalize.AC: docstring's bv batch 10 (pending, gating) lands them; the module itself moved to build with eleven others (OWNERS) |
