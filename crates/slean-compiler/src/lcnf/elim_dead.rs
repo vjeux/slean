@@ -20,9 +20,21 @@ use rustc_hash::FxHashSet;
 
 type Res<T> = Result<T, Exception>;
 
+/// `UsedLocalDecls`: the pass's Rust set, or Lean's `FVarIdSet` when an entry over `ElimDeadM`
+/// runs the pass on the state it was given.
+enum Used {
+    Rust(FxHashSet<FKey>),
+    Lean(lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>),
+}
+
+/// `FVarIdSet`'s order: `Name.quickCmp` of the names.
+fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(a.name(), b.name())
+}
+
 struct ElimDead {
     pu: Purity,
-    used: FxHashSet<FKey>,
+    used: Used,
 }
 
 /// `LetValue.safeToElim`.
@@ -39,7 +51,16 @@ fn safe_to_elim(pu: Purity, v: &LetValue) -> bool {
 
 impl ElimDead {
     fn fvar(&mut self, f: &FVarId) {
-        self.used.insert(FKey(f.clone()));
+        use lean_containers::tree_set::TreeSetExt;
+        match &mut self.used {
+            Used::Rust(s) => {
+                s.insert(FKey(f.clone()));
+            }
+            Used::Lean(s) => {
+                let t = std::mem::replace(s, TreeSetExt::empty());
+                *s = t.insert(fvar_cmp, f.clone());
+            }
+        }
     }
 
     /// `collectLocalDeclsArg`.
@@ -79,7 +100,11 @@ impl ElimDead {
     }
 
     fn is_used(&self, f: &FVarId) -> bool {
-        self.used.contains(&FKey(f.clone()))
+        use lean_containers::tree_set::TreeSetExt;
+        match &self.used {
+            Used::Rust(s) => s.contains(&FKey(f.clone())),
+            Used::Lean(s) => s.contains(fvar_cmp, f),
+        }
     }
 
     /// `Code.elimDead`: a node's continuation is processed first, so the walk goes down the
@@ -187,7 +212,7 @@ pub fn decl_elim_dead_vars(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> Res
         DeclValueView::Code { code } => {
             let mut e = ElimDead {
                 pu,
-                used: FxHashSet::default(),
+                used: Used::Rust(FxHashSet::default()),
             };
             DeclValue::code(e.code(m, code)?)
         }
@@ -255,5 +280,69 @@ pub mod entries {
     /// `LetValue.safeToElim`.
     pub fn let_value_safe_to_elim(pu: Purity, v: &LetValue) -> bool {
         super::safe_to_elim(pu, v)
+    }
+
+    /// The pass run on `m`'s used set, written back afterwards (also after an error: a `StateRefT`
+    /// cell keeps its writes).
+    fn with_used<T>(
+        m: &mut lean_types::monad::ElimDeadM<'_>,
+        pu: Purity,
+        run: impl FnOnce(&mut ElimDead, &mut CompilerM<'_>) -> Res<T>,
+    ) -> Res<T> {
+        let set = m.with_state(|s| s.clone());
+        let mut e = ElimDead {
+            pu,
+            used: Used::Lean(set),
+        };
+        let r = run(&mut e, m.inner_mut());
+        if let Used::Lean(set) = e.used {
+            m.state().update(|_| set);
+        }
+        r
+    }
+
+    /// `collectArgM arg`: `modify (collectLocalDeclsArg · arg)`.
+    pub fn collect_arg_m(
+        m: &mut lean_types::monad::ElimDeadM<'_>,
+        pu: Purity,
+        arg: Arg,
+    ) -> Res<()> {
+        m.state().update(|s| collect_local_decls_arg(pu, s, arg));
+        Ok(())
+    }
+
+    /// `collectLetValueM e`: `modify (collectLocalDeclsLetValue · e)`.
+    pub fn collect_let_value_m(
+        m: &mut lean_types::monad::ElimDeadM<'_>,
+        pu: Purity,
+        e: LetValue,
+    ) -> Res<()> {
+        m.state()
+            .update(|s| collect_local_decls_let_value(pu, s, e));
+        Ok(())
+    }
+
+    /// `collectFVarM fvarId`: `modify (·.insert fvarId)`.
+    pub fn collect_fvar_m(m: &mut lean_types::monad::ElimDeadM<'_>, fvar_id: FVarId) -> Res<()> {
+        m.state().update(|s| s.insert(fvar_cmp, fvar_id));
+        Ok(())
+    }
+
+    /// `visitFunDecl funDecl`.
+    pub fn visit_fun_decl(
+        m: &mut lean_types::monad::ElimDeadM<'_>,
+        pu: Purity,
+        decl: FunDecl,
+    ) -> Res<FunDecl> {
+        with_used(m, pu, |e, cm| e.fun_decl(cm, &decl))
+    }
+
+    /// `Code.elimDead code`.
+    pub fn code_elim_dead(
+        m: &mut lean_types::monad::ElimDeadM<'_>,
+        pu: Purity,
+        code: Code,
+    ) -> Res<Code> {
+        with_used(m, pu, |e, cm| e.code(cm, &code))
     }
 }
