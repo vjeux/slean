@@ -1702,7 +1702,7 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
                     st.with_open_decls(decls)
                 });
             }
-            c::doc_activate_scoped(m, ns.clone())?;
+            activate_scoped(m, &ns);
         }
     } else {
         if scoped {
@@ -3514,4 +3514,29 @@ fn validate_option_value(
             indent_expr(def_ty),
         ]),
     )
+}
+
+/// `activateScoped ns` (Lean/ScopedEnvExtension.lean) at `DocM`: each registered scoped
+/// extension's entries for `ns` activated (`modifyEnv` per extension, `MetaM`'s).
+fn activate_scoped(m: &mut DocM<'_>, ns: &Name) {
+    let exts = lean_obj::monad::LeanRef::<LArray<Obj>>::new(
+        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("scopedEnvExtensionsRef: an IO.Ref")
+    .get();
+    for ext in exts.iter() {
+        let ext =
+            lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
+                ext.clone(),
+            );
+        slean_meta::imports::meta_modify_env(crate::elab::doc_string::term(m).inner_mut(), |env| {
+            lean_calls::lean::scoped_env_extension::scoped_env_extension_activate_scoped(
+                ext,
+                env,
+                ns.clone(),
+            )
+        });
+    }
 }
