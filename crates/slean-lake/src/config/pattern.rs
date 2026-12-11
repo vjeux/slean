@@ -280,3 +280,38 @@ pub fn inst_inhabited_pattern_default_1_lam_0(_a: &Obj) -> u8 {
 pub fn path_pat_descr_eq(p: lean_types::init::system::file_path::FilePath) -> Obj {
     Obj::new_ctor(0, [p.into_obj()], 0).finish()
 }
+
+// ----- `StrPat.mem` and `StrPat.beq` (inline definitions, their filters' lambdas included)
+
+lean_obj::import! {
+    pap fn str_pat_mem_lam_0_pap(inst: Obj, descr: Obj) -> lean_obj::closure::Closure = "l_Lake_StrPat_mem___lam__0___boxed" / 3;
+    pap fn str_pat_beq_lam_0_pap(s: Obj) -> lean_obj::closure::Closure = "l_Lake_StrPat_beq___lam__0___boxed" / 2;
+}
+
+/// `Lake.StrPat.mem._lam_0 inst descr s`: the pattern's filter, `descr.matches s`.
+pub fn str_pat_mem_lam_0(inst: Obj, descr: Obj, s: Obj) -> bool {
+    pattern_descr_matches(inst, s, descr)
+}
+
+/// `Lake.StrPat.mem xs`: `StrPatDescr.mem xs` as an unnamed pattern filtering by it.
+pub fn str_pat_mem(xs: LArray<LString>) -> Obj {
+    let xs = xs.into_obj();
+    // `PatternDescr.coe (StrPatDescr.mem xs)`.
+    let descr = Obj::new_ctor(3, [Obj::new_ctor(0, [xs], 0).finish()], 0).finish();
+    let filter = str_pat_mem_lam_0_pap(inst_is_pattern_str_pat_descr_string(), descr.clone());
+    let some = Obj::new_ctor(1, [descr], 0).finish();
+    Obj::new_ctor(0, [filter.into_obj(), Obj::boxed(0), some], 0).finish()
+}
+
+/// `Lake.StrPat.beq._lam_0 s x`: the pattern's filter, `x == s`.
+pub fn str_pat_beq_lam_0(s: &Obj, x: &Obj) -> bool {
+    LString::cast_ref(x).as_str() == LString::cast_ref(s).as_str()
+}
+
+/// `Lake.StrPat.beq s`: the pattern `beq` matching `s` (described as `StrPatDescr.beq s`).
+pub fn str_pat_beq(s: LString) -> Obj {
+    let filter = str_pat_beq_lam_0_pap(s.clone().into_obj());
+    let descr = Obj::new_ctor(3, [str_pat_descr_beq(s)], 0).finish();
+    let some = Obj::new_ctor(1, [descr], 0).finish();
+    Obj::new_ctor(0, [filter.into_obj(), name1("beq"), some], 0).finish()
+}

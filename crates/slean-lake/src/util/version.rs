@@ -1382,3 +1382,9 @@ pub fn comparator_op_parse_m_trie_lam_0(sym: Obj, op: u8, t: Obj) -> Obj {
     )
     .into_obj()
 }
+
+/// `Lake.ToolchainVer.toString._override`: the computed `toString` field.
+pub fn toolchain_ver_to_string_override(x: &lean_obj::Obj) -> lean_obj::LString {
+    use lean_obj::Value as _;
+    lean_obj::LString::cast_ref(x.ctor().expect("a ToolchainVer").field(0)).clone()
+}
