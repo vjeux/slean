@@ -543,9 +543,9 @@ Int.Internal.Linear.Poly.denoteExpr = arith::exports::int_poly_denote_expr
 Int.Internal.Linear.Poly.gcdCoeffs' = arith::exports::int_poly_gcd_coeffs_prime
 Int.Internal.Linear.Poly.gcdAll = arith::exports::int_poly_gcd_all
 Int.Internal.Linear.Expr.applyPerm = arith::entry_int_expr_apply_perm
-# pending (batch 26, written, not yet gated): _private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Poly.toExpr.go = arith::exports::int_poly_to_expr_go
-# pending (batch 26, written, not yet gated): _private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Poly.denoteExpr.go = arith::exports::int_poly_denote_expr_go
-# pending (batch 26, written, not yet gated): _private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Expr.applyPerm.go = arith::entry_int_expr_apply_perm_go
+_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Poly.toExpr.go = arith::exports::int_poly_to_expr_go
+_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Poly.denoteExpr.go = arith::exports::int_poly_denote_expr_go
+_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Expr.applyPerm.go = arith::entry_int_expr_apply_perm_go
 Lean.Meta.Simp.reportDiag = diagnostics::exports::report_diag
 Lean.Meta.Simp.mkDiagMessages = diagnostics::exports::mk_diag_messages
 Lean.Meta.Simp.mkSimpDiagSummary = diagnostics::exports::mk_simp_diag_summary
@@ -745,11 +745,11 @@ Lean.Meta.Simp.Arith.Int.ToLinear.leCnstr? = arith::int::entry_le_cnstr_q
 Lean.Meta.Simp.Arith.Int.ToLinear.dvdCnstr? = arith::int::entry_dvd_cnstr_q
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1784667116._hygCtx._hyg.4 = options_startup::init_fn_simprocs
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1784667116._hygCtx._hyg.4 = options_startup::init_fn_simprocs
 # pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.LoopProtection.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.LoopProtection.3636494630._hygCtx._hyg.4 = options_startup::init_fn_linter_looping_simp_args
 # pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Types.1833177992._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_instances
 # pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.2384327777._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_proofs
 # pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.3634004939._hygCtx._hyg.4 = options_startup::init_fn_debug_simp_check_have
 # Simproc's addBuiltin and BuiltinSimprocs.Int's reduceUnary (private)
-# pending (batch 26, written, not yet gated): _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.addBuiltin = simproc::add_builtin
-# pending (batch 26, written, not yet gated): _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int.0.Int.reduceUnary = builtin_simprocs::int::entry_reduce_unary
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.addBuiltin = simproc::add_builtin
+_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int.0.Int.reduceUnary = builtin_simprocs::int::entry_reduce_unary
