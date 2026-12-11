@@ -349,6 +349,19 @@ pub fn set_decl_transparent(
     crate::lcnf::public_decls_ext::decl_set_insert(env, &transparency_ext(phase), decl_name)
 }
 
+lean_obj::global! {
+    /// `declOrderExt : EnvExtension (List Name × NameSet)` (`mkOrderedDeclSetExt`): the impure
+    /// declarations in the order they were finalized.
+    pub static DECL_ORDER_EXT: Obj = "l_Lean_Compiler_LCNF_declOrderExt";
+}
+
+/// `recordFinalImpureDecl env name`: `declOrderExt.modifyState env fun s => (name :: s.1,
+/// s.2.insert name)`.
+pub fn record_final_impure_decl(env: LeanEnvironment, name: Name) -> LeanEnvironment {
+    let ext = environment::EnvExtension::<Obj>::from_obj(DECL_ORDER_EXT.get().clone());
+    crate::lcnf::public_decls_ext::decl_set_insert(env, &ext, name)
+}
+
 /// `declLt a b`: `Name.quickLt a.name b.name`.
 pub fn decl_lt(_pu: Purity, a: &Decl, b: &Decl) -> bool {
     lean_calls::lean::data::name::quick_lt(decl_name(a), decl_name(b))

@@ -1196,6 +1196,11 @@ uint_ops!(u16ops, u16, U16, 16);
 uint_ops!(u32ops, u32, U32, 32);
 uint_ops!(u64ops, u64, U64, 64);
 
+/// `Nat.toUInt64 n` (`n` modulo `2^64`); the narrower `Nat.toUIntN` are its truncations.
+pub(crate) fn nat_to_u64_wrapping(n: &lean_obj::Nat) -> u64 {
+    u64ops::of_nat(n)
+}
+
 fn nat_add(a: Lit, b: Lit) -> Lit {
     Lit::Nat(nat(a).add(&nat(b)))
 }

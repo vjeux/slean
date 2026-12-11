@@ -76,10 +76,6 @@ pub mod entries {
     ) -> Result<lean_types::Option<TrivialStructureInfo>, Exception> {
         super::has_trivial_structure_q(m, info_ext, &decl_name)
     }
-    #[allow(dead_code)]
-    fn _s(s: &str) -> LString {
-        LString::new(s)
-    }
 }
 
 /// `getConstInfo declName` (CoreM): slean_core's.

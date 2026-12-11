@@ -214,25 +214,24 @@ fn tagged(attr: &Obj, env: &Obj, name: &Obj) -> bool {
 
 /// `scriptAttr.hasTag env name` (a `Bool`, as the compiled lambda returns it).
 pub fn is_script(name: &Obj, env: Obj) -> u8 {
-    tagged(&SCRIPT_ATTR.get().clone(), &env, name) as u8
+    tagged(SCRIPT_ATTR.get(), &env, name) as u8
 }
 
 /// `targetAttr.hasTag env name`.
 pub fn is_target(name: &Obj, env: Obj) -> u8 {
-    tagged(&TARGET_ATTR.get().clone(), &env, name) as u8
+    tagged(TARGET_ATTR.get(), &env, name) as u8
 }
 
 /// `scriptAttr.hasTag env name || leanExeAttr.hasTag env name || leanLibAttr.hasTag env name`.
 pub fn is_test_driver_target(name: &Obj, env: Obj) -> u8 {
-    (tagged(&SCRIPT_ATTR.get().clone(), &env, name)
-        || tagged(&LEAN_EXE_ATTR.get().clone(), &env, name)
-        || tagged(&LEAN_LIB_ATTR.get().clone(), &env, name)) as u8
+    (tagged(SCRIPT_ATTR.get(), &env, name)
+        || tagged(LEAN_EXE_ATTR.get(), &env, name)
+        || tagged(LEAN_LIB_ATTR.get(), &env, name)) as u8
 }
 
 /// `scriptAttr.hasTag env name || leanExeAttr.hasTag env name`.
 pub fn is_lint_driver_target(name: &Obj, env: Obj) -> u8 {
-    (tagged(&SCRIPT_ATTR.get().clone(), &env, name)
-        || tagged(&LEAN_EXE_ATTR.get().clone(), &env, name)) as u8
+    (tagged(SCRIPT_ATTR.get(), &env, name) || tagged(LEAN_EXE_ATTR.get(), &env, name)) as u8
 }
 
 /// `unless (← getEnv <&> valid) do throwError msg`.

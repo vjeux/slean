@@ -1138,6 +1138,44 @@ pub mod entries {
         )
     }
 
+    /// `LitValue.impureTypeScalarNumLit e n` (lines 96–103): `n` as a literal of the scalar impure
+    /// type `e` (`ImpureType.uint8` … `.usize`, each `.const T []`), truncated as `Nat.toUIntN`
+    /// does; any other type panics with Lean's message and gives `default` (`.nat 0`).
+    pub fn lit_value_impure_type_scalar_num_lit(e: &Expr, n: &Nat) -> LitValue {
+        use crate::lcnf::constant_fold::nat_to_u64_wrapping;
+        use lean_types::init::prelude::NameView;
+        use lean_types::lean::expr::ExprView;
+        if let ExprView::Const { decl_name, us } = e.view() {
+            if us.is_nil() {
+                if let NameView::Str { pre, str } = decl_name.view() {
+                    if matches!(pre.view(), NameView::Anonymous) {
+                        let v = || nat_to_u64_wrapping(n);
+                        match str.as_str() {
+                            "UInt8" => return LitValue::uint8(v() as u8),
+                            "UInt16" => return LitValue::uint16(v() as u16),
+                            "UInt32" => return LitValue::uint32(v() as u32),
+                            "UInt64" => return LitValue::uint64(v()),
+                            "USize" => return LitValue::usize(v()),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        let shown = lean_calls::lean::expr::dbg_to_string(e);
+        crate::panic_at(
+            LitValue::nat(Nat::small(0)),
+            "Lean.Compiler.LCNF.LitValue.impureTypeScalarNumLit",
+            "Lean.Compiler.LCNF.Basic",
+            103,
+            9,
+            &format!(
+                "Provided invalid type to impureTypeScalarNumLit: {}",
+                shown.as_str()
+            ),
+        )
+    }
+
     /// `LitValue.toExpr` (lines 87–94): the fixed-width literals as `<T>.ofNat` applications.
     pub fn lit_value_to_expr(v: LitValue) -> Expr {
         use lean_types::lean::compiler::lcnf::basic::LitValueView;

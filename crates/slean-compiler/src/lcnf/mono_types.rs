@@ -175,3 +175,20 @@ pub fn to_mono_type_visit_app(m: &mut CoreM<'_>, f: Expr, args: LArray<Expr>) ->
     let args: Vec<Expr> = args.iter().cloned().collect();
     visit_app(m, &f, &args)
 }
+
+lean_obj::global! {
+    /// `trivialStructureInfoExt : MapDeclarationExtension (Option TrivialStructureInfo)`.
+    pub static TRIVIAL_STRUCTURE_INFO_EXT: lean_obj::Obj = "l___private_Lean_Compiler_LCNF_MonoTypes_0__Lean_Compiler_LCNF_trivialStructureInfoExt";
+}
+
+/// `hasTrivialStructure? declName` (lines 33–34): `Irrelevant.hasTrivialStructure?` over the
+/// persisted `trivialStructureInfoExt`.
+pub fn has_trivial_structure_q(
+    m: &mut CoreM<'_>,
+    decl_name: Name,
+) -> Res<lean_types::Option<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo>> {
+    let ext = lean_types::lean::env_extension::MapDeclarationExtension::from_obj(
+        TRIVIAL_STRUCTURE_INFO_EXT.get().clone(),
+    );
+    super::irrelevant::has_trivial_structure_q(m, &ext, &decl_name)
+}
