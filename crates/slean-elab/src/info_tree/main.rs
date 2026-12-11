@@ -1139,3 +1139,88 @@ pub fn user_widget_info_format(
     );
     fapp(head, ftext(pretty.as_str()))
 }
+
+/// `{ mctx }`: the default `Meta.State` on `mctx` (empty caches, no postponed constraints).
+fn meta_state_with_mctx(
+    mctx: lean_types::lean::metavar_context::MetavarContext,
+) -> lean_types::lean::meta::basic::State {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::meta::basic::{
+        Cache, CacheApi as _, Diagnostics, DiagnosticsApi as _, State, StateApi as _,
+    };
+    // An empty `PersistentHashMap` is the same object whatever its key and value types.
+    fn empty<T: lean_obj::Value>() -> T {
+        use lean_containers::PersistentHashMapExt as _;
+        let m: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Nat, lean_obj::Obj> =
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
+        T::from_obj(lean_obj::Value::into_obj(m))
+    }
+    State::mk(
+        mctx,
+        Cache::mk(empty(), empty(), empty(), empty(), empty(), empty()),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
+            lean_calls::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        Diagnostics::mk(empty(), empty(), empty(), empty(), empty()),
+    )
+}
+
+/// `ContextInfo.runMetaM`'s `CoreM` action (its `_lam_0`): `x.run ctx s`, with the final state.
+pub fn context_info_run_meta_m_lam_0(
+    m: &mut CoreM<'_>,
+    state: lean_obj::Obj,
+    x: lean_obj::Obj,
+    ctx: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, Exception> {
+    use lean_obj::Value as _;
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_types::lean::meta::basic::Context::from_obj(ctx);
+    let st = lean_types::lean::meta::basic::State::from_obj(state);
+    let (r, s) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |mm| {
+        lean_obj::closure::Closure::cast_ref(&x).call(mm, vec![])
+    });
+    r.map(|a| lean_types::Prod::new(a, s).into_obj())
+        .map_err(Exception::from_obj)
+}
+
+mod run_meta_m_paps {
+    lean_obj::import! {
+        pub pap fn run(state: lean_obj::Obj, x: lean_obj::Obj, ctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_ContextInfo_runMetaM___redArg___lam__0___boxed" / 6;
+    }
+}
+
+/// `ContextInfo.runMetaM info lctx x` without its erased type (its `_redArg`): `x` run on `lctx`
+/// and the info's metavariable context, as `IO` (through `runCoreM`).
+pub fn context_info_run_meta_m_red_arg(
+    info: lean_obj::Obj,
+    lctx: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::ProdApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfoApi as _, ContextInfo, ContextInfoApi as _,
+    };
+    let info = ContextInfo::from_obj(info);
+    let mctx = info.to_command_context_info().mctx().clone();
+    let meta_ctx = crate::command::meta_context_with(
+        false,
+        lean_types::lean::local_context::LocalContext::from_obj(lctx),
+    );
+    let f = run_meta_m_paps::run(
+        meta_state_with_mctx(mctx).into_obj(),
+        x,
+        meta_ctx.into_obj(),
+    );
+    let r = lean_calls::lean::elab::info_tree::main::run_core_m::<
+        lean_types::Prod<lean_obj::Obj, lean_obj::Obj>,
+    >(info, f.into_obj());
+    lean_obj::closure::est_out(
+        r.map(|p| p.fst().clone())
+            .map_err(lean_obj::Value::into_obj),
+    )
+}

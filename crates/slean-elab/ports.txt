@@ -1513,3 +1513,5 @@ _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkFormat = builtin_eva
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval.mkFreshMonadApp = builtin_eval_command::mk_fresh_monad_app
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval.synthesizeWithHinting = builtin_eval_command::synthesize_with_hinting
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval = builtin_eval_command::elab_term_for_eval
+Lean.Elab.ContextInfo.runMetaM._redArg._lam_0 = info_tree::main::context_info_run_meta_m_lam_0 (via Lean.Core.CoreM)
+Lean.Elab.ContextInfo.runMetaM._redArg = info_tree::main::context_info_run_meta_m_red_arg

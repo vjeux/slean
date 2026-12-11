@@ -1274,15 +1274,24 @@ pub fn mk_term_context(
 /// `mkMetaContext`: the default `Meta.Context` with first-order, context and quasi-pattern
 /// approximations on (the context `liftTermElabM` and the environment linters run in).
 pub fn mk_meta_context() -> lean_types::lean::meta::basic::Context {
+    meta_context_with(true, lean_calls::lean::local_context::EMPTY.get().clone())
+}
+
+/// The default `Meta.Context` on `lctx`, with first-order, context and quasi-pattern
+/// approximations on when `approx` (`mkMetaContext`).
+pub(crate) fn meta_context_with(
+    approx: bool,
+    lctx: lean_types::lean::local_context::LocalContext,
+) -> lean_types::lean::meta::basic::Context {
     use lean_types::OptionApi as _;
     use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
     use lean_types::lean::meta::basic::{
         Config, ConfigApi as _, Context, ContextApi as _, ProjReductionKind,
     };
     let config = Config::mk(
-        true,
-        true,
-        true,
+        approx,
+        approx,
+        approx,
         false,
         false,
         true,
@@ -1310,7 +1319,7 @@ pub fn mk_meta_context() -> lean_types::lean::meta::basic::Context {
                 .clone()
                 .into_obj(),
         ),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        lctx,
         lean_obj::LArray::new(),
         lean_types::Option::none(),
         Nat::from_u64(0),
