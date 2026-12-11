@@ -399,8 +399,8 @@ pub mod app_spine_entries {
 }
 
 lean_obj::import! {
-    /// `Array.set!` (`lean_array_set`: out of bounds, a panic and the array unchanged).
-    fn lean_array_set(a: lean_obj::Obj, i: &lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj = "lean_array_set";
+    /// `Array.set!` out of bounds (`lean_array_set`'s slow path): the panic, the array unchanged.
+    fn lean_array_set_panic(a: lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj = "lean_array_set_panic";
 }
 
 /// `as.set! i a`.
@@ -408,8 +408,7 @@ fn set_bang(as_: lean_obj::LArray<Expr>, i: usize, a: Expr) -> lean_obj::LArray<
     if i < as_.len() {
         return as_.set(i, a);
     }
-    let i = lean_obj::Nat::from_u64(i as u64).into_obj();
-    lean_obj::LArray::from_obj(lean_array_set(as_.into_obj(), &i, a.into_obj()))
+    lean_obj::LArray::from_obj(lean_array_set_panic(as_.into_obj(), a.into_obj()))
 }
 
 /// `mkFreshFVarId : m FVarId` (src/Lean/Expr.lean): `return { name := (← mkFreshId) }` (an
