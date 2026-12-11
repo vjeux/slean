@@ -8758,6 +8758,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Types, runtime_initialize_Lean_Util_Trace, runtime_initialize_Lean_Elab_InfoTree_Basic] meta [];
     forward [
+        l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3(O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 def (Object, Void) : Object
+        l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3___boxed(O, O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 (boxed)
         l_Lean_Language_SnapshotTask_ReportingRange_ctorElim(O, O, O, O, O) -> O; // Lean.Language.SnapshotTask.ReportingRange.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
         l_Lean_Language_SnapshotTask_ReportingRange_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Language.SnapshotTask.ReportingRange.ctorElim (boxed)
         l_Lean_Language_SnapshotTask_ReportingRange_ctorElim___redArg(O, O) -> O; // Lean.Language.SnapshotTask.ReportingRange.ctorElim._redArg def (TObject, TObject) : TObject
