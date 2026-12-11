@@ -426,7 +426,9 @@ pub fn inst_empty_collection_interactive_goals() -> lean_types::init::core::Empt
 // The monad-generic definitions (PORTING.md: plain Rust over the caller's dictionaries).
 
 /// `Lean.Widget.withGoalCtx goal action`: `action` with the goal's (sanitized) local context and
-/// local instances, in any monad that controls `MetaM`; throws for an unknown goal.
+/// local instances, in any monad that controls `MetaM`; throws for an unknown goal. The
+/// continuations' Lean values (the instances, the goal, `action`, the declaration) are their
+/// captures (spec 003 FR13).
 pub fn with_goal_ctx_generic(
     inst_control: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>,
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -437,26 +439,44 @@ pub fn with_goal_ctx_generic(
     action: lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_obj::Value as _;
-    use lean_types::lean::data::options::MonadOptionsApi as _;
-    use lean_types::lean::metavar_context::{
-        MetavarContext, MetavarDeclApi as _, MonadMCtxApi as _,
-    };
-    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    use lean_types::lean::metavar_context::MonadMCtxApi as _;
+    use slean_data::monad::Dict;
+    let d = Dict::new(&inst_monad);
     let get_mctx = inst_mctx.get_m_ctx().clone();
-    let d2 = d.clone();
-    d.bind(get_mctx, move |mctx| {
+    let caps = vec![
+        d.inst(),
+        inst_control.into_obj(),
+        inst_error.into_obj(),
+        inst_options.into_obj(),
+        goal.into_obj(),
+        action,
+    ];
+    d.bind_with(get_mctx, caps, |c, mctx| {
+        use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi as _};
+        use lean_types::lean::metavar_context::MetavarContext;
+        let d = Dict::of(&c[0]);
+        let goal = lean_types::lean::expr::MVarId::cast_ref(&c[4]);
         let mctx = MetavarContext::from_obj(mctx);
-        match lean_calls::lean::metavar_context::find_decl_q(&mctx, &goal)
+        match lean_calls::lean::metavar_context::find_decl_q(&mctx, goal)
             .get()
             .cloned()
         {
             Some(mvar_decl) => {
-                let (inst_control, inst_monad, action) =
-                    (inst_control.clone(), inst_monad.clone(), action.clone());
-                d2.bind(inst_options.get_options().clone(), move |opts| {
+                let get_options = MonadOptions::<lean_obj::Obj>::cast_ref(&c[3])
+                    .get_options()
+                    .clone();
+                let caps = vec![
+                    c[0].clone(),
+                    c[1].clone(),
+                    c[5].clone(),
+                    mvar_decl.into_obj(),
+                ];
+                d.bind_with(get_options, caps, |c, opts| {
                     use lean_types::lean::hygiene::{
                         NameSanitizerState, NameSanitizerStateApi as _,
                     };
+                    use lean_types::lean::metavar_context::{MetavarDecl, MetavarDeclApi as _};
+                    let mvar_decl = MetavarDecl::cast_ref(&c[3]);
                     let st = NameSanitizerState::mk(
                         lean_types::lean::data::options::Options::from_obj(opts),
                         lean_containers::tree_map::raw::empty(),
@@ -472,11 +492,11 @@ pub fn with_goal_ctx_generic(
                             .fst()
                             .clone(),
                     );
-                    let x = lean_obj::closure::Closure::cast_ref(&action)
+                    let x = lean_obj::closure::Closure::cast_ref(&c[2])
                         .apply2(lctx.clone().into_obj(), mvar_decl.clone().into_obj());
                     lean_calls::lean::meta::basic::with_l_ctx(
-                        inst_control.clone(),
-                        inst_monad.clone(),
+                        Value::from_obj(c[1].clone()),
+                        Value::from_obj(c[0].clone()),
                         lctx,
                         mvar_decl.local_instances().clone(),
                         x,
@@ -492,8 +512,8 @@ pub fn with_goal_ctx_generic(
                     lean_calls::lean::message::of_name(goal.name().clone()),
                 );
                 lean_calls::lean::exception::throw_error(
-                    inst_monad.clone(),
-                    inst_error.clone(),
+                    Value::from_obj(c[0].clone()),
+                    Value::from_obj(c[2].clone()),
                     msg,
                 )
             }

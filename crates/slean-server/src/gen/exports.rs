@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 867e730548d70a9c
+//! ports.txt fingerprint: 4773fb098ea2fc36
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -4602,8 +4602,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Widget_TaggedText, runtime_initialize_Lean_Widget_Basic] meta [];
     forward [
-        l_Lean_Widget_CodeWithInfos_mergePosMap(O, O, O, O, O, O) -> O; // Lean.Widget.CodeWithInfos.mergePosMap def (Erased, Erased, Object, TObject, TObject, Object) : TObject
-        l_Lean_Widget_CodeWithInfos_mergePosMap___redArg(O, O, O, O) -> O; // Lean.Widget.CodeWithInfos.mergePosMap._redArg def (Object, TObject, TObject, Object) : TObject
         l_Lean_Widget_DiffTag_ctorElim(O, O, u8, O, O) -> O; // Lean.Widget.DiffTag.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
         l_Lean_Widget_DiffTag_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Widget.DiffTag.ctorElim (boxed)
         l_Lean_Widget_DiffTag_ctorElim___redArg(O) -> O; // Lean.Widget.DiffTag.ctorElim._redArg def (@& TObject) : TObject
@@ -4660,6 +4658,10 @@ lean_obj::export! {
     port "Lean.Widget.ppExprTagged" = crate::widget::interactive_code::pp_expr_tagged {
         fn l_Lean_Widget_ppExprTagged(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Widget_ppExprTagged___boxed;
+    }
+    port "Lean.Widget.CodeWithInfos.mergePosMap" = crate::widget::interactive_code::code_with_infos_merge_pos_map {
+        fn l_Lean_Widget_CodeWithInfos_mergePosMap(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_CodeWithInfos_mergePosMap___redArg(x2, x3, x4, x5);
     }
 }
 
@@ -4984,14 +4986,6 @@ lean_obj::export! {
     global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
     global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
     global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
-}
-
-lean_obj::export! {
-    pending lean_widget_interactivecode_pending;
-    port "Lean.Widget.CodeWithInfos.mergePosMap" = crate::widget::interactive_code::code_with_infos_merge_pos_map {
-        fn l_Lean_Widget_CodeWithInfos_mergePosMap(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_obj::Obj;
-        red_arg l_Lean_Widget_CodeWithInfos_mergePosMap___redArg(x2, x3, x4, x5);
-    }
 }
 
 lean_obj::export! {

@@ -226,9 +226,9 @@ pub fn get_widget_source(
     };
     let nf = Shared::new(not_found_err().into_obj());
     let not_found =
-        lean_obj::closure::Closure::from_fn(2, move |_| est_out(Err(nf.get().clone()))).into_obj();
+        crate::support::closure_fn(2, move |_| est_out(Err(nf.get().clone()))).into_obj();
     let pos = Shared::new(pos);
-    let p = lean_obj::closure::Closure::from_fn(1, move |mut a| {
+    let p = crate::support::closure_fn(1, move |mut a| {
         let s = Snapshot::from_obj(a.remove(0));
         let r = crate::server::snapshots::snapshot_end_pos(&s).byte_idx() >= pos.get().byte_idx()
             || module_registry_state(lean_calls::lean::server::snapshots::env(&s))
@@ -236,7 +236,7 @@ pub fn get_widget_source(
         Obj::boxed(r as usize)
     })
     .into_obj();
-    let x = lean_obj::closure::Closure::from_fn(3, move |mut a| {
+    let x = crate::support::closure_fn(3, move |mut a| {
         let _w = a.pop();
         let rc = RequestContext::from_obj(a.pop().expect("the request context"));
         let snap = Snapshot::from_obj(a.pop().expect("the snapshot"));
@@ -362,7 +362,7 @@ pub fn get_widgets(
     ));
     let (filemap, line) = (Shared::new(filemap), Shared::new(pos.line().clone()));
     let f =
-        lean_obj::closure::Closure::from_fn(3, move |mut a| {
+        crate::support::closure_fn(3, move |mut a| {
             let _w = a.pop();
             let _rc = RequestContext::from_obj(a.pop().expect("the request context"));
             let t: lean_types::Option<InfoTree> = Value::from_obj(a.pop().expect("the info tree"));
