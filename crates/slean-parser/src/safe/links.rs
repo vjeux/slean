@@ -152,6 +152,42 @@ pub fn ls(s: &str) -> LString {
 }
 
 /// Port entries of `Lean.DocString.Links`, with abi-gen's signatures.
+/// `fallbackManualRoot` (private).
+pub fn fallback_manual_root() -> lean_obj::LString {
+    lean_obj::LString::new("https://lean-lang.org/doc/reference/latest/")
+}
+
+/// `errorExplanationManualDomain`: the manual domain of error explanations.
+pub fn error_explanation_manual_domain() -> lean_obj::LString {
+    lean_obj::LString::new("Manual.errorExplanation")
+}
+
+/// `manualDomains`: `domainMap.keys`, bucket by bucket, each from its head.
+pub fn manual_domains() -> lean_types::List<lean_obj::LString> {
+    use lean_obj::Value;
+    use lean_types::prelude::*;
+    let m = lean_calls::lean::doc_string::links::DOMAIN_MAP.get();
+    let keys = lean_containers::hash_map::raw::fold(m.obj(), Vec::new(), |mut acc, k, _| {
+        acc.push(lean_obj::LString::from_obj(k.clone()));
+        acc
+    });
+    lean_types::List::from_vec(keys)
+}
+
+/// `validateBuiltinDocString docString`: an error listing the manual links that do not resolve.
+pub fn validate_builtin_doc_string(doc: &str) -> Result<(), String> {
+    let (errs, _) = rewrite_manual_links_core(doc);
+    if errs.is_empty() {
+        return Ok(());
+    }
+    let mut msg = String::from("Errors in builtin documentation comment:\n");
+    for ((b, e), m) in errs {
+        let quoted = lean_calls::init::data::repr::string_quote(lean_obj::LString::new(&doc[b..e]));
+        msg.push_str(&format!(" * {}:\n    {m}\n", quoted.as_str()));
+    }
+    Err(msg)
+}
+
 pub mod entries {
     use super::super::types::pos;
     use lean_obj::{LArray, LString, Obj};
@@ -190,5 +226,14 @@ pub mod entries {
     /// `rw` (private).
     pub fn rw(path: LString) -> Except<LString, LString> {
         except(super::rw(path.as_str()))
+    }
+
+    /// `validateBuiltinDocString`.
+    pub fn validate_builtin_doc_string(
+        doc: LString,
+    ) -> Result<Obj, lean_types::init::system::io_error::Error> {
+        super::validate_builtin_doc_string(doc.as_str())
+            .map(|()| Obj::boxed(0))
+            .map_err(|m| lean_calls::init::system::io_error::user_error(LString::new(&m)))
     }
 }

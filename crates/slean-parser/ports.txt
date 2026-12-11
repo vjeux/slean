@@ -996,3 +996,8 @@ Lean.Parser.Tactic.Doc.allTagsWithInfo = safe::tactic_doc::enumerate_entries::al
 # pending (docstring batch 9): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPercents = safe::doc_parser_rest::with_percents
 # pending (docstring batch 9): Lean.Doc.Parser.documentKinds = safe::doc_parser_rest::document_kinds
 # pending (docstring batch 9): Lean.Doc.Parser.documentInfo = safe::doc_parser_rest::document_info
+# docstring batch 9: the rest of Lean.DocString.Links
+# pending (docstring batch 9): _private.Lean.DocString.Links.0.Lean.fallbackManualRoot = safe::links::fallback_manual_root
+# pending (docstring batch 9): Lean.errorExplanationManualDomain = safe::links::error_explanation_manual_domain
+# pending (docstring batch 9): Lean.manualDomains = safe::links::manual_domains
+# pending (docstring batch 9): Lean.validateBuiltinDocString = safe::links::entries::validate_builtin_doc_string
