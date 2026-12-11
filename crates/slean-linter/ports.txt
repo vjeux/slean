@@ -272,3 +272,5 @@ Lean.Linter.instInhabitedDeprecationEntry.default = derived::lean_linter_inst_in
 Lean.Linter.instInhabitedLinterSetsState = derived::lean_linter_inst_inhabited_linter_sets_state
 Lean.Linter.instInhabitedLinterSetsState.default = derived::lean_linter_inst_inhabited_linter_sets_state_default
 # ---- end of derived instances ----
+# pending (startup, off until its landing gate): _private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2 = env_linter_frontend::builtin_env_linter_attr::init_fn_builtin_env_linter_attr
+# pending (startup, off until its landing gate): _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = code_quality_frontend::package_code_quality_check_attr::init_fn_package_code_quality_check_attr
