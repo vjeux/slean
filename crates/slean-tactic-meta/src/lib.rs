@@ -13,6 +13,7 @@ pub mod ext;
 pub mod helpers;
 pub mod meta;
 pub mod quote;
+pub mod cbv_try_startup;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {

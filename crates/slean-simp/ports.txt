@@ -757,3 +757,17 @@ _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int.0.Int.reduceUnary = builtin_s
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
 Lean.Meta.Tactic.Simp.Arith.Int = module
 Lean.Meta.Tactic.Simp.Arith.Nat = module
+
+# startup (tactics, ported from source for the all-Rust link; on with its gate under load)
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1097110872._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_discharge
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1156789139._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_rewrite
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1418113237._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_unify
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1719608285._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.2225316046._hygCtx._hyg.2 = simp_trace_startup::init_fn_debug_meta_tactic_simp_congr
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.337957312._hygCtx._hyg.2 = simp_trace_startup::init_fn_debug_meta_tactic_simp
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.3870689133._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_congr
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.4009644764._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_backward_def_eq
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.581839081._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_num_steps
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.768544759._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_loop_protection
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.793727544._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_ground
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.888696210._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_heads

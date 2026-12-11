@@ -106,6 +106,7 @@ pub mod var_rename;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod grind_trace_startup;
 pub mod options_startup;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
