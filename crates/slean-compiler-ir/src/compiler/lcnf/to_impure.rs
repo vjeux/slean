@@ -945,3 +945,49 @@ pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_err
         true,
     )
 }
+
+slean_core::static_name! {
+    TAGGED_RETURN = "tagged_return";
+}
+
+/// `taggedReturnAttr`'s own name, `decl_name%` of a `private` declaration.
+fn tagged_return_attr_name() -> Name {
+    let n = slean_core::rt::names::name(&["_private", "Lean", "Compiler", "LCNF", "ToImpure"]);
+    let n = Name::num(n, Nat::from_u64(0));
+    let n = Name::str(n, lean_obj::LString::new("Lean"));
+    let n = Name::str(n, lean_obj::LString::new("Compiler"));
+    let n = Name::str(n, lean_obj::LString::new("LCNF"));
+    Name::str(n, lean_obj::LString::new("taggedReturnAttr"))
+}
+
+/// `builtin_initialize taggedReturnAttr : TagAttribute ← registerTagAttribute `tagged_return
+/// "mark extern definition to always return tagged values"`: its `initFn`, the defaults spelled
+/// out (`validate := fun _ => pure ()`, `ref := decl_name%`, `applicationTime :=
+/// .afterTypeChecking`, `asyncMode := .mainOnly`, `logWrites := false`).
+pub fn init_fn_tagged_return_attr()
+-> Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::lean::attributes::AttributeApplicationTime;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::attributes::register_tag_attribute(
+        TAGGED_RETURN.get().clone(),
+        lean_obj::LString::new("mark extern definition to always return tagged values"),
+        tagged_return_attr_validate().into_obj(),
+        tagged_return_attr_name(),
+        AttributeApplicationTime::AfterTypeChecking as u8,
+        AsyncMode::main_only(),
+        false,
+    )
+}
+
+/// `taggedReturnAttr`'s `validate := fun _ => pure ()`.
+pub fn init_fn_tagged_return_attr_lam_0(
+    _m: &mut lean_types::monad::CoreM<'_>,
+    _decl: &Obj,
+) -> Result<Obj, Exception> {
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn tagged_return_attr_validate() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpure_1721792695____hygCtx___hyg_2____boxed" / 4;
+}

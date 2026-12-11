@@ -323,6 +323,9 @@ Lean.Compiler.LCNF.isSimpleGroundDecl = compiler::lcnf::simple_ground_expr::is_s
 Lean.Compiler.LCNF.uint64ToByteArrayLE = compiler::lcnf::simple_ground_expr::uint64_to_byte_array_le
 _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround = compiler::lcnf::simple_ground_expr::decl_detect_simple_ground_entry
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.1728217338._hygCtx._hyg.2 = compiler::lcnf::simple_ground_expr::init_fn_trace
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2 = compiler::lcnf::simple_ground_expr::init_fn_ext
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2 = compiler::lcnf::simple_ground_expr::init_fn_ext_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2 = compiler::lcnf::simple_ground_expr::init_fn_ext_lam_1
 # Lean.Compiler.LCNF.EmitUtil:
 Lean.Compiler.LCNF.collectUsedDecls = compiler::lcnf::emit_util::collect_used_decls
 Lean.Compiler.LCNF.usesModuleFrom = compiler::lcnf::emit_util::uses_module_from
@@ -352,6 +355,8 @@ _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = c
 Lean.Compiler.LCNF.lowerResultType = compiler::lcnf::to_impure::lower_result_type_entry
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = compiler::lcnf::to_impure::decl_to_impure
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpure.6355896._hygCtx._hyg.2 = compiler::lcnf::to_impure::init_fn_trace
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2 = compiler::lcnf::to_impure::init_fn_tagged_return_attr
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2 = compiler::lcnf::to_impure::init_fn_tagged_return_attr_lam_0 (via Lean.Core.CoreM)
 # Lean.Compiler.LCNF.ExplicitBoxing:
 _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2 = compiler::lcnf::explicit_boxing::init_fn
 _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion = compiler::lcnf::explicit_boxing::requires_boxed_version_entry

@@ -849,3 +849,76 @@ pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_err
         true,
     )
 }
+
+/// `builtin_initialize simpleGroundDeclExt : EnvExtension SimpleGroundExtState ←
+/// registerEnvExtension (pure {}) (asyncMode := .sync) (replay? := some …)`: its `initFn`, the
+/// defaults spelled out (`name := decl_name%`, `trackGen := false`, `logWrites := false`).
+pub fn init_fn_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let empty = SimpleGroundExtState::mk(
+        PersistentHashMap::<Name, SimpleGroundExpr>::empty().into_obj(),
+        List::nil(),
+    );
+    lean_calls::lean::environment::register_env_extension::<SimpleGroundExtState>(
+        simple_ground_decl_ext_mk_initial(empty.into_obj()).into_obj(),
+        LOption::some(simple_ground_decl_ext_replay().into_obj()),
+        AsyncMode::sync(),
+        private_name(),
+        false,
+        false,
+    )
+    .map(Value::into_obj)
+}
+
+/// `simpleGroundDeclExt`'s own name, `decl_name%` of a `private` declaration.
+fn private_name() -> Name {
+    let n =
+        slean_core::rt::names::name(&["_private", "Lean", "Compiler", "LCNF", "SimpleGroundExpr"]);
+    let n = Name::num(n, Nat::from_u64(0));
+    let n = Name::str(n, LString::new("Lean"));
+    let n = Name::str(n, LString::new("Compiler"));
+    let n = Name::str(n, LString::new("LCNF"));
+    Name::str(n, LString::new("simpleGroundDeclExt"))
+}
+
+/// `initFn`'s `pure {}`, the initial state passed in (an `IO` action's result).
+pub fn init_fn_ext_lam_1(initial: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(initial))
+}
+
+/// `initFn`'s `replay?`: the names `newState` added after `oldState`, with their expressions,
+/// added to `s`.
+pub fn init_fn_ext_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj) -> Obj {
+    let old_state = SimpleGroundExtState::cast_ref(old_state);
+    let new_state = SimpleGroundExtState::from_obj(new_state);
+    let new_names = lean_calls::lean::environment::take_new_entries(
+        new_state.rev_names().clone(),
+        old_state.rev_names(),
+    );
+    let new_map = const_names(&new_state);
+    let mut s = SimpleGroundExtState::from_obj(s);
+    for n in new_names.iter() {
+        let g = match new_map.find(n) {
+            Some(g) => g.clone(),
+            None => crate::panic_at(
+                lean_calls::lean::compiler::lcnf::simple_ground_expr::INST_INHABITED_SIMPLE_GROUND_EXPR_DEFAULT
+                    .get()
+                    .clone(),
+                "Lean.PersistentHashMap.find!",
+                "Lean.Data.PersistentHashMap",
+                178,
+                14,
+                "key is not in the map",
+            ),
+        };
+        let map = const_names(&s).clone().insert(n.clone(), g);
+        let rev = List::cons(n.clone(), s.rev_names().clone());
+        s = SimpleGroundExtState::mk(map.into_obj(), rev);
+    }
+    s.into_obj()
+}
+
+lean_obj::import! {
+    pap fn simple_ground_decl_ext_mk_initial(initial: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_4094625352____hygCtx___hyg_2____boxed" / 2;
+    pap fn simple_ground_decl_ext_replay() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_4094625352____hygCtx___hyg_2____boxed" / 4;
+}
