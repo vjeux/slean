@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 39ed81acc227abff
+//! ports.txt fingerprint: 19b48bf346f751c8
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6475,6 +6475,15 @@ lean_obj::export! {
     port "Lean.Declaration.forEachSorryM" = crate::generic::declaration_for_each_sorry_m {
         fn l_Lean_Declaration_forEachSorryM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::declaration::Declaration, x5: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Declaration_forEachSorryM___redArg(x1, x2, x3, x4, x5);
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_structure_pending;
+    port "Lean.Meta.instantiateStructDefaultValueFn?" = crate::generic::instantiate_struct_default_value_fn_q {
+        fn l_Lean_Meta_instantiateStructDefaultValueFn_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: &lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x6: lean_types::init::prelude::Name, x7: lean_types::Option<lean_types::List<lean_types::lean::level::Level>>, x8: lean_obj::LArray<lean_types::lean::expr::Expr>, x9: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_instantiateStructDefaultValueFn_x3f___boxed;
+        red_arg l_Lean_Meta_instantiateStructDefaultValueFn_x3f___redArg(x1, x2, x3, x4, x6, x7, x8, x9);
     }
 }
 

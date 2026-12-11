@@ -2340,3 +2340,203 @@ pub fn abstract_proof(
     );
     monad_bind(&monad, step1, cont1)
 }
+
+/// `instantiateStructDefaultValueFn?.go? usedFields e`: each leading lambda's field value from
+/// the Lean `fieldVal?` (in `n`), kept only when its type is defeq to the binder's (lifted);
+/// the body, without an outer `id _ a`, with the fields used.
+fn struct_default_go(
+    monad: &Monad<Obj>,
+    lift: &lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    field_val: &Obj,
+    used: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    e: Expr,
+) -> Obj {
+    let ExprView::Lam {
+        binder_name,
+        binder_type,
+        body,
+        ..
+    } = e.view()
+    else {
+        // `let_expr id _ a := e` (match_expr: `e.cleanupAnnotations`, then `id` with 2 args).
+        let r = match crate::expr_match::safe::app_args(&e, N_ID.get(), 2) {
+            Some(args) => args[1].clone(),
+            None => e.clone(),
+        };
+        let some = lean_types::Option::some(lean_types::Prod::new(used, r));
+        return monad_pure(monad, some.into_obj());
+    };
+    let fv = Closure::cast_ref(field_val).apply1(binder_name.clone().into_obj());
+    let cont = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            lift.clone().into_obj(),
+            field_val.clone(),
+            used.into_obj(),
+            binder_name.clone().into_obj(),
+            binder_type.clone().into_obj(),
+            body.clone().into_obj(),
+        ],
+        1,
+        |caps, args| {
+            let monad = Monad::cast_ref(&caps[0]);
+            let ov =
+                lean_types::Option::<Expr>::from_obj(args.into_iter().next().expect("the value"));
+            let Some(v) = ov.get().cloned() else {
+                return monad_pure(monad, lean_types::Option::<Obj>::none().into_obj());
+            };
+            let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::cast_ref(&caps[1]);
+            let check = meta_action(vec![v.clone().into_obj(), caps[5].clone()], |m, caps| {
+                let t = m.infer_type(Expr::cast_ref(&caps[0]).clone())?;
+                let ok = m.is_def_eq(t, Expr::cast_ref(&caps[1]).clone())?;
+                Ok(Obj::boxed(ok as usize))
+            });
+            let cont2 = Closure::from_fn_with(
+                vec![
+                    caps[0].clone(),
+                    caps[1].clone(),
+                    caps[2].clone(),
+                    caps[3].clone(),
+                    caps[4].clone(),
+                    caps[6].clone(),
+                    v.into_obj(),
+                ],
+                1,
+                |caps, args| {
+                    use lean_containers::TreeSetExt as _;
+                    let monad = Monad::cast_ref(&caps[0]);
+                    if args.into_iter().next().and_then(|b| b.unbox()) != Some(1) {
+                        return monad_pure(monad, lean_types::Option::<Obj>::none().into_obj());
+                    }
+                    let used =
+                        lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(
+                            &caps[3],
+                        )
+                        .clone()
+                        .insert(
+                            lean_containers::name::quick_cmp,
+                            Name::cast_ref(&caps[4]).clone(),
+                        );
+                    let b = lean_calls::lean::expr::instantiate1(
+                        Expr::cast_ref(&caps[5]),
+                        Expr::cast_ref(&caps[6]),
+                    );
+                    struct_default_go(
+                        monad,
+                        lean_types::init::prelude::MonadLiftT::cast_ref(&caps[1]),
+                        &caps[2],
+                        used,
+                        b,
+                    )
+                },
+            );
+            monad_bind(monad, lift_meta(lift, check), cont2)
+        },
+    );
+    monad_bind(monad, fv, cont)
+}
+
+slean_core::static_name! {
+    N_ID = "id";
+}
+
+/// `instantiateStructDefaultValueFn? defaultFn levels? params fieldVal?`, through the caller's
+/// dictionaries: Lean's getConstInfo, the levels (fresh universe metavariables unless given),
+/// the value instantiated and applied to `params` (each checked by defeq when the levels were
+/// not given; `none` at a non-lambda), then `go?` over the field lambdas.
+#[allow(clippy::too_many_arguments)]
+pub fn instantiate_struct_default_value_fn_q(
+    monad: Monad<Obj>,
+    env_inst: lean_types::lean::environment::MonadEnv<Obj>,
+    err: lean_types::lean::exception::MonadError<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    _ctl: &MonadControlT<Obj, Obj>,
+    default_fn: Name,
+    levels: lean_types::Option<lean_types::List<Level>>,
+    params: lean_obj::LArray<Expr>,
+    field_val: Obj,
+) -> Obj {
+    let get_info =
+        lean_calls::lean::monad_env::get_const_info(monad.clone(), env_inst, err, default_fn);
+    let cont = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            lift.into_obj(),
+            levels.into_obj(),
+            params.into_obj(),
+            field_val,
+        ],
+        1,
+        |caps, args| {
+            let monad = Monad::cast_ref(&caps[0]);
+            let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::cast_ref(&caps[1]);
+            let cinfo = args.into_iter().next().expect("the constant");
+            // `levels?.getDM (mkFreshLevelMVarsFor cinfo)` and the value: one lifted action.
+            let prep = meta_action(vec![cinfo, caps[2].clone(), caps[3].clone()], |m, caps| {
+                let cinfo = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
+                let levels = lean_types::Option::<lean_types::List<Level>>::cast_ref(&caps[1]);
+                let given = levels.get().is_some();
+                let us = match levels.get() {
+                    Some(us) => us.clone(),
+                    None => crate::meta_basic::mk_fresh_level_mvars_for(m, cinfo),
+                };
+                let n_params = lean_calls::lean::declaration::level_params(cinfo)
+                    .iter()
+                    .count();
+                if us.iter().count() != n_params {
+                    let _: Nat = lean_calls::init::prelude::panic_core(
+                        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+                        lean_obj::LString::new(
+                            "PANIC at Lean.Meta.instantiateStructDefaultValueFn? Lean.Meta.Structure:202:2: assertion violation: us.length == cinfo.levelParams.length\n  ",
+                        ),
+                    );
+                }
+                let mut val = lean_calls::lean::core_m::instantiate_value_level_params(
+                    m.core_mut(),
+                    cinfo,
+                    us,
+                    false,
+                )?;
+                for param in lean_obj::LArray::<Expr>::cast_ref(&caps[2]).iter() {
+                    let ExprView::Lam {
+                        binder_type, body, ..
+                    } = val.view()
+                    else {
+                        return Ok(lean_types::Option::<Expr>::none().into_obj());
+                    };
+                    let (t, b) = (binder_type.clone(), body.clone());
+                    if !given {
+                        let pt = m.infer_type(param.clone())?;
+                        if !m.is_def_eq(pt, t)? {
+                            return Ok(lean_types::Option::<Expr>::none().into_obj());
+                        }
+                    }
+                    val = lean_calls::lean::expr::instantiate1(&b, param);
+                }
+                Ok(lean_types::Option::some(val).into_obj())
+            });
+            let cont2 = Closure::from_fn_with(
+                vec![caps[0].clone(), caps[1].clone(), caps[4].clone()],
+                1,
+                |caps, args| {
+                    let monad = Monad::cast_ref(&caps[0]);
+                    let ov = lean_types::Option::<Expr>::from_obj(
+                        args.into_iter().next().expect("the value"),
+                    );
+                    let Some(val) = ov.get().cloned() else {
+                        return monad_pure(monad, lean_types::Option::<Obj>::none().into_obj());
+                    };
+                    struct_default_go(
+                        monad,
+                        lean_types::init::prelude::MonadLiftT::cast_ref(&caps[1]),
+                        &caps[2],
+                        lean_containers::TreeSetExt::empty(),
+                        val,
+                    )
+                },
+            );
+            monad_bind(monad, lift_meta(lift, prep), cont2)
+        },
+    );
+    monad_bind(&monad, get_info, cont)
+}
