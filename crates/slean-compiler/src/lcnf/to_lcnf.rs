@@ -1760,6 +1760,17 @@ fn find_fun(
     }
 }
 
+/// `bindCases.findFun? f`, exported.
+pub fn bind_cases_find_fun_q(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    f: FVarId,
+) -> Res<lean_types::Option<lean_types::lean::compiler::lcnf::basic::FunDecl>> {
+    Ok(match find_fun(m, &f)? {
+        Some(d) => lean_types::Option::some(d),
+        None => lean_types::Option::none(),
+    })
+}
+
 /// `bindCases.go`: `code` jumping to `jp` at its exits; a `let _x := _alt.<idx> args; return _x`
 /// becomes a jump to an auxiliary join point calling `_alt.<idx>` (one per `_alt.<idx>`), placed
 /// right after that variable's declaration.
