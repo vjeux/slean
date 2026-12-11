@@ -461,3 +461,84 @@ pub fn synthesize_with_hinting(
     term::restore(m, ex_s, true)?;
     Err(ex)
 }
+
+lean_obj::import! {
+    /// `instantiateMVars e` (TermElabM; this module's specialization).
+    fn term_instantiate_m_vars(m: &mut lean_types::monad::TermM<'_>, e: lean_types::lean::expr::Expr) -> Result<lean_types::lean::expr::Expr, Exception> =
+        "l_Lean_instantiateMVars___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval_spec__2"(e, m..6);
+    /// `throwAbortTerm` (TermElabM; this module's specialization).
+    fn term_throw_abort<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>) -> Result<T0, Exception> =
+        "l_Lean_Elab_throwAbortTerm___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval_spec__3"(_, m..6);
+    /// `throwError msg` (TermElabM; this module's specialization).
+    fn term_throw_error<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, Exception> =
+        "l_Lean_throwError___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval_spec__1"(_, msg, m..6);
+    /// `addTrace cls msg` (TermElabM; this module's specialization).
+    fn term_add_trace(m: &mut lean_types::monad::TermM<'_>, cls: Name, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, Exception> =
+        "l_Lean_addTrace___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval_spec__0"(cls, msg, m..6);
+}
+
+/// `elabTermForEval term expectedType?` (private): the term elaborated (against
+/// `expectedType?` or a fresh type), its metavariables synthesized with monad hints and
+/// instantiated, a proposition turned into its `decide`; proofs, types and unassigned
+/// metavariables are errors.
+pub fn elab_term_for_eval(
+    m: &mut lean_types::monad::TermM<'_>,
+    term: Syntax,
+    expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
+) -> R<lean_types::lean::expr::Expr> {
+    use lean_calls::lean::meta::infer_type as infer;
+    let ty = match expected_type.get() {
+        Some(t) => t.clone(),
+        None => {
+            lean_calls::lean::meta::basic::mk_fresh_type_m_var(m.inner_mut(), 0, Name::anonymous())?
+        }
+    };
+    let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+        m,
+        term,
+        lean_types::Option::some(ty.clone()),
+        true,
+        true,
+        lean_types::Option::none(),
+    )?;
+    synthesize_with_hinting(m, ty)?;
+    let e = term_instantiate_m_vars(m, e)?;
+    let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(m.inner_mut(), e.clone())?;
+    if lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+        m,
+        &mvars,
+        lean_types::Option::none(),
+    )? {
+        return term_throw_abort(m);
+    }
+    if infer::is_proof(m.inner_mut(), e.clone())? {
+        return term_throw_error(
+            m,
+            msg_text("Cannot evaluate, proofs are not computationally relevant"),
+        );
+    }
+    let e = if infer::is_prop(m.inner_mut(), e.clone())? {
+        lean_calls::lean::meta::app_builder::mk_decide(m.inner_mut(), e)?
+    } else {
+        e
+    };
+    if infer::is_type(m.inner_mut(), e.clone())? {
+        return term_throw_error(
+            m,
+            msg_text("Cannot evaluate, types are not computationally relevant"),
+        );
+    }
+    let cls = name(&["Elab", "eval"]);
+    let enabled = {
+        use slean_core::rt::trace::TraceM;
+        slean_core::rt::trace::is_tracing_enabled_for(m.inner_mut().trace_core(), &cls)
+    };
+    if enabled {
+        let msg = lean_types::lean::message::MessageData::compose(
+            msg_text("elaborated term:"),
+            lean_calls::lean::message::indent_expr(e.clone()),
+        );
+        term_add_trace(m, cls, msg)?;
+    }
+    Ok(e)
+}

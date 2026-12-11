@@ -1508,3 +1508,4 @@ _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.forEachExprWithExposedLevelMV
 # pending (batch off until the landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkFormat = builtin_eval_command::mk_format
 # pending (batch off until the landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval.mkFreshMonadApp = builtin_eval_command::mk_fresh_monad_app
 # pending (batch off until the landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval.synthesizeWithHinting = builtin_eval_command::synthesize_with_hinting
+# pending (batch off until the landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval = builtin_eval_command::elab_term_for_eval
