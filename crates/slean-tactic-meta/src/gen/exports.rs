@@ -3,7 +3,25 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1a0fa9fa9e76415c
+//! ports.txt fingerprint: 422576f583eac4bb
+
+lean_obj::export! {
+    module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
+    initializers runtime_initialize_Lean_Elab_Deriving_TypeName, meta_initialize_Lean_Elab_Deriving_TypeName, initialize_Lean_Elab_Deriving_TypeName;
+    imports [
+        Lean_Elab_Deriving_Basic: runtime_initialize_Lean_Elab_Deriving_Basic, initialize_Lean_Elab_Deriving_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Deriving_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Elab_Deriving_TypeName_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_TypeName_4279947348____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.TypeName.4279947348._hygCtx._hyg.2" = crate::deriving_type_name::init_fn_register_type_name_handler {
+        fn l___private_Lean_Elab_Deriving_TypeName_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_TypeName_4279947348____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1874,13 +1892,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_deriving_typename_pending;
-    port "_private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.TypeName.4279947348._hygCtx._hyg.2" = crate::deriving_type_name::init_fn_register_type_name_handler {
-        fn l___private_Lean_Elab_Deriving_TypeName_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_TypeName_4279947348____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-}
-
-lean_obj::export! {
     pending lean_elab_tactic_autotry_pending;
     port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3400009768._hygCtx._hyg.4" = crate::auto_try_startup::init_fn_auto_try_on_empty_proof {
         fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_3400009768____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -1907,5 +1918,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_tactic_autotry, lean_elab_tactic_calc, lean_elab_tactic_cbvsimproc, lean_elab_tactic_classical, lean_elab_tactic_config, lean_elab_tactic_conv_cbv, lean_elab_tactic_impossible, lean_elab_tactic_meta, lean_elab_tactic_rewrites, lean_elab_tactic_rwa, lean_elab_tactic_simparith, lean_elab_tactic_simptrace, lean_elab_tactic_simpa, lean_elab_tactic_simproc, lean_elab_tactic_try, lean_meta_tactic_auxlemma, lean_meta_tactic_cbv_builtincbvsimprocs_array, lean_meta_tactic_cbv_builtincbvsimprocs_core, lean_meta_tactic_cbv_builtincbvsimprocs_string, lean_meta_tactic_cbv_cbvevalext, lean_meta_tactic_cbv_cbvsimproc, lean_meta_tactic_cbv_controlflow, lean_meta_tactic_cbv_main, lean_meta_tactic_cbv_opaque, lean_meta_tactic_cbv_theoremslookup, lean_meta_tactic_cbv_util, lean_meta_tactic_ext, lean_meta_tactic_funind, lean_meta_tactic_independentof, lean_meta_tactic_try_collect, lean_meta_tactic_trythis];
+    entry_points [lean_elab_deriving_typename, lean_elab_tactic_autotry, lean_elab_tactic_calc, lean_elab_tactic_cbvsimproc, lean_elab_tactic_classical, lean_elab_tactic_config, lean_elab_tactic_conv_cbv, lean_elab_tactic_impossible, lean_elab_tactic_meta, lean_elab_tactic_rewrites, lean_elab_tactic_rwa, lean_elab_tactic_simparith, lean_elab_tactic_simptrace, lean_elab_tactic_simpa, lean_elab_tactic_simproc, lean_elab_tactic_try, lean_meta_tactic_auxlemma, lean_meta_tactic_cbv_builtincbvsimprocs_array, lean_meta_tactic_cbv_builtincbvsimprocs_core, lean_meta_tactic_cbv_builtincbvsimprocs_string, lean_meta_tactic_cbv_cbvevalext, lean_meta_tactic_cbv_cbvsimproc, lean_meta_tactic_cbv_controlflow, lean_meta_tactic_cbv_main, lean_meta_tactic_cbv_opaque, lean_meta_tactic_cbv_theoremslookup, lean_meta_tactic_cbv_util, lean_meta_tactic_ext, lean_meta_tactic_funind, lean_meta_tactic_independentof, lean_meta_tactic_try_collect, lean_meta_tactic_trythis];
 }
