@@ -8,7 +8,6 @@ use lean_calls::lean::attributes as attr_calls;
 use lean_calls::lean::declaration as decl_calls;
 use lean_calls::lean::elab::info_tree::basic as info_basic;
 use lean_calls::lean::elab::info_tree::main as info_main;
-use lean_calls::lean::elab::info_tree::util as info_util;
 use lean_calls::lean::environment as env_calls;
 use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::local_context as lctx_calls;
@@ -131,7 +130,7 @@ pub fn completion_item_resolve(
         };
         let doc_string = match id.view() {
             CompletionIdentifierView::Const { decl_name } => {
-                info_util::find_markdown_doc_string_q_at_doc_string_q(m, decl_name.clone(), true)?
+                slean_elab::info_tree::util::find_markdown_doc_string_q(m, decl_name.clone(), true)?
                     .get()
                     .map(|s| s.as_str().to_string())
             }
