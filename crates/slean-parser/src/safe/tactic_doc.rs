@@ -503,3 +503,163 @@ pub mod enumerate_entries {
         }
     }
 }
+
+/// Startup code of `Lean.Parser.Tactic.Doc`: its five persistent extensions, each descriptor
+/// function a Rust closure (`mkInitial := pure {}`, `addImportedFn := fun _ => pure {}`, the
+/// extension's `addEntryFn` and `exportEntriesFn`, `exportEntriesFnEx`'s default
+/// `fun _ s => .uniform (exportEntriesFn s)`, `statsFn`'s `fun _ => Format.nil`).
+pub mod startup {
+    use lean_containers::TreeMapExt as _;
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_obj::closure::{Closure, est_out};
+    use lean_obj::{LArray, LString, Obj, Value};
+    use lean_types::Prod;
+    use lean_types::init::prelude::{Inhabited, Name};
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    use lean_types::prelude::*;
+
+    type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;
+    type Map = TreeMap<Name, Obj>;
+
+    fn q(a: &Name, b: &Name) -> std::cmp::Ordering {
+        lean_containers::name::quick_cmp(a, b)
+    }
+
+    fn name(parts: &[&str]) -> Name {
+        parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    }
+
+    fn register(
+        ext_name: &str,
+        add_entry: fn(Map, Obj) -> Map,
+        export: fn(&Map) -> LArray<Obj>,
+    ) -> IoResult {
+        use lean_types::lean::environment::{
+            AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
+            PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
+            PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
+        };
+        let empty = || Map::empty().into_obj();
+        let mk_initial = Closure::from_fn(1, move |_| est_out(Ok(empty())));
+        let add_imported = Closure::from_fn(3, move |_| est_out(Ok(empty())));
+        let add_entry_fn = Closure::from_fn(2, move |mut args| {
+            let e = args.pop().expect("two arguments");
+            let s = Map::from_obj(args.pop().expect("two arguments"));
+            add_entry(s, e).into_obj()
+        });
+        let export_fn = Closure::from_fn(1, move |mut args| {
+            let s = Map::from_obj(args.pop().expect("one argument"));
+            export(&s).into_obj()
+        });
+        let export_ex = Closure::from_fn(2, move |mut args| {
+            let s = Map::from_obj(args.pop().expect("two arguments"));
+            let es = export(&s).into_obj();
+            OLeanEntries::<Obj>::mk(es.clone(), es.clone(), es).into_obj()
+        });
+        let stats = Closure::from_fn(1, |_| {
+            use lean_types::init::data::format::basic::{Format, FormatApi as _};
+            Format::nil().into_obj()
+        });
+        let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+            name(&["Lean", "Parser", "Tactic", "Doc", ext_name]),
+            mk_initial.into_obj(),
+            add_imported.into_obj(),
+            add_entry_fn.into_obj(),
+            export_ex.into_obj(),
+            stats.into_obj(),
+            AsyncMode::main_only(),
+            lean_types::Option::none(),
+            false,
+            false,
+        );
+        let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_fn.into_obj());
+        lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+            &Inhabited::<Obj>::from_obj(Map::empty().into_obj()),
+            descr,
+        )
+        .map(Value::into_obj)
+    }
+
+    /// `fun as (src, tgt) => as.insert src tgt`.
+    fn insert_pair(m: Map, e: Obj) -> Map {
+        let p = Prod::<Name, Obj>::from_obj(e);
+        m.insert(q, p.fst().clone(), p.snd().clone())
+    }
+
+    /// `fun es => es.foldl (fun a src tgt => a.push (src, tgt)) #[] |>.qsort (Name.quickLt ·.1 ·.1)`
+    /// (the map's keys are distinct, so the order by `quickLt` is the only one).
+    fn export_pairs(m: &Map) -> LArray<Obj> {
+        let mut v: Vec<(Name, Obj)> = m.foldl(Vec::new(), |mut v, k, d| {
+            v.push((k.clone(), d.clone()));
+            v
+        });
+        v.sort_by(|a, b| q(&a.0, &b.0));
+        LArray::from_vec(
+            v.into_iter()
+                .map(|(k, d)| Prod::<Name, Obj>::new(k, d).into_obj())
+                .collect(),
+        )
+    }
+
+    /// `tacticAlternativeExt : PersistentEnvExtension (Name × Name) (Name × Name) (NameMap Name)`.
+    pub fn init_fn_tactic_alternative_ext() -> IoResult {
+        register("tacticAlternativeExt", insert_pair, export_pairs)
+    }
+
+    /// `knownTacticTagExt : PersistentEnvExtension (Name × String × Option String) … (NameMap (String × Option String))`.
+    pub fn init_fn_known_tactic_tag_ext() -> IoResult {
+        register("knownTacticTagExt", insert_pair, export_pairs)
+    }
+
+    /// `tacticTagExt : PersistentEnvExtension (Name × Name) (Name × Name) (NameMap NameSet)`:
+    /// `addEntryFn := fun tags (decl, newTag) => tags.insert decl (tags.getD decl {} |>.insert
+    /// newTag)`, `exportEntriesFn` every `(decl, tag)` pair in order.
+    pub fn init_fn_tactic_tag_ext() -> IoResult {
+        register(
+            "tacticTagExt",
+            |tags, e| {
+                let p = Prod::<Name, Name>::from_obj(e);
+                let set = match tags.get(q, p.fst()) {
+                    Some(s) => TreeSet::<Name>::from_obj(s.clone()),
+                    None => TreeSet::<Name>::empty(),
+                };
+                let set = set.insert(q, p.snd().clone());
+                tags.insert(q, p.fst().clone(), set.into_obj())
+            },
+            |tags| {
+                let mut out: Vec<Obj> = Vec::new();
+                tags.foldl((), |(), decl, d_tags| {
+                    TreeSet::<Name>::cast_ref(d_tags).foldl((), |(), t| {
+                        out.push(Prod::<Name, Name>::new(decl.clone(), t.clone()).into_obj());
+                    });
+                });
+                LArray::from_vec(out)
+            },
+        )
+    }
+
+    /// `tacticDocExtExt : PersistentEnvExtension (Name × Array String) (Name × String) (NameMap
+    /// (Array String))`: `addEntryFn := fun es (x, ext) => es.insert x (es.getD x #[] |>.push ext)`.
+    pub fn init_fn_tactic_doc_ext_ext() -> IoResult {
+        register(
+            "tacticDocExtExt",
+            |es, e| {
+                let p = Prod::<Name, Obj>::from_obj(e);
+                let arr = match es.get(q, p.fst()) {
+                    Some(a) => LArray::<Obj>::from_obj(a.clone()),
+                    None => LArray::<Obj>::new(),
+                };
+                es.insert(q, p.fst().clone(), arr.push(p.snd().clone()).into_obj())
+            },
+            export_pairs,
+        )
+    }
+
+    /// `tacticNameExt : PersistentEnvExtension (Name × String) (Name × String) (NameMap String)`.
+    pub fn init_fn_tactic_name_ext() -> IoResult {
+        register("tacticNameExt", insert_pair, export_pairs)
+    }
+}
