@@ -249,10 +249,6 @@ slean_sym::name! {
 }
 
 lean_obj::import! {
-    // This module's specialization at `TermElabM` (`logException`, which the
-    // generic logging replaces when it lands).
-    #[slot]
-    fn log_exception(m: &mut lean_types::monad::TermM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00Lean_Elab_Tactic_elabConfig_spec__0"(ex, m..6);
     // The actions `elabConfig` wraps (as compiled Lean builds them): `withSaveInfoContext x`,
     // `withLCtx lctx localInsts x`, `Term.elabTermEnsuringType stx expectedType? ...`.
     pap fn elab_term_ensuring_type_pap(stx: lean_obj::Obj, expected_type: lean_obj::Obj, catch_ex_postpone: lean_obj::Obj, implicit_lambda: lean_obj::Obj, error_msg_header: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_elabTermEnsuringType___boxed" / 12;
@@ -439,7 +435,13 @@ fn elab_config_item(
     };
     let (path, proj_fn) = (p.fst().clone(), p.snd().clone());
     if item.bool() {
-        let ci = slean_tactic::meta::tactic::util::get_const_info(t.inner_mut(), &proj_fn)?;
+        let ci = slean_core::rt::monad_env::get_const_info_with(
+            t,
+            proj_fn.clone(),
+            &mut |t, r, msg| {
+                slean_tactic::elab::tactic::basic::add_error_message_context_term(t, r, msg)
+            },
+        )?;
         let body =
             lean_calls::lean::expr::binding_body_bang(&lean_calls::lean::declaration::r_type(&ci));
         let bool_ty = Expr::r#const(N_BOOL.get().clone(), lean_types::List::nil());
@@ -567,7 +569,7 @@ fn elab_config_body(
             {
                 return Err(ex);
             }
-            log_exception(t, ex)?;
+            slean_core::rt::log::log_exception(t, &ex)?;
             st = saved;
         }
     }

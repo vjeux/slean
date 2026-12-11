@@ -1214,6 +1214,10 @@ Lean.Elab.Command.elabVersion = builtin_command::elab_version
 Lean.Elab.Command.elabImport = builtin_command::elab_import
 Lean.Elab.Command.elabAddDeclDoc = builtin_command::elab_add_decl_doc
 Lean.Elab.Command.elabDeprecatedSyntax = builtin_command::elab_deprecated_syntax
+Lean.Elab.isDeprecatedSyntax = deprecated_syntax::exports::is_deprecated_syntax
+# unreferenced (oracle refscan fc529259: no reference in slean or Mathlib's compiled code): Lean.Elab.checkDeprecatedSyntax
+_private.Lean.Elab.DeprecatedSyntax.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedSyntax.2404873452._hygCtx._hyg.2 = deprecated_syntax::init_fn_deprecated_syntax_ext
+_private.Lean.Elab.DeprecatedSyntax.0.Lean.Linter.initFn._@.Lean.Elab.DeprecatedSyntax.3204438947._hygCtx._hyg.4 = deprecated_syntax::init_fn_linter_deprecated_syntax
 Lean.Elab.Command.elabDumpAsyncEnvState = builtin_command::elab_dump_async_env_state
 Lean.Elab.Command.elabShowDeprecatedModules = builtin_command::elab_show_deprecated_modules
 Lean.Elab.Command.elabDeprecatedModule = builtin_command::elab_deprecated_module
@@ -2080,6 +2084,12 @@ Lean.Elab.Command.instBEqAssertExists.beq = derived::lean_elab_command_inst_beq_
 Lean.Elab.Command.instBEqAssertExists = derived::lean_elab_command_inst_beq_assert_exists
 Lean.Elab.Command.instHashableAssertExists.hash = derived::lean_elab_command_inst_hashable_assert_exists_hash
 Lean.Elab.Command.instHashableAssertExists = derived::lean_elab_command_inst_hashable_assert_exists
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Elab.PreDefinition.PartialFixpoint = module
+Lean.Elab.PreDefinition.Structural = module
+Lean.Elab = module
+Lean.Elab.InfoTree = module
+Lean.Elab.ConfigEval = module
 Lean.Elab.instBEqComputeKind.beq = derived::lean_elab_inst_beq_compute_kind_beq
 Lean.Elab.instBEqComputeKind = derived::lean_elab_inst_beq_compute_kind
 Lean.Elab.instReprComputeKind.repr = derived::lean_elab_inst_repr_compute_kind_repr

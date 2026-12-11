@@ -10,14 +10,12 @@ use crate::calls;
 use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::message::{MessageData, MessageDataApi, MessageDataView};
 use lean_types::prelude::*;
 use slean_core::m;
-use slean_core::rt::core_m::CoreOps;
-use slean_core::rt::trace::TraceM;
 use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
@@ -49,11 +47,9 @@ pub fn init() {
     MSG_UNEXPECTED_GOALS.set(m!("unexpected number of goals"));
 }
 
-/// `throwError msg` in `MetaM`: the message with its context, at the current reference.
-pub fn throw_error<T>(m: &mut MetaM<'_>, msg: MessageData) -> MetaResult<T> {
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(m.inner().ref_(), msg))
-}
+/// `throwError msg` in `MetaM`: the message with its context, at the current reference (the Meta
+/// core's shared one).
+pub use slean_meta::imports::throw_error_meta as throw_error;
 
 /// `mvarId.getTag`.
 pub fn get_tag(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Name> {
@@ -545,22 +541,10 @@ pub mod exports {
     }
 }
 
-/// `getConstInfo n` at `MetaM` (`throwUnknownConstant` for a constant the environment lacks).
-pub fn get_const_info(
-    m: &mut MetaM<'_>,
-    n: &Name,
-) -> MetaResult<lean_types::lean::declaration::ConstantInfo> {
-    let info = lean_calls::lean::environment::environment_find_q_(m.env(), n.clone(), false);
-    match info.get() {
-        Some(i) => Ok(i.clone()),
-        None => slean_meta::imports::throw_unknown_constant(m, n.clone()),
-    }
-}
-
 /// `mkConstWithLevelParams c` at `MetaM`: `c` at its own universe parameters.
 pub fn mk_const_with_level_params(m: &mut MetaM<'_>, c: &Name) -> MetaResult<Expr> {
     use lean_types::lean::declaration::ConstantValApi;
-    let info = get_const_info(m, c)?;
+    let info = slean_core::rt::monad_env::get_const_info(m, c.clone())?;
     let cv = calls::constant_info_val(&info);
     let lvls: Vec<_> = cv
         .level_params()

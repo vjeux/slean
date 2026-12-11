@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b7d08cf74535f0a9
+//! ports.txt fingerprint: cecd0c7658a31702
 
 lean_obj::export! {
     module lean = "Lean";
@@ -58,6 +58,45 @@ lean_obj::export! {
         Lean_Cadical: runtime_initialize_Lean_Cadical, initialize_Lean_Cadical;
     ];
     phases runtime [runtime_initialize_Init, runtime_initialize_Lean_Data, runtime_initialize_Lean_Compiler, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Modifiers, runtime_initialize_Lean_ProjFns, runtime_initialize_Lean_Runtime, runtime_initialize_Lean_ResolveName, runtime_initialize_Lean_Attributes, runtime_initialize_Lean_Parser, runtime_initialize_Lean_ReducibilityAttrs, runtime_initialize_Lean_Elab, runtime_initialize_Lean_Class, runtime_initialize_Lean_LocalContext, runtime_initialize_Lean_MetavarContext, runtime_initialize_Lean_AuxRecursor, runtime_initialize_Lean_Meta, runtime_initialize_Lean_Util, runtime_initialize_Lean_Structure, runtime_initialize_Lean_PrettyPrinter, runtime_initialize_Lean_CoreM, runtime_initialize_Lean_ReservedNameAction, runtime_initialize_Lean_InternalExceptionId, runtime_initialize_Lean_Server, runtime_initialize_Lean_ScopedEnvExtension, runtime_initialize_Lean_DocString, runtime_initialize_Lean_DeclarationRange, runtime_initialize_Lean_LoadDynlib, runtime_initialize_Lean_Widget, runtime_initialize_Lean_Log, runtime_initialize_Lean_Linter, runtime_initialize_Lean_SubExpr, runtime_initialize_Lean_LabelAttribute, runtime_initialize_Lean_AutoDecl, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Replay, runtime_initialize_Lean_PrivateName, runtime_initialize_Lean_LibrarySuggestions, runtime_initialize_Lean_Namespace, runtime_initialize_Lean_EnvExtension, runtime_initialize_Lean_ErrorExplanation, runtime_initialize_Lean_DefEqAttrib, runtime_initialize_Lean_Shell, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Lean_OriginalConstKind, runtime_initialize_Lean_PostprocessTraces, runtime_initialize_Lean_Cadical] meta [runtime_initialize_Init];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module lean_data = "Lean.Data";
+    initializers runtime_initialize_Lean_Data, meta_initialize_Lean_Data, initialize_Lean_Data;
+    imports [
+        Lean_Data_AssocList: runtime_initialize_Lean_Data_AssocList, initialize_Lean_Data_AssocList;
+        Lean_Data_Format: runtime_initialize_Lean_Data_Format, initialize_Lean_Data_Format;
+        Lean_Data_Html: runtime_initialize_Lean_Data_Html, initialize_Lean_Data_Html;
+        Lean_Data_Json: runtime_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
+        Lean_Data_JsonRpc: runtime_initialize_Lean_Data_JsonRpc, initialize_Lean_Data_JsonRpc;
+        Lean_Data_KVMap: runtime_initialize_Lean_Data_KVMap, initialize_Lean_Data_KVMap;
+        Lean_Data_LBool: runtime_initialize_Lean_Data_LBool, initialize_Lean_Data_LBool;
+        Lean_Data_LOption: runtime_initialize_Lean_Data_LOption, initialize_Lean_Data_LOption;
+        Lean_Data_Lsp: runtime_initialize_Lean_Data_Lsp, initialize_Lean_Data_Lsp;
+        Lean_Data_Name: runtime_initialize_Lean_Data_Name, initialize_Lean_Data_Name;
+        Lean_Data_NameMap: runtime_initialize_Lean_Data_NameMap, initialize_Lean_Data_NameMap;
+        Lean_Data_OpenDecl: runtime_initialize_Lean_Data_OpenDecl, initialize_Lean_Data_OpenDecl;
+        Lean_Data_Options: runtime_initialize_Lean_Data_Options, initialize_Lean_Data_Options;
+        Lean_Data_PersistentArray: runtime_initialize_Lean_Data_PersistentArray, initialize_Lean_Data_PersistentArray;
+        Lean_Data_PersistentHashMap: runtime_initialize_Lean_Data_PersistentHashMap, initialize_Lean_Data_PersistentHashMap;
+        Lean_Data_PersistentHashSet: runtime_initialize_Lean_Data_PersistentHashSet, initialize_Lean_Data_PersistentHashSet;
+        Lean_Data_Position: runtime_initialize_Lean_Data_Position, initialize_Lean_Data_Position;
+        Lean_Data_PrefixTree: runtime_initialize_Lean_Data_PrefixTree, initialize_Lean_Data_PrefixTree;
+        Lean_Data_SMap: runtime_initialize_Lean_Data_SMap, initialize_Lean_Data_SMap;
+        Lean_Data_Trie: runtime_initialize_Lean_Data_Trie, initialize_Lean_Data_Trie;
+        Lean_Data_NameTrie: runtime_initialize_Lean_Data_NameTrie, initialize_Lean_Data_NameTrie;
+        Lean_Data_RBTree: runtime_initialize_Lean_Data_RBTree, initialize_Lean_Data_RBTree;
+        Lean_Data_RBMap: runtime_initialize_Lean_Data_RBMap, initialize_Lean_Data_RBMap;
+        Lean_Data_RArray: runtime_initialize_Lean_Data_RArray, initialize_Lean_Data_RArray;
+        Lean_Data_Iterators: runtime_initialize_Lean_Data_Iterators, initialize_Lean_Data_Iterators;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_AssocList, runtime_initialize_Lean_Data_Format, runtime_initialize_Lean_Data_Html, runtime_initialize_Lean_Data_Json, runtime_initialize_Lean_Data_JsonRpc, runtime_initialize_Lean_Data_KVMap, runtime_initialize_Lean_Data_LBool, runtime_initialize_Lean_Data_LOption, runtime_initialize_Lean_Data_Lsp, runtime_initialize_Lean_Data_Name, runtime_initialize_Lean_Data_NameMap, runtime_initialize_Lean_Data_OpenDecl, runtime_initialize_Lean_Data_Options, runtime_initialize_Lean_Data_PersistentArray, runtime_initialize_Lean_Data_PersistentHashMap, runtime_initialize_Lean_Data_PersistentHashSet, runtime_initialize_Lean_Data_Position, runtime_initialize_Lean_Data_PrefixTree, runtime_initialize_Lean_Data_SMap, runtime_initialize_Lean_Data_Trie, runtime_initialize_Lean_Data_NameTrie, runtime_initialize_Lean_Data_RBTree, runtime_initialize_Lean_Data_RBMap, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Data_Iterators] meta [];
     forward [
     ];
     aliases [];
@@ -1129,6 +1168,25 @@ lean_obj::export! {
         boxed l_Lean_PersistentHashMap_iter___boxed;
         red_arg l_Lean_PersistentHashMap_iter___redArg(x4);
     }
+}
+
+lean_obj::export! {
+    module lean_data_json = "Lean.Data.Json";
+    initializers runtime_initialize_Lean_Data_Json, meta_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
+    imports [
+        Lean_Data_Json_Stream: runtime_initialize_Lean_Data_Json_Stream, initialize_Lean_Data_Json_Stream;
+        Lean_Data_Json_Printer: runtime_initialize_Lean_Data_Json_Printer, initialize_Lean_Data_Json_Printer;
+        Lean_Data_Json_Parser: runtime_initialize_Lean_Data_Json_Parser, initialize_Lean_Data_Json_Parser;
+        Lean_Data_Json_FromToJson: runtime_initialize_Lean_Data_Json_FromToJson, initialize_Lean_Data_Json_FromToJson;
+        Lean_Data_Json_Elab: runtime_initialize_Lean_Data_Json_Elab, initialize_Lean_Data_Json_Elab;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Json_Stream, runtime_initialize_Lean_Data_Json_Printer, runtime_initialize_Lean_Data_Json_Parser, runtime_initialize_Lean_Data_Json_FromToJson, runtime_initialize_Lean_Data_Json_Elab] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -2597,6 +2655,36 @@ lean_obj::export! {
         fn l_Lean_instToStringLOption(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>) -> lean_types::init::data::to_string::basic::ToString<lean_types::lean::data::l_option::LOption<lean_obj::Obj>>;
         red_arg l_Lean_instToStringLOption___redArg(x1);
     }
+}
+
+lean_obj::export! {
+    module lean_data_lsp = "Lean.Data.Lsp";
+    initializers runtime_initialize_Lean_Data_Lsp, meta_initialize_Lean_Data_Lsp, initialize_Lean_Data_Lsp;
+    imports [
+        Lean_Data_Lsp_Basic: runtime_initialize_Lean_Data_Lsp_Basic, initialize_Lean_Data_Lsp_Basic;
+        Lean_Data_Lsp_CancelParams: runtime_initialize_Lean_Data_Lsp_CancelParams, initialize_Lean_Data_Lsp_CancelParams;
+        Lean_Data_Lsp_Capabilities: runtime_initialize_Lean_Data_Lsp_Capabilities, initialize_Lean_Data_Lsp_Capabilities;
+        Lean_Data_Lsp_Client: runtime_initialize_Lean_Data_Lsp_Client, initialize_Lean_Data_Lsp_Client;
+        Lean_Data_Lsp_Communication: runtime_initialize_Lean_Data_Lsp_Communication, initialize_Lean_Data_Lsp_Communication;
+        Lean_Data_Lsp_Diagnostics: runtime_initialize_Lean_Data_Lsp_Diagnostics, initialize_Lean_Data_Lsp_Diagnostics;
+        Lean_Data_Lsp_Extra: runtime_initialize_Lean_Data_Lsp_Extra, initialize_Lean_Data_Lsp_Extra;
+        Lean_Data_Lsp_InitShutdown: runtime_initialize_Lean_Data_Lsp_InitShutdown, initialize_Lean_Data_Lsp_InitShutdown;
+        Lean_Data_Lsp_Internal: runtime_initialize_Lean_Data_Lsp_Internal, initialize_Lean_Data_Lsp_Internal;
+        Lean_Data_Lsp_LanguageFeatures: runtime_initialize_Lean_Data_Lsp_LanguageFeatures, initialize_Lean_Data_Lsp_LanguageFeatures;
+        Lean_Data_Lsp_TextSync: runtime_initialize_Lean_Data_Lsp_TextSync, initialize_Lean_Data_Lsp_TextSync;
+        Lean_Data_Lsp_Utf16: runtime_initialize_Lean_Data_Lsp_Utf16, initialize_Lean_Data_Lsp_Utf16;
+        Lean_Data_Lsp_Workspace: runtime_initialize_Lean_Data_Lsp_Workspace, initialize_Lean_Data_Lsp_Workspace;
+        Lean_Data_Lsp_Ipc: runtime_initialize_Lean_Data_Lsp_Ipc, initialize_Lean_Data_Lsp_Ipc;
+        Lean_Data_Lsp_CodeActions: runtime_initialize_Lean_Data_Lsp_CodeActions, initialize_Lean_Data_Lsp_CodeActions;
+        Lean_Data_Lsp_Window: runtime_initialize_Lean_Data_Lsp_Window, initialize_Lean_Data_Lsp_Window;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Lsp_Basic, runtime_initialize_Lean_Data_Lsp_CancelParams, runtime_initialize_Lean_Data_Lsp_Capabilities, runtime_initialize_Lean_Data_Lsp_Client, runtime_initialize_Lean_Data_Lsp_Communication, runtime_initialize_Lean_Data_Lsp_Diagnostics, runtime_initialize_Lean_Data_Lsp_Extra, runtime_initialize_Lean_Data_Lsp_InitShutdown, runtime_initialize_Lean_Data_Lsp_Internal, runtime_initialize_Lean_Data_Lsp_LanguageFeatures, runtime_initialize_Lean_Data_Lsp_TextSync, runtime_initialize_Lean_Data_Lsp_Utf16, runtime_initialize_Lean_Data_Lsp_Workspace, runtime_initialize_Lean_Data_Lsp_Ipc, runtime_initialize_Lean_Data_Lsp_CodeActions, runtime_initialize_Lean_Data_Lsp_Window] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -5299,6 +5387,22 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_data_namemap = "Lean.Data.NameMap";
+    initializers runtime_initialize_Lean_Data_NameMap, meta_initialize_Lean_Data_NameMap, initialize_Lean_Data_NameMap;
+    imports [
+        Lean_Data_NameMap_Basic: runtime_initialize_Lean_Data_NameMap_Basic, initialize_Lean_Data_NameMap_Basic;
+        Lean_Data_NameMap_AdditionalOperations: runtime_initialize_Lean_Data_NameMap_AdditionalOperations, initialize_Lean_Data_NameMap_AdditionalOperations;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_NameMap_Basic, runtime_initialize_Lean_Data_NameMap_AdditionalOperations] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module lean_data_namemap_basic = "Lean.Data.NameMap.Basic";
     initializers runtime_initialize_Lean_Data_NameMap_Basic, meta_initialize_Lean_Data_NameMap_Basic, initialize_Lean_Data_NameMap_Basic;
     imports [
@@ -5790,6 +5894,23 @@ lean_obj::export! {
     port "Lean.Options.instToString._private_1._lam_0" = crate::data::options::to_string_inst::lambdas::opts_to_string_private_lam_0 {
         fn l_Lean_Options_instToString___private__1___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
+}
+
+lean_obj::export! {
+    module lean_data_ppcontext = "Lean.Data.PPContext";
+    initializers runtime_initialize_Lean_Data_PPContext, meta_initialize_Lean_Data_PPContext, initialize_Lean_Data_PPContext;
+    imports [
+        Lean_Data_OpenDecl: runtime_initialize_Lean_Data_OpenDecl, initialize_Lean_Data_OpenDecl;
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Lean_MetavarContext: runtime_initialize_Lean_MetavarContext, initialize_Lean_MetavarContext;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_OpenDecl, runtime_initialize_Lean_Environment, runtime_initialize_Lean_MetavarContext] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -10716,6 +10837,24 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_postprocesstraces = "Lean.PostprocessTraces";
+    initializers runtime_initialize_Lean_PostprocessTraces, meta_initialize_Lean_PostprocessTraces, initialize_Lean_PostprocessTraces;
+    imports [
+        Lean_PostprocessTraces_Basic: runtime_initialize_Lean_PostprocessTraces_Basic, initialize_Lean_PostprocessTraces_Basic;
+        Lean_PostprocessTraces_PostprocessTracesCommand: runtime_initialize_Lean_PostprocessTraces_PostprocessTracesCommand, initialize_Lean_PostprocessTraces_PostprocessTracesCommand;
+        Lean_PostprocessTraces_StoredTraces: runtime_initialize_Lean_PostprocessTraces_StoredTraces, initialize_Lean_PostprocessTraces_StoredTraces;
+        Lean_PostprocessTraces_Postprocessors: runtime_initialize_Lean_PostprocessTraces_Postprocessors, initialize_Lean_PostprocessTraces_Postprocessors;
+    ];
+    phases runtime [runtime_initialize_Lean_PostprocessTraces_Basic, runtime_initialize_Lean_PostprocessTraces_PostprocessTracesCommand, runtime_initialize_Lean_PostprocessTraces_StoredTraces, runtime_initialize_Lean_PostprocessTraces_Postprocessors] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module lean_subexpr = "Lean.SubExpr";
     initializers runtime_initialize_Lean_SubExpr, meta_initialize_Lean_SubExpr, initialize_Lean_SubExpr;
     imports [
@@ -11439,6 +11578,53 @@ lean_obj::export! {
     port "_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr" = crate::vocab::to_expr::aux_entries::mk_str_e {
         fn l___private_Lean_ToExpr_0__Lean_Name_toExprAux_mkStr(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::expr::Expr;
     }
+}
+
+lean_obj::export! {
+    module lean_util = "Lean.Util";
+    initializers runtime_initialize_Lean_Util, meta_initialize_Lean_Util, initialize_Lean_Util;
+    imports [
+        Lean_Util_CollectFVars: runtime_initialize_Lean_Util_CollectFVars, initialize_Lean_Util_CollectFVars;
+        Lean_Util_CollectLevelParams: runtime_initialize_Lean_Util_CollectLevelParams, initialize_Lean_Util_CollectLevelParams;
+        Lean_Util_CollectMVars: runtime_initialize_Lean_Util_CollectMVars, initialize_Lean_Util_CollectMVars;
+        Lean_Util_CollectLevelMVars: runtime_initialize_Lean_Util_CollectLevelMVars, initialize_Lean_Util_CollectLevelMVars;
+        Lean_Util_CollectLooseBVars: runtime_initialize_Lean_Util_CollectLooseBVars, initialize_Lean_Util_CollectLooseBVars;
+        Lean_Util_FindMVar: runtime_initialize_Lean_Util_FindMVar, initialize_Lean_Util_FindMVar;
+        Lean_Util_FindLevelMVar: runtime_initialize_Lean_Util_FindLevelMVar, initialize_Lean_Util_FindLevelMVar;
+        Lean_Util_MonadCache: runtime_initialize_Lean_Util_MonadCache, initialize_Lean_Util_MonadCache;
+        Lean_Util_PPExt: runtime_initialize_Lean_Util_PPExt, initialize_Lean_Util_PPExt;
+        Lean_Util_Path: runtime_initialize_Lean_Util_Path, initialize_Lean_Util_Path;
+        Lean_Util_Profile: runtime_initialize_Lean_Util_Profile, initialize_Lean_Util_Profile;
+        Lean_Util_RecDepth: runtime_initialize_Lean_Util_RecDepth, initialize_Lean_Util_RecDepth;
+        Lean_Util_ShareCommon: runtime_initialize_Lean_Util_ShareCommon, initialize_Lean_Util_ShareCommon;
+        Lean_Util_Sorry: runtime_initialize_Lean_Util_Sorry, initialize_Lean_Util_Sorry;
+        Lean_Util_Trace: runtime_initialize_Lean_Util_Trace, initialize_Lean_Util_Trace;
+        Lean_Util_FindExpr: runtime_initialize_Lean_Util_FindExpr, initialize_Lean_Util_FindExpr;
+        Lean_Util_ReplaceExpr: runtime_initialize_Lean_Util_ReplaceExpr, initialize_Lean_Util_ReplaceExpr;
+        Lean_Util_ForEachExpr: runtime_initialize_Lean_Util_ForEachExpr, initialize_Lean_Util_ForEachExpr;
+        Lean_Util_ForEachExprWhere: runtime_initialize_Lean_Util_ForEachExprWhere, initialize_Lean_Util_ForEachExprWhere;
+        Lean_Util_ReplaceLevel: runtime_initialize_Lean_Util_ReplaceLevel, initialize_Lean_Util_ReplaceLevel;
+        Lean_Util_FoldConsts: runtime_initialize_Lean_Util_FoldConsts, initialize_Lean_Util_FoldConsts;
+        Lean_Util_SCC: runtime_initialize_Lean_Util_SCC, initialize_Lean_Util_SCC;
+        Lean_Util_TestExtern: runtime_initialize_Lean_Util_TestExtern, initialize_Lean_Util_TestExtern;
+        Lean_Util_OccursCheck: runtime_initialize_Lean_Util_OccursCheck, initialize_Lean_Util_OccursCheck;
+        Lean_Util_HasConstCache: runtime_initialize_Lean_Util_HasConstCache, initialize_Lean_Util_HasConstCache;
+        Lean_Util_Heartbeats: runtime_initialize_Lean_Util_Heartbeats, initialize_Lean_Util_Heartbeats;
+        Lean_Util_SafeExponentiation: runtime_initialize_Lean_Util_SafeExponentiation, initialize_Lean_Util_SafeExponentiation;
+        Lean_Util_NumObjs: runtime_initialize_Lean_Util_NumObjs, initialize_Lean_Util_NumObjs;
+        Lean_Util_NumApps: runtime_initialize_Lean_Util_NumApps, initialize_Lean_Util_NumApps;
+        Lean_Util_FVarSubset: runtime_initialize_Lean_Util_FVarSubset, initialize_Lean_Util_FVarSubset;
+        Lean_Util_SortExprs: runtime_initialize_Lean_Util_SortExprs, initialize_Lean_Util_SortExprs;
+        Lean_Util_Reprove: runtime_initialize_Lean_Util_Reprove, initialize_Lean_Util_Reprove;
+        Lean_Util_ParamMinimizer: runtime_initialize_Lean_Util_ParamMinimizer, initialize_Lean_Util_ParamMinimizer;
+    ];
+    phases runtime [runtime_initialize_Lean_Util_CollectFVars, runtime_initialize_Lean_Util_CollectLevelParams, runtime_initialize_Lean_Util_CollectMVars, runtime_initialize_Lean_Util_CollectLevelMVars, runtime_initialize_Lean_Util_CollectLooseBVars, runtime_initialize_Lean_Util_FindMVar, runtime_initialize_Lean_Util_FindLevelMVar, runtime_initialize_Lean_Util_MonadCache, runtime_initialize_Lean_Util_PPExt, runtime_initialize_Lean_Util_Path, runtime_initialize_Lean_Util_Profile, runtime_initialize_Lean_Util_RecDepth, runtime_initialize_Lean_Util_ShareCommon, runtime_initialize_Lean_Util_Sorry, runtime_initialize_Lean_Util_Trace, runtime_initialize_Lean_Util_FindExpr, runtime_initialize_Lean_Util_ReplaceExpr, runtime_initialize_Lean_Util_ForEachExpr, runtime_initialize_Lean_Util_ForEachExprWhere, runtime_initialize_Lean_Util_ReplaceLevel, runtime_initialize_Lean_Util_FoldConsts, runtime_initialize_Lean_Util_SCC, runtime_initialize_Lean_Util_TestExtern, runtime_initialize_Lean_Util_OccursCheck, runtime_initialize_Lean_Util_HasConstCache, runtime_initialize_Lean_Util_Heartbeats, runtime_initialize_Lean_Util_SafeExponentiation, runtime_initialize_Lean_Util_NumObjs, runtime_initialize_Lean_Util_NumApps, runtime_initialize_Lean_Util_FVarSubset, runtime_initialize_Lean_Util_SortExprs, runtime_initialize_Lean_Util_Reprove, runtime_initialize_Lean_Util_ParamMinimizer] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -12647,6 +12833,41 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_util_profile = "Lean.Util.Profile";
+    initializers runtime_initialize_Lean_Util_Profile, meta_initialize_Lean_Util_Profile, initialize_Lean_Util_Profile;
+    imports [
+        Init_Data_OfScientific: runtime_initialize_Init_Data_OfScientific, initialize_Init_Data_OfScientific;
+        Lean_Data_Options: runtime_initialize_Lean_Data_Options, initialize_Lean_Data_Options;
+    ];
+    phases runtime [runtime_initialize_Init_Data_OfScientific, runtime_initialize_Lean_Data_Options] meta [];
+    forward [
+        l_Lean_profileitIOUnsafe(O, O, O, O, O, O) -> O; // Lean.profileitIOUnsafe def (Erased, Erased, @& Object, @& Object, Object, TObject, Void) : Object
+        l_Lean_profileitIOUnsafe___boxed(O, O, O, O, O, O, O) -> O; // Lean.profileitIOUnsafe (boxed)
+        l_Lean_profileitIOUnsafe___redArg(O, O, O, O) -> O; // Lean.profileitIOUnsafe._redArg def (@& Object, @& Object, Object, TObject, Void) : Object
+        l_Lean_profileitIOUnsafe___redArg___boxed(O, O, O, O, O) -> O; // Lean.profileitIOUnsafe._redArg (boxed)
+        l_Lean_profileitM(O, O, O, O, O, O, O, O) -> O; // Lean.profileitM def (Erased, Erased, TObject, Erased, Object, Object, TObject, TObject) : TObject
+        l_Lean_profileitM___redArg(O, O, O, O, O) -> O; // Lean.profileitM._redArg def (TObject, Object, Object, TObject, TObject) : TObject
+        l_Lean_profiler_threshold_getSecs___boxed(O) -> O; // Lean.profiler.threshold.getSecs (boxed)
+        lean_get_profiler(O) -> u8; // _private.Lean.Util.Profile.0.Lean.get_profiler def (Object) : UInt8
+        lean_get_profiler_threshold(O) -> f64; // Lean.profiler.threshold.getSecs def (Object) : Float
+    ];
+    extern_boxed [
+        l_Lean_displayCumulativeProfilingTimes___boxed = lean_display_cumulative_profiling_times(void) -> O; // Lean.displayCumulativeProfilingTimes (boxed, over its extern symbol)
+        l_Lean_profileit___boxed = lean_profileit(void, O borrowed, O borrowed, O, O) -> O; // Lean.profileit (boxed, over its extern symbol)
+    ];
+    aliases [];
+    globals [l_Lean_profiler, l_Lean_profiler_threshold];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Util_Profile_0__Lean_initFn_00___x40_Lean_Util_Profile_2256275618____hygCtx___hyg_4_ -> l_Lean_profiler, init l___private_Lean_Util_Profile_0__Lean_initFn_00___x40_Lean_Util_Profile_3464325698____hygCtx___hyg_4_ -> l_Lean_profiler_threshold] meta [];
+    port "_private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.2256275618._hygCtx._hyg.4" = crate::rec_depth_profile_startup::init_fn_profiler {
+        fn l___private_Lean_Util_Profile_0__Lean_initFn_00___x40_Lean_Util_Profile_2256275618____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx._hyg.4" = crate::rec_depth_profile_startup::init_fn_profiler_threshold {
+        fn l___private_Lean_Util_Profile_0__Lean_initFn_00___x40_Lean_Util_Profile_3464325698____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+}
+
+lean_obj::export! {
     module lean_util_profiler = "Lean.Util.Profiler";
     initializers runtime_initialize_Lean_Util_Profiler, meta_initialize_Lean_Util_Profiler, initialize_Lean_Util_Profiler;
     imports [
@@ -12857,6 +13078,24 @@ lean_obj::export! {
     port "Lean.PtrMap.find?._redArg" = crate::util::ptr_set::ptr_map_find_q_red_arg {
         fn l_Lean_PtrMap_find_x3f___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_PtrMap_find_x3f___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_util_recdepth = "Lean.Util.RecDepth";
+    initializers runtime_initialize_Lean_Util_RecDepth, meta_initialize_Lean_Util_RecDepth, initialize_Lean_Util_RecDepth;
+    imports [
+        Lean_Data_Options: runtime_initialize_Lean_Data_Options, initialize_Lean_Data_Options;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Options] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_maxRecDepth];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Util_RecDepth_0__Lean_initFn_00___x40_Lean_Util_RecDepth_797063591____hygCtx___hyg_4_ -> l_Lean_maxRecDepth] meta [];
+    port "_private.Lean.Util.RecDepth.0.Lean.initFn._@.Lean.Util.RecDepth.797063591._hygCtx._hyg.4" = crate::rec_depth_profile_startup::init_fn_max_rec_depth {
+        fn l___private_Lean_Util_RecDepth_0__Lean_initFn_00___x40_Lean_Util_RecDepth_797063591____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
 }
 
@@ -13956,5 +14195,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_iterators_producers_persistenthashmap, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findexpr, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_foreachexprwhere, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_occurscheck, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_profilerserver, lean_util_ptrset, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
+    entry_points [lean, lean_data, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_iterators_producers_persistenthashmap, lean_data_json, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_ppcontext, lean_data_persistentarray, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_postprocesstraces, lean_subexpr, lean_syntax, lean_toexpr, lean_util, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findexpr, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_foreachexprwhere, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_occurscheck, lean_util_paramminimizer, lean_util_path, lean_util_profile, lean_util_profiler, lean_util_profilerserver, lean_util_ptrset, lean_util_recdepth, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
 }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fe37f1896c3dfc20
+//! ports.txt fingerprint: 4c7e348bdf51ba7f
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -301,6 +301,25 @@ lean_obj::export! {
     port "_private.Lean.PrettyPrinter.Basic.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Basic.613194564._hygCtx._hyg.2" = crate::pretty_printer::entries_basic::init_fn_backtrack_exception_id {
         fn l___private_Lean_PrettyPrinter_Basic_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Basic_613194564____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
     }
+}
+
+lean_obj::export! {
+    module lean_prettyprinter_delaborator = "Lean.PrettyPrinter.Delaborator";
+    initializers runtime_initialize_Lean_PrettyPrinter_Delaborator, meta_initialize_Lean_PrettyPrinter_Delaborator, initialize_Lean_PrettyPrinter_Delaborator;
+    imports [
+        Lean_PrettyPrinter_Delaborator_Options: runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, initialize_Lean_PrettyPrinter_Delaborator_Options;
+        Lean_PrettyPrinter_Delaborator_SubExpr: runtime_initialize_Lean_PrettyPrinter_Delaborator_SubExpr, initialize_Lean_PrettyPrinter_Delaborator_SubExpr;
+        Lean_PrettyPrinter_Delaborator_TopDownAnalyze: runtime_initialize_Lean_PrettyPrinter_Delaborator_TopDownAnalyze, initialize_Lean_PrettyPrinter_Delaborator_TopDownAnalyze;
+        Lean_PrettyPrinter_Delaborator_Basic: runtime_initialize_Lean_PrettyPrinter_Delaborator_Basic, initialize_Lean_PrettyPrinter_Delaborator_Basic;
+        Lean_PrettyPrinter_Delaborator_Builtins: runtime_initialize_Lean_PrettyPrinter_Delaborator_Builtins, initialize_Lean_PrettyPrinter_Delaborator_Builtins;
+    ];
+    phases runtime [runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_PrettyPrinter_Delaborator_SubExpr, runtime_initialize_Lean_PrettyPrinter_Delaborator_TopDownAnalyze, runtime_initialize_Lean_PrettyPrinter_Delaborator_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Builtins] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -2722,5 +2741,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_parser, lean_parsercompiler, lean_parsercompiler_attribute, lean_prettyprinter, lean_prettyprinter_basic, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
+    entry_points [lean_parser, lean_parsercompiler, lean_parsercompiler_attribute, lean_prettyprinter, lean_prettyprinter_basic, lean_prettyprinter_delaborator, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
 }

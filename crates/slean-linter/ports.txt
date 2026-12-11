@@ -246,6 +246,8 @@ Lean.Linter.CodeQuality.getPackageCheck = code_quality_frontend::entries::get_pa
 Lean.Linter.CodeQuality.getPackageChecks = code_quality_frontend::entries::get_package_checks
 Lean.Linter.CodeQuality.runPackageChecks = code_quality_frontend::entries::run_package_checks
 
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Linter = module
 # Lean.Linter.TacticTypeCheck (tactic-meta): the whole module
 _private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.2385551297._hygCtx._hyg.4 = tactic_type_check::init_fn_linter_tactic_check_instances
 _private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.490307252._hygCtx._hyg.2 = tactic_type_check::init_fn_add_linter
@@ -260,6 +262,7 @@ _private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Lint
 
 # PersistentLintLog's MonadFileMap instance (tactic-meta)
 # pending (batch off until the landing gate): Lean.Linter.instMonadFileMapReaderTFileMapBaseIO = persistent_lint_log::inst_monad_file_map_reader_t_file_map_base_io
+
 
 # Lean.Linter.CodeQuality.Frontend's packageCheckExt (tactic-meta)
 # pending (startup, off until its landing gate): _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2 = code_quality_frontend::init_fn_package_check_ext

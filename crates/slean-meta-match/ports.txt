@@ -361,6 +361,35 @@ _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Matc
 # pending (startup, off until its landing gate): _private.Lean.Meta.SizeOf.0.Lean.Meta.initFn._@.Lean.Meta.SizeOf.3942519336._hygCtx._hyg.4 = options_startup::init_fn_gen_size_of
 # pending (startup, off until its landing gate): _private.Lean.Meta.SizeOf.0.Lean.Meta.initFn._@.Lean.Meta.SizeOf.3847602515._hygCtx._hyg.4 = options_startup::init_fn_gen_size_of_spec
 
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Meta.Constructions = module
+Lean.Meta.Match.MatcherApp = module
+# startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
+_private.Lean.Meta.Constructions.BRecOn.0.Lean.initFn._@.Lean.Meta.Constructions.BRecOn.2304625798._hygCtx._hyg.2 = meta_startup::init_fn_meta_mk_b_rec_on
+_private.Lean.Meta.Constructions.CasesOn.0.Lean.initFn._@.Lean.Meta.Constructions.CasesOn.989523109._hygCtx._hyg.2 = meta_startup::init_fn_meta_mk_cases_on
+_private.Lean.Meta.Constructions.NoConfusion.0.Lean.initFn._@.Lean.Meta.Constructions.NoConfusion.1240126624._hygCtx._hyg.2 = meta_startup::init_fn_meta_mk_no_confusion
+_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.initFn._@.Lean.Meta.IndPredBelow.3441964792._hygCtx._hyg.2 = meta_startup::init_fn_meta_ind_pred_below
+_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.3248161880._hygCtx._hyg.2 = meta_startup::init_fn_meta_match_match_eqs
+_private.Lean.Meta.SizeOf.0.Lean.Meta.initFn._@.Lean.Meta.SizeOf.726572898._hygCtx._hyg.2 = meta_startup::init_fn_meta_size_of
+_private.Lean.Meta.Match.MatchEqsExt.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqsExt.3224184366._hygCtx._hyg.2 = meta_startup::init_fn_match_eqns_ext
+_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOn.2982463813._hygCtx._hyg.2 = meta_startup::init_fn_sparse_cases_on_cache_ext
+_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOn.1625393638._hygCtx._hyg.2 = meta_startup::init_fn_sparse_cases_on_info_ext
+_private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.initFn._@.Lean.Meta.Match.MatcherInfo.3189009982._hygCtx._hyg.2 = meta_startup::init_fn_matcher_like_ext
+_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2 = meta_startup::match_congr_eqs_reserved_name_predicate
+_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2 = meta_startup::match_eqs_reserved_name_predicate
+_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2 = meta_startup::init_fn_match_congr_eqs_reserved_name_predicate
+_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2 = meta_startup::init_fn_match_eqs_reserved_name_predicate
+_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.3147303576._hygCtx._hyg.2 = meta_startup::init_fn_sparse_cases_on_eq_reserved_name_predicate
+_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.2767730534._hygCtx._hyg.2 = meta_startup::init_fn_match_congr_eqs_reserved_name_action
+_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.3170112230._hygCtx._hyg.2 = meta_startup::init_fn_match_eqs_reserved_name_action
+_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.1213293720._hygCtx._hyg.2 = meta_startup::init_fn_sparse_cases_on_eq_reserved_name_action
+_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._lam_0._@.Lean.Meta.Match.MatchPatternAttr.2799799417._hygCtx._hyg.2 = meta_startup::match_pattern_attr_validate (via Lean.Core.CoreM)
+_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._@.Lean.Meta.Match.MatchPatternAttr.2799799417._hygCtx._hyg.2 = meta_startup::init_fn_match_pattern_attr
+_private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.Match.Extension.initFn._@.Lean.Meta.Match.MatcherInfo.367541193._hygCtx._hyg.2 = meta_startup::init_fn_matcher_extension
+_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_1._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2 = meta_startup::gen_constructor_elims_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_2._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2 = meta_startup::gen_constructor_elims_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2 = meta_startup::init_fn_gen_constructor_elims_attr
+
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.Meta.instInhabitedCaseArraySizesSubgoal = derived::lean_meta_inst_inhabited_case_array_sizes_subgoal
 Lean.Meta.instInhabitedCaseArraySizesSubgoal.default = derived::lean_meta_inst_inhabited_case_array_sizes_subgoal_default

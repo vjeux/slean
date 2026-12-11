@@ -19,6 +19,7 @@ pub mod have_telescope;
 pub mod inst_globals;
 pub mod loop_protection;
 pub mod main;
+pub mod meta_startup;
 pub mod rewrite;
 pub mod runtime;
 pub mod simp_all;
@@ -33,6 +34,7 @@ pub mod types;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod options_startup;
+pub mod simp_trace_startup;
 
 /// Every C symbol slean-simp exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).

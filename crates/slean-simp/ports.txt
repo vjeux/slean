@@ -753,6 +753,46 @@ _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tact
 # Simproc's addBuiltin and BuiltinSimprocs.Int's reduceUnary (private)
 _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.addBuiltin = simproc::add_builtin
 _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int.0.Int.reduceUnary = builtin_simprocs::int::entry_reduce_unary
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Meta.Tactic.Simp.Arith.Int = module
+Lean.Meta.Tactic.Simp.Arith.Nat = module
+# startup (tactics, ported from source for the all-Rust link; on with its gate under load)
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1097110872._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_discharge
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1156789139._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_rewrite
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1418113237._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_unify
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1719608285._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.2225316046._hygCtx._hyg.2 = simp_trace_startup::init_fn_debug_meta_tactic_simp_congr
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.337957312._hygCtx._hyg.2 = simp_trace_startup::init_fn_debug_meta_tactic_simp
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.3870689133._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_congr
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.4009644764._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_backward_def_eq
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.581839081._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_num_steps
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.768544759._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_loop_protection
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.793727544._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_ground
+_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.888696210._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_heads
+# startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
+_private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.Attr.1436443379._hygCtx._hyg.2 = meta_startup::init_fn_seval_simp_attr
+_private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.Attr.3725168437._hygCtx._hyg.2 = meta_startup::init_fn_simp_simp_attr
+_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.774992428._hygCtx._hyg.2 = meta_startup::init_fn_congr_hypothesis_failed_exception_id
+_private.Lean.Meta.Tactic.Simp.SimpAll.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpAll.816399212._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_simp_all
+_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3898756595._hygCtx._hyg.2 = meta_startup::init_fn_congr_extension
+_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2 = meta_startup::congr_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2 = meta_startup::congr_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2 = meta_startup::init_fn_congr_attr
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1481072680._hygCtx._hyg.2 = meta_startup::init_fn_builtin_simproc_decls_ref
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1881898657._hygCtx._hyg.2 = meta_startup::init_fn_simproc_decl_ext
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.4225812397._hygCtx._hyg.2 = meta_startup::init_fn_builtin_simprocs_ref
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1207380286._hygCtx._hyg.2 = meta_startup::init_fn_builtin_s_evalprocs_ref
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.2499117766._hygCtx._hyg.2 = meta_startup::init_fn_simproc_extension_map_ref
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.3132623482._hygCtx._hyg.2 = meta_startup::init_fn_simproc_extension
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.302158981._hygCtx._hyg.2 = meta_startup::init_fn_simproc_s_eval_extension
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_1._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2 = meta_startup::simproc_builtin_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_0._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2 = meta_startup::simproc_builtin_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2 = meta_startup::init_fn_simproc_builtin_attr
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_1._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2 = meta_startup::seval_proc_builtin_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_0._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2 = meta_startup::seval_proc_builtin_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2 = meta_startup::init_fn_seval_proc_builtin_attr
+
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.Meta.instInhabitedOrigin = derived::lean_meta_inst_inhabited_origin
 Lean.Meta.instInhabitedOrigin.default = derived::lean_meta_inst_inhabited_origin_default

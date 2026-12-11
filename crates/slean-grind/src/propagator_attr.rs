@@ -75,10 +75,115 @@ pub fn register_builtin_downward_propagator(decl_name: Name, proc_: Obj) -> Resu
     register_builtin_propagator_core(decl_name, false, proc_)
 }
 
-lean_obj::import! {
-    // `resolveGlobalConstNoOverload` at `MetaM` (this module's specialization).
-    #[slot]
-    fn resolve_global_const_no_overload(m: &mut MetaM<'_>, id: Syntax) -> core::result::Result<Name, lean_types::lean::exception::Exception> = "l_Lean_resolveGlobalConstNoOverload___at___00__private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_addBuiltin_spec__0"(id, m..4);
+/// `withRef ref x` at `MetaM`: `x` with Core's reference at `ref` when it has a position.
+fn with_ref<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+    use lean_types::lean::core_m::ContextApi as _;
+    let core_ctx = m.inner().ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core_ctx = core_ctx.with_ref(new_ref);
+    m.with_inner(|core| core.rebind(&core_ctx), f)
+}
+
+/// `throwErrorAt ref msg` at `MetaM`.
+fn throw_error_at<T>(
+    m: &mut MetaM<'_>,
+    r: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<T, lean_types::lean::exception::Exception> {
+    with_ref(m, r, |m| slean_meta::imports::throw_error_meta(m, msg))
+}
+
+/// `resolveGlobalConstNoOverload id` at `MetaM` (src/Lean/ResolveName.lean): the identifier's
+/// preresolved declarations, else (at the identifier) its global resolutions without a field
+/// projection, which must exist (`throwUnknownConstantAt`); exactly one, else the ambiguity error.
+fn resolve_global_const_no_overload(
+    m: &mut MetaM<'_>,
+    id: &Syntax,
+) -> Result<Name, lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{PreresolvedView, SyntaxView};
+    let cs: Vec<Name> = match id.view() {
+        SyntaxView::Ident {
+            val, preresolved, ..
+        } => {
+            let pre: Vec<Name> = preresolved
+                .iter()
+                .filter_map(|p| match p.view() {
+                    PreresolvedView::Decl { n, fields } if fields.is_nil() => Some(n.clone()),
+                    _ => None,
+                })
+                .collect();
+            if !pre.is_empty() {
+                pre
+            } else {
+                let n = val.clone();
+                with_ref(m, id, |m| {
+                    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+                    use slean_core::rt::core_m::CoreOps as _;
+                    let ctx = m.inner().ctx().clone();
+                    let opts = lean_calls::lean::core_m::checked_options(&ctx);
+                    let cs = lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
+                        m.inner().env(),
+                        &opts,
+                        ctx.to_cold().curr_namespace().clone(),
+                        ctx.to_cold().open_decls().clone(),
+                        n.clone(),
+                    );
+                    let cs: Vec<Name> = cs
+                        .iter()
+                        .filter(|c| c.snd().is_nil())
+                        .map(|c| c.fst().clone())
+                        .collect();
+                    if cs.is_empty() {
+                        return slean_meta::imports::throw_unknown_constant::<lean_obj::Obj>(
+                            m,
+                            n.clone(),
+                        )
+                        .map(|_| Vec::new());
+                    }
+                    Ok(cs)
+                })?
+            }
+        }
+        _ => {
+            return throw_error_at(
+                m,
+                id,
+                slean_core::rt::message::of_str("expected identifier"),
+            );
+        }
+    };
+    if let [c] = cs.as_slice() {
+        return Ok(c.clone());
+    }
+    // `throwErrorAt id s!"ambiguous identifier `{id}`, possible interpretations: {cs.map mkConst}"`
+    // (`resolveGlobalConst` never returns an empty list).
+    let to_string = lean_obj::closure::Closure::from_obj(
+        lean_calls::init::data::format::syntax::INST_TO_STRING
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    let id_str = lean_obj::LString::from_obj(to_string.apply(vec![id.clone().into_obj()]));
+    let consts: Vec<String> = cs
+        .iter()
+        .map(|c| {
+            let e = lean_calls::lean::expr::mk_const(c.clone(), lean_types::List::nil());
+            lean_calls::lean::expr::dbg_to_string(&e)
+                .as_str()
+                .to_owned()
+        })
+        .collect();
+    let msg = format!(
+        "ambiguous identifier `{}`, possible interpretations: [{}]",
+        id_str.as_str(),
+        consts.join(", ")
+    );
+    throw_error_at(
+        m,
+        id,
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(&msg)),
+    )
 }
 
 /// `addBuiltin propagatorName stx`: the builtin initializer `registerBuiltin(Up|Down)wardPropagator
@@ -105,7 +210,7 @@ pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Re
         let mut m3 = m2.reborrow();
         let m: &mut MetaM<'_> = &mut m3;
         slean_meta::imports::without_exporting(m, |m| {
-            let decl_name = resolve_global_const_no_overload(m, id.clone())?;
+            let decl_name = resolve_global_const_no_overload(m, &id)?;
             let nil = || lean_types::List::nil();
             let f = lean_calls::lean::expr::mk_const(add_decl_name.clone(), nil());
             let args = LArray::from_vec(vec![

@@ -22,4 +22,6 @@ lean_obj::global! {
     pub static EXT_EXTENSION: lean_obj::Obj = "l_Lean_Meta_Ext_extExtension";
     /// `Lean.Meta.Ext.instInhabitedExtTheorems`
     pub static INST_INHABITED_EXT_THEOREMS: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::ext::ExtTheorems> = "l_Lean_Meta_Ext_instInhabitedExtTheorems";
+    /// `Lean.Meta.Ext.instBEqExtTheorem`
+    pub static INST_B_EQ_EXT_THEOREM: lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::ext::ExtTheorem> = "l_Lean_Meta_Ext_instBEqExtTheorem";
 }

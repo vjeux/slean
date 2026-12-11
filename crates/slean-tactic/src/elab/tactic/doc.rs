@@ -338,12 +338,6 @@ pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> O
     })
 }
 
-lean_obj::import! {
-    // `logInfo msg` at `CommandElabM` (this module's specialization).
-    #[slot]
-    fn log_info_cmd(m: &mut CommandM<'_>, msg: MessageData) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_logInfo___at___00Lean_Elab_Tactic_Doc_elabPrintTacTags_spec__12"(msg, m..2);
-}
-
 fn line() -> MessageData {
     lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::line())
 }
@@ -493,7 +487,7 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
         line(),
         lean_calls::lean::message::join_sep(lean_types::List::from_vec(descrs), line())
     ));
-    log_info_cmd(c, m!("Available tags: ", list))?;
+    slean_core::rt::log::log_info(c, m!("Available tags: ", list))?;
     Ok(())
 }
 

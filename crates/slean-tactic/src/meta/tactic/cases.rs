@@ -887,6 +887,17 @@ pub mod exports {
     use lean_obj::{Obj, Value};
     use lean_types::{Option as LOption, Prod};
 
+    /// `mkEqAndProof lhs rhs` (private).
+    pub fn mk_eq_and_proof(
+        m: &mut MetaM<'_>,
+        lhs: Expr,
+        rhs: Expr,
+    ) -> MetaResult<Prod<Expr, Expr>> {
+        crate::init_ports();
+        let (a, b) = super::mk_eq_and_proof(m, lhs, rhs)?;
+        Ok(Prod::new(a, b))
+    }
+
     pub fn with_new_eqs(
         m: &mut MetaM<'_>,
         targets: LArray<Expr>,

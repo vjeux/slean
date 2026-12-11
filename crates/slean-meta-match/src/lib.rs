@@ -15,6 +15,7 @@ pub mod derived;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod meta_startup;
 
 pub mod constructions;
 pub mod ind_pred_below;

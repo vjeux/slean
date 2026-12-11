@@ -16,6 +16,7 @@ pub mod derived;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod meta_startup;
 
 pub mod abstract_s;
 pub mod alpha_share_builder;

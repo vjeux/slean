@@ -720,6 +720,15 @@ static PHASE_EVAL: lean_obj::LeanLazy<Expr> =
 static PHASE_POST: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(N_PHASE_POST.get().clone(), lean_types::List::nil()));
 
+/// `toExpr phase`: the phase's constructor constant.
+pub fn cbv_simproc_phase_to_expr(phase: CbvSimprocPhase) -> Expr {
+    match phase {
+        CbvSimprocPhase::Pre => PHASE_PRE.get().clone(),
+        CbvSimprocPhase::Eval => PHASE_EVAL.get().clone(),
+        CbvSimprocPhase::Post => PHASE_POST.get().clone(),
+    }
+}
+
 /// `instance : ToExpr CbvSimprocPhase`: each phase as its constructor's constant.
 pub fn inst_to_expr_cbv_simproc_phase() -> lean_types::lean::to_expr::ToExpr<Obj> {
     use lean_types::lean::to_expr::{ToExpr, ToExprApi as _};

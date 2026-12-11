@@ -1931,3 +1931,27 @@ pub fn expand_trace_macro(
     let stx = q.node(name("Lean.Parser.Term.doNested"), vec![q.atom("do"), body]);
     Obj::new_ctor(0, [stx.into_obj(), state.into_obj()], 0).finish()
 }
+
+/// `builtin_initialize registerTraceClass `cls (inherited := b)` blocks' `initFn`s, one line per
+/// block, for a module's ported startup code: `builtin_trace_classes! { module ["Lean", "Meta",
+/// "Tactic", "Cbv"]; namespace ["Lean"]; init_fn_cbv = 4268171306: "Meta.Tactic.cbv", false; }`
+/// defines `pub fn init_fn_cbv()`, which registers the class with `ref := decl_name%`, the
+/// `initFn`'s own name (`_private.<module>.0.<namespace>.initFn._@.<module>.<ctx>._hygCtx._hyg.2`).
+#[macro_export]
+macro_rules! builtin_trace_classes {
+    (module $m:expr; namespace $ns:expr; $($(#[$doc:meta])* $init:ident = $ctx:literal : $cls:literal, $inh:literal;)*) => {$(
+        $(#[$doc])*
+        #[doc = concat!("`builtin_initialize registerTraceClass `", $cls, "` (inherited := ", stringify!($inh), "): its `initFn`.")]
+        pub fn $init() -> Result<::lean_obj::Obj, ::lean_types::init::system::io_error::Error> {
+            let module: &[&str] = &$m;
+            let mut name: ::std::vec::Vec<&str> = (&$ns as &[&str]).to_vec();
+            name.push("initFn");
+            let r = ::slean_core::rt::names::hygienic_private_name(module, &name, $ctx, 2);
+            $crate::util::trace::register_trace_class(
+                ::lean_obj::Shared::new($crate::data::options::name($cls)).into_inner(),
+                $inh,
+                r,
+            )
+        }
+    )*};
+}

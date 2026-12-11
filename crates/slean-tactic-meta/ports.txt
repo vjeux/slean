@@ -324,6 +324,44 @@ Lean.Meta.Try.Collector.OrdSet.isEmpty = meta::tactic::r#try::collect::ord_set_e
 # Deriving.TypeName's startup code: its deriving handler's registration (the handler stays compiled)
 _private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.TypeName.4279947348._hygCtx._hyg.2 = deriving_type_name::init_fn_register_type_name_handler
 
+# startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
+_private.Lean.Meta.Tactic.FunInd.0.initFn._@.Lean.Meta.Tactic.FunInd.922168289._hygCtx._hyg.2 = meta_startup::init_fn_meta_fun_ind
+_private.Lean.Meta.Tactic.AuxLemma.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.AuxLemma.830486828._hygCtx._hyg.2 = meta_startup::init_fn_aux_lemmas_ext
+_private.Lean.Meta.Tactic.Cbv.TheoremsLookup.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.TheoremsLookup.3695032707._hygCtx._hyg.2 = meta_startup::init_fn_cbv_theorems_lookup
+_private.Lean.Meta.Tactic.Ext.0.Lean.Meta.Ext.initFn._@.Lean.Meta.Tactic.Ext.3056382534._hygCtx._hyg.2 = meta_startup::init_fn_ext_extension
+_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.Opaque.1973793274._hygCtx._hyg.2 = meta_startup::init_fn_cbv_opaque_ext
+_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2896192001._hygCtx._hyg.2 = meta_startup::init_fn_cbv_eval_ext
+_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._@.Lean.Meta.Tactic.FunInd.4256658486._hygCtx._hyg.2 = meta_startup::init_fn_fun_ind_reserved_names
+_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2 = meta_startup::cbv_opaque_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._lam_2._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2 = meta_startup::cbv_opaque_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2 = meta_startup::init_fn_cbv_opaque_attr
+_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2 = meta_startup::cbv_eval_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_2._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2 = meta_startup::cbv_eval_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2 = meta_startup::init_fn_cbv_eval_attr
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.404265556._hygCtx._hyg.2 = meta_startup::init_fn_builtin_cbv_simproc_decls_ref
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.2237200659._hygCtx._hyg.2 = meta_startup::init_fn_cbv_simproc_decl_ext
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.1269018163._hygCtx._hyg.2 = meta_startup::init_fn_builtin_cbv_simprocs_ref
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.1354732816._hygCtx._hyg.2 = meta_startup::init_fn_cbv_simproc_extension
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.735115364._hygCtx._hyg.2 = meta_startup::init_fn_cbv_simproc_attr
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2 = meta_startup::cbv_simproc_builtin_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_1._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2 = meta_startup::cbv_simproc_builtin_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2 = meta_startup::init_fn_cbv_simproc_builtin_attr
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.addBuiltinCbvSimproc = meta_startup::add_builtin_cbv_simproc_entry
+# startup (tactics, ported from source for the all-Rust link; on with its gate under load)
+_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1090948466._hygCtx._hyg.2 = cbv_try_startup::init_fn_meta_tactic_cbv_unfold
+_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1674345266._hygCtx._hyg.2 = cbv_try_startup::init_fn_meta_tactic_cbv_rewrite
+_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1675791195._hygCtx._hyg.2 = cbv_try_startup::init_fn_meta_tactic_cbv_control_flow
+_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.2526460641._hygCtx._hyg.2 = cbv_try_startup::init_fn_debug_meta_tactic_cbv
+_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.3053287543._hygCtx._hyg.2 = cbv_try_startup::init_fn_meta_tactic_cbv_simprocs
+_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.4268171306._hygCtx._hyg.2 = cbv_try_startup::init_fn_meta_tactic_cbv
+_private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.4273416105._hygCtx._hyg.2 = cbv_try_startup::init_fn_debug_meta_tactic_cbv_reduce
+_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.103928808._hygCtx._hyg.2 = cbv_try_startup::init_fn_try_debug
+_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.2260799134._hygCtx._hyg.2 = cbv_try_startup::init_fn_try_debug_fun_ind
+_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.2306426978._hygCtx._hyg.2 = cbv_try_startup::init_fn_try_debug_chain
+_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.2909380237._hygCtx._hyg.2 = cbv_try_startup::init_fn_try
+_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.381124472._hygCtx._hyg.2 = cbv_try_startup::init_fn_try_collect
+_private.Lean.Meta.Tactic.Try.0.Lean.initFn._@.Lean.Meta.Tactic.Try.3813147919._hygCtx._hyg.2 = cbv_try_startup::init_fn_try_collect_fun_ind
+
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.Elab.Tactic.Try.instInhabitedTrySuggestionEntry = derived::lean_elab_tactic_try_inst_inhabited_try_suggestion_entry
 Lean.Elab.Tactic.Try.instInhabitedTrySuggestionEntry.default = derived::lean_elab_tactic_try_inst_inhabited_try_suggestion_entry_default

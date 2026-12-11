@@ -481,16 +481,6 @@ pub fn run(
 
 // ---- evalTactic ----
 
-lean_obj::import! {
-    // `checkDeprecatedSyntax` at `TacticM` (this module's specialization).
-    #[slot]
-    fn check_deprecated_syntax(m: &mut TacticM<'_>, stx: Syntax, macro_stack: List<lean_types::lean::elab::util::MacroStackElem>) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_Elab_checkDeprecatedSyntax___at___00Lean_Elab_Tactic_evalTactic_spec__2"(stx, macro_stack, m..8);
-    // `recordExtraModUseFromDecl` at `TacticM` (this module's specialization).
-    #[slot]
-    fn record_extra_mod_use_from_decl(m: &mut TacticM<'_>, decl: Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_recordExtraModUseFromDecl___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_eval_spec__3"(decl, is_meta, m..8);
-    fn is_deprecated_syntax(env: lean_types::lean::environment::LeanEnvironment, k: &Name) -> bool = "l_Lean_Elab_isDeprecatedSyntax";
-}
-
 type TacticFn = lean_types::lean::keyed_decls_attribute::AttributeEntry<lean_obj::Obj>;
 
 fn core<'m, 'a>(t: &'m mut TacticM<'a>) -> &'m mut lean_types::monad::CoreM<'a> {
@@ -746,7 +736,20 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 |t| {
                     let term_ctx = t.inner().ctx().clone();
                     if term_ctx.check_deprecated() {
-                        check_deprecated_syntax(t, stx.clone(), term_ctx.macro_stack().clone())?;
+                        let env = meta(t).env();
+                        slean_elab::deprecated_syntax::check_deprecated_syntax_with(
+                            env,
+                            &stx,
+                            term_ctx.macro_stack(),
+                            |r, msg| {
+                                log_lint_if(
+                                    t,
+                                    lean_calls::lean::elab::deprecated_syntax::SYNTAX.get(),
+                                    r,
+                                    msg,
+                                )
+                            },
+                        )?;
                     }
                     let env = meta(t).env();
                     let eval_fns = lean_calls::lean::keyed_decls_attribute::get_entries(
@@ -773,7 +776,8 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         );
                     }
                     let s = t.save_state()?;
-                    let deprecated = is_deprecated_syntax(meta(t).env(), &kind);
+                    let deprecated =
+                        slean_elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind);
                     if deprecated {
                         with_term_ctx(
                             t,
@@ -937,7 +941,9 @@ pub fn eval(
                         f.call(t, vec![stx.clone().into_obj()])
                             .map_err(Exception::from_obj)?;
                         if !eval_fn.is_builtin() {
-                            record_extra_mod_use_from_decl(t, decl_name.clone(), true)?;
+                            slean_env::extra_mod_uses::record_extra_mod_use_from_decl(
+                                t, &decl_name, true,
+                            )?;
                         }
                         Ok(())
                     })
@@ -953,9 +959,6 @@ pub fn eval(
 }
 
 lean_obj::import! {
-    // `liftMacroM` at `TacticM` (this module's specialization; `α` erased).
-    #[slot]
-    fn lift_macro_m(m: &mut TacticM<'_>, alpha: lean_obj::Obj, x: lean_obj::Obj) -> core::result::Result<Syntax, Exception> = "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_expandEval_spec__0"(alpha, x, m..8);
     fn snapshot_task_get(t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_get___redArg";
     fn snapshot_task_finished(stx: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_finished___redArg";
     fn snapshot_task_cancel_rec(inst: lean_obj::Obj, t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_cancelRec___redArg";
@@ -1028,8 +1031,8 @@ pub fn expand_eval_impl(
                 with_tactic_info_context(t, stx, |t| {
                     let x = lean_obj::closure::Closure::from_obj(mac.value().clone())
                         .apply(vec![stx.clone().into_obj()]);
-                    let stx2 = lift_macro_m(t, lean_obj::Obj::boxed(0), x)?;
-                    record_extra_mod_use_from_decl(t, decl_name.clone(), true)?;
+                    let stx2 = Syntax::from_obj(slean_elab::util::lift_macro_m(t, &x)?);
+                    record_extra_mod_use_from_decl(t, &decl_name, true)?;
                     if matches!(eval_fns.view(), ListView::Nil)
                         && matches!(ms.view(), ListView::Nil)
                     {
@@ -1167,15 +1170,6 @@ fn expand_eval_incremental(
 
 // ---- the rest of Tactic.Basic ----
 
-lean_obj::import! {
-    // `logException` at `TacticM` (this module's specialization).
-    #[slot]
-    fn log_exception(m: &mut TacticM<'_>, ex: Exception) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_Elab_logException___at___00Lean_Elab_Tactic_closeUsingOrAdmit_spec__0"(ex, m..8);
-    // `logError` at `MetaM` (this module's specialization).
-    #[slot]
-    fn log_error_meta(m: &mut MetaM<'_>, msg: MessageData) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_logError___at___00Lean_Elab_Term_reportUnsolvedGoals_spec__0"(msg, m..4);
-}
-
 /// `goalsToMessageData goals`: the goals, separated by blank lines.
 pub fn goals_to_message_data(goals: &List<MVarId>) -> MessageData {
     let items: Vec<MessageData> = goals
@@ -1191,7 +1185,7 @@ pub fn report_unsolved_goals(m: &mut MetaM<'_>, goals: &List<MVarId>) -> MetaRes
         N_TACTIC_UNSOLVED_GOALS.get().clone(),
         m!("unsolved goals\n", goals_to_message_data(goals)),
     );
-    log_error_meta(m, msg)?;
+    slean_core::rt::log::log_error(m, msg)?;
     for g in goals.iter() {
         admit_goal(m, g, true)?;
     }
@@ -1213,7 +1207,7 @@ pub fn close_using_or_admit(
         |t| focus_and_done(t, tac),
         |t, ex| {
             if t.recover() {
-                log_exception(t, ex)?;
+                slean_core::rt::log::log_exception(t, &ex)?;
                 admit_goal(meta(t), &mvar_id, true)?;
                 t.set_goals(mvar_ids);
                 Ok(())
@@ -1273,7 +1267,7 @@ pub fn throw_or_log_error_at(
     msg: MessageData,
 ) -> TacticResult<()> {
     if t.recover() {
-        log_exception(t, Exception::error(r.clone(), msg)).map(drop)
+        slean_core::rt::log::log_exception(t, &Exception::error(r.clone(), msg))
     } else {
         calls::throw_error_at(meta(t), r, msg)
     }
@@ -1342,7 +1336,7 @@ pub fn with_ref<R>(t: &mut TacticM<'_>, stx: &Syntax, f: impl FnOnce(&mut Tactic
 
 /// `logException ex` at `TacticM`.
 pub fn log_exception_tactic(t: &mut TacticM<'_>, ex: Exception) -> TacticResult<()> {
-    log_exception(t, ex).map(drop)
+    slean_core::rt::log::log_exception(t, &ex)
 }
 
 /// `withRestoreOrSaveFull reusableResult? tacSnap? act` (Tactic, with Term's, Meta's and Core's
@@ -1548,9 +1542,29 @@ pub fn with_options<R>(
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     x: impl FnOnce(&mut TacticM<'_>) -> R,
 ) -> R {
+    let ctx = with_options_ctx(core(t), f);
+    with_core_ctx(t, &ctx, x)
+}
+
+/// `withOptions f x` at `MetaM`: [`with_options`]'s context, seen from `MetaM`.
+pub fn with_options_meta<R>(
+    m: &mut slean_meta::basic::MetaM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+    x: impl FnOnce(&mut slean_meta::basic::MetaM<'_>) -> R,
+) -> R {
+    let ctx = with_options_ctx(m.inner_mut(), f);
+    m.with_inner(|core| core.rebind(&ctx), x)
+}
+
+/// The core context `withOptions f` runs its computation in (the kernel's diagnostics switched
+/// in the environment first, when the new options change them).
+fn with_options_ctx(
+    c: &mut slean_core::rt::core_m::CoreM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+) -> lean_types::lean::core_m::Context {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use slean_core::rt::core_m::CoreOps;
-    let ctx = core(t).ctx().clone();
+    let ctx = c.ctx().clone();
     let current = ctx.to_cold().options().clone();
     let options = if ctx.is_recording_deps() {
         calls::lean_panic(
@@ -1562,8 +1576,8 @@ pub fn with_options<R>(
     };
     let flags = slean_core::rt::imports::option_flags_of_options(&options);
     let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
-    if slean_core::rt::imports::kernel_is_diagnostics_enabled(&core(t).env()) != diag {
-        core(t).modify_env(|env| slean_core::rt::imports::kernel_enable_diag(env, diag));
+    if slean_core::rt::imports::kernel_is_diagnostics_enabled(&c.env()) != diag {
+        c.modify_env(|env| slean_core::rt::imports::kernel_enable_diag(env, diag));
     }
     let (name, default) = slean_core::rt::imports::max_rec_depth_option();
     let max_rec_depth = slean_core::rt::options::get_nat(&options, &name, default);
@@ -1572,8 +1586,7 @@ pub fn with_options<R>(
         .clone()
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
-    with_core_ctx(t, &ctx, x)
+    ctx.with_to_cold(cold).with_option_flags(flags)
 }
 
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it
@@ -2320,14 +2333,77 @@ pub fn throw_error_at_term<T>(
     msg: MessageData,
 ) -> TacticResult<T> {
     use lean_types::lean::core_m::ContextApi as _;
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-    use slean_core::rt::trace::TraceM as _;
     let cur = t.inner().inner().ctx().r#ref().clone();
     let r = lean_calls::init::prelude::replace_ref(r, &cur);
+    let (r, msg) = add_error_message_context_term(t, r, msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `AddErrorMessageContext.add ref msg` at `TermElabM` (src/Lean/Elab/Term/TermElabM.lean):
+/// `getBetterRef` over the macro stack, the message in its context, then `addMacroStack`.
+pub fn add_error_message_context_term(
+    t: &mut lean_types::monad::TermM<'_>,
+    r: Syntax,
+    msg: MessageData,
+) -> TacticResult<(Syntax, MessageData)> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use slean_core::rt::trace::TraceM as _;
     let stack = t.ctx().macro_stack().clone();
     let r = slean_elab::util::get_better_ref(&r, &stack);
     let msg = t.inner_mut().add_message_context(msg)?;
     let opts = slean_env::core_m_ops::checked_options(t.inner().inner().ctx());
-    let msg = add_macro_stack(&opts, msg, &stack);
-    Err(Exception::error(r, msg))
+    Ok((r, add_macro_stack(&opts, msg, &stack)))
+}
+
+/// `Linter.logLintIf linterOption stx msg` (src/Lean/Linter/Init.lean) at any handle over
+/// `CoreM`: `getLinterOptions` (the options with the environment's linter sets), then `logLint`
+/// (`logWarningAt stx` of slean-linter's lint message) when the option is on.
+pub fn log_lint_if<'a, H: slean_core::rt::trace::TraceM<'a>>(
+    h: &mut H,
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    stx: &Syntax,
+    msg: MessageData,
+) -> TacticResult<()> {
+    use lean_types::BoxedApi as _;
+    use lean_types::lean::data::options::OptionApi as _;
+    let opts = slean_env::core_m_ops::checked_options(h.trace_core().ctx());
+    let env = slean_core::rt::core_m::CoreOps::env(h.trace_core());
+    let lo = lean_types::lean::linter::init::LinterOptions::mk(
+        opts,
+        lean_obj::Value::from_obj(slean_linter::init::linter_sets_of(env)),
+    );
+    if !slean_linter::init::get_linter_value(opt.name(), opt.def_value().get(), &lo) {
+        return Ok(());
+    }
+    let msg = slean_linter::init::lint_message(opt.name().clone(), stx.clone(), msg);
+    slean_core::rt::log::log_warning_at(h, stx, msg)
+}
+
+/// `recordExtraModUseFromDecl declName isMeta` at `TacticM`: slean-env's port, its environment
+/// change made `TacticM`'s `modifyEnv` (MetaM's, which also resets the Meta cache).
+pub fn record_extra_mod_use_from_decl(
+    t: &mut TacticM<'_>,
+    decl_name: &Name,
+    is_meta: bool,
+) -> TacticResult<()> {
+    let before = slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner());
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(t, decl_name, is_meta)?;
+    reset_meta_cache_if_env_changed(t, &before);
+    Ok(())
+}
+
+/// `TacticM`'s `modifyEnv` is MetaM's: after a Core-level environment change, the Meta cache
+/// reset as MetaM's `modifyEnv` does.
+pub fn reset_meta_cache_if_env_changed(
+    t: &mut TacticM<'_>,
+    before: &lean_types::lean::environment::LeanEnvironment,
+) {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let after = slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner());
+    if !lean_obj::Value::as_obj(&after).ptr_eq(lean_obj::Value::as_obj(before)) {
+        let cache = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone();
+        meta(t).state().update(|s| s.with_cache(cache));
+    }
 }

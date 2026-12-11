@@ -323,7 +323,7 @@ pub fn apply(
             let s = m.save_state()?;
             let (new_mvars, binder_infos, ty) =
                 calls::forall_meta_telescope_reducing(m, e_type.clone(), Some(i))?;
-            if calls::is_def_eq_apply(m, cfg.approx(), ty, target.clone())? {
+            if is_def_eq_apply(m, cfg.approx(), ty, target.clone())? {
                 found = Some((new_mvars, binder_infos));
                 break;
             }
@@ -335,15 +335,7 @@ pub fn apply(
             } else {
                 Some(calls::forall_meta_telescope_reducing(m, e_type.clone(), Some(lower))?.2)
             };
-            return calls::throw_apply_error(
-                m,
-                mvar_id,
-                e_type,
-                conclusion,
-                target,
-                term,
-                cfg.approx(),
-            );
+            return throw_apply_error(m, mvar_id, e_type, conclusion, target, term, cfg.approx());
         };
         postprocess_app_mvars(
             m,
@@ -410,7 +402,7 @@ pub fn apply_n(
             );
             return throw_error(m, msg);
         }
-        if !calls::is_def_eq_apply(m, use_approx_def_eq, e_type.clone(), target.clone())? {
+        if !is_def_eq_apply(m, use_approx_def_eq, e_type.clone(), target.clone())? {
             let msg = m!(
                 "Type mismatch: target is",
                 indent_expr(&target),
@@ -630,12 +622,140 @@ pub fn default_config() -> ApplyConfig {
 }
 
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs): Lean's types in, Lean's
+/// The configuration `approxDefEq` runs under: the current one with `foApprox`, `ctxApprox` and
+/// `quasiPatternApprox` on.
+fn approx_config(m: &MetaM<'_>) -> lean_types::lean::meta::basic::Config {
+    use lean_types::lean::meta::basic::{ConfigApi as _, ConfigWithKeyApi as _, ContextApi as _};
+    m.context()
+        .keyed_config()
+        .config()
+        .clone()
+        .with_fo_approx(true)
+        .with_ctx_approx(true)
+        .with_quasi_pattern_approx(true)
+}
+
+/// `isDefEqApply approx a b` (private): `isDefEqGuarded a b`, under `approxDefEq` when `approx`.
+pub fn is_def_eq_apply(m: &mut MetaM<'_>, approx: bool, a: Expr, b: Expr) -> MetaResult<bool> {
+    if approx {
+        let cfg = approx_config(m);
+        slean_meta::imports::with_config(m, cfg, |m| {
+            slean_meta::meta_basic::is_expr_def_eq_guarded(m, a, b)
+        })
+    } else {
+        slean_meta::meta_basic::is_expr_def_eq_guarded(m, a, b)
+    }
+}
+
+/// `throwApplyError mvarId eType conclusionType? targetType term? approx` (private): `apply`'s
+/// failure, its message built lazily (`MessageData.ofLazyM`) under the configuration of the
+/// failed unification.
+pub fn throw_apply_error<T>(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    e_type: Expr,
+    conclusion: Option<Expr>,
+    target: Expr,
+    term: Option<MessageData>,
+    approx: bool,
+) -> MetaResult<T> {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _};
+    let config = if approx {
+        approx_config(m)
+    } else {
+        m.context().keyed_config().config().clone()
+    };
+    let es = lean_obj::LArray::from_vec(vec![e_type.clone(), target.clone()]);
+    let lazy = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        0,
+        move |m, _| {
+            let (e_type, conclusion, target, term) = (
+                e_type.clone(),
+                conclusion.clone(),
+                target.clone(),
+                term.clone(),
+            );
+            slean_meta::imports::with_config(m, config.clone(), move |m| {
+                let term_msg = || {
+                    term.clone()
+                        .unwrap_or_else(|| slean_core::rt::message::of_str("the term"))
+                };
+                let conclusion_type = conclusion.clone().unwrap_or_else(|| e_type.clone());
+                let note = if conclusion.is_some() {
+                    slean_data::vocab::message::message_note(m!(
+                        "The full type of ",
+                        term_msg(),
+                        " is",
+                        indent_expr(&e_type)
+                    ))
+                } else {
+                    m!("")
+                };
+                let (conclusion_type, target_type) =
+                    slean_meta::check::add_pp_explicit_to_expose_diff(m, conclusion_type, target)?;
+                let word = if conclusion.is_none() {
+                    "type"
+                } else {
+                    "conclusion"
+                };
+                let unfold =
+                    slean_meta::check::mk_unfold_axioms_note(m, &conclusion_type, &target_type)?;
+                Ok(m!(
+                    "could not unify the ",
+                    word,
+                    " of ",
+                    term_msg(),
+                    indent_expr(&conclusion_type),
+                    "\nwith the goal",
+                    indent_expr(&target_type),
+                    note,
+                    unfold
+                ))
+            })
+            .map(|msg: MessageData| msg.into_obj())
+            .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
+        },
+    );
+    let msg = lean_calls::lean::meta::basic::of_lazy_m(lazy.into_obj(), es);
+    crate::meta::tactic::util::throw_tactic_ex(m, NAME_APPLY.get(), mvar_id, Some(&msg))
+}
+
 /// types out. Each builds the ports' closed terms first (the init hook is not wired yet).
 pub mod exports {
     use super::*;
     use lean_obj::LArray;
     use lean_types::lean::expr::BinderInfo;
     use lean_types::{Boxed, BoxedApi, Option as LOption, Prod};
+
+    /// `isDefEqApply approx a b` (private).
+    pub fn is_def_eq_apply(m: &mut MetaM<'_>, approx: bool, a: Expr, b: Expr) -> MetaResult<bool> {
+        crate::init_ports();
+        super::is_def_eq_apply(m, approx, a, b)
+    }
+
+    /// `throwApplyError mvarId eType conclusionType? targetType term? approx` (private; `α` erased).
+    #[allow(clippy::too_many_arguments)]
+    pub fn throw_apply_error(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        e_type: Expr,
+        conclusion: LOption<Expr>,
+        target: Expr,
+        term: LOption<MessageData>,
+        approx: bool,
+    ) -> MetaResult<lean_obj::Obj> {
+        crate::init_ports();
+        super::throw_apply_error(
+            m,
+            &mvar_id,
+            e_type,
+            conclusion.view().cloned(),
+            target,
+            term.view().cloned(),
+            approx,
+        )
+    }
 
     fn infos(bis: &LArray<Boxed<BinderInfo>>) -> Vec<BinderInfo> {
         bis.iter().map(|b| b.view()).collect()

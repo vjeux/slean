@@ -1062,9 +1062,6 @@ pub fn eval_dbg_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 lean_obj::import! {
-    // `liftMacroM` at `TacticM` (this module's specialization; `α` erased).
-    #[slot]
-    fn lift_macro_m_intro_match(m: &mut TacticM<'_>, alpha: lean_obj::Obj, x: lean_obj::Obj) -> core::result::Result<Syntax, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Tactic_evalIntroMatch_spec__0"(alpha, x, m..8);
     fn expand_match_alts_into_match_tactic_boxed(r: lean_obj::Obj, alts: lean_obj::Obj, ctx: lean_obj::Obj, st: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Term_expandMatchAltsIntoMatchTactic___boxed";
 }
 
@@ -1090,7 +1087,7 @@ fn intro_match_expand(
         let ctx = args.pop().expect("two arguments");
         expand_match_alts_into_match_tactic_boxed(c[0].clone(), c[1].clone(), ctx, st)
     });
-    lift_macro_m_intro_match(t, lean_obj::Obj::boxed(0), x.into_obj())
+    slean_elab::util::lift_macro_m(t, &x.into_obj()).map(Syntax::from_obj)
 }
 
 /// `evalSleep`: `sleep ms`.
@@ -1609,6 +1606,44 @@ pub fn find_tag_q(
     Ok(None)
 }
 
+/// `getCaseGoals.mkSuggestions names` (private): one hint suggestion per tag, the code action titled
+/// `Change case name: …`, each prefixed by its tag when there are several.
+pub fn mk_suggestions(names: &[Name]) -> LArray<lean_types::lean::meta::hint::Suggestion> {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion};
+    use lean_types::lean::meta::try_this::{Suggestion as TryThisSuggestion, SuggestionText};
+    let title = lean_obj::closure::Closure::from_fn(1, |mut args| {
+        let s = lean_obj::LString::from_obj(args.pop().expect("one argument"));
+        lean_obj::LString::new(&format!("Change case name: {}", s.as_str())).into_obj()
+    });
+    LArray::from_vec(
+        names
+            .iter()
+            .map(|n| {
+                let s = calls::name_to_string(n);
+                let pre = if names.len() == 1 {
+                    lean_types::Option::none()
+                } else {
+                    lean_types::Option::some(lean_obj::LString::new(&format!("`{s}`: ")))
+                };
+                Suggestion::mk(
+                    TryThisSuggestion::mk(
+                        SuggestionText::string(lean_obj::LString::new(&s)),
+                        pre,
+                        lean_types::Option::none(),
+                        lean_types::Option::none(),
+                        lean_types::Option::none(),
+                        lean_types::Option::some(title.clone().into_obj()),
+                    ),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    DiffGranularity::Auto,
+                )
+            })
+            .collect(),
+    )
+}
+
 /// `getCaseGoals.showTagName tagName`: ``m!"`{tagName}`"``.
 pub fn show_tag_name(tag: &Name) -> lean_types::lean::message::MessageData {
     m!("`", slean_core::rt::message::of_name(tag), "`")
@@ -1664,9 +1699,7 @@ pub fn case_not_found<T>(
                 "."
             );
             if is_original {
-                let sugg = lean_calls::lean::elab::tactic::builtin_tactic::mk_suggestions(
-                    LArray::from_vec(names.clone()),
-                );
+                let sugg = mk_suggestions(&names);
                 message_data_hint(
                     meta(t).inner_mut(),
                     msg,
@@ -1682,9 +1715,7 @@ pub fn case_not_found<T>(
         _ => {
             let msg = "Available tags:";
             if is_original {
-                let sugg = lean_calls::lean::elab::tactic::builtin_tactic::mk_suggestions(
-                    LArray::from_vec(names.clone()),
-                );
+                let sugg = mk_suggestions(&names);
                 message_data_hint(
                     meta(t).inner_mut(),
                     calls::string_to_message_data(msg),
@@ -1736,24 +1767,133 @@ pub fn get_case_goals(t: &mut TacticM<'_>, tag: &Syntax) -> TacticResult<(MVarId
     Ok((g, List::from_vec(rest)))
 }
 
-lean_obj::import! {
-    // `Elab.elabSetOption id val` and `Elab.checkDeprecatedOption optionName decl` at `TacticM`
-    // (this module's specializations).
-    #[slot]
-    fn elab_set_option_spec(m: &mut TacticM<'_>, id: Syntax, val: Syntax) -> core::result::Result<lean_types::Prod<lean_types::lean::data::options::Options, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabSetOption___at___00Lean_Elab_Tactic_elabSetOption_spec__0"(id, val, m..8);
-    #[slot]
-    fn check_deprecated_option_spec(m: &mut TacticM<'_>, name: Name, decl: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkDeprecatedOption___at___00Lean_Elab_Tactic_elabSetOption_spec__1"(name, decl, m..8);
+/// `TacticM`'s `MonadRef`, `MonadOptions`, `MonadEnv`, `MonadError` (the default
+/// `AddErrorMessageContext`), `MonadLog`, `MonadExcept` and `MonadResolveName` for slean-elab's
+/// `SetOption.lean` and `Open.lean` ports (a wrapper: the traits and the monad are both foreign to
+/// this crate).
+struct TacticH<'r, 'a>(&'r mut TacticM<'a>);
+
+impl slean_elab::info_tree::main::InfoTreeM for TacticH<'_, '_> {
+    fn get_info_state(&self) -> lean_types::lean::elab::info_tree::types::InfoState {
+        slean_elab::info_tree::main::InfoTreeM::get_info_state(&*self.0)
+    }
+    fn modify_info_state(
+        &mut self,
+        f: impl FnOnce(
+            lean_types::lean::elab::info_tree::types::InfoState,
+        ) -> lean_types::lean::elab::info_tree::types::InfoState,
+    ) {
+        slean_elab::info_tree::main::InfoTreeM::modify_info_state(&mut *self.0, f)
+    }
+}
+
+impl slean_elab::set_option::SetOptionM for TacticH<'_, '_> {
+    fn get_ref(&mut self) -> Syntax {
+        slean_core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner())
+    }
+    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
+        slean_env::core_m_ops::checked_options(self.0.inner().inner().inner().ctx())
+    }
+    fn throw_error<T>(
+        &mut self,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<T, lean_types::lean::exception::Exception> {
+        use slean_core::rt::trace::TraceM as _;
+        let r = slean_core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner());
+        let msg = self.0.add_message_context(msg)?;
+        Err(lean_types::lean::exception::Exception::error(r, msg))
+    }
+    fn log_warning(
+        &mut self,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        slean_core::rt::log::log_warning(self.0, msg)
+    }
+}
+
+impl slean_elab::open::OpenDeclM for TacticH<'_, '_> {
+    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        slean_core::rt::core_m::CoreOps::env(self.0.inner().inner().inner())
+    }
+    fn set_env(&mut self, env: lean_types::lean::environment::LeanEnvironment) {
+        // `TacticM`'s `modifyEnv` is `MetaM`'s: Core's and Meta's caches reset.
+        slean_meta::imports::meta_modify_env(self.0.inner_mut().inner_mut(), |_| env);
+    }
+    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
+        slean_env::core_m_ops::checked_options(self.0.inner().inner().inner().ctx())
+    }
+    fn get_ref(&mut self) -> Syntax {
+        slean_core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner())
+    }
+    fn error_at(
+        &mut self,
+        r: &Syntax,
+        msg: lean_types::lean::message::MessageData,
+    ) -> lean_types::lean::exception::Exception {
+        use slean_core::rt::trace::TraceM as _;
+        let cur = slean_core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner());
+        let r = lean_calls::init::prelude::replace_ref(r, &cur);
+        match self.0.add_message_context(msg) {
+            Ok(msg) => lean_types::lean::exception::Exception::error(r, msg),
+            Err(e) => e,
+        }
+    }
+    fn log_warning_at(
+        &mut self,
+        r: &Syntax,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        slean_core::rt::log::log_warning_at(self.0, r, msg)
+    }
+    fn catches(&mut self, ex: &lean_types::lean::exception::Exception) -> bool {
+        // `Core.tryCatch` under `TacticM`'s: interrupts and runtime exceptions are not caught.
+        !lean_calls::lean::exception::is_interrupt(ex)
+            && !lean_calls::lean::core_m::is_runtime(ex.clone())
+    }
+    fn get_file_map(&mut self) -> lean_types::lean::data::position::FileMap {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.0
+            .inner()
+            .inner()
+            .inner()
+            .ctx()
+            .to_cold()
+            .file_map()
+            .clone()
+    }
+    fn get_curr_namespace(&mut self) -> Name {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.0
+            .inner()
+            .inner()
+            .inner()
+            .ctx()
+            .to_cold()
+            .curr_namespace()
+            .clone()
+    }
+    fn get_open_decls(&mut self) -> lean_types::List<lean_types::lean::data::open_decl::OpenDecl> {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.0
+            .inner()
+            .inner()
+            .inner()
+            .ctx()
+            .to_cold()
+            .open_decls()
+            .clone()
+    }
 }
 
 /// `elabSetOption`: `set_option opt val in tac`.
 pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let id = syntax::arg(stx, 1);
-    let r = elab_set_option_spec(t, id.clone(), syntax::arg(stx, 3))?;
-    let (options, decl) = (r.fst().clone(), r.snd().clone());
+    let (options, decl) =
+        slean_elab::set_option::elab_set_option(&mut TacticH(t), &id, &syntax::arg(stx, 3))?;
     let opt_name =
         lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(&id));
     crate::elab::tactic::basic::with_ref(t, &id, |t| {
-        check_deprecated_option_spec(t, opt_name, decl)
+        slean_elab::set_option::check_deprecated_option(&mut TacticH(t), &opt_name, &decl)
     })?;
     let diagnostics = calls::name_beq(&lean_calls::init::prelude::get_id(&id), N_DIAGNOSTICS.get());
     crate::elab::tactic::basic::with_options(
@@ -1772,12 +1912,6 @@ pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     )
 }
 
-lean_obj::import! {
-    // `elabOpenDecl decl` at `TacticM` (this module's specialization).
-    #[slot]
-    fn elab_open_decl_spec(m: &mut TacticM<'_>, decl: Syntax) -> core::result::Result<lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, lean_types::lean::exception::Exception> = "l_Lean_Elab_OpenDecl_elabOpenDecl___at___00Lean_Elab_Tactic_evalOpen_spec__3"(decl, m..8);
-}
-
 /// `evalOpen`: `open decl in tac`, in a new scope with the declaration's namespaces open.
 pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -1787,7 +1921,7 @@ pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let (decl, tac) = (syntax::arg(stx, 1), syntax::arg(stx, 3));
     let r = (|| -> TacticResult<()> {
         push_or_pop_scope(t, true);
-        let open_decls = elab_open_decl_spec(t, decl)?;
+        let open_decls = slean_elab::open::elab_open_decl(&mut TacticH(t), &decl)?;
         let ctx = meta(t).inner().ctx().clone();
         let cold = ctx.to_cold().clone().with_open_decls(open_decls);
         let ctx = ctx.with_to_cold(cold);
@@ -2096,6 +2230,13 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 
 pub mod exports {
     use super::*;
+
+    /// `getCaseGoals.mkSuggestions names` (private).
+    pub fn mk_suggestions(names: LArray<Name>) -> LArray<lean_types::lean::meta::hint::Suggestion> {
+        crate::init_ports();
+        let names: Vec<Name> = names.iter().cloned().collect();
+        super::mk_suggestions(&names)
+    }
 
     pub fn for_each_var(
         t: &mut TacticM<'_>,

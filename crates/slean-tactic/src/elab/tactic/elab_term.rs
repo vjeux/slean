@@ -625,9 +625,6 @@ pub fn elab_as_fvar(
 }
 
 lean_obj::import! {
-    // `logWarning msg` at `TacticM` (this module's specialization).
-    #[slot]
-    fn log_warning_constructor(m: &mut TacticM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00__private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalConstructorCore_spec__1"(msg, m..8);
     // `MessageData.hint hint suggestions ref? codeActionPrefix? forceList`.
     #[slot]
     fn message_data_hint_constructor(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData, suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>, r: lean_types::Option<Syntax>, prefix: lean_types::Option<lean_obj::LString>, force_list: bool) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_MessageData_hint"(msg, suggestions, r, prefix, force_list, m..2);
@@ -708,7 +705,7 @@ fn eval_constructor_core(t: &mut TacticM<'_>, stx: &Syntax, first: bool) -> Tact
                 ),
                 hint
             );
-            log_warning_constructor(t, msg)?;
+            slean_core::rt::log::log_warning(t, msg)?;
         }
         lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
             t.inner_mut(),

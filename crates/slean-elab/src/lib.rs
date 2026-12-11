@@ -36,6 +36,7 @@ pub mod decl_util;
 pub mod declaration;
 pub mod declaration_range;
 pub mod def_view;
+pub mod deprecated_syntax;
 pub mod error_utils;
 pub mod eval;
 pub mod exception;

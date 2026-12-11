@@ -1877,18 +1877,28 @@ pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
     Ok(prf)
 }
 
-lean_obj::import! {
-    /// `recordExtraModUse` at `TacticM` (this module's specialization).
-    #[slot]
-    fn record_extra_mod_use(m: &mut lean_types::monad::TacticM<'_>, mod_name: Name, is_meta: bool) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtraModUse___at___00Lean_Elab_Tactic_Omega_omegaTactic_spec__3"(mod_name, is_meta, m..8);
-}
-
 /// `omegaTactic cfg`: closes the main goal with `omega`, as an auxiliary theorem.
 pub fn omega_tactic(
     t: &mut lean_types::monad::TacticM<'_>,
     cfg: lean_types::init::meta::defs::OmegaConfig,
 ) -> crate::runtime::TacticResult<()> {
-    record_extra_mod_use(t, N_INIT_OMEGA.get().clone(), false)?;
+    // `recordExtraModUse `Init.Omega false`: unless it is the main module.
+    {
+        let module = N_INIT_OMEGA.get().clone();
+        let main = lean_calls::lean::environment::main_module(
+            &slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner()),
+        );
+        if !lean_calls::init::prelude::name_beq(&module, &main) {
+            let before = slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner());
+            slean_env::extra_mod_uses::record_extra_mod_use_core(
+                t,
+                module,
+                false,
+                &lean_types::init::prelude::Name::anonymous(),
+            )?;
+            crate::elab::tactic::basic::reset_meta_cache_if_env_changed(t, &before);
+        }
+    }
     crate::elab::tactic::basic::lift_meta_finishing_tactic(t, move |m, g| {
         if slean_core::rt::options::get_bool(m.options(), N_TERMINAL_TACTICS_AS_SORRY.get(), false)
         {
