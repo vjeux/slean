@@ -407,3 +407,30 @@ lean_obj::import! {
     pap fn cases_eliminator_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2____boxed" / 8;
     pap fn elim_info_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed" / 5;
 }
+
+/// NormCast's `builtin_initialize normCastExt : NormCastExtension ← pure { up := ← mkSimpExt
+/// (decl_name% ++ `up), down := ← mkSimpExt (decl_name% ++ `down), squash := ← mkSimpExt
+/// (decl_name% ++ `squash) }`: its `initFn`.
+pub fn init_fn_norm_cast_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::meta::tactic::norm_cast::{NormCastExtension, NormCastExtensionApi as _};
+    let ext = |s: &str| {
+        slean_simp::simp_theorems::exports::mk_simp_ext(
+            lean_obj::Shared::new(slean_core::rt::names::name(&[
+                "Lean",
+                "Meta",
+                "NormCast",
+                "normCastExt",
+                s,
+            ]))
+            .into_inner(),
+        )
+    };
+    let up = ext("up")?;
+    let down = ext("down")?;
+    let squash = ext("squash")?;
+    Ok(
+        lean_obj::Shared::new(NormCastExtension::mk(up, down, squash))
+            .into_inner()
+            .into_obj(),
+    )
+}

@@ -146,3 +146,120 @@ pub fn init_fn_bv_enums_reserved_name_action()
 lean_obj::import! {
     pap fn bv_enums_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_4181078009____hygCtx___hyg_2____boxed" / 2;
 }
+
+/// `builtin_initialize … : Sym.Simp.SymSimpExtension ← Sym.Simp.registerSymSimpAttr attr descr`
+/// (`ref := decl_name%`).
+fn register_sym_simp_attr(
+    attr: &[&str],
+    descr: &str,
+    r: &[&str],
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    lean_calls::lean::meta::sym::simp::attr::register_sym_simp_attr(
+        lean_obj::Shared::new(slean_core::rt::names::name(attr)).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new(descr)).into_inner(),
+        lean_obj::Shared::new(slean_core::rt::names::name(r)).into_inner(),
+    )
+}
+
+/// BVDecide.Attr's `bvNormalizeExt ← Sym.Simp.registerSymSimpAttr `bv_normalize …`: its `initFn`.
+pub fn init_fn_bv_normalize_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
+{
+    register_sym_simp_attr(
+        &["bv_normalize"],
+        "simp theorems used by bv_normalize",
+        &["Lean", "Meta", "Tactic", "BVDecide", "bvNormalizeExt"],
+    )
+}
+
+/// BVDecide.Attr's `symIntToBitVecExt ← Sym.Simp.registerSymSimpAttr `int_toBitVec_sym …`: its
+/// `initFn`.
+pub fn init_fn_sym_int_to_bit_vec_ext()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_sym_simp_attr(
+        &["int_toBitVec_sym"],
+        "sym simp theorems used to convert UIntX/IntX statements into BitVec ones",
+        &["Lean", "Meta", "Tactic", "BVDecide", "symIntToBitVecExt"],
+    )
+}
+
+/// BVDecide.Attr's `int_toBitVec` attribute's `add` (`_lam_0`): the declaration added by the
+/// `int_toBitVec_meta` attribute and then by `int_toBitVec_sym` (`getAttributeImpl` and
+/// `IO.ofExcept`; their `add` called at `AttrM`).
+pub fn int_to_bit_vec_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    decl: lean_obj::Obj,
+    stx: lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::attributes::AttributeImplApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    for attr in ["int_toBitVec_meta", "int_toBitVec_sym"] {
+        let env = slean_core::rt::core_m::CoreOps::env(c);
+        let imp = match lean_calls::lean::attributes::get_attribute_impl(
+            env,
+            slean_core::rt::names::name(&[attr]),
+        )
+        .view()
+        {
+            ExceptView::Ok { a0 } => a0.clone(),
+            ExceptView::Error { a0: msg } => {
+                let r = slean_core::rt::core_m::CoreOps::ref_(c);
+                return Err(lean_types::lean::exception::Exception::error(
+                    r,
+                    slean_core::rt::message::of_text(msg.as_str()),
+                ));
+            }
+        };
+        lean_obj::closure::Closure::from_obj(imp.add().clone())
+            .call(
+                c,
+                vec![
+                    decl.clone(),
+                    stx.clone(),
+                    lean_obj::Obj::boxed(kind as usize),
+                ],
+            )
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    }
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// BVDecide.Attr's `int_toBitVec` attribute's `erase` (`_lam_1`; the attribute's name captured):
+/// the default.
+pub fn int_to_bit_vec_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: lean_obj::Obj,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    attr_cannot_be_erased(c, &attr)
+}
+
+/// BVDecide.Attr's `builtin_initialize registerBuiltinAttribute { name := `int_toBitVec, … }`: its
+/// `initFn`.
+pub fn init_fn_int_to_bit_vec_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Tactic", "BVDecide", "Attr"],
+        &["Lean", "Meta", "Tactic", "BVDecide", "initFn"],
+        846454893,
+        2,
+    );
+    let name = slean_core::rt::names::name(&["int_toBitVec"]);
+    register_builtin_attribute(
+        r,
+        name.clone(),
+        "simp theorems used to convert UIntX/IntX statements into BitVec ones",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        int_to_bit_vec_attr_add_pap(),
+        int_to_bit_vec_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(name).into_inner(),
+        )),
+    )
+}
+
+lean_obj::import! {
+    pap fn int_to_bit_vec_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 6;
+    pap fn int_to_bit_vec_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__1_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 5;
+}
