@@ -228,6 +228,11 @@ pub mod entries {
         except(super::rw(path.as_str()))
     }
 
+    /// `rewriteManualLinksCore.urlChar` (private; tactic-meta).
+    pub fn url_char(c: char) -> bool {
+        super::url_char(c)
+    }
+
     /// `validateBuiltinDocString`.
     pub fn validate_builtin_doc_string(
         doc: LString,
