@@ -85,12 +85,6 @@ pub fn get_type(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
     )
 }
 
-lean_obj::import! {
-    // `logInfo msg` at `TermElabM` (this module's specialization).
-    #[slot]
-    fn log_info_term(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00Lean_Elab_Tactic_DiscrTreeKey_evalDiscrTreeKeyCmd_spec__1"(msg, m..6);
-}
-
 /// `evalDiscrTreeKeyCmd` / `evalDiscrTreeSimpKeyCmd`: `#discr_tree_key t` and
 /// `#discr_tree_simp_key t`, the key of `t`'s type logged as a pattern.
 fn eval_key_cmd(
@@ -110,7 +104,7 @@ fn eval_key_cmd(
             t.inner_mut().inner_mut(),
             keys,
         )?;
-        log_info_term(t, msg)?;
+        slean_core::rt::log::log_info(t, msg)?;
         Ok(crate::elab::deriving::util::cmd::unit())
     })
     .map(drop)

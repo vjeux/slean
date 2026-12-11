@@ -7,27 +7,18 @@ use crate::elab::tactic::basic::{
 use crate::elab::tactic::location::{expand_opt_location, with_location};
 use crate::runtime::TacticResult;
 use crate::syntax;
-use lean_obj::{LeanStatic, Obj};
+use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::elab::tactic::location::LocationView;
-use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
-use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 use slean_meta::basic::MetaOps;
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
     t.inner_mut().inner_mut()
-}
-
-lean_obj::import! {
-    // `logWarningAt ref msg` at `TacticM` (this module's
-    // specializations).
-    #[slot]
-    fn log_warning_at(m: &mut TacticM<'_>, r: &Syntax, msg: MessageData) -> core::result::Result<Obj, Exception> = "l_Lean_logWarningAt___at___00Lean_Elab_Tactic_Cbv_evalCbv_spec__3"(r, msg, m..8);
 }
 
 /// `cbvLocalDecl fvarId`: the type of the hypothesis reduced by `cbv`, in its own `SymM`
@@ -60,7 +51,7 @@ fn usage_warning(t: &mut TacticM<'_>, stx: &Syntax, msg: &str) -> TacticResult<(
         lean_calls::lean::meta::tactic::cbv::main::WARNING.get(),
     );
     if warn {
-        log_warning_at(t, stx, crate::calls::string_to_message_data(msg))?;
+        slean_core::rt::log::log_warning_at(t, stx, crate::calls::string_to_message_data(msg))?;
     }
     Ok(())
 }

@@ -269,12 +269,16 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             crate::syntax::null_kind().clone(),
             LArray::from_vec(rest.iter().map(|p| p.raw().clone()).collect()),
         );
-        lean_calls::lean::elab::tactic::ext::log_lint_at_eval_ext(
-            t,
-            lean_obj::Value::as_obj(linter).clone(),
-            null,
+        // `Linter.logLint RCases.linter.unusedRCasesPattern stx msg`: a warning at `stx`.
+        let msg = slean_linter::init::lint_message(
+            {
+                use lean_types::lean::data::options::OptionApi as _;
+                linter.name().clone()
+            },
+            null.clone(),
             m!("`ext` did not consume the patterns ", unused),
-        )?;
+        );
+        slean_core::rt::log::log_warning_at(t, &null, msg)?;
     }
     crate::elab::tactic::basic::replace_main_goal(
         t,
@@ -482,7 +486,7 @@ pub fn mk_ext_iff_type(
     );
     let ext_thm_name = ext_thm_name.clone();
     m.with_local_context(empty, LArray::new(), move |m| {
-        let info = crate::meta::tactic::util::get_const_info(m, &ext_thm_name)?;
+        let info = slean_core::rt::monad_env::get_const_info(m, ext_thm_name.clone())?;
         let ty = lean_calls::lean::declaration::r_type(&info);
         m.forall_telescope_reducing(ty, false, false, move |m, args, ty| {
             let fail_not_eq = |m: &mut MetaM<'_>, ty: &Expr| -> MRes<Expr> {
