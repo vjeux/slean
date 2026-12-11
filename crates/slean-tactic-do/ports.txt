@@ -411,3 +411,7 @@ Lean.Elab.Tactic.VCGen.addFrameProcAttr = vc_gen::frame_proc_attr::exports::add_
 _private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.elabConfig.evalConfigItem._lam_0 = do_::vc_gen::basic::eval_config_item_lam_0 (via Lean.Elab.Term.TermElabM)
 Lean.Elab.Tactic.Do.elabConfig._redArg._lam_0 = do_::vc_gen::basic::elab_config_lam_0 (via Lean.Elab.Term.TermElabM)
 Lean.Elab.Tactic.Do.elabConfig = do_::vc_gen::basic::exports::elab_config
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.1636623291._hygCtx._hyg.4 = options_startup::init_fn_mvcgen_warning
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4 = options_startup::init_fn_experimental_vcgen
