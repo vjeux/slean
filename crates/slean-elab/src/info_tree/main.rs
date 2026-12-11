@@ -2282,3 +2282,194 @@ pub fn with_save_parent_decl_info_context_entry(
         x,
     )
 }
+
+mod saved_partial_paps {
+    lean_obj::import! {
+        pub pap fn append(trees_saved: lean_obj::Obj, trees: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__1___boxed" / 3;
+        pub pap fn set_trees(trees_saved: lean_obj::Obj, modify_info_state: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__0" / 3;
+        pub pap fn wrap(to_pure: lean_obj::Obj, tree: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__2___boxed" / 3;
+        pub pap fn tree(assignment: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, ctx_q: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__3___boxed" / 5;
+        pub pap fn trees(to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, ctx_q: lean_obj::Obj, inst_monad: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__4" / 6;
+        pub pap fn run(to_functor: lean_obj::Obj, modify_info_state: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, ctx_q: lean_obj::Obj, inst_monad: lean_obj::Obj, get_info_state: lean_obj::Obj, inst_finally: lean_obj::Obj, x: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__6" / 11;
+    }
+}
+
+/// `withSavedPartialInfoContext`'s final trees (its `_lam_1`): `{ s with trees := treesSaved ++ trees }`.
+pub fn with_saved_partial_info_context_append(
+    trees_saved: lean_obj::Obj,
+    trees: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
+    let all = lean_calls::lean::data::persistent_array::append(
+        PersistentArray::<InfoTree>::from_obj(trees_saved),
+        PersistentArray::<InfoTree>::cast_ref(trees),
+    );
+    InfoState::from_obj(s).with_trees(all).into_obj()
+}
+
+/// `withSavedPartialInfoContext`'s `modifyInfoTrees fun _ => treesSaved ++ trees` (its `_lam_0`).
+pub fn with_saved_partial_info_context_set_trees(
+    trees_saved: lean_obj::Obj,
+    modify_info_state: lean_obj::Obj,
+    trees: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let f = saved_partial_paps::append(trees_saved, trees);
+    lean_obj::closure::Closure::cast_ref(&modify_info_state).apply(vec![f.into_obj()])
+}
+
+/// `withSavedPartialInfoContext`'s `pure` of a tree under the partial context, if any (its `_lam_2`).
+pub fn with_saved_partial_info_context_wrap(
+    to_pure: lean_obj::Obj,
+    tree: lean_obj::Obj,
+    ctx_q: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        InfoTree, InfoTreeApi as _, PartialContextInfo,
+    };
+    let t = match lean_types::Option::<PartialContextInfo>::cast_ref(ctx_q).get() {
+        None => tree,
+        Some(ctx) => InfoTree::context(ctx.clone(), InfoTree::from_obj(tree)).into_obj(),
+    };
+    lean_obj::closure::Closure::cast_ref(&to_pure).apply(vec![lean_obj::Obj::boxed(0), t])
+}
+
+/// `withSavedPartialInfoContext`'s per-tree step (its `_lam_3`): the tree with the info holes
+/// substituted, under the context `ctx?` returns.
+pub fn with_saved_partial_info_context_tree(
+    assignment: &lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    ctx_q: lean_obj::Obj,
+    tree: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::elab::info_tree::types::InfoTree;
+    let tree = lean_calls::lean::elab::info_tree::basic::substitute(
+        InfoTree::from_obj(tree),
+        lean_obj::Value::cast_ref(assignment),
+    );
+    let k = saved_partial_paps::wrap(to_pure, tree.into_obj());
+    bind(&to_bind, ctx_q, k.into_obj())
+}
+
+/// `withSavedPartialInfoContext`'s finalizer after `getInfoState` (its `_lam_4`): the state's trees
+/// mapped by the per-tree step, then installed after the saved ones.
+pub fn with_saved_partial_info_context_trees(
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    ctx_q: lean_obj::Obj,
+    inst_monad: lean_obj::Obj,
+    k: lean_obj::Obj,
+    st: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
+    let st = InfoState::from_obj(st);
+    let f = saved_partial_paps::tree(
+        st.assignment().clone().into_obj(),
+        to_pure,
+        to_bind.clone(),
+        ctx_q,
+    );
+    let trees = lean_calls::lean::data::persistent_array::map_m::<InfoTree, lean_obj::Obj>(
+        lean_obj::Value::from_obj(inst_monad),
+        f.into_obj(),
+        st.trees().clone(),
+    );
+    bind(&to_bind, trees, k)
+}
+
+/// `withSavedPartialInfoContext`'s enabled branch after `getResetInfoTrees` (its `_lam_6`).
+#[allow(clippy::too_many_arguments)]
+pub fn with_saved_partial_info_context_run(
+    to_functor: lean_obj::Obj,
+    modify_info_state: lean_obj::Obj,
+    to_pure: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    ctx_q: lean_obj::Obj,
+    inst_monad: lean_obj::Obj,
+    get_info_state: lean_obj::Obj,
+    inst_finally: lean_obj::Obj,
+    x: lean_obj::Obj,
+    fst: lean_obj::Obj,
+    trees_saved: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{Functor, FunctorApi as _};
+    let map = Functor::<lean_obj::Obj>::cast_ref(&to_functor)
+        .map()
+        .clone();
+    let set = saved_partial_paps::set_trees(trees_saved, modify_info_state);
+    let trees =
+        saved_partial_paps::trees(to_pure, to_bind.clone(), ctx_q, inst_monad, set.into_obj());
+    let fin = with_info_tree_context_paps::finalizer(to_bind, get_info_state, trees.into_obj());
+    let y = lean_obj::closure::Closure::cast_ref(&inst_finally).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x,
+        fin.into_obj(),
+    ]);
+    lean_obj::closure::Closure::cast_ref(&map).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        fst,
+        y,
+    ])
+}
+
+/// `withSavedPartialInfoContext x ctx?` without its erased types (its `_redArg`; private in Lean):
+/// `x` with the info trees it adds put under the partial context `ctx?` returns (info holes
+/// substituted), when info trees are enabled.
+pub fn with_saved_partial_info_context_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    inst_finally: lean_obj::Obj,
+    x: lean_obj::Obj,
+    ctx_q: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
+    let to_functor = Monad::<lean_obj::Obj>::cast_ref(&inst_monad)
+        .to_applicative()
+        .to_functor()
+        .clone()
+        .into_obj();
+    let (to_bind, to_pure, get_info_state, modify_info_state) =
+        info_tree_ops(&inst_monad, &inst_info_tree);
+    let run = saved_partial_paps::run(
+        to_functor,
+        modify_info_state,
+        to_pure,
+        to_bind.clone(),
+        ctx_q,
+        inst_monad.clone(),
+        get_info_state.clone(),
+        inst_finally,
+        x.clone(),
+        with_info_tree_context_paps::prod_fst().into_obj(),
+    );
+    let k = with_info_tree_context_paps::if_enabled(
+        x,
+        inst_monad,
+        inst_info_tree,
+        to_bind.clone(),
+        run.into_obj(),
+    );
+    bind(&to_bind, get_info_state, k.into_obj())
+}
+
+/// `withSavedPartialInfoContext x ctx?` (its erased types dropped; private in Lean).
+pub fn with_saved_partial_info_context_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    inst_finally: lean_types::init::control::except::MonadFinally<lean_obj::Obj>,
+    x: lean_obj::Obj,
+    ctx_q: lean_obj::Obj,
+) -> lean_obj::Obj {
+    with_saved_partial_info_context_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        inst_finally.into_obj(),
+        x,
+        ctx_q,
+    )
+}
