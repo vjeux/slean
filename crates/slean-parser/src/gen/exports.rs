@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c2727e58038b5e4d
+//! ports.txt fingerprint: 125b1734f4e02f10
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3656,6 +3656,13 @@ lean_obj::export! {
     }
     port "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.2096677768._hygCtx._hyg.4" = crate::options_startup::init_fn_doc_verso_module {
         fn l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2096677768____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_docstring_links_pending;
+    port "_private.Lean.DocString.Links.0.Lean.initFn._@.Lean.DocString.Links.3730308748._hygCtx._hyg.2" = crate::safe::links::init_fn_manual_root {
+        fn l___private_Lean_DocString_Links_0__Lean_initFn_00___x40_Lean_DocString_Links_3730308748____hygCtx___hyg_2_(x0: void) -> eio lean_obj::LString;
     }
 }
 

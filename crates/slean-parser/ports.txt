@@ -1208,3 +1208,6 @@ _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.T
 _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2845012366._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_tag_ext
 _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.291731992._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_doc_ext_ext
 _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.754966946._hygCtx._hyg.2 = safe::tactic_doc::startup::init_fn_tactic_name_ext
+
+# Lean.DocString.Links' manualRoot (tactic-meta)
+# pending (startup, off until its landing gate): _private.Lean.DocString.Links.0.Lean.initFn._@.Lean.DocString.Links.3730308748._hygCtx._hyg.2 = safe::links::init_fn_manual_root
