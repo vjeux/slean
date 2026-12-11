@@ -779,3 +779,89 @@ pub fn core_log_log_message_l(msg: Obj, ctx: &Obj, st: &Obj) -> Obj {
     );
     core_ok(Obj::boxed(0))
 }
+
+// ----- `instance : Monad CoreM`, `instance : Inhabited (CoreM α)` (src/Lean/CoreM.lean) -----
+
+/// `Monad CoreM`'s `pure` (`_lam_0`, `i.pure` of `ReaderT Context (StateRefT State (EIO
+/// Exception))`): `a`, the context and state untouched.
+pub fn core_monad_pure_l(a: Obj, _ctx: &Obj, _st: &Obj) -> Obj {
+    core_ok(a)
+}
+
+/// `Monad CoreM`'s `bind` (`_lam_1`, `i.bind`): `x` run under the context and state, then `f` of
+/// its value; an exception passes through.
+pub fn core_monad_bind_l(x: Obj, f: Obj, ctx: &Obj, st: &Obj) -> Obj {
+    let r = core_run_with(&x, ctx.clone(), st);
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(a) => Closure::cast_ref(&f).apply4(a, ctx.clone(), st.clone(), Obj::boxed(0)),
+        Err(e) => lean_obj::closure::est_out(Err(e)),
+    }
+}
+
+lean_obj::import! {
+    pap fn core_monad_pure_pap() -> Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
+    pap fn core_monad_bind_pap() -> Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
+    pap fn core_inhabited_default_pap() -> Closure =
+        "l_Lean_Core_instInhabitedCoreM___redArg___lam__0___boxed" / 3;
+}
+
+/// `instance : Monad CoreM := let i : Monad CoreM := inferInstance; { pure := i.pure, bind :=
+/// i.bind }`: `pure` and `bind` the inferred `ReaderT`/`StateRefT`/`EIO` instance's (the two
+/// lambdas above), the other fields synthesized, as the structure instance does: `ReaderT`'s
+/// `Functor` and `Applicative` over `StateRefT'.instMonad instMonadEIO`.
+pub fn core_inst_monad_core_m() -> Obj {
+    G_MONAD_CORE_M.get().clone()
+}
+
+static G_MONAD_CORE_M: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::{Applicative, ApplicativeApi, Monad, MonadApi};
+    let inner = lean_calls::init::control::state_ref::inst_monad(
+        lean_calls::init::system::io::inst_monad_eio(),
+    );
+    let functor = lean_calls::init::prelude::inst_functor_of_monad(inner.clone());
+    let app = lean_calls::init::prelude::inst_applicative_of_monad(inner);
+    let applicative = Applicative::<Obj>::mk(
+        functor,
+        lean_obj::Lean::from_obj(core_monad_pure_pap().into_obj()),
+        app.to_seq().clone(),
+        app.to_seq_left().clone(),
+        app.to_seq_right().clone(),
+    );
+    Monad::<Obj>::mk(
+        applicative,
+        lean_obj::Lean::from_obj(core_monad_bind_pap().into_obj()),
+    )
+    .into_obj()
+});
+
+/// `Inhabited (CoreM α)`'s `default` (`_lam_0`): `throw default`, the default exception.
+pub fn core_inhabited_default_l(_ctx: &Obj, _st: &Obj) -> Obj {
+    lean_obj::closure::est_out(Err(inst_inhabited_exception()))
+}
+
+/// `instance : Inhabited (CoreM α) where default := fun _ _ => throw default` (a closed term).
+pub fn core_inst_inhabited_core_m() -> lean_types::init::prelude::Inhabited<Obj> {
+    static G: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| core_inhabited_default_pap().into_obj());
+    // a single-field class is its field
+    lean_types::init::prelude::Inhabited::<Obj>::from_obj(G.get().clone())
+}
+
+/// `instMonadWithOptionsCoreM.reportViolation opts`: the panic about a `withOptions` inside a
+/// recording computation, then `opts` unchanged (`id`, the `Inhabited (Options → Options)`
+/// default).
+pub fn core_report_violation(
+    opts: lean_types::lean::data::options::Options,
+) -> lean_types::lean::data::options::Options {
+    const MSG: &str = "PANIC at Lean.Core.instMonadWithOptionsCoreM.reportViolation \
+        Lean.CoreM:445:4: `withOptions` called inside a computation recording its dependencies; \
+        a transformer may derive a recorded option's value from the ambient options, which the \
+        dependency log does not capture. Use `Lean.withSetOption` for a value independent of the \
+        ambient options";
+    let inh =
+        lean_types::init::prelude::Inhabited::<Obj>::from_obj(crate::core_m_ops::id_fn().clone());
+    let f = lean_calls::init::prelude::panic_core(&inh, LString::new(MSG));
+    lean_types::lean::data::options::Options::from_obj(
+        Closure::cast_ref(&f).apply1(opts.into_obj()),
+    )
+}

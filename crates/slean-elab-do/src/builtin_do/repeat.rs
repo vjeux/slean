@@ -148,12 +148,9 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
         .into_obj())
     });
     Ok(Expr::from_obj(
-        lean_calls::lean::elab::builtin_do::r#let::with_macro_expansion_do(
-            m,
-            s,
-            expanded,
-            k.into_obj(),
-        )?,
+        slean_elab::term::term_elab_m::with_macro_expansion_do(m, s, expanded, |m| {
+            crate::dm::run(m, k.as_obj(), vec![])
+        })?,
     ))
 }
 

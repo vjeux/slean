@@ -682,6 +682,14 @@ Lean.instLEOLeanLevel = globals::inst_le_olean_level
 Lean.instLTOLeanLevel = globals::inst_lt_olean_level
 Lean.TagDeclarationExtension.instInhabited = globals::tag_declaration_extension_inst_inhabited
 Lean.instInhabitedException = globals::inst_inhabited_exception
+Lean.Core.instMonadCoreM = globals::core_inst_monad_core_m
+Lean.Core.instMonadCoreM._lam_0 = globals::core_monad_pure_l
+Lean.Core.instMonadCoreM._lam_1 = globals::core_monad_bind_l
+Lean.Core.instInhabitedCoreM = globals::core_inst_inhabited_core_m
+Lean.Core.instInhabitedCoreM._redArg._lam_0 = globals::core_inhabited_default_l
+Lean.Core.instMonadWithOptionsCoreM.reportViolation = globals::core_report_violation
+Lean.instMonadEnvOfMonadLift = environment::inst_monad_env_of_monad_lift
+Lean.instMonadEnvOfMonadLift._redArg._lam_0 = environment::monad_env_lift_modify_l
 Lean.unknownIdentifierMessageTag = globals::unknown_identifier_message_tag
 Lean.AttributeImplCore.ref._autoParam = globals::attribute_impl_core_ref_auto_param
 Lean.registerTagAttribute._auto_1 = globals::register_tag_attribute_auto_1
@@ -855,6 +863,188 @@ Lean.labelled = label_attribute::labelled
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.TagAttribute.setTag
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.mkAttributeImplOfConstantUnsafe
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.updateEnvAttributesImpl
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.error.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.error.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.internal.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.internal.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthMonadCacheTOfMonad
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthMonadCacheTOfMonad._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthOptionTOfMonad
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthOptionTOfMonad._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthReaderT
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthReaderT._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthStateRefT'OfMonad
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthStateRefT'OfMonad._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withIncRecDepth
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withIncRecDepth._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.instInhabited
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.instInhabited._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedMapDeclarationExtension
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedMapDeclarationExtension._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.SavedState.restore
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.SavedState.restore._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.mapError
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.mapError._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.prependError
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.prependError._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withCurrHeartbeats
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withCurrHeartbeats._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withIncRecDepth
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withIncRecDepth._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.DeclNameGenerator.next
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalId
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalId._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalIds
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalIds._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.getOptionFlags
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.getOptionFlags._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.getRecordedOption
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.getRecordedOption._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadDeclNameGeneratorOfMonadLift
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadDeclNameGeneratorOfMonadLift._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionReaderT
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionReaderT._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionStateRefT'
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionStateRefT'._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.logMessageKind
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.logMessageKind._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.mapCoreM
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.mapCoreM._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withAtLeastMaxRecDepth
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withAtLeastMaxRecDepth._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withDeclNameForAuxNaming
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withDeclNameForAuxNaming._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withSetOption
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withSetOption._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withSetOptionByName
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withSetOptionByName._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.asyncEnv.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.asyncEnv.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.mainEnv.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.mainEnv.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.axiom.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.axiom.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.ctor.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.ctor.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.defn.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.defn.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.induct.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.induct.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.opaque.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.opaque.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.quot.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.quot.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.recursor.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.recursor.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.thm.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.thm.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.DeclChangeLog.push
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.async.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.async.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.local.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.local.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.mainOnly.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.mainOnly.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.sync.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.sync.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.decl.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.decl.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.missing.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.missing.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.unlogged.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.unlogged.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.private.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.private.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.public.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.public.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.constAddedGen
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatAsyncState
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatCheckedSyncState
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.displayStats
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.findTask
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.importEnv?
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.isRealizing
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.markRecordingStart
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.raiseRecordingConstGen
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.toKernelEnv
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ImportStateM.run
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ImportStateM.run._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.Diagnostics.isEnabled
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.Diagnostics.recordUnfold
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.getDiagnostics
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.setDiagnostics
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.alreadyDeclared.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.alreadyDeclared.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.appTypeMismatch.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.appTypeMismatch.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declHasFVars.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declHasFVars.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declHasMVars.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declHasMVars.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declTypeMismatch.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declTypeMismatch.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.deepRecursion.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.deepRecursion.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.deterministicTimeout.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.deterministicTimeout.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.excessiveMemory.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.excessiveMemory.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.exprTypeMismatch.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.exprTypeMismatch.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.funExpected.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.funExpected.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.interrupted.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.interrupted.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.invalidProj.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.invalidProj.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.letTypeMismatch.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.letTypeMismatch.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.other.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.other.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.thmTypeIsNotProp.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.thmTypeIsNotProp.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.typeExpected.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.typeExpected.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.unknownConstant.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.unknownConstant.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.exported.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.exported.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.ofNat
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.private.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.private.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.server.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.server.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instDecidableEqOLeanLevel
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElem?ArrayModuleIdxLtNatToNatSize
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElem?ArrayModuleIdxLtNatToNatSize._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElemArrayModuleIdxLtNatToNatSize
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElemArrayModuleIdxLtNatToNatSize._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedEnvExtension
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedEnvExtension._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOLeanEntries
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOLeanEntries._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOLeanEntries.default
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOLeanEntries.default._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedVisibilityMap.default
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedVisibilityMap.default._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.lakeAdd
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit
 
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.instBEqAsyncBranch.beq = derived::lean_inst_beq_async_branch_beq

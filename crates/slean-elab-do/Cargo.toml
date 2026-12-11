@@ -19,5 +19,6 @@ slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
 # Traces (`trace[cls] msg`) on the monad handles.
 slean-core = { path = "../slean-core" }
+slean-elab = { path = "../slean-elab" }
 # MetaOps (mkFreshFVarId) for the local-context combinators.
 slean-meta = { path = "../slean-meta" }

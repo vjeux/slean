@@ -3986,3 +3986,30 @@ pub fn mk_initial_extension_states()
 -> Result<LArray<Obj>, lean_types::init::system::io_error::Error> {
     env_ext_mk_initial_ext_states()
 }
+
+// ----- `instance (m n) [MonadLift m n] [MonadEnv m] : MonadEnv n` (src/Lean/Environment.lean) -----
+
+lean_obj::import! {
+    pap fn monad_env_lift_modify_pap(modify_env: Obj, lift: Obj) -> Closure =
+        "l_Lean_instMonadEnvOfMonadLift___redArg___lam__0" / 3;
+}
+
+/// The lifted `modifyEnv f` (`_lam_0`, given `m`'s `modifyEnv` and the lift): `liftM (modifyEnv
+/// f : m Unit)`.
+pub fn monad_env_lift_modify_l(modify_env: Obj, lift: Obj, f: Obj) -> Obj {
+    let x = Closure::cast_ref(&modify_env).apply1(f);
+    Closure::cast_ref(&lift).apply2(Obj::boxed(0), x)
+}
+
+/// `instMonadEnvOfMonadLift`: `getEnv := liftM (getEnv : m Environment)`, `modifyEnv := fun f =>
+/// liftM (modifyEnv f : m Unit)` (a `MonadLift` is its `monadLift`).
+pub fn inst_monad_env_of_monad_lift(
+    lift: lean_types::init::prelude::MonadLift<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+) -> lean_types::lean::environment::MonadEnv<Obj> {
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    let lift = lift.into_obj();
+    let get_env = Closure::cast_ref(&lift).apply2(Obj::boxed(0), menv.get_env().clone());
+    let modify_env = monad_env_lift_modify_pap(menv.modify_env().clone(), lift).into_obj();
+    MonadEnv::<Obj>::mk(get_env, modify_env)
+}
