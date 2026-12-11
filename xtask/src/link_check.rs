@@ -13,8 +13,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const USAGE: &str = "  link-check [--run-tests] [--jobs N]
-      Links slean without Lean's compiled implementation (libLean.a, libLeanOriginals.a: every
+pub const USAGE: &str = "  link-check [--run-tests] [--jobs N] [--profile P]
+      Links slean (the profile its toolchain was built with, or --profile) without Lean's compiled implementation (libLean.a, libLeanOriginals.a: every
       module outside Init and Std) and lists the unresolved symbols by owner and module: what the
       Rust port still needs from Lean's compiled code. Needs a `cargo xtask slean` build; captures
       slean-cli's link command (`cargo rustc ... -- --print=link-args`) and relinks it with every
@@ -124,7 +124,7 @@ impl NoImplLink {
     /// The command `cargo xtask slean` links slean with (`cargo rustc --print=link-args`, keeping
     /// the codegen units' objects rustc deletes after its own link), minus libLean.a and
     /// libLeanOriginals.a.
-    fn capture(root: &Path) -> Result<NoImplLink, String> {
+    fn capture(root: &Path, profile: &str) -> Result<NoImplLink, String> {
         let link_args = root.join("target/slean/link-args.txt");
         if !link_args.exists() {
             return Err(
@@ -136,7 +136,8 @@ impl NoImplLink {
             .current_dir(root)
             .args([
                 "rustc",
-                "--release",
+                "--profile",
+                profile,
                 "-p",
                 "slean-cli",
                 "--bin",
@@ -564,7 +565,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or_else(|| "16".into());
     let root = crate::util::repo_root();
     let lib = root.join("target/slean/lib");
-    let link = NoImplLink::capture(&root)?;
+    // The profile of the toolchain `cargo xtask slean` built (`gate` by default: its links take
+    // seconds), or --profile; the captured link reuses its artifacts.
+    let profile = args
+        .iter()
+        .position(|a| a == "--profile")
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+        .or_else(|| {
+            std::fs::read_to_string(root.join("target/slean-toolchain/slean-profile.txt"))
+                .ok()
+                .map(|s| s.trim().to_string())
+        })
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| "release".into());
+    let link = NoImplLink::capture(&root, &profile)?;
     let tmp = std::env::temp_dir().join(format!("slean-link-check-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let (ok, stderr) = link.link(&tmp.join("slean"), &["-Wl,--error-limit=0".into()])?;
