@@ -129,49 +129,123 @@ fn invalid_syntax<T>(c: &mut CoreM<'_>, attr: &Name) -> R<T> {
     )
 }
 
-/// `{ name, ref := by exact decl_name%, add, descr, applicationTime }` registered, with the
-/// default `erase`.
+/// `{ name, ref := by exact decl_name%, add, descr, applicationTime }` registered with the default
+/// `erase` (tactic_alt's `_lam_0`, the attribute's name captured): `add` is a pap of the
+/// attribute's initFn lambda (an exported entry) with the compiled closed term's values (spec 002
+/// FR26: the environment keeps the implementation, so no Rust closure).
 fn register(
     attr: Name,
     hash: u64,
     descr: &str,
     time: lean_types::lean::attributes::AttributeApplicationTime,
-    add: fn(&mut CoreM<'_>, Name, Syntax, AttributeKind) -> R<()>,
+    add: lean_obj::closure::Closure,
 ) -> IoResult {
-    use lean_types::lean::attributes::{
-        AttributeImpl, AttributeImplApi as _, AttributeImplCore, AttributeImplCoreApi as _,
-    };
-    let add_fn = Closure::from_monadic_fn::<CoreFamily>(3, move |c, mut args| {
-        let kind = AttributeKind::from_repr(
-            args.pop().expect("three arguments").unbox().unwrap_or(0) as u8,
-        );
-        let stx = Syntax::from_obj(args.pop().expect("three arguments"));
-        let decl = Name::from_obj(args.pop().expect("three arguments"));
-        add(c, decl, stx, kind)
-            .map(|()| Obj::boxed(0))
-            .map_err(Value::into_obj)
-    });
-    let n = attr.clone();
-    let erase = Closure::from_monadic_fn::<CoreFamily>(1, move |c, _| {
-        throw_core::<Obj>(
-            c,
-            cat(vec![
-                s("Attribute `["),
-                of_name(&n),
-                s("]` cannot be erased"),
-            ]),
-        )
-        .map_err(Value::into_obj)
-    });
     let r#ref = slean_core::rt::names::hygienic_private_name(
         &["Lean", "Parser", "Tactic", "Doc"],
         &["Lean", "Parser", "Tactic", "Doc", "initFn"],
         hash,
         2,
     );
-    let core = AttributeImplCore::mk(r#ref, attr, LString::new(descr), time);
-    let impl_ = AttributeImpl::mk(core, add_fn.into_obj(), erase.into_obj());
-    lean_calls::lean::attributes::register_builtin_attribute(impl_)
+    slean_meta::startup::register_builtin_attribute(
+        r#ref,
+        attr.clone(),
+        descr,
+        time,
+        add,
+        imports::attr_erase(lean_obj::Shared::new(attr).into_inner().into_obj()),
+    )
+}
+
+/// A `Shared` string, a closed term's value.
+fn shared_str(s: &str) -> Obj {
+    lean_obj::Shared::new(LString::new(s))
+        .into_inner()
+        .into_obj()
+}
+
+/// A `Shared` name, a closed term's value.
+fn shared_name(parts: &[&str]) -> Obj {
+    lean_obj::Shared::new(name(parts)).into_inner().into_obj()
+}
+
+/// The attributes' default `erase` (tactic_alt's `_lam_0`; the attribute's name captured).
+pub fn attr_erase(c: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> R<Obj> {
+    slean_meta::startup::attr_cannot_be_erased(c, &attr)
+}
+
+/// `tactic_alt`'s `add` (`_lam_3`; seven hoisted values first).
+#[allow(clippy::too_many_arguments)]
+pub fn tactic_alt_attr_add(
+    c: &mut CoreM<'_>,
+    _x0: Obj,
+    _x1: &Obj,
+    _x2: &Obj,
+    _x3: Obj,
+    _x4: Obj,
+    _x5: Obj,
+    _x6: Obj,
+    decl: Obj,
+    stx: Obj,
+    kind: u8,
+) -> R<Obj> {
+    tactic_alt_add(
+        c,
+        Name::from_obj(decl),
+        Syntax::from_obj(stx),
+        AttributeKind::from_repr(kind),
+    )
+    .map(|()| Obj::boxed(0))
+}
+
+/// `tactic_tag`'s `add` (`_lam_1`; four hoisted values first).
+pub fn tactic_tag_attr_add(
+    c: &mut CoreM<'_>,
+    _x0: Obj,
+    _x1: Obj,
+    _x2: Obj,
+    _x3: Obj,
+    decl: Obj,
+    stx: Obj,
+    kind: u8,
+) -> R<Obj> {
+    tactic_tag_add(
+        c,
+        Name::from_obj(decl),
+        Syntax::from_obj(stx),
+        AttributeKind::from_repr(kind),
+    )
+    .map(|()| Obj::boxed(0))
+}
+
+/// `tactic_name`'s `add` (`_lam_0`; five hoisted values first).
+#[allow(clippy::too_many_arguments)]
+pub fn tactic_name_attr_add(
+    c: &mut CoreM<'_>,
+    _x0: Obj,
+    _x1: Obj,
+    _x2: Obj,
+    _x3: Obj,
+    _x4: Obj,
+    decl: Obj,
+    stx: Obj,
+    kind: u8,
+) -> R<Obj> {
+    tactic_name_add(
+        c,
+        Name::from_obj(decl),
+        Syntax::from_obj(stx),
+        AttributeKind::from_repr(kind),
+    )
+    .map(|()| Obj::boxed(0))
+}
+
+mod imports {
+    lean_obj::import! {
+        pub pap fn attr_erase(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__0_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2____boxed" / 5;
+        pub pap fn tactic_alt_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__3_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2____boxed" / 13;
+        pub pap fn tactic_tag_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__1_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2____boxed" / 10;
+        pub pap fn tactic_name_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__0_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2____boxed" / 11;
+    }
 }
 
 /// `tactic_alt`'s `add decl stx kind`.
@@ -460,7 +534,18 @@ pub fn init_fn_tactic_alt_attr() -> IoResult {
         710499956,
         "Register a tactic parser as an alternative form of an existing tactic, so they can be grouped together in documentation.",
         AttributeApplicationTime::AfterCompilation,
-        tactic_alt_add,
+        imports::tactic_alt_add(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            lean_calls::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
+                .get()
+                .clone()
+                .into_obj(),
+            shared_str("Lean"),
+            shared_str("Parser"),
+            shared_str("tactic_alt"),
+            shared_name(&["tactic_alt"]),
+        ),
     )
 }
 
@@ -472,7 +557,12 @@ pub fn init_fn_tactic_tag_attr() -> IoResult {
         1176478476,
         "Register a tactic parser as an alternative of an existing tactic, so they can be grouped together in documentation.",
         AttributeApplicationTime::BeforeElaboration,
-        tactic_tag_add,
+        imports::tactic_tag_add(
+            shared_str("Lean"),
+            shared_str("Parser"),
+            shared_str("tactic_tag"),
+            shared_name(&["tactic_tag"]),
+        ),
     )
 }
 
@@ -484,7 +574,13 @@ pub fn init_fn_tactic_name_attr() -> IoResult {
         3374007381,
         "Registers a custom name for a tactic. This custom name should be a prefix of the tactic's syntax, because it is used in completion.",
         AttributeApplicationTime::BeforeElaboration,
-        tactic_name_add,
+        imports::tactic_name_add(
+            Obj::boxed(0),
+            shared_str("Lean"),
+            shared_str("Parser"),
+            shared_str("tactic_name"),
+            shared_name(&["tactic_name"]),
+        ),
     )
 }
 
