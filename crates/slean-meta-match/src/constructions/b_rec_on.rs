@@ -128,7 +128,7 @@ pub fn mk_below_from_rec(
     below_name: &Name,
 ) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, rec_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (rec_name).clone())?;
     let ConstantInfoOwned::Rec(rec_val) = c.view_owned() else {
         return throw_error(m, m!(rec_name, " not a .recInfo"));
     };
@@ -194,7 +194,7 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         move |_, _| Ok(m!(of_name(&msg_name))),
         |m| {
             use super::ConstantInfoOwnedExt;
-            let c = get_const_info(m, ind_name)?;
+            let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
             let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
                 return Ok(());
             };
@@ -360,7 +360,7 @@ pub fn mk_b_rec_on_from_rec(
     use super::ConstantInfoOwnedExt;
     let brec_on_go_name = Name::str(brec_on_name.clone(), LString::new("go"));
     let brec_on_eq_name = Name::str(brec_on_name.clone(), LString::new("eq"));
-    let c = get_const_info(m, rec_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (rec_name).clone())?;
     let ConstantInfoOwned::Rec(rec_val) = c.view_owned() else {
         return Ok(());
     };
@@ -547,7 +547,7 @@ pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         move |_, _| Ok(m!(of_name(&msg_name))),
         |m| {
             use super::ConstantInfoOwnedExt;
-            let c = get_const_info(m, ind_name)?;
+            let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
             let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
                 return Ok(());
             };

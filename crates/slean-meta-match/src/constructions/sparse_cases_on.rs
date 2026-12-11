@@ -89,7 +89,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
         );
     }
     let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
-    let cases_on_info = get_const_info(m, &cases_on_name)?;
+    let cases_on_info = slean_core::rt::monad_env::get_const_info(m, (&cases_on_name).clone())?;
     let cases_on_cval = lean_calls::lean::declaration::to_constant_val(&cases_on_info);
     let ctor_idx_name = super::ctor_idx_name(ind_name);
     if cases_on_cval.level_params().len() != ind_info.to_constant_val().level_params().len() + 1 {

@@ -111,6 +111,15 @@ Lean.Elab.Tactic.TacticM.asTask = task::entries::tactic_as_task
 Lean.Elab.Tactic.TacticM.asTask' = task::entries::tactic_as_task_prime
 # Lean.Elab.AuxDef (meta-match, handed over by frontend Dec 11).
 Lean.Elab.Command.elabAuxDef = aux_def::entries::elab_aux_def
+# Lean.Elab.Command's linter runners (meta-match, handed over by frontend Dec 11).
+Lean.Elab.Command.runLinters = command_linters::entries::run_linters
+Lean.Elab.Command.runModuleLinters = command_linters::entries::run_module_linters
+Lean.Elab.Command.runStatefulLinters = command_linters::entries::run_stateful_linters
+Lean.Elab.Command.initialLinterStates = command_linters::entries::initial_linter_states
+Lean.Elab.Command.prevLinterStatesTask = command_linters::entries::prev_linter_states_task
+Lean.Elab.Command.runLintersAsync = command_linters::entries::run_linters_async
+Lean.Elab.Command.runModuleLintersAsync = command_linters::entries::run_module_linters_async
+Lean.Elab.Command.runStatefulLintersAsync = command_linters::entries::run_stateful_linters_async
 Lean.Language.SnapshotTreeTransform.transformInfoTree = language::basic::transform_info_tree
 Lean.Language.SnapshotTreeTransform.transformInfoTree? = language::basic::transform_info_tree_q
 Lean.Language.SnapshotTreeTransform.compose = language::basic::compose

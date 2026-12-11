@@ -136,7 +136,7 @@ fn elab_as_elim_set_tag(m: &mut MetaM<'_>, decl: &Name) -> R<()> {
 /// `mkCasesOnSameCtorHet declName indName`.
 pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, ind_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
@@ -456,7 +456,7 @@ fn with_new_eqs<T>(
 /// equal constructor indices, registered as a matcher.
 pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, ind_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };

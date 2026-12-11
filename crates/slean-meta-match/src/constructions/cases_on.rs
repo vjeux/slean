@@ -15,13 +15,13 @@ crate::name! {
 /// `isLargeEliminating declName` (`Lean/MonadEnv.lean`) at `MetaM`.
 pub fn is_large_eliminating(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, decl_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
     let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
         return Ok(false);
     };
-    let rec_info = get_const_info(
+    let rec_info = slean_core::rt::monad_env::get_const_info(
         m,
-        &lean_calls::lean::declaration::mk_rec_name(decl_name.clone()),
+        lean_calls::lean::declaration::mk_rec_name(decl_name.clone()),
     )?;
     let rec_lps = lean_calls::lean::declaration::to_constant_val(&rec_info)
         .level_params()
@@ -32,7 +32,7 @@ pub fn is_large_eliminating(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 /// `isCasesOnViaProjs declName`: whether `casesOn` is built by [`mk_cases_on_via_projs_q`].
 pub fn is_cases_on_via_projs(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, decl_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
     let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
         return Ok(false);
     };

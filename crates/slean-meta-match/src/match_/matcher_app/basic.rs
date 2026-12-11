@@ -58,7 +58,7 @@ pub fn match_matcher_app_q(
         && lean_calls::lean::aux_recursor::is_cases_on_recursor(m.env(), decl_name.clone())
     {
         let ind_name = name_get_prefix(decl_name);
-        let ind_info = get_const_info(m, &ind_name)?;
+        let ind_info = slean_core::rt::monad_env::get_const_info(m, (&ind_name).clone())?;
         let ConstantInfoView::InductInfo { val: info } = ind_info.view() else {
             return Ok(None);
         };
@@ -84,7 +84,7 @@ pub fn match_matcher_app_q(
         };
         let mut alt_infos: Vec<AltParamInfo> = Vec::with_capacity(nc);
         for ctor in &ctors {
-            let ctor_info = get_const_info(m, ctor)?;
+            let ctor_info = slean_core::rt::monad_env::get_const_info(m, (ctor).clone())?;
             let ConstantInfoView::CtorInfo { val } = ctor_info.view() else {
                 panic!("expected constructor");
             };

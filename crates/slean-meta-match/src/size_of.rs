@@ -484,7 +484,7 @@ pub fn mk_size_of_spec_lemma_instance(m: &mut MetaM<'_>, ctor_app: &Expr) -> R<E
     let ctor_params = slice(&ctor_args, 0, np);
     let ctor_fields = slice(&ctor_args, np, ctor_args.len());
     let lemma_name = mk_size_of_spec_lemma_name(ctor_info.to_constant_val().name());
-    let lemma_info = get_const_info(m, &lemma_name)?;
+    let lemma_info = slean_core::rt::monad_env::get_const_info(m, (&lemma_name).clone())?;
     let lt = lean_calls::lean::declaration::to_constant_val(&lemma_info)
         .r#type()
         .clone();

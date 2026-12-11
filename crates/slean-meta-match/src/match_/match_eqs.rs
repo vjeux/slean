@@ -487,7 +487,7 @@ pub fn get_equations_for_impl_go(
 ) -> R<()> {
     let cfg = eta_none_config(m);
     slean_meta::imports::with_config(m, cfg, |m| {
-        let const_info = get_const_info(m, match_decl_name)?;
+        let const_info = slean_core::rt::monad_env::get_const_info(m, (match_decl_name).clone())?;
         let cval = lean_calls::lean::declaration::to_constant_val(&const_info);
         let us: List<lean_types::lean::level::Level> = list(
             vec_of(cval.level_params())
@@ -653,7 +653,8 @@ pub fn gen_match_congr_eqns_impl_go(m: &mut MetaM<'_>, match_decl_name: &Name) -
     slean_meta::imports::with_config(m, cfg, |m| {
         let cfg = eta_none_config(m);
         slean_meta::imports::with_config(m, cfg, |m| {
-            let const_info = get_const_info(m, match_decl_name)?;
+            let const_info =
+                slean_core::rt::monad_env::get_const_info(m, (match_decl_name).clone())?;
             let cval = lean_calls::lean::declaration::to_constant_val(&const_info);
             let us: List<lean_types::lean::level::Level> = list(
                 vec_of(cval.level_params())

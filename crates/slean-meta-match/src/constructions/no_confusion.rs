@@ -219,7 +219,7 @@ fn cons_level(v: Level, us: &[Level]) -> List<Level> {
 pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
     let decl_name = mk_no_confusion_type_name(ind_name);
-    let c = get_const_info(m, ind_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
@@ -495,7 +495,7 @@ pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
     let decl_name = Name::str(ind_name.clone(), LString::new("noConfusion"));
     let no_confusion_type_name = mk_no_confusion_type_name(ind_name);
-    let c = get_const_info(m, ind_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
@@ -631,7 +631,7 @@ fn whnf_forall(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
 /// `mkNoConfusionCtors declName`: the per-constructor `ctor.noConfusion` lemmas.
 pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, decl_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
     let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
         return Ok(());
     };
@@ -644,9 +644,9 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     )? {
         return Ok(());
     }
-    let rec_info = get_const_info(
+    let rec_info = slean_core::rt::monad_env::get_const_info(
         m,
-        &lean_calls::lean::declaration::mk_rec_name(decl_name.clone()),
+        lean_calls::lean::declaration::mk_rec_name(decl_name.clone()),
     )?;
     let rec_cval = lean_calls::lean::declaration::to_constant_val(&rec_info);
     let no_confusion_name = Name::str(decl_name.clone(), LString::new("noConfusion"));
@@ -768,7 +768,7 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 /// `mkNoConfusionCore declName`.
 pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, decl_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
     let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
         return Ok(());
     };
@@ -789,7 +789,7 @@ pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 /// `isEnumType declName` (`Lean/MonadEnv.lean`) at `MetaM`.
 pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, decl_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         return Ok(false);
     };
@@ -803,7 +803,7 @@ pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
         && !info.is_unsafe()
     {
         for ctor_name in vec_of(info.ctors()) {
-            let c = get_const_info(m, &ctor_name)?;
+            let c = slean_core::rt::monad_env::get_const_info(m, (&ctor_name).clone())?;
             let ConstantInfoOwned::Ctor(cinfo) = c.view_owned() else {
                 return Ok(false);
             };
@@ -820,7 +820,7 @@ pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 /// `mkNoConfusionEnum.mkNoConfusionType enumName`.
 fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, enum_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
@@ -870,7 +870,7 @@ fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
 /// `mkNoConfusionEnum.mkNoConfusion enumName`.
 fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, enum_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };

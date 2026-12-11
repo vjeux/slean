@@ -184,7 +184,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     if has_const(m, &decl_name) {
         return Ok(());
     }
-    let c = get_const_info(m, ind_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
@@ -193,7 +193,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         return Ok(());
     }
     let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
-    let cases_on_info = get_const_info(m, &cases_on_name)?;
+    let cases_on_info = slean_core::rt::monad_env::get_const_info(m, (&cases_on_name).clone())?;
     let cases_on_lps = lean_calls::lean::declaration::to_constant_val(&cases_on_info)
         .level_params()
         .len();

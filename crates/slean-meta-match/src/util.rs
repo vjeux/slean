@@ -520,11 +520,6 @@ pub fn depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> R<bool> {
     Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
 }
 
-/// `getConstInfo n` at `MetaM`.
-pub fn get_const_info(m: &mut MetaM<'_>, n: &Name) -> R<ConstantInfo> {
-    meta_basic::get_const_info_at_mk_const_with_fresh_mvar_levels(m, n.clone())
-}
-
 /// `(← getEnv).find? n`.
 pub fn env_find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
     lean_calls::lean::environment::environment_find_q_(m.env(), n.clone(), false)
@@ -789,38 +784,4 @@ pub fn name_to_string(n: &Name) -> String {
     lean_calls::init::data::to_string::name::to_string(n.clone(), true)
         .as_str()
         .to_string()
-}
-
-/// `logAt ref msg severity` at `MetaM` (and the monads over it): `MetaM`'s `addMessageContext`
-/// (the full context), then CoreM's `logAt` (which `MetaM` lifts) with the context already added.
-/// `severity` is `MessageSeverity`'s index (0 information, 1 warning, 2 error).
-pub fn log_at(
-    m: &mut MetaM<'_>,
-    r: &lean_types::init::prelude::Syntax,
-    msg: MessageData,
-    severity: u8,
-) -> R<()> {
-    use lean_calls::lean::core_m as cm;
-    use lean_obj::Value;
-    let data = add_message_context(m, msg)?;
-    let id_ctx = Value::from_obj(
-        lean_obj::closure::Closure::from_fn(4, |a| {
-            lean_obj::closure::est_out(Ok(a.into_iter().next().expect("the message")))
-        })
-        .into_obj(),
-    );
-    let act = lean_calls::lean::log::log_at::<lean_obj::Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_LOG_CORE_M.get().clone(),
-        id_ctx,
-        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-        r.clone(),
-        data,
-        severity,
-        false,
-    );
-    lean_obj::closure::Closure::from_obj(act)
-        .call(m.inner_mut(), vec![])
-        .map(drop)
-        .map_err(Value::from_obj)
 }

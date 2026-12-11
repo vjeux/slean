@@ -75,7 +75,7 @@ impl ConstantInfoOwnedExt for lean_types::lean::declaration::ConstantInfo {
 
 /// `getConstVal constName` at `MetaM`.
 pub fn get_const_val(m: &mut MetaM<'_>, n: &Name) -> R<ConstantVal> {
-    let c = get_const_info(m, n)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (n).clone())?;
     Ok(lean_calls::lean::declaration::to_constant_val(&c))
 }
 
