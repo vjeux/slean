@@ -1493,3 +1493,6 @@ Lean.Elab.instToStringModifiers._lam_0 = decl_modifiers::inst_to_string_modifier
 Lean.Elab.instToStringModifiers = decl_modifiers::inst_to_string_modifiers
 Lean.Elab.Level.instAddMessageContextLevelElabM._lam_0 = level::inst_add_message_context_level_elab_m_lam_0
 Lean.Elab.Level.instAddMessageContextLevelElabM = level::inst_add_message_context_level_elab_m
+Lean.Elab.instToFormatModifiers._lam_0 = decl_modifiers::inst_to_format_modifiers_lam_0
+Lean.Elab.instToFormatModifiers._lam_1 = decl_modifiers::inst_to_format_modifiers_lam_1
+Lean.Elab.instToFormatModifiers = decl_modifiers::inst_to_format_modifiers

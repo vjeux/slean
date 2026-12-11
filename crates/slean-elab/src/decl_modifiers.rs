@@ -229,3 +229,132 @@ pub fn inst_to_string_modifiers() -> lean_obj::Obj {
         .into_obj();
     to_string_paps::comp(z(), z(), z(), to_string_paps::pretty().into_obj(), fmt).into_obj()
 }
+
+fn fmt_text(s: &str) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    Format::text(lean_obj::LString::new(s))
+}
+
+fn fmt_app(
+    a: lean_types::init::data::format::basic::Format,
+    b: lean_types::init::data::format::basic::Format,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    Format::append(a, b)
+}
+
+/// `Format.bracket l f r := group (nest l.length (l ++ f ++ r))`.
+fn fmt_bracket(
+    l: &str,
+    f: lean_types::init::data::format::basic::Format,
+    r: &str,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    let n = lean_obj::Int::from_i64(l.chars().count() as i64);
+    Format::group(
+        Format::nest(n, fmt_app(fmt_app(fmt_text(l), f), fmt_text(r))),
+        lean_types::init::data::format::basic::FlattenBehavior::AllOrNone,
+    )
+}
+
+/// `instToFormatModifiers`'s attribute formatter (its `_lam_0`, `format attr`): `@[local name stx]`.
+pub fn inst_to_format_modifiers_lam_0(attr: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::attributes::AttributeKind;
+    use lean_types::lean::elab::attributes::{Attribute, AttributeApi as _};
+    let attr = Attribute::from_obj(attr);
+    let kind = match attr.kind() {
+        AttributeKind::Global => "",
+        AttributeKind::Local => "local ",
+        _ => "scoped ",
+    };
+    let name = lean_calls::init::data::to_string::name::to_string(attr.name().clone(), true);
+    let stx = lean_calls::init::data::format::basic::pretty(
+        lean_calls::init::data::format::syntax::format_stx(
+            attr.stx().clone(),
+            lean_types::Option::none(),
+            false,
+        ),
+        lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+        lean_obj::Nat::from_u64(0),
+        lean_obj::Nat::from_u64(0),
+    );
+    let f = fmt_app(
+        fmt_app(fmt_text(kind), fmt_text(name.as_str())),
+        fmt_text(stx.as_str()),
+    );
+    fmt_bracket("@[", f, "]").into_obj()
+}
+
+/// The `format` of `instToFormatModifiers` (its `_lam_1`, the attribute and format instances
+/// fixed): the doc comment, keywords and attributes, comma-separated in braces.
+pub fn inst_to_format_modifiers_lam_1(
+    _attr_fmt: lean_obj::Obj,
+    _fmt: lean_obj::Obj,
+    m: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::elab::decl_modifiers::{
+        ComputeKind, Modifiers, ModifiersApi as _, RecKind, Visibility,
+    };
+    let m = Modifiers::from_obj(m);
+    let mut components: Vec<Format> = Vec::new();
+    if let Some(doc) = m.doc_string_q().get() {
+        let s = lean_calls::init::data::format::syntax::format_stx(
+            lean_types::init::prelude::Syntax::from_obj(doc.clone().into_obj()),
+            lean_types::Option::none(),
+            false,
+        );
+        components.push(fmt_app(fmt_app(fmt_text("/--"), s), fmt_text("-/")));
+    }
+    match m.visibility() {
+        Visibility::Private => components.push(fmt_text("private")),
+        Visibility::Public => components.push(fmt_text("public")),
+        _ => {}
+    }
+    if m.is_protected() {
+        components.push(fmt_text("protected"));
+    }
+    match m.compute_kind() {
+        ComputeKind::Regular => {}
+        ComputeKind::Meta => components.push(fmt_text("meta")),
+        _ => components.push(fmt_text("noncomputable")),
+    }
+    match m.rec_kind() {
+        RecKind::Partial => components.push(fmt_text("partial")),
+        RecKind::Nonrec => components.push(fmt_text("nonrec")),
+        _ => {}
+    }
+    if m.is_unsafe() {
+        components.push(fmt_text("unsafe"));
+    }
+    for a in m.attrs().iter() {
+        components.push(Format::from_obj(inst_to_format_modifiers_lam_0(
+            a.clone().into_obj(),
+        )));
+    }
+    // `Format.joinSep components ("," ++ Format.line)`: left-nested, `nil` when empty.
+    let sep = || fmt_app(fmt_text(","), Format::line());
+    let mut it = components.into_iter();
+    let joined = match it.next() {
+        None => Format::nil(),
+        Some(first) => it.fold(first, |acc, x| fmt_app(fmt_app(acc, sep()), x)),
+    };
+    fmt_bracket("{", joined, "}").into_obj()
+}
+
+mod to_format_paps {
+    lean_obj::import! {
+        pub pap fn attr() -> lean_obj::closure::Closure = "l_Lean_Elab_instToFormatModifiers___lam__0" / 1;
+        pub pap fn format() -> lean_obj::closure::Closure = "l_Std_instToFormatFormat___lam__0___boxed" / 1;
+        pub pap fn modifiers(attr: lean_obj::Obj, fmt: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToFormatModifiers___lam__1" / 3;
+    }
+}
+
+/// `instToFormatModifiers : ToFormat Modifiers`.
+pub fn inst_to_format_modifiers() -> lean_obj::Obj {
+    to_format_paps::modifiers(
+        to_format_paps::attr().into_obj(),
+        to_format_paps::format().into_obj(),
+    )
+    .into_obj()
+}
