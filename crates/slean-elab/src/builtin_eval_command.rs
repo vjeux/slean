@@ -459,10 +459,15 @@ pub fn synthesize_with_hinting(
     Err(ex)
 }
 
-lean_obj::import! {
-    /// `instantiateMVars e` (TermElabM; this module's specialization).
-    fn term_instantiate_m_vars(m: &mut lean_types::monad::TermM<'_>, e: lean_types::lean::expr::Expr) -> Result<lean_types::lean::expr::Expr, Exception> =
-        "l_Lean_instantiateMVars___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval_spec__2"(e, m..6);
+/// `instantiateMVars e` in TermElabM.
+fn term_instantiate_m_vars(
+    m: &mut lean_types::monad::TermM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> R<lean_types::lean::expr::Expr> {
+    Ok(slean_meta::basic::MetaOps::instantiate_mvars(
+        m.inner_mut(),
+        e,
+    ))
 }
 
 /// `elabTermForEval term expectedType?` (private): the term elaborated (against
@@ -534,12 +539,38 @@ pub fn elab_term_for_eval(
 // ----- `addAndCompileExprForEval`
 
 lean_obj::import! {
-    /// `panic msg` in TermElabM (this module's specialization).
-    fn term_panic(m: &mut lean_types::monad::TermM<'_>, msg: LString) -> Result<lean_obj::Obj, Exception> =
-        "l_panic___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_addAndCompileExprForEval_spec__1"(msg, m..6);
-    /// `collectAxioms n` in TermElabM (this module's specialization).
-    fn term_collect_axioms(m: &mut lean_types::monad::TermM<'_>, n: Name) -> Result<lean_obj::LArray<Name>, Exception> =
-        "l_Lean_collectAxioms___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_addAndCompileExprForEval_spec__2"(n, m..6);
+    /// `collectAxioms c` (generic: `[Monad m] [MonadEnv m]`).
+    fn collect_axioms_generic(inst_monad: lean_obj::Obj, inst_env: lean_obj::Obj, c: Name) -> lean_obj::Obj = "l_Lean_collectAxioms"(_, inst_monad, inst_env, c);
+}
+
+/// `panic msg` in TermElabM: the panic message, then `()` (`TermElabM Unit`'s default).
+fn term_panic(_m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<()> {
+    let inst = <lean_types::init::prelude::Inhabited<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::boxed(0),
+    );
+    let _: lean_obj::Obj = lean_calls::init::prelude::panic_core(&inst, msg);
+    Ok(())
+}
+
+/// `collectAxioms n` in TermElabM: the generic action run at its `CoreM` layer (it reads only
+/// the environment).
+fn term_collect_axioms(m: &mut lean_types::monad::TermM<'_>, n: Name) -> R<lean_obj::LArray<Name>> {
+    use lean_obj::Value as _;
+    let act = collect_axioms_generic(
+        lean_calls::lean::core_m::INST_MONAD_CORE_M
+            .get()
+            .clone()
+            .into_obj(),
+        lean_calls::lean::core_m::INST_MONAD_ENV_CORE_M
+            .get()
+            .clone()
+            .into_obj(),
+        n,
+    );
+    let r = lean_obj::closure::Closure::cast_ref(&act)
+        .call(m.inner_mut().inner_mut(), vec![])
+        .map_err(Exception::from_obj)?;
+    Ok(lean_obj::LArray::from_obj(r))
 }
 
 /// `def $(mkIdent (`_root_ ++ declName)) := $value` as `Parser.Command.definition` syntax (the
@@ -726,9 +757,6 @@ lean_obj::import! {
     pap fn eval_lam_2_pap(decl_name: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__2___boxed" / 10;
     pap fn run_term_elab_m_pap(e: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_runTermElabM___boxed" / 5;
     pap fn eval_lam_3_pap(run: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__3___boxed" / 4;
-    /// `IO.FS.withIsolatedStreams act isolateStderr` (this module's specialization).
-    fn with_isolated_streams(m: &mut CommandM<'_>, act: lean_obj::Obj, isolate_stderr: u8) -> Result<lean_obj::Obj, Exception> =
-        "l_IO_FS_withIsolatedStreams___at___00Lean_Elab_Command_elabEvalCoreUnsafe_spec__13___redArg"(act, isolate_stderr, m..2);
 }
 
 /// The current scope's option `n` (`Bool`, default `d`).
@@ -848,4 +876,68 @@ fn term_add_trace(
     msg: lean_types::lean::message::MessageData,
 ) -> R<()> {
     slean_core::rt::trace::add_trace(m, &cls, msg)
+}
+
+/// `IO.FS.withIsolatedStreams act isolateStderr` in CommandElabM: `act` with stdin reading an
+/// empty buffer and stdout (and stderr when `isolateStderr`) writing another, the streams put
+/// back afterwards (`try … finally`); `(output, result)`, the output decoded as UTF-8 (a
+/// `String.fromUTF8!` panic and `""` when invalid).
+fn with_isolated_streams(
+    m: &mut CommandM<'_>,
+    act: lean_obj::Obj,
+    isolate_stderr: u8,
+) -> R<lean_obj::Obj> {
+    use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdin, set_stdout};
+    use lean_obj::Value as _;
+    // `{ : Stream.Buffer }`: `⟨ByteArray.empty, 0⟩`.
+    let empty = || {
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                lean_calls::init::prelude::BYTE_ARRAY_EMPTY
+                    .get()
+                    .clone()
+                    .into_obj(),
+                lean_obj::Nat::from_u64(0).into_obj(),
+            ],
+            0,
+        )
+        .finish()
+    };
+    let b_in = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
+    let b_out = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
+    let s_in = of_buffer(b_in.into_obj());
+    let s_out = of_buffer(b_out.clone().into_obj());
+    let prev_in = set_stdin(s_in);
+    let prev_out = set_stdout(s_out.clone());
+    let prev_err = (isolate_stderr != 0).then(|| set_stderr(s_out));
+    let r = lean_obj::closure::Closure::cast_ref(&act)
+        .call(m, vec![])
+        .map_err(Exception::from_obj);
+    if let Some(p) = prev_err {
+        set_stderr(p);
+    }
+    set_stdout(prev_out);
+    set_stdin(prev_in);
+    let r = r?;
+    let buf = lean_calls::init::system::st::r_ref_get_(&b_out);
+    let data = <lean_types::ByteArray as lean_obj::Value>::from_obj(
+        buf.ctor().expect("a buffer").field(0).clone(),
+    );
+    let out = if lean_calls::init::data::string::basic::validate_utf8(&data) {
+        lean_calls::init::prelude::of_byte_array(data)
+    } else {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &LString::new("Init.Data.String.Basic"),
+            &LString::new("String.fromUTF8!"),
+            lean_obj::Nat::from_u64(193),
+            lean_obj::Nat::from_u64(46),
+            &LString::new("invalid UTF-8 string"),
+        );
+        let inst = <lean_types::init::prelude::Inhabited<LString> as lean_obj::Value>::from_obj(
+            LString::new("").into_obj(),
+        );
+        lean_calls::init::prelude::panic_core(&inst, msg)
+    };
+    Ok(lean_obj::Obj::new_ctor(0, [out.into_obj(), r], 0).finish())
 }
