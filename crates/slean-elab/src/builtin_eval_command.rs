@@ -195,9 +195,6 @@ lean_obj::import! {
     /// `throwError msg` in MetaM (this module's specialization).
     fn meta_throw_error<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, Exception> =
         "l_Lean_throwError___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkDeltaInstProj_spec__0___redArg"(msg, m..4);
-    /// `mkFormat e` (this module's, compiled).
-    fn mk_format(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr) -> Result<lean_types::lean::expr::Expr, Exception> =
-        "l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkFormat"(e, m..4);
 }
 
 /// Whether `ex` must propagate through `<|>` (an interrupt or a runtime exception).
@@ -211,7 +208,7 @@ fn message_data_of_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: &lean_types::lean::expr::Expr,
 ) -> R<lean_types::lean::expr::Expr> {
-    let opts = m.inner().ctx().to_cold().options().clone();
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
     if !lean_calls::lean::data::options::options_get_bool(&opts, &name(&["eval", "pp"]), true) {
         // `guard`'s `failure` in MetaM.
         let msg = lean_calls::lean::message::string_to_message_data(LString::new("failed"));
@@ -256,6 +253,138 @@ pub fn mk_message_data(
         lean_calls::lean::message::string_to_message_data(LString::new(
             "Could not synthesize a `ToExpr`, `Repr`, or `ToString` instance for type",
         )),
+        lean_calls::lean::message::indent_expr(ty),
+    );
+    meta_throw_error(m, msg)
+}
+
+// ----- `mkFormat`
+
+lean_obj::import! {
+    /// `applyDerivingHandlers className typeNames setExpected?` as a `CommandElabM` action.
+    pap fn apply_deriving_handlers_pap(cls: Name, names: lean_obj::LArray<Name>, set_expected: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Elab_applyDerivingHandlers___boxed" / 6;
+    /// `liftCommandElabM cmd throwOnError` (CoreM).
+    fn lift_command_elab_m(m: &mut lean_types::monad::CoreM<'_>, cmd: lean_obj::Obj, throw_on_error: u8) -> Result<lean_obj::Obj, Exception> =
+        "l_Lean_liftCommandElabM___redArg"(cmd, throw_on_error, m..2);
+    /// `resetSynthInstanceCache` (MetaM).
+    fn reset_synth_instance_cache(m: &mut lean_types::monad::MetaM<'_>) -> Result<lean_obj::Obj, Exception> =
+        "l_Lean_Meta_resetSynthInstanceCache"(m..4);
+}
+
+/// An `m!` literal chunk.
+fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+/// `trace[Elab.eval] msg`.
+fn trace_eval(
+    m: &mut lean_types::monad::MetaM<'_>,
+    msg: impl FnOnce() -> lean_types::lean::message::MessageData,
+) -> R<()> {
+    use slean_core::rt::trace::TraceM;
+    let cls = name(&["Elab", "eval"]);
+    if slean_core::rt::trace::is_tracing_enabled_for(m.trace_core(), &cls) {
+        slean_core::rt::trace::add_trace(m, &cls, msg())?;
+    }
+    Ok(())
+}
+
+/// `mkFormat`'s second alternative: `mkAppM ``Std.Format.text #[← mkToString e]`.
+fn format_text_of_to_string(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: &lean_types::lean::expr::Expr,
+) -> R<lean_types::lean::expr::Expr> {
+    let s = proj_entries::mk_to_string(m, e.clone(), lean_types::Option::none())?;
+    let args = lean_obj::LArray::from_vec(vec![s]);
+    lean_calls::lean::meta::app_builder::mk_app_m(m, name(&["Std", "Format", "text"]), args)
+}
+
+/// The derive-and-retry step: `trace[Elab.eval] …; liftCommandElabM do applyDerivingHandlers
+/// ``Repr #[name]; resetSynthInstanceCache; mkRepr e`.
+fn derive_repr_and_retry(
+    m: &mut lean_types::monad::MetaM<'_>,
+    type_name: &Name,
+    e: &lean_types::lean::expr::Expr,
+) -> R<lean_types::lean::expr::Expr> {
+    trace_eval(m, || {
+        let parts = [
+            msg_text("Attempting to derive a `Repr` instance for `"),
+            lean_calls::lean::message::of_const_name(type_name.clone(), false),
+            msg_text("`"),
+        ];
+        parts
+            .into_iter()
+            .reduce(lean_types::lean::message::MessageData::compose)
+            .unwrap()
+    })?;
+    let names = lean_obj::LArray::from_vec(vec![type_name.clone()]);
+    let cmd = lean_obj::Value::into_obj(apply_deriving_handlers_pap(
+        name(&["Repr"]),
+        names,
+        lean_obj::Obj::boxed(0),
+    ));
+    lift_command_elab_m(m.inner_mut(), cmd, 1)?;
+    reset_synth_instance_cache(m)?;
+    proj_entries::mk_repr(m, e.clone(), lean_types::Option::none())
+}
+
+/// `mkFormat e` (private): an expression for `e`'s `Format`: `repr e`, else `Format.text
+/// (toString e)` (each restoring the state a failed one changed), else, when
+/// `eval.derive.repr` is set and `e`'s type is headed by a constant, `repr e` after deriving a
+/// `Repr` instance for it, else the error.
+pub fn mk_format(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> R<lean_types::lean::expr::Expr> {
+    let s1 = meta_save_state(m)?;
+    match proj_entries::mk_repr(m, e.clone(), lean_types::Option::none()) {
+        Ok(r) => return Ok(r),
+        Err(ex) if is_uncatchable(&ex) => return Err(ex),
+        Err(_) => {
+            meta_restore(m, s1)?;
+        }
+    }
+    let s2 = meta_save_state(m)?;
+    match format_text_of_to_string(m, &e) {
+        Ok(r) => return Ok(r),
+        Err(ex) if is_uncatchable(&ex) => return Err(ex),
+        Err(_) => {
+            meta_restore(m, s2)?;
+        }
+    }
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    if lean_calls::lean::data::options::options_get_bool(
+        &opts,
+        &name(&["eval", "derive", "repr"]),
+        true,
+    ) {
+        let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+        let ty = lean_calls::lean::meta::basic::whnf(m, ty)?;
+        let f = lean_calls::lean::expr::get_app_fn(&ty);
+        // `.const name _` (`Expr` constructor 4).
+        let head = lean_obj::Value::as_obj(&f)
+            .ctor()
+            .filter(|c| c.tag() == 4)
+            .map(|c| <Name as lean_obj::Value>::from_obj(c.field(0).clone()));
+        if let Some(type_name) = head {
+            match derive_repr_and_retry(m, &type_name, &e) {
+                Ok(r) => return Ok(r),
+                Err(ex) if is_uncatchable(&ex) => return Err(ex),
+                Err(ex) => {
+                    trace_eval(m, || {
+                        lean_types::lean::message::MessageData::compose(
+                            msg_text("Failed to use derived `Repr` instance. Exception: "),
+                            lean_calls::lean::exception::to_message_data(ex),
+                        )
+                    })?;
+                }
+            }
+        }
+    }
+    let ty = lean_calls::lean::meta::basic::infer_type(m, e)?;
+    let msg = lean_types::lean::message::MessageData::compose(
+        msg_text("could not synthesize a `Repr` or `ToString` instance for type"),
         lean_calls::lean::message::indent_expr(ty),
     );
     meta_throw_error(m, msg)
