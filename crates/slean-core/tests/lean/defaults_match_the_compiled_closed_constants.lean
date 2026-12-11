@@ -9,7 +9,7 @@ open Lean
 
 @[extern "l_SleanCore_defaultsMismatch"]
 opaque SleanCore.defaultsMismatch :
-  @& Meta.Context → @& Meta.State → @& Elab.Term.Context → @& Elab.Term.State → String
+  Meta.Context → Meta.State → Elab.Term.Context → Elab.Term.State → String
 
 def main : IO UInt32 := do
   let mctx : Meta.Context := {}

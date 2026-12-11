@@ -3,9 +3,9 @@
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
     lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_pop,
-    lean_array_push, lean_array_size, lean_box, lean_dec, lean_inc, lean_mk_empty_array,
-    lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear, lean_string_len,
-    lean_string_mark_linear_core, lean_string_size, lean_string_wcstr, lean_to_string,
+    lean_array_push, lean_array_size, lean_box, lean_dec, lean_inc, lean_string_capacity,
+    lean_string_cstr, lean_string_is_marked_linear, lean_string_len, lean_string_mark_linear_core,
+    lean_string_size, lean_string_wcstr, lean_to_string,
 };
 use std::marker::PhantomData;
 
@@ -43,8 +43,8 @@ impl<T: Value> Clone for LArray<T> {
 
 impl<T: Value> LArray<T> {
     pub fn new() -> Self {
-        // SAFETY: a fresh empty array, owned.
-        Self::from_obj(unsafe { Obj::from_raw(lean_mk_empty_array()) })
+        // `lean_mk_empty_array` is `lean_alloc_array(0, 0)`.
+        Self::with_capacity(0)
     }
 
     fn check(&self) {

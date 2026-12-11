@@ -1129,11 +1129,13 @@ pub fn lean_version_get_is_release(_unit: lean_obj_arg) -> u8 {
     LEAN_VERSION_IS_RELEASE
 }
 #[inline(always)]
-pub unsafe fn lean_version_get_special_desc(_unit: lean_obj_arg) -> lean_obj_res {
+pub fn lean_version_get_special_desc(_unit: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a fresh Lean string from a static UTF-8 constant.
     unsafe { crate::string::mk_string(LEAN_SPECIAL_VERSION_DESC) }
 }
 #[inline(always)]
-pub unsafe fn lean_system_platform_target(_unit: lean_obj_arg) -> lean_obj_res {
+pub fn lean_system_platform_target(_unit: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a fresh Lean string from a static UTF-8 constant.
     unsafe { crate::string::mk_string(LEAN_PLATFORM_TARGET) }
 }
 #[inline(always)]
@@ -1141,7 +1143,8 @@ pub fn lean_internal_is_stage0(_unit: lean_obj_arg) -> u8 {
     0
 }
 #[inline(always)]
-pub unsafe fn lean_manual_get_root(_unit: lean_obj_arg) -> lean_obj_res {
+pub fn lean_manual_get_root(_unit: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a fresh Lean string from a static UTF-8 constant.
     unsafe { crate::string::mk_string(LEAN_MANUAL_ROOT) }
 }
 #[inline(always)]

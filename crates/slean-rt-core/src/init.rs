@@ -272,18 +272,18 @@ pub extern "C-unwind" fn lean_version_get_is_release(u: lean_obj_arg) -> u8 {
     crate::lean::lean_version_get_is_release(u)
 }
 #[abi]
-pub unsafe extern "C-unwind" fn lean_version_get_special_desc(u: lean_obj_arg) -> lean_obj_res {
-    unsafe { crate::lean::lean_version_get_special_desc(u) }
+pub extern "C-unwind" fn lean_version_get_special_desc(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_version_get_special_desc(u)
 }
 #[abi]
-pub unsafe extern "C-unwind" fn lean_system_platform_target(u: lean_obj_arg) -> lean_obj_res {
-    unsafe { crate::lean::lean_system_platform_target(u) }
+pub extern "C-unwind" fn lean_system_platform_target(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_system_platform_target(u)
 }
 #[abi]
 pub extern "C-unwind" fn lean_internal_is_stage0(u: lean_obj_arg) -> u8 {
     crate::lean::lean_internal_is_stage0(u)
 }
 #[abi]
-pub unsafe extern "C-unwind" fn lean_manual_get_root(u: lean_obj_arg) -> lean_obj_res {
-    unsafe { crate::lean::lean_manual_get_root(u) }
+pub extern "C-unwind" fn lean_manual_get_root(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_manual_get_root(u)
 }

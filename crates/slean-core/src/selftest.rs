@@ -392,20 +392,17 @@ fn first_difference(path: &str, a: &lean_obj::Obj, b: &lean_obj::Obj) -> Option<
 
 /// `SleanCore.defaultsMismatch mctx ms tctx ts` (spec 021 FR18): the first difference between the
 /// `{}` contexts and states of `MetaM` and `TermElabM` that Lean's compiled code builds (the
-/// arguments, borrowed) and `rt::defaults`'s, or `""`.
+/// arguments, owned: `lean_obj::Obj` releases them) and `rt::defaults`'s, or `""`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_SleanCore_defaultsMismatch(mc: Obj, ms: Obj, tc: Obj, ts: Obj) -> Obj {
+pub extern "C" fn l_SleanCore_defaultsMismatch(
+    mc: lean_obj::Obj,
+    ms: lean_obj::Obj,
+    tc: lean_obj::Obj,
+    ts: lean_obj::Obj,
+) -> lean_obj::Obj {
     use crate::rt::defaults;
-    use lean_obj::{LString, ffi};
-    // SAFETY: the four arguments are borrowed Lean values, alive for the call.
-    let (mc, ms, tc, ts) = unsafe {
-        (
-            ffi::borrow::<lean_obj::Obj>(&mc),
-            ffi::borrow::<lean_obj::Obj>(&ms),
-            ffi::borrow::<lean_obj::Obj>(&tc),
-            ffi::borrow::<lean_obj::Obj>(&ts),
-        )
-    };
+    use lean_obj::{LString, Value};
+    let (mc, ms, tc, ts) = (&mc, &ms, &tc, &ts);
     let rust = [
         ("Meta.Context", mc, defaults::meta_context().into_obj()),
         ("Meta.State", ms, defaults::meta_state().into_obj()),
@@ -416,5 +413,5 @@ pub unsafe extern "C" fn l_SleanCore_defaultsMismatch(mc: Obj, ms: Obj, tc: Obj,
         .iter()
         .find_map(|(label, lean, rust)| first_difference(label, lean, rust))
         .unwrap_or_default();
-    ffi::into_raw(LString::new(&out))
+    LString::new(&out).into_obj()
 }
