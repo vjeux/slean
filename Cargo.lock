@@ -990,6 +990,7 @@ dependencies = [
  "rustc-hash",
  "slean-core",
  "slean-data",
+ "slean-env",
  "slean-leanobj",
  "slean-meta",
  "slean-record",
