@@ -678,3 +678,5 @@ Lean.Meta.Simp.checkLoops = loop_protection::exports::check_loops
 Lean.Meta.addSimpCongrTheorem = simp_congr_theorems::exports::add_simp_congr_theorem
 _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl = dsimp::exports::dsimp_impl
 Lean.Meta.withSimpGlobalConfig = simp_theorems::exports::with_simp_global_config
+# pending (batch off until the landing gate): Lean.Meta.Simp.andThen = rewrite::exports::and_then_e
+# pending (batch off until the landing gate): Lean.Meta.Simp.dandThen = rewrite::exports::dand_then_e

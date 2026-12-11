@@ -1621,6 +1621,27 @@ pub fn mk_seval_context(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// `andThen f g e` with `f`, `g` Lean simprocs.
+    pub fn and_then_e(m: &mut SimpM<'_>, f: Obj, g: Obj, e: Expr) -> R<Step> {
+        let call = |m: &mut SimpM<'_>, p: &Obj, e: &Expr| -> R<Step> {
+            lean_obj::closure::Closure::cast_ref(p)
+                .call(m, vec![e.clone().into_obj()])
+                .map(Step::from_obj)
+                .map_err(Exception::from_obj)
+        };
+        super::and_then(m, &e, |m, e| call(m, &f, e), |m, e| call(m, &g, e))
+    }
+    /// `dandThen f g e` with `f`, `g` Lean dsimprocs.
+    pub fn dand_then_e(m: &mut SimpM<'_>, f: Obj, g: Obj, e: Expr) -> R<TransformStep> {
+        let call = |m: &mut SimpM<'_>, p: &Obj, e: &Expr| -> R<TransformStep> {
+            lean_obj::closure::Closure::cast_ref(p)
+                .call(m, vec![e.clone().into_obj()])
+                .map(TransformStep::from_obj)
+                .map_err(Exception::from_obj)
+        };
+        super::dand_then(m, &e, |m, e| call(m, &f, e), |m, e| call(m, &g, e))
+    }
+
     pub fn discharge_eqn_thm_hypothesis_go_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
