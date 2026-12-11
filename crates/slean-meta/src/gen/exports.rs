@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2cffbf2a38865578
+//! ports.txt fingerprint: 284a220c4e5e37bd
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6305,6 +6305,15 @@ lean_obj::export! {
     port "Lean.Meta.registerGetUnfoldEqnFn" = crate::eqns::exports::register_get_unfold_eqn_fn {
         fn l_Lean_Meta_registerGetUnfoldEqnFn(x0: lean_obj::Obj, x1: void) -> eio ();
         boxed l_Lean_Meta_registerGetUnfoldEqnFn___boxed;
+    }
+    port "Lean.Meta.withEqnOptions" = crate::eqns::exports::with_eqn_options_e {
+        fn l_Lean_Meta_withEqnOptions(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withEqnOptions___boxed;
+        red_arg l_Lean_Meta_withEqnOptions___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_withEqnOptions___redArg___boxed;
+    }
+    port "Lean.Meta.saveEqnAffectingOptions" = crate::eqns::exports::save_eqn_affecting_options {
+        fn l_Lean_Meta_saveEqnAffectingOptions(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_saveEqnAffectingOptions___boxed;
     }
 }
 

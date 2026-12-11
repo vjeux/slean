@@ -1019,3 +1019,5 @@ Lean.Meta.whenUndefDo = expr_def_eq::exports::when_undef_do_e
 # pending (batch off until the landing gate): Lean.Meta.getGoalPrefix = pp_goal::exports::get_goal_prefix
 # pending (batch off until the landing gate): Lean.Meta.registerGetEqnsFn = eqns::exports::register_get_eqns_fn
 # pending (batch off until the landing gate): Lean.Meta.registerGetUnfoldEqnFn = eqns::exports::register_get_unfold_eqn_fn
+# pending (batch off until the landing gate): Lean.Meta.withEqnOptions = eqns::exports::with_eqn_options_e
+# pending (batch off until the landing gate): Lean.Meta.saveEqnAffectingOptions = eqns::exports::save_eqn_affecting_options

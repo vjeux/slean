@@ -503,8 +503,129 @@ pub fn ensure_eqn_reserved_names_available(
     ensure_reserved_name_available(core, decl_name, "eq_1")
 }
 
+slean_core::static_name! {
+    C_ELAB_DEFINITION_EQNS = "Elab.definition.eqns";
+}
+
+/// `withOptions f x` in `MetaM` (the `CoreM` instance lifted): inside a computation recording
+/// its dependencies `f` is the instance's `reportViolation` (a panic, the options unchanged).
+fn with_options_meta<T>(
+    m: &mut MetaM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+    k: &dyn Fn(&mut MetaM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::core_m::ContextApi as _;
+    if m.inner().ctx().is_recording_deps() {
+        return crate::synth_instance::with_options_unrestricted_meta(
+            m,
+            lc::core_m::report_violation,
+            k,
+        );
+    }
+    crate::synth_instance::with_options_unrestricted_meta(m, f, k)
+}
+
+/// `eqnAffectingOptions`.
+fn eqn_affecting_options()
+-> &'static LArray<lean_types::lean::data::options::Option<lean_types::Boxed<bool>>> {
+    lc::meta::eqns::EQN_AFFECTING_OPTIONS.get()
+}
+
+/// `withEqnOptions declName act`: `act` with the equation-affecting options reset to their
+/// defaults, then set to the values stored for `declName` at definition time, if any
+/// (`eqnOptionsExt.find?`, the extension's async mode, the exported level).
+pub fn with_eqn_options_ported<T>(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    act: &dyn Fn(&mut MetaM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let ext = lc::meta::eqns::EQN_OPTIONS_EXT.get();
+    let async_mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    let values = lc::env_extension::find_q(
+        lean_types::init::prelude::Inhabited::mk(LArray::new()),
+        ext,
+        m.env(),
+        decl_name.clone(),
+        &async_mode,
+        0,
+    )
+    .get()
+    .cloned();
+    let set_opts = move |os: lean_types::lean::data::options::Options| {
+        use lean_types::lean::data::options::OptionApi as _;
+        let inst = lc::data::kv_map::INST_VALUE_BOOL.get();
+        let mut os = eqn_affecting_options().iter().fold(os, |os, o| {
+            lc::data::options::option_set(inst.clone(), os, o.clone(), o.def_value().clone())
+        });
+        if let Some(values) = values {
+            for p in values.iter() {
+                os = lc::data::options::insert(os, p.fst().clone(), p.snd().clone());
+            }
+        }
+        os
+    };
+    with_options_meta(m, set_opts, act)
+}
+
+/// `saveEqnAffectingOptions declName`: the equation-affecting options whose value differs from
+/// their default (read with `getOptions`), stored for `declName` in `eqnOptionsExt`, with a
+/// trace, when there are any.
+pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi as _};
+    use lean_types::lean::data::options::OptionApi as _;
+    let opts = lc::core_m::checked_options(m.inner().ctx());
+    let inst = lc::data::kv_map::INST_VALUE_BOOL.get();
+    let mut non_defaults = Vec::new();
+    for o in eqn_affecting_options().iter() {
+        let v = lc::data::options::option_get(inst.clone(), &opts, o).get();
+        if v != o.def_value().get() {
+            non_defaults.push(lean_types::Prod::new(
+                o.name().clone(),
+                DataValue::of_bool(v),
+            ));
+        }
+    }
+    if non_defaults.is_empty() {
+        return Ok(());
+    }
+    if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_ELAB_DEFINITION_EQNS.get()) {
+        let msg = slean_core::m!("saving equation-affecting options for ", decl_name.clone());
+        slean_core::rt::trace::add_trace(m, C_ELAB_DEFINITION_EQNS.get(), msg)?;
+    }
+    let ext = lc::meta::eqns::EQN_OPTIONS_EXT.get().clone();
+    let name = decl_name.clone();
+    let values = LArray::from_vec(non_defaults);
+    crate::imports::meta_modify_env(m, |env| {
+        lc::env_extension::insert(ext, env, name, values, false)
+    });
+    Ok(())
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    /// `withEqnOptions declName act` with `act` a Lean action.
+    pub fn with_eqn_options_e(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        act: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        super::with_eqn_options_ported(m, &decl_name, &|m| {
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&act)
+                .call(m, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+    /// `saveEqnAffectingOptions declName`.
+    pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
+        super::save_eqn_affecting_options(m, &decl_name)
+    }
 
     /// `registerGetEqnsFn f`: only while initializing (`Lean.initializing`: `IO.initializing` or
     /// the importing flag), `f` consed onto the getters' reference; Lean's user error otherwise.
