@@ -973,3 +973,4 @@ Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas = bv_decide::normalize:
 # pending: Lean.Meta.Tactic.BVDecide.runExternal = bv_decide::lrat::cert::entry_run_external
 # Batch U (kernel-perf): BVDecide Prover.Bitblast's lratBitblaster.
 # pending: Lean.Meta.Tactic.BVDecide.lratBitblaster = bv_decide::prover::bitblast::entry_lrat_bitblaster
+# pending: _private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl = bv_decide::prover::bitblast::entry_mk_aux_decl
