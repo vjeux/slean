@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e2bb156b13b6f756
+//! ports.txt fingerprint: f5646e0b5139d621
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -15125,6 +15125,48 @@ lean_obj::export! {
     }
     port "Lake.Toml.RBDict.foldM._redArg._lam_0" = crate::toml::dict::fold_m_lam_0 {
         fn l_Lake_Toml_RBDict_foldM___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lake_util_orderedtagattribute_pending;
+    port "Lake.registerOrderedTagAttribute" = crate::util::ordered_tag_attribute::register_ordered_tag_attribute {
+        fn l_Lake_registerOrderedTagAttribute(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_types::init::prelude::Name, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lake_registerOrderedTagAttribute___boxed;
+    }
+    port "Lake.registerOrderedTagAttribute._lam_0" = crate::util::ordered_tag_attribute::rota_lam_0 {
+        fn l_Lake_registerOrderedTagAttribute___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_registerOrderedTagAttribute___lam__0___boxed;
+    }
+    port "Lake.registerOrderedTagAttribute._lam_1" = crate::util::ordered_tag_attribute::rota_lam_1 {
+        fn l_Lake_registerOrderedTagAttribute___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_registerOrderedTagAttribute___lam__1___boxed;
+    }
+    port "Lake.registerOrderedTagAttribute._lam_2" = crate::util::ordered_tag_attribute::rota_lam_2 {
+        fn l_Lake_registerOrderedTagAttribute___lam__2(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_registerOrderedTagAttribute___lam__2___boxed;
+    }
+    port "Lake.registerOrderedTagAttribute._lam_3" = crate::util::ordered_tag_attribute::rota_lam_3 {
+        fn l_Lake_registerOrderedTagAttribute___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.registerOrderedTagAttribute._lam_4" = crate::util::ordered_tag_attribute::rota_lam_4 {
+        fn l_Lake_registerOrderedTagAttribute___lam__4(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lake_registerOrderedTagAttribute___lam__4___boxed;
+    }
+    port "Lake.registerOrderedTagAttribute._lam_5" = crate::util::ordered_tag_attribute::rota_lam_5 {
+        fn l_Lake_registerOrderedTagAttribute___lam__5(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lake_registerOrderedTagAttribute___lam__5___boxed;
+    }
+    port "Lake.registerOrderedTagAttribute._lam_6" = crate::util::ordered_tag_attribute::rota_lam_6 {
+        fn l_Lake_registerOrderedTagAttribute___lam__6(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lake_registerOrderedTagAttribute___lam__6___boxed;
+    }
+    port "Lake.registerOrderedTagAttribute._lam_7" = crate::util::ordered_tag_attribute::rota_lam_7 {
+        fn l_Lake_registerOrderedTagAttribute___lam__7(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.registerOrderedTagAttribute._lam_8" = crate::util::ordered_tag_attribute::rota_lam_8 {
+        fn l_Lake_registerOrderedTagAttribute___lam__8(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lake_registerOrderedTagAttribute___lam__8___boxed;
     }
 }
 

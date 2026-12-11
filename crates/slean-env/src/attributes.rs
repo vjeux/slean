@@ -676,7 +676,7 @@ fn of_const_name(n: &Name) -> Md {
 }
 
 /// `throwAttrMustBeGlobal name kind`.
-fn throw_attr_must_be_global<T>(
+pub fn throw_attr_must_be_global<T>(
     m: &mut lean_types::monad::CoreM<'_>,
     name: &Name,
     kind: u8,
@@ -695,7 +695,7 @@ fn throw_attr_must_be_global<T>(
 }
 
 /// `throwAttrDeclInImportedModule attrName declName`.
-fn throw_attr_decl_in_imported_module<T>(
+pub fn throw_attr_decl_in_imported_module<T>(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: &Name,
     decl: &Name,
@@ -729,7 +729,7 @@ fn throw_attr_not_in_async_ctx<T>(
 }
 
 /// The default `erase` of an attribute: ``throwError "Attribute `[{name}]` cannot be erased"``.
-pub(crate) fn throw_cannot_be_erased<T>(
+pub fn throw_cannot_be_erased<T>(
     m: &mut lean_types::monad::CoreM<'_>,
     name: &Name,
 ) -> CoreResult<T> {

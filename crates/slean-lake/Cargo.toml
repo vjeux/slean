@@ -20,6 +20,7 @@ slean-frontend = { path = "../slean-frontend" }
 # The elaborator's Rust throwError/logAt/withIsolatedStreams, for the TOML and DSL elaborators
 # (no compiled specializations of those monad-generic helpers).
 slean-elab = { path = "../slean-elab" }
+slean-env = { path = "../slean-env" }
 # `CoreM`'s runtime operations (`withRef`), for the TOML elaborator.
 slean-core = { path = "../slean-core" }
 # Lean's parser state and combinators (`Lean.Parser.Types`, `Lean.Parser.Basic`), for the TOML
