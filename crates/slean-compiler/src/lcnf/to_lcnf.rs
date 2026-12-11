@@ -508,6 +508,116 @@ pub fn run_entry(
     run(m, expected_type, |m| run_action(m, &x))
 }
 
+/// `mkAppN f xs`.
+fn mk_app_n(f: Expr, xs: &LArray<Expr>) -> Expr {
+    xs.iter().fold(f, |f, x| Expr::app(f, x.clone()))
+}
+
+/// `etaExpandN e n`: `e` under `n` lambdas, `fun xs => e xs`, the `xs` from
+/// `Meta.forallBoundedTelescope (← Meta.inferType e) n` (in MetaM its implementation is
+/// `forallTelescopeReducingAux type (some n) k (cleanupAnnotations := false) (whnfType := false)`).
+pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
+    use lean_calls::lean::meta::basic as mb;
+    if n.is_zero() {
+        return Ok(e);
+    }
+    lift_meta(m, |meta| {
+        let ty = mb::infer_type(meta, e.clone())?;
+        let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            vec![e.into_obj()],
+            2,
+            |meta, caps, args| {
+                let xs = LArray::<Expr>::from_obj(args[0].clone());
+                let body = mk_app_n(Expr::cast_ref(&caps[0]).clone(), &xs);
+                // `mkLambdaFVars xs body`'s defaults: usedOnly false, usedLetOnly true,
+                // etaReduce false, generalizeNondepLet true, binderInfoForMVars implicit.
+                mb::mk_lambda_f_vars(
+                    meta,
+                    &xs,
+                    body,
+                    false,
+                    true,
+                    false,
+                    true,
+                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                )
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+            },
+        );
+        mb::forall_telescope_reducing_aux::<Expr>(
+            meta,
+            ty,
+            lean_types::Option::some(n),
+            k.into_obj(),
+            false,
+            false,
+        )
+    })
+}
+
+/// `countProofOverApp motive maxArgs` (MetaM): under the motive's lambdas (`lambdaTelescope`, i.e.
+/// `lambdaTelescopeImp e true false true false none k`), how many of its body's leading `∀`
+/// binders (`forallTelescope`, i.e. `forallTelescopeReducingAuxAux (reducing := false) none`), at
+/// most `maxArgs`, are proofs before the first that is not.
+pub fn count_proof_over_app(
+    m: &mut lean_types::monad::MetaM<'_>,
+    motive: Expr,
+    max_args: Nat,
+) -> Res<Nat> {
+    use lean_calls::lean::meta::basic as mb;
+    use lean_types::monad::MetaFamily;
+    let k = Closure::from_monadic_fn_with::<MetaFamily>(
+        vec![max_args.into_obj()],
+        2,
+        |meta, caps, args| {
+            let body = Expr::from_obj(args[1].clone());
+            let inner = Closure::from_monadic_fn_with::<MetaFamily>(
+                vec![caps[0].clone()],
+                2,
+                |meta, caps, args| {
+                    let vars = LArray::<Expr>::cast_ref(&args[0]);
+                    // `min maxArgs forallVars.size`.
+                    let n = Nat::cast_ref(&caps[0])
+                        .to_u64()
+                        .map_or(vars.len(), |m| vars.len().min(m as usize));
+                    for (i, x) in vars.iter().take(n).enumerate() {
+                        let is_proof =
+                            lean_calls::lean::meta::infer_type::is_proof(meta, x.clone())
+                                .map_err(Value::into_obj)?;
+                        if !is_proof {
+                            return Ok(Nat::from_u64(i as u64).into_obj());
+                        }
+                    }
+                    Ok(Nat::from_u64(n as u64).into_obj())
+                },
+            );
+            mb::forall_telescope_reducing_aux_aux::<Nat>(
+                meta,
+                false,
+                lean_types::Option::none(),
+                body,
+                inner.into_obj(),
+                false,
+                false,
+            )
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+        },
+    );
+    mb::lambda_telescope_imp::<Nat>(
+        m,
+        motive,
+        true,
+        false,
+        true,
+        false,
+        &lean_types::Option::none(),
+        k.into_obj(),
+        false,
+    )
+}
+
 lean_obj::import! {
     /// `Lean.Compiler.isUnsafeRecName?` (Lean/Compiler/Old.lean).
     fn is_unsafe_rec_name_q(n: &Name) -> lean_types::Option<Name> = "l_Lean_Compiler_isUnsafeRecName_x3f";
