@@ -916,3 +916,10 @@ Lean.Elab.registerDerivingHandler = elab::deriving::basic::exports::register_der
 Lean.Elab.Term.processDefDeriving = elab::deriving::basic::exports::process_def_deriving
 _private.Lean.Elab.Deriving.Basic.0.Lean.Elab.elabDefDeriving = elab::deriving::basic::exports::elab_def_deriving
 _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.traceHint = elab::tactic::split::trace_hint
+# Modules of imports only, swapped whole so the all-Rust startup owns their initializers (spec 016 FR31).
+Lean.Elab.Tactic = module
+Lean.Elab.Tactic.Conv = module
+Lean.Elab.Tactic.Omega = module
+Lean.Elab.Deriving = module
+Lean.Meta.Tactic = module
+Lean.Meta.Tactic.AC = module
