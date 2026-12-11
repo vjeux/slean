@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d0af84c8f0185043
+//! ports.txt fingerprint: e2bb156b13b6f756
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -15070,6 +15070,32 @@ lean_obj::export! {
         fn l_Lake_mkFacetJobConfig(x0: _ O, x1: lean_types::init::prelude::Name, x2: _ O, x3: &lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: _ O, x7: _ O, x8: lean_obj::Obj, x9: bool, x10: bool) -> lean_obj::Obj;
         boxed l_Lake_mkFacetJobConfig___boxed;
         red_arg l_Lake_mkFacetJobConfig___redArg(x1, x4, x5, x8, x9, x10) boxed l_Lake_mkFacetJobConfig___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_config_metaclasses_pending;
+    port "Lake.mkFieldDefault" = crate::config::meta_classes::mk_field_default {
+        fn l_Lake_mkFieldDefault(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_mkFieldDefault___boxed;
+        red_arg l_Lake_mkFieldDefault___redArg(x3, x4);
+    }
+    port "Lake.instConfigFieldOfConfigParent" = crate::config::meta_classes::inst_config_field_of_config_parent {
+        fn l_Lake_instConfigFieldOfConfigParent(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Name, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instConfigFieldOfConfigParent___boxed;
+        red_arg l_Lake_instConfigFieldOfConfigParent___redArg(x4, x5);
+    }
+    port "Lake.instConfigFieldOfConfigParent._redArg._lam_0" = crate::config::meta_classes::get_lam {
+        fn l_Lake_instConfigFieldOfConfigParent___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instConfigFieldOfConfigParent._redArg._lam_1" = crate::config::meta_classes::set_lam {
+        fn l_Lake_instConfigFieldOfConfigParent___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instConfigFieldOfConfigParent._redArg._lam_2" = crate::config::meta_classes::modify_lam {
+        fn l_Lake_instConfigFieldOfConfigParent___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instConfigFieldOfConfigParent._redArg._lam_3" = crate::config::meta_classes::mk_default_lam {
+        fn l_Lake_instConfigFieldOfConfigParent___redArg___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
