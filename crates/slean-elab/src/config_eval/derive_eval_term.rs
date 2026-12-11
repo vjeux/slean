@@ -14,19 +14,34 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
+/// `addConstInfo stx n expectedType?` at `TermElabM`.
+fn add_const_info(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    n: Name,
+    expected: Obj,
+) -> Result<Obj, Exception> {
+    crate::log::term_add_const_info(m, &stx, &n, lean_types::Option::from_obj(expected))
+        .map(|()| Obj::boxed(0))
+}
+
+/// `mkConstWithLevelParams c` at `TermElabM`.
+fn mk_const_with_level_params(m: &mut TermM<'_>, c: Name) -> Result<Expr, Exception> {
+    crate::log::term_mk_const_with_level_params(m, &c)
+}
+
+/// `throwError msg` at `TermElabM`.
+fn throw_error(
+    m: &mut TermM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, Exception> {
+    crate::log::term_throw_error(m, msg)
+}
+
 lean_obj::import! {
-    /// `addConstInfo stx n expectedType?` at `TermElabM`.
-    fn add_const_info(m: &mut TermM<'_>, stx: Syntax, n: Name, expected: Obj) -> Result<Obj, Exception> =
-        "l_Lean_Elab_addConstInfo___at___00__private_Lean_Elab_ConfigEval_DeriveEvalTerm_0__Lean_Elab_ConfigEval_EvalTerm_resolveAtomicNameForConstNamespace_spec__1"(stx, n, expected, m..6);
     /// `realizeGlobalConstNoOverloadWithInfo id expectedType?` (CoreM).
     fn realize_global_const_no_overload_with_info(m: &mut lean_types::monad::CoreM<'_>, id: Syntax, expected: Obj) -> Result<Name, Exception> =
         "l_Lean_Elab_realizeGlobalConstNoOverloadWithInfo"(id, expected, m..2);
-    /// `mkConstWithLevelParams c` at `TermElabM`.
-    fn mk_const_with_level_params(m: &mut TermM<'_>, c: Name) -> Result<Expr, Exception> =
-        "l_Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00__private_Lean_Elab_ConfigEval_DeriveEvalTerm_0__Lean_Elab_ConfigEval_EvalTerm_resolveAtomicNameForConstNamespace_spec__1_spec__1"(c, m..6);
-    /// `throwError msg` at `TermElabM`, as compiled `checkExpectedNumberOfArguments` specializes it.
-    fn throw_error(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00__private_Lean_Elab_ConfigEval_DeriveEvalTerm_0__Lean_Elab_ConfigEval_EvalTerm_resolveAtomicNameForConstNamespace_spec__1_spec__1_spec__2_spec__3_spec__6_spec__8_spec__10_spec__12___redArg"(msg, m..6);
 }
 
 fn unsupported<T>() -> R<T> {
