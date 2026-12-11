@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/CollectFVars.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `CollectFVars.State.addDependencies` (the free variables
-//! the collected ones' declarations mention, transitively) and `removeUnused`. The `StateRefT`
-//! entries (`Expr.collectFVars`, `LocalDecl.collectFVars`) stay compiled; their bodies are
-//! `expr_collect_fvars` and `local_decl_collect_fvars` here.
+//! the collected ones' declarations mention, transitively) and `removeUnused`, and the `StateRefT`
+//! entries `Expr.collectFVars` and `LocalDecl.collectFVars` (through IR's `CollectFVarsM`
+//! handle, spec 016 FR41), whose bodies are `expr_collect_fvars` and `local_decl_collect_fvars`.
 
 #![forbid(unsafe_code)]
 
@@ -91,6 +91,40 @@ pub fn remove_unused(
 
 /// The compiled entries.
 pub mod exports {
+
+    /// The handle's state moved out (the default left behind), so the update below is in place.
+    fn take_state(m: &mut lean_types::monad::CollectFVarsM<'_>) -> State {
+        let mut taken = None;
+        m.state().update(|s| {
+            taken = Some(s);
+            lc::util::collect_f_vars::DEFAULT.get().clone()
+        });
+        taken.unwrap_or_else(|| unreachable!())
+    }
+
+    /// `Expr.collectFVars e` (`StateRefT CollectFVars.State MetaM`): `instantiateMVars e`, then
+    /// `modify fun used => Lean.collectFVars used e` (the body is [`super::expr_collect_fvars`]).
+    pub fn expr_collect_fvars(
+        m: &mut lean_types::monad::CollectFVarsM<'_>,
+        e: Expr,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        let s = take_state(m);
+        let s = super::expr_collect_fvars(m.inner_mut(), e, s);
+        m.state().set(s);
+        Ok(())
+    }
+
+    /// `LocalDecl.collectFVars localDecl`: its type, then (a let) its value
+    /// ([`super::local_decl_collect_fvars`]).
+    pub fn local_decl_collect_fvars(
+        m: &mut lean_types::monad::CollectFVarsM<'_>,
+        decl: LocalDecl,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        let s = take_state(m);
+        let s = super::local_decl_collect_fvars(m.inner_mut(), &decl, s);
+        m.state().set(s);
+        Ok(())
+    }
     use super::*;
     use lean_types::Prod;
 
