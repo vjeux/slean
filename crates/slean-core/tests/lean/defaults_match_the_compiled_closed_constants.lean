@@ -16,9 +16,14 @@ def main : IO UInt32 := do
   let ms : Meta.State := {}
   let tctx : Elab.Term.Context := {}
   let ts : Elab.Term.State := {}
+  -- Positive control: a context differing in one scalar field must be reported.
+  let control := SleanCore.defaultsMismatch { mctx with trackZetaDelta := true } ms tctx ts
+  if control.isEmpty then
+    IO.println "defaults: the control (trackZetaDelta := true) was not reported"
+    return 1
   let d := SleanCore.defaultsMismatch mctx ms tctx ts
   if d.isEmpty then
-    IO.println "defaults: the four {} values match"
+    IO.println s!"defaults: the four default values match (control: {control})"
     return 0
   IO.println s!"defaults: {d}"
   return 1
