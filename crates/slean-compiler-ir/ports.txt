@@ -128,15 +128,13 @@ Lean.isMarkedBorrowed = compiler::borrowed_annotation::is_marked_borrowed
 # Lean.Compiler.NeverExtractAttr:
 Lean.hasNeverExtractAttribute = compiler::never_extract_attr::has_never_extract_attribute
 # Lean.Compiler.Options:
-# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.1849413889._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check
-# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3304370316._hygCtx._hyg.4 = compiler::options::init_fn_compiler_trace_unnormalized
-# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3249429079._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check_meta
-# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.4218354360._hygCtx._hyg.4 = compiler::options::init_fn_compiler_relaxed_meta_check
-# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.17255182._hygCtx._hyg.4 = compiler::options::init_fn_compiler_ignore_borrow_annotation
-# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.222989792._hygCtx._hyg.4 = compiler::options::init_fn_compiler_postpone_compile
-# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3877235242._hygCtx._hyg.4 = compiler::options::init_fn_compiler_in_lean_ir
-# pending (startup, off until its landing gate): _private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn
-# pending (startup, off until its landing gate): _private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn_lam_0 (via Lean.Core.CoreM)
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.1849413889._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3304370316._hygCtx._hyg.4 = compiler::options::init_fn_compiler_trace_unnormalized
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3249429079._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check_meta
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.4218354360._hygCtx._hyg.4 = compiler::options::init_fn_compiler_relaxed_meta_check
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.17255182._hygCtx._hyg.4 = compiler::options::init_fn_compiler_ignore_borrow_annotation
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.222989792._hygCtx._hyg.4 = compiler::options::init_fn_compiler_postpone_compile
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3877235242._hygCtx._hyg.4 = compiler::options::init_fn_compiler_in_lean_ir
 _private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn
 _private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn_lam_0 (via Lean.Core.CoreM)
 # Lean.Compiler.NoncomputableAttr:
@@ -468,5 +466,3 @@ Lean.LLVM.Linkage.ghost = compiler::ir::llvm_bindings::linkage_ghost
 Lean.LLVM.Linkage.common = compiler::ir::llvm_bindings::linkage_common
 Lean.LLVM.Linkage.linkerPrivate = compiler::ir::llvm_bindings::linkage_linker_private
 Lean.LLVM.Linkage.linkerPrivateWeak = compiler::ir::llvm_bindings::linkage_linker_private_weak
-# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.InferBorrow.419080822._hygCtx._hyg.2 = compiler::lcnf::infer_borrow::init_fn
-_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.InferBorrow.419080822._hygCtx._hyg.2 = compiler::lcnf::infer_borrow::init_fn
