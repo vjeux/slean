@@ -5,7 +5,7 @@
 //! `isSupportedMatch` is in `procs.rs`; the pass itself (`checkContext`'s `withContext` and
 //! `forEachWhere` continuations) stays Lean's.
 
-use super::procs::{get_const_info, is_enum_type, is_supported_match};
+use super::procs::{is_enum_type, is_supported_match};
 use lean_containers::{HashMapExt, HashSetExt};
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
@@ -18,6 +18,7 @@ use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
 use lean_types::monad::{AnalysisM, PreProcessM};
 use lean_types::prelude::*;
 use slean_core::rt::message::{MessageData, of_str};
+use slean_core::rt::monad_env::get_const_info;
 use slean_core::rt::trace::MetaStack;
 
 type Res<T> = Result<T, Exception>;
