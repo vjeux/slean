@@ -1529,7 +1529,7 @@ pub fn pap_arities(root: &Path, lean_c: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod pap_tests {
-    /// spec 040 FR36: a pap whose `/ N` differs from its compiled symbol's parameter count is
+    /// spec 040 FR37: a pap whose `/ N` differs from its compiled symbol's parameter count is
     /// reported (positive control: the same pap at the right arity passes); a boxed form over
     /// 16 parameters (`lean_object** _args`) takes its unboxed form's arity.
     #[test]
