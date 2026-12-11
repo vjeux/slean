@@ -1191,6 +1191,7 @@ _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compile
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.1453085006._hygCtx._hyg.2 = phase_ext_startup::init_fn_base_ext
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.3223139564._hygCtx._hyg.2 = phase_ext_startup::init_fn_mono_ext
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.346366741._hygCtx._hyg.2 = phase_ext_startup::init_fn_impure_sig_ext
+_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.882283628._hygCtx._hyg.2 = phase_ext_startup::init_fn_impure_ext
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.2540780834._hygCtx._hyg.2 = phase_ext_startup::init_fn_decl_order_ext
 _private.Lean.Compiler.LCNF.PublicDeclsExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PublicDeclsExt.3962556520._hygCtx._hyg.2 = phase_ext_startup::init_fn_public_decls_ext
 # MonoTypes' extension initFns (kernel, for compiler-ir's startup work): pending, their exportEntriesFn lambdas on

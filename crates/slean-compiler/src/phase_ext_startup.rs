@@ -76,3 +76,40 @@ pub fn init_fn_impure_sig_ext() -> Result<Obj, IoError> {
         Shared::new(IMPURE_SIG_EXT.get().clone()).into_inner(),
     )
 }
+
+slean_core::static_name! {
+    IMPURE_EXT = "Lean.Compiler.LCNF.impureExt";
+}
+
+lean_obj::import! {
+    /// `pure s` as an `IO` action (`mkDeclExt._lam_4`, over `s`): the `mkInitial := pure {}`
+    /// closure `mkDeclExt`'s extensions and `impureExt` share.
+    pap fn pure_initial(s: Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_mkDeclExt___lam__4___boxed" / 2;
+    /// `replayFn phase` (its type argument erased).
+    pap fn replay_fn(t: Obj, phase: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_replayFn___boxed" / 6;
+}
+
+/// `builtin_initialize impureExt : EnvExtension (DeclExtState .impure) ← registerEnvExtension
+/// (mkInitial := pure {}) (asyncMode := .sync) (replay? := some (replayFn .impure))`: its `initFn`
+/// (`name := decl_name%`).
+pub fn init_fn_impure_ext() -> Result<Obj, IoError> {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::containers::OptionApi as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    type DeclExtState = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+        lean_types::init::prelude::Name,
+        Obj,
+    >;
+    let initial = pure_initial(DeclExtState::empty().into_obj());
+    let replay = replay_fn(Obj::boxed(0), Obj::boxed(PHASE_IMPURE as usize));
+    lean_calls::lean::environment::register_env_extension::<Obj>(
+        initial.into_obj(),
+        lean_types::Option::some(replay.into_obj()),
+        AsyncMode::sync(),
+        IMPURE_EXT.get().clone(),
+        false,
+        false,
+    )
+    .map(|e| e.into_obj())
+}
