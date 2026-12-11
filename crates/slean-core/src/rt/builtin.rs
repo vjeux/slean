@@ -138,6 +138,23 @@ fn registered_simproc_keys(decls_ref: &Obj, decl: &Name) -> Option<Obj> {
     lean_containers::hash_map::raw::find_entry(&ops, &keys, decl.as_obj()).map(|(_, v)| v.clone())
 }
 
+/// The propagators the original registered for the function symbol `key` (`builtinPropagatorsRef`'s
+/// `up` map when `up`, else its `down` map: `Std.HashMap Name (List Propagator)`).
+fn registered_propagators(up: bool, key: &Name) -> Option<Obj> {
+    let r = lean_calls::lean::meta::tactic::grind::propagator_attr::BUILTIN_PROPAGATORS_REF.get();
+    let s = lean_obj::monad::LeanRef::<Obj>::new(r.clone())
+        .expect("builtinPropagatorsRef: an IO.Ref")
+        .get();
+    let field = if up { 0 } else { 1 };
+    let map = s
+        .ctor()
+        .expect("a BuiltinPropagators structure")
+        .field(field)
+        .clone();
+    let ops = lean_containers::key::Static::<Name>::OPS;
+    lean_containers::hash_map::raw::find_entry(&ops, &map, key.as_obj()).map(|(_, v)| v.clone())
+}
+
 /// Performs the entry's registration (`Err`: the `IO.Error`). In check mode
 /// (`SLEAN_BUILTIN_CHECK`) a doc string or declaration ranges must equal what the original, run
 /// first, registered.
@@ -253,16 +270,30 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                 decl, *phase, proc,
             )
         }
-        BuiltinData::GrindPropagator { up, boxed, arity } => {
+        BuiltinData::GrindPropagator {
+            up,
+            key,
+            boxed,
+            arity,
+        } => {
             use lean_calls::lean::meta::tactic::grind::propagator_attr as pa;
+            // Lean's key is the function symbol the propagator handles, not its own name.
+            let key = shared(name(key));
             if checking {
+                // The original registered first: its map (`BuiltinPropagators`' `up` or `down`)
+                // must hold the key.
+                let found = registered_propagators(*up, &key);
+                if found.is_none() {
+                    let what = "grind propagator key";
+                    lean_obj::builtin::check(e.module, e.decl, what, None, key.as_obj());
+                }
                 return Ok(());
             }
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             if *up {
-                pa::register_builtin_upward_propagator(decl, proc)
+                pa::register_builtin_upward_propagator(key, proc)
             } else {
-                pa::register_builtin_downward_propagator(decl, proc)
+                pa::register_builtin_downward_propagator(key, proc)
             }
         }
     };

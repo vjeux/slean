@@ -463,6 +463,15 @@ fn grind_propagator_entries(
             "`#[builtin_grind_propagator]` needs `up` and/or `down`",
         ));
     }
+    // Lean registers a propagator under the function symbol its attribute names
+    // (`builtin_grind_propagator propagateAndUp ↑And`: `registerBuiltinUpwardPropagator ``And`),
+    // not under its own name.
+    let key = args.key.as_ref().ok_or_else(|| {
+        syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "`#[builtin_grind_propagator(\"<function symbol>\", ..)]` needs the function symbol it propagates for (the key it is registered under)",
+        )
+    })?;
     let boxed = boxed_symbol(decl);
     let arity = GRIND_PROPAGATOR_ARITY;
     let mut out = Tokens::new();
@@ -472,6 +481,7 @@ fn grind_propagator_entries(
                 suffix,
                 quote!(::lean_obj::builtin::BuiltinData::GrindPropagator {
                     up: #up,
+                    key: #key,
                     boxed: #boxed,
                     arity: #arity,
                 }),
@@ -586,6 +596,7 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
                 format!("`#[{attr}]` needs its key first (the full name, a string)"),
             ));
         }
+        (None, Some(_)) if attr == "builtin_grind_propagator" => {}
         (None, Some(key)) => {
             return Err(syn::Error::new(
                 key.span(),
@@ -652,6 +663,43 @@ mod tests {
                 .unwrap()
                 .ends_with("CategoryParenthesizer")
         );
+    }
+
+    /// spec 016 FR44: a grind propagator registers under the function symbol its attribute
+    /// names (`builtin_grind_propagator propagateAndUp ↑And` registers under `And`), so the
+    /// attribute's key is that symbol, and it is required.
+    #[test]
+    fn grind_propagators_register_under_their_function_symbol() {
+        let item = quote!(
+            pub fn propagate_and_up(e: &Obj) -> Obj {
+                e.clone()
+            }
+        );
+        let out = expand(
+            "builtin_grind_propagator",
+            quote!(
+                "And",
+                decl = "Lean.Meta.Grind.propagateAndUp",
+                lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:51",
+                up
+            ),
+            item.clone(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(out.contains("key : \"And\""), "{out}");
+        assert!(out.contains("up : true"), "{out}");
+        assert!(!out.contains("up : false"), "{out}");
+        let missing = expand(
+            "builtin_grind_propagator",
+            quote!(
+                decl = "Lean.Meta.Grind.propagateAndUp",
+                lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:51",
+                up
+            ),
+            item,
+        );
+        assert!(missing.is_err());
     }
 
     /// spec 016 FR44: a simproc's keys are checked at compile time against the registry's form.

@@ -670,9 +670,10 @@ pub fn builtin_cbv_simproc(args: TokenStream, item: TokenStream) -> TokenStream 
         .into()
 }
 
-/// spec 016 FR44: `#[builtin_grind_propagator(decl = "…", lean_src = "…", up, down)]` on a ported
-/// grind propagator registers it as Lean's `builtin_grind_propagator` does, once per direction
-/// (`registerBuiltinUpwardPropagator`, `registerBuiltinDownwardPropagator`).
+/// spec 016 FR44: `#[builtin_grind_propagator("<function symbol>", decl = "…", lean_src = "…", up,
+/// down)]` on a ported grind propagator registers it as Lean's `builtin_grind_propagator` does,
+/// once per direction (`registerBuiltinUpwardPropagator`, `registerBuiltinDownwardPropagator`),
+/// under the function symbol it propagates for (the attribute's `↑And`: `"And"`).
 #[proc_macro_attribute]
 pub fn builtin_grind_propagator(args: TokenStream, item: TokenStream) -> TokenStream {
     builtin::expand("builtin_grind_propagator", args.into(), item.into())

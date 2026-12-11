@@ -121,10 +121,12 @@ pub enum BuiltinData {
         boxed: &'static str,
         arity: u32,
     },
-    /// `registerBuiltinUpwardPropagator decl proc` (`registerBuiltinDownwardPropagator` when not
-    /// `up`).
+    /// `registerBuiltinUpwardPropagator key proc` (`registerBuiltinDownwardPropagator` when not
+    /// `up`), `key` the function symbol the propagator handles (the attribute's `↑And`/`↓And`),
+    /// not the propagator's own name.
     GrindPropagator {
         up: bool,
+        key: &'static str,
         boxed: &'static str,
         arity: u32,
     },
