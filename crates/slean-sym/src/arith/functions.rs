@@ -473,20 +473,36 @@ pub mod dict {
     /// The dictionaries as one Lean capture: `#[monadLift, MonadError (or 0), Monad, MonadCanon,
     /// the structure's class]`.
     #[derive(Clone)]
-    struct D(Obj);
+    pub(crate) struct D(Obj);
 
     const LIFT: usize = 0;
     const ERR: usize = 1;
     const MONAD: usize = 2;
     const CANON: usize = 3;
     const CLS: usize = 4;
+    const GET_VAR: usize = 5;
 
     /// A continuation: the dictionaries, its captures, the bound value.
-    type K = fn(&D, &[Obj], Obj) -> Obj;
+    pub(crate) type K = fn(&D, &[Obj], Obj) -> Obj;
 
     impl D {
         fn new(lift: Obj, err: Obj, monad: Obj, canon: Obj, cls: Obj) -> D {
-            D(LArray::from_vec(vec![lift, err, monad, canon, cls]).into_obj())
+            D(LArray::from_vec(vec![lift, err, monad, canon, cls, Obj::boxed(0)]).into_obj())
+        }
+        /// With `MonadGetVar m` (the denotations).
+        pub(crate) fn with_get_var(
+            lift: Obj,
+            err: Obj,
+            monad: Obj,
+            canon: Obj,
+            cls: Obj,
+            get_var: Obj,
+        ) -> D {
+            D(LArray::from_vec(vec![lift, err, monad, canon, cls, get_var]).into_obj())
+        }
+        /// `getVar x` (a one-field class: its function).
+        pub(crate) fn get_var(&self, x: lean_obj::Nat) -> Obj {
+            Closure::cast_ref(&self.at(GET_VAR)).apply1(x.into_obj())
         }
         fn at(&self, i: usize) -> Obj {
             LArray::<Obj>::cast_ref(&self.0)
@@ -499,12 +515,12 @@ pub mod dict {
             Monad::from_obj(self.at(MONAD))
         }
         /// `pure a`.
-        fn pure(&self, a: Obj) -> Obj {
+        pub(crate) fn pure(&self, a: Obj) -> Obj {
             let pure = self.monad().to_applicative().to_pure().pure().clone();
             Closure::cast_ref(&pure).apply2(Obj::boxed(0), a)
         }
         /// `x >>= k`, `k` the continuation over `caps`.
-        fn bind(&self, x: Obj, caps: Vec<Obj>, k: K) -> Obj {
+        pub(crate) fn bind(&self, x: Obj, caps: Vec<Obj>, k: K) -> Obj {
             let mut all = vec![self.0.clone()];
             all.extend(caps);
             let kc = Closure::from_fn_with(all, 1, move |c, mut args| {
@@ -527,12 +543,12 @@ pub mod dict {
             Closure::cast_ref(&f).apply1(e.into_obj())
         }
         /// `MonadCanon.synthInstance? ty`.
-        fn synth_instance_q(&self, ty: Expr) -> Obj {
+        pub(crate) fn synth_instance_q(&self, ty: Expr) -> Obj {
             let f = self.canon().synth_instance_q().clone();
             Closure::cast_ref(&f).apply1(ty.into_obj())
         }
         /// `throwError msg` through `MonadError m`.
-        fn throw_error(&self, msg: MessageData) -> Obj {
+        pub(crate) fn throw_error(&self, msg: MessageData) -> Obj {
             lean_calls::lean::exception::throw_error(
                 self.monad(),
                 lean_types::lean::exception::MonadError::from_obj(self.at(ERR)),
@@ -540,7 +556,7 @@ pub mod dict {
             )
         }
         /// The structure's getter (`getRing`, `getCommRing`, `getSemiring`).
-        fn get_struct(&self, kind: Kind) -> Obj {
+        pub(crate) fn get_struct(&self, kind: Kind) -> Obj {
             let cls = self.at(CLS);
             match kind {
                 Kind::Ring => MonadRing::<Obj>::cast_ref(&cls).get_ring().clone(),
@@ -565,7 +581,7 @@ pub mod dict {
     }
 
     #[derive(Clone, Copy)]
-    enum Kind {
+    pub(crate) enum Kind {
         Ring,
         CommRing,
         Semiring,
@@ -746,7 +762,7 @@ pub mod dict {
 
     /// The cached functions a getter reads, builds and stores, by number.
     #[derive(Clone, Copy)]
-    enum F {
+    pub(crate) enum F {
         NatSMul,
         IntSMul,
         Add,
@@ -1038,7 +1054,7 @@ pub mod dict {
     /// A getter: `let s ← getStruct; if let some fn := s.f? then return fn; let fn ← build s;
     /// modifyStruct fun s => { s with f? := some fn }; return fn` (the field getters first
     /// throw when the commutative ring is not a field).
-    fn getter(d: &D, kind: Kind, f: F) -> Obj {
+    pub(crate) fn getter(d: &D, kind: Kind, f: F) -> Obj {
         let x = d.get_struct(kind);
         d.bind(
             x,

@@ -1320,6 +1320,18 @@ _private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Le
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Meta.Tactic.BVDecide.LemmaM.withBVPredCache
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Meta.Tactic.BVDecide.LemmaM.withBVLogicalCache
 
+# Lean.Meta.Sym.Arith.DenoteExpr's denotations, monad-generic entries over the callers' dictionaries (tactics)
+Lean.Meta.Sym.Arith.denoteNum = arith::denote_expr::dict::denote_num
+Lean.Meta.Sym.Arith.denoteNum._redArg = arith::denote_expr::dict::denote_num_red
+Lean.Meta.Sym.Arith.denotePower = arith::denote_expr::dict::denote_power
+Lean.Meta.Sym.Arith.denotePower._redArg = arith::denote_expr::dict::denote_power_red
+Lean.Meta.Sym.Arith.denoteMon = arith::denote_expr::dict::denote_mon
+Lean.Meta.Sym.Arith.denoteMon._redArg = arith::denote_expr::dict::denote_mon_red
+Lean.Meta.Sym.Arith.denotePoly = arith::denote_expr::dict::denote_poly
+Lean.Meta.Sym.Arith.denotePoly._redArg = arith::denote_expr::dict::denote_poly_red
+Lean.Meta.Sym.Arith.denoteRingExpr' = arith::denote_expr::dict::denote_ring_expr_prime
+Lean.Meta.Sym.Arith.denoteRingExpr'._redArg = arith::denote_expr::dict::denote_ring_expr_prime_red
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Sym.Arith.instMonadCanonNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm
 Lean.Meta.Sym.Arith.instMonadMkVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm

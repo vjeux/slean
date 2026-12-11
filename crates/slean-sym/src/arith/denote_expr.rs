@@ -274,3 +274,478 @@ pub fn denote_semiring_expr_prime<'a, A: ArithM<'a>>(
         ExprView::_Phantom(..) => unreachable!(),
     })
 }
+
+/// The denotations as monad-generic entries (spec 002 DEC-4), over the dictionaries compiled
+/// callers pass (`Monad m`, `MonadError m`, `MonadLiftT MetaM m`, `MonadCanon m`, `MonadRing m`,
+/// and `MonadGetVar m` for the current ring's variables): CPS through the `Monad` dictionary as
+/// the compiled code runs, the operators from [`crate::arith::functions::dict`]'s getters.
+pub mod dict {
+    use super::*;
+    use crate::arith::functions::dict::{D, F, Kind, getter};
+    use lean_obj::{LArray, Obj, Value};
+    use lean_types::lean::meta::sym::arith::types::Ring;
+
+    fn int_of(o: &Obj) -> Int {
+        Int::cast_ref(o).clone()
+    }
+
+    /// `denoteNum k`.
+    pub(crate) fn num(d: &D, k: Int) -> Obj {
+        let x = d.get_struct(Kind::Ring);
+        d.bind(x, vec![k.into_obj()], |d, c, ring| {
+            use lean_types::lean::meta::sym::arith::types::RingApi as _;
+            let r = Ring::cast_ref(&ring);
+            let k = int_of(&c[0]);
+            let n = mk_raw_nat_lit(k.nat_abs());
+            let (u, ty, sr) = (r.u().clone(), r.r#type().clone(), r.semiring_inst().clone());
+            let q = d.synth_instance_q(app(cl(OF_NAT.get(), &[&u]), &[&ty, &n]));
+            d.bind(
+                q,
+                vec![
+                    c[0].clone(),
+                    u.into_obj(),
+                    ty.into_obj(),
+                    sr.into_obj(),
+                    n.into_obj(),
+                ],
+                |d, c, o| {
+                    use lean_types::lean::level::Level;
+                    let (u, ty, sr, n) = (
+                        Level::cast_ref(&c[1]),
+                        Expr::cast_ref(&c[2]),
+                        Expr::cast_ref(&c[3]),
+                        Expr::cast_ref(&c[4]),
+                    );
+                    let inst = match lean_types::Option::<Expr>::from_obj(o).get().cloned() {
+                        Some(i) => i,
+                        None => app(cl(SEMIRING_OF_NAT.get(), &[u]), &[ty, sr, n]),
+                    };
+                    let e = app(cl(OF_NAT_OF_NAT.get(), &[u]), &[ty, n, &inst]);
+                    if int_of(&c[0]) < Int::from_i64(0) {
+                        let f = getter(d, Kind::Ring, F::Neg);
+                        d.bind(f, vec![e.into_obj()], |d, c, f| {
+                            d.pure(
+                                Expr::app(Expr::from_obj(f), Expr::cast_ref(&c[0]).clone())
+                                    .into_obj(),
+                            )
+                        })
+                    } else {
+                        d.pure(e.into_obj())
+                    }
+                },
+            )
+        })
+    }
+
+    /// `denotePower pw`.
+    pub(crate) fn power(d: &D, pw: &Power) -> Obj {
+        let x = d.get_var(pw.x().clone());
+        d.bind(x, vec![pw.k().clone().into_obj()], |d, c, x| {
+            let k = Nat::cast_ref(&c[0]);
+            if k == &Nat::small(1) {
+                return d.pure(x);
+            }
+            let f = getter(d, Kind::Ring, F::Pow);
+            d.bind(f, vec![x, c[0].clone()], |d, c, f| {
+                let e = app(
+                    Expr::from_obj(f),
+                    &[
+                        Expr::cast_ref(&c[0]),
+                        &mk_nat_lit(Nat::cast_ref(&c[1]).clone()),
+                    ],
+                );
+                d.pure(e.into_obj())
+            })
+        })
+    }
+
+    /// `denoteMon mn`.
+    pub(crate) fn mon(d: &D, mn: &Mon) -> Obj {
+        match mn.view() {
+            MonView::Unit => num(d, Int::from_i64(1)),
+            MonView::Mult { p, m } => {
+                let x = power(d, p);
+                d.bind(x, vec![m.clone().into_obj()], |d, c, acc| {
+                    mon_go(d, Mon::cast_ref(&c[0]), Expr::from_obj(acc))
+                })
+            }
+            MonView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    /// `denoteMon.go mn acc`.
+    fn mon_go(d: &D, mn: &Mon, acc: Expr) -> Obj {
+        match mn.view() {
+            MonView::Unit => d.pure(acc.into_obj()),
+            MonView::Mult { p, m } => {
+                let f = getter(d, Kind::Ring, F::Mul);
+                d.bind(
+                    f,
+                    vec![acc.into_obj(), p.clone().into_obj(), m.clone().into_obj()],
+                    |d, c, f| {
+                        let x = power(d, Power::cast_ref(&c[1]));
+                        d.bind(x, vec![f, c[0].clone(), c[2].clone()], |d, c, pe| {
+                            let acc = app(
+                                Expr::cast_ref(&c[0]).clone(),
+                                &[Expr::cast_ref(&c[1]), Expr::cast_ref(&pe)],
+                            );
+                            mon_go(d, Mon::cast_ref(&c[2]), acc)
+                        })
+                    },
+                )
+            }
+            MonView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    /// `denotePoly.denoteTerm k mn`.
+    fn term(d: &D, k: &Int, mn: &Mon) -> Obj {
+        if k == &Int::from_i64(1) {
+            return mon(d, mn);
+        }
+        let f = getter(d, Kind::Ring, F::Mul);
+        d.bind(
+            f,
+            vec![k.clone().into_obj(), mn.clone().into_obj()],
+            |d, c, f| {
+                let x = num(d, int_of(&c[0]));
+                d.bind(x, vec![f, c[1].clone()], |d, c, ke| {
+                    let x = mon(d, Mon::cast_ref(&c[1]));
+                    d.bind(x, vec![c[0].clone(), ke], |d, c, me| {
+                        let e = app(
+                            Expr::cast_ref(&c[0]).clone(),
+                            &[Expr::cast_ref(&c[1]), Expr::cast_ref(&me)],
+                        );
+                        d.pure(e.into_obj())
+                    })
+                })
+            },
+        )
+    }
+
+    /// `denotePoly p`.
+    pub(crate) fn poly(d: &D, p: &Poly) -> Obj {
+        match p.view() {
+            PolyView::Num { k } => num(d, k.clone()),
+            PolyView::Add { k, v, p } => {
+                let x = term(d, k, v);
+                d.bind(x, vec![p.clone().into_obj()], |d, c, acc| {
+                    poly_go(d, Poly::cast_ref(&c[0]), Expr::from_obj(acc))
+                })
+            }
+            PolyView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    /// `denotePoly.go p acc`.
+    fn poly_go(d: &D, p: &Poly, acc: Expr) -> Obj {
+        match p.view() {
+            PolyView::Num { k } if k == &Int::from_i64(0) => d.pure(acc.into_obj()),
+            PolyView::Num { k } => {
+                let f = getter(d, Kind::Ring, F::Add);
+                d.bind(f, vec![acc.into_obj(), k.clone().into_obj()], |d, c, f| {
+                    let x = num(d, int_of(&c[1]));
+                    d.bind(x, vec![f, c[0].clone()], |d, c, ke| {
+                        let e = app(
+                            Expr::cast_ref(&c[0]).clone(),
+                            &[Expr::cast_ref(&c[1]), Expr::cast_ref(&ke)],
+                        );
+                        d.pure(e.into_obj())
+                    })
+                })
+            }
+            PolyView::Add { k, v, p } => {
+                let f = getter(d, Kind::Ring, F::Add);
+                d.bind(
+                    f,
+                    vec![
+                        acc.into_obj(),
+                        k.clone().into_obj(),
+                        v.clone().into_obj(),
+                        p.clone().into_obj(),
+                    ],
+                    |d, c, f| {
+                        let x = term(d, Int::cast_ref(&c[1]), Mon::cast_ref(&c[2]));
+                        d.bind(x, vec![f, c[0].clone(), c[3].clone()], |d, c, t| {
+                            let acc = app(
+                                Expr::cast_ref(&c[0]).clone(),
+                                &[Expr::cast_ref(&c[1]), Expr::cast_ref(&t)],
+                            );
+                            poly_go(d, Poly::cast_ref(&c[2]), acc)
+                        })
+                    },
+                )
+            }
+            PolyView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    /// `vars[x]!`.
+    fn var_of(vars: &LArray<Expr>, x: &Nat) -> Expr {
+        let i = x.to_u64().map_or(usize::MAX, |v| v as usize);
+        match vars.iter().nth(i) {
+            Some(v) => v.clone(),
+            None => {
+                crate::sym_m::lean_panic("Error: index out of bounds");
+                Expr::bvar(Nat::small(0))
+            }
+        }
+    }
+
+    /// `x >>= fun f => go a >>= fun ea => go b >>= fun eb => pure (mkApp2 f ea eb)`.
+    fn binop(d: &D, f: F, a: &RingExpr, b: &RingExpr, vars: &Obj) -> Obj {
+        let x = getter(d, Kind::Ring, f);
+        d.bind(
+            x,
+            vec![a.clone().into_obj(), b.clone().into_obj(), vars.clone()],
+            |d, c, f| {
+                let x = ring_go(d, RingExpr::cast_ref(&c[0]), &c[2]);
+                d.bind(x, vec![f, c[1].clone(), c[2].clone()], |d, c, ea| {
+                    let x = ring_go(d, RingExpr::cast_ref(&c[1]), &c[2]);
+                    d.bind(x, vec![c[0].clone(), ea], |d, c, eb| {
+                        let e = app(
+                            Expr::cast_ref(&c[0]).clone(),
+                            &[Expr::cast_ref(&c[1]), Expr::cast_ref(&eb)],
+                        );
+                        d.pure(e.into_obj())
+                    })
+                })
+            },
+        )
+    }
+
+    /// `denoteRingExprCore (fun x => pure vars[x]!) e`'s `go`.
+    fn ring_go(d: &D, e: &RingExpr, vars: &Obj) -> Obj {
+        match e.view() {
+            ExprView::Num { k } => num(d, k.clone()),
+            ExprView::NatCast { k } => {
+                let x = getter(d, Kind::Ring, F::NatCast);
+                d.bind(x, vec![k.clone().into_obj()], |d, c, f| {
+                    let e = Expr::app(Expr::from_obj(f), mk_nat_lit(Nat::cast_ref(&c[0]).clone()));
+                    d.pure(e.into_obj())
+                })
+            }
+            ExprView::IntCast { k } => {
+                let x = getter(d, Kind::Ring, F::IntCast);
+                d.bind(x, vec![k.clone().into_obj()], |d, c, f| {
+                    let e = Expr::app(Expr::from_obj(f), mk_int_lit(Int::cast_ref(&c[0])));
+                    d.pure(e.into_obj())
+                })
+            }
+            ExprView::Var { i } => d.pure(var_of(LArray::<Expr>::cast_ref(vars), i).into_obj()),
+            ExprView::Add { a, b } => binop(d, F::Add, a, b, vars),
+            ExprView::Sub { a, b } => binop(d, F::Sub, a, b, vars),
+            ExprView::Mul { a, b } => binop(d, F::Mul, a, b, vars),
+            ExprView::Pow { a, k } => {
+                let x = getter(d, Kind::Ring, F::Pow);
+                d.bind(
+                    x,
+                    vec![a.clone().into_obj(), k.clone().into_obj(), vars.clone()],
+                    |d, c, f| {
+                        let x = ring_go(d, RingExpr::cast_ref(&c[0]), &c[2]);
+                        d.bind(x, vec![f, c[1].clone()], |d, c, ea| {
+                            let e = app(
+                                Expr::cast_ref(&c[0]).clone(),
+                                &[
+                                    Expr::cast_ref(&ea),
+                                    &mk_nat_lit(Nat::cast_ref(&c[1]).clone()),
+                                ],
+                            );
+                            d.pure(e.into_obj())
+                        })
+                    },
+                )
+            }
+            ExprView::Neg { a } => {
+                let x = getter(d, Kind::Ring, F::Neg);
+                d.bind(x, vec![a.clone().into_obj(), vars.clone()], |d, c, f| {
+                    let x = ring_go(d, RingExpr::cast_ref(&c[0]), &c[1]);
+                    d.bind(x, vec![f], |d, c, ea| {
+                        let e = Expr::app(Expr::cast_ref(&c[0]).clone(), Expr::from_obj(ea));
+                        d.pure(e.into_obj())
+                    })
+                })
+            }
+            ExprView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    type MonadD = lean_types::init::prelude::Monad<Obj>;
+    type ErrD = lean_types::lean::exception::MonadError<Obj>;
+    type LiftD = lean_types::init::prelude::MonadLiftT<Obj, Obj>;
+    type CanonD = lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<Obj>;
+    type RingD = lean_types::lean::meta::sym::arith::monad_ring::MonadRing<Obj>;
+    type GetVarD = lean_types::lean::meta::sym::arith::monad_var::MonadGetVar<Obj>;
+
+    fn dicts(monad: Obj, err: Obj, lift: Obj, canon: Obj, ring: Obj, get_var: Obj) -> D {
+        D::with_get_var(lift, err, monad, canon, ring, get_var)
+    }
+
+    /// The `denoteNum` entry.
+    pub fn denote_num(
+        monad: MonadD,
+        err: ErrD,
+        lift: LiftD,
+        canon: CanonD,
+        ring: RingD,
+        k: Int,
+    ) -> Obj {
+        let d = dicts(
+            monad.into_obj(),
+            err.into_obj(),
+            lift.into_obj(),
+            canon.into_obj(),
+            ring.into_obj(),
+            Obj::boxed(0),
+        );
+        num(&d, k)
+    }
+    /// The `denoteNum._redArg` entry.
+    pub fn denote_num_red(monad: Obj, err: Obj, lift: Obj, canon: Obj, ring: Obj, k: Obj) -> Obj {
+        num(
+            &dicts(monad, err, lift, canon, ring, Obj::boxed(0)),
+            Int::from_obj(k),
+        )
+    }
+    /// The `denotePower` entry.
+    pub fn denote_power(
+        monad: MonadD,
+        err: ErrD,
+        lift: LiftD,
+        canon: CanonD,
+        ring: RingD,
+        get_var: GetVarD,
+        pw: Power,
+    ) -> Obj {
+        let d = dicts(
+            monad.into_obj(),
+            err.into_obj(),
+            lift.into_obj(),
+            canon.into_obj(),
+            ring.into_obj(),
+            get_var.into_obj(),
+        );
+        power(&d, &pw)
+    }
+    /// The `denotePower._redArg` entry.
+    pub fn denote_power_red(
+        monad: Obj,
+        err: Obj,
+        lift: Obj,
+        canon: Obj,
+        ring: Obj,
+        get_var: Obj,
+        pw: Obj,
+    ) -> Obj {
+        power(
+            &dicts(monad, err, lift, canon, ring, get_var),
+            Power::cast_ref(&pw),
+        )
+    }
+    /// The `denoteMon` entry.
+    pub fn denote_mon(
+        monad: MonadD,
+        err: ErrD,
+        lift: LiftD,
+        canon: CanonD,
+        ring: RingD,
+        get_var: GetVarD,
+        mn: Mon,
+    ) -> Obj {
+        let d = dicts(
+            monad.into_obj(),
+            err.into_obj(),
+            lift.into_obj(),
+            canon.into_obj(),
+            ring.into_obj(),
+            get_var.into_obj(),
+        );
+        mon(&d, &mn)
+    }
+    /// The `denoteMon._redArg` entry.
+    pub fn denote_mon_red(
+        monad: Obj,
+        err: Obj,
+        lift: Obj,
+        canon: Obj,
+        ring: Obj,
+        get_var: Obj,
+        mn: Obj,
+    ) -> Obj {
+        mon(
+            &dicts(monad, err, lift, canon, ring, get_var),
+            Mon::cast_ref(&mn),
+        )
+    }
+    /// The `denotePoly` entry.
+    pub fn denote_poly(
+        monad: MonadD,
+        err: ErrD,
+        lift: LiftD,
+        canon: CanonD,
+        ring: RingD,
+        get_var: GetVarD,
+        p: Poly,
+    ) -> Obj {
+        let d = dicts(
+            monad.into_obj(),
+            err.into_obj(),
+            lift.into_obj(),
+            canon.into_obj(),
+            ring.into_obj(),
+            get_var.into_obj(),
+        );
+        poly(&d, &p)
+    }
+    /// The `denotePoly._redArg` entry.
+    pub fn denote_poly_red(
+        monad: Obj,
+        err: Obj,
+        lift: Obj,
+        canon: Obj,
+        ring: Obj,
+        get_var: Obj,
+        p: Obj,
+    ) -> Obj {
+        poly(
+            &dicts(monad, err, lift, canon, ring, get_var),
+            Poly::cast_ref(&p),
+        )
+    }
+    /// The `denoteRingExpr'` entry.
+    pub fn denote_ring_expr_prime(
+        monad: MonadD,
+        err: ErrD,
+        lift: LiftD,
+        canon: CanonD,
+        ring: RingD,
+        vars: LArray<Expr>,
+        e: RingExpr,
+    ) -> Obj {
+        let d = dicts(
+            monad.into_obj(),
+            err.into_obj(),
+            lift.into_obj(),
+            canon.into_obj(),
+            ring.into_obj(),
+            Obj::boxed(0),
+        );
+        ring_go(&d, &e, &vars.into_obj())
+    }
+    /// The `denoteRingExpr'._redArg` entry.
+    pub fn denote_ring_expr_prime_red(
+        monad: Obj,
+        err: Obj,
+        lift: Obj,
+        canon: Obj,
+        ring: Obj,
+        vars: Obj,
+        e: Obj,
+    ) -> Obj {
+        ring_go(
+            &dicts(monad, err, lift, canon, ring, Obj::boxed(0)),
+            RingExpr::cast_ref(&e),
+            &vars,
+        )
+    }
+}
