@@ -102,10 +102,9 @@ pub fn io<'b, 'a>(m: &'b mut DocM<'a>) -> lean_obj::monad::Io<'b> {
     term(m).inner_mut().inner_mut().inner_mut().reborrow()
 }
 
-/// `setEnv env`.
+/// `setEnv env` (`MetaM`'s `modifyEnv`, lifted: the Core and Meta caches reset).
 pub fn set_env(m: &mut DocM<'_>, env: lean_types::lean::environment::LeanEnvironment) {
-    use slean_core::rt::CoreOps;
-    term(m).inner_mut().inner_mut().modify_env(|_| env);
+    slean_meta::imports::meta_modify_env(term(m).inner_mut(), |_| env);
 }
 
 /// `pushInfoTree t` (the info state lives in Core's state, which the lifts share).
@@ -630,15 +629,16 @@ pub fn with_save_restore_term_state_entry(t: &mut TermM<'_>, act: Obj) -> R<Obj>
     })
 }
 
-/// `withoutModifyingEnv x` at `TermElabM`: `withEnv (← getEnv).unlockAsync x`.
+/// `withoutModifyingEnv x` at `TermElabM`: `withEnv (← getEnv).unlockAsync x` (`setEnv` is
+/// `MetaM`'s, so both sets reset the Core and Meta caches).
 pub fn without_modifying_env<T>(t: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
     let saved = env.clone();
     let env = lean_calls::lean::environment::unlock_async(env);
-    t.inner_mut().inner_mut().modify_env(|_| env);
+    slean_meta::imports::meta_modify_env(t.inner_mut(), |_| env);
     let r = x(t);
-    t.inner_mut().inner_mut().modify_env(|_| saved);
+    slean_meta::imports::meta_modify_env(t.inner_mut(), |_| saved);
     r
 }
 
@@ -2478,17 +2478,19 @@ pub fn warn_unused_refs(m: &mut DocM<'_>) -> R<()> {
 /// only), restored after.
 pub fn without_exporting<T>(m: &mut DocM<'_>, x: impl FnOnce(&mut DocM<'_>) -> R<T>) -> R<T> {
     use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
-    use slean_core::rt::CoreOps;
     let env = get_env(m);
     let old = env.is_exporting();
     if !lean_calls::lean::environment::header(&env).is_module() || !old {
         return x(m);
     }
-    let core = term(m).inner_mut().inner_mut();
-    core.modify_env(|e| lean_calls::lean::environment::set_exporting(e, false));
+    // `modifyEnv` is `MetaM`'s (lifted): the Core and Meta caches reset.
+    slean_meta::imports::meta_modify_env(term(m).inner_mut(), |e| {
+        lean_calls::lean::environment::set_exporting(e, false)
+    });
     let r = x(m);
-    let core = term(m).inner_mut().inner_mut();
-    core.modify_env(|e| lean_calls::lean::environment::set_exporting(e, old));
+    slean_meta::imports::meta_modify_env(term(m).inner_mut(), |e| {
+        lean_calls::lean::environment::set_exporting(e, old)
+    });
     r
 }
 
