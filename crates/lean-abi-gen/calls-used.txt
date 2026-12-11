@@ -7727,3 +7727,5 @@ lean_std::time::format::to_lean_date_string
 lean::linter::missing_docs::lint
 lean::linter::missing_docs::lint_named
 lean::parser::term::doc::add_recommended_spelling
+lean::elab::command::INST_ADD_ERROR_MESSAGE_CONTEXT_COMMAND_ELAB_M
+lean::elab::command::INST_MONAD_EXCEPT_OF_EXCEPTION_COMMAND_ELAB_M

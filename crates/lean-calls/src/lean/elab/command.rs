@@ -94,8 +94,12 @@ lean_obj::global! {
     pub static INST_MONAD_COMMAND_ELAB_M: lean_types::init::prelude::Monad<lean_obj::Obj> = "l_Lean_Elab_Command_instMonadCommandElabM";
     /// `Lean.Elab.Command.mkMetaContext`
     pub static MK_META_CONTEXT: lean_types::lean::meta::basic::Context = "l_Lean_Elab_Command_mkMetaContext";
+    /// `Lean.Elab.Command.instMonadExceptOfExceptionCommandElabM`
+    pub static INST_MONAD_EXCEPT_OF_EXCEPTION_COMMAND_ELAB_M: lean_types::init::prelude::MonadExceptOf<lean_obj::Obj> = "l_Lean_Elab_Command_instMonadExceptOfExceptionCommandElabM";
     /// `Lean.Elab.Command.instMonadQuotationCommandElabM`
     pub static INST_MONAD_QUOTATION_COMMAND_ELAB_M: lean_types::init::prelude::MonadQuotation<lean_obj::Obj> = "l_Lean_Elab_Command_instMonadQuotationCommandElabM";
+    /// `Lean.Elab.Command.instAddErrorMessageContextCommandElabM`
+    pub static INST_ADD_ERROR_MESSAGE_CONTEXT_COMMAND_ELAB_M: lean_types::lean::exception::AddErrorMessageContext<lean_obj::Obj> = "l_Lean_Elab_Command_instAddErrorMessageContextCommandElabM";
     /// `Lean.Elab.Command.instMonadOptionsCommandElabM`
     pub static INST_MONAD_OPTIONS_COMMAND_ELAB_M: lean_types::lean::data::options::MonadOptions<lean_obj::Obj> = "l_Lean_Elab_Command_instMonadOptionsCommandElabM";
     /// `Lean.Elab.Command.statefulLintersRef`
