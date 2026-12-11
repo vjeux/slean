@@ -2,9 +2,9 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the builtin `Sym.dsimp` dsimproc
 //! elaborators.
 //!
-//! Each returns the closure Lean's compiled code builds: the `Sym.DSimp` function over its
-//! (default) arguments, or the module's own combinator lambdas for `>>` and `<|>`. Safe code over
-//! lean-types handles; entries from export!.
+//! Each returns a closure: the `Sym.DSimp` function over its (default) arguments, or `>>`, `<|>`
+//! and `fun _ => return .rfl` as Rust closures (`DSimproc.andThen`/`orElse` from slean-sym).
+//! Safe code over lean-types handles; entries from export!.
 
 use crate::runtime::{Res, stx_is_of_kind};
 use lean_obj::closure::Closure;
@@ -14,16 +14,53 @@ use lean_types::monad::GrindTacticM;
 use slean_tactic::syntax::{arg, args};
 
 lean_obj::import! {
-    pap fn eval_ground_pap(config: Obj) -> Closure = "l_Lean_Meta_Sym_DSimp_evalGround___boxed" / 12;
-    pap fn zeta_delta_all_pap() -> Closure = "l_Lean_Meta_Sym_DSimp_zetaDeltaAll___boxed" / 11;
+    pub pap fn eval_ground_pap(config: Obj) -> Closure = "l_Lean_Meta_Sym_DSimp_evalGround___boxed" / 12;
+    pub pap fn zeta_delta_all_pap() -> Closure = "l_Lean_Meta_Sym_DSimp_zetaDeltaAll___boxed" / 11;
+    pub pap fn zeta_delta_pap(s: Obj) -> Closure = "l_Lean_Meta_Sym_DSimp_zetaDelta___boxed" / 12;
     pap fn zeta_pap() -> Closure = "l_Lean_Meta_Sym_DSimp_zeta___boxed" / 11;
-    pap fn beta_pap() -> Closure = "l_Lean_Meta_Sym_DSimp_beta___boxed" / 11;
-    pap fn dsimp_match_pap() -> Closure = "l_Lean_Meta_Sym_DSimp_dsimpMatch___boxed" / 11;
-    pap fn dsimp_proj_pap() -> Closure = "l_Lean_Meta_Sym_DSimp_dsimpProj___boxed" / 11;
-    pap fn none_lam_0_pap() -> Closure = "l___private_Lean_Elab_Tactic_Grind_DSimprocDSLBuiltin_0__Lean_Elab_Tactic_Grind_elabNone___redArg___lam__0___boxed" / 11;
-    pap fn decls_to_d_simproc_pap(decls: Obj) -> Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 12;
-    pap fn and_then_lam_0_pap(left: Obj, right: Obj) -> Closure = "l___private_Lean_Elab_Tactic_Grind_DSimprocDSLBuiltin_0__Lean_Elab_Tactic_Grind_elabDSimprocAndThen___lam__0___boxed" / 13;
-    pap fn or_else_lam_0_pap(left: Obj, right: Obj) -> Closure = "l___private_Lean_Elab_Tactic_Grind_DSimprocDSLBuiltin_0__Lean_Elab_Tactic_Grind_elabDSimprocOrElse___lam__0___boxed" / 13;
+    pub pap fn beta_pap() -> Closure = "l_Lean_Meta_Sym_DSimp_beta___boxed" / 11;
+    pub pap fn dsimp_match_pap() -> Closure = "l_Lean_Meta_Sym_DSimp_dsimpMatch___boxed" / 11;
+    pub pap fn dsimp_proj_pap() -> Closure = "l_Lean_Meta_Sym_DSimp_dsimpProj___boxed" / 11;
+    pub pap fn decls_to_d_simproc_pap(decls: Obj) -> Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 12;
+}
+
+/// `fun _ => return .rfl`: the dsimproc that leaves every term alone.
+pub(crate) fn d_simproc_rfl() -> Obj {
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultApi};
+    Closure::from_monadic_fn_with::<lean_types::monad::DSimpFamily>(vec![], 1, |_, _, _| {
+        Ok(DResult::rfl(false).into_obj())
+    })
+    .into_obj()
+}
+
+/// `f >> g` (`DSimproc.andThen f g`, Lean/Meta/Sym/DSimp/DSimproc.lean) as a closure.
+pub(crate) fn d_simproc_and_then(f: Obj, g: Obj) -> Obj {
+    Closure::from_monadic_fn_with::<lean_types::monad::DSimpFamily>(
+        vec![f, g],
+        1,
+        |d, caps, mut args| {
+            let e = lean_types::lean::expr::Expr::from_obj(args.pop().expect("one argument"));
+            slean_sym::d_simp::dsimproc::and_then(d, &caps[0], &caps[1], e)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    )
+    .into_obj()
+}
+
+/// `f <|> g` (`DSimproc.orElse f g`, Lean/Meta/Sym/DSimp/DSimproc.lean) as a closure.
+pub(crate) fn d_simproc_or_else(f: Obj, g: Obj) -> Obj {
+    Closure::from_monadic_fn_with::<lean_types::monad::DSimpFamily>(
+        vec![f, g],
+        1,
+        |d, caps, mut args| {
+            let e = lean_types::lean::expr::Expr::from_obj(args.pop().expect("one argument"));
+            slean_sym::d_simp::dsimproc::or_else(d, &caps[0], &caps[1], e)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    )
+    .into_obj()
 }
 
 slean_sym::name! {
@@ -96,7 +133,7 @@ pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
 
 /// `elabNone`: `fun _ => return .rfl`.
 pub fn elab_none(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
-    Ok(none_lam_0_pap().into_obj())
+    Ok(d_simproc_rfl())
 }
 
 /// `elabDSimprocAndThen`: `left >> right`.
@@ -107,7 +144,7 @@ pub fn elab_d_simproc_and_then(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj
     }
     let left = crate::simproc_dsl::elab_sym_d_simproc(t, arg(stx, 0))?;
     let right = crate::simproc_dsl::elab_sym_d_simproc(t, arg(stx, 2))?;
-    Ok(and_then_lam_0_pap(left, right).into_obj())
+    Ok(d_simproc_and_then(left, right))
 }
 
 /// `elabDSimprocOrElse`: `left <|> right`.
@@ -118,7 +155,7 @@ pub fn elab_d_simproc_or_else(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj>
     }
     let left = crate::simproc_dsl::elab_sym_d_simproc(t, arg(stx, 0))?;
     let right = crate::simproc_dsl::elab_sym_d_simproc(t, arg(stx, 2))?;
-    Ok(or_else_lam_0_pap(left, right).into_obj())
+    Ok(d_simproc_or_else(left, right))
 }
 
 /// `elabDSimprocParen`: `(proc)`.

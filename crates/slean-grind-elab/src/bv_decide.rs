@@ -3,7 +3,8 @@
 //! `bv_decide_push` in `sym =>` mode, and the configuration elaborator they share.
 //!
 //! The quotations whose hygiene info carries the module's open namespaces stay the compiled code:
-//! `bv_decide?`'s `have` steps and its `grindSeq` (`withHaves`), and `bv_check`'s `warn` action.
+//! `bv_decide?`'s `have` steps and its `grindSeq` (`withHaves`). The step quotations
+//! (`bv_normalize`, `bv_check`, `bv_decide`) are built as the compiled quotations build them.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
@@ -313,11 +314,105 @@ pub fn entry_elab_bv_decide_config(
     elab_bv_decide_config(m, Syntax::from_obj(cfg.into_obj()), goal, elaborator)
 }
 
-lean_obj::import! {
-    /// `evalBvCheck`'s `warn` action (the `bv_normalize` suggestion): the compiled lambda over the
-    /// same captured values (the quotation's name components, the configuration, the token, the
-    /// types clause and the `0` its matcher uses).
-    pap fn eval_bv_check_lam_0_pap(lean: Obj, parser: Obj, tactic: Obj, grind: Obj, cfg: Obj, tk: Obj, types: Obj, zero: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvCheck___lam__0___boxed" / 13;
+slean_sym::name! {
+    CAT_GRIND = "grind",
+}
+
+/// `(grind| <atom> $cfgStx:optConfig $[$typesStx:bvTypes]? <path>?)`, as the compiled quotation
+/// builds it: every node and atom at `SourceInfo.fromRef ref`, the types clause as a null node and
+/// the path as a string literal without source information.
+fn bv_quote(
+    r: &Syntax,
+    kind: &Name,
+    atom: &str,
+    cfg: Syntax,
+    types: Option<Syntax>,
+    path: Option<&lean_obj::LString>,
+) -> Syntax {
+    use lean_types::init::prelude::SourceInfo;
+    let info = lean_calls::init::prelude::from_ref(r, false);
+    let types_node = Syntax::node(
+        info.clone(),
+        lean_calls::init::prelude::NULL_KIND.get().clone(),
+        LArray::from_vec(types.into_iter().collect()),
+    );
+    let mut args = vec![
+        Syntax::atom(info.clone(), lean_obj::LString::new(atom)),
+        cfg,
+        types_node,
+    ];
+    if let Some(p) = path {
+        let lit = lean_calls::init::meta::defs::mk_str_lit(p.clone(), SourceInfo::none());
+        args.push(Syntax::from_obj(lit.into_obj()));
+    }
+    Syntax::node(info, kind.clone(), LArray::from_vec(args))
+}
+
+/// `TryThis.addSuggestion tk stx (origSpan? := ref)` with the defaults, `stx` of kind `kind`.
+fn add_try_this(
+    m: &mut lean_types::monad::CoreM<'_>,
+    tk: Syntax,
+    kind: Name,
+    stx: Obj,
+    r: Syntax,
+) -> Res<()> {
+    use lean_types::lean::meta::try_this::{Suggestion, SuggestionText};
+    let s = Suggestion::mk(
+        SuggestionText::tsyntax(kind, TSyntax::from_obj(stx)),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    );
+    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+        m,
+        tk,
+        s,
+        lean_types::Option::some(r),
+        lean_obj::LString::new("Try this:"),
+        lean_types::Option::none(),
+        4,
+        lean_calls::lean::message::NIL.get().clone(),
+    )
+    .map(drop)
+}
+
+/// `evalBvCheck`'s `warn` action (a `MetaM` closure): the `bv_normalize` quotation at the current
+/// reference, the warning that the LRAT proof is not needed, then the suggestion.
+fn bv_check_warn(cfg: Syntax, tk: Syntax, types: Option<Syntax>) -> Obj {
+    let types: lean_types::Option<Syntax> = match types {
+        Some(s) => lean_types::Option::some(s),
+        None => lean_types::Option::none(),
+    };
+    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![cfg.into_obj(), tk.into_obj(), types.into_obj()],
+        0,
+        |m, caps, _| {
+            use lean_types::lean::core_m::ContextApi as _;
+            let cfg = Syntax::from_obj(caps[0].clone());
+            let tk = Syntax::from_obj(caps[1].clone());
+            let types = lean_types::Option::<Syntax>::from_obj(caps[2].clone())
+                .get()
+                .cloned();
+            let r = m.inner().ctx().r#ref().clone();
+            let stx = bv_quote(&r, K_BV_NORMALIZE.get(), "bv_normalize", cfg, types, None);
+            let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                "This goal can be closed by only applying bv_normalize, no need to keep the LRAT proof around.",
+            ));
+            crate::log::log_warning(m, msg).map_err(Value::into_obj)?;
+            add_try_this(
+                m.inner_mut(),
+                tk,
+                CAT_GRIND.get().clone(),
+                stx.into_obj(),
+                r,
+            )
+            .map_err(Value::into_obj)?;
+            Ok(Obj::boxed(0))
+        },
+    )
+    .into_obj()
 }
 
 slean_sym::name! {
@@ -342,20 +437,7 @@ pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let tk = arg(&stx, 0);
-    let types_opt: lean_types::Option<Syntax> = match &types_stx {
-        Some(s) => lean_types::Option::some(s.clone()),
-        None => lean_types::Option::none(),
-    };
-    let warn = eval_bv_check_lam_0_pap(
-        lean_obj::LString::new("Lean").into_obj(),
-        lean_obj::LString::new("Parser").into_obj(),
-        lean_obj::LString::new("Tactic").into_obj(),
-        lean_obj::LString::new("Grind").into_obj(),
-        cfg_stx.clone().into_obj(),
-        tk.into_obj(),
-        types_opt.into_obj(),
-        lean_obj::Nat::small(0).into_obj(),
-    );
+    let warn = bv_check_warn(cfg_stx.clone(), tk, types_stx.clone());
     lean_calls::lean::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
     let g = get_main_goal(t)?;
     let cfg = elab_bv_decide_config(
@@ -418,10 +500,8 @@ fn boxed_usize(v: usize) -> Obj {
 /// close it (the lemmas it used as `have`s, then `bv_normalize`, `bv_check "file.lrat"` or
 /// `bv_decide`) suggested in its place.
 pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    use lean_types::init::prelude::SourceInfo;
     use lean_types::lean::elab::tactic::bv_decide::{TraceActionView, TraceResultApi};
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
-    use lean_types::lean::meta::try_this::{Suggestion, SuggestionText};
     let Some((cfg_stx, types_stx)) = (stx_is_of_kind(&stx, K_BV_TRACE.get()))
         .then(|| cfg_and_types(&stx))
         .flatten()
@@ -465,25 +545,9 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         lean_obj::LString::new("Tactic").into_obj(),
         lean_obj::LString::new("Grind").into_obj(),
     );
-    // The quotation: `(grind| <atom> $cfgStx:optConfig $[$typesStx:bvTypes]? <path>?)`.
     let r = crate::runtime::core_ctx(t).r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r, false);
-    let types_node = Syntax::node(
-        info.clone(),
-        lean_calls::init::prelude::NULL_KIND.get().clone(),
-        LArray::from_vec(types_stx.into_iter().collect()),
-    );
     let quote = |kind: &Name, atom: &str, path: Option<&lean_obj::LString>| {
-        let mut args = vec![
-            Syntax::atom(info.clone(), lean_obj::LString::new(atom)),
-            cfg_stx.clone(),
-            types_node.clone(),
-        ];
-        if let Some(p) = path {
-            let lit = lean_calls::init::meta::defs::mk_str_lit(p.clone(), SourceInfo::none());
-            args.push(Syntax::from_obj(lit.into_obj()));
-        }
-        Syntax::node(info.clone(), kind.clone(), LArray::from_vec(args))
+        bv_quote(&r, kind, atom, cfg_stx.clone(), types_stx.clone(), path)
     };
     let step = match trace.action().view() {
         TraceActionView::Normalize => quote(K_BV_NORMALIZE.get(), "bv_normalize", None),
@@ -496,23 +560,6 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let seq = with_haves
         .call(crate::runtime::meta(t), vec![step.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
-    let s = Suggestion::mk(
-        SuggestionText::tsyntax(K_GRIND_SEQ.get().clone(), TSyntax::from_obj(seq)),
-        lean_types::Option::none(),
-        lean_types::Option::none(),
-        lean_types::Option::none(),
-        lean_types::Option::none(),
-        lean_types::Option::none(),
-    );
-    lean_calls::lean::meta::tactic::try_this::add_suggestion(
-        core(t),
-        tk,
-        s,
-        lean_types::Option::some(r),
-        lean_obj::LString::new("Try this:"),
-        lean_types::Option::none(),
-        4,
-        lean_calls::lean::message::NIL.get().clone(),
-    )?;
+    add_try_this(core(t), tk, K_GRIND_SEQ.get().clone(), seq, r)?;
     replace_main_goal(t, List::nil())
 }

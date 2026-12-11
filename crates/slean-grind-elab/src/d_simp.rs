@@ -67,15 +67,9 @@ pub fn elab_d_simp_args(
 }
 
 lean_obj::import! {
-    pap fn add_d_simp_args_lam_0_pap(post: lean_obj::Obj, decls: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_DSimp_0__Lean_Elab_Tactic_Grind_addDSimpArgs___redArg___lam__0___boxed" / 13;
-    pap fn add_d_simp_args_lam_1_pap(fvar_ids: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_DSimp_0__Lean_Elab_Tactic_Grind_addDSimpArgs___redArg___lam__1___boxed" / 13;
-    pap fn add_d_simp_args_lam_2_pap(pre: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_DSimp_0__Lean_Elab_Tactic_Grind_addDSimpArgs___redArg___lam__2___boxed" / 13;
-    pap fn add_d_simp_args_lam_3_pap(pre: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_DSimp_0__Lean_Elab_Tactic_Grind_addDSimpArgs___redArg___lam__3___boxed" / 12;
-    pap fn mk_d_simp_default_methods_lam_0_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_DSimp_0__Lean_Elab_Tactic_Grind_mkDSimpDefaultMethods___redArg___lam__0___boxed" / 12;
-    pap fn mk_d_simp_default_methods_lam_1_pap(f: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_DSimp_0__Lean_Elab_Tactic_Grind_mkDSimpDefaultMethods___redArg___lam__1___boxed" / 12;
-    pap fn eval_ground_pap(config: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_evalGround___boxed" / 12;
-    pap fn trivial_d_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_DSimp_0__Lean_Elab_Tactic_Grind_trivialDSimproc___boxed" / 11;
     pap fn dsimp_pap(e: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_dsimp___boxed" / 11;
+    /// `trivialDSimproc` as a closure (its export below).
+    pap fn trivial_d_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_DSimp_0__Lean_Elab_Tactic_Grind_trivialDSimproc___boxed" / 11;
 }
 
 type DMethods = lean_types::lean::meta::sym::d_simp::d_simp_m::Methods;
@@ -88,21 +82,22 @@ pub fn add_d_simp_args(
     methods: DMethods,
     args: &DSimpArgs,
 ) -> Res<DMethods> {
+    use crate::d_simproc_dsl_builtin as b;
     use lean_obj::Value;
     use lean_types::lean::meta::sym::d_simp::d_simp_m::MethodsApi;
     let mut pre = methods.pre().clone();
     if args.zeta_delta_all() {
-        pre = add_d_simp_args_lam_3_pap(pre).into_obj();
+        pre = b::d_simproc_and_then(pre, b::zeta_delta_all_pap().into_obj());
     }
     if !args.fvar_ids().is_empty() {
-        let f = add_d_simp_args_lam_1_pap(args.fvar_ids().clone().into_obj());
-        pre = add_d_simp_args_lam_2_pap(pre, f.into_obj()).into_obj();
+        let s = lean_calls::lean::expr::f_var_id_set_of_array(args.fvar_ids());
+        pre = b::d_simproc_and_then(pre, b::zeta_delta_pap(s.into_obj()).into_obj());
     }
     let mut post = methods.post().clone();
     if !args.decl_names().is_empty() {
         let decls =
             lean_calls::lean::meta::sym::d_simp::rewrite::of_names(meta(t), args.decl_names())?;
-        post = add_d_simp_args_lam_0_pap(post, decls.into_obj()).into_obj();
+        post = b::d_simproc_and_then(post, b::decls_to_d_simproc_pap(decls.into_obj()).into_obj());
     }
     Ok(DMethods::mk(pre, post))
 }
@@ -110,18 +105,32 @@ pub fn add_d_simp_args(
 /// `mkDSimpDefaultMethods args`: `beta >> dsimpProj >> dsimpMatch` before, `evalGround` after,
 /// then the arguments.
 pub fn mk_d_simp_default_methods(t: &mut GrindTacticM<'_>, args: &DSimpArgs) -> Res<DMethods> {
+    use crate::d_simproc_dsl_builtin as b;
     use lean_obj::Value;
-    use lean_types::lean::meta::sym::d_simp::d_simp_m::MethodsApi;
-    let pre = mk_d_simp_default_methods_lam_1_pap(mk_d_simp_default_methods_lam_0_pap().into_obj());
-    let post = eval_ground_pap(lean_obj::Obj::boxed(255));
-    add_d_simp_args(t, DMethods::mk(pre.into_obj(), post.into_obj()), args)
+    let pre = b::d_simproc_and_then(
+        b::beta_pap().into_obj(),
+        b::d_simproc_and_then(
+            b::dsimp_proj_pap().into_obj(),
+            b::dsimp_match_pap().into_obj(),
+        ),
+    );
+    let post = b::eval_ground_pap(lean_obj::Obj::boxed(255));
+    add_d_simp_args(t, DMethods::mk(pre, post.into_obj()), args)
+}
+
+/// `trivialDSimproc`: `fun _ => return .rfl`.
+pub fn trivial_d_simproc(
+    _d: &mut lean_types::monad::DSimpM<'_>,
+    _e: lean_types::lean::expr::Expr,
+) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultApi};
+    Ok(DResult::rfl(false))
 }
 
 /// `elabOptDSimproc stx?`: `trivialDSimproc` without one.
 pub fn elab_opt_d_simproc(t: &mut GrindTacticM<'_>, stx: Option<Syntax>) -> Res<lean_obj::Obj> {
-    use lean_obj::Value;
     match stx {
-        None => Ok(trivial_d_simproc_pap().into_obj()),
+        None => Ok(lean_obj::Value::into_obj(trivial_d_simproc_pap())),
         Some(stx) => crate::simproc_dsl::elab_sym_d_simproc(t, stx),
     }
 }

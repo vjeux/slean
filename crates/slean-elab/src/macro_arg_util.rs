@@ -27,8 +27,6 @@ pub(crate) mod imports {
             "l_Lean_throwError___at___00__private_Lean_Elab_MacroArgUtil_0__Lean_Elab_Command_expandMacroArg_mkAntiquotNode_spec__2___redArg"(msg, m..2);
         /// `expandMacros stx p`, as a MacroM closure.
         pub pap fn expand_macros_pap(stx: lean_types::init::prelude::Syntax, p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_expandMacros" / 4;
-        /// `expandMacros`' default predicate (`· != Lean.Parser.Term.byTactic`), as compiled.
-        pub pap fn default_p() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_expandMacroArg___lam__0___boxed" / 1;
         /// `strLitToPattern stx`, as a MacroM closure.
         pub pap fn str_lit_to_pattern_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_strLitToPattern___boxed" / 3;
         /// `Term.elabParserName? stx`, as a TermElabM closure.
@@ -300,12 +298,19 @@ pub fn mk_syntax_and_pat(
     Ok((stx.clone(), pat))
 }
 
+/// `expandMacros`' default predicate (Init/Meta/Defs.lean): `fun k => k != ``Lean.Parser.Term.byTactic`.
+fn default_p() -> Obj {
+    lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, args| {
+        let by_tactic = name(&["Lean", "Parser", "Term", "byTactic"]);
+        let k = Name::from_obj(args.into_iter().next().expect("one argument"));
+        Obj::boxed((k != by_tactic) as usize)
+    })
+    .into_obj()
+}
+
 /// `expandMacroArg stx`: the `syntax` item and the pattern element of the `macro` argument `stx`.
 pub fn expand_macro_arg(m: &mut CommandM<'_>, stx: Syntax) -> R<(Syntax, Syntax)> {
-    let e = imports::lift_macro_m(
-        m,
-        imports::expand_macros_pap(stx, imports::default_p().into_obj()).into_obj(),
-    )?;
+    let e = imports::lift_macro_m(m, imports::expand_macros_pap(stx, default_p()).into_obj())?;
     let e = Syntax::from_obj(e);
     let a0 = arg(&e, 0);
     if !is_of_kind(&e, &name(&["Lean", "Parser", "Command", "macroArg"])) {

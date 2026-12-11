@@ -431,18 +431,19 @@ pub fn resolve_extra_theorems(
 }
 
 lean_obj::import! {
-    /// `trivialSimproc` as a closure.
+    /// `trivialSimproc` as a closure (its export below).
     pap fn trivial_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_trivialSimproc___boxed" / 11;
     /// `dischargeNone` as a closure.
     pap fn discharge_none_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
-    /// `post >> thms.rewrite d` (`addExtraTheorems._lam_0`).
-    pap fn add_extra_theorems_lam_0_pap(post: Obj, thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_addExtraTheorems___lam__0___boxed" / 14;
-    /// `simpArrowTelescope` over `simp` (`mkSimpDefaultMethods._lam_0`).
-    pap fn mk_simp_default_methods_lam_0_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_mkSimpDefaultMethods___lam__0___boxed" / 12;
-    /// `simpControl >> arrow` (`mkSimpDefaultMethods._lam_1`).
-    pap fn mk_simp_default_methods_lam_1_pap(arrow: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_mkSimpDefaultMethods___lam__1___boxed" / 12;
-    /// `evalGround config >> thms.rewrite d` (`mkSimpDefaultMethods._lam_2`).
-    pap fn mk_simp_default_methods_lam_2_pap(config: Obj, thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_mkSimpDefaultMethods___lam__2___boxed" / 14;
+}
+
+/// `trivialSimproc`: `fun _ => return .rfl`.
+pub fn trivial_simproc(
+    _d: &mut lean_types::monad::SimpM<'_>,
+    _e: lean_types::lean::expr::Expr,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Result> {
+    use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi};
+    Ok(SResult::rfl(false, false))
 }
 
 /// `elabOptSimproc stx?`: `trivialSimproc` without one.
@@ -468,6 +469,7 @@ pub fn add_extra_theorems(
     extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
     d: Obj,
 ) -> Res<Obj> {
+    use crate::simproc_dsl_builtin as b;
     if extra_thms.is_empty() {
         return Ok(post);
     }
@@ -480,7 +482,10 @@ pub fn add_extra_theorems(
     for thm in extra_thms.iter() {
         thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm.clone());
     }
-    Ok(add_extra_theorems_lam_0_pap(post, thms.into_obj(), d).into_obj())
+    Ok(b::simproc_and_then(
+        post,
+        b::theorems_rewrite_pap(thms.into_obj(), d).into_obj(),
+    ))
 }
 
 /// `mkSimpDefaultMethods extraThms d`: the default variant's methods (control flow and arrow
@@ -490,15 +495,23 @@ pub fn mk_simp_default_methods(
     extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
     d: Obj,
 ) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+    use crate::simproc_dsl_builtin as b;
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
     use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi};
-    let pre = mk_simp_default_methods_lam_1_pap(mk_simp_default_methods_lam_0_pap().into_obj());
     let thms =
         lean_calls::lean::meta::sym::simp::attr::get_sym_simp_theorems(crate::runtime::core(t))?;
+    // `simpControl >> simpArrowTelescope` (its `simpBody := simp`).
+    let pre = b::simproc_and_then(
+        b::simp_control_pap().into_obj(),
+        b::simp_arrow_telescope_pap(b::simp_pap().into_obj()).into_obj(),
+    );
     let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
-    let post0 = mk_simp_default_methods_lam_2_pap(config.into_obj(), thms.into_obj(), d.clone());
-    let post = add_extra_theorems(t, post0.into_obj(), extra_thms, d)?;
-    Ok(Methods::mk(pre.into_obj(), post))
+    let post0 = b::simproc_and_then(
+        b::eval_ground_pap(config.into_obj()).into_obj(),
+        b::theorems_rewrite_pap(thms.into_obj(), d.clone()).into_obj(),
+    );
+    let post = add_extra_theorems(t, post0, extra_thms, d)?;
+    Ok(Methods::mk(pre, post))
 }
 
 /// `elabSimpVariant variantName extraThms`: the variant's methods and configuration (the

@@ -1127,6 +1127,26 @@ fn pd_process_unicode(m: &mut TermM<'_>, stx: &Syntax) -> Result<(Syntax, Nat), 
     ))
 }
 
+/// `fun _ => Term.toParserDescr stx catName`: the `runTermElabM` body of `elabSyntax` and
+/// `elabSyntaxAbbrev`, as a `TermElabM` closure over the section variables it ignores.
+fn to_parser_descr_closure(stx: Syntax, cat_name: Name) -> lean_obj::Obj {
+    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![stx.into_obj(), cat_name.into_obj()],
+        1,
+        |m, caps, _vars| {
+            let stx = Syntax::from_obj(caps[0].clone());
+            let cat_name = Name::from_obj(caps[1].clone());
+            let (val, prec) = to_parser_descr(m, &stx, &cat_name).map_err(Value::into_obj)?;
+            let prec = match prec {
+                Some(p) => lean_types::Option::some(p),
+                None => lean_types::Option::none(),
+            };
+            Ok(lean_types::Prod::<Syntax, lean_types::Option<Nat>>::new(val, prec).into_obj())
+        },
+    )
+    .into_obj()
+}
+
 /// `toParserDescr stx catName`: the `ParserDescr` term of the parser syntax `stx`, and the
 /// left-hand precedence when it is a trailing parser.
 pub fn to_parser_descr(
@@ -1239,8 +1259,6 @@ mod es_imports {
             "l_Lean_Elab_Command_withMacroExpansion___redArg"(before, after, x, m..2);
         /// `elabCommand stx`, as a CommandElabM closure.
         pub pap fn elab_command_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabCommand___boxed" / 4;
-        /// `fun _ => Term.toParserDescr syntaxParser catId` (`elabSyntax._lam_1`), as a closure.
-        pub pap fn to_parser_descr_lam(stx: lean_types::init::prelude::Syntax, cat: lean_types::init::prelude::Name) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabSyntax___lam__1___boxed" / 10;
         /// `Term.addCategoryInfo ref catName`, as a TermElabM closure.
         pub pap fn add_category_info_pap(r: lean_types::init::prelude::Syntax, cat: lean_types::init::prelude::Name) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_addCategoryInfo___boxed" / 9;
         /// `evalPrec stx`, as a MacroM closure.
@@ -1488,10 +1506,8 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
         )
         .raw()
         .clone();
-        let r = es_imports::run_term_elab_m(
-            m,
-            es_imports::to_parser_descr_lam(syntax_parser, cat_id.clone()).into_obj(),
-        )?;
+        let r =
+            es_imports::run_term_elab_m(m, to_parser_descr_closure(syntax_parser, cat_id.clone()))?;
         let pr: lean_types::Prod<Syntax, lean_types::Option<Nat>> = lean_types::Prod::from_obj(r);
         let (val, lhs_prec) = (pr.fst().clone(), pr.snd().get().cloned());
         let decl_name = sc.name.clone().unwrap_or_else(|| {
@@ -1948,9 +1964,6 @@ pub mod cat_entries {
 
 mod sa_imports {
     lean_obj::import! {
-        /// `fun _ => Term.toParserDescr val Name.anonymous` (`elabSyntaxAbbrev._lam_0`), as a
-        /// closure.
-        pub pap fn to_parser_descr_lam(ps: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabSyntaxAbbrev___lam__0___boxed" / 9;
         /// `toString (n : Name)` (`Name.toString n (escape := true)`), as compiled code specializes it.
         pub fn name_to_string(n: lean_types::init::prelude::Name, escape: bool) -> lean_obj::LString =
             "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
@@ -1986,9 +1999,13 @@ pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exce
         Some(v) => is_of_kind(v, &cmd_k("public")),
     };
     crate::macro_rules::cmd_with_exporting(m, exporting, |m| {
-        let val_stx = lean_obj::LArray::from_vec(ps.clone());
+        let val_stx = Syntax::node(
+            lean_types::init::prelude::SourceInfo::none(),
+            lean_calls::init::prelude::NULL_KIND.get().clone(),
+            lean_obj::LArray::from_vec(ps.clone()),
+        );
         let r =
-            es_imports::run_term_elab_m(m, sa_imports::to_parser_descr_lam(val_stx).into_obj())?;
+            es_imports::run_term_elab_m(m, to_parser_descr_closure(val_stx, Name::anonymous()))?;
         let pr: lean_types::Prod<Syntax, lean_types::Option<Nat>> = lean_types::Prod::from_obj(r);
         let val = pr.fst().clone();
         let id = crate::quot::get_id(&decl_name);
