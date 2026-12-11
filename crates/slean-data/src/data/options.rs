@@ -53,6 +53,13 @@ pub fn find_q(o: &Options, k: &Name) -> LOption<DataValue> {
 pub fn contains(o: &Options, k: &Name) -> bool {
     map(o).contains(quick_cmp, k)
 }
+/// `Options.get? o k` at `Bool`: the Boolean set at `k`, if any (with no `Option` cell built).
+pub fn get_bool_q(o: &Options, k: &Name) -> Option<bool> {
+    match map(o).get(quick_cmp, k).map(|v| v.view()) {
+        Some(DataValueView::OfBool { v }) => Some(v),
+        _ => None,
+    }
+}
 /// `Options.getBool o k defVal`: a set Boolean option, else `defVal`.
 pub fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
     match map(o).get(quick_cmp, k).map(|v| v.view()) {

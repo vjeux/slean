@@ -14,18 +14,25 @@ use lean_types::prelude::*;
 
 type IoError = lean_types::init::system::io_error::Error;
 
+/// `trace`, the prefix of the trace options (`checkTraceOption`'s closed term).
+static TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("trace"));
+/// The `trace.profiler*` option names (their `register_builtin_option`s' names), built once.
+static PROFILER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("trace.profiler"));
+static PROFILER_OUTPUT: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| name("trace.profiler.output"));
+static PROFILER_SERVE: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| name("trace.profiler.serve"));
+static PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| name("trace.profiler.threshold"));
+static PROFILER_USE_HEARTBEATS: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| name("trace.profiler.useHeartbeats"));
+
 fn trace_name(cls: &Name) -> Name {
-    lean_calls::init::prelude::name_append(name("trace"), cls.clone())
+    lean_calls::init::prelude::name_append(TRACE.get().clone(), cls.clone())
 }
 /// `Options.get? opts opt` at `Bool`.
 fn get_bool_q(opts: &Options, k: &Name) -> Option<bool> {
-    match crate::data::options::find_q(opts, k)
-        .get()
-        .map(|v| v.view())
-    {
-        Some(DataValueView::OfBool { v }) => Some(v),
-        _ => None,
-    }
+    crate::data::options::get_bool_q(opts, k)
 }
 /// `checkTraceOption inherited opts cls`: `trace.cls` set, or inherited from a set ancestor
 /// through classes registered as inherited.
@@ -58,16 +65,16 @@ pub fn check_trace_option_go(inherited: &HashSet<Name>, opts: &Options, opt: &Na
 /// `trace.profiler.serve`.
 pub fn profiler_is_exporting(opts: &Options) -> bool {
     let output = matches!(
-        crate::data::options::find_q(opts, &name("trace.profiler.output"))
+        crate::data::options::find_q(opts, PROFILER_OUTPUT.get())
             .get()
             .map(|v| v.view()),
         Some(DataValueView::OfString { .. })
     );
-    output || get_bool(opts, &name("trace.profiler.serve"), false)
+    output || get_bool(opts, PROFILER_SERVE.get(), false)
 }
 /// `trace.profiler.threshold.unitAdjusted o`: heartbeats, or milliseconds as seconds.
 pub fn profiler_threshold_unit_adjusted(o: &Options) -> f64 {
-    let t = get_nat(o, &name("trace.profiler.threshold"), 10);
+    let t = get_nat(o, PROFILER_THRESHOLD.get(), 10);
     let t = match t.to_u64() {
         Some(v) => v as f64,
         None => t.limbs().map_or(0.0, |l| {
@@ -76,7 +83,7 @@ pub fn profiler_threshold_unit_adjusted(o: &Options) -> f64 {
                 .fold(0.0, |acc, &x| acc * 18446744073709551616.0 + x as f64)
         }),
     };
-    if get_bool(o, &name("trace.profiler.useHeartbeats"), false) {
+    if get_bool(o, PROFILER_USE_HEARTBEATS.get(), false) {
         t
     } else {
         t / 1000.0
@@ -295,9 +302,16 @@ fn modify_trace_state(t: &Obj, f: Obj) -> Obj {
 }
 
 /// `{}`: an empty trace array.
+/// `{}`, built once (compiled code's closed term `instInhabitedTraceState.default._closed_1`).
+static EMPTY_TRACES: lean_obj::LeanLazy<Traces> = lean_obj::LeanLazy::new(Traces::empty);
+
 fn empty_traces() -> Traces {
-    Traces::empty()
+    EMPTY_TRACES.get().clone()
 }
+
+/// `fun s => { s with traces := {} }`, built once.
+static RESET_TRACES: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| traces_fn(vec![], |_, _| empty_traces()));
 
 /// `{ s with traces := f s.traces }` as a `TraceState → TraceState` closure (`f` a Rust function
 /// of the traces and the closure's captures).
@@ -363,11 +377,13 @@ pub fn reset_trace_state(inst_trace: MonadTrace<Obj>) -> Obj {
 /// `getResetTraces`: the traces, and an empty trace array in their place (the thread id kept).
 pub fn get_reset_traces(inst_monad: Monad<Obj>, inst_trace: MonadTrace<Obj>) -> Obj {
     let d = Dict::new(&inst_monad);
-    let get = get_traces(inst_monad, inst_trace.clone());
-    d.bind_with(get, vec![d.inst(), inst_trace.into_obj()], |c, old| {
-        let d = Dict::of(&c[0]);
-        let reset = modify_trace_state(&c[1], traces_fn(vec![], |_, _| empty_traces()));
-        d.bind_with(reset, vec![c[0].clone(), old], |c, _| {
+    // `getTraces` (`(·.traces) <$> getTraceState`) fused into the continuation.
+    let get = inst_trace.get_trace_state().clone();
+    d.bind_with(get, vec![d.inst(), inst_trace.into_obj()], |c, s| {
+        let old = TraceState::cast_ref(&s).traces().clone();
+        drop(s);
+        let reset = modify_trace_state(&c[1], RESET_TRACES.get().clone());
+        Dict::of(&c[0]).bind_with(reset, vec![c[0].clone(), old.into_obj()], |c, _| {
             Dict::of(&c[0]).pure(c[1].clone())
         })
     })
@@ -683,7 +699,7 @@ pub fn with_start_stop(
 ) -> Obj {
     let inst_lift = inst_lift.into_obj();
     let d = Dict::new(&inst_monad);
-    let heartbeats = get_bool(opts, &name("trace.profiler.useHeartbeats"), false);
+    let heartbeats = get_bool(opts, PROFILER_USE_HEARTBEATS.get(), false);
     let clock = if heartbeats {
         io_get_num_heartbeats_pap()
     } else {
@@ -768,9 +784,8 @@ fn res_start_stop_parts(rss: &Obj) -> (Obj, f64, f64) {
 }
 
 /// `trace.profiler.get opts && stop - start > trace.profiler.threshold.unitAdjusted opts`.
-fn above_threshold(opts: &Options, start: f64, stop: f64) -> bool {
-    get_bool(opts, &name("trace.profiler"), false)
-        && profiler_threshold_unit_adjusted(opts) < stop - start
+fn above_threshold(profiler: bool, opts: &Options, start: f64, stop: f64) -> bool {
+    profiler && profiler_threshold_unit_adjusted(opts) < stop - start
 }
 
 /// `{ cls, collapsed, tag, result? := some result }`, with the start and stop times when
@@ -780,12 +795,12 @@ fn node_data(
     collapsed: bool,
     tag: LString,
     result: TraceResult,
-    opts: &Options,
+    profiler: bool,
     start: f64,
     stop: f64,
 ) -> TraceData {
     let result_q = lean_types::Option::some(lean_types::Boxed::new(result));
-    if get_bool(opts, &name("trace.profiler"), false) {
+    if profiler {
         TraceData::mk(cls, result_q, start, stop, collapsed, tag)
     } else {
         TraceData::mk(cls, result_q, 0.0, 0.0, collapsed, tag)
@@ -833,7 +848,8 @@ pub fn with_trace_node_post_callback(
     let (old_traces, res_start_stop) = (old_traces.into_obj(), res_start_stop.into_obj());
     let d = Dict::new(&inst_monad);
     let (res, start, stop) = res_start_stop_parts(&res_start_stop);
-    if !(cls_enabled || above_threshold(opts, start, stop)) {
+    let profiler = get_bool(opts, PROFILER.get(), false);
+    if !(cls_enabled || above_threshold(profiler, opts, start, stop)) {
         return restore_traces(&d, inst_trace.as_obj(), &always, old_traces, res);
     }
     let data = node_data(
@@ -841,7 +857,7 @@ pub fn with_trace_node_post_callback(
         collapsed,
         tag,
         to_trace_result_of(&inst_result, res.clone()),
-        opts,
+        profiler,
         start,
         stop,
     );
@@ -926,7 +942,8 @@ pub fn with_trace_node_before_post_callback(
     let (old_traces, res_start_stop) = (old_traces.into_obj(), res_start_stop.into_obj());
     let d = Dict::new(&inst_monad);
     let (res, start, stop) = res_start_stop_parts(&res_start_stop);
-    if !(cls_enabled || above_threshold(opts, start, stop)) {
+    let profiler = get_bool(opts, PROFILER.get(), false);
+    if !(cls_enabled || above_threshold(profiler, opts, start, stop)) {
         return restore_traces(&d, inst_trace.as_obj(), &always, old_traces, res);
     }
     let data = node_data(
@@ -934,7 +951,7 @@ pub fn with_trace_node_before_post_callback(
         collapsed,
         tag,
         to_trace_result_of(&inst_result, res.clone()),
-        opts,
+        profiler,
         start,
         stop,
     );
@@ -1033,7 +1050,7 @@ fn with_trace_node_head(
             let d = Dict::of(&insts.monad);
             let opts = Options::from_obj(c[c.len() - 1].clone());
             let enabled = lean_types::Boxed::<bool>::from_obj(enabled).get();
-            if !(enabled || get_bool(&opts, &name("trace.profiler"), false)) {
+            if !(enabled || get_bool(&opts, PROFILER.get(), false)) {
                 return c[9].clone();
             }
             let reset = get_reset_traces(
@@ -1522,7 +1539,7 @@ pub fn add_trace_as_messages(
                                 lean_calls::lean::message::NIL.get().clone(),
                                 LArray::from_obj(p.field(1).clone()),
                             );
-                            let data = MessageData::tagged(name("trace"), node);
+                            let data = MessageData::tagged(TRACE.get().clone(), node);
                             let log = MonadLog::<Obj>::cast_ref(&c[0]);
                             let caps = vec![
                                 d.inst(),
