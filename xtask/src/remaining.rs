@@ -668,6 +668,54 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or_default();
     let (on, pending) = port_entries(&root);
     let fns = rust_fns(&root);
+    // --forwarded [--owner O]: the declarations counted Left because their compiled symbols
+    // still sit in an export block's `forward [...]` list, per owner and module with their lines
+    // (elaborator core, Dec 10: to burn down exactly what is counted).
+    if args.iter().any(|a| a == "--forwarded") {
+        let only = args
+            .iter()
+            .position(|a| a == "--owner")
+            .and_then(|i| args.get(i + 1));
+        let mut rows: Vec<(String, String, String, usize)> = vec![];
+        for (module, names) in forwarded_names(&root) {
+            let owner = crate::porting::owner(&module).to_string();
+            if only.is_some_and(|o| *o != owner) {
+                continue;
+            }
+            let rel = module.replace('.', "/") + ".lean";
+            let Some(path) = [src.join(&rel), src.join("lake").join(&rel)]
+                .into_iter()
+                .find(|p| p.exists())
+            else {
+                continue;
+            };
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let code = code_lines(&text);
+            let decls = ilean_decls(&rel);
+            for c in chunks(&text) {
+                let last = c.name.rsplit('.').next().unwrap_or(&c.name);
+                if no_code(&c) || !names.contains(&norm(last)) {
+                    continue;
+                }
+                if decl_status(&c, &module, &decls, &on, &pending, &fns) == Status::Left {
+                    let n = code.range(c.start..=c.end).count();
+                    rows.push((owner.clone(), module.clone(), c.name.clone(), n));
+                }
+            }
+        }
+        rows.sort();
+        let total: usize = rows.iter().map(|r| r.3).sum();
+        println!(
+            "remaining --forwarded at {head}: {} declaration(s), {total} line(s) Left because their symbols are in a forward list",
+            rows.len()
+        );
+        for (owner, module, name, n) in rows {
+            println!("{owner}\t{module}\t{name}\t{n}");
+        }
+        return Ok(());
+    }
     // --module M: each declaration of M with its status, for an owner checking the count.
     if let Some(module) = args
         .iter()
