@@ -365,6 +365,62 @@ pub fn realize_global_name_with_infos_entry(
     realize_global_name_with_infos(m, &r#ref, &id)
 }
 
+/// `CommandContextInfo.save` at `MetaM` (and the monads above it): the environment, file map,
+/// metavariable context, options, current namespace, open declarations and name generator, no
+/// command environment (Lean source: src/Lean/Elab/InfoTree/Main.lean). Added by elab-decl.
+pub fn command_context_info_save_meta(
+    m: &MetaM<'_>,
+) -> lean_types::lean::elab::info_tree::types::CommandContextInfo {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi as _,
+    };
+    use lean_types::lean::meta::basic::StateApi as _;
+    let cold = m.inner().ctx().to_cold().clone();
+    let (env, ngen) = m
+        .inner()
+        .with_state(|s| (s.env().clone(), s.ngen().clone()));
+    let mctx = m.with_state(|s| s.mctx().clone());
+    CommandContextInfo::mk(
+        env,
+        LOption::none(),
+        cold.file_map().clone(),
+        mctx,
+        cold.options().clone(),
+        cold.curr_namespace().clone(),
+        cold.open_decls().clone(),
+        ngen,
+    )
+}
+
+/// `withSaveInfoContext x` at `TermElabM`: when info trees are enabled, the trees `x` pushes, each
+/// substituted with the info state's assignment and wrapped in the command context saved at the
+/// end, appended to the trees from before `x` (also when `x` fails; Lean source:
+/// src/Lean/Elab/InfoTree/Main.lean). Added by elab-decl.
+pub fn with_save_info_context_term<A>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> Result<A, Exception>,
+) -> Result<A, Exception> {
+    if !m.get_info_state().enabled() {
+        return x(m);
+    }
+    let saved = get_reset_info_trees(m);
+    let r = x(m);
+    let st = m.get_info_state();
+    let mut out = saved;
+    for tree in pa::to_array(st.trees()).iter() {
+        let tree =
+            lean_calls::lean::elab::info_tree::basic::substitute(tree.clone(), st.assignment());
+        let ctx = command_context_info_save_meta(m.inner());
+        out = pa::push(
+            out,
+            InfoTree::context(PartialContextInfo::command_ctx(ctx), tree),
+        );
+    }
+    modify_info_trees(m, |_| out);
+    r
+}
+
 /// `modifyInfoState fun s => { s with trees := s.trees ++ trees }`.
 pub(crate) fn append_info_trees<M: InfoTreeM>(m: &mut M, trees: Trees) {
     modify_info_trees(m, move |t| pa::append(t, &trees));
