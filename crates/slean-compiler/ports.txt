@@ -895,3 +895,44 @@ _private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDe
 _private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goFVar = lcnf::float_let_in::decision_entries::go_fvar_entry
 _private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goAlt = lcnf::float_let_in::decision_entries::go_alt_entry
 _private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goCases = lcnf::float_let_in::decision_entries::go_cases_entry
+# Lean.Compiler.LCNF.Specialize (tactic-meta, handed over by kernel Dec 10):
+# pending (batch off until the landing gate): Lean.Compiler.LCNF.Specialize.addEntry = lcnf::specialize::cache_entries::add_entry
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.cacheSpec
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.cacheSpec._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.findSpecCache?
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.Specialize's own On or replaced declarations): Lean.Compiler.LCNF.Specialize.findSpecCache?._redArg
+# Lean.Compiler.LCNF.ToMono (tactic-meta, handed over by kernel Dec 10; the Rust pass is lcnf::to_mono):
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.Code.toMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.FunDecl.toMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.LetDecl.toMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.LetValue.toMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.Param.toMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.Param.toMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.argToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.argToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.argsToMonoWithFnType
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesArrayToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesArrayToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesByteArrayToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesByteArrayToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesFloat32ToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesFloat32ToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesFloatArrayToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesFloatArrayToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesFloatToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesFloatToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesIntToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesIntToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesNatToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesNatToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesStringToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesStringToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesTaskToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesTaskToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesThunkToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesThunkToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesUIntToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.casesUIntToMono._redArg
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.ctorAppToMono
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.mkFieldParamsForComputedFields
+# unreferenced (oracle refscan 47e2f6a9: no reference outside Lean.Compiler.LCNF.ToMono's own On or replaced declarations): Lean.Compiler.LCNF.trivialStructToMono

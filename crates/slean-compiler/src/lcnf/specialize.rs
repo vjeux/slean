@@ -887,3 +887,32 @@ pub fn specialize() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
         lean_obj::Value::into_obj(specialize_main_closure()),
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// The specialization cache's entry function (tactic-meta track: LCNF.Specialize handed over by
+// kernel on Dec 10).
+
+lean_obj::import! {
+    /// `SMap.insert cache key declName`, as compiled `addEntry` specializes it.
+    fn smap_insert_add_entry(cache: lean_obj::Obj, key: lean_types::lean::expr::Expr, decl_name: Name) -> lean_obj::Obj =
+        "l_Lean_SMap_insert___at___00Lean_Compiler_LCNF_Specialize_addEntry_spec__0___redArg";
+}
+
+/// Entries of `Lean.Compiler.LCNF.Specialize`'s cache.
+pub mod cache_entries {
+    use super::*;
+    use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
+    use lean_types::lean::data::s_map::SMap;
+
+    /// `addEntry cache e`: `cache.insert e.key e.declName` (the extension's `addEntryFn`).
+    pub fn add_entry(
+        cache: SMap<lean_types::lean::expr::Expr, Name>,
+        e: CacheEntry,
+    ) -> SMap<lean_types::lean::expr::Expr, Name> {
+        SMap::from_obj(smap_insert_add_entry(
+            cache.into_obj(),
+            e.key().clone(),
+            e.decl_name().clone(),
+        ))
+    }
+}
