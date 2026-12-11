@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 92499e57623f1de1
+//! ports.txt fingerprint: 69bc6f4856c80a29
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -9608,6 +9608,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_elab_structinst_pending;
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabModifyOp" = crate::struct_inst::elab_modify_op {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabModifyOp(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Syntax, x2: &lean_types::lean::elab::struct_inst::SourcesView, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabModifyOp___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_elab_syntheticmvars_pending;
     port "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.initFn._@.Lean.Elab.SyntheticMVars.3625312754._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_proofs_in_public {
         fn l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_SyntheticMVars_3625312754____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -9636,42 +9644,10 @@ lean_obj::export! {
     port "_private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.709047587._hygCtx._hyg.4" = crate::options_startup::init_fn_max_errors {
         fn l___private_Lean_Language_Basic_0__Lean_Language_initFn_00___x40_Lean_Language_Basic_709047587____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
-    global l_Lean_Language_instInhabitedSnapshot = crate::language::basic::entry_inst_inhabited_snapshot;
-    global l_Lean_Language_instInhabitedSnapshotLeaf = crate::language::basic::entry_inst_inhabited_snapshot_leaf;
-    global l_Lean_Language_instInhabitedDynamicSnapshot = crate::language::basic::entry_inst_inhabited_dynamic_snapshot;
-    port "Lean.Language.instInhabitedTransformedSnap._redArg" = crate::language::basic::entry_inst_inhabited_transformed_snap {
-        fn l_Lean_Language_instInhabitedTransformedSnap___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Language.instToSnapshotTreeTransformedSnap" = crate::language::basic::entry_inst_to_snapshot_tree_transformed_snap {
-        fn l_Lean_Language_instToSnapshotTreeTransformedSnap(x0: _ O, x1: lean_types::lean::language::basic::ToSnapshotTree<lean_obj::Obj>) -> lean_types::lean::language::basic::ToSnapshotTree<lean_types::lean::language::basic::TransformedSnap<lean_obj::Obj>>;
-        red_arg l_Lean_Language_instToSnapshotTreeTransformedSnap___redArg(x1);
-    }
-    port "Lean.Language.instToSnapshotTreeTransformedSnap._redArg._lam_0" = crate::language::basic::inst_to_snapshot_tree_transformed_snap_lam_0 {
-        fn l_Lean_Language_instToSnapshotTreeTransformedSnap___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Language_instToSnapshotTreeTransformedSnap___redArg___lam__0___boxed;
-    }
-    port "Lean.Language.instToSnapshotTreeOption" = crate::language::basic::entry_inst_to_snapshot_tree_option {
-        fn l_Lean_Language_instToSnapshotTreeOption(x0: _ O, x1: lean_types::lean::language::basic::ToSnapshotTree<lean_obj::Obj>) -> lean_types::lean::language::basic::ToSnapshotTree<lean_types::Option<lean_obj::Obj>>;
-        red_arg l_Lean_Language_instToSnapshotTreeOption___redArg(x1);
-    }
-    port "Lean.Language.instToSnapshotTreeOption._redArg._lam_0" = crate::language::basic::inst_to_snapshot_tree_option_lam_0 {
-        fn l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0___boxed;
-    }
-    port "Lean.Language.SnapshotTask.cancelRec._redArg" = crate::language::basic::entry_cancel_rec unchecked {
-        fn l_Lean_Language_SnapshotTask_cancelRec___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
-        boxed l_Lean_Language_SnapshotTask_cancelRec___redArg___boxed;
-    }
-    port "Lean.Language.DynamicSnapshot.toTyped?" = crate::language::basic::entry_to_typed_q {
-        fn l_Lean_Language_DynamicSnapshot_toTyped_x3f(x0: _ O, x1: &lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: &lean_types::lean::language::basic::DynamicSnapshot) -> lean_types::Option<lean_obj::Obj>;
-        boxed l_Lean_Language_DynamicSnapshot_toTyped_x3f___boxed;
-        red_arg l_Lean_Language_DynamicSnapshot_toTyped_x3f___redArg(x1 borrowed, x2 borrowed) boxed l_Lean_Language_DynamicSnapshot_toTyped_x3f___redArg___boxed;
-    }
-    port "Lean.Language.SnapshotTree.forM._redArg" = crate::language::basic::entry_snapshot_tree_for_m unchecked {
-        fn l_Lean_Language_SnapshotTree_forM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Language.SnapshotTree.foldM._redArg" = crate::language::basic::entry_snapshot_tree_fold_m unchecked {
-        fn l_Lean_Language_SnapshotTree_foldM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lean.Language.SnapshotTask.cancelRec" = crate::language::basic::entry_cancel_rec_full unchecked {
+        fn l_Lean_Language_SnapshotTask_cancelRec(x0: _ O, x1: lean_types::lean::language::basic::ToSnapshotTree<lean_obj::Obj>, x2: lean_types::lean::language::basic::SnapshotTask<lean_obj::Obj>, x3: void) -> ();
+        boxed l_Lean_Language_SnapshotTask_cancelRec___boxed;
+        red_arg l_Lean_Language_SnapshotTask_cancelRec___redArg(x1, x2, void) boxed l_Lean_Language_SnapshotTask_cancelRec___redArg___boxed;
     }
 }
 
