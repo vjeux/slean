@@ -21,6 +21,7 @@ pub mod builtin_term;
 pub mod calc;
 pub mod check_tactic;
 pub mod command;
+pub mod command_instances;
 pub mod command_linters;
 pub mod config;
 pub mod config_eval;

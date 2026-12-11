@@ -18,8 +18,8 @@ use lean_types::init::system::promise::Promise;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
 use lean_types::lean::elab::command::{
-    Linter, LinterApi, ModuleLinter, ModuleLinterApi, StateApi, StatefulLinterEntry,
-    StatefulLinterEntryApi,
+    Linter, LinterApi, ModuleLinter, ModuleLinterApi, StateApi, StatefulLinter,
+    StatefulLinterEntry, StatefulLinterEntryApi,
 };
 use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi, InfoTree};
 use lean_types::lean::environment::{
@@ -1086,6 +1086,80 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     Ok(())
 }
 
+/// `registerStatefulLinterImpl init pre post`: a stateful linter registered (during
+/// initialization only) as the next entry of `statefulLintersRef`. Its `pre` and `post` read
+/// their own previous state at the linter's index and get the typed readers of the other
+/// linters' states (`l.prevState prev`, `l.preState preSt`). The handle is the index.
+pub fn register_stateful_linter_impl(
+    init: Obj,
+    pre: Obj,
+    post: Obj,
+) -> Result<StatefulLinter<Obj, Obj>, lean_types::init::system::io_error::Error> {
+    if !lean_calls::lean::importing_flag::initializing() {
+        return Err(lean_calls::init::system::io_error::user_error(
+            LString::new("stateful linters can only be registered during initialization"),
+        ));
+    }
+    let r = LeanRef::<LArray<Obj>>::new(
+        lean_calls::lean::elab::command::STATEFUL_LINTERS_REF
+            .get()
+            .clone(),
+    )
+    .expect("the stateful linters are a reference");
+    let ls = r.get();
+    let idx = ls.len();
+    let idx_obj = Nat::from_u64(idx as u64).into_obj();
+    // `fun l => l.prevState prev` (its type arguments and `Inhabited` instance unused).
+    fn read_prev(prev: Obj) -> Obj {
+        Closure::from_fn_with(vec![prev], 4, |caps, args| {
+            crate::command::stateful_linter_prev_state_impl(&args[3], &caps[0])
+        })
+        .into_obj()
+    }
+    // `fun stx prev => (·.map unsafeCast) <$> pre stx (unsafeCast prev[idx]!) (fun l => l.prevState
+    // prev)`.
+    let pre_fn = Closure::from_monadic_fn_with::<CommandFamily>(
+        vec![pre, idx_obj.clone()],
+        2,
+        |m, caps, args| {
+            let mut args = args.into_iter();
+            let (stx, prev) = (args.next().expect("stx"), args.next().expect("prev"));
+            let idx = Nat::cast_ref(&caps[1]).to_small().unwrap_or(usize::MAX);
+            let own = prev_at(&LArray::from_obj(prev.clone()), idx);
+            Closure::cast_ref(&caps[0]).call(m, vec![stx, own, read_prev(prev)])
+        },
+    );
+    // `fun stx prev preSt => unsafeCast <$> post stx (unsafeCast prev[idx]!) ((preSt[idx]!).map
+    // unsafeCast) (fun l => l.prevState prev) (fun l => l.preState preSt)`.
+    let post_fn =
+        Closure::from_monadic_fn_with::<CommandFamily>(vec![post, idx_obj], 3, |m, caps, args| {
+            let mut args = args.into_iter();
+            let (stx, prev, pre_st) = (
+                args.next().expect("stx"),
+                args.next().expect("prev"),
+                args.next().expect("preSt"),
+            );
+            let idx = Nat::cast_ref(&caps[1]).to_small().unwrap_or(usize::MAX);
+            let own = prev_at(&LArray::from_obj(prev.clone()), idx);
+            let own_pre = crate::command::stateful_linter_pre_state_impl(
+                &Nat::from_u64(idx as u64).into_obj(),
+                &pre_st,
+            );
+            let read_pre = Closure::from_fn_with(vec![pre_st], 3, |caps, args| {
+                crate::command::stateful_linter_pre_state_impl(&args[2], &caps[0])
+            });
+            Closure::cast_ref(&caps[0]).call(
+                m,
+                vec![stx, own, own_pre, read_prev(prev), read_pre.into_obj()],
+            )
+        });
+    let entry = StatefulLinterEntry::mk(init, pre_fn.into_obj(), post_fn.into_obj());
+    r.set(ls.push(entry.into_obj()));
+    Ok(StatefulLinter::from_obj(
+        Nat::from_u64(idx as u64).into_obj(),
+    ))
+}
+
 /// The entries at their compiled signatures.
 pub mod entries {
     use super::*;
@@ -1130,5 +1204,12 @@ pub mod entries {
     }
     pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::run_stateful_linters_async(m, stx)
+    }
+    pub fn register_stateful_linter_impl(
+        init: Obj,
+        pre: Obj,
+        post: Obj,
+    ) -> Result<StatefulLinter<Obj, Obj>, lean_types::init::system::io_error::Error> {
+        super::register_stateful_linter_impl(init, pre, post)
     }
 }
