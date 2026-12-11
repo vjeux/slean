@@ -1091,3 +1091,73 @@ pub fn entry_register_sym_extension_unsafe_1(
 ) -> lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj> {
     ext.clone()
 }
+
+// ----- `withoutFoldProjsCheck` and `withoutShareCommonChecks` (any `MonadWithReaderOf Context m`).
+
+lean_obj::import! {
+    /// `withoutFoldProjsCheck._redArg._lam_0`: the context modifier.
+    pap fn without_fold_projs_check_lam_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_withoutFoldProjsCheck___redArg___lam__0" / 1;
+    /// `withoutShareCommonChecks._redArg._lam_0`: the context modifier.
+    pap fn without_share_common_checks_lam_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_withoutShareCommonChecks___redArg___lam__0" / 1;
+}
+
+/// `withTheReader Context f x` through the `MonadWithReaderOf Context m` dictionary `inst`.
+fn with_the_reader(
+    inst: lean_obj::Obj,
+    f: lean_obj::closure::Closure,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let inst: lean_obj::closure::Closure = Value::from_obj(inst);
+    inst.apply3(lean_obj::Obj::boxed(0), f.into_obj(), x)
+}
+
+/// `withoutFoldProjsCheck x` (its erased arguments dropped): `x` with `enforceFoldProjs` off.
+pub fn without_fold_projs_check_red_arg(inst: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
+    with_the_reader(inst, without_fold_projs_check_lam_pap(), x)
+}
+
+/// `withoutShareCommonChecks x` (its erased arguments dropped): `x` with `enforceFoldProjs` and
+/// `enforceUnfoldReducible` off.
+pub fn without_share_common_checks_red_arg(inst: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
+    with_the_reader(inst, without_share_common_checks_lam_pap(), x)
+}
+
+/// `withoutFoldProjsCheck._redArg._lam_0 ctx`: `{ ctx with config.enforceFoldProjs := false }`.
+pub fn without_fold_projs_check_lam_0(ctx: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::meta::sym::sym_m::{ConfigApi as _, Context, ContextApi as _};
+    let ctx = Context::from_obj(ctx);
+    let config = ctx.config().clone().with_enforce_fold_projs(false);
+    ctx.with_config(config).into_obj()
+}
+
+/// `withoutShareCommonChecks._redArg._lam_0 ctx`: `{ ctx with config.enforceFoldProjs := false,
+/// config.enforceUnfoldReducible := false }`.
+pub fn without_share_common_checks_lam_0(ctx: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::meta::sym::sym_m::{ConfigApi as _, Context, ContextApi as _};
+    let ctx = Context::from_obj(ctx);
+    let config = ctx
+        .config()
+        .clone()
+        .with_enforce_fold_projs(false)
+        .with_enforce_unfold_reducible(false);
+    ctx.with_config(config).into_obj()
+}
+
+/// `withoutFoldProjsCheck x`.
+pub fn without_fold_projs_check(
+    inst: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    without_fold_projs_check_red_arg(lean_obj::Value::into_obj(inst), x)
+}
+
+/// `withoutShareCommonChecks x`.
+pub fn without_share_common_checks(
+    inst: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    without_share_common_checks_red_arg(lean_obj::Value::into_obj(inst), x)
+}
