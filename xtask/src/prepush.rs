@@ -43,11 +43,14 @@ fn cargo(args: &[&str]) -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     eprintln!("pre-push: cargo {}", args.join(" "));
     let t = std::time::Instant::now();
-    let status = Command::new(&cargo)
-        .args(args)
-        .current_dir(repo_root())
-        .status()
-        .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
+    // spec 004 FR19: the current phase's budget bounds the command (its process group killed).
+    let budget =
+        std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
+    let status = crate::lander::wait_with_budget(
+        Command::new(&cargo).args(args).current_dir(repo_root()),
+        budget,
+    )
+    .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
     if !status.success() {
         return Err(format!(
             "`cargo {}` failed: fix it before pushing",
@@ -313,12 +316,47 @@ struct Phases {
     ok: bool,
 }
 
+/// spec 004 FR19: the running phase's time budget in seconds, bounding each command it runs.
+static PHASE_BUDGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(3600);
+
+/// A phase's budget in seconds: `SLEAN_PHASE_BUDGETS=build=3600,tests=1800` overrides the
+/// defaults (fmt and spec 5 min, gen 15, build 45, tests 30).
+pub fn phase_budget(name: &str) -> u64 {
+    let default = match name {
+        "fmt" | "spec" | "setup" => 300,
+        "gen" => 900,
+        "build" => 2700,
+        "tests" => 1800,
+        _ => 3600,
+    };
+    std::env::var("SLEAN_PHASE_BUDGETS")
+        .ok()
+        .and_then(|v| {
+            v.split(',').find_map(|kv| {
+                kv.split_once('=')
+                    .filter(|(k, _)| k.trim() == name)
+                    .and_then(|(_, s)| s.trim().parse().ok())
+            })
+        })
+        .unwrap_or(default)
+}
+
 impl Phases {
     fn start(&mut self, name: &'static str) {
         if let Some((n, t)) = self.cur.take() {
             self.done.push((n, t.elapsed().as_secs_f64()));
         }
         self.cur = Some((name, std::time::Instant::now()));
+        let budget = phase_budget(name);
+        PHASE_BUDGET.store(budget, std::sync::atomic::Ordering::Relaxed);
+        // For the lander's status file: the phase, its start and its budget.
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let _ = std::fs::write(
+            repo_root().join("target/prepush-phase.txt"),
+            format!("{name} {now} {budget}\n"),
+        );
     }
 }
 
@@ -451,6 +489,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(why) => eprintln!("pre-push: the batch builds: {why}"),
         }
     }
+    // spec 004 FR19: a change to documentation only (specs, Markdown, porting/ and perf/ notes;
+    // no Rust, Cargo, ports, calls, handles, lean-patches or .cargo file) skips fmt, gen-check
+    // and the build: spec-check alone when a spec changed (vjeux, Dec 11: a Markdown commit
+    // took a 17-minute build).
+    let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")]).unwrap_or_default();
+    if incoming.is_none()
+        && sides.is_none()
+        && !changed.trim().is_empty()
+        && changed.lines().all(crate::lander::is_doc_path)
+    {
+        phases.start("spec");
+        if changed.lines().any(|f| f.starts_with("specs/")) {
+            eprintln!("pre-push: documentation only: spec-check");
+            crate::specs::run(std::iter::empty())?;
+        } else {
+            eprintln!("pre-push: documentation only (no spec changed): nothing to check");
+        }
+        phases.ok = true;
+        return Ok(());
+    }
     phases.start("fmt");
     cargo(&["fmt", "--all", "--check"])?;
     phases.start("gen");
@@ -485,7 +543,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
     // and CI builds the result after the push.
     phases.start("build");
-    if incoming.is_some() || sides.is_some() || args.has("check-only") {
+    // The lander type-checks (SLEAN_CHECK_ONLY, spec 004 FR19): agents' gates build and run the
+    // tests, CI builds main; a union needs no code generation or linking.
+    if incoming.is_some()
+        || sides.is_some()
+        || args.has("check-only")
+        || std::env::var_os("SLEAN_CHECK_ONLY").is_some()
+    {
         cargo(&["check", "--workspace", "--all-targets"])?;
     } else {
         cargo(&["build", "--workspace", "--all-targets"])?;
