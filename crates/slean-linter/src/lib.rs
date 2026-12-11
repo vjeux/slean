@@ -7,6 +7,7 @@ pub mod ambiguous_open;
 pub mod basic;
 pub mod builtin;
 pub mod check_univs;
+pub mod code_quality_frontend;
 pub mod coe;
 pub mod constants;
 pub mod constructor_as_variable;

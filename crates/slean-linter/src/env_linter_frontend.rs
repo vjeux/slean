@@ -127,7 +127,7 @@ fn io_exception(m: &CoreM<'_>, err: lean_types::init::system::io_error::Error) -
 
 /// `addMessageContextPartial msg` at `CoreM`: the environment and options, empty metavariable and
 /// local contexts.
-fn add_message_context_partial(m: &CoreM<'_>, msg: MessageData) -> MessageData {
+pub(crate) fn add_message_context_partial(m: &CoreM<'_>, msg: MessageData) -> MessageData {
     use lean_types::init::prelude::InhabitedApi as _;
     use lean_types::lean::message::{MessageDataContext, MessageDataContextApi as _};
     let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
