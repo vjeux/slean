@@ -2,9 +2,8 @@
 //! Apache 2.0): the `deriving` clauses' class views (tactic-meta track, module handed over by
 //! tactics).
 //!
-//! Not ported yet (the compiled originals run): delta deriving (`mkInst`, `processDefDeriving`,
-//! `elabDefDeriving`), the handler registry (`derivingHandlersRef`, `registerDerivingHandler`,
-//! `applyDerivingHandlers`, `DerivingClassView.applyHandlers`) and `elabDeriving`.
+//! The handler registry (`registerDerivingHandler`, `applyDerivingHandlers`,
+//! `DerivingClassView.applyHandlers`) and delta deriving are in Rust as well.
 
 use crate::elab::tactic::elab_term::throw_unsupported_syntax;
 use crate::runtime::TacticResult;
@@ -13,6 +12,7 @@ use lean_obj::LArray;
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::deriving::basic::{DerivingClassView, DerivingClassViewApi as _};
 use lean_types::monad::CoreM;
+use lean_types::prelude::*;
 
 /// `Lean.Parser.Command.derivingClass`.
 fn kind_deriving_class() -> Name {
@@ -109,9 +109,245 @@ pub fn register_deriving_handler(
     Ok(())
 }
 
+/// `withScope f x` at `CommandElabM`: `x` with the current scope replaced by `f` of it, the scope
+/// stack restored afterwards (also on error); `x` alone when there is no scope.
+fn with_scope<R>(
+    m: &mut lean_types::monad::CommandM<'_>,
+    f: impl FnOnce(
+        lean_types::lean::elab::command::scope::Scope,
+    ) -> lean_types::lean::elab::command::scope::Scope,
+    x: impl FnOnce(
+        &mut lean_types::monad::CommandM<'_>,
+    ) -> Result<R, lean_types::lean::exception::Exception>,
+) -> Result<R, lean_types::lean::exception::Exception> {
+    use lean_types::lean::elab::command::StateApi as _;
+    let scopes = m.with_state(|s| s.scopes().clone());
+    let mut v: Vec<lean_types::lean::elab::command::scope::Scope> =
+        scopes.iter().cloned().collect();
+    if v.is_empty() {
+        return x(m);
+    }
+    v[0] = f(v[0].clone());
+    m.state()
+        .update(|s| s.with_scopes(lean_types::List::from_vec(v)));
+    let r = x(m);
+    m.state().update(|s| s.with_scopes(scopes));
+    r
+}
+
+/// `withRef ref x` at `CommandElabM` (`replaceRef ref oldRef`, then the reader's `ref`).
+fn with_ref<R>(
+    m: &mut lean_types::monad::CommandM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut lean_types::monad::CommandM<'_>) -> R,
+) -> R {
+    use lean_types::lean::elab::command::ContextApi as _;
+    let ctx = m.ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let ctx = ctx.with_ref(new_ref);
+    m.with_ctx(&ctx, f)
+}
+
+/// `Unhygienic.run `(Parser.Term.attrInstance| expose)`: no source info, `expose` scoped at
+/// `UnhygienicMain` and the first frontend macro scope.
+fn expose_attr_instance() -> TSyntax {
+    let info = lean_calls::init::prelude::from_ref(&Syntax::missing(), false);
+    let null = |args: Vec<Syntax>| {
+        Syntax::node(
+            info.clone(),
+            super::dotted(&["null"]),
+            LArray::from_vec(args),
+        )
+    };
+    let id = Syntax::ident(
+        info.clone(),
+        crate::quote::raw_substring("expose"),
+        lean_calls::init::prelude::lean_add_macro_scope(
+            super::dotted(&["UnhygienicMain"]),
+            super::dotted(&["expose"]),
+            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                .get()
+                .clone(),
+        ),
+        lean_types::List::nil(),
+    );
+    let kind = Syntax::node(
+        info.clone(),
+        super::dotted(&["Lean", "Parser", "Term", "attrKind"]),
+        LArray::from_vec(vec![null(vec![])]),
+    );
+    let attr = Syntax::node(
+        info.clone(),
+        super::dotted(&["Lean", "Parser", "Attr", "simple"]),
+        LArray::from_vec(vec![id, null(vec![])]),
+    );
+    TSyntax::from_obj(
+        Syntax::node(
+            info,
+            super::dotted(&["Lean", "Parser", "Term", "attrInstance"]),
+            LArray::from_vec(vec![kind, attr]),
+        )
+        .into_obj(),
+    )
+}
+
+/// `applyDerivingHandlers className typeNames setExpose`: the class's handlers in order until one
+/// applies, in a scope with `expose` added to its attributes when `setExpose`,
+/// `warn.exposeOnPrivate` off, and private instances when any type is private.
+pub fn apply_deriving_handlers(
+    m: &mut lean_types::monad::CommandM<'_>,
+    class_name: &Name,
+    type_names: &LArray<Name>,
+    set_expose: bool,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::lean::message::MessageData;
+    let is_public = !type_names
+        .iter()
+        .any(lean_calls::lean::private_name::is_private_name);
+    with_scope(
+        m,
+        |sc| {
+            let attrs = if set_expose {
+                lean_types::List::cons(expose_attr_instance(), sc.attrs().clone())
+            } else {
+                sc.attrs().clone()
+            };
+            let opts = slean_core::rt::imports::options_set_bool(
+                sc.opts().clone(),
+                super::dotted(&["warn", "exposeOnPrivate"]),
+                false,
+            );
+            sc.with_attrs(attrs)
+                .with_opts(opts)
+                .with_is_public(is_public)
+        },
+        |m| {
+            let cls = class_name.clone();
+            slean_elab::command_linters::with_trace_node(
+                m,
+                &super::dotted(&["Elab", "Deriving"]),
+                slean_core::rt::trace::default_trace_result,
+                |_, _| {
+                    Ok(slean_core::m!(
+                        "running deriving handlers for `",
+                        lean_calls::lean::message::of_const_name(cls.clone(), false),
+                        "`"
+                    ))
+                },
+                |m| {
+                    let map = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(
+                        DERIVING_HANDLERS_REF.get().clone(),
+                    )
+                    .expect("IO.Ref")
+                    .get();
+                    let found: lean_types::Option<lean_types::List<lean_obj::Obj>> =
+                        lean_calls::lean::data::name_map::basic::find_q(&map, class_name);
+                    let Some(handlers) = found.get() else {
+                        return slean_elab::syntax::throw_error_cmd(
+                            m,
+                            slean_core::m!(
+                                "No deriving handlers have been implemented for class `",
+                                lean_calls::lean::message::of_const_name(class_name.clone(), false),
+                                "`"
+                            ),
+                        );
+                    };
+                    for h in handlers.iter() {
+                        let applied = lean_obj::closure::Closure::cast_ref(h)
+                            .call(m, vec![type_names.clone().into_obj()])
+                            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+                        if applied.unbox() == Some(1) {
+                            return Ok(());
+                        }
+                    }
+                    let names: Vec<MessageData> = type_names
+                        .iter()
+                        .map(|n| {
+                            slean_core::m!(
+                                "`",
+                                lean_calls::lean::message::of_const_name(n.clone(), false),
+                                "`"
+                            )
+                        })
+                        .collect();
+                    slean_elab::syntax::throw_error_cmd(
+                        m,
+                        slean_core::m!(
+                            "None of the deriving handlers for class `",
+                            lean_calls::lean::message::of_const_name(class_name.clone(), false),
+                            "` applied to ",
+                            lean_calls::lean::message::and_list(lean_types::List::from_vec(names))
+                        ),
+                    )
+                },
+                false,
+                "",
+            )
+        },
+    )
+}
+
+/// `view.applyHandlers declNames`: in a meta scope when every declaration is marked meta, at the
+/// view's reference, the handlers of the class the view names (`setExpose` from the view).
+pub fn apply_handlers(
+    m: &mut lean_types::monad::CommandM<'_>,
+    view: &DerivingClassView,
+    decl_names: &LArray<Name>,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::command::{StateApi as _, scope::ScopeApi as _};
+    let env = m.with_state(|s| s.env().clone());
+    let all_meta = decl_names
+        .iter()
+        .all(|n| lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), n.clone()));
+    with_scope(
+        m,
+        |sc| {
+            let is_meta = sc.is_meta() || all_meta;
+            sc.with_is_meta(is_meta)
+        },
+        |m| {
+            let r = Syntax::from_obj(view.r#ref().clone().into_obj());
+            with_ref(m, &r, |m| {
+                let v = view.clone();
+                let k = lean_obj::closure::Closure::from_monadic_fn_with::<
+                    lean_types::monad::CoreFamily,
+                >(vec![v.into_obj()], 0, |c, caps, _| {
+                    get_class_name(c, &DerivingClassView::cast_ref(&caps[0]).clone())
+                        .map(|n| n.into_obj())
+                        .map_err(|e| e.into_obj())
+                });
+                let class_name = Name::from_obj(slean_elab::command::lift_core_m(m, k.into_obj())?);
+                apply_deriving_handlers(m, &class_name, decl_names, view.has_expose())
+            })
+        },
+    )
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn apply_deriving_handlers(
+        m: &mut lean_types::monad::CommandM<'_>,
+        class_name: Name,
+        type_names: LArray<Name>,
+        set_expose: bool,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        crate::init_ports();
+        super::apply_deriving_handlers(m, &class_name, &type_names, set_expose)
+    }
+
+    pub fn apply_handlers(
+        m: &mut lean_types::monad::CommandM<'_>,
+        view: DerivingClassView,
+        decl_names: LArray<Name>,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        crate::init_ports();
+        super::apply_handlers(m, &view, &decl_names)
+    }
 
     /// `throwDeltaDeriveFailure className declName msg? suffix` (private), at any result type.
     pub fn throw_delta_derive_failure(
