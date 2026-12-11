@@ -212,7 +212,7 @@ pub enum RustTy {
 }
 
 impl RustTy {
-    /// The Rust spelling, relative to the `lean_abi` crate root.
+    /// The Rust spelling, relative to the views' crate root.
     pub fn rust(&self) -> String {
         match self {
             RustTy::Erased => "()".into(),
@@ -651,7 +651,7 @@ impl TypeDb {
         Some(self.db.module_name(self.db.consts()[i as usize].module))
     }
 
-    /// The Rust path of the view of type `name` (relative to `lean_abi`): its defining module's
+    /// The Rust path of the view of type `name` (relative to the views' crate): its defining module's
     /// path, then its last component.
     pub fn view_path(&self, name: &str) -> Option<String> {
         let i = self.record(name)?;
@@ -775,7 +775,7 @@ impl TypeDb {
                     "List" => RustTy::List(Box::new(arg(0))),
                     "Option" => RustTy::Option(Box::new(arg(0))),
                     "Prod" => RustTy::Prod(Box::new(arg(0)), Box::new(arg(1))),
-                    // Runtime types with their own representation (lean-abi's containers).
+                    // Runtime types with their own representation (the runtime's containers).
                     "ByteArray" | "FloatArray" => RustTy::View {
                         path: name.clone(),
                         args: Vec::new(),

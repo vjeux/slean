@@ -1,6 +1,6 @@
 [package]
 name = "lean-abi-gen"
-description = "Generator of lean-abi (PORT-DESIGN.md): typed views of Lean's objects from the layouts its .olean files store (types, frontend track) and typed calls and symbol forms from its compiled IR (calls, IR track)"
+description = "Generator of slean's glue (PORT-DESIGN.md): typed views of Lean's objects from the layouts its .olean files store (lean-types) and typed calls, exports and constants from its compiled IR (lean-calls, the port exports)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

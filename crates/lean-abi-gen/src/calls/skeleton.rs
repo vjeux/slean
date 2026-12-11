@@ -2,7 +2,7 @@
 //! module, forwarding to its compiled code by its C symbol. Parameter and result types come from
 //! the definition's Lean type ([`crate::types::TypeDb::rust_type_in`]); borrowing, boxing and
 //! erasure come from its IR signature; a `MetaM` or `CoreM` function takes the monad's handle
-//! (`lean_abi::monad`) in place of the contexts and state cells its type unfolds to.
+//! (`lean_types::monad`) in place of the contexts and state cells its type unfolds to.
 
 use super::sig::{Signature, signature};
 use crate::types::{Abi, RustTy, TypeDb, rust_ident, snake};
@@ -26,7 +26,7 @@ pub struct Skeleton {
     pub globals: String,
 }
 
-/// A monad with a handle in `lean_abi::monad`: its Lean name, the handle's type, and the fields
+/// A monad with a handle in `lean_types::monad`: its Lean name, the handle's type, and the fields
 /// holding the arguments it stands for, in their order (crates/lean-abi-gen/handles.txt, spec 016
 /// FR40).
 pub(crate) static HANDLES: std::sync::LazyLock<

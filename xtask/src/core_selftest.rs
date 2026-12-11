@@ -16,13 +16,14 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub const ABI_USAGE: &str = "  abi-selftest
-      Run lean-abi's runtime tests of the generated forwarders (crates/lean-abi/tests/lean/*.lean)
-      with target/slean-toolchain/bin/lean --run.
+      Run the runtime tests of the generated glue (crates/slean-core/tests/abi/*.lean: lean-calls'
+      import!/global! items, export!'s native entries and hooks, an import! pap, the startup
+      registrations check) with target/slean-toolchain/bin/lean --run.
 ";
 
-/// `cargo xtask abi-selftest`: lean-abi's forwarders against Lean's compiled code.
+/// `cargo xtask abi-selftest`: the generated glue against Lean's compiled code.
 pub fn run_abi(_args: impl Iterator<Item = String>) -> Result<(), String> {
-    run_dir(Path::new("crates/lean-abi/tests/lean"))
+    run_dir(Path::new("crates/slean-core/tests/abi"))
 }
 
 pub const TACTIC_USAGE: &str = "  tactic-selftest

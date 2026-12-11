@@ -6,7 +6,7 @@
 
 #![allow(clippy::missing_safety_doc)]
 
-pub mod abi;
+pub mod abi_selftest;
 pub mod check;
 pub mod data;
 pub mod name;

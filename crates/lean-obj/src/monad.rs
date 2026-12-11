@@ -16,7 +16,7 @@
 //!   the next in-place update copy the whole state); its closure gets no handle.
 //!
 //! The handles are generic over the context and state types, since the generated views that name
-//! them depend on this crate; lean-abi names the monads (`MetaM<'a>`, ...).
+//! them depend on this crate; lean-types names the monads (`MetaM<'a>`, ...).
 
 use crate::obj::{Obj, Value};
 use slean_rt::lean::{

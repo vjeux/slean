@@ -30,7 +30,7 @@ The fix is not to abandon Lean's object layout: a checked, typed handle over a L
 
 By crate (blocks): Lake 362, core 420, meta 316, parser 274, grind 227, sym 40, elab 36, tactic 24.
 
-**Generated code** (lean-abi, 48,665 `unsafe` blocks):
+**Generated code** (lean-abi, 48,665 `unsafe` blocks; the crate was deleted Dec 11, 2026):
 - 32,370 in the module initializers and built-in registrations, translated from IR with manual reference counting
 - ~12,600 in unchecked view accessors
 - 1,903 in calls into compiled Lean

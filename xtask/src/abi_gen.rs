@@ -1,12 +1,13 @@
-//! `cargo xtask abi-gen`: generates lean-abi (PORT-DESIGN.md) with crates/lean-abi-gen.
+//! `cargo xtask abi-gen`: the generated glue (lean-calls, lean-types' safe views, the port exports
+//! and constants) with crates/lean-abi-gen.
 
 use lean_abi_gen::types::TypeDb;
 use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
 
-pub const USAGE: &str = "  abi-gen [--stats TYPE...]
-      Generate crates/lean-abi from Lean v4.36.0's .olean files ($LEAN_SYSROOT); --stats prints
-      the layout data read and the Rust type of each field of the named types.
+pub const USAGE: &str = "  abi-gen --stats TYPE...
+      Prints the layout data read from Lean v4.36.0's .olean files ($LEAN_SYSROOT) and the Rust
+      type of each field of the named types.
   abi-gen --scan-symbols --mathlib <mathlib4 checkout> [--out porting/symbols]
       The symbol inventory (PORT-DESIGN.md 2): every symbol of Lean's implementation that other
       modules' compiled code references, from the IR of Init, Std, Lean, Lake ($LEAN_SYSROOT)
@@ -251,7 +252,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     let start = std::time::Instant::now();
-    let mut tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
+    let tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
     eprintln!(
         "abi-gen: {} modules, {} constructor layouts, {} IR types, {} trivial structures ({:.1} s)",
         tdb.modules.len(),
@@ -286,99 +287,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if args.iter().any(|a| a == "--grep") {
         return Ok(());
     }
-    // Lake gets its views with slean-lake (build track).
-    // LeanExport too: its ports (slean-leanexport) use lean-types and lean-calls only.
-    let views = tdb.emit_views(&|m: &str| !m.starts_with("Lake") && !m.starts_with("LeanExport"));
-    let modules: Vec<String> = tdb
-        .modules
-        .iter()
-        .filter(|m| !m.starts_with("Lake") && !m.starts_with("LeanExport"))
-        .cloned()
-        .collect();
-    // Each Lean module's built-in registrations, translated to Rust, after its views.
-    let mut code = views.files.clone();
-    let regs = registration_code(&sysroot.join("lib").join("lean"), &modules)?;
-    let nregs: usize = regs.values().map(|(_, n)| n).sum();
-    for (m, (r, _)) in regs {
-        code.entry(m).or_default().push_str(&format!(
-            "/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).\npub mod init {{\n    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]\n    use slean_rt::lean::*;\n\n{r}}}\n"
-        ));
-    }
-    eprintln!("abi-gen: {nregs} eager constants and built-in registrations translated");
-    // The skeletons (calls, IR track) of the modules listed in crates/lean-abi-gen/skeletons.txt
-    // (or named after --skeletons), after their views.
-    let listed: Vec<String> = match args.iter().position(|a| a == "--skeletons") {
-        Some(i) => args[i + 1..]
-            .iter()
-            .take_while(|a| !a.starts_with("--"))
-            .cloned()
-            .collect(),
-        None => std::fs::read_to_string("crates/lean-abi-gen/skeletons.txt")
-            .map_err(|e| format!("crates/lean-abi-gen/skeletons.txt: {e}"))?
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(String::from)
-            .collect(),
-    };
-    if !listed.is_empty() {
-        let search = vec![sysroot.join("lib").join("lean")];
-        let env = slean_ir::fileenv::FileEnv::open_modules(
-            &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
-            &search,
-        )?;
-        let mut st = slean_term::Local::new(tdb.db.terms());
-        let (mut functions, mut skipped) = (0, Vec::new());
-        for m in &listed {
-            let ir = lean_abi_gen::calls::module_ir(&search, m)?;
-            let sk = lean_abi_gen::calls::skeleton::module_skeleton(&tdb, &env, &mut st, &ir.decls);
-            code.entry(m.clone()).or_default().push_str(&format!(
-                "// The module's compiled definitions, typed (lean-abi-gen's calls).\n{}",
-                sk.code
-            ));
-            functions += sk.functions;
-            skipped.extend(sk.skipped);
-        }
-        eprintln!(
-            "abi-gen: {functions} skeleton functions, {} skipped",
-            skipped.len()
-        );
-        for (d, why) in &skipped {
-            eprintln!("  skipped {d}: {why}");
-        }
-    }
-    let files = lean_abi_gen::views::module_files(&code, &modules);
-    let out = PathBuf::from("crates/lean-abi/src/gen");
-    if out.exists() {
-        std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    }
-    let mut lines = 0usize;
-    for (rel, code) in &files {
-        let path = out.join(rel);
-        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-        std::fs::write(&path, code).map_err(|e| format!("{}: {e}", path.display()))?;
-        lines += code.lines().count();
-    }
-    // Checked in formatted, so that regenerating is a no-op under `cargo fmt --check`.
-    let status = std::process::Command::new("cargo")
-        .args(["fmt", "-p", "lean-abi"])
-        .status()
-        .map_err(|e| format!("cargo fmt: {e}"))?;
-    if !status.success() {
-        return Err("cargo fmt -p lean-abi failed".into());
-    }
-    eprintln!(
-        "abi-gen: {} views in {} files ({lines} lines) under {}; skipped: {} without a layout for every constructor, {} with spilled fields",
-        views.types,
-        files.len(),
-        out.display(),
-        views.skipped.no_layout.len(),
-        views.skipped.spilled.len()
-    );
-    if args.iter().any(|a| a == "--skipped") {
-        println!("{}", views.skipped.no_layout.join("\n"));
-    }
-    Ok(())
+    // lean-abi, the views a plain `abi-gen` wrote, is gone (Dec 11, vjeux: "Please fix
+    // everything"): ported code reads lean-types' safe views (`--safe`) and calls Lean through
+    // lean-calls (`--calls`).
+    Err(format!(
+        "abi-gen: name a mode (lean-abi's views are no longer generated)\n\nusage:\n{USAGE}"
+    ))
 }
 
 fn print_type(tdb: &TypeDb, name: &str) {
@@ -1753,35 +1667,6 @@ pub fn registrations_report(
         println!("  {n} x {why}");
     }
     Ok(())
-}
-
-/// Per Lean module with initialization code: its Rust code and the number of functions.
-fn registration_code(
-    lib: &std::path::Path,
-    modules: &[String],
-) -> Result<std::collections::BTreeMap<String, (String, usize)>, String> {
-    let search = vec![lib.to_path_buf()];
-    let env = lean_file_env(lib, modules)?;
-    let mut out = std::collections::BTreeMap::new();
-    for m in modules.iter().filter(|m| m.starts_with("Lean")) {
-        let Some(r) = module_init_code(&env, &search, m)? else {
-            continue;
-        };
-        if let Some((n, why)) = r.unsupported.first() {
-            return Err(format!("{m}: {n} not translated: {why}"));
-        }
-        // Positional names for the registrations (`registrations::reg_<k>`, in initialization
-        // order), which ports written before the by-symbol names use.
-        let mut code = r.code;
-        if !r.reg_fns.is_empty() {
-            code.push_str("}\n\n/// The registrations by position in initialization order.\npub mod registrations {\n");
-            for (k, f) in r.reg_fns.iter().enumerate() {
-                code.push_str(&format!("    pub use super::init::{f} as reg_{k};\n"));
-            }
-        }
-        out.insert(m.clone(), (code, r.translated.len()));
-    }
-    Ok(out)
 }
 
 /// `--safe`: the safe views of every Lean module into crates/lean-types/src/gen (SAFETY.md tier

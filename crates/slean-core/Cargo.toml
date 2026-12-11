@@ -8,7 +8,6 @@ description = "Lean's core vocabulary in Rust (PORT-DESIGN.md): Lean.Data and th
 [dependencies]
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
-lean-abi = { path = "../lean-abi" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-containers = { path = "../lean-containers" }
