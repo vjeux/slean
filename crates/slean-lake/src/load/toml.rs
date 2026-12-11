@@ -1076,8 +1076,8 @@ pub fn dependency_decode_toml(t: Obj, r: Syntax, es: Es) -> Res<Obj> {
 lean_obj::import! {
     /// `Lake.loadLakeConfigCore path lakeEnv` (private; `LogIO`)
     fn load_lake_config_core(path: Obj, env: &Obj, log: Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_loadLakeConfigCore";
-    /// `Lake.LoadedLakeConfig.mkDefault lakeEnv` (private)
-    fn loaded_lake_config_mk_default(env: Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_LoadedLakeConfig_mkDefault___boxed";
+    /// `Lake.LoadedLakeConfig.mkDefault lakeEnv` (private; `lakeEnv` borrowed)
+    fn loaded_lake_config_mk_default(env: &Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_LoadedLakeConfig_mkDefault";
     /// `System.FilePath.pathExists`
     fn path_exists(p: &FilePath) -> u8 = "l_System_FilePath_pathExists";
 }
@@ -1088,7 +1088,7 @@ pub fn load_lake_config(env: Obj, log: Obj) -> Obj {
     let path = option(field(&env, 10).clone());
     match path {
         Some(p) if path_exists(FilePath::cast_ref(&p)) != 0 => load_lake_config_core(p, &env, log),
-        _ => ok(loaded_lake_config_mk_default(env), log),
+        _ => ok(loaded_lake_config_mk_default(&env), log),
     }
 }
 
