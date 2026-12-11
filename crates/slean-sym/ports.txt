@@ -1265,3 +1265,11 @@ Lean.Cadical.Internal.instReprStatus.repr = cadical::basic::entry_internal_inst_
 Lean.Meta.Sym.Arith.DenoteExpr = module
 Lean.Meta.Sym.Arith.Functions = module
 Lean.Meta.Sym.Arith.Reify = module
+# Norm's NormM instance values
+# pending (batch 27, written, not yet gated): Lean.Meta.Sym.Arith.instMonadCanonNormM = arith::norm::instances::inst_monad_canon_norm_m
+# pending (batch 27, written, not yet gated): Lean.Meta.Sym.Arith.instMonadCommRingNormM = arith::norm::instances::inst_monad_comm_ring_norm_m
+# pending (batch 27, written, not yet gated): Lean.Meta.Sym.Arith.instMonadCommSemiringNormM = arith::norm::instances::inst_monad_comm_semiring_norm_m
+# pending (batch 27, written, not yet gated): Lean.Meta.Sym.Arith.instMonadRingNormM = arith::norm::instances::inst_monad_ring_norm_m
+# pending (batch 27, written, not yet gated): Lean.Meta.Sym.Arith.instMonadSemiringNormM = arith::norm::instances::inst_monad_semiring_norm_m
+# pending (batch 27, written, not yet gated): Lean.Meta.Sym.Arith.instMonadMkVarNormM = arith::norm::instances::inst_monad_mk_var_norm_m
+# pending (batch 27, written, not yet gated): Lean.Meta.Sym.Arith.instMonadGetVarNormM = arith::norm::instances::inst_monad_get_var_norm_m

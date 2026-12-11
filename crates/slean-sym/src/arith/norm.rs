@@ -3946,3 +3946,90 @@ fn spine_m(d: &mut SimpM<'_>, e: &Expr) -> (Expr, Vec<Expr>) {
     let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta, e);
     crate::expr_match::safe::spine(&e)
 }
+
+/// The `NormM` instances' values (spec 002 FR16): dictionaries of closures over the Rust above
+/// (the classes' methods at `NormM`).
+pub mod instances {
+    use super::*;
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::meta::sym::arith::monad_canon::MonadCanon;
+    use lean_types::lean::meta::sym::arith::monad_ring::{MonadCommRing, MonadRing};
+    use lean_types::lean::meta::sym::arith::monad_semiring::{MonadCommSemiring, MonadSemiring};
+    use lean_types::lean::meta::sym::arith::monad_var::{MonadGetVar, MonadMkVar};
+    use lean_types::monad::NormFamily;
+
+    /// A `NormM` action.
+    fn action0(f: fn(&mut NormM<'_>) -> Res<Obj>) -> Obj {
+        Closure::from_monadic_fn::<NormFamily>(0, move |d, _| f(d).map_err(Value::into_obj))
+            .into_obj()
+    }
+
+    /// A `NormM` operation of one argument.
+    fn action1(f: fn(&mut NormM<'_>, Obj) -> Res<Obj>) -> Obj {
+        Closure::from_monadic_fn::<NormFamily>(1, move |d, args| {
+            let a = args.into_iter().next().expect("one argument");
+            f(d, a).map_err(Value::into_obj)
+        })
+        .into_obj()
+    }
+
+    /// `f x` for a Lean closure `f`.
+    fn app<T: Value>(f: &Obj, x: Obj) -> T {
+        T::from_obj(Closure::cast_ref(f).apply1(x))
+    }
+
+    /// `instance : MonadCanon NormM`.
+    pub fn inst_monad_canon_norm_m() -> MonadCanon<Obj> {
+        MonadCanon::mk(
+            action1(|d, e| canon_expr(d, Expr::from_obj(e)).map(Value::into_obj)),
+            action1(|d, e| {
+                synth_instance_q(d, Expr::from_obj(e)).map(|o| LOption::from_option(o).into_obj())
+            }),
+        )
+    }
+
+    /// `instance : MonadCommRing NormM`.
+    pub fn inst_monad_comm_ring_norm_m() -> MonadCommRing<Obj> {
+        MonadCommRing::mk(
+            action0(|d| get_comm_ring(d).map(Value::into_obj)),
+            action1(|d, f| modify_comm_ring(d, |r| app(&f, r.into_obj())).map(|()| Obj::boxed(0))),
+        )
+    }
+
+    /// `instance : MonadCommSemiring NormM`.
+    pub fn inst_monad_comm_semiring_norm_m() -> MonadCommSemiring<Obj> {
+        MonadCommSemiring::mk(
+            action0(|d| get_comm_semiring(d).map(Value::into_obj)),
+            action1(|d, f| {
+                modify_comm_semiring(d, |r| app(&f, r.into_obj())).map(|()| Obj::boxed(0))
+            }),
+        )
+    }
+
+    /// `instance (priority := high) : MonadRing NormM` (both ring kinds).
+    pub fn inst_monad_ring_norm_m() -> MonadRing<Obj> {
+        MonadRing::mk(
+            action0(|d| get_ring(d).map(Value::into_obj)),
+            action1(|d, f| modify_ring(d, |r| app(&f, r.into_obj())).map(|()| Obj::boxed(0))),
+        )
+    }
+
+    /// `instance (priority := high) : MonadSemiring NormM` (both semiring kinds).
+    pub fn inst_monad_semiring_norm_m() -> MonadSemiring<Obj> {
+        MonadSemiring::mk(
+            action0(|d| get_semiring(d).map(Value::into_obj)),
+            action1(|d, f| modify_semiring(d, |r| app(&f, r.into_obj())).map(|()| Obj::boxed(0))),
+        )
+    }
+
+    /// `instance : MonadMkVar NormM`.
+    pub fn inst_monad_mk_var_norm_m() -> MonadMkVar<Obj> {
+        MonadMkVar::mk(action1(|d, e| Ok(mk_var(d, &Expr::from_obj(e)).into_obj())))
+    }
+
+    /// `instance : MonadGetVar NormM`.
+    pub fn inst_monad_get_var_norm_m() -> MonadGetVar<Obj> {
+        MonadGetVar::mk(action1(|d, x| Ok(get_var(d, &Nat::from_obj(x)).into_obj())))
+    }
+}
