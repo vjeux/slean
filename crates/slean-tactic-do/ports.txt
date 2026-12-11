@@ -425,7 +425,7 @@ Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_2 = attr_startup::spec_attr_erase (
 Lean.Elab.Tactic.Do.ProofMode = module
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 _private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.1636623291._hygCtx._hyg.4 = options_startup::init_fn_mvcgen_warning
-# pending (startup, off until runtime's b23: these private builtin options register under their _private names): _private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4 = options_startup::init_fn_experimental_vcgen
+_private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4 = options_startup::init_fn_experimental_vcgen
 
 # tactics share, unreferenced instances (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C found no reference
 # unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Do.instDecidableEqFuel
