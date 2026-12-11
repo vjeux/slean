@@ -357,11 +357,11 @@ pub fn add_projections(
     )?;
     for field_info in field_infos.iter() {
         if struct_field_kind_is_subobject(field_info.kind()) {
-            lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
-                m,
+            slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+                m.inner_mut(),
                 field_info.decl_name().clone(),
                 view.r#ref(),
-                field_info.r#ref(),
+                (field_info.r#ref()).clone(),
             )?;
         }
     }
@@ -1969,11 +1969,11 @@ pub fn mk_coercion_to_copied_parent(
             )
         });
     }
-    lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_mk_coercion_to_copied_parent(
+    slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
         m,
         decl_name.clone(),
         iv.r#ref(),
-        parent.r#ref(),
+        (parent.r#ref()).clone(),
     )?;
     let (dn, np, sn, ic) = (
         decl_name.clone(),
@@ -2530,11 +2530,11 @@ pub fn expand_ctor(
             m, &modifiers, decl_name,
         )?;
         let rf = lean_calls::init::meta::defs::mk_synthetic(arg(&struct_stx, 1));
-        lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
-            m,
+        slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+            m.inner_mut(),
             decl_name.clone(),
             &rf,
-            &Syntax::missing(),
+            (&Syntax::missing()).clone(),
         )?;
         mark_meta(m, &decl_name);
         Ok(CtorView::mk(
@@ -2609,11 +2609,11 @@ pub fn expand_ctor(
         )?;
         let binders = arg(&ctor, 2);
         let id = arg(&ctor, 1);
-        lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
-            m,
+        slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+            m.inner_mut(),
             decl_name.clone(),
             &id,
-            &Syntax::missing(),
+            (&Syntax::missing()).clone(),
         )?;
         mark_meta(m, &decl_name);
         Ok(CtorView::mk(
@@ -3020,10 +3020,12 @@ pub fn structure_syntax_to_view(
                 lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
             });
         }
-        lean_calls::lean::elab::structure::add_declaration_ranges_for_builtin_at_structure_syntax_to_view(
-            m,
+        slean_meta::dicts::add_declaration_ranges_for_builtin_meta(
+            m.inner_mut(),
             decl_name.clone(),
-            modifiers.stx().clone(),
+            lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(
+                modifiers.stx().clone(),
+            )),
             stx.clone(),
         )?;
         let p = lean_calls::lean::elab::decl_util::expand_opt_decl_sig(&arg(&stx, 2));
@@ -3101,11 +3103,11 @@ pub fn structure_syntax_to_view(
                 );
                 return throw_error_at(m, field.r#ref(), msg);
             }
-            lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
-                m,
+            slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+                m.inner_mut(),
                 field.decl_name().clone(),
                 field.r#ref(),
-                &Syntax::missing(),
+                (&Syntax::missing()).clone(),
             )?;
         }
         let iv = <InductiveView as lean_types::lean::elab::mutual_inductive::InductiveViewApi>::mk(
@@ -3322,11 +3324,11 @@ fn with_struct_field_k(
         )?;
         s = r.snd().clone();
         let rf = m.inner().inner().ctx().r#ref().clone();
-        lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
-            m,
+        slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+            m.inner_mut(),
             decl_name.clone(),
             &rf,
-            &Syntax::missing(),
+            (&Syntax::missing()).clone(),
         )?;
     }
     lean_calls::lean::elab::structure::check_not_already_declared_at_expand_ctor(

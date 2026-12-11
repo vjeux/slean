@@ -262,11 +262,11 @@ pub fn mk_let_rec_decl_view(
             attrs.clone(),
             2,
         )?;
-        lean_calls::lean::elab::let_rec::add_declaration_ranges_from_syntax_at_mk_let_rec_decl_view(
-            m,
+        slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+            m.inner_mut(),
             decl_name.clone(),
             &decl,
-            &decl_id,
+            (&decl_id).clone(),
         )?;
         let binders = lean_calls::init::prelude::get_args(&binder_stx);
         let type_stx = crate::binders_util::expand_opt_type(&decl_id, &arg(&decl, 2));

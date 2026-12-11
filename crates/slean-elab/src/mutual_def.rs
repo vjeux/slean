@@ -2874,10 +2874,12 @@ fn elab_mutual_def_go_body(
         }
     }
     for (view, decl_id) in views.iter().zip(expanded.iter()) {
-        lean_calls::lean::elab::mutual_def::add_declaration_ranges_for_builtin_at_elab_mutual_def(
-            m,
+        slean_meta::dicts::add_declaration_ranges_for_builtin_meta(
+            m.inner_mut(),
             decl_id.decl_name().clone(),
-            view.modifiers().stx().clone(),
+            lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(
+                view.modifiers().stx().clone(),
+            )),
             view.r#ref().clone(),
         )?;
     }
