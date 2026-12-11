@@ -195,16 +195,10 @@ pub fn init_fn_method_specs_simp_simp_attr()
             "simp lemma used to post-process the theorem created by `@[method_specs]`.",
         ))
         .into_inner(),
-        lean_obj::Shared::new(slean_core::rt::names::name(&[
-            "_private",
-            "Lean",
-            "Meta",
-            "MethodSpecs",
-            "0",
-            "Lean",
-            "methodSpecsSimpExtension",
-        ]))
-        .into_inner(),
+        private_name(
+            &["Lean", "Meta", "MethodSpecs"],
+            &["Lean", "methodSpecsSimpExtension"],
+        ),
     )
     .map(lean_obj::Value::into_obj)
 }
@@ -329,4 +323,368 @@ pub fn init_fn_congr_kinds_ext() -> Result<lean_obj::Obj, lean_types::init::syst
         slean_core::rt::names::name(&["Lean", "Meta", "congrKindsExt"]),
         |env, s| crate::eqns_startup::init_fn_eqn_options_ext_lam_0(env, s),
     )
+}
+
+// ---- Reserved-name predicates: the environment's extension state holds them, so each is an
+// exported function (its `initFn` lambda's entry) and the registration a pap of its symbol,
+// never a Rust closure (an external object would keep the heap image from saving).
+
+/// `.str p s`'s parts, if `n` is a string name.
+fn str_parts(
+    n: &lean_types::init::prelude::Name,
+) -> Option<(lean_types::init::prelude::Name, String)> {
+    use lean_types::init::prelude::NameView;
+    match n.view() {
+        NameView::Str { pre, str: s } => Some((pre.clone(), s.as_str().to_string())),
+        _ => None,
+    }
+}
+
+/// CongrTheorems' predicate (`_lam_0`): `.str p s` with `s` an `hcongr_<n>` or `congr_simp`
+/// suffix of a declaration `p` the environment has.
+pub fn congr_theorems_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
+    congr_theorems_reserved_name_predicate_core(env, n) as u8
+}
+
+fn congr_theorems_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
+    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
+    let Some((p, s)) = str_parts(&lean_types::init::prelude::Name::from_obj(n)) else {
+        return false;
+    };
+    (crate::congr_theorems::is_hcongr_reserved_name_suffix(&s) || s == "congr_simp")
+        && lean_calls::lean::environment::contains(env, p, false)
+}
+
+/// CtorIdxHInj's predicate (`_lam_0`): `.str p "hinj"` with `p` a `ctorIdx` declaration.
+pub fn ctor_idx_hinj_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
+    ctor_idx_hinj_reserved_name_predicate_core(env, n) as u8
+}
+
+fn ctor_idx_hinj_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
+    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
+    match str_parts(&lean_types::init::prelude::Name::from_obj(n)) {
+        Some((p, s)) if s == "hinj" => {
+            use lean_types::OptionApi as _;
+            lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_core_q(env, p)
+                .get()
+                .is_some()
+        }
+        _ => false,
+    }
+}
+
+/// Eqns' predicate (`_lam_0`): an equation-like name exactly as `mkEqLikeNameFor` builds it for
+/// its declaration and suffix (the private prefix included).
+pub fn eqns_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
+    eqns_reserved_name_predicate_core(env, n) as u8
+}
+
+fn eqns_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
+    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
+    let n = lean_types::init::prelude::Name::from_obj(n);
+    match crate::eqns::decl_from_eq_like_name(&env, &n) {
+        Some((decl, suffix)) => lean_calls::init::prelude::name_beq(
+            &n,
+            &crate::eqns::mk_eq_like_name_for(&env, &decl, &suffix),
+        ),
+        None => false,
+    }
+}
+
+/// Injective's predicate (`_lam_0`): `.str p "hinj"` with `p` a constructor.
+pub fn injective_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
+    injective_reserved_name_predicate_core(env, n) as u8
+}
+
+fn injective_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
+    use lean_types::lean::declaration::ConstantInfoView;
+    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
+    match str_parts(&lean_types::init::prelude::Name::from_obj(n)) {
+        Some((p, s)) if s == "hinj" => matches!(
+            crate::imports::environment_find_q(&env, &p)
+                .as_ref()
+                .map(|ci| ci.view()),
+            Some(ConstantInfoView::CtorInfo { .. })
+        ),
+        _ => false,
+    }
+}
+
+/// MethodSpecs' predicate (`_lam_0`): a spec theorem name of an instance.
+pub fn method_specs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
+    method_specs_reserved_name_predicate_core(env, n) as u8
+}
+
+fn method_specs_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bool {
+    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
+    crate::method_specs::is_spec_thm_name_for(&env, &lean_types::init::prelude::Name::from_obj(n))
+        .is_some()
+}
+
+/// `registerReservedNamePredicate p` for a predicate closure over an exported entry.
+#[allow(dead_code)]
+fn register_reserved_name_predicate(
+    p: lean_obj::closure::Closure,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    lean_calls::lean::resolve_name::register_reserved_name_predicate(
+        lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
+    )
+}
+
+/// CongrTheorems' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+pub fn init_fn_congr_theorems_reserved_name_predicate()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_predicate(congr_theorems_predicate_pap())
+}
+
+/// CtorIdxHInj's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+pub fn init_fn_ctor_idx_hinj_reserved_name_predicate()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_predicate(ctor_idx_hinj_predicate_pap())
+}
+
+/// Eqns' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+pub fn init_fn_eqns_reserved_name_predicate()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_predicate(eqns_predicate_pap())
+}
+
+/// Injective's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+pub fn init_fn_injective_reserved_name_predicate()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_predicate(injective_predicate_pap())
+}
+
+lean_obj::import! {
+    pap fn congr_theorems_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CongrTheorems_1395845979____hygCtx___hyg_2____boxed" / 2;
+    pap fn ctor_idx_hinj_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CtorIdxHInj_3745005406____hygCtx___hyg_2____boxed" / 2;
+    pap fn eqns_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_758090479____hygCtx___hyg_2____boxed" / 2;
+    pap fn injective_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Injective_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Injective_2395338317____hygCtx___hyg_2____boxed" / 2;
+}
+
+// ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
+// Rust closures, built `Shared`.
+
+type CoreR<T> = Result<T, lean_types::lean::exception::Exception>;
+
+/// `registerReservedNameAction act` (`act : Name → CoreM Bool`).
+fn register_reserved_name_action(
+    act: impl Fn(&mut lean_types::monad::CoreM<'_>, lean_types::init::prelude::Name) -> CoreR<bool>
+    + Send
+    + Sync
+    + 'static,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    let c = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+        vec![],
+        1,
+        move |c, _, mut args| {
+            let n = lean_types::init::prelude::Name::from_obj(args.pop().expect("the name"));
+            act(c, n)
+                .map(|b| lean_obj::Obj::boxed(b as usize))
+                .map_err(lean_obj::Value::into_obj)
+        },
+    );
+    lean_calls::lean::reserved_name_action::register_reserved_name_action(
+        lean_obj::Shared::new(c.into_obj()).into_inner(),
+    )
+}
+
+/// `MetaM.run' x` (the default context and state).
+fn run_meta<T>(
+    c: &mut lean_types::monad::CoreM<'_>,
+    f: impl FnOnce(&mut crate::basic::MetaM<'_>) -> CoreR<T>,
+) -> CoreR<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
+
+/// `realizeConst forConst constName do addDecl (← mkThmOrUnsafeDef (← mk captures))`; the
+/// captures are the realizing closure's fixed Lean arguments (Lean values never cross threads in
+/// Rust state).
+fn realize_theorem(
+    m: &mut crate::basic::MetaM<'_>,
+    for_const: lean_types::init::prelude::Name,
+    const_name: lean_types::init::prelude::Name,
+    captures: Vec<lean_obj::Obj>,
+    mk: fn(
+        &mut crate::basic::MetaM<'_>,
+        &[lean_obj::Obj],
+    ) -> CoreR<lean_types::lean::declaration::TheoremVal>,
+) -> CoreR<()> {
+    use crate::basic::MetaOps as _;
+    use lean_obj::Value as _;
+    let realize = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        captures,
+        0,
+        move |m, caps, _| {
+            let thm = mk(m, caps).map_err(lean_obj::Value::into_obj)?;
+            let decl = crate::eqns::mk_thm_or_unsafe_def(&m.env(), thm);
+            lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)
+                .map_err(lean_obj::Value::into_obj)?;
+            Ok(lean_obj::Obj::boxed(0))
+        },
+    );
+    crate::realize::realize_const(m, for_const, const_name, realize.into_obj())
+}
+
+/// Injective's action: `.str p "hinj"` of a constructor `p`, its `hinj` theorem realized.
+pub fn init_fn_injective_reserved_name_action()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::declaration::ConstantInfoView;
+    register_reserved_name_action(|c, name| {
+        let Some((p, s)) = str_parts(&name) else {
+            return Ok(false);
+        };
+        if s != "hinj" {
+            return Ok(false);
+        }
+        let env = slean_core::rt::core_m::CoreOps::env(c);
+        let Some(ci) = crate::imports::environment_find_q(&env, &p) else {
+            return Ok(false);
+        };
+        let ConstantInfoView::CtorInfo { val: ctor } = ci.view() else {
+            return Ok(false);
+        };
+        let ctor = ctor.clone();
+        run_meta(c, |m| {
+            let Some(thm) = crate::injective::mk_hinjective_theorem_q(m, &name, &ctor)? else {
+                return Ok(false);
+            };
+            realize_theorem(
+                m,
+                p.clone(),
+                name.clone(),
+                vec![thm.into_obj()],
+                |_, caps| Ok(lean_obj::Value::from_obj(caps[0].clone())),
+            )?;
+            Ok(true)
+        })
+    })
+}
+
+/// CtorIdxHInj's action: `.str p "hinj"` of a `ctorIdx` declaration `p`, its `hinj` theorem
+/// realized.
+pub fn init_fn_ctor_idx_hinj_reserved_name_action()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_action(|c, name| {
+        use lean_types::OptionApi as _;
+        let Some((p, s)) = str_parts(&name) else {
+            return Ok(false);
+        };
+        if s != "hinj" {
+            return Ok(false);
+        }
+        let env = slean_core::rt::core_m::CoreOps::env(c);
+        let Some(ind) =
+            lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_core_q(env, p.clone())
+                .get()
+                .cloned()
+        else {
+            return Ok(false);
+        };
+        run_meta(c, |m| {
+            realize_theorem(
+                m,
+                p.clone(),
+                name.clone(),
+                vec![name.clone().into_obj(), ind.clone().into_obj()],
+                |m, caps| {
+                    use lean_obj::Value as _;
+                    crate::ctor_idx_hinj::mk_hinjective_theorem_q(
+                        m,
+                        lean_types::init::prelude::Name::cast_ref(&caps[0]),
+                        lean_types::lean::declaration::InductiveVal::cast_ref(&caps[1]),
+                    )
+                },
+            )?;
+            Ok(true)
+        })
+    })
+}
+
+/// MethodSpecs' `builtin_initialize` of its reserved-name predicate and action: its `initFn`.
+pub fn init_fn_method_specs_reserved_names()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_predicate(method_specs_predicate_pap())?;
+    register_reserved_name_action(|c, name| {
+        let env = slean_core::rt::core_m::CoreOps::env(c);
+        match crate::method_specs::is_spec_thm_name_for(&env, &name) {
+            Some(inst) => {
+                run_meta(c, |m| crate::method_specs::gen_specs(m, &inst))?;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    })
+}
+
+/// Eqns' `builtin_initialize` of its reserved-name action (equation and unfold theorems, under a
+/// `ReservedNameAction` trace node) and the `Elab.definition.eqns` trace class: its `initFn`.
+pub fn init_fn_eqns_reserved_name_action()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_reserved_name_action(|c, name| {
+        let cls = slean_core::rt::names::name(&["ReservedNameAction"]);
+        let n2 = name.clone();
+        slean_core::rt::trace::with_trace_node(
+            c,
+            &cls,
+            slean_core::rt::trace::bool_trace_result,
+            move |_, _| {
+                Ok(slean_core::m!(
+                    "Lean.Meta.Eqns reserved name action for ",
+                    lean_calls::lean::message::of_name(n2.clone())
+                ))
+            },
+            |c| {
+                let env = slean_core::rt::core_m::CoreOps::env(c);
+                if let Some((decl, suffix)) = crate::eqns::decl_from_eq_like_name(&env, &name) {
+                    if lean_calls::init::prelude::name_beq(
+                        &name,
+                        &crate::eqns::mk_eq_like_name_for(&env, &decl, &suffix),
+                    ) {
+                        if crate::eqns::is_eqn_reserved_name_suffix(&suffix) {
+                            return Ok(
+                                run_meta(c, |m| crate::eqns::get_eqns_for_q(m, &decl))?.is_some()
+                            );
+                        }
+                        if suffix == "eq_def" {
+                            return Ok(run_meta(c, |m| {
+                                crate::eqns::get_unfold_eqn_for_q(m, &decl, true)
+                            })?
+                            .is_some());
+                        }
+                    }
+                }
+                Ok(false)
+            },
+            true,
+            "",
+        )
+    })?;
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Eqns"],
+        &["Lean", "Meta", "initFn"],
+        3137104340,
+        2,
+    );
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Elab.definition.eqns")).into_inner(),
+        false,
+        r,
+    )
+}
+
+lean_obj::import! {
+    pap fn method_specs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_784571591____hygCtx___hyg_2____boxed" / 2;
 }
