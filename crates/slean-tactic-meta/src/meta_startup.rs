@@ -201,3 +201,179 @@ lean_obj::import! {
     pap fn is_fun_induct_name_pap() -> lean_obj::closure::Closure = "l_Lean_Tactic_FunInd_isFunInductName___boxed" / 2;
     pap fn is_fun_cases_name_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_isFunCasesName___boxed" / 2;
 }
+
+/// `ext.add b kind` at `CoreM` (`ScopedEnvExtension.add`: the entry at the current namespace).
+fn scoped_add_core(
+    c: &mut lean_types::monad::CoreM<'_>,
+    ext: &lean_obj::Obj,
+    b: lean_obj::Obj,
+    kind: u8,
+) {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let ns = c.ctx().to_cold().curr_namespace().clone();
+    let kind = lean_types::lean::attributes::AttributeKind::from_repr(kind);
+    let ext = lean_obj::Value::from_obj(ext.clone());
+    slean_core::rt::core_m::CoreOps::modify_env(c, |env| {
+        slean_env::scoped_env_extension::add_core(env, ext, b, kind, ns)
+    });
+}
+
+/// Cbv.Opaque's `cbv_opaque` attribute's `add` (`_lam_0`): a reducible declaration refused, else
+/// `cbvOpaqueExt.add declName kind`.
+pub fn cbv_opaque_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    decl: lean_obj::Obj,
+    _stx: &lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    use lean_types::lean::exception::ExceptionApi as _;
+    use slean_core::rt::trace::TraceM as _;
+    let name = lean_types::init::prelude::Name::from_obj(decl.clone());
+    let env = slean_core::rt::core_m::CoreOps::env(c);
+    if matches!(
+        slean_env::reducibility_attrs::get_reducibility_status_core(&env, &name),
+        lean_types::lean::reducibility_attrs::ReducibilityStatus::Reducible
+    ) {
+        let msg = slean_core::m!(
+            "`@[cbv_opaque]` cannot be applied to a `@[reducible]` declaration: `",
+            lean_calls::lean::message::of_const_name(name, false),
+            "` is reducible, so it is unfolded before `cbv` runs"
+        );
+        let r = slean_core::rt::core_m::CoreOps::ref_(c);
+        let msg = c.add_message_context(msg)?;
+        return Err(lean_types::lean::exception::Exception::error(r, msg));
+    }
+    scoped_add_core(
+        c,
+        lean_calls::lean::meta::tactic::cbv::opaque::CBV_OPAQUE_EXT.get(),
+        decl,
+        kind,
+    );
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// Cbv.Opaque's `cbv_opaque` attribute's `erase` (`_lam_2`; a hoisted constant first): the
+/// declaration erased from `cbvOpaqueExt`'s state.
+pub fn cbv_opaque_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: &lean_obj::Obj,
+    decl: lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    use lean_containers::HashSetExt as _;
+    use lean_types::lean_std::data::hash_set::basic::HashSet;
+    type S = HashSet<lean_types::init::prelude::Name>;
+    let ext = crate::ext::scoped_ext::<
+        lean_types::init::prelude::Name,
+        lean_types::init::prelude::Name,
+        S,
+    >(lean_calls::lean::meta::tactic::cbv::opaque::CBV_OPAQUE_EXT.get());
+    let inst = {
+        use lean_types::init::prelude::InhabitedApi as _;
+        lean_types::init::prelude::Inhabited::mk(S::empty())
+    };
+    let env = slean_core::rt::core_m::CoreOps::env(c);
+    let s = crate::ext::scoped_get_state(&inst, &ext, env);
+    let s = s.erase(&lean_types::init::prelude::Name::from_obj(decl));
+    slean_core::rt::core_m::CoreOps::modify_env(c, |env| {
+        crate::ext::scoped_modify_state(&ext, env, vec![s.into_obj()], |caps, _| {
+            S::from_obj(caps[0].clone())
+        })
+    });
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// Cbv.Opaque's `builtin_initialize registerBuiltinAttribute { ref := `cbvOpaqueAttr, name :=
+/// `cbv_opaque, … }` (after compilation): its `initFn`.
+pub fn init_fn_cbv_opaque_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
+{
+    register_builtin_attribute(
+        slean_core::rt::names::name(&["cbvOpaqueAttr"]),
+        slean_core::rt::names::name(&["cbv_opaque"]),
+        "Mark declarations that should not be unfolded by the `cbv` tactic",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        cbv_opaque_attr_add_pap(),
+        cbv_opaque_attr_erase_pap(lean_obj::Obj::boxed(0)),
+    )
+}
+
+/// Cbv.CbvEvalExt's `cbv_eval` attribute's `add` (`_lam_0`; a hoisted constant first): the
+/// theorem's `cbv` rule (`inv` when `stx[1]` is present) built at `MetaM.run`, then
+/// `cbvEvalExt.add entry kind`.
+pub fn cbv_eval_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    stx: &lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let name = lean_types::init::prelude::Name::from_obj(decl);
+    let stx = lean_types::init::prelude::Syntax::cast_ref(stx);
+    let inv = !slean_tactic::syntax::is_none(&slean_tactic::syntax::arg(stx, 1));
+    let entry = run_meta(c, |m| {
+        crate::meta::tactic::cbv::cbv_eval_ext::mk_cbv_theorem_from_const(m, &name, inv)
+    })?;
+    scoped_add_core(
+        c,
+        lean_calls::lean::meta::tactic::cbv::cbv_eval_ext::CBV_EVAL_EXT.get(),
+        entry.into_obj(),
+        kind,
+    );
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// Cbv.CbvEvalExt's `cbv_eval` attribute's `erase` (`_lam_2`; a hoisted constant first): the
+/// declaration's rules erased from `cbvEvalExt`'s state, or a warning when it has none.
+pub fn cbv_eval_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: &lean_obj::Obj,
+    decl: lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    use lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{CbvEvalEntry, CbvEvalState};
+    let name = lean_types::init::prelude::Name::from_obj(decl);
+    let ext = crate::ext::scoped_ext::<CbvEvalEntry, CbvEvalEntry, CbvEvalState>(
+        lean_calls::lean::meta::tactic::cbv::cbv_eval_ext::CBV_EVAL_EXT.get(),
+    );
+    let inst =
+        lean_calls::lean::meta::tactic::cbv::cbv_eval_ext::INST_INHABITED_CBV_EVAL_STATE.get();
+    let env = slean_core::rt::core_m::CoreOps::env(c);
+    let s = crate::ext::scoped_get_state(inst, &ext, env);
+    match crate::meta::tactic::cbv::cbv_eval_ext::cbv_eval_state_erase(&s, &name) {
+        Some(s2) => {
+            slean_core::rt::core_m::CoreOps::modify_env(c, |env| {
+                crate::ext::scoped_modify_state(&ext, env, vec![s2.into_obj()], |caps, _| {
+                    CbvEvalState::from_obj(caps[0].clone())
+                })
+            });
+        }
+        None => slean_core::rt::log::log_warning(
+            c,
+            slean_core::m!(
+                "`",
+                lean_calls::lean::message::of_const_name(name, false),
+                "` does not have the `[cbv_eval]` attribute"
+            ),
+        )?,
+    }
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// Cbv.CbvEvalExt's `builtin_initialize registerBuiltinAttribute { ref := `cbvEvalAttr, name :=
+/// `cbv_eval, … }` (after compilation): its `initFn`.
+pub fn init_fn_cbv_eval_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_builtin_attribute(
+        slean_core::rt::names::name(&["cbvEvalAttr"]),
+        slean_core::rt::names::name(&["cbv_eval"]),
+        "Register a theorem as a rewrite rule for `cbv` evaluation of a given definition.",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        cbv_eval_attr_add_pap(lean_obj::Obj::boxed(0)),
+        cbv_eval_attr_erase_pap(lean_obj::Obj::boxed(0)),
+    )
+}
+
+lean_obj::import! {
+    pap fn cbv_opaque_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2____boxed" / 6;
+    pap fn cbv_opaque_attr_erase_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn___lam__2_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2____boxed" / 5;
+    pap fn cbv_eval_attr_add_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 7;
+    pap fn cbv_eval_attr_erase_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__2_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 5;
+}
