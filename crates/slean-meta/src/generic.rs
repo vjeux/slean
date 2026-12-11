@@ -3052,3 +3052,224 @@ fn fe_visit_let(ctx: &FeCtx, fvars: lean_obj::LArray<Expr>, e: Expr) -> Obj {
     );
     monad_bind(fe_monad(ctx), first, k)
 }
+
+/// viewSubexpr's context shared by its closures: the caller's `Monad`, `MonadLiftT MetaM`,
+/// `MonadControlT MetaM` and `MonadError` dictionaries, and the coordinates (`p.toArray`).
+type VsCtx = lean_obj::LArray<Obj>;
+
+fn vs_monad(ctx: &VsCtx) -> &Monad<Obj> {
+    Monad::cast_ref(ctx.get(0).unwrap_or_else(|| unreachable!()))
+}
+fn vs_lift(ctx: &VsCtx) -> &lean_types::init::prelude::MonadLiftT<Obj, Obj> {
+    lean_types::init::prelude::MonadLiftT::cast_ref(ctx.get(1).unwrap_or_else(|| unreachable!()))
+}
+fn vs_ctl(ctx: &VsCtx) -> &MonadControlT<Obj, Obj> {
+    MonadControlT::cast_ref(ctx.get(2).unwrap_or_else(|| unreachable!()))
+}
+fn vs_err(ctx: &VsCtx) -> &lean_types::lean::exception::MonadError<Obj> {
+    lean_types::lean::exception::MonadError::cast_ref(ctx.get(3).unwrap_or_else(|| unreachable!()))
+}
+fn vs_coord(ctx: &VsCtx, i: usize) -> Option<Nat> {
+    lean_obj::LArray::<Nat>::cast_ref(ctx.get(4).unwrap_or_else(|| unreachable!()))
+        .get(i)
+        .cloned()
+}
+
+/// `viewSubexpr visit p root` (Lean.Meta.ExprLens), through the caller's dictionaries:
+/// `viewAux visit #[] p.toArray.toList root`.
+#[allow(clippy::too_many_arguments)]
+pub fn view_subexpr(
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    ctl: MonadControlT<Obj, Obj>,
+    err: lean_types::lean::exception::MonadError<Obj>,
+    visit: Obj,
+    p: &Nat,
+    root: Expr,
+) -> Obj {
+    let coords = lean_calls::lean::sub_expr::to_array(p);
+    let ctx = lean_obj::LArray::from_vec(vec![
+        monad.into_obj(),
+        lift.into_obj(),
+        ctl.into_obj(),
+        err.into_obj(),
+        coords.into_obj(),
+    ]);
+    vs_aux(&ctx, visit, lean_obj::LArray::new(), 0, root)
+}
+
+/// `viewAux k fvars (coords[i:]) e`.
+fn vs_aux(ctx: &VsCtx, k: Obj, fvars: lean_obj::LArray<Expr>, i: usize, e: Expr) -> Obj {
+    let Some(head) = vs_coord(ctx, i) else {
+        let e = lean_calls::lean::expr::instantiate_rev(&e, &fvars);
+        return Closure::cast_ref(&k).apply(vec![fvars.into_obj(), e.into_obj()]);
+    };
+    if head.to_small() == Some(3) {
+        // `let y ← inferType (e.instantiateRev fvars)`, then the type's own coordinates with
+        // `fun otherFvars => k (fvars ++ otherFvars)`.
+        let e = lean_calls::lean::expr::instantiate_rev(&e, &fvars);
+        let infer = meta_action(vec![e.into_obj()], |m, caps| {
+            m.infer_type(Expr::cast_ref(&caps[0]).clone())
+                .map(Value::into_obj)
+        });
+        let cont = Closure::from_fn_with(
+            vec![
+                ctx.clone().into_obj(),
+                k,
+                fvars.into_obj(),
+                Obj::boxed(i + 1),
+            ],
+            1,
+            |caps, args| {
+                let y = Expr::from_obj(args.into_iter().next().expect("the type"));
+                let k2 = Closure::from_fn_with(
+                    vec![caps[1].clone(), caps[2].clone()],
+                    2,
+                    |caps, args| {
+                        let mut args = args.into_iter();
+                        let other =
+                            lean_obj::LArray::<Expr>::from_obj(args.next().expect("the variables"));
+                        let s = args.next().expect("the subexpression");
+                        let mut all: Vec<Expr> = lean_obj::LArray::<Expr>::cast_ref(&caps[1])
+                            .iter()
+                            .cloned()
+                            .collect();
+                        all.extend(other.iter().cloned());
+                        Closure::cast_ref(&caps[0])
+                            .apply(vec![lean_obj::LArray::from_vec(all).into_obj(), s])
+                    },
+                );
+                vs_aux(
+                    VsCtx::cast_ref(&caps[0]),
+                    k2.into_obj(),
+                    lean_obj::LArray::new(),
+                    caps[3].unbox().unwrap_or(usize::MAX),
+                    y,
+                )
+            },
+        );
+        let ctx2 = ctx;
+        return monad_bind(vs_monad(ctx2), lift_meta(vs_lift(ctx2), infer), cont);
+    }
+    vs_coord_aux(ctx, k, fvars, i, &head, e)
+}
+
+/// `viewCoordAux (fun fvars => viewAux k fvars tail) fvars n e`, `n = coords[i]`: the child at the
+/// coordinate (binder bodies under a new local declaration), then the rest of the coordinates.
+fn vs_coord_aux(
+    ctx: &VsCtx,
+    k: Obj,
+    fvars: lean_obj::LArray<Expr>,
+    i: usize,
+    n: &Nat,
+    e: Expr,
+) -> Obj {
+    let throw = |msg: slean_core::rt::message::MessageData| {
+        lean_calls::lean::exception::throw_error(vs_monad(ctx).clone(), vs_err(ctx).clone(), msg)
+    };
+    let c = n.to_small();
+    if c == Some(3) {
+        return throw(slean_core::m!(
+            "Internal: Types should be handled by viewAux"
+        ));
+    }
+    let next = |child: &Expr| vs_aux(ctx, k.clone(), fvars.clone(), i + 1, child.clone());
+    // A binder body: `withLocalDecl`/`withLetDecl`, then `viewAux k (fvars.push x) tail b`.
+    let under = |b: &Expr, decl: &dyn Fn(Obj) -> Obj| {
+        let cont = Closure::from_fn_with(
+            vec![
+                ctx.clone().into_obj(),
+                k.clone(),
+                fvars.clone().into_obj(),
+                Obj::boxed(i + 1),
+                b.clone().into_obj(),
+            ],
+            1,
+            |caps, args| {
+                let x = Expr::from_obj(args.into_iter().next().expect("the variable"));
+                let fvars = lean_obj::LArray::<Expr>::cast_ref(&caps[2]).clone().push(x);
+                vs_aux(
+                    VsCtx::cast_ref(&caps[0]),
+                    caps[1].clone(),
+                    fvars,
+                    caps[3].unbox().unwrap_or(usize::MAX),
+                    Expr::cast_ref(&caps[4]).clone(),
+                )
+            },
+        );
+        decl(cont.into_obj())
+    };
+    match (c, e.view()) {
+        (Some(0), ExprView::App { r#fn, .. }) => next(r#fn),
+        (Some(1), ExprView::App { arg, .. }) => next(arg),
+        (Some(0), ExprView::Lam { binder_type, .. })
+        | (Some(0), ExprView::ForallE { binder_type, .. }) => next(binder_type),
+        (
+            Some(1),
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            }
+            | ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            },
+        ) => {
+            let y = lean_calls::lean::expr::instantiate_rev(binder_type, &fvars);
+            under(body, &|cont| {
+                with_local_decl(
+                    vs_ctl(ctx).clone(),
+                    vs_monad(ctx).clone(),
+                    binder_name.clone(),
+                    binder_info,
+                    y.clone(),
+                    cont,
+                    LocalDeclKind::Default,
+                )
+            })
+        }
+        (Some(0), ExprView::LetE { r#type, .. }) => next(r#type),
+        (Some(1), ExprView::LetE { value, .. }) => next(value),
+        (
+            Some(2),
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                ..
+            },
+        ) => {
+            let y = lean_calls::lean::expr::instantiate_rev(r#type, &fvars);
+            let a = lean_calls::lean::expr::instantiate_rev(value, &fvars);
+            under(body, &|cont| {
+                with_let_decl(
+                    vs_ctl(ctx).clone(),
+                    vs_monad(ctx).clone(),
+                    decl_name.clone(),
+                    y.clone(),
+                    a.clone(),
+                    cont,
+                    false,
+                    LocalDeclKind::Default,
+                )
+            })
+        }
+        (Some(0), ExprView::Proj { r#struct, .. }) => next(r#struct),
+        (_, ExprView::Mdata { expr, .. }) => vs_coord_aux(ctx, k, fvars, i, n, expr.clone()),
+        _ => throw(slean_core::m!(
+            "Invalid coordinate ",
+            slean_core::rt::message::of_format(
+                lean_types::init::data::format::basic::Format::text(
+                    lean_calls::init::data::repr::repr_fast(n.clone())
+                )
+            ),
+            " for ",
+            slean_core::rt::message::of_expr(&e)
+        )),
+    }
+}
