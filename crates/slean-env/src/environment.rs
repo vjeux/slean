@@ -2764,19 +2764,6 @@ pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
     )
 }
 
-/// `instOrdOLeanLevel`'s `ord` (derived): the constructors' order.
-pub fn inst_ord_olean_level_ord(
-    a: lean_types::lean::environment::OLeanLevel,
-    b: lean_types::lean::environment::OLeanLevel,
-) -> lean_types::init::data::ord::basic::Ordering {
-    use lean_types::init::data::ord::basic::Ordering;
-    match (a as u8).cmp(&(b as u8)) {
-        std::cmp::Ordering::Less => Ordering::Lt,
-        std::cmp::Ordering::Equal => Ordering::Eq,
-        std::cmp::Ordering::Greater => Ordering::Gt,
-    }
-}
-
 /// `mkEmptyEnvironment trustLevel`: an environment with only the initial extension states, its
 /// constant map switched to stage 2 (as `finalizeImport` leaves it), fails while initializing.
 pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoError> {
