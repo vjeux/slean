@@ -984,3 +984,23 @@ _private.Lean.Elab.Deriving.Basic.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.Basic
 # Lean.Meta.Tactic.Rfl's reflExt (tactic-meta)
 # pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2 = meta::tactic::rfl::startup::init_fn_refl_ext
 # pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2 = meta::tactic::rfl::refl_attr::init_fn_refl_attr
+
+# startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
+_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.initFn._@.Lean.Meta.Tactic.AC.Main.4236260923._hygCtx._hyg.2 = meta_startup::init_fn_meta_a_c
+_private.Lean.Meta.Tactic.Acyclic.0.Lean.MVarId.initFn._@.Lean.Meta.Tactic.Acyclic.1360063758._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_acyclic
+_private.Lean.Meta.Tactic.Cases.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Cases.4241171151._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_cases
+_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Contradiction.911661800._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_contradiction
+_private.Lean.Meta.Tactic.Induction.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Induction.2221195325._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_induction
+_private.Lean.Meta.Tactic.Injection.0.initFn._@.Lean.Meta.Tactic.Injection.1583609249._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_injection
+_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.2955776588._hygCtx._hyg.2 = meta_startup::init_fn_library_search_ref_2955776588
+_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.4259869437._hygCtx._hyg.2 = meta_startup::init_fn_tactic_library_search
+_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.472600257._hygCtx._hyg.2 = meta_startup::init_fn_tactic_library_search_lemmas
+_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.858108106._hygCtx._hyg.2 = meta_startup::init_fn_library_search_ref_858108106
+_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.989218885._hygCtx._hyg.2 = meta_startup::init_fn_lean_meta_library_search_abort_speculation_exception_id
+_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1498661328._hygCtx._hyg.2 = meta_startup::init_fn_push_cast_simp_attr
+_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tactic.Rewrites.1824551397._hygCtx._hyg.2 = meta_startup::init_fn_rewrites_ref_1824551397
+_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tactic.Rewrites.2316440083._hygCtx._hyg.2 = meta_startup::init_fn_tactic_rewrites
+_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tactic.Rewrites.414759425._hygCtx._hyg.2 = meta_startup::init_fn_tactic_rewrites_lemmas
+_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.initFn._@.Lean.Meta.Tactic.SolveByElim.1979843508._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_solve_by_elim
+_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.3526097586._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_split_if
+_private.Lean.Meta.Tactic.Subst.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Subst.1630641459._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_subst

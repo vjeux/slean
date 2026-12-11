@@ -1412,3 +1412,23 @@ Lean.inferDefEqAttr = def_eq_attrib::infer_def_eq_attr
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
 Lean.Meta = module
 Lean.Meta.DiscrTree = module
+
+# startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
+_private.Lean.Meta.AppBuilder.0.Lean.Meta.initFn._@.Lean.Meta.AppBuilder.902289040._hygCtx._hyg.2 = meta_startup::init_fn_meta_app_builder_error
+_private.Lean.Meta.Basic.0.Lean.initFn._@.Lean.Meta.Basic.2682336532._hygCtx._hyg.2 = meta_startup::init_fn_meta_realize_const
+_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.4017134330._hygCtx._hyg.2 = meta_startup::init_fn_is_def_eq_stuck_exception_id
+_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.4196696338._hygCtx._hyg.2 = meta_startup::init_fn_meta_debug
+_private.Lean.Meta.Check.0.Lean.Meta.initFn._@.Lean.Meta.Check.395883478._hygCtx._hyg.2 = meta_startup::init_fn_meta_check
+_private.Lean.Meta.Closure.0.Lean.Meta.initFn._@.Lean.Meta.Closure.210311863._hygCtx._hyg.2 = meta_startup::init_fn_meta_closure
+_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.3482611248._hygCtx._hyg.2 = meta_startup::init_fn_congr_thm
+_private.Lean.Meta.DecLevel.0.Lean.Meta.initFn._@.Lean.Meta.DecLevel.3263537904._hygCtx._hyg.2 = meta_startup::init_fn_meta_is_level_def_eq_step
+_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.3137104340._hygCtx._hyg.2 = meta_startup::init_fn_elab_definition_eqns
+_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.4172903888._hygCtx._hyg.2 = meta_startup::init_fn_meta_injective
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2 = meta_startup::init_fn_meta_synth_order
+_private.Lean.Meta.LetToHave.0.Lean.Meta.initFn._@.Lean.Meta.LetToHave.1606831773._hygCtx._hyg.2 = meta_startup::init_fn_meta_let_to_have_debug
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.initFn._@.Lean.Meta.LevelDefEq.1935786688._hygCtx._hyg.2 = meta_startup::init_fn_meta_is_level_def_eq_stuck
+_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2329740376._hygCtx._hyg.2 = meta_startup::init_fn_meta_method_specs
+_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2970555752._hygCtx._hyg.2 = meta_startup::init_fn_method_specs_simp_simp_attr
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.initFn._@.Lean.Meta.MkIffOfInductiveProp.3649998058._hygCtx._hyg.2 = meta_startup::init_fn_meta_mk_iff_of_inductive_prop
+_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.2674080740._hygCtx._hyg.2 = meta_startup::init_fn_meta_is_def_eq_hint
+_private.Lean.Meta.WrapInstance.0.Lean.Meta.initFn._@.Lean.Meta.WrapInstance.3246864463._hygCtx._hyg.2 = meta_startup::init_fn_meta_wrap_instance

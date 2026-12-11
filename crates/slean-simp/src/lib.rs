@@ -15,6 +15,7 @@ pub mod have_telescope;
 pub mod inst_globals;
 pub mod loop_protection;
 pub mod main;
+pub mod meta_startup;
 pub mod rewrite;
 pub mod runtime;
 pub mod simp_all;
