@@ -2061,3 +2061,4 @@ Lean.Meta.Grind.mkNormSymDSimpMethods = norm_sym::mk_norm_sym_d_simp_methods
 Lean.Meta.Grind.GrindM.run = main_run::entry_grind_m_run
 Lean.Meta.Grind.GrindM.run._redArg._lam_0 = main_run::default_simproc_lam (via Lean.Meta.Sym.Simp.SimpM)
 Lean.Meta.Grind.GrindM.run._redArg._lam_1 = main_run::default_dsimproc_lam (via Lean.Meta.Sym.DSimp.DSimpM)
+# unreferenced (oracle refscan 9581e0bb: no reference in slean or Mathlib's compiled code): Lean.Grind.Linarith.Poly.denoteExpr
