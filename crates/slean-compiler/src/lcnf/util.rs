@@ -10,12 +10,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-
-lean_obj::import! {
-    /// `getConstInfo declName` (CoreM), as `getCtorArity?`'s compiled code specializes it.
-    fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_getCtorArity_x3f_spec__0"(c, m..2);
-}
+use slean_core::rt::monad_env::get_const_info;
 
 /// `isCompilerRelevantMData _mdata`: no `MData` is preserved yet.
 pub fn is_compiler_relevant_mdata(_mdata: &KVMap) -> bool {
