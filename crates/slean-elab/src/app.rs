@@ -5270,7 +5270,7 @@ pub fn resolve_dotted_ident_fn(
     m.with_ctx(&ctx, |m| {
         let et = expected_type.clone();
         let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(1, move |m, a| {
-            lean_calls::lean::elab::app::resolve_dotted_ident_fn_go(
+            resolve_dotted_ident_fn_go(
                 m,
                 id.clone(),
                 explicit_univs.clone(),
@@ -5278,7 +5278,6 @@ pub fn resolve_dotted_ident_fn(
                 et.clone(),
                 LArray::<Exception>::new(),
             )
-            .map(Value::into_obj)
             .map_err(|e| e.into_obj())
         });
         resolve_dotted_ident_fn_with_forall_body(m, expected_type, k.into_obj())
