@@ -53,7 +53,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR35 — Port A/B in one switch form.** `cargo xtask perf --ports-off <modules>` MUST measure the selected items (slean only, one round) with `SLEAN_RUST=all,-<a module no port has>` and with `SLEAN_RUST=all,-<each module>`, and report what the ports cost per item and in all. Both sides are exclusion lists, so both pay the same per-call switch lookup, which the default does not pay (+1.2 G of 98.6 G on core/omega with every port on).
 - **FR37 — Pap arities match the compiled code.** `cargo xtask refscan --paps` MUST report every hand-written `pap fn … = "SYM" / N` whose N differs from the number of parameters SYM's compiled definition takes (a boxed form over 16 parameters, `lean_object** _args`, takes its unboxed form's arity) and exit non-zero; symbols Lean's C does not define are skipped. A pap at the wrong arity builds a closure that never saturates, or saturates early (lake-config, Dec 11).
 - **FR38 — Symbols map to owners.** `cargo xtask refscan --owners FILE` MUST print, for each C symbol in FILE, the module whose compiled C defines it and that module's owner, grouped by owner (the finish line's unresolved list per owner); a symbol no C file defines is `(unknown)`.
-- **FR39 — slean's own tests time out.** Each `slean-tests` item MUST time out after 5 minutes (a hang fails its item instead of stalling a gate).
+- **FR39 — slean's own tests time out.** *(review)* Each `slean-tests` item MUST time out after 5 minutes (a hang fails its item instead of stalling a gate).
 - **FR30 — Ports off for performance.** `cargo xtask perf-ports` MUST count, per crate, the ports.txt entries off only for performance (commented with a measured reason: `# compiled (hot accessor ...): `, `# pending (net loss while callers are compiled ...): `, or a pending reason quoting a measured cost such as `+19.6 G instructions`; a regression is not one) beside the pending entries not gated yet and the drafts, and `--on` MUST switch the performance ones on in place: the all-Rust finish-line build has no compiled caller left whose C-export calls they would slow. With `--on --all-held` it also switches every pending entry on, one entry per declaration (the all-Rust finish line links no originals, so a held entry's original is a stub anyway).
 
 ## Verification plan
@@ -95,7 +95,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR34 | `crashed_slean_runs_are_crashes`; `overloaded_failures_are_not_cached` | unit |
 | FR35 | `ports_off_sides_share_the_switch_form`; `xtask perf --ports-off` | unit |
 | FR37 | `paps_are_checked_against_compiled_arities`; `xtask refscan --paps` | unit, run |
-| FR38 | `review: refscan --owners maps link-check's keep-abort list by owner (the finish line's unresolved artifact)`; `xtask refscan --owners` | run |
+| FR38 | `xtask refscan --owners` | run |
 | FR39 | `review: the slean-tests corpus item timeout is 300 s (crates/slean-oracle/src/corpora/derived.rs)` | review |
 | FR30 | `performance_offs_are_told_apart`; `xtask perf-ports` | unit |
 
