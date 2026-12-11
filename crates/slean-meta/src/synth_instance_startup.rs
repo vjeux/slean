@@ -1,0 +1,108 @@
+//! Startup code of `Lean.Meta.SynthInstance` (`src/Lean/Meta/SynthInstance.lean`): its
+//! `register_builtin_option` blocks' `initFn`s (each registers the option and returns it; `ref :=
+//! decl_name%`, the option's `Lean.Meta.…` constant) and its trace classes'. Ported by compiler-ir
+//! for elaborator core (the coordinator's startup work).
+
+use lean_obj::Obj;
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::options::Option as LeanOption;
+
+/// The option's name and its `decl_name%`, in `namespace Lean.Meta`.
+fn option(
+    name: &str,
+) -> (
+    lean_types::init::prelude::Name,
+    lean_types::init::prelude::Name,
+) {
+    let parts: Vec<&str> = name.split('.').collect();
+    let mut r = vec!["Lean", "Meta"];
+    r.extend_from_slice(&parts);
+    (
+        slean_core::rt::names::name(&parts),
+        slean_core::rt::names::name(&r),
+    )
+}
+
+/// `register_builtin_option synthInstance.maxHeartbeats : Nat`.
+pub fn init_fn_synth_instance_max_heartbeats() -> Result<LeanOption<Obj>, IoError> {
+    let (n, r) = option("synthInstance.maxHeartbeats");
+    slean_data::data::options::register_builtin_nat_option(
+        n,
+        lean_obj::Nat::from_u64(20000),
+        "maximum amount of heartbeats per typeclass resolution problem. A heartbeat is number of (small) memory allocations (in thousands), 0 means no limit",
+        r,
+    )
+}
+
+/// `register_builtin_option debug.synthInstance.checkCacheHits : Bool`.
+pub fn init_fn_debug_synth_instance_check_cache_hits() -> Result<LeanOption<Obj>, IoError> {
+    let (n, r) = option("debug.synthInstance.checkCacheHits");
+    slean_data::data::options::register_builtin_bool_option(
+        n,
+        false,
+        "differentially validate type class resolution cache hits: rerun every served query and panic if the result differs from the cached one, which means a dependency of the entry was not recorded (roughly doubles resolution cost)",
+        r,
+    )
+}
+
+/// `register_builtin_option synthInstance.maxSize : Nat`.
+pub fn init_fn_synth_instance_max_size() -> Result<LeanOption<Obj>, IoError> {
+    let (n, r) = option("synthInstance.maxSize");
+    slean_data::data::options::register_builtin_nat_option(
+        n,
+        lean_obj::Nat::from_u64(128),
+        "maximum number of instances used to construct a solution in the type class instance synthesis procedure",
+        r,
+    )
+}
+
+/// `register_builtin_option backward.synthInstance.canonInstances : Bool`.
+pub fn init_fn_backward_synth_instance_canon_instances() -> Result<LeanOption<Obj>, IoError> {
+    let (n, r) = option("backward.synthInstance.canonInstances");
+    slean_data::data::options::register_builtin_bool_option(
+        n,
+        true,
+        "use optimization that relies on 'morally canonical' instances during type class resolution",
+        r,
+    )
+}
+
+/// `register_builtin_option trace.Meta.synthInstance : Bool`.
+pub fn init_fn_trace_meta_synth_instance() -> Result<LeanOption<Obj>, IoError> {
+    let (n, r) = option("trace.Meta.synthInstance");
+    slean_data::data::options::register_builtin_bool_option(
+        n,
+        false,
+        "track the backtracking attempt to synthesize type class instances",
+        r,
+    )
+}
+
+/// The module's `builtin_initialize registerTraceClass …` block: its `initFn`.
+pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "SynthInstance"],
+        &["Lean", "Meta", "initFn"],
+        1794694641,
+        2,
+    );
+    for (class, inherited) in [
+        ("Meta.synthPending", false),
+        ("Meta.synthInstance.apply", true),
+        ("Meta.synthInstance.instances", true),
+        ("Meta.synthInstance.tryResolve", true),
+        ("Meta.synthInstance.answer", true),
+        ("Meta.synthInstance.resume", true),
+        ("Meta.synthInstance.unusedArgs", false),
+        ("Meta.synthInstance.newAnswer", false),
+        ("Meta.synthInstance.cache", false),
+    ] {
+        let parts: Vec<&str> = class.split('.').collect();
+        lean_calls::lean::util::trace::register_trace_class(
+            lean_obj::Shared::new(slean_core::rt::names::name(&parts)).into_inner(),
+            inherited,
+            r.clone(),
+        )?;
+    }
+    Ok(Obj::boxed(0))
+}

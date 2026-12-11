@@ -95,6 +95,7 @@ pub mod string_lit_proof;
 pub mod structural_find_rec_arg;
 pub mod structure;
 pub mod synth_instance;
+pub mod synth_instance_startup;
 pub mod transform;
 pub mod try_this;
 pub mod unification_hint;
