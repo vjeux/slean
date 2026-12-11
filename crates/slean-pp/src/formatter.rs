@@ -1559,3 +1559,24 @@ pub mod entries_or_else {
         lean_types::Option::from_option(super::source_info_get_expr_pos(info))
     }
 }
+
+/// Compiled lambdas of the formatter that the ports keep paps of, as entries.
+pub mod lam_entries {
+    use super::*;
+
+    /// `identNoAntiquot.formatter`'s `isToken` (in its `Name.toStringWithToken` specialization's
+    /// `_lam_0`): `(tokens.find? s).isSome`.
+    pub fn ident_is_token(tokens: &Obj, s: &Obj) -> u8 {
+        let tokens = lean_types::lean::data::trie::Trie::<Obj>::cast_ref(tokens);
+        lean_calls::lean::data::trie::find_q(tokens, lean_obj::LString::cast_ref(s))
+            .get()
+            .is_some() as u8
+    }
+
+    /// `categoryFormatterCore`'s `push f *> goLeft` (its `_lam_1`).
+    pub fn push_go_left(m: &mut FormatterM<'_>, f: Obj) -> FResult<Obj> {
+        push(m, Format::from_obj(f))?;
+        go_left(m);
+        Ok(Obj::boxed(0))
+    }
+}
