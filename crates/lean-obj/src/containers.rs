@@ -87,8 +87,18 @@ impl<T: Value> LArray<T> {
         })
     }
 
+    /// An empty array with room for `cap` elements (`Array.mkEmpty cap`): pushing up to `cap`
+    /// elements then allocates nothing more.
+    pub fn with_capacity(cap: usize) -> Self {
+        // SAFETY: a fresh, empty array object of capacity `cap`, owned.
+        Self::from_obj(unsafe { Obj::from_raw(lean_alloc_array(0, cap)) })
+    }
+
+    /// The array of `v`'s elements, allocated once at its exact size (pushing onto `Array.empty`
+    /// grew the array by copying `log2 n` times).
     pub fn from_vec(v: Vec<T>) -> Self {
-        v.into_iter().fold(Self::new(), |a, x| a.push(x))
+        let n = v.len();
+        v.into_iter().fold(Self::with_capacity(n), |a, x| a.push(x))
     }
 
     /// `mkArray n v` (`Array.replicate`): `n` references to `v`.
