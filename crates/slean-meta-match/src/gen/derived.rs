@@ -96,6 +96,32 @@ pub fn lean_meta_match_inst_repr_alt_param_info()
 -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::AltParamInfo>>::mk(lean_obj::Value::into_obj(lean_meta_match_inst_repr_alt_param_info_closure()))
 }
+/// `Lean.Meta.Match.instInhabitedDiscrInfo.default`.
+pub fn lean_meta_match_inst_inhabited_discr_info_default()
+-> lean_types::lean::meta::r#match::matcher_info::DiscrInfo {
+    <lean_types::lean::meta::r#match::matcher_info::DiscrInfo as Inhabited>::default_value()
+}
+/// `Lean.Meta.Match.instInhabitedDiscrInfo`: its default (a one-field class is its field).
+pub fn lean_meta_match_inst_inhabited_discr_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::matcher_info::DiscrInfo>>::mk(<lean_types::lean::meta::r#match::matcher_info::DiscrInfo as Inhabited>::default_value())
+}
+/// `Lean.Meta.Match.instReprDiscrInfo.repr`.
+pub fn lean_meta_match_inst_repr_discr_info_repr(
+    x: lean_types::lean::meta::r#match::matcher_info::DiscrInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Match.instReprDiscrInfo.repr`.
+    pap fn lean_meta_match_inst_repr_discr_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprDiscrInfo_repr___boxed" / 2;
+}
+/// `Lean.Meta.Match.instReprDiscrInfo`: the closure over its one method.
+pub fn lean_meta_match_inst_repr_discr_info()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::DiscrInfo>>::mk(lean_obj::Value::into_obj(lean_meta_match_inst_repr_discr_info_closure()))
+}
 /// `Lean.Meta.Match.instInhabitedMatchEqns.default`.
 pub fn lean_meta_match_inst_inhabited_match_eqns_default()
 -> lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns {
@@ -128,6 +154,16 @@ pub fn lean_meta_match_inst_inhabited_matcher_info()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>
 {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>::mk(<lean_types::lean::meta::r#match::matcher_info::MatcherInfo as Inhabited>::default_value())
+}
+/// `Lean.Meta.Match.instInhabitedOverlaps.default`.
+pub fn lean_meta_match_inst_inhabited_overlaps_default()
+-> lean_types::lean::meta::r#match::matcher_info::Overlaps {
+    <lean_types::lean::meta::r#match::matcher_info::Overlaps as Inhabited>::default_value()
+}
+/// `Lean.Meta.Match.instInhabitedOverlaps`: its default (a one-field class is its field).
+pub fn lean_meta_match_inst_inhabited_overlaps()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::Overlaps> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::Overlaps> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::matcher_info::Overlaps>>::mk(<lean_types::lean::meta::r#match::matcher_info::Overlaps as Inhabited>::default_value())
 }
 /// `Lean.Meta.Match.instInhabitedPattern.default`.
 pub fn lean_meta_match_inst_inhabited_pattern_default()

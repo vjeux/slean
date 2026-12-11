@@ -2157,11 +2157,13 @@ impl lean_obj::HashEq for kinds::VarId {
 pub mod kinds {
     pub struct AlphaEqv<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Alt;
-    #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::compiler::ir::basic::Arg as crate::lean::compiler::ir::basic::ArgApi>::var(<crate::lean::compiler::ir::basic::VarId as crate::lean::compiler::ir::basic::VarIdApi>::mk(lean_obj::Nat::from_u64(0))))]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::ir::basic::Arg as crate::lean::compiler::ir::basic::ArgApi>::var(<crate::lean::compiler::ir::basic::VarId as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.IR.Arg", rust = crate::lean::compiler::ir::basic::Arg, inductive)]
     #[lean(ctor = "var", variant = Var, mk = <crate::lean::compiler::ir::basic::Arg as crate::lean::compiler::ir::basic::ArgApi>::var(id), fields(id: crate::lean::compiler::ir::basic::VarId = "id"))]
+    #[lean(reprctor = "Lean.IR.Arg.var", variant = Var, args(id))]
     #[lean(ctor = "erased", variant = Erased, mk = <crate::lean::compiler::ir::basic::Arg as crate::lean::compiler::ir::basic::ArgApi>::erased(), fields())]
+    #[lean(reprctor = "Lean.IR.Arg.erased", variant = Erased, args())]
     pub struct Arg;
     #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::compiler::ir::basic::CtorInfo as crate::lean::compiler::ir::basic::CtorInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
@@ -2183,7 +2185,7 @@ pub mod kinds {
     #[lean(reprfield = "ssize", get = ssize)]
     pub struct CtorInfo;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::compiler::ir::basic::Decl as crate::lean::compiler::ir::basic::DeclApi>::r#extern(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::lean::compiler::ir::basic::Param>>::new(), <crate::lean::compiler::ir::basic::IRType as crate::derive::Inhabited>::default_value(), <crate::lean::compiler::extern_attr::ExternAttrData as crate::lean::compiler::extern_attr::ExternAttrDataApi>::mk(<crate::List<crate::lean::compiler::extern_attr::ExternEntry> as crate::ListApi<_>>::nil())))]
+    #[lean(default = <crate::lean::compiler::ir::basic::Decl as crate::lean::compiler::ir::basic::DeclApi>::r#extern(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::lean::compiler::ir::basic::Param>>::new(), <crate::lean::compiler::ir::basic::IRType as crate::derive::Inhabited>::default_value(), <crate::lean::compiler::extern_attr::ExternAttrData as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.IR.Decl", rust = crate::lean::compiler::ir::basic::Decl, inductive)]
     #[lean(ctor = "fdecl", variant = Fdecl, mk = <crate::lean::compiler::ir::basic::Decl as crate::lean::compiler::ir::basic::DeclApi>::fdecl(f, xs, r#type, body, info), fields(f: crate::init::prelude::Name = "f", xs: lean_obj::LArray<crate::lean::compiler::ir::basic::Param> = "xs", r#type: crate::lean::compiler::ir::basic::IRType = "type", body: crate::lean::compiler::ir::basic::FnBody = "body", info: crate::lean::compiler::ir::basic::DeclInfo = "info"))]
     #[lean(ctor = "extern", variant = Extern, mk = <crate::lean::compiler::ir::basic::Decl as crate::lean::compiler::ir::basic::DeclApi>::r#extern(f, xs, r#type, ext), fields(f: crate::init::prelude::Name = "f", xs: lean_obj::LArray<crate::lean::compiler::ir::basic::Param> = "xs", r#type: crate::lean::compiler::ir::basic::IRType = "type", ext: crate::lean::compiler::extern_attr::ExternAttrData = "ext"))]
@@ -2239,6 +2241,14 @@ pub mod kinds {
     #[lean(ctor = "void", variant = Void, mk = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::void(), fields())]
     #[lean(reprctor = "Lean.IR.IRType.void", variant = Void, args())]
     pub struct IRType;
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::compiler::ir::basic::JoinPointId as crate::lean::compiler::ir::basic::JoinPointIdApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.IR.JoinPointId", rust = crate::lean::compiler::ir::basic::JoinPointId, structure)]
+    #[lean(field = "idx", get = idx, ty = lean_obj::Nat)]
+    #[lean(raw = idx)]
+    #[lean(reprfield = "idx", get = idx)]
     pub struct JoinPointId;
     #[derive(lean_derive::BEq, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::compiler::ir::basic::LitVal as crate::lean::compiler::ir::basic::LitValApi>::num(lean_obj::Nat::from_u64(0)))]
@@ -2248,12 +2258,23 @@ pub mod kinds {
     pub struct LitVal;
     pub struct LocalContext;
     pub struct LocalContextEntry;
-    #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::compiler::ir::basic::Param as crate::lean::compiler::ir::basic::ParamApi>::mk(<crate::lean::compiler::ir::basic::VarId as crate::lean::compiler::ir::basic::VarIdApi>::mk(lean_obj::Nat::from_u64(0)), false, <crate::lean::compiler::ir::basic::IRType as crate::derive::Inhabited>::default_value()))]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::ir::basic::Param as crate::lean::compiler::ir::basic::ParamApi>::mk(<crate::lean::compiler::ir::basic::VarId as crate::derive::Inhabited>::default_value(), false, <crate::lean::compiler::ir::basic::IRType as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.IR.Param", rust = crate::lean::compiler::ir::basic::Param, structure)]
     #[lean(field = "x", get = x, ty = crate::lean::compiler::ir::basic::VarId)]
     #[lean(field = "borrow", get = borrow, ty = bool)]
     #[lean(field = "ty", get = ty, ty = crate::lean::compiler::ir::basic::IRType)]
+    #[lean(reprfield = "x", get = x)]
+    #[lean(reprfield = "borrow", get = borrow)]
+    #[lean(reprfield = "ty", get = ty)]
     pub struct Param;
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::compiler::ir::basic::VarId as crate::lean::compiler::ir::basic::VarIdApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.IR.VarId", rust = crate::lean::compiler::ir::basic::VarId, structure)]
+    #[lean(field = "idx", get = idx, ty = lean_obj::Nat)]
+    #[lean(raw = idx)]
+    #[lean(reprfield = "idx", get = idx)]
     pub struct VarId;
 }

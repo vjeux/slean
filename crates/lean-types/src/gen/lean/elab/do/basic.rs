@@ -1214,7 +1214,7 @@ pub mod kinds {
     pub struct DoOps;
     pub struct MonadInfo;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::elab::r#do::basic::MutVar as crate::lean::elab::r#do::basic::MutVarApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), false))]
+    #[lean(default = <crate::lean::elab::r#do::basic::MutVar as crate::lean::elab::r#do::basic::MutVarApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), false))]
     #[lean(name = "Lean.Elab.Do.MutVar", rust = crate::lean::elab::r#do::basic::MutVar, structure)]
     #[lean(field = "ident", get = ident, ty = crate::init::prelude::TSyntax)]
     #[lean(field = "baseId", get = base_id, ty = crate::lean::expr::FVarId)]

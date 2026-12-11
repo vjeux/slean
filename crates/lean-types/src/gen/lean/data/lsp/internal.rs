@@ -2026,6 +2026,10 @@ pub mod kinds {
     #[lean(mk = <crate::lean::data::lsp::internal::LeanIdentifier as crate::lean::data::lsp::internal::LeanIdentifierApi>::mk(module, decl, is_exact_match))]
     pub struct LeanIdentifier;
     pub struct LeanIleanInfoParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanImportClosureParams", rust = crate::lean::data::lsp::internal::LeanImportClosureParams, structure)]
+    #[lean(field = "importClosure", get = import_closure, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::internal::LeanImportClosureParams as crate::lean::data::lsp::internal::LeanImportClosureParamsApi>::mk(import_closure))]
     pub struct LeanImportClosureParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.LeanLocationLink", rust = crate::lean::data::lsp::internal::LeanLocationLink, structure)]
@@ -2044,7 +2048,16 @@ pub mod kinds {
     #[lean(mk = <crate::lean::data::lsp::internal::LeanModuleQuery as crate::lean::data::lsp::internal::LeanModuleQueryApi>::mk(identifier, open_namespaces))]
     pub struct LeanModuleQuery;
     pub struct LeanQueryModuleParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::internal::LeanQueryModuleResponse as crate::lean::data::lsp::internal::LeanQueryModuleResponseApi>::mk(<lean_obj::LArray<lean_obj::LArray<crate::lean::data::lsp::internal::LeanIdentifier>>>::new()))]
+    #[lean(name = "Lean.Lsp.LeanQueryModuleResponse", rust = crate::lean::data::lsp::internal::LeanQueryModuleResponse, structure)]
+    #[lean(field = "queryResults", get = query_results, ty = lean_obj::LArray<lean_obj::LArray<crate::lean::data::lsp::internal::LeanIdentifier>>)]
+    #[lean(mk = <crate::lean::data::lsp::internal::LeanQueryModuleResponse as crate::lean::data::lsp::internal::LeanQueryModuleResponseApi>::mk(query_results))]
     pub struct LeanQueryModuleResponse;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanStaleDependencyParams", rust = crate::lean::data::lsp::internal::LeanStaleDependencyParams, structure)]
+    #[lean(field = "staleDependency", get = stale_dependency, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::internal::LeanStaleDependencyParams as crate::lean::data::lsp::internal::LeanStaleDependencyParamsApi>::mk(stale_dependency))]
     pub struct LeanStaleDependencyParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.OpenNamespace", rust = crate::lean::data::lsp::internal::OpenNamespace, inductive)]

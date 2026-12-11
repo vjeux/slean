@@ -63,6 +63,10 @@ impl HeadersApi for Headers {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::data::headers::Headers as crate::lean_std::http::data::headers::HeadersApi>::mk(<crate::lean_std::http::internal::index_multi_map::IndexMultiMap<crate::lean_std::http::data::headers::name::Name, crate::lean_std::http::data::headers::value::Value> as crate::lean_std::http::internal::index_multi_map::IndexMultiMapApi<crate::lean_std::http::data::headers::name::Name, crate::lean_std::http::data::headers::value::Value>>::mk(lean_obj::LArray::from_vec(vec![]), <crate::lean_std::data::hash_map::basic::HashMap<crate::lean_std::http::data::headers::name::Name, lean_obj::LArray<lean_obj::Nat>> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::lean_std::http::data::headers::name::Name, lean_obj::LArray<lean_obj::Nat>>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj>>::nil(); 16])))))))]
+    #[lean(name = "Std.Http.Headers", rust = crate::lean_std::http::data::headers::Headers, structure)]
+    #[lean(field = "map", get = map, ty = crate::lean_std::http::internal::index_multi_map::IndexMultiMap<crate::lean_std::http::data::headers::name::Name, crate::lean_std::http::data::headers::value::Value>)]
     pub struct Headers;
 }
 pub mod basic;

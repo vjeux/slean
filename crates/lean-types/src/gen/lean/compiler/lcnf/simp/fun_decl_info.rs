@@ -104,5 +104,9 @@ impl FunDeclInfoMapApi for FunDeclInfoMap {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap as crate::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMapApi>::mk(<crate::lean_std::data::hash_map::basic::HashMap<crate::lean::expr::FVarId, crate::Boxed<crate::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::lean::expr::FVarId, crate::Boxed<crate::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::lean::expr::FVarId, lean_obj::Obj>>::nil(); 16]))))))]
+    #[lean(name = "Lean.Compiler.LCNF.Simp.FunDeclInfoMap", rust = crate::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap, structure)]
+    #[lean(field = "map", get = map, ty = crate::lean_std::data::hash_map::basic::HashMap<crate::lean::expr::FVarId, crate::Boxed<crate::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>>)]
     pub struct FunDeclInfoMap;
 }

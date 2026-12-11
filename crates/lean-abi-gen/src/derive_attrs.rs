@@ -183,11 +183,11 @@ impl TypeDb {
             ));
         }
         let g = self.type_params(ind);
-        if !g.is_empty()
-            || self.trivial.contains_key(&ind.name)
-            || self.inductive(&format!("{}._impl", ind.name)).is_some()
-        {
+        if !g.is_empty() || self.inductive(&format!("{}._impl", ind.name)).is_some() {
             return None;
+        }
+        if self.trivial.contains_key(&ind.name) {
+            return self.trivial_shape(ind);
         }
         let mut ctors: Vec<CtorView> = ind
             .ctors
@@ -221,6 +221,48 @@ impl TypeDb {
         } else {
             Shape::Inductive(ctors)
         })
+    }
+
+    /// A one-field structure's shape (spec 002 FR17): compiled code holds the field itself, which
+    /// the view's getter reads, so its derived instances are a one-field structure's. A structure
+    /// over a scalar has none: its view is the scalar's Rust type.
+    fn trivial_shape(&self, ind: &Inductive) -> Option<Shape> {
+        let tr = self.trivial.get(&ind.name)?;
+        let (fname, ty, getter) = self.trivial_field(ind)?;
+        getter.as_ref()?;
+        let mut cv = self.ctor_view(ind, &tr.ctor, &[]);
+        if cv.fields.len() != 1 {
+            return None;
+        }
+        cv.fields[0].ident = getter?;
+        cv.fields[0].lean_name = fname;
+        cv.fields[0].ty = ty;
+        Some(Shape::Structure(cv))
+    }
+
+    /// A one-field structure's field: its name, its Rust type as the view types it, and the
+    /// view's getter (`safe_trivial`), none when the view is the field's scalar type itself.
+    fn trivial_field(&self, ind: &Inductive) -> Option<(String, RustTy, Option<String>)> {
+        let tr = self.trivial.get(&ind.name)?;
+        if ind.ctors.len() != 1 || tr.field_idx != 0 || !self.type_params(ind).is_empty() {
+            return None;
+        }
+        let mut fields = self.ctor_fields(ind, &tr.ctor);
+        if fields.len() != 1 {
+            return None;
+        }
+        let (fname, ty) = fields.remove(0);
+        let ty = crate::views::generic_or_obj(ty, &[]);
+        if matches!(&ty, RustTy::View { path, .. } if Some(path.as_str()) == self.view_path(&ind.name).as_deref())
+        {
+            return None;
+        }
+        let getter = (!matches!(
+            ty,
+            RustTy::Erased | RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
+        ))
+        .then(|| crate::views::field_ident(&fname, 0));
+        Some((fname, ty, getter))
     }
 
     /// The parent structure a constructor field is the subobject of, if it is one: a field
@@ -286,19 +328,20 @@ impl TypeDb {
             get.push(f.ident.clone());
             if let Some(p) = self.parent_of(ind, &cv.lean_name, i) {
                 if self.trivial.contains_key(&p.name) {
-                    // Represented by its only field: the subobject's getter gives that field.
-                    let fields = self.ctor_field_heads(&p, &p.ctors[0]);
-                    if fields.len() != 1 {
-                        return None;
-                    }
+                    // Represented by its only field, which the subobject view's own getter
+                    // reads (a scalar's view is the field itself).
+                    let (pname, pty, getter) = self.trivial_field(&p)?;
                     let pexpr = self
                         .ctor_field_types(&p.ctors[0], 0)
                         .first()
                         .map(|(_, e)| *e);
+                    if let Some(g) = getter {
+                        get.push(g);
+                    }
                     out.push(Flat {
-                        name: fields[0].0.clone(),
+                        name: pname,
                         get,
-                        ty: f.ty.clone(),
+                        ty: pty,
                         expr: pexpr,
                         owner: p.name.clone(),
                     });
@@ -329,6 +372,12 @@ impl TypeDb {
                     let pcv = self.ctor_view(&p, &p.ctors[0], &[]);
                     let prust = format!("crate::{}", self.view_path(&p.name)?);
                     args.push(self.structure_mk(&p, &prust, &pcv)?);
+                    continue;
+                }
+                // A one-field parent built from its field's variable (`flattened`).
+                if let (_, _, Some(g)) = self.trivial_field(&p)? {
+                    let prust = format!("crate::{}", self.view_path(&p.name)?);
+                    args.push(format!("<{prust} as {prust}Api>::mk({g})"));
                     continue;
                 }
             }
@@ -419,30 +468,24 @@ impl TypeDb {
             // A `Char` is a `u32`, whose `Repr` is `UInt32`'s.
             RustTy::Char => raw && !repr,
             RustTy::Enum { path, .. } => ok.contains(path),
-            // Single-field structures with a hand-written base instance in lean-types.
+            // Single-field structures deriving the class, or with a hand-written base instance in
+            // lean-types.
             RustTy::View {
                 path,
                 args,
                 trivial: true,
             } => {
                 args.is_empty()
-                    && if raw {
-                        // `BEq` and `Hashable`: lean-types' `name_id_hash_beq` impls.
-                        (class == "BEq" || class == "Hashable")
+                    && (ok.contains(path)
+                        // `ToJson` and `FromJson`: Lean's are hand-written, and so are
+                        // lean-types' base impls.
+                        || (!raw
                             && [
                                 "lean::expr::FVarId",
                                 "lean::expr::MVarId",
-                                "lean::level::LevelMVarId",
+                                "init::system::file_path::FilePath",
                             ]
-                            .contains(&path.as_str())
-                    } else {
-                        [
-                            "lean::expr::FVarId",
-                            "lean::expr::MVarId",
-                            "init::system::file_path::FilePath",
-                        ]
-                        .contains(&path.as_str())
-                    }
+                            .contains(&path.as_str())))
             }
             RustTy::View {
                 path,
@@ -622,12 +665,8 @@ impl TypeDb {
         }
         let path = self.view_path(&ind.name)?;
         let rust = format!("crate::{path}");
-        if self.trivial.contains_key(&ind.name) {
-            return if classes == ["LeanConfig"] {
-                self.trivial_config_attrs(ind, &rust)
-            } else {
-                None
-            };
+        if self.trivial.contains_key(&ind.name) && classes == ["LeanConfig"] {
+            return self.trivial_config_attrs(ind, &rust);
         }
         let derives = classes
             .iter()

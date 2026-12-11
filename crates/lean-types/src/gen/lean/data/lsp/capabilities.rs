@@ -1898,9 +1898,21 @@ impl WorkspaceEditClientCapabilitiesApi for WorkspaceEditClientCapabilities {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ChangeAnnotationSupport", rust = crate::lean::data::lsp::capabilities::ChangeAnnotationSupport, structure)]
+    #[lean(field = "groupsOnLabel?", get = groups_on_label_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::ChangeAnnotationSupport as crate::lean::data::lsp::capabilities::ChangeAnnotationSupportApi>::mk(groups_on_label_q))]
     pub struct ChangeAnnotationSupport;
     pub struct ClientCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CompletionClientCapabilities", rust = crate::lean::data::lsp::capabilities::CompletionClientCapabilities, structure)]
+    #[lean(field = "completionItem?", get = completion_item_q, ty = crate::Option<crate::lean::data::lsp::capabilities::CompletionItemCapabilities>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::CompletionClientCapabilities as crate::lean::data::lsp::capabilities::CompletionClientCapabilitiesApi>::mk(completion_item_q))]
     pub struct CompletionClientCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CompletionItemCapabilities", rust = crate::lean::data::lsp::capabilities::CompletionItemCapabilities, structure)]
+    #[lean(field = "insertReplaceSupport?", get = insert_replace_support_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::CompletionItemCapabilities as crate::lean::data::lsp::capabilities::CompletionItemCapabilitiesApi>::mk(insert_replace_support_q))]
     pub struct CompletionItemCapabilities;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.LeanClientCapabilities", rust = crate::lean::data::lsp::capabilities::LeanClientCapabilities, structure)]
@@ -1916,8 +1928,25 @@ pub mod kinds {
     #[lean(mk = <crate::lean::data::lsp::capabilities::LeanServerCapabilities as crate::lean::data::lsp::capabilities::LeanServerCapabilitiesApi>::mk(module_hierarchy_provider_q, rpc_provider_q))]
     pub struct LeanServerCapabilities;
     pub struct ServerCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TextDocumentClientCapabilities", rust = crate::lean::data::lsp::capabilities::TextDocumentClientCapabilities, structure)]
+    #[lean(field = "completion?", get = completion_q, ty = crate::Option<crate::lean::data::lsp::capabilities::CompletionClientCapabilities>)]
+    #[lean(field = "codeAction?", get = code_action_q, ty = crate::Option<crate::lean::data::lsp::code_actions::CodeActionClientCapabilities>)]
+    #[lean(field = "inlayHint?", get = inlay_hint_q, ty = crate::Option<crate::lean::data::lsp::language_features::InlayHintClientCapabilities>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::TextDocumentClientCapabilities as crate::lean::data::lsp::capabilities::TextDocumentClientCapabilitiesApi>::mk(completion_q, code_action_q, inlay_hint_q))]
     pub struct TextDocumentClientCapabilities;
     pub struct WindowClientCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WorkspaceClientCapabilities", rust = crate::lean::data::lsp::capabilities::WorkspaceClientCapabilities, structure)]
+    #[lean(field = "applyEdit?", get = apply_edit_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "workspaceEdit?", get = workspace_edit_q, ty = crate::Option<crate::lean::data::lsp::capabilities::WorkspaceEditClientCapabilities>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::WorkspaceClientCapabilities as crate::lean::data::lsp::capabilities::WorkspaceClientCapabilitiesApi>::mk(apply_edit_q, workspace_edit_q))]
     pub struct WorkspaceClientCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WorkspaceEditClientCapabilities", rust = crate::lean::data::lsp::capabilities::WorkspaceEditClientCapabilities, structure)]
+    #[lean(field = "documentChanges?", get = document_changes_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "changeAnnotationSupport?", get = change_annotation_support_q, ty = crate::Option<crate::lean::data::lsp::capabilities::ChangeAnnotationSupport>)]
+    #[lean(field = "resourceOperations?", get = resource_operations_q, ty = crate::Option<lean_obj::LArray<lean_obj::LString>>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::WorkspaceEditClientCapabilities as crate::lean::data::lsp::capabilities::WorkspaceEditClientCapabilitiesApi>::mk(document_changes_q, change_annotation_support_q, resource_operations_q))]
     pub struct WorkspaceEditClientCapabilities;
 }

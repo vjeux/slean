@@ -1308,6 +1308,11 @@ pub mod kinds {
     #[lean(ctor = "x", variant = X34, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::x_34(presentation), fields(presentation: crate::lean_std::time::format::modifier::OffsetX = "presentation"))]
     #[lean(ctor = "Z", variant = Z35, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::z_35(presentation), fields(presentation: crate::lean_std::time::format::modifier::OffsetZ = "presentation"))]
     pub struct Modifier;
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::time::format::modifier::Number as crate::lean_std::time::format::modifier::NumberApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Std.Time.Number", rust = crate::lean_std::time::format::modifier::Number, structure)]
+    #[lean(field = "padding", get = padding, ty = lean_obj::Nat)]
+    #[lean(reprfield = "padding", get = padding)]
     pub struct Number;
     #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean_std::time::format::modifier::Year as crate::lean_std::time::format::modifier::YearApi>::any())]

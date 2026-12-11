@@ -32,5 +32,9 @@ impl EqnsExtStateApi for EqnsExtState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::eqns::EqnsExtState as crate::lean::meta::eqns::EqnsExtStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+    #[lean(name = "Lean.Meta.EqnsExtState", rust = crate::lean::meta::eqns::EqnsExtState, structure)]
+    #[lean(field = "mapInv", get = map_inv, ty = lean_obj::Obj)]
     pub struct EqnsExtState;
 }

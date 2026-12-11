@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 593b5d7350ed287e
+//! ports.txt fingerprint: 5bc3bf6575cbe0eb
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -53,10 +53,13 @@ lean_obj::export! {
         l_Lean_throwIfHasDocString___redArg(O, O, O, O) -> O; // Lean.throwIfHasDocString._redArg def (Object, Object, Object, TObject) : TObject
     ];
     aliases [l_Lean_VersoModuleDocs_instReprSnippet];
-    globals [l_Lean_docStringExt, l_Lean_doc_verso, l_Lean_doc_verso_module, l_Lean_instInhabitedVersoModuleDocs, l_Lean_instInhabitedVersoModuleDocs_default, l_Lean_versoDocStringExt, l___private_Lean_DocString_Extension_0__Lean_inheritDocStringExt, l___private_Lean_DocString_Extension_0__Lean_builtinDocStrings, l___private_Lean_DocString_Extension_0__Lean_builtinVersoDocStrings, l___private_Lean_DocString_Extension_0__Lean_moduleDocExt, l___private_Lean_DocString_Extension_0__Lean_versoModuleDocExt];
+    globals [l_Lean_docStringExt, l_Lean_doc_verso, l_Lean_doc_verso_module, l_Lean_versoDocStringExt, l___private_Lean_DocString_Extension_0__Lean_inheritDocStringExt, l___private_Lean_DocString_Extension_0__Lean_builtinDocStrings, l___private_Lean_DocString_Extension_0__Lean_builtinVersoDocStrings, l___private_Lean_DocString_Extension_0__Lean_moduleDocExt, l___private_Lean_DocString_Extension_0__Lean_versoModuleDocExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1462683259____hygCtx___hyg_4_ -> l_Lean_doc_verso, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2096677768____hygCtx___hyg_4_ -> l_Lean_doc_verso_module, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1174734686____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_builtinDocStrings, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_101684723____hygCtx___hyg_2_ -> l_Lean_docStringExt, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2763720193____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_inheritDocStringExt, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_797151674____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_builtinVersoDocStrings, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2538023809____hygCtx___hyg_2_ -> l_Lean_versoDocStringExt, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_moduleDocExt, constant l_Lean_VersoModuleDocs_instInhabitedSnippet_default "Lean.VersoModuleDocs.instInhabitedSnippet.default", constant l_Lean_VersoModuleDocs_instInhabitedSnippet "Lean.VersoModuleDocs.instInhabitedSnippet", constant l_Lean_instInhabitedVersoModuleDocs_default "Lean.instInhabitedVersoModuleDocs.default", constant l_Lean_instInhabitedVersoModuleDocs "Lean.instInhabitedVersoModuleDocs", init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_versoModuleDocExt] meta [];
     global l_Lean_instInhabitedVersoDocString = crate::derived::lean_inst_inhabited_verso_doc_string;
     global l_Lean_instInhabitedVersoDocString_default = crate::derived::lean_inst_inhabited_verso_doc_string_default;
+    global l_Lean_instInhabitedVersoModuleDocs = crate::derived::lean_inst_inhabited_verso_module_docs;
+    global l_Lean_instInhabitedVersoModuleDocs_default = crate::derived::lean_inst_inhabited_verso_module_docs_default;
     global l_Lean_VersoModuleDocs_instInhabitedSnippet = crate::derived::lean_verso_module_docs_inst_inhabited_snippet;
     global l_Lean_VersoModuleDocs_instInhabitedSnippet_default = crate::derived::lean_verso_module_docs_inst_inhabited_snippet_default;
     port "Lean.isVersoDocComment" = crate::safe::doc_extension::entries::is_verso_doc_comment {
@@ -427,14 +430,6 @@ lean_obj::export! {
         l_Lean_Doc_instMarkdownBlockEmpty(O) -> O; // Lean.Doc.instMarkdownBlockEmpty def (Erased) : Object
         l_Lean_Doc_instMarkdownBlockEmpty___redArg() -> O; // Lean.Doc.instMarkdownBlockEmpty._redArg def (Void) : Object
         l_Lean_Doc_instMarkdownBlockEmpty___redArg___boxed(O) -> O; // Lean.Doc.instMarkdownBlockEmpty._redArg (boxed)
-        l_Lean_Doc_mkBlockMdRenderer(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkBlockMdRenderer def (Erased, @& TObject, Object, Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_mkBlockMdRenderer___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkBlockMdRenderer (boxed)
-        l_Lean_Doc_mkBlockMdRenderer___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkBlockMdRenderer._redArg def (@& TObject, Object, Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_mkBlockMdRenderer___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkBlockMdRenderer._redArg (boxed)
-        l_Lean_Doc_mkInlineMdRenderer(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer def (Erased, @& TObject, Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_mkInlineMdRenderer___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer (boxed)
-        l_Lean_Doc_mkInlineMdRenderer___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer._redArg def (@& TObject, Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_mkInlineMdRenderer___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Doc_docBlockMdExt, l_Lean_Doc_docInlineMdExt, l_Lean_Doc_instMarkdownBlockElabInlineElabBlock, l_Lean_Doc_instMarkdownInlineElabInline, l_Lean_Doc_instToMarkdownSnippet, l_Lean_Doc_instToMarkdownVersoDocString, l_Lean_Doc_mdRendererHeartbeats, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinBlockMdRenderers, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinInlineMdRenderers];
@@ -456,6 +451,16 @@ lean_obj::export! {
     port "Lean.Doc.joinInlines" = crate::safe::markdown::entries::join_inlines {
         fn l_Lean_Doc_joinInlines(x0: &lean_obj::LArray<lean_obj::LArray<lean_obj::LString>>) -> lean_obj::LArray<lean_obj::LString>;
         boxed l_Lean_Doc_joinInlines___boxed;
+    }
+    port "Lean.Doc.mkInlineMdRenderer" = crate::safe::markdown::renderer_entries::mk_inline_md_renderer {
+        fn l_Lean_Doc_mkInlineMdRenderer(x0: _ O, x1: &lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::LArray<lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline>>, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_obj::LString> via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_mkInlineMdRenderer___boxed;
+        red_arg l_Lean_Doc_mkInlineMdRenderer___redArg(x1 borrowed, x2, x3, x4 borrowed, x5, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Doc_mkInlineMdRenderer___redArg___boxed;
+    }
+    port "Lean.Doc.mkBlockMdRenderer" = crate::safe::markdown::renderer_entries::mk_block_md_renderer {
+        fn l_Lean_Doc_mkBlockMdRenderer(x0: _ O, x1: &lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_obj::LString> via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_mkBlockMdRenderer___boxed;
+        red_arg l_Lean_Doc_mkBlockMdRenderer___redArg(x1 borrowed, x2, x3, x4, x5 borrowed, x6, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Doc_mkBlockMdRenderer___redArg___boxed;
     }
     port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimEndSpaces" = crate::safe::markdown::entries::trim_end_spaces {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimEndSpaces(x0: lean_obj::LString) -> lean_obj::LString;

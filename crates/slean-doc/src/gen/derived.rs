@@ -6,6 +6,54 @@
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.Doc.Data.instReprConst.repr`.
+pub fn lean_doc_data_inst_repr_const_repr(
+    x: lean_types::lean::elab::doc_string::builtin::Const,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Data.instReprConst.repr`.
+    pap fn lean_doc_data_inst_repr_const_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprConst_repr___boxed" / 2;
+}
+/// `Lean.Doc.Data.instReprConst`: the closure over its one method.
+pub fn lean_doc_data_inst_repr_const()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Const> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Const> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Const>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_const_closure()))
+}
+/// `Lean.Doc.Data.instReprConvTactic.repr`.
+pub fn lean_doc_data_inst_repr_conv_tactic_repr(
+    x: lean_types::lean::elab::doc_string::builtin::ConvTactic,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Data.instReprConvTactic.repr`.
+    pap fn lean_doc_data_inst_repr_conv_tactic_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprConvTactic_repr___boxed" / 2;
+}
+/// `Lean.Doc.Data.instReprConvTactic`: the closure over its one method.
+pub fn lean_doc_data_inst_repr_conv_tactic()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ConvTactic> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ConvTactic> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::ConvTactic>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_conv_tactic_closure()))
+}
+/// `Lean.Doc.Data.instReprModuleName.repr`.
+pub fn lean_doc_data_inst_repr_module_name_repr(
+    x: lean_types::lean::elab::doc_string::builtin::ModuleName,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Data.instReprModuleName.repr`.
+    pap fn lean_doc_data_inst_repr_module_name_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprModuleName_repr___boxed" / 2;
+}
+/// `Lean.Doc.Data.instReprModuleName`: the closure over its one method.
+pub fn lean_doc_data_inst_repr_module_name()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ModuleName> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ModuleName> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::ModuleName>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_module_name_closure()))
+}
 /// `Lean.Doc.Data.instReprOption.repr`.
 pub fn lean_doc_data_inst_repr_option_repr(
     x: lean_types::lean::elab::doc_string::builtin::Option,
@@ -21,6 +69,38 @@ lean_obj::import! {
 pub fn lean_doc_data_inst_repr_option()
 -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Option>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_option_closure()))
+}
+/// `Lean.Doc.Data.instReprSyntaxCat.repr`.
+pub fn lean_doc_data_inst_repr_syntax_cat_repr(
+    x: lean_types::lean::elab::doc_string::builtin::SyntaxCat,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Data.instReprSyntaxCat.repr`.
+    pap fn lean_doc_data_inst_repr_syntax_cat_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprSyntaxCat_repr___boxed" / 2;
+}
+/// `Lean.Doc.Data.instReprSyntaxCat`: the closure over its one method.
+pub fn lean_doc_data_inst_repr_syntax_cat()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::SyntaxCat> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::SyntaxCat> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::SyntaxCat>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_syntax_cat_closure()))
+}
+/// `Lean.Doc.Data.instReprTactic.repr`.
+pub fn lean_doc_data_inst_repr_tactic_repr(
+    x: lean_types::lean::elab::doc_string::builtin::Tactic,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Data.instReprTactic.repr`.
+    pap fn lean_doc_data_inst_repr_tactic_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprTactic_repr___boxed" / 2;
+}
+/// `Lean.Doc.Data.instReprTactic`: the closure over its one method.
+pub fn lean_doc_data_inst_repr_tactic()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Tactic> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Tactic> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Tactic>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_tactic_closure()))
 }
 /// `Lean.Doc.instBEqSuggestionMode.beq`.
 pub fn lean_doc_inst_beq_suggestion_mode_beq(

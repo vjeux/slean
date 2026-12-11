@@ -32,5 +32,8 @@ impl UnitValApi for UnitVal {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Std.Time.Internal.UnitVal", rust = crate::lean_std::time::internal::unit_val::UnitVal, structure)]
+    #[lean(raw = val)]
     pub struct UnitVal;
 }

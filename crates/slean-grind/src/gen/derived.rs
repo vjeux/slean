@@ -232,6 +232,24 @@ pub fn lean_meta_grind_inst_inhabited_cases_entry()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::cases::CasesEntry> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::cases::CasesEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::cases::CasesEntry>>::mk(<lean_types::lean::meta::tactic::grind::cases::CasesEntry as Inhabited>::default_value())
 }
+/// `Lean.Meta.Grind.instInhabitedCasesTypes.default`.
+pub fn lean_meta_grind_inst_inhabited_cases_types_default()
+-> lean_types::lean::meta::tactic::grind::extension::CasesTypes {
+    <lean_types::lean::meta::tactic::grind::extension::CasesTypes as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedCasesTypes`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_cases_types() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::extension::CasesTypes,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::extension::CasesTypes,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::extension::CasesTypes,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::extension::CasesTypes as Inhabited>::default_value(
+        ),
+    )
+}
 /// `Lean.Meta.Grind.instBEqCheckResult.beq`.
 pub fn lean_meta_grind_inst_beq_check_result_beq(
     a: lean_types::lean::meta::tactic::grind::check_result::CheckResult,
@@ -805,6 +823,16 @@ pub fn lean_meta_grind_inst_inhabited_origin()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(<lean_types::lean::meta::tactic::grind::theorems::Origin as Inhabited>::default_value())
 }
+/// `Lean.Meta.Grind.instInhabitedParentSet.default`.
+pub fn lean_meta_grind_inst_inhabited_parent_set_default()
+-> lean_types::lean::meta::tactic::grind::types::ParentSet {
+    <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedParentSet`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_parent_set()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ParentSet>>::mk(<lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value())
+}
 /// `Lean.Meta.Grind.instInhabitedSolverTerms.default`.
 pub fn lean_meta_grind_inst_inhabited_solver_terms_default()
 -> lean_types::lean::meta::tactic::grind::types::SolverTerms {
@@ -887,6 +915,18 @@ pub fn lean_meta_grind_inst_repr_split_status()
 -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::split::SplitStatus> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::split::SplitStatus> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::split::SplitStatus>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_repr_split_status_closure()))
 }
+/// `Lean.Meta.Grind.instInhabitedSymbolPriorities.default`.
+pub fn lean_meta_grind_inst_inhabited_symbol_priorities_default()
+-> lean_types::lean::meta::tactic::grind::extension::SymbolPriorities {
+    <lean_types::lean::meta::tactic::grind::extension::SymbolPriorities as Inhabited>::default_value(
+    )
+}
+/// `Lean.Meta.Grind.instInhabitedSymbolPriorities`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_symbol_priorities() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::extension::SymbolPriorities,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities>>::mk(<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities as Inhabited>::default_value())
+}
 /// `Lean.Meta.Grind.instInhabitedSymbolPriorityEntry.default`.
 pub fn lean_meta_grind_inst_inhabited_symbol_priority_entry_default()
 -> lean_types::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry {
@@ -909,6 +949,23 @@ pub fn lean_meta_grind_inst_inhabited_theorem_guard()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::TheoremGuard>
 {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::TheoremGuard> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::TheoremGuard>>::mk(<lean_types::lean::meta::tactic::grind::types::TheoremGuard as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.UnitLike.instInhabitedState.default`.
+pub fn lean_meta_grind_unit_like_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::types::UnitLikeState {
+    <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.UnitLike.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_unit_like_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::types::UnitLikeState,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::types::UnitLikeState,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value(),
+    )
 }
 /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.instReprStartsWithResult.repr`.
 pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result_repr(

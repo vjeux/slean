@@ -1337,6 +1337,10 @@ pub mod kinds {
     #[lean(field = "isProof", get = is_proof, ty = bool)]
     #[lean(field = "isInstance", get = is_instance, ty = bool)]
     pub struct ProofInstArgInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::sym_m::ProofInstInfo as crate::lean::meta::sym::sym_m::ProofInstInfoApi>::mk(<lean_obj::LArray<crate::lean::meta::sym::sym_m::ProofInstArgInfo>>::new()))]
+    #[lean(name = "Lean.Meta.Sym.ProofInstInfo", rust = crate::lean::meta::sym::sym_m::ProofInstInfo, structure)]
+    #[lean(field = "argsInfo", get = args_info, ty = lean_obj::LArray<crate::lean::meta::sym::sym_m::ProofInstArgInfo>)]
     pub struct ProofInstInfo;
     pub struct SharedExprs;
     pub struct SymState;

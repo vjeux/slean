@@ -173,6 +173,17 @@ pub fn lean_meta_inst_repr_simp_congr_theorem() -> lean_types::init::data::repr:
         lean_meta_inst_repr_simp_congr_theorem_closure(),
     ))
 }
+/// `Lean.Meta.instInhabitedSimpCongrTheorems.default`.
+pub fn lean_meta_inst_inhabited_simp_congr_theorems_default()
+-> lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems {
+    <lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedSimpCongrTheorems`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_simp_congr_theorems() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems>>::mk(<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems as Inhabited>::default_value())
+}
 /// `Lean.Meta.instInhabitedSimpEntry.default`.
 pub fn lean_meta_inst_inhabited_simp_entry_default()
 -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry {

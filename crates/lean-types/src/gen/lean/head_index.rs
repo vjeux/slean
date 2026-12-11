@@ -165,7 +165,7 @@ impl lean_obj::HashEq for kinds::HeadIndex {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::BEq, lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::fvar(<crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(default = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::fvar(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.HeadIndex", rust = crate::lean::head_index::HeadIndex, inductive)]
     #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::fvar(fvar_id), fields(fvar_id: crate::lean::expr::FVarId = "fvarId"))]
     #[lean(ctor = "mvar", variant = Mvar, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::mvar(mvar_id), fields(mvar_id: crate::lean::expr::MVarId = "mvarId"))]

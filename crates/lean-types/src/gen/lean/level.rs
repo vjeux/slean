@@ -396,5 +396,13 @@ pub mod kinds {
     pub struct Level;
     pub struct Context;
     pub struct Result;
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::level::LevelMVarId as crate::lean::level::LevelMVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+    #[lean(name = "Lean.LevelMVarId", rust = crate::lean::level::LevelMVarId, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(raw = name)]
+    #[lean(reprfield = "name", get = name)]
     pub struct LevelMVarId;
 }

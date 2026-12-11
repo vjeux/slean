@@ -6333,6 +6333,9 @@ pub mod kinds {
     pub struct AsyncConsts;
     pub struct AsyncContext;
     pub struct ConstPromiseVal;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "_private.Lean.Environment.0.Lean.Environment.RealizeConstKey", rust = crate::lean::environment::RealizeConstKey, structure)]
+    #[lean(raw = const_name)]
     pub struct RealizeConstKey;
     pub struct RealizeConstResult;
     pub struct ImportedModule;

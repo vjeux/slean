@@ -338,6 +338,10 @@ impl TransferEncodingApi for TransferEncoding {
 pub mod kinds {
     pub struct Header<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Connection;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Std.Http.Header.ContentLength", rust = crate::lean_std::http::data::headers::basic::ContentLength, structure)]
+    #[lean(raw = length)]
+    #[lean(reprfield = "length", get = length)]
     pub struct ContentLength;
     #[derive(lean_derive::BEq, lean_derive::Repr)]
     #[lean(name = "Std.Http.Header.Expect", rust = crate::lean_std::http::data::headers::basic::Expect, structure)]

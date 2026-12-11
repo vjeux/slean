@@ -1197,6 +1197,10 @@ impl CacheServiceScopeImplApi for CacheServiceScopeImpl {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::config::cache::Cache as crate::lake::config::cache::CacheApi>::mk(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lake.Cache", rust = crate::lake::config::cache::Cache, structure)]
+    #[lean(field = "dir", get = dir, ty = crate::init::system::file_path::FilePath)]
     pub struct Cache;
     pub struct Entry;
     #[derive(lean_derive::Inhabited)]

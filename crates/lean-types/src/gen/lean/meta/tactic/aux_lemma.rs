@@ -154,5 +154,9 @@ impl lean_obj::HashEq for kinds::AuxLemmaKey {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AuxLemmaKey;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::aux_lemma::AuxLemmas as crate::lean::meta::tactic::aux_lemma::AuxLemmasApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+    #[lean(name = "Lean.Meta.AuxLemmas", rust = crate::lean::meta::tactic::aux_lemma::AuxLemmas, structure)]
+    #[lean(field = "lemmas", get = lemmas, ty = lean_obj::Obj)]
     pub struct AuxLemmas;
 }

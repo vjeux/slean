@@ -32,5 +32,10 @@ impl FilePathApi for FilePath {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Hashable, lean_derive::Inhabited, lean_derive::DecidableEq)]
+    #[lean(default = <crate::init::system::file_path::FilePath as crate::init::system::file_path::FilePathApi>::mk(lean_obj::LString::new("")))]
+    #[lean(name = "System.FilePath", rust = crate::init::system::file_path::FilePath, structure)]
+    #[lean(field = "toString", get = to_string, ty = lean_obj::LString)]
+    #[lean(raw = to_string)]
     pub struct FilePath;
 }

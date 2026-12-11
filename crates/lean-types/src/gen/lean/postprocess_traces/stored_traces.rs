@@ -49,5 +49,9 @@ impl StoredTraceApi for StoredTrace {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::postprocess_traces::stored_traces::StoredTrace as crate::lean::postprocess_traces::stored_traces::StoredTraceApi>::mk(<lean_obj::LArray<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>>::new()))]
+    #[lean(name = "Lean.PostprocessTraces.StoredTrace", rust = crate::lean::postprocess_traces::stored_traces::StoredTrace, structure)]
+    #[lean(field = "messages", get = messages, ty = lean_obj::LArray<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>)]
     pub struct StoredTrace;
 }

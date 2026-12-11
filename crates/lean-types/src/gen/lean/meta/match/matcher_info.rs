@@ -602,11 +602,16 @@ pub mod kinds {
     #[lean(reprfield = "numOverlaps", get = num_overlaps)]
     #[lean(reprfield = "hasUnitThunk", get = has_unit_thunk)]
     pub struct AltParamInfo;
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::r#match::matcher_info::DiscrInfo as crate::lean::meta::r#match::matcher_info::DiscrInfoApi>::mk(<crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Meta.Match.DiscrInfo", rust = crate::lean::meta::r#match::matcher_info::DiscrInfo, structure)]
+    #[lean(field = "hName?", get = h_name_q, ty = crate::Option<crate::init::prelude::Name>)]
+    #[lean(reprfield = "hName?", get = h_name_q)]
     pub struct DiscrInfo;
     pub struct Entry;
     pub struct State;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::meta::r#match::matcher_info::MatcherInfo as crate::lean::meta::r#match::matcher_info::MatcherInfoApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <lean_obj::LArray<crate::lean::meta::r#match::matcher_info::AltParamInfo>>::new(), <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none(), <lean_obj::LArray<crate::lean::meta::r#match::matcher_info::DiscrInfo>>::new(), <crate::lean::meta::r#match::matcher_info::Overlaps as crate::lean::meta::r#match::matcher_info::OverlapsApi>::mk(<crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean_std::data::tree_set::basic::TreeSet<lean_obj::Nat>> as crate::lean_std::data::hash_map::basic::HashMapApi<lean_obj::Nat, crate::lean_std::data::tree_set::basic::TreeSet<lean_obj::Nat>>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<lean_obj::Nat, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<lean_obj::Nat, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<lean_obj::Nat, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<lean_obj::Nat, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Nat, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<lean_obj::Nat, lean_obj::Obj>>::nil(); 16])))))))]
+    #[lean(default = <crate::lean::meta::r#match::matcher_info::MatcherInfo as crate::lean::meta::r#match::matcher_info::MatcherInfoApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <lean_obj::LArray<crate::lean::meta::r#match::matcher_info::AltParamInfo>>::new(), <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none(), <lean_obj::LArray<crate::lean::meta::r#match::matcher_info::DiscrInfo>>::new(), <crate::lean::meta::r#match::matcher_info::Overlaps as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Meta.Match.MatcherInfo", rust = crate::lean::meta::r#match::matcher_info::MatcherInfo, structure)]
     #[lean(field = "numParams", get = num_params, ty = lean_obj::Nat)]
     #[lean(field = "numDiscrs", get = num_discrs, ty = lean_obj::Nat)]
@@ -615,5 +620,9 @@ pub mod kinds {
     #[lean(field = "discrInfos", get = discr_infos, ty = lean_obj::LArray<crate::lean::meta::r#match::matcher_info::DiscrInfo>)]
     #[lean(field = "overlaps", get = overlaps, ty = crate::lean::meta::r#match::matcher_info::Overlaps)]
     pub struct MatcherInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::r#match::matcher_info::Overlaps as crate::lean::meta::r#match::matcher_info::OverlapsApi>::mk(<crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean_std::data::tree_set::basic::TreeSet<lean_obj::Nat>> as crate::lean_std::data::hash_map::basic::HashMapApi<lean_obj::Nat, crate::lean_std::data::tree_set::basic::TreeSet<lean_obj::Nat>>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<lean_obj::Nat, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<lean_obj::Nat, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<lean_obj::Nat, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<lean_obj::Nat, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Nat, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<lean_obj::Nat, lean_obj::Obj>>::nil(); 16]))))))]
+    #[lean(name = "Lean.Meta.Match.Overlaps", rust = crate::lean::meta::r#match::matcher_info::Overlaps, structure)]
+    #[lean(field = "map", get = map, ty = crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean_std::data::tree_set::basic::TreeSet<lean_obj::Nat>>)]
     pub struct Overlaps;
 }

@@ -355,7 +355,7 @@ pub mod kinds {
     #[lean(field = "opts", get = opts, ty = lean_obj::Obj)]
     pub struct Dependency;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lake::config::dependency::DependencySrc as crate::lake::config::dependency::DependencySrcApi>::path(<crate::init::system::file_path::FilePath as crate::init::system::file_path::FilePathApi>::mk(lean_obj::LString::new("")), false))]
+    #[lean(default = <crate::lake::config::dependency::DependencySrc as crate::lake::config::dependency::DependencySrcApi>::path(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), false))]
     #[lean(name = "Lake.DependencySrc", rust = crate::lake::config::dependency::DependencySrc, inductive)]
     #[lean(ctor = "path", variant = Path, mk = <crate::lake::config::dependency::DependencySrc as crate::lake::config::dependency::DependencySrcApi>::path(dir, copy), fields(dir: crate::init::system::file_path::FilePath = "dir", copy: bool = "copy"))]
     #[lean(ctor = "git", variant = Git, mk = <crate::lake::config::dependency::DependencySrc as crate::lake::config::dependency::DependencySrcApi>::git(url, rev, sub_dir), fields(url: lean_obj::LString = "url", rev: crate::Option<lean_obj::LString> = "rev", sub_dir: crate::Option<crate::init::system::file_path::FilePath> = "subDir"))]

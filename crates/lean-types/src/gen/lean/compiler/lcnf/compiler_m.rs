@@ -415,7 +415,7 @@ pub mod kinds {
     pub struct MonadFVarSubst<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct MonadFVarSubstState<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::compiler::lcnf::compiler_m::NormFVarResult as crate::lean::compiler::lcnf::compiler_m::NormFVarResultApi>::fvar(<crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(default = <crate::lean::compiler::lcnf::compiler_m::NormFVarResult as crate::lean::compiler::lcnf::compiler_m::NormFVarResultApi>::fvar(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Compiler.LCNF.NormFVarResult", rust = crate::lean::compiler::lcnf::compiler_m::NormFVarResult, inductive)]
     #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::compiler::lcnf::compiler_m::NormFVarResult as crate::lean::compiler::lcnf::compiler_m::NormFVarResultApi>::fvar(fvar_id), fields(fvar_id: crate::lean::expr::FVarId = "fvarId"))]
     #[lean(ctor = "erased", variant = Erased, mk = <crate::lean::compiler::lcnf::compiler_m::NormFVarResult as crate::lean::compiler::lcnf::compiler_m::NormFVarResultApi>::erased(), fields())]

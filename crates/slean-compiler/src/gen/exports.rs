@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8e1a6533640d74c3
+//! ports.txt fingerprint: c57fff939b416c0c
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -5924,8 +5924,9 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_SpecParamInfo_user_elim___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.user.elim._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Compiler_LCNF_instInhabitedSpecState, l_Lean_Compiler_LCNF_instInhabitedSpecState_default, l_Lean_Compiler_LCNF_specExtension];
+    globals [l_Lean_Compiler_LCNF_specExtension];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Compiler_LCNF_instInhabitedSpecState_default "Lean.Compiler.LCNF.instInhabitedSpecState.default", constant l_Lean_Compiler_LCNF_instInhabitedSpecState "Lean.Compiler.LCNF.instInhabitedSpecState", init l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2_ -> l_Lean_Compiler_LCNF_specExtension, init l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_SpecInfo_513551779____hygCtx___hyg_2_] meta [];
     global l_Lean_Compiler_LCNF_instInhabitedSpecEntry = crate::derived::lean_compiler_lcnf_inst_inhabited_spec_entry;
     global l_Lean_Compiler_LCNF_instInhabitedSpecEntry_default = crate::derived::lean_compiler_lcnf_inst_inhabited_spec_entry_default;
     global l_Lean_Compiler_LCNF_instInhabitedSpecParamInfo = crate::derived::lean_compiler_lcnf_inst_inhabited_spec_param_info;
@@ -5935,6 +5936,8 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_instReprSpecParamInfo_repr___boxed;
     }
     global l_Lean_Compiler_LCNF_instReprSpecParamInfo = crate::derived::lean_compiler_lcnf_inst_repr_spec_param_info;
+    global l_Lean_Compiler_LCNF_instInhabitedSpecState = crate::derived::lean_compiler_lcnf_inst_inhabited_spec_state;
+    global l_Lean_Compiler_LCNF_instInhabitedSpecState_default = crate::derived::lean_compiler_lcnf_inst_inhabited_spec_state_default;
     port "Lean.Compiler.LCNF.computeSpecEntries" = crate::lcnf::spec_info::compute_spec_entries {
         fn l_Lean_Compiler_LCNF_computeSpecEntries(x0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x1: lean_obj::Obj, x2: &lean_obj::LArray<lean_types::Boxed<bool>>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::spec_info::SpecEntry> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_computeSpecEntries___boxed;

@@ -892,14 +892,17 @@ impl UserIdApi for UserId {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Inhabited, lean_derive::DecidableEq)]
     #[lean(default = <crate::lean_std::r#async::system::CPUInfo as crate::lean_std::r#async::system::CPUInfoApi>::mk(lean_obj::LString::new(""), lean_obj::Nat::from_u64(0), <crate::lean_std::r#async::system::CPUTimes as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Std.Async.System.CPUInfo", rust = crate::lean_std::r#async::system::CPUInfo, structure)]
     #[lean(field = "model", get = model, ty = lean_obj::LString)]
     #[lean(field = "speed", get = speed, ty = lean_obj::Nat)]
     #[lean(field = "times", get = times, ty = crate::lean_std::r#async::system::CPUTimes)]
+    #[lean(raw = model)]
+    #[lean(raw = speed)]
+    #[lean(raw = times)]
     pub struct CPUInfo;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Inhabited, lean_derive::DecidableEq)]
     #[lean(default = <crate::lean_std::r#async::system::CPUTimes as crate::lean_std::r#async::system::CPUTimesApi>::mk(<crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0))))]
     #[lean(name = "Std.Async.System.CPUTimes", rust = crate::lean_std::r#async::system::CPUTimes, structure)]
     #[lean(field = "userTime", get = user_time, ty = crate::lean_std::time::internal::unit_val::UnitVal)]
@@ -907,11 +910,25 @@ pub mod kinds {
     #[lean(field = "systemTime", get = system_time, ty = crate::lean_std::time::internal::unit_val::UnitVal)]
     #[lean(field = "idleTime", get = idle_time, ty = crate::lean_std::time::internal::unit_val::UnitVal)]
     #[lean(field = "interruptTime", get = interrupt_time, ty = crate::lean_std::time::internal::unit_val::UnitVal)]
+    #[lean(raw = user_time)]
+    #[lean(raw = nice_time)]
+    #[lean(raw = system_time)]
+    #[lean(raw = idle_time)]
+    #[lean(raw = interrupt_time)]
     pub struct CPUTimes;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::r#async::system::Environment as crate::lean_std::r#async::system::EnvironmentApi>::mk(<crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::LString> as crate::lean_std::data::hash_map::basic::HashMapApi<lean_obj::LString, lean_obj::LString>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<lean_obj::LString, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<lean_obj::LString, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<lean_obj::LString, lean_obj::Obj>>::nil(); 16]))))))]
+    #[lean(name = "Std.Async.System.Environment", rust = crate::lean_std::r#async::system::Environment, structure)]
+    #[lean(field = "toHashMap", get = to_hash_map, ty = crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::LString>)]
     pub struct Environment;
+    #[derive(lean_derive::Inhabited, lean_derive::DecidableEq, lean_derive::Ord)]
+    #[lean(default = <crate::lean_std::r#async::system::GroupId as crate::lean_std::r#async::system::GroupIdApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Std.Async.System.GroupId", rust = crate::lean_std::r#async::system::GroupId, structure)]
+    #[lean(field = "toNat", get = to_nat, ty = lean_obj::Nat)]
+    #[lean(raw = to_nat)]
     pub struct GroupId;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean_std::r#async::system::GroupInfo as crate::lean_std::r#async::system::GroupInfoApi>::mk(lean_obj::LString::new(""), <crate::lean_std::r#async::system::GroupId as crate::lean_std::r#async::system::GroupIdApi>::mk(lean_obj::Nat::from_u64(0)), <lean_obj::LArray<lean_obj::LString>>::new()))]
+    #[lean(default = <crate::lean_std::r#async::system::GroupInfo as crate::lean_std::r#async::system::GroupInfoApi>::mk(lean_obj::LString::new(""), <crate::lean_std::r#async::system::GroupId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<lean_obj::LString>>::new()))]
     #[lean(name = "Std.Async.System.GroupInfo", rust = crate::lean_std::r#async::system::GroupInfo, structure)]
     #[lean(field = "groupName", get = group_name, ty = lean_obj::LString)]
     #[lean(field = "groupId", get = group_id, ty = crate::lean_std::r#async::system::GroupId)]
@@ -929,7 +946,7 @@ pub mod kinds {
     #[lean(reprfield = "version", get = version)]
     #[lean(reprfield = "machine", get = machine)]
     pub struct OSInfo;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Inhabited, lean_derive::DecidableEq)]
     #[lean(default = <crate::lean_std::r#async::system::SystemUser as crate::lean_std::r#async::system::SystemUserApi>::mk(lean_obj::LString::new(""), <crate::Option<crate::lean_std::r#async::system::UserId> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean_std::r#async::system::GroupId> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Std.Async.System.SystemUser", rust = crate::lean_std::r#async::system::SystemUser, structure)]
     #[lean(field = "username", get = username, ty = lean_obj::LString)]
@@ -937,6 +954,16 @@ pub mod kinds {
     #[lean(field = "groupId", get = group_id, ty = crate::Option<crate::lean_std::r#async::system::GroupId>)]
     #[lean(field = "shell", get = shell, ty = crate::Option<lean_obj::LString>)]
     #[lean(field = "homeDir", get = home_dir, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(raw = username)]
+    #[lean(raw = user_id)]
+    #[lean(raw = group_id)]
+    #[lean(raw = shell)]
+    #[lean(raw = home_dir)]
     pub struct SystemUser;
+    #[derive(lean_derive::Inhabited, lean_derive::DecidableEq, lean_derive::Ord)]
+    #[lean(default = <crate::lean_std::r#async::system::UserId as crate::lean_std::r#async::system::UserIdApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Std.Async.System.UserId", rust = crate::lean_std::r#async::system::UserId, structure)]
+    #[lean(field = "toNat", get = to_nat, ty = lean_obj::Nat)]
+    #[lean(raw = to_nat)]
     pub struct UserId;
 }

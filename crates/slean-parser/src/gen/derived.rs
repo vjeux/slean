@@ -330,6 +330,16 @@ pub fn lean_inst_inhabited_verso_doc_string()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoDocString> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoDocString> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::extension::VersoDocString>>::mk(<lean_types::lean::doc_string::extension::VersoDocString as Inhabited>::default_value())
 }
+/// `Lean.instInhabitedVersoModuleDocs.default`.
+pub fn lean_inst_inhabited_verso_module_docs_default()
+-> lean_types::lean::doc_string::extension::VersoModuleDocs {
+    <lean_types::lean::doc_string::extension::VersoModuleDocs as Inhabited>::default_value()
+}
+/// `Lean.instInhabitedVersoModuleDocs`: its default (a one-field class is its field).
+pub fn lean_inst_inhabited_verso_module_docs()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoModuleDocs> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoModuleDocs> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::extension::VersoModuleDocs>>::mk(<lean_types::lean::doc_string::extension::VersoModuleDocs as Inhabited>::default_value())
+}
 /// `Lean.VersoModuleDocs.instInhabitedSnippet.default`.
 pub fn lean_verso_module_docs_inst_inhabited_snippet_default()
 -> lean_types::lean::doc_string::extension::Snippet {

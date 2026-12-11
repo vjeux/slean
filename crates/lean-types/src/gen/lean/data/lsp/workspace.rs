@@ -390,6 +390,10 @@ impl WorkspaceFolderApi for WorkspaceFolder {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DidChangeWatchedFilesParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DidChangeWatchedFilesRegistrationOptions", rust = crate::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions, structure)]
+    #[lean(field = "watchers", get = watchers, ty = lean_obj::LArray<crate::lean::data::lsp::workspace::FileSystemWatcher>)]
+    #[lean(mk = <crate::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions as crate::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptionsApi>::mk(watchers))]
     pub struct DidChangeWatchedFilesRegistrationOptions;
     pub struct FileEvent;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]

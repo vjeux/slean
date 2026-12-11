@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a36b8a2475931ed2
+//! ports.txt fingerprint: 9e9daf1bbf8bcf42
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -2482,12 +2482,21 @@ lean_obj::export! {
         l_Lean_Widget_HighlightedSubexprInfo_highlighted_elim___redArg(O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.highlighted.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Widget_HighlightedSubexprInfo_subexpr_elim(O, O, O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.subexpr.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Widget_HighlightedSubexprInfo_subexpr_elim___redArg(O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.subexpr.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams_fromJson(O) -> O; // Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson def (TObject) : Object
-        l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams_toJson(O) -> O; // Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson def (TObject) : TObject
     ];
-    aliases [l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams, l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams];
-    globals [l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams, l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams_default];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Widget_instInhabitedMsgToInteractive_default "Lean.Widget.instInhabitedMsgToInteractive.default", constant l_Lean_Widget_instInhabitedMsgToInteractive "Lean.Widget.instInhabitedMsgToInteractive", init l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2_, init l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_1454953308____hygCtx___hyg_2_, init l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_616148837____hygCtx___hyg_2_, init l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_3220324137____hygCtx___hyg_2_, constant l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams_default "Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams.default", constant l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams "Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams", init l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2_, init l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_2425369468____hygCtx___hyg_2_, constant l_Lean_Widget_instInhabitedHighlightedMsgEmbed_default "Lean.Widget.instInhabitedHighlightedMsgEmbed.default", constant l_Lean_Widget_instInhabitedHighlightedMsgEmbed "Lean.Widget.instInhabitedHighlightedMsgEmbed", init l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_2782638367____hygCtx___hyg_2_] meta [];
+    port "Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson" = crate::derived::lean_widget_inst_from_json_get_interactive_diagnostics_params_from_json {
+        fn l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams>;
+    }
+    global l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams = crate::derived::lean_widget_inst_from_json_get_interactive_diagnostics_params;
+    global l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams = crate::derived::lean_widget_inst_inhabited_get_interactive_diagnostics_params;
+    global l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams_default = crate::derived::lean_widget_inst_inhabited_get_interactive_diagnostics_params_default;
+    port "Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson" = crate::derived::lean_widget_inst_to_json_get_interactive_diagnostics_params_to_json {
+        fn l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams_toJson(x0: lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams = crate::derived::lean_widget_inst_to_json_get_interactive_diagnostics_params;
     global l_Lean_Widget_instInhabitedHighlightedMsgEmbed = crate::derived::lean_widget_inst_inhabited_highlighted_msg_embed;
     global l_Lean_Widget_instInhabitedHighlightedMsgEmbed_default = crate::derived::lean_widget_inst_inhabited_highlighted_msg_embed_default;
     global l_Lean_Widget_instInhabitedInfoPopup = crate::derived::lean_widget_inst_inhabited_info_popup;
@@ -5302,10 +5311,8 @@ lean_obj::export! {
         l_Lean_Widget_PanelWidgetsExtEntry_global_elim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.global.elim._redArg def (Object, TObject) : TObject
         l_Lean_Widget_PanelWidgetsExtEntry_local_elim(O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.local.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Widget_PanelWidgetsExtEntry_local_elim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.local.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_instFromJsonWidgetSource_fromJson(O) -> O; // Lean.Widget.instFromJsonWidgetSource.fromJson def (TObject) : Object
-        l_Lean_Widget_instToJsonWidgetSource_toJson(O) -> O; // Lean.Widget.instToJsonWidgetSource.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Widget_instFromJsonWidgetSource, l_Lean_Widget_instInhabitedWidgetSource, l_Lean_Widget_instInhabitedWidgetSource_default, l_Lean_Widget_instToJsonWidgetSource];
+    aliases [];
     globals [l_Lean_Widget_widgetModuleAttrImpl, l___private_Lean_Widget_UserWidget_0__Lean_Widget_panelWidgetsExt, l___private_Lean_Widget_UserWidget_0__Lean_Widget_builtinModulesRef, l___private_Lean_Widget_UserWidget_0__Lean_Widget_moduleRegistry];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_2402277489____hygCtx___hyg_2_ -> l___private_Lean_Widget_UserWidget_0__Lean_Widget_builtinModulesRef, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_925824488____hygCtx___hyg_2_ -> l___private_Lean_Widget_UserWidget_0__Lean_Widget_moduleRegistry, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2_ -> l_Lean_Widget_widgetModuleAttrImpl, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_2369312278____hygCtx___hyg_2_, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2_ -> l___private_Lean_Widget_UserWidget_0__Lean_Widget_panelWidgetsExt, init l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_915949662____hygCtx___hyg_2_] meta [];
@@ -5327,6 +5334,16 @@ lean_obj::export! {
         fn l_Lean_Widget_instToJsonUserWidgetDefinition_toJson(x0: lean_types::lean::widget::user_widget::UserWidgetDefinition) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Widget_instToJsonUserWidgetDefinition = crate::derived::lean_widget_inst_to_json_user_widget_definition;
+    port "Lean.Widget.instFromJsonWidgetSource.fromJson" = crate::derived::lean_widget_inst_from_json_widget_source_from_json {
+        fn l_Lean_Widget_instFromJsonWidgetSource_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::widget::user_widget::WidgetSource>;
+    }
+    global l_Lean_Widget_instFromJsonWidgetSource = crate::derived::lean_widget_inst_from_json_widget_source;
+    global l_Lean_Widget_instInhabitedWidgetSource = crate::derived::lean_widget_inst_inhabited_widget_source;
+    global l_Lean_Widget_instInhabitedWidgetSource_default = crate::derived::lean_widget_inst_inhabited_widget_source_default;
+    port "Lean.Widget.instToJsonWidgetSource.toJson" = crate::derived::lean_widget_inst_to_json_widget_source_to_json {
+        fn l_Lean_Widget_instToJsonWidgetSource_toJson(x0: lean_types::lean::widget::user_widget::WidgetSource) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Widget_instToJsonWidgetSource = crate::derived::lean_widget_inst_to_json_widget_source;
     port "Lean.Widget.addBuiltinModule" = crate::widget::user_widget::exports::add_builtin_module {
         fn l_Lean_Widget_addBuiltinModule(x0: lean_types::init::prelude::Name, x1: lean_types::lean::widget::types::Module, x2: void) -> eio ();
         boxed l_Lean_Widget_addBuiltinModule___boxed;

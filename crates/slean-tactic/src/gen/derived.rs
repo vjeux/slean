@@ -104,6 +104,24 @@ pub fn lean_meta_inst_repr_custom_eliminator()
 -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminator> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminator> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::CustomEliminator>>::mk(lean_obj::Value::into_obj(lean_meta_inst_repr_custom_eliminator_closure()))
 }
+/// `Lean.Meta.instInhabitedCustomEliminators.default`.
+pub fn lean_meta_inst_inhabited_custom_eliminators_default()
+-> lean_types::lean::meta::tactic::elim_info::CustomEliminators {
+    <lean_types::lean::meta::tactic::elim_info::CustomEliminators as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedCustomEliminators`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_custom_eliminators() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::elim_info::CustomEliminators,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::elim_info::CustomEliminators,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::elim_info::CustomEliminators,
+    >>::mk(
+        <lean_types::lean::meta::tactic::elim_info::CustomEliminators as Inhabited>::default_value(
+        ),
+    )
+}
 /// `Lean.Meta.instInhabitedElimAltInfo.default`.
 pub fn lean_meta_inst_inhabited_elim_alt_info_default()
 -> lean_types::lean::meta::tactic::elim_info::ElimAltInfo {
@@ -149,6 +167,16 @@ pub fn lean_meta_extract_lets_inst_inhabited_state_default()
 pub fn lean_meta_extract_lets_inst_inhabited_state()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::lets::State> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::lets::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::lets::State>>::mk(<lean_types::lean::meta::tactic::lets::State as Inhabited>::default_value())
+}
+/// `Lean.Meta.instInhabitedFVarSubst.default`.
+pub fn lean_meta_inst_inhabited_fvar_subst_default()
+-> lean_types::lean::meta::tactic::f_var_subst::FVarSubst {
+    <lean_types::lean::meta::tactic::f_var_subst::FVarSubst as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedFVarSubst`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_fvar_subst()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::f_var_subst::FVarSubst> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::f_var_subst::FVarSubst> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::f_var_subst::FVarSubst>>::mk(<lean_types::lean::meta::tactic::f_var_subst::FVarSubst as Inhabited>::default_value())
 }
 /// `Lean.Meta.instInhabitedFunIndInfo.default`.
 pub fn lean_meta_inst_inhabited_fun_ind_info_default()

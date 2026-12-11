@@ -364,6 +364,16 @@ pub fn lean_meta_sym_inst_inhabited_proof_inst_arg_info()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo>>::mk(<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo as Inhabited>::default_value())
 }
+/// `Lean.Meta.Sym.instInhabitedProofInstInfo.default`.
+pub fn lean_meta_sym_inst_inhabited_proof_inst_info_default()
+-> lean_types::lean::meta::sym::sym_m::ProofInstInfo {
+    <lean_types::lean::meta::sym::sym_m::ProofInstInfo as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.instInhabitedProofInstInfo`: its default (a one-field class is its field).
+pub fn lean_meta_sym_inst_inhabited_proof_inst_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::ProofInstInfo>>::mk(<lean_types::lean::meta::sym::sym_m::ProofInstInfo as Inhabited>::default_value())
+}
 /// `Lean.Meta.Sym.Simp.instInhabitedConfig.default`.
 pub fn lean_meta_sym_simp_inst_inhabited_config_default()
 -> lean_types::lean::meta::sym::simp::simp_m::Config {

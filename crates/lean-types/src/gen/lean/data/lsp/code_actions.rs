@@ -1318,10 +1318,32 @@ impl crate::BoxedScalar for CodeActionTriggerKind {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct CodeAction;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CodeActionClientCapabilities", rust = crate::lean::data::lsp::code_actions::CodeActionClientCapabilities, structure)]
+    #[lean(field = "dynamicRegistration?", get = dynamic_registration_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "isPreferredSupport?", get = is_preferred_support_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "disabledSupport?", get = disabled_support_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "dataSupport?", get = data_support_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "honorsChangeAnnotations?", get = honors_change_annotations_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "codeActionLiteralSupport?", get = code_action_literal_support_q, ty = crate::Option<crate::lean::data::lsp::code_actions::CodeActionLiteralSupport>)]
+    #[lean(field = "resolveSupport?", get = resolve_support_q, ty = crate::Option<crate::lean::data::lsp::basic::ResolveSupport>)]
+    #[lean(mk = <crate::lean::data::lsp::code_actions::CodeActionClientCapabilities as crate::lean::data::lsp::code_actions::CodeActionClientCapabilitiesApi>::mk(dynamic_registration_q, is_preferred_support_q, disabled_support_q, data_support_q, honors_change_annotations_q, code_action_literal_support_q, resolve_support_q))]
     pub struct CodeActionClientCapabilities;
     pub struct CodeActionContext;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CodeActionDisabled", rust = crate::lean::data::lsp::code_actions::CodeActionDisabled, structure)]
+    #[lean(field = "reason", get = reason, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::code_actions::CodeActionDisabled as crate::lean::data::lsp::code_actions::CodeActionDisabledApi>::mk(reason))]
     pub struct CodeActionDisabled;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CodeActionLiteralSupport", rust = crate::lean::data::lsp::code_actions::CodeActionLiteralSupport, structure)]
+    #[lean(field = "codeActionKind", get = code_action_kind, ty = crate::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSet)]
+    #[lean(mk = <crate::lean::data::lsp::code_actions::CodeActionLiteralSupport as crate::lean::data::lsp::code_actions::CodeActionLiteralSupportApi>::mk(code_action_kind))]
     pub struct CodeActionLiteralSupport;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CodeActionLiteralSupportValueSet", rust = crate::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSet, structure)]
+    #[lean(field = "valueSet", get = value_set, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSet as crate::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSetApi>::mk(value_set))]
     pub struct CodeActionLiteralSupportValueSet;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.CodeActionOptions", rust = crate::lean::data::lsp::code_actions::CodeActionOptions, structure)]

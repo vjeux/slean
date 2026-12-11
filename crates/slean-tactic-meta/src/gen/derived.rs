@@ -16,6 +16,16 @@ pub fn lean_elab_tactic_try_inst_inhabited_try_suggestion_entry()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry>>::mk(<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry as Inhabited>::default_value())
 }
+/// `Lean.Meta.instInhabitedAuxLemmas.default`.
+pub fn lean_meta_inst_inhabited_aux_lemmas_default()
+-> lean_types::lean::meta::tactic::aux_lemma::AuxLemmas {
+    <lean_types::lean::meta::tactic::aux_lemma::AuxLemmas as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedAuxLemmas`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_aux_lemmas()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas>>::mk(<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas as Inhabited>::default_value())
+}
 /// `Lean.Meta.Ext.instBEqExtTheorem.beq`.
 pub fn lean_meta_ext_inst_beq_ext_theorem_beq(
     a: &lean_types::lean::meta::tactic::ext::ExtTheorem,

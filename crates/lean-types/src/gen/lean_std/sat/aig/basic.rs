@@ -1161,6 +1161,14 @@ pub mod kinds {
     pub struct Decl<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Entrypoint<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ExtendTarget<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(
+        lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited, lean_derive::DecidableEq,
+    )]
+    #[lean(default = <crate::lean_std::sat::aig::basic::Fanin as crate::lean_std::sat::aig::basic::FaninApi>::mk(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Std.Sat.AIG.Fanin", rust = crate::lean_std::sat::aig::basic::Fanin, structure)]
+    #[lean(field = "val", get = val, ty = lean_obj::Nat)]
+    #[lean(raw = val)]
+    #[lean(reprfield = "val", get = val)]
     pub struct Fanin;
     pub struct Ref<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RefVec<T0>(core::marker::PhantomData<fn() -> (T0,)>);

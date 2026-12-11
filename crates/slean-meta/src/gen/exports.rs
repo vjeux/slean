@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 03f7ccf214bfc9c1
+//! ports.txt fingerprint: b8eb4687d6574c0e
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -2052,8 +2052,10 @@ lean_obj::export! {
         l_Lean_Meta_Canonicalizer_CanonM_run___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Canonicalizer.CanonM.run._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_Canonicalizer_instInhabitedExprVisited, l_Lean_Meta_Canonicalizer_instInhabitedExprVisited_default, l_Lean_Meta_Canonicalizer_instInhabitedState];
+    globals [l_Lean_Meta_Canonicalizer_instInhabitedState];
     scalar_globals [];
+    global l_Lean_Meta_Canonicalizer_instInhabitedExprVisited = crate::derived::lean_meta_canonicalizer_inst_inhabited_expr_visited;
+    global l_Lean_Meta_Canonicalizer_instInhabitedExprVisited_default = crate::derived::lean_meta_canonicalizer_inst_inhabited_expr_visited_default;
     port "_private.Lean.Meta.Canonicalizer.0.Lean.Meta.Canonicalizer.mkKey" = crate::canonicalizer::exports::mk_key {
         fn l___private_Lean_Meta_Canonicalizer_0__Lean_Meta_Canonicalizer_mkKey(x0: lean_types::lean::expr::Expr, x1: slot scalar u8, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio u64 via lean_types::monad::MetaCanonM<'_>;
         boxed l___private_Lean_Meta_Canonicalizer_0__Lean_Meta_Canonicalizer_mkKey___boxed;
@@ -3078,7 +3080,7 @@ lean_obj::export! {
         l_Lean_Meta_DiscrTree_instReprKey_repr(O, O) -> O; // Lean.Meta.DiscrTree.instReprKey.repr def (TObject, @& TObject) : TObject
         l_Lean_Meta_DiscrTree_instReprKey_repr___boxed(O, O) -> O; // Lean.Meta.DiscrTree.instReprKey.repr (boxed)
     ];
-    aliases [l_Lean_Meta_DiscrTree_instBEqKey, l_Lean_Meta_DiscrTree_instHashableKey, l_Lean_Meta_DiscrTree_instReprKey];
+    aliases [l_Lean_Meta_DiscrTree_instHashableKey, l_Lean_Meta_DiscrTree_instReprKey];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_DiscrTree_instInhabitedKey_default "Lean.Meta.DiscrTree.instInhabitedKey.default", constant l_Lean_Meta_DiscrTree_instInhabitedKey "Lean.Meta.DiscrTree.instInhabitedKey"] meta [];
@@ -3086,6 +3088,7 @@ lean_obj::export! {
         fn l_Lean_Meta_DiscrTree_instBEqKey_beq(x0: &lean_types::lean::meta::discr_tree::types::Key, x1: &lean_types::lean::meta::discr_tree::types::Key) -> bool;
         boxed l_Lean_Meta_DiscrTree_instBEqKey_beq___boxed;
     }
+    global l_Lean_Meta_DiscrTree_instBEqKey = crate::derived::lean_meta_discr_tree_inst_beq_key;
     global l_Lean_Meta_DiscrTree_instInhabitedKey = crate::derived::lean_meta_discr_tree_inst_inhabited_key;
     global l_Lean_Meta_DiscrTree_instInhabitedKey_default = crate::derived::lean_meta_discr_tree_inst_inhabited_key_default;
     port "Lean.Meta.DiscrTree.Key.hash" = crate::discr_tree::types::exports::hash {
@@ -3201,8 +3204,10 @@ lean_obj::export! {
     forward [
     ];
     aliases [l_Lean_Meta_eqUnfoldThmSuffix, l_Lean_Meta_eqn1ThmSuffix, l_Lean_Meta_eqnThmSuffixBase, l_Lean_Meta_eqnThmSuffixBasePrefix, l_Lean_Meta_unfoldThmSuffix];
-    globals [l_Lean_Meta_backward_eqns_deepRecursiveSplit, l_Lean_Meta_backward_eqns_nonrecursive, l_Lean_Meta_eqnAffectingOptions, l_Lean_Meta_eqnOptionsExt, l_Lean_Meta_eqnsExt, l_Lean_Meta_instInhabitedEqnsExtState, l_Lean_Meta_instInhabitedEqnsExtState_default, l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef, l___private_Lean_Meta_Eqns_0__Lean_Meta_getUnfoldEqnFnsRef];
+    globals [l_Lean_Meta_backward_eqns_deepRecursiveSplit, l_Lean_Meta_backward_eqns_nonrecursive, l_Lean_Meta_eqnAffectingOptions, l_Lean_Meta_eqnOptionsExt, l_Lean_Meta_eqnsExt, l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef, l___private_Lean_Meta_Eqns_0__Lean_Meta_getUnfoldEqnFnsRef];
     scalar_globals [];
+    global l_Lean_Meta_instInhabitedEqnsExtState = crate::derived::lean_meta_inst_inhabited_eqns_ext_state;
+    global l_Lean_Meta_instInhabitedEqnsExtState_default = crate::derived::lean_meta_inst_inhabited_eqns_ext_state_default;
     port "Lean.Meta.isEqnReservedNameSuffix" = crate::eqns::exports::is_eqn_reserved_name_suffix {
         fn l_Lean_Meta_isEqnReservedNameSuffix(x0: lean_obj::LString) -> bool;
         boxed l_Lean_Meta_isEqnReservedNameSuffix___boxed;
@@ -4841,7 +4846,7 @@ lean_obj::export! {
         l_Lean_Meta_LazyDiscrTree_setTrie___redArg(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.setTrie._redArg def (@& TObject, Object, @& TObject, Void) : Object
         l_Lean_Meta_LazyDiscrTree_setTrie___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.setTrie._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_LazyDiscrTree_instBEqKey, l_Lean_Meta_LazyDiscrTree_instReprKey];
+    aliases [l_Lean_Meta_LazyDiscrTree_instReprKey];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_LazyDiscrTree_MatchClone_tmpStar "Lean.Meta.LazyDiscrTree.MatchClone.tmpStar", constant l_Lean_Meta_LazyDiscrTree_initCapacity "Lean.Meta.LazyDiscrTree.initCapacity"] meta [];
@@ -4849,6 +4854,7 @@ lean_obj::export! {
         fn l_Lean_Meta_LazyDiscrTree_instBEqKey_beq(x0: &lean_types::lean::meta::lazy_discr_tree::Key, x1: &lean_types::lean::meta::lazy_discr_tree::Key) -> bool;
         boxed l_Lean_Meta_LazyDiscrTree_instBEqKey_beq___boxed;
     }
+    global l_Lean_Meta_LazyDiscrTree_instBEqKey = crate::derived::lean_meta_lazy_discr_tree_inst_beq_key;
     global l_Lean_Meta_LazyDiscrTree_instInhabitedKey = crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_key;
     global l_Lean_Meta_LazyDiscrTree_instInhabitedKey_default = crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_key_default;
     global l_Lean_Meta_LazyDiscrTree_instInhabitedPartialMatch = crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_partial_match;
@@ -6725,10 +6731,12 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_instInhabitedUnificationHints, l_Lean_Meta_instInhabitedUnificationHints_default, l_Lean_Meta_unificationHintExtension, l___private_Lean_Meta_UnificationHint_0__Lean_Meta_config];
+    globals [l_Lean_Meta_unificationHintExtension, l___private_Lean_Meta_UnificationHint_0__Lean_Meta_config];
     scalar_globals [];
     global l_Lean_Meta_instInhabitedUnificationHintEntry = crate::derived::lean_meta_inst_inhabited_unification_hint_entry;
     global l_Lean_Meta_instInhabitedUnificationHintEntry_default = crate::derived::lean_meta_inst_inhabited_unification_hint_entry_default;
+    global l_Lean_Meta_instInhabitedUnificationHints = crate::derived::lean_meta_inst_inhabited_unification_hints;
+    global l_Lean_Meta_instInhabitedUnificationHints_default = crate::derived::lean_meta_inst_inhabited_unification_hints_default;
     port "Lean.Meta.tryUnificationHints" = crate::unification_hint::exports::try_unification_hints {
         fn l_Lean_Meta_tryUnificationHints(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_tryUnificationHints___boxed;
@@ -7168,7 +7176,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_meta_discrtree_types_pending;
-    global l_Lean_Meta_DiscrTree_instBEqKey = crate::derived::lean_meta_discr_tree_inst_beq_key;
     global l_Lean_Meta_DiscrTree_instHashableKey = crate::discr_tree::types::exports::inst_hashable_key;
 }
 
@@ -7269,11 +7276,6 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_3022255136____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_3022255136____hygCtx___hyg_4____boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_lazydiscrtree_pending;
-    global l_Lean_Meta_LazyDiscrTree_instBEqKey = crate::derived::lean_meta_lazy_discr_tree_inst_beq_key;
 }
 
 lean_obj::export! {

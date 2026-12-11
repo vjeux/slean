@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6b0429b4f676ce65
+//! ports.txt fingerprint: 37441d7cd50f1470
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -1596,9 +1596,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Basic] meta [];
     forward [
-        l_Lean_Meta_Match_instReprDiscrInfo_repr(O, O) -> O; // Lean.Meta.Match.instReprDiscrInfo.repr def (TObject, @& TObject) : TObject
-        l_Lean_Meta_Match_instReprDiscrInfo_repr___boxed(O, O) -> O; // Lean.Meta.Match.instReprDiscrInfo.repr (boxed)
-        l_Lean_Meta_Match_instReprDiscrInfo_repr___redArg(O) -> O; // Lean.Meta.Match.instReprDiscrInfo.repr._redArg def (TObject) : TObject
         l_Lean_Meta_Match_instReprMatcherInfo_repr(O, O) -> O; // Lean.Meta.Match.instReprMatcherInfo.repr def (Object, @& TObject) : TObject
         l_Lean_Meta_Match_instReprMatcherInfo_repr___boxed(O, O) -> O; // Lean.Meta.Match.instReprMatcherInfo.repr (boxed)
         l_Lean_Meta_Match_instReprMatcherInfo_repr___redArg(O) -> O; // Lean.Meta.Match.instReprMatcherInfo.repr._redArg def (Object) : TObject
@@ -1606,9 +1603,10 @@ lean_obj::export! {
         l_Lean_Meta_Match_instReprOverlaps_repr___boxed(O, O) -> O; // Lean.Meta.Match.instReprOverlaps.repr (boxed)
         l_Lean_Meta_Match_instReprOverlaps_repr___redArg(O) -> O; // Lean.Meta.Match.instReprOverlaps.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lean_Meta_Match_instReprDiscrInfo, l_Lean_Meta_Match_instReprMatcherInfo, l_Lean_Meta_Match_instReprOverlaps];
-    globals [l_Lean_Meta_Match_Extension_extension, l_Lean_Meta_Match_instInhabitedDiscrInfo, l_Lean_Meta_Match_instInhabitedDiscrInfo_default, l_Lean_Meta_Match_instInhabitedOverlaps, l_Lean_Meta_Match_instInhabitedOverlaps_default, l_Lean_Meta_matcherLikeExt];
+    aliases [l_Lean_Meta_Match_instReprMatcherInfo, l_Lean_Meta_Match_instReprOverlaps];
+    globals [l_Lean_Meta_Match_Extension_extension, l_Lean_Meta_matcherLikeExt];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Match_instInhabitedDiscrInfo_default "Lean.Meta.Match.instInhabitedDiscrInfo.default", constant l_Lean_Meta_Match_instInhabitedDiscrInfo "Lean.Meta.Match.instInhabitedDiscrInfo", constant l_Lean_Meta_Match_instInhabitedOverlaps_default "Lean.Meta.Match.instInhabitedOverlaps.default", constant l_Lean_Meta_Match_instInhabitedOverlaps "Lean.Meta.Match.instInhabitedOverlaps", constant l_Lean_Meta_Match_instInhabitedMatcherInfo_default "Lean.Meta.Match.instInhabitedMatcherInfo.default", constant l_Lean_Meta_Match_instInhabitedMatcherInfo "Lean.Meta.Match.instInhabitedMatcherInfo", constant l_Lean_Meta_Match_Extension_instInhabitedState "Lean.Meta.Match.Extension.instInhabitedState", init l___private_Lean_Meta_Match_MatcherInfo_0__Lean_Meta_Match_Extension_initFn_00___x40_Lean_Meta_Match_MatcherInfo_367541193____hygCtx___hyg_2_ -> l_Lean_Meta_Match_Extension_extension, init l___private_Lean_Meta_Match_MatcherInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Match_MatcherInfo_3189009982____hygCtx___hyg_2_ -> l_Lean_Meta_matcherLikeExt] meta [];
     port "Lean.Meta.Match.instBEqAltParamInfo.beq" = crate::derived::lean_meta_match_inst_beq_alt_param_info_beq {
         fn l_Lean_Meta_Match_instBEqAltParamInfo_beq(x0: &lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x1: &lean_types::lean::meta::r#match::matcher_info::AltParamInfo) -> bool;
         boxed l_Lean_Meta_Match_instBEqAltParamInfo_beq___boxed;
@@ -1622,8 +1620,18 @@ lean_obj::export! {
         red_arg l_Lean_Meta_Match_instReprAltParamInfo_repr___redArg(x0);
     }
     global l_Lean_Meta_Match_instReprAltParamInfo = crate::derived::lean_meta_match_inst_repr_alt_param_info;
+    global l_Lean_Meta_Match_instInhabitedDiscrInfo = crate::derived::lean_meta_match_inst_inhabited_discr_info;
+    global l_Lean_Meta_Match_instInhabitedDiscrInfo_default = crate::derived::lean_meta_match_inst_inhabited_discr_info_default;
+    port "Lean.Meta.Match.instReprDiscrInfo.repr" = crate::derived::lean_meta_match_inst_repr_discr_info_repr {
+        fn l_Lean_Meta_Match_instReprDiscrInfo_repr(x0: lean_types::lean::meta::r#match::matcher_info::DiscrInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Match_instReprDiscrInfo_repr___boxed;
+        red_arg l_Lean_Meta_Match_instReprDiscrInfo_repr___redArg(x0);
+    }
+    global l_Lean_Meta_Match_instReprDiscrInfo = crate::derived::lean_meta_match_inst_repr_discr_info;
     global l_Lean_Meta_Match_instInhabitedMatcherInfo = crate::derived::lean_meta_match_inst_inhabited_matcher_info;
     global l_Lean_Meta_Match_instInhabitedMatcherInfo_default = crate::derived::lean_meta_match_inst_inhabited_matcher_info_default;
+    global l_Lean_Meta_Match_instInhabitedOverlaps = crate::derived::lean_meta_match_inst_inhabited_overlaps;
+    global l_Lean_Meta_Match_instInhabitedOverlaps_default = crate::derived::lean_meta_match_inst_inhabited_overlaps_default;
     port "Lean.Meta.Match.Overlaps.isEmpty" = crate::match_::matcher_info::exports::overlaps_is_empty {
         fn l_Lean_Meta_Match_Overlaps_isEmpty(x0: &lean_types::lean::meta::r#match::matcher_info::Overlaps) -> bool;
         boxed l_Lean_Meta_Match_Overlaps_isEmpty___boxed;

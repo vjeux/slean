@@ -645,15 +645,23 @@ impl SocketAddressV6Api for SocketAddressV6 {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean_std::net::addr::IPAddr as crate::lean_std::net::addr::IPAddrApi>::v4(<crate::lean_std::net::addr::IPv4Addr as crate::lean_std::net::addr::IPv4AddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u8>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u8>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u8> as crate::BoxedApi<_>>::new(0u8); 4])))))]
+    #[lean(default = <crate::lean_std::net::addr::IPAddr as crate::lean_std::net::addr::IPAddrApi>::v4(<crate::lean_std::net::addr::IPv4Addr as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Std.Net.IPAddr", rust = crate::lean_std::net::addr::IPAddr, inductive)]
     #[lean(ctor = "v4", variant = V4, mk = <crate::lean_std::net::addr::IPAddr as crate::lean_std::net::addr::IPAddrApi>::v4(addr), fields(addr: crate::lean_std::net::addr::IPv4Addr = "addr"))]
     #[lean(ctor = "v6", variant = V6, mk = <crate::lean_std::net::addr::IPAddr as crate::lean_std::net::addr::IPAddrApi>::v6(addr), fields(addr: crate::lean_std::net::addr::IPv6Addr = "addr"))]
     pub struct IPAddr;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::net::addr::IPv4Addr as crate::lean_std::net::addr::IPv4AddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u8>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u8>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u8> as crate::BoxedApi<_>>::new(0u8); 4]))))]
+    #[lean(name = "Std.Net.IPv4Addr", rust = crate::lean_std::net::addr::IPv4Addr, structure)]
+    #[lean(field = "octets", get = octets, ty = crate::init::data::vector::basic::Vector<crate::Boxed<u8>>)]
     pub struct IPv4Addr;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::net::addr::IPv6Addr as crate::lean_std::net::addr::IPv6AddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u16>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u16>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u16> as crate::BoxedApi<_>>::new(0u16); 8]))))]
+    #[lean(name = "Std.Net.IPv6Addr", rust = crate::lean_std::net::addr::IPv6Addr, structure)]
+    #[lean(field = "segments", get = segments, ty = crate::init::data::vector::basic::Vector<crate::Boxed<u16>>)]
     pub struct IPv6Addr;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean_std::net::addr::InterfaceAddress as crate::lean_std::net::addr::InterfaceAddressApi>::mk(lean_obj::LString::new(""), <crate::lean_std::net::addr::MACAddr as crate::lean_std::net::addr::MACAddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u8>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u8>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u8> as crate::BoxedApi<_>>::new(0u8); 6]))), false, <crate::lean_std::net::addr::IPAddr as crate::derive::Inhabited>::default_value(), <crate::lean_std::net::addr::IPAddr as crate::derive::Inhabited>::default_value()))]
+    #[lean(default = <crate::lean_std::net::addr::InterfaceAddress as crate::lean_std::net::addr::InterfaceAddressApi>::mk(lean_obj::LString::new(""), <crate::lean_std::net::addr::MACAddr as crate::derive::Inhabited>::default_value(), false, <crate::lean_std::net::addr::IPAddr as crate::derive::Inhabited>::default_value(), <crate::lean_std::net::addr::IPAddr as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Std.Net.InterfaceAddress", rust = crate::lean_std::net::addr::InterfaceAddress, structure)]
     #[lean(field = "name", get = name, ty = lean_obj::LString)]
     #[lean(field = "physicalAddress", get = physical_address, ty = crate::lean_std::net::addr::MACAddr)]
@@ -661,6 +669,10 @@ pub mod kinds {
     #[lean(field = "address", get = address, ty = crate::lean_std::net::addr::IPAddr)]
     #[lean(field = "netMask", get = net_mask, ty = crate::lean_std::net::addr::IPAddr)]
     pub struct InterfaceAddress;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::net::addr::MACAddr as crate::lean_std::net::addr::MACAddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u8>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u8>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u8> as crate::BoxedApi<_>>::new(0u8); 6]))))]
+    #[lean(name = "Std.Net.MACAddr", rust = crate::lean_std::net::addr::MACAddr, structure)]
+    #[lean(field = "octets", get = octets, ty = crate::init::data::vector::basic::Vector<crate::Boxed<u8>>)]
     pub struct MACAddr;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean_std::net::addr::SocketAddress as crate::lean_std::net::addr::SocketAddressApi>::v4(<crate::lean_std::net::addr::SocketAddressV4 as crate::derive::Inhabited>::default_value()))]
@@ -669,13 +681,13 @@ pub mod kinds {
     #[lean(ctor = "v6", variant = V6, mk = <crate::lean_std::net::addr::SocketAddress as crate::lean_std::net::addr::SocketAddressApi>::v6(addr), fields(addr: crate::lean_std::net::addr::SocketAddressV6 = "addr"))]
     pub struct SocketAddress;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean_std::net::addr::SocketAddressV4 as crate::lean_std::net::addr::SocketAddressV4Api>::mk(<crate::lean_std::net::addr::IPv4Addr as crate::lean_std::net::addr::IPv4AddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u8>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u8>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u8> as crate::BoxedApi<_>>::new(0u8); 4]))), 0u16))]
+    #[lean(default = <crate::lean_std::net::addr::SocketAddressV4 as crate::lean_std::net::addr::SocketAddressV4Api>::mk(<crate::lean_std::net::addr::IPv4Addr as crate::derive::Inhabited>::default_value(), 0u16))]
     #[lean(name = "Std.Net.SocketAddressV4", rust = crate::lean_std::net::addr::SocketAddressV4, structure)]
     #[lean(field = "addr", get = addr, ty = crate::lean_std::net::addr::IPv4Addr)]
     #[lean(field = "port", get = port, ty = u16)]
     pub struct SocketAddressV4;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean_std::net::addr::SocketAddressV6 as crate::lean_std::net::addr::SocketAddressV6Api>::mk(<crate::lean_std::net::addr::IPv6Addr as crate::lean_std::net::addr::IPv6AddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u16>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u16>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u16> as crate::BoxedApi<_>>::new(0u16); 8]))), 0u16))]
+    #[lean(default = <crate::lean_std::net::addr::SocketAddressV6 as crate::lean_std::net::addr::SocketAddressV6Api>::mk(<crate::lean_std::net::addr::IPv6Addr as crate::derive::Inhabited>::default_value(), 0u16))]
     #[lean(name = "Std.Net.SocketAddressV6", rust = crate::lean_std::net::addr::SocketAddressV6, structure)]
     #[lean(field = "addr", get = addr, ty = crate::lean_std::net::addr::IPv6Addr)]
     #[lean(field = "port", get = port, ty = u16)]

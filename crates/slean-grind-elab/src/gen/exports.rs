@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0c65d8692a483b10
+//! ports.txt fingerprint: 0ca63df42bec6ba8
 
 lean_obj::export! {
     module lean_elab_tactic_grind = "Lean.Elab.Tactic.Grind";
@@ -173,41 +173,49 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Grind_instOrElseGrindTacticM___redArg() -> O; // Lean.Elab.Tactic.Grind.instOrElseGrindTacticM._redArg def (Void) : Object
         l_Lean_Elab_Tactic_Grind_instOrElseGrindTacticM___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.instOrElseGrindTacticM._redArg (boxed)
     ];
-    aliases [l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs, l_Lean_Elab_Tactic_Grind_instBEqDSimpCacheKey, l_Lean_Elab_Tactic_Grind_instBEqExtraTheorem, l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey, l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs, l_Lean_Elab_Tactic_Grind_instHashableDSimpCacheKey, l_Lean_Elab_Tactic_Grind_instHashableExtraTheorem, l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey];
+    aliases [];
     globals [l_Lean_Elab_Tactic_Grind_grindTacElabAttribute, l_Lean_Elab_Tactic_Grind_instAlternativeGrindTacticM];
     scalar_globals [];
     port "Lean.Elab.Tactic.Grind.instBEqDSimpArgs.beq" = crate::derived::lean_elab_tactic_grind_inst_beq_dsimp_args_beq {
         fn l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs_beq(x0: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs, x1: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs) -> bool;
         boxed l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs_beq___boxed;
     }
+    global l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs = crate::derived::lean_elab_tactic_grind_inst_beq_dsimp_args;
     port "Lean.Elab.Tactic.Grind.instHashableDSimpArgs.hash" = crate::derived::lean_elab_tactic_grind_inst_hashable_dsimp_args_hash {
         fn l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs_hash(x0: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs) -> u64;
         boxed l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs_hash___boxed;
     }
+    global l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs = crate::derived::lean_elab_tactic_grind_inst_hashable_dsimp_args;
     port "Lean.Elab.Tactic.Grind.instBEqDSimpCacheKey.beq" = crate::derived::lean_elab_tactic_grind_inst_beq_dsimp_cache_key_beq {
         fn l_Lean_Elab_Tactic_Grind_instBEqDSimpCacheKey_beq(x0: &lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey, x1: &lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey) -> bool;
         boxed l_Lean_Elab_Tactic_Grind_instBEqDSimpCacheKey_beq___boxed;
     }
+    global l_Lean_Elab_Tactic_Grind_instBEqDSimpCacheKey = crate::derived::lean_elab_tactic_grind_inst_beq_dsimp_cache_key;
     port "Lean.Elab.Tactic.Grind.instHashableDSimpCacheKey.hash" = crate::derived::lean_elab_tactic_grind_inst_hashable_dsimp_cache_key_hash {
         fn l_Lean_Elab_Tactic_Grind_instHashableDSimpCacheKey_hash(x0: &lean_types::lean::elab::tactic::grind::basic::DSimpCacheKey) -> u64;
         boxed l_Lean_Elab_Tactic_Grind_instHashableDSimpCacheKey_hash___boxed;
     }
+    global l_Lean_Elab_Tactic_Grind_instHashableDSimpCacheKey = crate::derived::lean_elab_tactic_grind_inst_hashable_dsimp_cache_key;
     port "Lean.Elab.Tactic.Grind.instBEqExtraTheorem.beq" = crate::derived::lean_elab_tactic_grind_inst_beq_extra_theorem_beq {
         fn l_Lean_Elab_Tactic_Grind_instBEqExtraTheorem_beq(x0: &lean_types::lean::elab::tactic::grind::basic::ExtraTheorem, x1: &lean_types::lean::elab::tactic::grind::basic::ExtraTheorem) -> bool;
         boxed l_Lean_Elab_Tactic_Grind_instBEqExtraTheorem_beq___boxed;
     }
+    global l_Lean_Elab_Tactic_Grind_instBEqExtraTheorem = crate::derived::lean_elab_tactic_grind_inst_beq_extra_theorem;
     port "Lean.Elab.Tactic.Grind.instHashableExtraTheorem.hash" = crate::derived::lean_elab_tactic_grind_inst_hashable_extra_theorem_hash {
         fn l_Lean_Elab_Tactic_Grind_instHashableExtraTheorem_hash(x0: &lean_types::lean::elab::tactic::grind::basic::ExtraTheorem) -> u64;
         boxed l_Lean_Elab_Tactic_Grind_instHashableExtraTheorem_hash___boxed;
     }
+    global l_Lean_Elab_Tactic_Grind_instHashableExtraTheorem = crate::derived::lean_elab_tactic_grind_inst_hashable_extra_theorem;
     port "Lean.Elab.Tactic.Grind.instBEqSimpCacheKey.beq" = crate::derived::lean_elab_tactic_grind_inst_beq_simp_cache_key_beq {
         fn l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey_beq(x0: &lean_types::lean::elab::tactic::grind::basic::SimpCacheKey, x1: &lean_types::lean::elab::tactic::grind::basic::SimpCacheKey) -> bool;
         boxed l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey_beq___boxed;
     }
+    global l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey = crate::derived::lean_elab_tactic_grind_inst_beq_simp_cache_key;
     port "Lean.Elab.Tactic.Grind.instHashableSimpCacheKey.hash" = crate::derived::lean_elab_tactic_grind_inst_hashable_simp_cache_key_hash {
         fn l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey_hash(x0: &lean_types::lean::elab::tactic::grind::basic::SimpCacheKey) -> u64;
         boxed l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey_hash___boxed;
     }
+    global l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey = crate::derived::lean_elab_tactic_grind_inst_hashable_simp_cache_key;
     port "Lean.Elab.Tactic.Grind.getGoals" = crate::basic::get_goals {
         fn l_Lean_Elab_Tactic_Grind_getGoals(x0: slot, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::List<lean_types::lean::meta::tactic::grind::types::Goal> via lean_types::monad::GrindTacticM<'_>;
         boxed l_Lean_Elab_Tactic_Grind_getGoals___boxed;
@@ -1779,18 +1787,6 @@ lean_obj::export! {
         boxed l_Lean_Elab_Command_withGrindTacticM___boxed;
         red_arg l_Lean_Elab_Command_withGrindTacticM___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Elab_Command_withGrindTacticM___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_grind_basic_pending;
-    global l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs = crate::derived::lean_elab_tactic_grind_inst_beq_dsimp_args;
-    global l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs = crate::derived::lean_elab_tactic_grind_inst_hashable_dsimp_args;
-    global l_Lean_Elab_Tactic_Grind_instBEqDSimpCacheKey = crate::derived::lean_elab_tactic_grind_inst_beq_dsimp_cache_key;
-    global l_Lean_Elab_Tactic_Grind_instHashableDSimpCacheKey = crate::derived::lean_elab_tactic_grind_inst_hashable_dsimp_cache_key;
-    global l_Lean_Elab_Tactic_Grind_instBEqExtraTheorem = crate::derived::lean_elab_tactic_grind_inst_beq_extra_theorem;
-    global l_Lean_Elab_Tactic_Grind_instHashableExtraTheorem = crate::derived::lean_elab_tactic_grind_inst_hashable_extra_theorem;
-    global l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey = crate::derived::lean_elab_tactic_grind_inst_beq_simp_cache_key;
-    global l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey = crate::derived::lean_elab_tactic_grind_inst_hashable_simp_cache_key;
 }
 
 lean_obj::export! {

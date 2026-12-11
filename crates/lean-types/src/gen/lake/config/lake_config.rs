@@ -579,6 +579,10 @@ pub mod kinds {
     #[lean(field = "artifactEndpoint", get = artifact_endpoint, ty = lean_obj::LString)]
     #[lean(field = "revisionEndpoint", get = revision_endpoint, ty = lean_obj::LString)]
     pub struct CacheServiceConfig;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::config::lake_config::LakeConfig as crate::lake::config::lake_config::LakeConfigApi>::mk(<crate::lake::config::lake_config::CacheConfig as crate::lake::config::lake_config::CacheConfigApi>::mk(lean_obj::LString::new(""), lean_obj::LString::new(""), lean_obj::LArray::from_vec(vec![]))))]
+    #[lean(name = "Lake.LakeConfig", rust = crate::lake::config::lake_config::LakeConfig, structure)]
+    #[lean(field = "cache", get = cache, ty = crate::lake::config::lake_config::CacheConfig)]
     pub struct LakeConfig;
     pub struct LoadedLakeConfig;
 }

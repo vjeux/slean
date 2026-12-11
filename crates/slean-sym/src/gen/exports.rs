@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ec50e1648d796cb5
+//! ports.txt fingerprint: 53771a3135e26798
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -271,17 +271,19 @@ lean_obj::export! {
         l_Lean_Cadical_Internal_Solver_val___boxed = lean_cadical_solver_val(O borrowed, u32, void) -> u32; // Lean.Cadical.Internal.Solver.val (boxed, over its extern symbol)
         l_Lean_Cadical_Internal_Solver_vars___boxed = lean_cadical_solver_vars(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.vars (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Cadical_Internal_instHashableStatus, l_Lean_Cadical_Internal_instReprStatus];
+    aliases [];
     globals [l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl];
     scalar_globals [l_Lean_Cadical_Internal_instInhabitedStatus: u8, l_Lean_Cadical_Internal_instInhabitedStatus_default: u8];
     port "Lean.Cadical.Internal.instHashableStatus.hash" = crate::derived::lean_cadical_internal_inst_hashable_status_hash {
         fn l_Lean_Cadical_Internal_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::internal::Status) -> u64;
         boxed l_Lean_Cadical_Internal_instHashableStatus_hash___boxed;
     }
+    global l_Lean_Cadical_Internal_instHashableStatus = crate::derived::lean_cadical_internal_inst_hashable_status;
     port "Lean.Cadical.Internal.instReprStatus.repr" = crate::derived::lean_cadical_internal_inst_repr_status_repr {
         fn l_Lean_Cadical_Internal_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::internal::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Cadical_Internal_instReprStatus_repr___boxed;
     }
+    global l_Lean_Cadical_Internal_instReprStatus = crate::derived::lean_cadical_internal_inst_repr_status;
     port "Lean.Cadical.Internal.Status.toInt32" = crate::cadical::basic::entry_internal_status_to_int32 {
         fn l_Lean_Cadical_Internal_Status_toInt32(x0: u8 as lean_types::lean::cadical::internal::Status) -> u32;
         boxed l_Lean_Cadical_Internal_Status_toInt32___boxed;
@@ -5290,7 +5292,7 @@ lean_obj::export! {
         l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg() -> O; // Lean.Meta.Sym.instInhabitedSymExtension.default._redArg def (Void) : Object
         l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___boxed(O) -> O; // Lean.Meta.Sym.instInhabitedSymExtension.default._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_Sym_instInhabitedProofInstInfo, l_Lean_Meta_Sym_instInhabitedProofInstInfo_default];
+    aliases [];
     globals [l_Lean_Meta_Sym_sym_debug, l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_3481378630____hygCtx___hyg_4_ -> l_Lean_Meta_Sym_sym_debug, init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_2410647589____hygCtx___hyg_2_, constant l_Lean_Meta_Sym_instInhabitedSymExtensionState "Lean.Meta.Sym.instInhabitedSymExtensionState", init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_1317853661____hygCtx___hyg_2_ -> l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef] meta [];
@@ -5298,6 +5300,8 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_instInhabitedConfig_default = crate::derived::lean_meta_sym_inst_inhabited_config_default;
     global l_Lean_Meta_Sym_instInhabitedProofInstArgInfo = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_arg_info;
     global l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_arg_info_default;
+    global l_Lean_Meta_Sym_instInhabitedProofInstInfo = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_info;
+    global l_Lean_Meta_Sym_instInhabitedProofInstInfo_default = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_info_default;
     port "Lean.Meta.Sym.unfoldReducibleStep" = crate::sym_m::unfold_reducible_step {
         fn l_Lean_Meta_Sym_unfoldReducibleStep(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_unfoldReducibleStep___boxed;
@@ -7991,12 +7995,6 @@ lean_obj::export! {
         boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___boxed;
         red_arg l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg(x0 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_cadical_internal_pending;
-    global l_Lean_Cadical_Internal_instHashableStatus = crate::derived::lean_cadical_internal_inst_hashable_status;
-    global l_Lean_Cadical_Internal_instReprStatus = crate::derived::lean_cadical_internal_inst_repr_status;
 }
 
 lean_obj::export! {

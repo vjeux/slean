@@ -416,6 +416,15 @@ pub fn lean_inst_to_json_import()
 -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::Import> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::Import> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::setup::Import>>::mk(lean_obj::Value::into_obj(lean_inst_to_json_import_closure()))
 }
+/// `Lean.instInhabitedImportArtifacts.default`.
+pub fn lean_inst_inhabited_import_artifacts_default() -> lean_types::lean::setup::ImportArtifacts {
+    <lean_types::lean::setup::ImportArtifacts as Inhabited>::default_value()
+}
+/// `Lean.instInhabitedImportArtifacts`: its default (a one-field class is its field).
+pub fn lean_inst_inhabited_import_artifacts()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::setup::ImportArtifacts> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::setup::ImportArtifacts> as lean_types::init::prelude::InhabitedApi<lean_types::lean::setup::ImportArtifacts>>::mk(<lean_types::lean::setup::ImportArtifacts as Inhabited>::default_value())
+}
 /// `Lean.instInhabitedImportState.default`.
 pub fn lean_inst_inhabited_import_state_default() -> lean_types::lean::environment::ImportState {
     <lean_types::lean::environment::ImportState as Inhabited>::default_value()
@@ -446,10 +455,7 @@ pub fn lean_inst_beq_internal_exception_id_beq(
     a: &lean_types::lean::internal_exception_id::InternalExceptionId,
     b: &lean_types::lean::internal_exception_id::InternalExceptionId,
 ) -> bool {
-    BEq::beq(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(a.obj()),
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(b.obj()),
-    )
+    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqInternalExceptionId.beq`.
@@ -459,6 +465,24 @@ lean_obj::import! {
 pub fn lean_inst_beq_internal_exception_id()
 -> lean_types::init::prelude::BEq<lean_types::lean::internal_exception_id::InternalExceptionId> {
     <lean_types::init::prelude::BEq<lean_types::lean::internal_exception_id::InternalExceptionId> as lean_types::init::prelude::BEqApi<lean_types::lean::internal_exception_id::InternalExceptionId>>::mk(lean_obj::Value::into_obj(lean_inst_beq_internal_exception_id_closure()))
+}
+/// `Lean.instInhabitedInternalExceptionId.default`.
+pub fn lean_inst_inhabited_internal_exception_id_default()
+-> lean_types::lean::internal_exception_id::InternalExceptionId {
+    <lean_types::lean::internal_exception_id::InternalExceptionId as Inhabited>::default_value()
+}
+/// `Lean.instInhabitedInternalExceptionId`: its default (a one-field class is its field).
+pub fn lean_inst_inhabited_internal_exception_id() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::internal_exception_id::InternalExceptionId,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::internal_exception_id::InternalExceptionId,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::internal_exception_id::InternalExceptionId,
+    >>::mk(
+        <lean_types::lean::internal_exception_id::InternalExceptionId as Inhabited>::default_value(
+        ),
+    )
 }
 /// `Lean.Kernel.instInhabitedDiagnostics.default`.
 pub fn lean_kernel_inst_inhabited_diagnostics_default() -> lean_types::lean::environment::Diagnostics
@@ -803,15 +827,22 @@ pub fn lean_inst_inhabited_structure_resolution_order_result()
         <lean_types::lean::structure::StructureResolutionOrderResult as Inhabited>::default_value(),
     )
 }
+/// `Lean.instInhabitedStructureResolutionState.default`.
+pub fn lean_inst_inhabited_structure_resolution_state_default()
+-> lean_types::lean::structure::StructureResolutionState {
+    <lean_types::lean::structure::StructureResolutionState as Inhabited>::default_value()
+}
+/// `Lean.instInhabitedStructureResolutionState`: its default (a one-field class is its field).
+pub fn lean_inst_inhabited_structure_resolution_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureResolutionState>>::mk(<lean_types::lean::structure::StructureResolutionState as Inhabited>::default_value())
+}
 /// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
 pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_beq(
     a: &lean_types::lean::environment::RealizeConstKey,
     b: &lean_types::lean::environment::RealizeConstKey,
 ) -> bool {
-    BEq::beq(
-        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(a.obj()),
-        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(b.obj()),
-    )
+    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
@@ -822,14 +853,11 @@ pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key()
 -> lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> as lean_types::init::prelude::BEqApi<lean_types::lean::environment::RealizeConstKey>>::mk(lean_obj::Value::into_obj(_private_lean_environment_0_lean_environment_inst_beq_realize_const_key_closure()))
 }
-/// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`: its one field's hash mixed into 0.
+/// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`.
 pub fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_hash(
     x: &lean_types::lean::environment::RealizeConstKey,
 ) -> u64 {
-    lean_types::derive::mix_hash(
-        0,
-        Hashable::hash(<lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(x.obj())),
-    )
+    Hashable::hash(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`.
