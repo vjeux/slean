@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 266e72540236c57b
+//! ports.txt fingerprint: 2961a7b4079f4ff3
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1868,6 +1868,21 @@ lean_obj::export! {
     port "Lean.Environment.replayConsts" = crate::environment::replay_consts {
         fn l_Lean_Environment_replayConsts(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::lean::environment::LeanEnvironment, x3: bool, x4: void) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_Environment_replayConsts___boxed;
+    }
+    port "Lean.Environment.replayConsts._lam_0" = crate::environment::rcs_lam_0 {
+        fn l_Lean_Environment_replayConsts___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Environment.replayConsts._lam_1" = crate::environment::rcs_lam_1 {
+        fn l_Lean_Environment_replayConsts___lam__1(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_replayConsts___lam__1___boxed;
+    }
+    port "Lean.Environment.replayConsts._lam_2" = crate::environment::rcs_lam_2 {
+        fn l_Lean_Environment_replayConsts___lam__2(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_replayConsts___lam__2___boxed;
+    }
+    port "Lean.Environment.replayConsts._lam_3" = crate::environment::rcs_lam_3 {
+        fn l_Lean_Environment_replayConsts___lam__3(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_replayConsts___lam__3___boxed;
     }
     port "_private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync" = crate::environment::modify_checked_async {
         fn l___private_Lean_Environment_0__Lean_Environment_modifyCheckedAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;
