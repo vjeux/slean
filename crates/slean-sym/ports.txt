@@ -1227,3 +1227,10 @@ _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro = sym_m::expa
 Lean.Meta.Sym.expandReportDbgIssueMacro = sym_m::expand_report_dbg_issue_macro
 Lean.Cadical.Internal.instHashableStatus.hash = cadical::basic::entry_internal_inst_hashable_status_hash
 Lean.Cadical.Internal.instReprStatus.repr = cadical::basic::entry_internal_inst_repr_status_repr
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1794396972._hygCtx._hyg.4 = options_startup::init_fn_sat_solver
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.Basic.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Basic.753368024._hygCtx._hyg.4 = options_startup::init_fn_debug_raw_decreasing_by_goal
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Fix.34085118._hygCtx._hyg.4 = options_startup::init_fn_debug_definition_wf_replace_rec_apps
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.initFn._@.Lean.Elab.PreDefinition.WF.GuessLex.3783957888._hygCtx._hyg.4 = options_startup::init_fn_show_inferred_termination_by
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.initFn._@.Lean.Elab.PreDefinition.WF.Preprocess.4121217895._hygCtx._hyg.4 = options_startup::init_fn_wf_preprocess
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4 = options_startup::init_fn_sym_debug
