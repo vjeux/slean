@@ -904,8 +904,7 @@ impl OpenDeclM for TermM<'_> {
         }
     }
     fn log_warning_at(&mut self, r: &Syntax, msg: MessageData) -> Res<()> {
-        lean_calls::lean::elab::tactic::vc_gen::frontend::log_warning_at_term(self, r, msg)
-            .map(drop)
+        slean_core::rt::log::log_warning_at(self, r, msg)
     }
     fn catches(&mut self, ex: &Exception) -> bool {
         // `Core.tryCatch`: interrupts and runtime exceptions are not caught.

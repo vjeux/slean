@@ -844,7 +844,7 @@ pub fn exception_to_sorry(
     ex: Exception,
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
-    lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
+    slean_core::rt::log::log_exception(m, &ex)?;
     mk_synthetic_sorry_for(m, expected_type_q)
 }
 
@@ -2259,7 +2259,7 @@ pub fn level_mvar_error_info_log_error(
             None => text_md("don't know how to synthesize universe level metavariables"),
         };
         let msg = MessageData::compose(msg, lean_calls::lean::message::indent_expr(e2));
-        lean_calls::lean::elab::synthetic_m_vars::term_log_error_at(m, info.r#ref(), msg)?;
+        slean_core::rt::log::log_error_at(m, info.r#ref(), msg)?;
         Ok(())
     })
 }
