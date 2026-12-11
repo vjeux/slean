@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7c9ef8dd82d6bac6
+//! ports.txt fingerprint: 3ac45c5e91331ba4
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -43,20 +43,6 @@ lean_obj::export! {
         l_Int_Internal_Linear_instReprExpr__lean_repr___boxed(O, O) -> O; // Int.Internal.Linear.instReprExpr_lean.repr (boxed)
         l_Int_Internal_Linear_instReprPoly__lean_repr(O, O) -> O; // Int.Internal.Linear.instReprPoly_lean.repr def (Object, @& TObject) : TObject
         l_Int_Internal_Linear_instReprPoly__lean_repr___boxed(O, O) -> O; // Int.Internal.Linear.instReprPoly_lean.repr (boxed)
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_addAsVar(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.addAsVar def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_addAsVar___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.addAsVar (boxed)
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_dvdCnstr_x3f(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.dvdCnstr? def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_dvdCnstr_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.dvdCnstr? (boxed)
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_eqCnstr_x3f(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.eqCnstr? def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_eqCnstr_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.eqCnstr? (boxed)
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_leCnstr_x3f(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.leCnstr? def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_leCnstr_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.leCnstr? (boxed)
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_run(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.run def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_run___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.run (boxed)
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_run___redArg(O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.run._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_run___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.run._redArg (boxed)
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_toLinearExpr(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.toLinearExpr def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Int_ToLinear_toLinearExpr___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Int.ToLinear.toLinearExpr (boxed)
     ];
     aliases [l_Int_Internal_Linear_instReprExpr__lean, l_Int_Internal_Linear_instReprPoly__lean];
     globals [];
@@ -107,6 +93,35 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Simp_Arith_Int_instToExprPoly = crate::inst_globals::int_inst_to_expr_poly;
     global l_Lean_Meta_Simp_Arith_Int_instToExprExpr = crate::inst_globals::int_inst_to_expr_expr;
+    port "Lean.Meta.Simp.Arith.Int.ToLinear.addAsVar" = crate::arith::int::entry_add_as_var {
+        fn l_Lean_Meta_Simp_Arith_Int_ToLinear_addAsVar(x0: lean_types::lean::expr::Expr, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::data::int::linear::Expr via lean_types::monad::IntToLinearM<'_>;
+        boxed l_Lean_Meta_Simp_Arith_Int_ToLinear_addAsVar___boxed;
+    }
+    port "Lean.Meta.Simp.Arith.Int.ToLinear.toLinearExpr" = crate::arith::int::entry_to_linear_expr {
+        fn l_Lean_Meta_Simp_Arith_Int_ToLinear_toLinearExpr(x0: lean_types::lean::expr::Expr, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::data::int::linear::Expr via lean_types::monad::IntToLinearM<'_>;
+        boxed l_Lean_Meta_Simp_Arith_Int_ToLinear_toLinearExpr___boxed;
+    }
+    port "Lean.Meta.Simp.Arith.Int.ToLinear.run" = crate::arith::int::entry_run {
+        fn l_Lean_Meta_Simp_Arith_Int_ToLinear_run(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Simp_Arith_Int_ToLinear_run___boxed;
+        red_arg l_Lean_Meta_Simp_Arith_Int_ToLinear_run___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_Simp_Arith_Int_ToLinear_run___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Lean.Meta.Simp.Arith.Int.ToLinear.toLinearExpr.visit" = crate::arith::int::entry_visit {
+        fn l___private_Lean_Meta_Tactic_Simp_Arith_Int_Basic_0__Lean_Meta_Simp_Arith_Int_ToLinear_toLinearExpr_visit(x0: lean_types::lean::expr::Expr, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::data::int::linear::Expr via lean_types::monad::IntToLinearM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Simp_Arith_Int_Basic_0__Lean_Meta_Simp_Arith_Int_ToLinear_toLinearExpr_visit___boxed;
+    }
+    port "Lean.Meta.Simp.Arith.Int.ToLinear.eqCnstr?" = crate::arith::int::entry_eq_cnstr_q {
+        fn l_Lean_Meta_Simp_Arith_Int_ToLinear_eqCnstr_x3f(x0: lean_types::lean::expr::Expr, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::Prod<lean_types::init::data::int::linear::Expr, lean_types::init::data::int::linear::Expr>> via lean_types::monad::IntToLinearM<'_>;
+        boxed l_Lean_Meta_Simp_Arith_Int_ToLinear_eqCnstr_x3f___boxed;
+    }
+    port "Lean.Meta.Simp.Arith.Int.ToLinear.leCnstr?" = crate::arith::int::entry_le_cnstr_q {
+        fn l_Lean_Meta_Simp_Arith_Int_ToLinear_leCnstr_x3f(x0: lean_types::lean::expr::Expr, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::Prod<lean_types::init::data::int::linear::Expr, lean_types::init::data::int::linear::Expr>> via lean_types::monad::IntToLinearM<'_>;
+        boxed l_Lean_Meta_Simp_Arith_Int_ToLinear_leCnstr_x3f___boxed;
+    }
+    port "Lean.Meta.Simp.Arith.Int.ToLinear.dvdCnstr?" = crate::arith::int::entry_dvd_cnstr_q {
+        fn l_Lean_Meta_Simp_Arith_Int_ToLinear_dvdCnstr_x3f(x0: lean_types::lean::expr::Expr, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::Prod<lean_obj::Int, lean_types::init::data::int::linear::Expr>> via lean_types::monad::IntToLinearM<'_>;
+        boxed l_Lean_Meta_Simp_Arith_Int_ToLinear_dvdCnstr_x3f___boxed;
+    }
 }
 
 lean_obj::export! {
