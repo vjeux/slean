@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fbc67b8e68b9aa49
+//! ports.txt fingerprint: 241c95696c74fb15
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2917,12 +2917,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Module_Syntax, runtime_initialize_Init_While] meta [runtime_initialize_Lean_Parser_Module_Syntax, runtime_initialize_Lean_Parser_Extra];
     forward [
-        l_Lean_Parser_testParseFile(O, O) -> O; // Lean.Parser.testParseFile def (Object, Object, Void) : Object
-        l_Lean_Parser_testParseFile___boxed(O, O, O) -> O; // Lean.Parser.testParseFile (boxed)
-        l_Lean_Parser_testParseModule(O, O, O) -> O; // Lean.Parser.testParseModule def (Object, Object, Object, Void) : Object
-        l_Lean_Parser_testParseModuleAux(O, O, O, O, O) -> O; // Lean.Parser.testParseModuleAux def (Object, Object, Object, Object, Object, Void) : Object
-        l_Lean_Parser_testParseModuleAux___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.testParseModuleAux (boxed)
-        l_Lean_Parser_testParseModule___boxed(O, O, O, O) -> O; // Lean.Parser.testParseModule (boxed)
     ];
     aliases [l_Lean_Parser_instInhabitedModuleParserState, l_Lean_Parser_instInhabitedModuleParserState_default];
     globals [];
@@ -2943,6 +2937,18 @@ lean_obj::export! {
     port "Lean.Parser.parseHeader" = crate::safe::module::parse_header {
         fn l_Lean_Parser_parseHeader(x0: lean_types::lean::parser::types::InputContext, x1: void) -> eio lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::Prod<lean_types::lean::parser::module::ModuleParserState, lean_types::lean::message::MessageLog>>;
         boxed l_Lean_Parser_parseHeader___boxed;
+    }
+    port "Lean.Parser.testParseModuleAux" = crate::safe::module::test_parse_module_aux {
+        fn l_Lean_Parser_testParseModuleAux(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::parser::types::InputContext, x2: lean_types::lean::parser::module::ModuleParserState, x3: lean_types::lean::message::MessageLog, x4: lean_obj::LArray<lean_types::init::prelude::Syntax>, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Parser_testParseModuleAux___boxed;
+    }
+    port "Lean.Parser.testParseModule" = crate::safe::module::test_parse_module {
+        fn l_Lean_Parser_testParseModule(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::LString, x2: lean_obj::LString, x3: void) -> eio lean_types::init::prelude::Syntax;
+        boxed l_Lean_Parser_testParseModule___boxed;
+    }
+    port "Lean.Parser.testParseFile" = crate::safe::module::test_parse_file {
+        fn l_Lean_Parser_testParseFile(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::system::file_path::FilePath, x2: void) -> eio lean_types::init::prelude::Syntax;
+        boxed l_Lean_Parser_testParseFile___boxed;
     }
 }
 
@@ -3326,22 +3332,6 @@ lean_obj::export! {
     port "Lean.Parser.instInhabitedParserFn._lam_0" = crate::safe::constants::lam_entries::inst_inhabited_parser_fn_lam_0 {
         fn l_Lean_Parser_instInhabitedParserFn___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_instInhabitedParserFn___lam__0___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_module_pending;
-    port "Lean.Parser.testParseModuleAux" = crate::safe::module::test_parse_module_aux {
-        fn l_Lean_Parser_testParseModuleAux(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::parser::types::InputContext, x2: lean_types::lean::parser::module::ModuleParserState, x3: lean_types::lean::message::MessageLog, x4: lean_obj::LArray<lean_types::init::prelude::Syntax>, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Syntax>;
-        boxed l_Lean_Parser_testParseModuleAux___boxed;
-    }
-    port "Lean.Parser.testParseModule" = crate::safe::module::test_parse_module {
-        fn l_Lean_Parser_testParseModule(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::LString, x2: lean_obj::LString, x3: void) -> eio lean_types::init::prelude::Syntax;
-        boxed l_Lean_Parser_testParseModule___boxed;
-    }
-    port "Lean.Parser.testParseFile" = crate::safe::module::test_parse_file {
-        fn l_Lean_Parser_testParseFile(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::system::file_path::FilePath, x2: void) -> eio lean_types::init::prelude::Syntax;
-        boxed l_Lean_Parser_testParseFile___boxed;
     }
 }
 
