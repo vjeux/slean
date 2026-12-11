@@ -854,3 +854,6 @@ Lean.Doc.Parser.ifVerso.parenthesizer = safe::doc::if_verso_parenthesizer
 Lean.Doc.Parser.ifVersoModuleDocs.formatter = safe::doc::if_verso_module_docs_formatter
 Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer = safe::doc::if_verso_module_docs_parenthesizer
 Lean.Doc.Parser.document.formatter = safe::doc_printer::document_formatter::document_formatter
+# pending (runtime, reached batch 9): Lean.Parser.testParseModuleAux = safe::module::test_parse_module_aux
+# pending (runtime, reached batch 9): Lean.Parser.testParseModule = safe::module::test_parse_module
+# pending (runtime, reached batch 9): Lean.Parser.testParseFile = safe::module::test_parse_file

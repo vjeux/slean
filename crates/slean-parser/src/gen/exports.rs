@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fec2b0ba48faffa4
+//! ports.txt fingerprint: fbc67b8e68b9aa49
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -185,6 +185,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Lean_DocString_View] meta [runtime_initialize_Init_Data_Range_Polymorphic_GetElemTactic];
     forward [
+        l_Lean_Doc_Parser_document_formatter(O, O, O, O) -> O; // Lean.Doc.Parser.document.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_Parser_document_formatter___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.document.formatter (boxed)
     ];
     aliases [];
     globals [l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__0___boxed__const__1, l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__1___boxed__const__1];
@@ -319,10 +321,6 @@ lean_obj::export! {
     port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoSyntaxToString'" = crate::safe::doc_printer::entries3::verso_syntax_to_string_prime {
         fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoSyntaxToString_x27(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::prelude::Syntax>, x2: bool, x3: bool, x4: &lean_obj::Nat, x5: lean_obj::LString) -> lean_obj::Obj;
         boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoSyntaxToString_x27___boxed;
-    }
-    port "Lean.Doc.Parser.document.formatter" = crate::safe::doc_printer::document_formatter::document_formatter {
-        fn l_Lean_Doc_Parser_document_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
-        boxed l_Lean_Doc_Parser_document_formatter___boxed;
     }
 }
 
@@ -3328,6 +3326,22 @@ lean_obj::export! {
     port "Lean.Parser.instInhabitedParserFn._lam_0" = crate::safe::constants::lam_entries::inst_inhabited_parser_fn_lam_0 {
         fn l_Lean_Parser_instInhabitedParserFn___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_instInhabitedParserFn___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_module_pending;
+    port "Lean.Parser.testParseModuleAux" = crate::safe::module::test_parse_module_aux {
+        fn l_Lean_Parser_testParseModuleAux(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::parser::types::InputContext, x2: lean_types::lean::parser::module::ModuleParserState, x3: lean_types::lean::message::MessageLog, x4: lean_obj::LArray<lean_types::init::prelude::Syntax>, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Parser_testParseModuleAux___boxed;
+    }
+    port "Lean.Parser.testParseModule" = crate::safe::module::test_parse_module {
+        fn l_Lean_Parser_testParseModule(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::LString, x2: lean_obj::LString, x3: void) -> eio lean_types::init::prelude::Syntax;
+        boxed l_Lean_Parser_testParseModule___boxed;
+    }
+    port "Lean.Parser.testParseFile" = crate::safe::module::test_parse_file {
+        fn l_Lean_Parser_testParseFile(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::system::file_path::FilePath, x2: void) -> eio lean_types::init::prelude::Syntax;
+        boxed l_Lean_Parser_testParseFile___boxed;
     }
 }
 

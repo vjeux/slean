@@ -389,3 +389,93 @@ pub fn parse_header(
     let mps = ModuleParserState::mk(s.pos().clone(), has_error(&s), !is_leading_set);
     Ok(Prod::new(stx, Prod::new(mps, messages)))
 }
+
+/// `testParseModuleAux env inputCtx s msgs stxs` (src/Lean/Parser/Module.lean): the commands up to
+/// and including the terminal one, under `{ env, options := {} }`; with unreported messages at
+/// the end, each printed and `failed to parse file` thrown.
+pub fn test_parse_module_aux(
+    env: lean_types::lean::environment::LeanEnvironment,
+    c: InputContext,
+    s: ModuleParserState,
+    msgs: MessageLog,
+    stxs: lean_obj::LArray<Syntax>,
+) -> Result<lean_obj::LArray<Syntax>, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::init::system::io_error::{Error as IoError, ErrorApi as _};
+    use lean_types::lean::message::MessageLogApi as _;
+    let pmctx = ParserModuleContext::mk(
+        env,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+        Name::anonymous(),
+        List::nil(),
+    );
+    let (mut state, mut msgs, mut stxs) = (s, msgs, stxs);
+    loop {
+        let (stx, st2, m2) = parse_command(&c, &pmctx, &state, msgs);
+        let terminal = is_terminal_command(&stx);
+        stxs = stxs.push(stx);
+        if terminal {
+            use lean_containers::persistent_array::PersistentArrayExt;
+            let unreported = m2.unreported().clone();
+            if PersistentArrayExt::size(&unreported) == 0 {
+                return Ok(stxs);
+            }
+            // `msgs.forM fun msg => msg.toString >>= IO.println`
+            let to_string =
+                lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, mut a| a.remove(0));
+            let inst = lean_types::init::data::to_string::basic::ToString::<LString>::from_obj(
+                to_string.into_obj(),
+            );
+            let mut err = None;
+            unreported.foldl((), |(), m| {
+                if err.is_none() {
+                    let s = lean_calls::lean::message::message_to_string(m.clone(), false);
+                    if let Err(e) = lean_calls::init::system::io::println(inst.clone(), s) {
+                        err = Some(e);
+                    }
+                }
+            });
+            if let Some(e) = err {
+                return Err(e);
+            }
+            return Err(IoError::user_error(LString::new("failed to parse file")));
+        }
+        state = st2;
+        msgs = m2;
+    }
+}
+
+/// `testParseModule env fname contents`: the header and every command of `contents`, as a
+/// `Lean.Parser.Module.module` node.
+pub fn test_parse_module(
+    env: lean_types::lean::environment::LeanEnvironment,
+    fname: LString,
+    contents: LString,
+) -> Result<Syntax, lean_types::init::system::io_error::Error> {
+    use lean_types::ProdApi as _;
+    // `mkInputContext contents fname` (normalizeLineEndings := true, endPos := contents.rawEndPos)
+    let end_pos = pos(contents.as_str().len());
+    let c = super::extension::mk_input_context(&contents, &fname, true, &end_pos);
+    let r = parse_header(c.clone())?;
+    let (header, rest) = (r.fst().clone(), r.snd().clone());
+    let (state, messages) = (rest.fst().clone(), rest.snd().clone());
+    let cmds = test_parse_module_aux(env, c, state, messages, lean_obj::LArray::new())?;
+    let none = lean_types::init::prelude::SourceInfo::none();
+    let list = Syntax::node(none.clone(), b::name(&["null"]), cmds);
+    let module = b::name(&["Lean", "Parser", "Module", "module"]);
+    Ok(Syntax::node(
+        none,
+        module,
+        lean_obj::LArray::from_vec(vec![header, list]),
+    ))
+}
+
+/// `testParseFile env fname`: `testParseModule env fname.toString (← IO.FS.readFile fname)`.
+pub fn test_parse_file(
+    env: lean_types::lean::environment::LeanEnvironment,
+    fname: lean_types::init::system::file_path::FilePath,
+) -> Result<Syntax, lean_types::init::system::io_error::Error> {
+    use lean_types::init::system::file_path::FilePathApi as _;
+    let contents = lean_calls::init::system::io::read_file(&fname)?;
+    test_parse_module(env, fname.to_string().clone(), contents)
+}
