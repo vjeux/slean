@@ -245,3 +245,8 @@ _private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates = ambiguous_ope
 Lean.Linter.CodeQuality.getPackageCheck = code_quality_frontend::entries::get_package_check
 Lean.Linter.CodeQuality.getPackageChecks = code_quality_frontend::entries::get_package_checks
 Lean.Linter.CodeQuality.runPackageChecks = code_quality_frontend::entries::run_package_checks
+
+# Lean.Linter.TacticTypeCheck (tactic-meta): the whole module
+# pending (startup, off until its landing gate): _private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.2385551297._hygCtx._hyg.4 = tactic_type_check::init_fn_linter_tactic_check_instances
+# pending (startup, off until its landing gate): _private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.490307252._hygCtx._hyg.2 = tactic_type_check::init_fn_add_linter
+# pending (batch off until the landing gate): _private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.tacticCheckInstances = tactic_type_check::entries::tactic_check_instances

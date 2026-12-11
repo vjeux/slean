@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 85bb7573b8da0902
+//! ports.txt fingerprint: 104db5b60c76bfe0
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -1270,6 +1270,17 @@ lean_obj::export! {
     port "_private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3596935212._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_omit {
         fn l___private_Lean_Linter_Omit_0__Lean_Linter_initFn_00___x40_Lean_Linter_Omit_3596935212____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
+}
+
+lean_obj::export! {
+    pending lean_linter_tactictypecheck_pending;
+    port "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.2385551297._hygCtx._hyg.4" = crate::tactic_type_check::init_fn_linter_tactic_check_instances {
+        fn l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_2385551297____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.490307252._hygCtx._hyg.2" = crate::tactic_type_check::init_fn_add_linter {
+        fn l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_490307252____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    global l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_tacticCheckInstances = crate::tactic_type_check::entries::tactic_check_instances;
 }
 
 lean_obj::export! {

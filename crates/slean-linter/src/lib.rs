@@ -30,6 +30,7 @@ pub mod omit;
 pub mod options_startup;
 pub mod persistent_lint_log;
 pub mod sets;
+pub mod tactic_type_check;
 pub mod unnecessary_seq_focus;
 pub mod unreachable_tactic;
 pub mod unused_decidable_in_type;
