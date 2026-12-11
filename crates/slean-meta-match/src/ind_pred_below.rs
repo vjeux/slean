@@ -1118,3 +1118,100 @@ pub fn mk_aux_decl_name(m: &mut MetaM<'_>, kind: &Name) -> R<Name> {
         .map(lean_obj::Value::from_obj)
         .map_err(lean_obj::Value::from_obj)
 }
+
+impl Ctx {
+    /// The Rust context of a compiled `IndPredBelow.Context`.
+    pub(crate) fn from_lean(c: &lean_types::lean::meta::ind_pred_below::Context) -> Ctx {
+        use lean_containers::HashMapExt;
+        use lean_types::lean::meta::ind_pred_below::ContextApi;
+        let idx =
+            lean_types::lean_std::data::hash_map::basic::HashMap::<FVarId, lean_obj::Nat>::cast_ref(
+                c.motive_to_idx(),
+            );
+        let motive_to_idx: HashMap<FVarId, usize> = idx.fold(HashMap::new(), |mut acc, k, v| {
+            acc.insert(k.clone(), v.to_u64().map_or(usize::MAX, |v| v as usize));
+            acc
+        });
+        Ctx {
+            level_params: c.level_params().clone(),
+            large_elim: c.large_elim(),
+            params: c.params().iter().cloned().collect(),
+            motives: c.motives().iter().cloned().collect(),
+            motive_to_idx,
+            minors: c.minors().iter().cloned().collect(),
+            rec_names: c.rec_names().iter().cloned().collect(),
+            below_names: c.below_names().iter().cloned().collect(),
+            brec_on_names: c.brec_on_names().iter().cloned().collect(),
+        }
+    }
+}
+
+/// The private helpers' compiled entries (Lean/Meta/IndPredBelow.lean), over the compiled
+/// `Context`.
+pub mod private_entries {
+    use super::*;
+    use lean_obj::{LArray, Nat};
+    use lean_types::lean::meta::ind_pred_below::Context;
+
+    fn usize_of(n: &Nat) -> usize {
+        n.to_u64().map_or(usize::MAX, |n| n as usize)
+    }
+
+    /// `isIH e`.
+    pub fn is_ih_e(e: &Expr, c: &Context) -> lean_types::Option<Nat> {
+        lean_types::Option::from_option(
+            super::is_ih(e, &Ctx::from_lean(c)).map(|i| Nat::from_u64(i as u64)),
+        )
+    }
+    /// `mkBelowAppOfIdx i`.
+    pub fn mk_below_app_of_idx_e(i: &Nat, c: Context) -> Expr {
+        super::mk_below_app_of_idx(usize_of(i), &Ctx::from_lean(&c))
+    }
+    /// `ihTypeToBelowType e`.
+    pub fn ih_type_to_below_type_e(e: Expr, c: Context) -> Expr {
+        super::ih_type_to_below_type(&e, &Ctx::from_lean(&c))
+    }
+    /// `toImplicit e`.
+    pub fn to_implicit_e(e: Expr) -> Expr {
+        super::to_implicit(&e)
+    }
+    /// `mkBelowInductive motiveIdx minorIdx`.
+    pub fn mk_below_inductive_e(
+        m: &mut MetaM<'_>,
+        motive_idx: &Nat,
+        minor_idx: Nat,
+        c: Context,
+    ) -> R<lean_types::Prod<Nat, InductiveType>> {
+        use lean_types::ProdApi;
+        let (n, t) = super::mk_below_inductive(
+            m,
+            usize_of(motive_idx),
+            usize_of(&minor_idx),
+            &Ctx::from_lean(&c),
+        )?;
+        Ok(lean_types::Prod::new(Nat::from_u64(n as u64), t))
+    }
+    /// `mkBelowInductives`.
+    pub fn mk_below_inductives_e(m: &mut MetaM<'_>, c: Context) -> R<()> {
+        super::mk_below_inductives(m, &Ctx::from_lean(&c))
+    }
+    /// `mkBRecOn`.
+    pub fn mk_b_rec_on_e(m: &mut MetaM<'_>, c: Context) -> R<()> {
+        super::mk_b_rec_on(m, &Ctx::from_lean(&c))
+    }
+    /// `collectDirectVarsInPattern p`.
+    pub fn collect_direct_vars_in_pattern_e(
+        p: lean_types::lean::meta::r#match::basic::Pattern,
+    ) -> LArray<FVarId> {
+        LArray::from_vec(super::collect_direct_vars_in_pattern(&p))
+    }
+    /// `collectDirectVarsInPattern.go p a`: `a` with the pattern's direct variables pushed.
+    pub fn collect_direct_vars_in_pattern_go_e(
+        p: lean_types::lean::meta::r#match::basic::Pattern,
+        a: LArray<FVarId>,
+    ) -> LArray<FVarId> {
+        let mut v: Vec<FVarId> = a.iter().cloned().collect();
+        v.extend(super::collect_direct_vars_in_pattern(&p));
+        LArray::from_vec(v)
+    }
+}

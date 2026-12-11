@@ -555,6 +555,10 @@ pub mod exports {
     pub fn pattern_to_expr(m: &mut MetaM<'_>, p: Pattern, annotate: bool) -> R<Expr> {
         super::pattern_to_expr(m, &p, annotate)
     }
+    /// `Pattern.toExpr.visit annotate p` (private): the recursion of `Pattern.toExpr`.
+    pub fn pattern_to_expr_visit(m: &mut MetaM<'_>, annotate: bool, p: Pattern) -> R<Expr> {
+        super::pattern_to_expr(m, &p, annotate)
+    }
 
     pub fn pattern_apply_fvar_subst(s: FVarSubst, p: Pattern) -> Pattern {
         super::pattern_apply_fvar_subst(&s, &p)

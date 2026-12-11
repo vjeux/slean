@@ -60,44 +60,44 @@ fn mk_local_instances<T>(
     params: &[Expr],
     k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
 ) -> R<T> {
-    fn lp<T>(
-        m: &mut MetaM<'_>,
-        params: &[Expr],
-        i: usize,
-        insts: Vec<Expr>,
-        k: Box<dyn FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T> + '_>,
-    ) -> R<T> {
-        let Some(param) = params.get(i) else {
-            return k(m, insts);
-        };
-        let param_type = infer(m, param)?;
-        let inst_type = m.forall_telescope_reducing(param_type, false, false, |m, xs, _| {
-            let ty = mk_app_n(param.clone(), xs);
-            lean_obj::except::try_catch(
-                m,
-                |m| {
-                    let size_of = mk_app_m(m, SIZE_OF.get(), &[ty.clone()])?;
-                    Ok(Some(mk_forall_fvars(m, xs, size_of)?))
-                },
-                |_, _| Ok(None),
-            )
-        })?;
-        match inst_type {
-            None => lp(m, params, i + 1, insts, k),
-            Some(inst_type) => {
-                let inst_name = lean_calls::lean::core_m::mk_fresh_user_name(
-                    m.inner_mut(),
-                    INST.get().clone(),
-                )?;
-                m.with_local_decl(inst_name, BinderInfo::InstImplicit, inst_type, |m, inst| {
-                    let mut insts = insts;
-                    insts.push(inst);
-                    lp(m, params, i + 1, insts, k)
-                })
-            }
+    mk_local_instances_loop(m, params, 0, Vec::new(), Box::new(k))
+}
+
+/// `mkLocalInstances.loop params k i insts`.
+fn mk_local_instances_loop<T>(
+    m: &mut MetaM<'_>,
+    params: &[Expr],
+    i: usize,
+    insts: Vec<Expr>,
+    k: Box<dyn FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T> + '_>,
+) -> R<T> {
+    let Some(param) = params.get(i) else {
+        return k(m, insts);
+    };
+    let param_type = infer(m, param)?;
+    let inst_type = m.forall_telescope_reducing(param_type, false, false, |m, xs, _| {
+        let ty = mk_app_n(param.clone(), xs);
+        lean_obj::except::try_catch(
+            m,
+            |m| {
+                let size_of = mk_app_m(m, SIZE_OF.get(), &[ty.clone()])?;
+                Ok(Some(mk_forall_fvars(m, xs, size_of)?))
+            },
+            |_, _| Ok(None),
+        )
+    })?;
+    match inst_type {
+        None => mk_local_instances_loop(m, params, i + 1, insts, k),
+        Some(inst_type) => {
+            let inst_name =
+                lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), INST.get().clone())?;
+            m.with_local_decl(inst_name, BinderInfo::InstImplicit, inst_type, |m, inst| {
+                let mut insts = insts;
+                insts.push(inst);
+                mk_local_instances_loop(m, params, i + 1, insts, k)
+            })
         }
     }
-    lp(m, params, 0, Vec::new(), Box::new(k))
 }
 
 /// `isInductiveHypothesis? motiveFVars fvar`.
@@ -143,8 +143,19 @@ fn mk_size_of_motives<T>(
     motive_fvars: &[Expr],
     k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
 ) -> R<T> {
-    let mut motives = Vec::new();
-    for mf in motive_fvars {
+    mk_size_of_motives_loop(m, motive_fvars, 0, Vec::new(), k)
+}
+
+/// `mkSizeOfMotives.loop motiveFVars k i motives`.
+fn mk_size_of_motives_loop<T>(
+    m: &mut MetaM<'_>,
+    motive_fvars: &[Expr],
+    i: usize,
+    motives: Vec<Expr>,
+    k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
+) -> R<T> {
+    let mut motives = motives;
+    for mf in motive_fvars.iter().skip(i) {
         let ty = infer(m, mf)?;
         let motive = m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
             mk_lambda_fvars(m, xs, mk_const0(NAT.get()))
@@ -200,8 +211,21 @@ fn mk_size_of_minors<T>(
     minor_fvars2: &[Expr],
     k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
 ) -> R<T> {
-    let mut minors = Vec::new();
-    for i in 0..minor_fvars.len() {
+    mk_size_of_minors_loop(m, motive_fvars, minor_fvars, minor_fvars2, 0, Vec::new(), k)
+}
+
+/// `mkSizeOfMinors.loop motiveFVars minorFVars minorFVars' k i minors`.
+fn mk_size_of_minors_loop<T>(
+    m: &mut MetaM<'_>,
+    motive_fvars: &[Expr],
+    minor_fvars: &[Expr],
+    minor_fvars2: &[Expr],
+    start: usize,
+    minors: Vec<Expr>,
+    k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
+) -> R<T> {
+    let mut minors = minors;
+    for i in start..minor_fvars.len() {
         let t = infer(m, &minor_fvars[i])?;
         let minor = m.forall_telescope_reducing(t, false, false, |m, xs, _| {
             let xs = xs.to_vec();
@@ -1222,6 +1246,88 @@ pub mod spec_nested_entries {
 /// The private helpers' compiled entries (Lean/Meta/SizeOf.lean).
 pub mod private_entries {
     use super::*;
+
+    /// The continuation `k : Array Expr → MetaM α`, applied in the current context.
+    fn call_k(m: &mut MetaM<'_>, k: &Obj, xs: Vec<Expr>) -> R<Obj> {
+        lean_obj::closure::Closure::cast_ref(k)
+            .call(m, vec![LArray::from_vec(xs).into_obj()])
+            .map_err(Value::from_obj)
+    }
+    fn nat_usize(n: &Nat) -> usize {
+        n.to_u64().map_or(usize::MAX, |n| n as usize)
+    }
+    /// `mkLocalInstances params k`.
+    pub fn mk_local_instances_e(m: &mut MetaM<'_>, params: LArray<Expr>, k: Obj) -> R<Obj> {
+        let params: Vec<Expr> = params.iter().cloned().collect();
+        super::mk_local_instances(m, &params, move |m, insts| call_k(m, &k, insts))
+    }
+    /// `mkLocalInstances.loop params k i insts`.
+    pub fn mk_local_instances_loop_e(
+        m: &mut MetaM<'_>,
+        params: LArray<Expr>,
+        k: Obj,
+        i: Nat,
+        insts: LArray<Expr>,
+    ) -> R<Obj> {
+        let params: Vec<Expr> = params.iter().cloned().collect();
+        let insts: Vec<Expr> = insts.iter().cloned().collect();
+        super::mk_local_instances_loop(
+            m,
+            &params,
+            nat_usize(&i),
+            insts,
+            Box::new(move |m, insts| call_k(m, &k, insts)),
+        )
+    }
+    /// `mkSizeOfMotives motiveFVars k`.
+    pub fn mk_size_of_motives_e(m: &mut MetaM<'_>, motive_fvars: &LArray<Expr>, k: Obj) -> R<Obj> {
+        let mf: Vec<Expr> = motive_fvars.iter().cloned().collect();
+        super::mk_size_of_motives(m, &mf, move |m, xs| call_k(m, &k, xs))
+    }
+    /// `mkSizeOfMotives.loop motiveFVars k i motives`.
+    pub fn mk_size_of_motives_loop_e(
+        m: &mut MetaM<'_>,
+        motive_fvars: &LArray<Expr>,
+        k: Obj,
+        i: Nat,
+        motives: LArray<Expr>,
+    ) -> R<Obj> {
+        let mf: Vec<Expr> = motive_fvars.iter().cloned().collect();
+        let acc: Vec<Expr> = motives.iter().cloned().collect();
+        super::mk_size_of_motives_loop(m, &mf, nat_usize(&i), acc, move |m, xs| call_k(m, &k, xs))
+    }
+    /// `mkSizeOfMinors motiveFVars minorFVars minorFVars' k`.
+    pub fn mk_size_of_minors_e(
+        m: &mut MetaM<'_>,
+        motive_fvars: LArray<Expr>,
+        minor_fvars: LArray<Expr>,
+        minor_fvars2: LArray<Expr>,
+        k: Obj,
+    ) -> R<Obj> {
+        let a: Vec<Expr> = motive_fvars.iter().cloned().collect();
+        let b: Vec<Expr> = minor_fvars.iter().cloned().collect();
+        let c: Vec<Expr> = minor_fvars2.iter().cloned().collect();
+        super::mk_size_of_minors(m, &a, &b, &c, move |m, xs| call_k(m, &k, xs))
+    }
+    /// `mkSizeOfMinors.loop motiveFVars minorFVars minorFVars' k i minors`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn mk_size_of_minors_loop_e(
+        m: &mut MetaM<'_>,
+        motive_fvars: LArray<Expr>,
+        minor_fvars: LArray<Expr>,
+        minor_fvars2: LArray<Expr>,
+        k: Obj,
+        i: Nat,
+        minors: LArray<Expr>,
+    ) -> R<Obj> {
+        let a: Vec<Expr> = motive_fvars.iter().cloned().collect();
+        let b: Vec<Expr> = minor_fvars.iter().cloned().collect();
+        let c: Vec<Expr> = minor_fvars2.iter().cloned().collect();
+        let acc: Vec<Expr> = minors.iter().cloned().collect();
+        super::mk_size_of_minors_loop(m, &a, &b, &c, nat_usize(&i), acc, move |m, xs| {
+            call_k(m, &k, xs)
+        })
+    }
     use lean_obj::{LArray, Nat, Obj, Value};
     use lean_types::monad::SizeOfSpecNestedM;
 

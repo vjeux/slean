@@ -460,3 +460,50 @@ pub mod exports {
         super::mk_ctor_elim(m, &ind_name)
     }
 }
+
+/// More private helpers' compiled entries (Lean/Meta/Constructions/CtorElim.lean).
+pub mod private_entries {
+    use super::*;
+    use lean_obj::{LArray, Obj, Value};
+
+    /// `reassocMax.maxArgs l lvls`: `lvls` with `l`'s `max` arguments pushed, left to right.
+    pub fn reassoc_max_max_args_e(l: Level, lvls: LArray<Level>) -> LArray<Level> {
+        fn go(l: &Level, acc: &mut Vec<Level>) {
+            match l.view() {
+                LevelView::Max { a0, a1 } => {
+                    go(a0, acc);
+                    go(a1, acc);
+                }
+                _ => acc.push(l.clone()),
+            }
+        }
+        let mut acc: Vec<Level> = lvls.iter().cloned().collect();
+        go(&l, &mut acc);
+        LArray::from_vec(acc)
+    }
+    /// `withMkPULiftUp t k`, its continuation a compiled `Expr → MetaM Expr`.
+    pub fn with_mk_pulift_up_e(m: &mut MetaM<'_>, t: Expr, k: Obj) -> R<Expr> {
+        super::with_mk_pulift_up(m, &t, move |m, t2| {
+            lean_obj::closure::Closure::cast_ref(&k)
+                .call(m, vec![t2.into_obj()])
+                .map(Expr::from_obj)
+                .map_err(Value::from_obj)
+        })
+    }
+    /// `asPrivateAs n1 n2`: `n1`'s user name under `n2`'s private prefix, if any.
+    pub fn as_private_as_e(n1: Name, n2: &Name) -> Name {
+        let user = lean_calls::lean::private_name::private_to_user_name(n1);
+        match lean_calls::lean::private_name::private_prefix_q(n2).get() {
+            Some(p) => lean_calls::init::prelude::name_append_core(p, user),
+            None => user,
+        }
+    }
+    /// `mkCtorElimType indName`.
+    pub fn mk_ctor_elim_type_e(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
+        super::mk_ctor_elim_type(m, &ind_name)
+    }
+    /// `mkIndCtorElim indName`.
+    pub fn mk_ind_ctor_elim_e(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
+        super::mk_ind_ctor_elim(m, &ind_name)
+    }
+}

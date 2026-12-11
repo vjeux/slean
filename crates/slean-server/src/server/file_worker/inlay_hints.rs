@@ -537,3 +537,19 @@ pub mod consts {
         INIT.get().clone()
     }
 }
+
+/// `instTypeNameInlayHintState` (Lean/Server/FileWorker/InlayHints.lean, `deriving TypeName`): the
+/// type's name, `Lean.Server.FileWorker.InlayHintState`, built once (a `TypeName` is its name).
+static TYPE_NAME_INLAY_HINT_STATE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| {
+        lean_calls::init::prelude::mk_str4(
+            lean_obj::LString::new("Lean"),
+            lean_obj::LString::new("Server"),
+            lean_obj::LString::new("FileWorker"),
+            lean_obj::LString::new("InlayHintState"),
+        )
+    });
+/// `instTypeNameInlayHintState`.
+pub fn inst_type_name_inlay_hint_state() -> lean_types::init::prelude::Name {
+    TYPE_NAME_INLAY_HINT_STATE.get().clone()
+}

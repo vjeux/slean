@@ -51,9 +51,21 @@ pub fn mk_app_discr_eqs(
     heqs: &[Expr],
     num_discr_eqs: usize,
 ) -> R<Expr> {
-    let mut e = alt.clone();
-    let mut ty = infer_type(m, alt)?;
-    let mut i = 0;
+    let ty = infer_type(m, alt)?;
+    mk_app_discr_eqs_go(m, alt, heqs, num_discr_eqs, alt.clone(), ty, 0)
+}
+
+/// `mkAppDiscrEqs.go e ty i`: the remaining equalities applied, from the `i`th.
+fn mk_app_discr_eqs_go(
+    m: &mut MetaM<'_>,
+    alt: &Expr,
+    heqs: &[Expr],
+    num_discr_eqs: usize,
+    e: Expr,
+    ty: Expr,
+    i: usize,
+) -> R<Expr> {
+    let (mut e, mut ty, mut i) = (e, ty, i);
     'outer: while i < num_discr_eqs {
         let ExprView::ForallE {
             binder_name: n,
@@ -343,35 +355,7 @@ fn with_new_alts<T>(
     if num_discr_eqs == 0 {
         return k(m, alts.to_vec());
     }
-    #[allow(clippy::too_many_arguments)]
-    fn go<T>(
-        m: &mut MetaM<'_>,
-        discrs: &LArray<Expr>,
-        patterns: &LArray<Expr>,
-        alts: &[Expr],
-        i: usize,
-        alts_new: Vec<Expr>,
-        k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
-    ) -> R<T> {
-        if let Some(alt) = alts.get(i) {
-            let alt_local_decl = m.get_fvar_local_decl(alt)?;
-            let type_new =
-                lean_calls::lean::expr::replace_f_vars(alt_local_decl.type_(), discrs, patterns);
-            m.with_local_decl(
-                local_decl_user_name(&alt_local_decl),
-                alt_local_decl.binder_info(),
-                type_new,
-                |m, alt_new| {
-                    let mut alts_new = alts_new;
-                    alts_new.push(alt_new);
-                    go(m, discrs, patterns, alts, i + 1, alts_new, k)
-                },
-            )
-        } else {
-            k(m, alts_new)
-        }
-    }
-    go(
+    with_new_alts_go(
         m,
         &larray(discrs),
         &larray(patterns),
@@ -380,6 +364,36 @@ fn with_new_alts<T>(
         Vec::new(),
         k,
     )
+}
+
+/// `withNewAlts.go discrs patterns alts k i altsNew`.
+#[allow(clippy::too_many_arguments)]
+fn with_new_alts_go<T>(
+    m: &mut MetaM<'_>,
+    discrs: &LArray<Expr>,
+    patterns: &LArray<Expr>,
+    alts: &[Expr],
+    i: usize,
+    alts_new: Vec<Expr>,
+    k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
+) -> R<T> {
+    if let Some(alt) = alts.get(i) {
+        let alt_local_decl = m.get_fvar_local_decl(alt)?;
+        let type_new =
+            lean_calls::lean::expr::replace_f_vars(alt_local_decl.type_(), discrs, patterns);
+        m.with_local_decl(
+            local_decl_user_name(&alt_local_decl),
+            alt_local_decl.binder_info(),
+            type_new,
+            |m, alt_new| {
+                let mut alts_new = alts_new;
+                alts_new.push(alt_new);
+                with_new_alts_go(m, discrs, patterns, alts, i + 1, alts_new, k)
+            },
+        )
+    } else {
+        k(m, alts_new)
+    }
 }
 
 fn eta_none_config(m: &MetaM<'_>) -> slean_meta::imports::MetaConfig {
@@ -918,6 +932,77 @@ pub mod exports {
 pub mod private_entries {
     use super::*;
     use lean_types::init::prelude::NameView;
+
+    fn nat_usize(n: &lean_obj::Nat) -> usize {
+        n.to_u64().map_or(usize::MAX, |n| n as usize)
+    }
+    fn vec_e(xs: &LArray<Expr>) -> Vec<Expr> {
+        xs.iter().cloned().collect()
+    }
+    /// The continuation `k : Array Expr → MetaM α`, applied in the current context.
+    fn call_k(m: &mut MetaM<'_>, k: &Obj, xs: Vec<Expr>) -> R<Obj> {
+        Closure::cast_ref(k)
+            .call(m, vec![LArray::from_vec(xs).into_obj()])
+            .map_err(Value::from_obj)
+    }
+    /// `mkAppDiscrEqs.go alt heqs numDiscrEqs e ty i`.
+    pub fn mk_app_discr_eqs_go_e(
+        m: &mut MetaM<'_>,
+        alt: Expr,
+        heqs: LArray<Expr>,
+        num_discr_eqs: lean_obj::Nat,
+        e: Expr,
+        ty: Expr,
+        i: &lean_obj::Nat,
+    ) -> R<Expr> {
+        super::mk_app_discr_eqs_go(
+            m,
+            &alt,
+            &vec_e(&heqs),
+            nat_usize(&num_discr_eqs),
+            e,
+            ty,
+            nat_usize(i),
+        )
+    }
+    /// `withNewAlts numDiscrEqs discrs patterns alts k`.
+    pub fn with_new_alts_e(
+        m: &mut MetaM<'_>,
+        num_discr_eqs: &lean_obj::Nat,
+        discrs: LArray<Expr>,
+        patterns: LArray<Expr>,
+        alts: LArray<Expr>,
+        k: Obj,
+    ) -> R<Obj> {
+        super::with_new_alts(
+            m,
+            nat_usize(num_discr_eqs),
+            &vec_e(&discrs),
+            &vec_e(&patterns),
+            &vec_e(&alts),
+            &mut |m, xs| call_k(m, &k, xs),
+        )
+    }
+    /// `withNewAlts.go discrs patterns alts k i altsNew`.
+    pub fn with_new_alts_go_e(
+        m: &mut MetaM<'_>,
+        discrs: LArray<Expr>,
+        patterns: LArray<Expr>,
+        alts: LArray<Expr>,
+        k: Obj,
+        i: lean_obj::Nat,
+        alts_new: LArray<Expr>,
+    ) -> R<Obj> {
+        super::with_new_alts_go(
+            m,
+            &discrs,
+            &patterns,
+            &vec_e(&alts),
+            nat_usize(&i),
+            vec_e(&alts_new),
+            &mut |m, xs| call_k(m, &k, xs),
+        )
+    }
 
     /// `substSomeVar mvarId`.
     pub fn subst_some_var(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {

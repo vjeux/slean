@@ -878,6 +878,100 @@ pub mod popups {
     }
 
     /// `highlightMatches params`: the RPC method highlighting `params.query` in `params.msg`.
+    /// The private helpers' compiled entries (Lean/Server/FileWorker/WidgetRequests.lean).
+    pub mod private_entries {
+        use super::*;
+
+        /// `makePopup.maybeWithoutTopLevelHighlight explicit tt`.
+        pub fn maybe_without_top_level_highlight_e(
+            explicit: bool,
+            tt: &CodeWithInfos,
+        ) -> CodeWithInfos {
+            super::maybe_without_top_level_highlight(explicit, tt.clone())
+        }
+        /// `makePopup.ppExprForPopup e explicit`.
+        pub fn pp_expr_for_popup_e(
+            m: &mut MetaM<'_>,
+            e: Expr,
+            explicit: bool,
+        ) -> Result<CodeWithInfos, Exception> {
+            super::pp_expr_for_popup(m, e, explicit)
+        }
+        /// `makePopup.ppExprForPopupAux e explicit`.
+        pub fn pp_expr_for_popup_aux_e(
+            m: &mut MetaM<'_>,
+            e: Expr,
+            explicit: bool,
+        ) -> Result<CodeWithInfos, Exception> {
+            super::pp_expr_for_popup_aux(m, e, explicit)
+        }
+        /// `HighlightedCodeWithInfos.ofCodeWithInfos c`.
+        pub fn of_code_with_infos_e(c: CodeWithInfos) -> TT<HighlightedSubexprInfo> {
+            super::highlighted_code_of_code(&c)
+        }
+        /// `HighlightedMsgEmbed.traceChildrenOfMsgEmbed c`.
+        pub fn trace_children_of_msg_embed_e(
+            c: WStrictOrLazy<
+                LArray<TT<WMsgEmbed>>,
+                lean_types::lean::server::rpc::basic::WithRpcRef<LazyTraceChildren>,
+            >,
+        ) -> HlChildren {
+            super::trace_children_of_msg_embed(&c)
+        }
+        /// `HighlightedMsgEmbed.ofMsgEmbed e`.
+        pub fn of_msg_embed_e(e: WMsgEmbed) -> HighlightedMsgEmbed {
+            super::highlighted_msg_embed_of(&e)
+        }
+        /// `HighlightedInteractiveMessage.ofInteractiveMessage msg`.
+        pub fn of_interactive_message_e(msg: TT<WMsgEmbed>) -> TT<HighlightedMsgEmbed> {
+            super::highlighted_of_interactive_message(&msg)
+        }
+        /// `highlightInteractiveMessageWithExprs query msg`.
+        pub fn highlight_interactive_message_with_exprs_e(
+            query: LString,
+            msg: TT<WMsgEmbed>,
+        ) -> Prod<TT<HighlightedMsgEmbed>, lean_types::Boxed<bool>> {
+            use lean_types::{BoxedApi as _, ProdApi as _};
+            let (tt, b) = super::highlight_interactive_message_with_exprs(&query, &msg);
+            Prod::new(tt, lean_types::Boxed::new(b))
+        }
+        /// `unfoldMessageDataTracesContaining query indent msg nctx ctx?` (`BaseIO`).
+        pub fn unfold_message_data_traces_containing_e(
+            query: LString,
+            indent: Nat,
+            msg: MessageData,
+            nctx: NamingContext,
+            ctx: LOption<MessageDataContext>,
+        ) -> Prod<MessageData, lean_types::Boxed<bool>> {
+            use lean_types::{BoxedApi as _, ProdApi as _};
+            let (m, b) = super::unfold_message_data_traces_containing(
+                &query,
+                &indent,
+                &msg,
+                &nctx,
+                ctx.get(),
+            );
+            Prod::new(m, lean_types::Boxed::new(b))
+        }
+        /// `highlightInteractiveMessageWithExprs.toText e`: an expression's text, nothing for the other
+        /// embeddings.
+        pub fn to_text_e(e: WMsgEmbed) -> LString {
+            match e.view() {
+                WMsgEmbedView::Expr { a0 } => {
+                    lean_calls::lean::widget::tagged_text::strip_tags(a0.clone())
+                }
+                _ => LString::new(""),
+            }
+        }
+        /// `highlightMatchesAux query msg`.
+        pub fn highlight_matches_aux_e(
+            query: LString,
+            msg: TT<WMsgEmbed>,
+        ) -> Result<Highlighted, IoError> {
+            super::highlight_matches_aux(&query, &msg)
+        }
+    }
+
     pub fn highlight_matches(
         params: lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams,
         _rc: &RequestContext,

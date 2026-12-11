@@ -1116,3 +1116,15 @@ Lean.IR.emitLLVM = compiler::ir::emit_llvm::emit_llvm
 # unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toCName
 # unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toCName._redArg
 # unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toLLVMType
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.maybeWithoutTopLevelHighlight = server::file_worker::widget_requests::popups::private_entries::maybe_without_top_level_highlight_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopup = server::file_worker::widget_requests::popups::private_entries::pp_expr_for_popup_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopupAux = server::file_worker::widget_requests::popups::private_entries::pp_expr_for_popup_aux_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedCodeWithInfos.ofCodeWithInfos = server::file_worker::widget_requests::popups::private_entries::of_code_with_infos_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedMsgEmbed.traceChildrenOfMsgEmbed = server::file_worker::widget_requests::popups::private_entries::trace_children_of_msg_embed_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedMsgEmbed.ofMsgEmbed = server::file_worker::widget_requests::popups::private_entries::of_msg_embed_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedInteractiveMessage.ofInteractiveMessage = server::file_worker::widget_requests::popups::private_entries::of_interactive_message_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs = server::file_worker::widget_requests::popups::private_entries::highlight_interactive_message_with_exprs_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.unfoldMessageDataTracesContaining = server::file_worker::widget_requests::popups::private_entries::unfold_message_data_traces_containing_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightMatchesAux = server::file_worker::widget_requests::popups::private_entries::highlight_matches_aux_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.toText = server::file_worker::widget_requests::popups::private_entries::to_text_e
+Lean.Server.FileWorker.instTypeNameInlayHintState = server::file_worker::inlay_hints::inst_type_name_inlay_hint_state

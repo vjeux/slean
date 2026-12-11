@@ -70,10 +70,33 @@ pub fn case_values(
     h_name_prefix: &Name,
     need_hyps: bool,
 ) -> R<Vec<CaseValuesSubgoal>> {
-    let mut i = 1;
-    let mut mvar_id = mvar_id.clone();
-    let mut hs: Vec<FVarId> = Vec::new();
-    let mut subgoals: Vec<CaseValuesSubgoal> = Vec::new();
+    case_values_loop(
+        m,
+        fvar_id,
+        h_name_prefix,
+        need_hyps,
+        1,
+        mvar_id.clone(),
+        values,
+        Vec::new(),
+        Vec::new(),
+    )
+}
+
+/// `caseValues.loop i mvarId values hs subgoals`.
+#[allow(clippy::too_many_arguments)]
+fn case_values_loop(
+    m: &mut MetaM<'_>,
+    fvar_id: &FVarId,
+    h_name_prefix: &Name,
+    need_hyps: bool,
+    i: usize,
+    mvar_id: MVarId,
+    values: &[Expr],
+    hs: Vec<FVarId>,
+    subgoals: Vec<CaseValuesSubgoal>,
+) -> R<Vec<CaseValuesSubgoal>> {
+    let (mut i, mut mvar_id, mut hs, mut subgoals) = (i, mvar_id, hs, subgoals);
     let mut vs = values.iter().peekable();
     loop {
         let Some(v) = vs.next() else {
@@ -143,6 +166,34 @@ pub mod exports {
     ) -> R<LArray<CaseValuesSubgoal>> {
         let values = vec_of_array(&values);
         let r = super::case_values(m, &mvar_id, &fvar_id, &values, &h_name_prefix, need_hyps)?;
+        Ok(LArray::from_vec(r))
+    }
+
+    /// `caseValues.loop fvarId hNamePrefix needHyps i mvarId values hs subgoals` (private).
+    #[allow(clippy::too_many_arguments)]
+    pub fn case_values_loop(
+        m: &mut MetaM<'_>,
+        fvar_id: FVarId,
+        h_name_prefix: Name,
+        need_hyps: bool,
+        i: lean_obj::Nat,
+        mvar_id: MVarId,
+        values: lean_types::List<Expr>,
+        hs: LArray<FVarId>,
+        subgoals: LArray<CaseValuesSubgoal>,
+    ) -> R<LArray<CaseValuesSubgoal>> {
+        let values = vec_of(&values);
+        let r = super::case_values_loop(
+            m,
+            &fvar_id,
+            &h_name_prefix,
+            need_hyps,
+            i.to_u64().map_or(usize::MAX, |i| i as usize),
+            mvar_id,
+            &values,
+            hs.iter().cloned().collect(),
+            subgoals.iter().cloned().collect(),
+        )?;
         Ok(LArray::from_vec(r))
     }
 

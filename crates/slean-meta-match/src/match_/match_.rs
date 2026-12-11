@@ -2699,3 +2699,211 @@ pub mod pattern_count_entries {
         log_at(m, &r, msg, 2)
     }
 }
+
+/// The match compiler's private helpers as compiled entries (Lean/Meta/Match/Match.lean): the Rust
+/// ports above, at the compiled signatures. Those over the compiler's `StateRefT State MetaM`
+/// (`process`, `processLeaf`, `solveCnstrs`, `isConstructorTransition`, `traceStep`, `tracedForM`)
+/// stay with their callers.
+pub mod private_entries {
+    use super::*;
+    use lean_obj::{LString, Obj};
+    use lean_types::lean::message::ToMessageData;
+
+    type LOption<T> = lean_types::Option<T>;
+
+    fn usize_of(n: &Nat) -> usize {
+        n.to_u64().map_or(usize::MAX, |n| n as usize)
+    }
+    fn arr<T: Value + Clone>(v: Vec<T>) -> LArray<T> {
+        LArray::from_vec(v)
+    }
+
+    /// `mkIncorrectNumberOfPatternsMsg discrepancyKind expected actual pats` (over `ToMessageData`).
+    pub fn mk_incorrect_number_of_patterns_msg_e(
+        inst: ToMessageData<Obj>,
+        kind: LString,
+        expected: Nat,
+        actual: Nat,
+        pats: List<Obj>,
+    ) -> MessageData {
+        let f = lean_obj::closure::Closure::cast_ref(inst.as_obj());
+        let pats: Vec<MessageData> = vec_of(&pats)
+            .into_iter()
+            .map(|p| MessageData::from_obj(f.apply1(p)))
+            .collect();
+        super::mk_incorrect_number_of_patterns_msg(
+            kind.as_str(),
+            usize_of(&expected),
+            usize_of(&actual),
+            pats,
+        )
+    }
+    /// `checkNumPatterns numDiscrs lhss`.
+    pub fn check_num_patterns_e(m: &mut MetaM<'_>, num_discrs: Nat, lhss: &List<AltLHS>) -> R<()> {
+        super::check_num_patterns(m, usize_of(&num_discrs), &vec_of(lhss))
+    }
+    pub fn is_done_e(p: &Problem) -> bool {
+        super::is_done(p)
+    }
+    pub fn is_next_var_e(p: &Problem) -> bool {
+        super::is_next_var(p)
+    }
+    pub fn has_ctor_pattern_e(p: &Problem) -> bool {
+        super::has_ctor_pattern(p)
+    }
+    pub fn has_val_pattern_e(p: &Problem) -> bool {
+        super::has_val_pattern(p)
+    }
+    pub fn has_inaccessible_pattern_e(p: &Problem) -> bool {
+        super::has_inaccessible_pattern(p)
+    }
+    pub fn has_nat_val_pattern_e(m: &mut MetaM<'_>, p: &Problem) -> R<bool> {
+        super::has_nat_val_pattern(m, p)
+    }
+    pub fn has_int_val_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
+        super::has_int_val_pattern(m, &p)
+    }
+    pub fn has_var_pattern_e(p: &Problem) -> bool {
+        super::has_var_pattern(p)
+    }
+    pub fn has_array_lit_pattern_e(p: &Problem) -> bool {
+        super::has_array_lit_pattern(p)
+    }
+    pub fn get_inductive_val_q_e(m: &mut MetaM<'_>, x: Expr) -> R<LOption<InductiveVal>> {
+        Ok(LOption::from_option(super::get_inductive_val_q(m, &x)?))
+    }
+    pub fn is_value_transition_e(p: &Problem) -> bool {
+        super::is_value_transition(p)
+    }
+    pub fn is_fin_value_transition_e(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
+        super::is_fin_value_transition(m, &p)
+    }
+    pub fn is_bit_vec_value_transition_e(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
+        super::is_bit_vec_value_transition(m, &p)
+    }
+    pub fn is_array_lit_transition_e(p: &Problem) -> bool {
+        super::is_array_lit_transition(p)
+    }
+    pub fn has_ctor_e(p: &Problem) -> bool {
+        super::has_ctor(p)
+    }
+    pub fn is_nat_value_transition_e(m: &mut MetaM<'_>, p: &Problem) -> R<bool> {
+        super::is_nat_value_transition(m, p)
+    }
+    pub fn is_int_value_transition_e(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
+        super::is_int_value_transition(m, &p)
+    }
+    pub fn reorient_cnstrs_e(alt: Alt) -> Alt {
+        super::reorient_cnstrs(alt)
+    }
+    pub fn filter_trivial_cnstrs_e(m: &mut MetaM<'_>, alt: Alt) -> R<Alt> {
+        super::filter_trivial_cnstrs(m, alt)
+    }
+    pub fn solve_some_local_fvar_id_cnstr_q_e(m: &mut MetaM<'_>, alt: Alt) -> R<LOption<Alt>> {
+        Ok(LOption::from_option(
+            super::solve_some_local_fvar_id_cnstr_q(m, &alt)?,
+        ))
+    }
+    pub fn is_ctor_idx_has_not_bit_q_e(e: Expr) -> LOption<FVarId> {
+        LOption::from_option(super::is_ctor_idx_has_not_bit_q(&e))
+    }
+    pub fn contradiction_e(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<bool> {
+        super::contradiction(m, &mvar_id)
+    }
+    /// `inLocalDecls localDecls fvarId`: whether a declaration of the list is `fvarId`'s.
+    pub fn in_local_decls_e(local_decls: &List<LocalDecl>, fvar_id: &FVarId) -> bool {
+        vec_of(local_decls).iter().any(|d| *d.fvar_id() == *fvar_id)
+    }
+    pub fn has_recursive_type_e(m: &mut MetaM<'_>, x: Expr) -> R<bool> {
+        super::has_recursive_type(m, &x)
+    }
+    pub fn has_non_trivial_example_e(p: &Problem) -> bool {
+        super::has_non_trivial_example(p)
+    }
+    pub fn throw_cases_exception_e(m: &mut MetaM<'_>, p: Problem, ex: Exception) -> R<Obj> {
+        super::throw_cases_exception(m, &p, ex)
+    }
+    pub fn collect_ctors_e(p: Problem) -> LArray<Name> {
+        arr(super::collect_ctors(&p))
+    }
+    pub fn process_constructor_e(m: &mut MetaM<'_>, p: Problem) -> R<LArray<Problem>> {
+        Ok(arr(super::process_constructor(m, &p)?))
+    }
+    pub fn process_non_variable_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
+        super::process_non_variable(m, p)
+    }
+    pub fn collect_values_e(p: Problem) -> LArray<Expr> {
+        arr(super::collect_values(&p))
+    }
+    pub fn is_first_pattern_inaccessible_e(alt: &Alt) -> bool {
+        super::is_first_pattern_inaccessible(alt)
+    }
+    pub fn pattern_is_refutable_e(p: &Pattern) -> bool {
+        super::pattern_is_refutable(p)
+    }
+    pub fn trivially_complete_e(p: &Problem) -> bool {
+        super::trivially_complete(p)
+    }
+    pub fn process_value_e(m: &mut MetaM<'_>, p: Problem) -> R<LArray<Problem>> {
+        Ok(arr(super::process_value(m, &p)?))
+    }
+    pub fn collect_array_sizes_e(p: &Problem) -> LArray<Nat> {
+        arr(super::collect_array_sizes(p)
+            .into_iter()
+            .map(|n| Nat::from_u64(n as u64))
+            .collect())
+    }
+    pub fn process_array_lit_e(m: &mut MetaM<'_>, p: Problem) -> R<LArray<Problem>> {
+        Ok(arr(super::process_array_lit(m, &p)?))
+    }
+    pub fn expand_nat_value_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
+        super::expand_nat_value_pattern(m, p)
+    }
+    pub fn expand_int_value_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
+        super::expand_int_value_pattern(m, p)
+    }
+    pub fn expand_fin_value_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
+        super::expand_fin_value_pattern(m, p)
+    }
+    pub fn expand_bit_vec_value_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
+        super::expand_bit_vec_value_pattern(m, p)
+    }
+    pub fn trace_state_e(m: &mut MetaM<'_>, p: Problem) -> R<()> {
+        super::trace_state(m, &p)
+    }
+    pub fn throw_non_supported_e(m: &mut MetaM<'_>, p: Problem) -> R<()> {
+        super::throw_non_supported(m, &p)
+    }
+    pub fn check_next_pattern_types_e(m: &mut MetaM<'_>, p: Problem) -> R<()> {
+        super::check_next_pattern_types(m, &p)
+    }
+    /// `List.moveToFront as i` (its `Inhabited` only for `as[i]!`'s panic).
+    pub fn list_move_to_front_e(
+        _inh: lean_types::init::prelude::Inhabited<Obj>,
+        xs: List<Obj>,
+        i: &Nat,
+    ) -> List<Obj> {
+        super::list_move_to_front(&xs, usize_of(i))
+    }
+    pub fn move_to_front_e(p: Problem, i: &Nat) -> Problem {
+        super::move_to_front(p, usize_of(i))
+    }
+    pub fn first_refutable_pattern_e(p: &Problem) -> LOption<Nat> {
+        LOption::from_option(super::first_refutable_pattern(p).map(|i| Nat::from_u64(i as u64)))
+    }
+    pub fn is_first_var_done_transition_e(p: &Problem) -> bool {
+        super::is_first_var_done_transition(p)
+    }
+    pub fn process_first_var_done_e(p: Problem) -> Problem {
+        super::process_first_var_done(p)
+    }
+    pub fn get_u_elim_pos_q_e(
+        m: &mut MetaM<'_>,
+        levels: &List<Level>,
+        u_elim: &Level,
+    ) -> R<LOption<Nat>> {
+        Ok(LOption::from_option(
+            super::get_u_elim_pos_q(m, levels, u_elim)?.map(|i| Nat::from_u64(i as u64)),
+        ))
+    }
+}

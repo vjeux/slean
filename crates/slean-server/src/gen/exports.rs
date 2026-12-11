@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 44aa4c5f8662821c
+//! ports.txt fingerprint: 5334667b748ca79c
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -1887,7 +1887,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Server_GoTo, runtime_initialize_Lean_Server_Requests] meta [];
     forward [
     ];
-    aliases [l_Lean_Server_FileWorker_instInhabitedInlayHintState, l_Lean_Server_FileWorker_instInhabitedInlayHintState_default, l_Lean_Server_FileWorker_instTypeNameInlayHintState];
+    aliases [l_Lean_Server_FileWorker_instInhabitedInlayHintState, l_Lean_Server_FileWorker_instInhabitedInlayHintState_default];
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Server_FileWorker_InlayHints_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_InlayHints_453813542____hygCtx___hyg_2_] meta [];
@@ -1935,6 +1935,7 @@ lean_obj::export! {
         boxed l___private_Lean_Server_FileWorker_InlayHints_0__Lean_Server_FileWorker_handleInlayHintsDidChange_determineLastEditTimestamp_x3f___boxed;
     }
     global l_Lean_Server_FileWorker_InlayHintState_init = crate::server::file_worker::inlay_hints::consts::inlay_hint_state_init;
+    global l_Lean_Server_FileWorker_instTypeNameInlayHintState = crate::server::file_worker::inlay_hints::inst_type_name_inlay_hint_state;
 }
 
 lean_obj::export! {
@@ -2460,6 +2461,44 @@ lean_obj::export! {
         boxed l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo___lam__1___boxed;
     }
     global l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo = crate::server::file_worker::widget_requests::inst_rpc_encodable_highlighted_subexpr_info;
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.maybeWithoutTopLevelHighlight" = crate::server::file_worker::widget_requests::popups::private_entries::maybe_without_top_level_highlight_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_makePopup_maybeWithoutTopLevelHighlight(x0: bool, x1: &lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_makePopup_maybeWithoutTopLevelHighlight___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopup" = crate::server::file_worker::widget_requests::popups::private_entries::pp_expr_for_popup_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_makePopup_ppExprForPopup(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_makePopup_ppExprForPopup___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopupAux" = crate::server::file_worker::widget_requests::popups::private_entries::pp_expr_for_popup_aux_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_makePopup_ppExprForPopupAux(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_makePopup_ppExprForPopupAux___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedCodeWithInfos.ofCodeWithInfos" = crate::server::file_worker::widget_requests::popups::private_entries::of_code_with_infos_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_HighlightedCodeWithInfos_ofCodeWithInfos(x0: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::server::file_worker::widget_requests::HighlightedSubexprInfo>;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedMsgEmbed.traceChildrenOfMsgEmbed" = crate::server::file_worker::widget_requests::popups::private_entries::trace_children_of_msg_embed_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_HighlightedMsgEmbed_traceChildrenOfMsgEmbed(x0: lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::LArray<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>>, lean_types::lean::server::rpc::basic::WithRpcRef<lean_types::lean::widget::interactive_diagnostic::LazyTraceChildren>>) -> lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::LArray<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed>>, lean_types::lean::server::rpc::basic::WithRpcRef<lean_types::lean::widget::interactive_diagnostic::LazyTraceChildren>>;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedMsgEmbed.ofMsgEmbed" = crate::server::file_worker::widget_requests::popups::private_entries::of_msg_embed_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_HighlightedMsgEmbed_ofMsgEmbed(x0: lean_types::lean::widget::interactive_diagnostic::MsgEmbed) -> lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedInteractiveMessage.ofInteractiveMessage" = crate::server::file_worker::widget_requests::popups::private_entries::of_interactive_message_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_HighlightedInteractiveMessage_ofInteractiveMessage(x0: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed>;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs" = crate::server::file_worker::widget_requests::popups::private_entries::highlight_interactive_message_with_exprs_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightInteractiveMessageWithExprs(x0: lean_obj::LString, x1: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>) -> lean_types::Prod<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed>, lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.unfoldMessageDataTracesContaining" = crate::server::file_worker::widget_requests::popups::private_entries::unfold_message_data_traces_containing_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_unfoldMessageDataTracesContaining(x0: lean_obj::LString, x1: lean_obj::Nat, x2: lean_types::lean::message::MessageData, x3: lean_types::lean::message::NamingContext, x4: lean_types::Option<lean_types::lean::message::MessageDataContext>, x5: void) -> lean_types::Prod<lean_types::lean::message::MessageData, lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_unfoldMessageDataTracesContaining___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightMatchesAux" = crate::server::file_worker::widget_requests::popups::private_entries::highlight_matches_aux_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightMatchesAux(x0: lean_obj::LString, x1: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>, x2: void) -> eio lean_types::lean::server::file_worker::widget_requests::Highlighted;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightMatchesAux___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.toText" = crate::server::file_worker::widget_requests::popups::private_entries::to_text_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightInteractiveMessageWithExprs_toText(x0: lean_types::lean::widget::interactive_diagnostic::MsgEmbed) -> lean_obj::LString;
+    }
 }
 
 lean_obj::export! {

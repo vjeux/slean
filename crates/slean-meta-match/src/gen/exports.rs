@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ecd984bdb7e85d24
+//! ports.txt fingerprint: 5d4adb0da661fb94
 
 lean_obj::export! {
     module lean_meta_constructions_brecon = "Lean.Meta.Constructions.BRecOn";
@@ -156,6 +156,25 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkCtorElimTypeName" = crate::constructions::ctor_elim::exports::mk_ctor_elim_type_name {
         fn l___private_Lean_Meta_Constructions_CtorElim_0__Lean_mkCtorElimTypeName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "_private.Lean.Meta.Constructions.CtorElim.0.Lean.reassocMax.maxArgs" = crate::constructions::ctor_elim::private_entries::reassoc_max_max_args_e {
+        fn l___private_Lean_Meta_Constructions_CtorElim_0__Lean_reassocMax_maxArgs(x0: lean_types::lean::level::Level, x1: lean_obj::LArray<lean_types::lean::level::Level>) -> lean_obj::LArray<lean_types::lean::level::Level>;
+    }
+    port "_private.Lean.Meta.Constructions.CtorElim.0.Lean.withMkPULiftUp" = crate::constructions::ctor_elim::private_entries::with_mk_pulift_up_e {
+        fn l___private_Lean_Meta_Constructions_CtorElim_0__Lean_withMkPULiftUp(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Constructions_CtorElim_0__Lean_withMkPULiftUp___boxed;
+    }
+    port "_private.Lean.Meta.Constructions.CtorElim.0.Lean.asPrivateAs" = crate::constructions::ctor_elim::private_entries::as_private_as_e {
+        fn l___private_Lean_Meta_Constructions_CtorElim_0__Lean_asPrivateAs(x0: lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l___private_Lean_Meta_Constructions_CtorElim_0__Lean_asPrivateAs___boxed;
+    }
+    port "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkCtorElimType" = crate::constructions::ctor_elim::private_entries::mk_ctor_elim_type_e {
+        fn l___private_Lean_Meta_Constructions_CtorElim_0__Lean_mkCtorElimType(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Constructions_CtorElim_0__Lean_mkCtorElimType___boxed;
+    }
+    port "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkIndCtorElim" = crate::constructions::ctor_elim::private_entries::mk_ind_ctor_elim_e {
+        fn l___private_Lean_Meta_Constructions_CtorElim_0__Lean_mkIndCtorElim(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Constructions_CtorElim_0__Lean_mkIndCtorElim___boxed;
     }
 }
 
@@ -368,6 +387,38 @@ lean_obj::export! {
         fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_belowRecIndices(x0: lean_types::lean::declaration::ConstructorVal, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_belowRecIndices___boxed;
     }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.isIH" = crate::ind_pred_below::private_entries::is_ih_e {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_isIH(x0: &lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::ind_pred_below::Context) -> lean_types::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_isIH___boxed;
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowAppOfIdx" = crate::ind_pred_below::private_entries::mk_below_app_of_idx_e {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_mkBelowAppOfIdx(x0: &lean_obj::Nat, x1: lean_types::lean::meta::ind_pred_below::Context) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_mkBelowAppOfIdx___boxed;
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.ihTypeToBelowType" = crate::ind_pred_below::private_entries::ih_type_to_below_type_e {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_ihTypeToBelowType(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::ind_pred_below::Context) -> lean_types::lean::expr::Expr;
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.toImplicit" = crate::ind_pred_below::private_entries::to_implicit_e {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_toImplicit(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowInductive" = crate::ind_pred_below::private_entries::mk_below_inductive_e {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_mkBelowInductive(x0: &lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::lean::meta::ind_pred_below::Context, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean::declaration::InductiveType> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_mkBelowInductive___boxed;
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowInductives" = crate::ind_pred_below::private_entries::mk_below_inductives_e {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_mkBelowInductives(x0: lean_types::lean::meta::ind_pred_below::Context, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_mkBelowInductives___boxed;
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBRecOn" = crate::ind_pred_below::private_entries::mk_b_rec_on_e {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_mkBRecOn(x0: lean_types::lean::meta::ind_pred_below::Context, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_mkBRecOn___boxed;
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.collectDirectVarsInPattern" = crate::ind_pred_below::private_entries::collect_direct_vars_in_pattern_e {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_collectDirectVarsInPattern(x0: lean_types::lean::meta::r#match::basic::Pattern) -> lean_obj::LArray<lean_types::lean::expr::FVarId>;
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.collectDirectVarsInPattern.go" = crate::ind_pred_below::private_entries::collect_direct_vars_in_pattern_go_e {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_collectDirectVarsInPattern_go(x0: lean_types::lean::meta::r#match::basic::Pattern, x1: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> lean_obj::LArray<lean_types::lean::expr::FVarId>;
+    }
 }
 
 lean_obj::export! {
@@ -530,6 +581,10 @@ lean_obj::export! {
         boxed l_Lean_Meta_Match_withGoalOf___boxed;
         red_arg l_Lean_Meta_Match_withGoalOf___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Match_withGoalOf___redArg___boxed;
     }
+    port "_private.Lean.Meta.Match.Basic.0.Lean.Meta.Match.Pattern.toExpr.visit" = crate::match_::basic::exports::pattern_to_expr_visit {
+        fn l___private_Lean_Meta_Match_Basic_0__Lean_Meta_Match_Pattern_toExpr_visit(x0: bool, x1: lean_types::lean::meta::r#match::basic::Pattern, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Basic_0__Lean_Meta_Match_Pattern_toExpr_visit___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -588,6 +643,10 @@ lean_obj::export! {
     port "_private.Lean.Meta.Match.CaseValues.0.Lean.Meta.caseValue" = crate::match_::case_values::exports::case_value {
         fn l___private_Lean_Meta_Match_CaseValues_0__Lean_Meta_caseValue(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::lean::expr::Expr, x3: lean_types::init::prelude::Name, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::lean::expr::MVarId, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Match_CaseValues_0__Lean_Meta_caseValue___boxed;
+    }
+    port "_private.Lean.Meta.Match.CaseValues.0.Lean.Meta.caseValues.loop" = crate::match_::case_values::exports::case_values_loop {
+        fn l___private_Lean_Meta_Match_CaseValues_0__Lean_Meta_caseValues_loop(x0: lean_types::lean::expr::FVarId, x1: lean_types::init::prelude::Name, x2: bool, x3: lean_obj::Nat, x4: lean_types::lean::expr::MVarId, x5: lean_types::List<lean_types::lean::expr::Expr>, x6: lean_obj::LArray<lean_types::lean::expr::FVarId>, x7: lean_obj::LArray<lean_types::lean::meta::r#match::case_values::CaseValuesSubgoal>, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::LArray<lean_types::lean::meta::r#match::case_values::CaseValuesSubgoal> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_CaseValues_0__Lean_Meta_caseValues_loop___boxed;
     }
 }
 
@@ -711,6 +770,207 @@ lean_obj::export! {
         boxed l_Lean_Meta_Match_logIncorrectNumberOfPatternsAt___boxed;
         red_arg l_Lean_Meta_Match_logIncorrectNumberOfPatternsAt___redArg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Match_logIncorrectNumberOfPatternsAt___redArg___boxed;
     }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.mkIncorrectNumberOfPatternsMsg" = crate::match_::match_::private_entries::mk_incorrect_number_of_patterns_msg_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_mkIncorrectNumberOfPatternsMsg(x0: _ O, x1: lean_types::lean::message::ToMessageData<lean_obj::Obj>, x2: lean_obj::LString, x3: lean_obj::Nat, x4: lean_obj::Nat, x5: lean_types::List<lean_obj::Obj>) -> lean_types::lean::message::MessageData;
+        red_arg l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_mkIncorrectNumberOfPatternsMsg___redArg(x1, x2, x3, x4, x5);
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.checkNumPatterns" = crate::match_::match_::private_entries::check_num_patterns_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_checkNumPatterns(x0: lean_obj::Nat, x1: &lean_types::List<lean_types::lean::meta::r#match::basic::AltLHS>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_checkNumPatterns___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isDone" = crate::match_::match_::private_entries::is_done_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isDone(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isDone___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isNextVar" = crate::match_::match_::private_entries::is_next_var_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isNextVar(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isNextVar___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasCtorPattern" = crate::match_::match_::private_entries::has_ctor_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasCtorPattern(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasCtorPattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasValPattern" = crate::match_::match_::private_entries::has_val_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasValPattern(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasValPattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasInaccessiblePattern" = crate::match_::match_::private_entries::has_inaccessible_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasInaccessiblePattern(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasInaccessiblePattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasNatValPattern" = crate::match_::match_::private_entries::has_nat_val_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasNatValPattern(x0: &lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasNatValPattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasIntValPattern" = crate::match_::match_::private_entries::has_int_val_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasIntValPattern(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasIntValPattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasVarPattern" = crate::match_::match_::private_entries::has_var_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasVarPattern(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasVarPattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasArrayLitPattern" = crate::match_::match_::private_entries::has_array_lit_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasArrayLitPattern(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasArrayLitPattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.getInductiveVal?" = crate::match_::match_::private_entries::get_inductive_val_q_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_getInductiveVal_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::declaration::InductiveVal> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_getInductiveVal_x3f___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isValueTransition" = crate::match_::match_::private_entries::is_value_transition_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isValueTransition(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isValueTransition___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isFinValueTransition" = crate::match_::match_::private_entries::is_fin_value_transition_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isFinValueTransition(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isFinValueTransition___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isBitVecValueTransition" = crate::match_::match_::private_entries::is_bit_vec_value_transition_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isBitVecValueTransition(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isBitVecValueTransition___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isArrayLitTransition" = crate::match_::match_::private_entries::is_array_lit_transition_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isArrayLitTransition(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isArrayLitTransition___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasCtor" = crate::match_::match_::private_entries::has_ctor_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasCtor(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasCtor___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isNatValueTransition" = crate::match_::match_::private_entries::is_nat_value_transition_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isNatValueTransition(x0: &lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isNatValueTransition___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isIntValueTransition" = crate::match_::match_::private_entries::is_int_value_transition_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isIntValueTransition(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isIntValueTransition___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.reorientCnstrs" = crate::match_::match_::private_entries::reorient_cnstrs_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_reorientCnstrs(x0: lean_types::lean::meta::r#match::basic::Alt) -> lean_types::lean::meta::r#match::basic::Alt;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.filterTrivialCnstrs" = crate::match_::match_::private_entries::filter_trivial_cnstrs_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_filterTrivialCnstrs(x0: lean_types::lean::meta::r#match::basic::Alt, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::r#match::basic::Alt via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_filterTrivialCnstrs___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.solveSomeLocalFVarIdCnstr?" = crate::match_::match_::private_entries::solve_some_local_fvar_id_cnstr_q_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_solveSomeLocalFVarIdCnstr_x3f(x0: lean_types::lean::meta::r#match::basic::Alt, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::meta::r#match::basic::Alt> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_solveSomeLocalFVarIdCnstr_x3f___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isCtorIdxHasNotBit?" = crate::match_::match_::private_entries::is_ctor_idx_has_not_bit_q_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isCtorIdxHasNotBit_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::FVarId>;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.contradiction" = crate::match_::match_::private_entries::contradiction_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_contradiction(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_contradiction___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.inLocalDecls" = crate::match_::match_::private_entries::in_local_decls_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_inLocalDecls(x0: &lean_types::List<lean_types::lean::local_context::LocalDecl>, x1: &lean_types::lean::expr::FVarId) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_inLocalDecls___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasRecursiveType" = crate::match_::match_::private_entries::has_recursive_type_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasRecursiveType(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasRecursiveType___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasNonTrivialExample" = crate::match_::match_::private_entries::has_non_trivial_example_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasNonTrivialExample(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_hasNonTrivialExample___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.throwCasesException" = crate::match_::match_::private_entries::throw_cases_exception_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_throwCasesException(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Problem, x2: lean_types::lean::exception::Exception, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_throwCasesException___boxed;
+        red_arg l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_throwCasesException___redArg(x1, x2, void) boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_throwCasesException___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.collectCtors" = crate::match_::match_::private_entries::collect_ctors_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_collectCtors(x0: lean_types::lean::meta::r#match::basic::Problem) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processConstructor" = crate::match_::match_::private_entries::process_constructor_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processConstructor(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::r#match::basic::Problem> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processConstructor___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processNonVariable" = crate::match_::match_::private_entries::process_non_variable_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processNonVariable(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::r#match::basic::Problem via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processNonVariable___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.collectValues" = crate::match_::match_::private_entries::collect_values_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_collectValues(x0: lean_types::lean::meta::r#match::basic::Problem) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isFirstPatternInaccessible" = crate::match_::match_::private_entries::is_first_pattern_inaccessible_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isFirstPatternInaccessible(x0: &lean_types::lean::meta::r#match::basic::Alt) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isFirstPatternInaccessible___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.Pattern.isRefutable" = crate::match_::match_::private_entries::pattern_is_refutable_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_Pattern_isRefutable(x0: &lean_types::lean::meta::r#match::basic::Pattern) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_Pattern_isRefutable___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.triviallyComplete" = crate::match_::match_::private_entries::trivially_complete_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_triviallyComplete(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_triviallyComplete___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processValue" = crate::match_::match_::private_entries::process_value_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processValue(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::r#match::basic::Problem> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processValue___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.collectArraySizes" = crate::match_::match_::private_entries::collect_array_sizes_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_collectArraySizes(x0: &lean_types::lean::meta::r#match::basic::Problem) -> lean_obj::LArray<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_collectArraySizes___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processArrayLit" = crate::match_::match_::private_entries::process_array_lit_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processArrayLit(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::r#match::basic::Problem> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processArrayLit___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.expandNatValuePattern" = crate::match_::match_::private_entries::expand_nat_value_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandNatValuePattern(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::r#match::basic::Problem via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandNatValuePattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.expandIntValuePattern" = crate::match_::match_::private_entries::expand_int_value_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandIntValuePattern(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::r#match::basic::Problem via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandIntValuePattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.expandFinValuePattern" = crate::match_::match_::private_entries::expand_fin_value_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandFinValuePattern(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::r#match::basic::Problem via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandFinValuePattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.expandBitVecValuePattern" = crate::match_::match_::private_entries::expand_bit_vec_value_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandBitVecValuePattern(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::r#match::basic::Problem via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_expandBitVecValuePattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.traceState" = crate::match_::match_::private_entries::trace_state_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_traceState(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_traceState___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.throwNonSupported" = crate::match_::match_::private_entries::throw_non_supported_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_throwNonSupported(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_throwNonSupported___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.checkNextPatternTypes" = crate::match_::match_::private_entries::check_next_pattern_types_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_checkNextPatternTypes(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_checkNextPatternTypes___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.List.moveToFront" = crate::match_::match_::private_entries::list_move_to_front_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_List_moveToFront(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_types::List<lean_obj::Obj>, x3: &lean_obj::Nat) -> lean_types::List<lean_obj::Obj>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_List_moveToFront___boxed;
+        red_arg l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_List_moveToFront___redArg(x1, x2, x3 borrowed) boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_List_moveToFront___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.moveToFront" = crate::match_::match_::private_entries::move_to_front_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_moveToFront(x0: lean_types::lean::meta::r#match::basic::Problem, x1: &lean_obj::Nat) -> lean_types::lean::meta::r#match::basic::Problem;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_moveToFront___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.firstRefutablePattern" = crate::match_::match_::private_entries::first_refutable_pattern_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_firstRefutablePattern(x0: &lean_types::lean::meta::r#match::basic::Problem) -> lean_types::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_firstRefutablePattern___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isFirstVarDoneTransition" = crate::match_::match_::private_entries::is_first_var_done_transition_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isFirstVarDoneTransition(x0: &lean_types::lean::meta::r#match::basic::Problem) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_isFirstVarDoneTransition___boxed;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processFirstVarDone" = crate::match_::match_::private_entries::process_first_var_done_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processFirstVarDone(x0: lean_types::lean::meta::r#match::basic::Problem) -> lean_types::lean::meta::r#match::basic::Problem;
+    }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.getUElimPos?" = crate::match_::match_::private_entries::get_u_elim_pos_q_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_getUElimPos_x3f(x0: &lean_types::List<lean_types::lean::level::Level>, x1: &lean_types::lean::level::Level, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_getUElimPos_x3f___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -776,6 +1036,20 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.isMatchCongrEqName?" = crate::match_::match_eqs::private_entries::is_match_congr_eq_name_q {
         fn l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_isMatchCongrEqName_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.mkAppDiscrEqs.go" = crate::match_::match_eqs::private_entries::mk_app_discr_eqs_go_e {
+        fn l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_mkAppDiscrEqs_go(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Nat, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: &lean_obj::Nat, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_mkAppDiscrEqs_go___boxed;
+    }
+    port "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.withNewAlts" = crate::match_::match_eqs::private_entries::with_new_alts_e {
+        fn l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_withNewAlts(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_withNewAlts___boxed;
+        red_arg l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_withNewAlts___redArg(x1 borrowed, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_withNewAlts___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.withNewAlts.go" = crate::match_::match_eqs::private_entries::with_new_alts_go_e {
+        fn l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_withNewAlts_go(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_obj::Obj, x5: lean_obj::Nat, x6: lean_obj::LArray<lean_types::lean::expr::Expr>, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_withNewAlts_go___boxed;
+        red_arg l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_withNewAlts_go___redArg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_withNewAlts_go___redArg___boxed;
     }
 }
 
@@ -1290,6 +1564,36 @@ lean_obj::export! {
     port "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.mkSizeOfAuxLemmaProof" = crate::size_of::private_entries::mk_size_of_aux_lemma_proof {
         fn l___private_Lean_Meta_SizeOf_0__Lean_Meta_SizeOfSpecNested_mkSizeOfAuxLemmaProof(x0: lean_types::lean::declaration::InductiveVal, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SizeOfSpecNestedM<'_>;
         boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_SizeOfSpecNested_mkSizeOfAuxLemmaProof___boxed;
+    }
+    port "_private.Lean.Meta.SizeOf.0.Lean.Meta.mkLocalInstances" = crate::size_of::private_entries::mk_local_instances_e {
+        fn l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkLocalInstances(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkLocalInstances___boxed;
+        red_arg l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkLocalInstances___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkLocalInstances___redArg___boxed;
+    }
+    port "_private.Lean.Meta.SizeOf.0.Lean.Meta.mkLocalInstances.loop" = crate::size_of::private_entries::mk_local_instances_loop_e {
+        fn l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkLocalInstances_loop(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: lean_obj::Nat, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkLocalInstances_loop___boxed;
+        red_arg l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkLocalInstances_loop___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkLocalInstances_loop___redArg___boxed;
+    }
+    port "_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMotives" = crate::size_of::private_entries::mk_size_of_motives_e {
+        fn l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMotives(x0: _ O, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMotives___boxed;
+        red_arg l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMotives___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMotives___redArg___boxed;
+    }
+    port "_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMotives.loop" = crate::size_of::private_entries::mk_size_of_motives_loop_e {
+        fn l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMotives_loop(x0: _ O, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: lean_obj::Nat, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMotives_loop___boxed;
+        red_arg l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMotives_loop___redArg(x1 borrowed, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMotives_loop___redArg___boxed;
+    }
+    port "_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMinors" = crate::size_of::private_entries::mk_size_of_minors_e {
+        fn l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMinors(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMinors___boxed;
+        red_arg l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMinors___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMinors___redArg___boxed;
+    }
+    port "_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMinors.loop" = crate::size_of::private_entries::mk_size_of_minors_loop_e {
+        fn l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMinors_loop(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_obj::Obj, x5: lean_obj::Nat, x6: lean_obj::LArray<lean_types::lean::expr::Expr>, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMinors_loop___boxed;
+        red_arg l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMinors_loop___redArg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_SizeOf_0__Lean_Meta_mkSizeOfMinors_loop___redArg___boxed;
     }
 }
 
