@@ -566,6 +566,11 @@ pub fn eval_monotonicity(
 pub mod exports {
     use super::*;
 
+    pub fn head_beta_under_lambda(f: Expr) -> Expr {
+        crate::init_ports();
+        super::head_beta_under_lambda(&f)
+    }
+
     pub fn solve_mono_step(
         m: &mut MetaM<'_>,
         fail_k: Obj,

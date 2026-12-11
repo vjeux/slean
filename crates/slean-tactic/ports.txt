@@ -234,6 +234,7 @@ Lean.Elab.Tactic.evalCase' = elab::tactic::builtin_tactic::exports::eval_case_pr
 Lean.Elab.Tactic.evalRenameInaccessibles = elab::tactic::builtin_tactic::exports::eval_rename_inaccessibles
 Lean.Elab.Tactic.evalSubstEqs = elab::tactic::builtin_tactic::exports::eval_subst_eqs
 Lean.Meta.Tactic.Backtrack.backtrack = meta::tactic::backtrack::exports::backtrack
+Lean.Meta.Monotonicity.headBetaUnderLambda = elab::tactic::monotonicity::exports::head_beta_under_lambda
 Lean.Meta.Monotonicity.solveMonoStep = elab::tactic::monotonicity::exports::solve_mono_step
 Lean.Meta.Monotonicity.solveMono = elab::tactic::monotonicity::exports::solve_mono
 Lean.Meta.Monotonicity.evalMonotonicity = elab::tactic::monotonicity::exports::eval_monotonicity
