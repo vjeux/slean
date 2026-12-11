@@ -597,7 +597,8 @@ fn bv_trace_have(
 }
 
 /// `withHaves final`: the haves and `final` as `grindStep`s of a `grindSeq` quotation, the steps
-/// separated by empty atoms (`SepArray.ofElems ""`), as the compiled quotation builds it.
+/// separated as `SepArray.ofElems ""` separates them (empty null nodes), as the compiled quotation
+/// builds it.
 fn bv_trace_with_haves(
     m: &mut lean_types::monad::MetaM<'_>,
     haves: &[Syntax],
@@ -621,9 +622,12 @@ fn bv_trace_with_haves(
     let mut sep_steps = Vec::with_capacity(steps.len() * 2);
     for (i, s) in steps.into_iter().enumerate() {
         if i > 0 {
-            sep_steps.push(Syntax::atom(
+            // `SepArray.ofElems ""`: an empty separator is `mkNullNode`, which `sepByIndent`'s
+            // formatter reads as a line break.
+            sep_steps.push(Syntax::node(
                 lean_types::init::prelude::SourceInfo::none(),
-                lean_obj::LString::new(""),
+                lean_calls::init::prelude::NULL_KIND.get().clone(),
+                LArray::from_vec(vec![]),
             ));
         }
         sep_steps.push(s);
