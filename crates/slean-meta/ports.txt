@@ -1351,7 +1351,6 @@ Lean.Meta.instHashableDefEqCacheKey = basic_misc::exports::inst_hashable_def_eq_
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractMVars.instMonadMCtxM
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instDecidableEqProjReductionKind
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instInhabitedConfigWithKey
-# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.Canonicalizer.instInhabitedState
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.instDecidableLtKey
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instBEqInstanceEntry
 # unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.RecursorInfo.instToString
@@ -1382,3 +1381,4 @@ Lean.Expr.collectFVars = collect_fvars::exports::expr_collect_fvars
 Lean.LocalDecl.collectFVars = collect_fvars::exports::local_decl_collect_fvars
 # pending (batch off until the landing gate): Lean.Meta.DiscrTree.instHashableKey = discr_tree::types::exports::inst_hashable_key
 # unreferenced (oracle refscan d7ec34b4: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImpAux
+# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instInhabitedState = canonicalizer::exports::inst_inhabited_state

@@ -239,6 +239,22 @@ pub fn canon_m_run_prime(
 }
 pub mod exports {
 
+    /// `instance : Inhabited State where default := {}`: the one-field class is the empty state
+    /// (both maps `∅`: `Std.HashMap.Raw.empty`, the key type immaterial for an empty map).
+    pub fn inst_inhabited_state() -> State {
+        use lean_containers::HashMapExt as _;
+        let empty = || {
+            lean_obj::Value::into_obj(lean_types::lean_std::data::hash_map::basic::HashMap::<
+                lean_types::init::prelude::Name,
+                lean_obj::Obj,
+            >::empty())
+        };
+        State::mk(
+            lean_obj::Value::from_obj(empty()),
+            lean_obj::Value::from_obj(empty()),
+        )
+    }
+
     /// `unsafe instance : BEq ExprVisited`'s `beq` (`instBEqExprVisited._lam_0`):
     /// `ptrAddrUnsafe a == ptrAddrUnsafe b` (`ExprVisited` is unboxed to its expression).
     pub fn expr_visited_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
