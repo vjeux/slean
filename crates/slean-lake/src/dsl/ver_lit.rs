@@ -173,7 +173,7 @@ pub fn eval_decode_version(
     if c.tag() == 1 {
         Ok(Expr::cast_ref(c.field(0)).clone())
     } else {
-        throw_error(m, text_msg(LString::cast_ref(c.field(0)).clone())).map(Expr::from_obj)
+        slean_elab::throw::throw_error(m, text_msg(LString::cast_ref(c.field(0)).clone()))
     }
 }
 
@@ -186,8 +186,10 @@ pub fn elab_eval_version(
 ) -> TermR<Expr> {
     use lean_types::containers::OptionApi;
     if !super::quote::is_of_kind(&stx, &name("Lake.DSL.evalVer")) {
-        return throw_error(m, super::decl_util::msg("ill-formed `eval_ver%` syntax"))
-            .map(Expr::from_obj);
+        return slean_elab::throw::throw_error(
+            m,
+            super::decl_util::msg("ill-formed `eval_ver%` syntax"),
+        );
     }
     let v = super::quote::arg(&stx, 1);
     super::config::try_postpone_if_none_or_mvar(m, expected.clone().into_obj())?;
@@ -198,7 +200,7 @@ pub fn elab_eval_version(
             t.clone(),
         ),
         None => {
-            throw_error(m, super::decl_util::msg("expected type is not known")).map(Expr::from_obj)
+            slean_elab::throw::throw_error(m, super::decl_util::msg("expected type is not known"))
         }
     }
 }
@@ -240,14 +242,6 @@ pub fn expand_ver_lit(
 lean_obj::import! {
     /// `Macro.throwError msg`
     fn macro_throw_error(msg: LString, ctx: &Obj, state: Obj) -> Obj = "l_Lean_Macro_throwError___redArg";
-}
-
-/// `throwError msg` at `TermElabM`.
-fn throw_error(
-    m: &mut lean_types::monad::TermM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_elab::throw::throw_error(m, msg)
 }
 
 /// `Lake.DSL.toResultExpr x`: `Functor.map toExpr x` over `Except String` (version literals'

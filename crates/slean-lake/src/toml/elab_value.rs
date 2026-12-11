@@ -15,6 +15,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
 use lean_types::{Boxed, Prod};
 use slean_core::rt::core_m::CoreOps;
+use slean_elab::throw::throw_error_at;
 
 type CoreResult<T> = Result<T, Exception>;
 
@@ -74,7 +75,7 @@ pub fn elab_boolean(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<bool> {
             return Ok(false);
         }
     }
-    throw_error_at::<Boxed<bool>>(m, x, msg("invalid boolean")).map(|b| b.get())
+    throw_error_at(m, x, msg("invalid boolean"))
 }
 
 /// `decodeDecNum`: decimal digits, `_` skipped.
@@ -340,7 +341,7 @@ fn basic_string_core(
                         let text = slean_core::rt::message::of_text(&format!(
                             "invalid unicode escape `{escape}`"
                         ));
-                        return throw_error::<LString>(m, text).map(|s| s.as_str().to_string());
+                        return slean_elab::throw::throw_error(m, text);
                     }
                 }
             }
@@ -667,19 +668,4 @@ pub fn elab_val(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<Obj> {
         ));
     }
     throw_error_at(m, &r, msg("ill-formed value syntax"))
-}
-
-/// `throwErrorAt ref msg` in `CoreM`.
-fn throw_error_at<T0>(
-    m: &mut CoreM<'_>,
-    r: &Syntax,
-    msg: MessageData,
-) -> core::result::Result<T0, Exception> {
-    slean_elab::throw::throw_error_at(m, r, msg)
-}
-
-/// `throwError msg` in `CoreM`.
-#[allow(dead_code)]
-fn throw_error<T0>(m: &mut CoreM<'_>, msg: MessageData) -> core::result::Result<T0, Exception> {
-    slean_elab::throw::throw_error(m, msg)
 }

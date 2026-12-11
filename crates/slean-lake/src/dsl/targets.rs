@@ -9,9 +9,7 @@
 #![forbid(unsafe_code)]
 
 use super::decl_util::tsyntax_get_id;
-use super::decl_util::{
-    elab_config_s, expand_attrs_s, mk_config_decl_ident_s, msg, throw_error_at,
-};
+use super::decl_util::{elab_config_s, expand_attrs_s, mk_config_decl_ident_s, msg};
 use super::package::{command_quot, modifiers, quote_from};
 use super::quote::{self, Quot, name};
 use super::script::{decl_val_simple, lean_opt, opt_child, simple_attr};
@@ -21,6 +19,7 @@ use lean_types::lean::elab::command::ContextApi;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::{List, ListApi};
+use slean_elab::syntax::throw_error_at_cmd;
 
 lean_obj::global! {
     pub static LEAN_LIB_KEYWORD: Obj = "l_Lake_LeanLib_keyword";
@@ -282,7 +281,7 @@ fn elab_target_command(
     del_ty_name: &Obj,
 ) -> R<()> {
     let bad = |m: &mut CommandM<'_>| {
-        throw_error_at(m, &stx, msg(&format!("ill-formed {what} declaration"))).map(drop)
+        throw_error_at_cmd::<()>(m, &stx, msg(&format!("ill-formed {what} declaration")))
     };
     if !quote::is_of_kind(&stx, &name(kind_name)) {
         return bad(m);

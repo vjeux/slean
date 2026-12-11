@@ -40,10 +40,11 @@ pub fn elab_meta_if(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
 ) -> Result<(), lean_types::lean::exception::Exception> {
-    use super::decl_util::{msg, throw_error_at};
+    use super::decl_util::msg;
     use lean_types::lean::elab::command::ContextApi;
+    use slean_elab::syntax::throw_error_at_cmd;
     let ill_formed = |m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax| {
-        throw_error_at(m, stx, msg("ill-formed meta if command")).map(drop)
+        throw_error_at_cmd::<()>(m, stx, msg("ill-formed meta if command"))
     };
     if !quote::is_of_kind(&stx, &name("Lake.DSL.metaIf")) {
         return ill_formed(m, &stx);

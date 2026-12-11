@@ -10,8 +10,7 @@
 #![forbid(unsafe_code)]
 
 use super::decl_util::{
-    elab_config_s, expand_attrs_s, mk_config_decl_ident_s, msg, package_decl_name, throw_error_at,
-    tsyntax_get_id,
+    elab_config_s, expand_attrs_s, mk_config_decl_ident_s, msg, package_decl_name, tsyntax_get_id,
 };
 use super::quote::{self, Quot, name};
 use super::script::{attributes, decl_id, decl_val_simple, lean_opt, opt_child, simple_attr};
@@ -20,6 +19,7 @@ use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::elab::command::{ContextApi, StateApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
+use slean_elab::syntax::throw_error_at_cmd;
 
 lean_obj::global! {
     pub static NAME_EXT: Obj = "l_Lake_nameExt";
@@ -193,7 +193,7 @@ pub(crate) fn abbrev(q: &Quot, id: Syntax, ty: Option<Syntax>, val: Syntax) -> S
 /// expansion of the command), then the deprecated `_package.name`.
 pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let bad = |m: &mut CommandM<'_>| {
-        throw_error_at(m, &stx, msg("ill-formed package declaration")).map(drop)
+        throw_error_at_cmd::<()>(m, &stx, msg("ill-formed package declaration"))
     };
     if !quote::is_of_kind(&stx, &name("Lake.DSL.packageCommand")) {
         return bad(m);

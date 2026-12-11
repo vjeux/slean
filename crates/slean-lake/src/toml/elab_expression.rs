@@ -126,12 +126,12 @@ fn text(s: &str) -> MessageData {
 
 /// `throwErrorAt ref msg`, of any result type.
 fn throw_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> CoreResult<T> {
-    throw_error_at::<Obj>(m, r, msg).map(|_| unreachable!("throwErrorAt returns no value"))
+    slean_elab::throw::throw_error_at(m, r, msg)
 }
 
 /// `throwError msg`, of any result type.
 fn throw<T>(m: &mut CoreM<'_>, msg: MessageData) -> CoreResult<T> {
-    throw_error::<Obj>(m, msg).map(|_| unreachable!("throwError returns no value"))
+    slean_elab::throw::throw_error(m, msg)
 }
 
 /// `m!"cannot redefine {ty} key `{k}`"`.
@@ -587,19 +587,4 @@ pub fn inst_inhabited_elab_state() -> Obj {
         0,
     )
     .finish()
-}
-
-/// `throwErrorAt ref msg` in `CoreM`.
-fn throw_error_at<T0>(
-    m: &mut CoreM<'_>,
-    r: &Syntax,
-    msg: MessageData,
-) -> core::result::Result<T0, Exception> {
-    slean_elab::throw::throw_error_at(m, r, msg)
-}
-
-/// `throwError msg` in `CoreM`.
-#[allow(dead_code)]
-fn throw_error<T0>(m: &mut CoreM<'_>, msg: MessageData) -> core::result::Result<T0, Exception> {
-    slean_elab::throw::throw_error(m, msg)
 }
