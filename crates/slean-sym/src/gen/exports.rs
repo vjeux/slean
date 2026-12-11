@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0336a097b4fbf114
+//! ports.txt fingerprint: 1054c422b2b3941b
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -724,8 +724,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic] meta [];
     forward [
-        l_Lean_Elab_Structural_addSmartUnfoldingDef(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.addSmartUnfoldingDef def (Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Structural_addSmartUnfoldingDef___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.addSmartUnfoldingDef (boxed)
     ];
     aliases [];
     globals [];
@@ -734,6 +732,10 @@ lean_obj::export! {
     port "Lean.Elab.Structural.addSmartUnfoldingDefAux" = crate::elab::pre_definition::structural::smart_unfolding::entry_add_smart_unfolding_def_aux {
         fn l_Lean_Elab_Structural_addSmartUnfoldingDefAux(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Structural_addSmartUnfoldingDefAux___boxed;
+    }
+    port "Lean.Elab.Structural.addSmartUnfoldingDef" = crate::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def {
+        fn l_Lean_Elab_Structural_addSmartUnfoldingDef(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_types::lean::elab::pre_definition::basic::PreDefinition, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Structural_addSmartUnfoldingDef___boxed;
     }
 }
 
@@ -1086,10 +1088,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_ArgsPacker, runtime_initialize_Lean_Elab_PreDefinition_WF_Eqns] meta [];
     forward [
-        l_Lean_Elab_WF_packCalls(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.packCalls def (Object, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_packCalls___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.packCalls (boxed)
-        l_Lean_Elab_WF_withAppN(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.withAppN def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_withAppN___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.withAppN (boxed)
     ];
     aliases [];
     globals [];
@@ -1102,6 +1100,14 @@ lean_obj::export! {
     port "Lean.Elab.WF.packMutual" = crate::elab::pre_definition::wf::pack_mutual::entry_pack_mutual {
         fn l_Lean_Elab_WF_packMutual(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_packMutual___boxed;
+    }
+    port "Lean.Elab.WF.withAppN" = crate::elab::pre_definition::wf::pack_mutual::entry_with_app_n {
+        fn l_Lean_Elab_WF_withAppN(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_withAppN___boxed;
+    }
+    port "Lean.Elab.WF.packCalls" = crate::elab::pre_definition::wf::pack_mutual::entry_pack_calls {
+        fn l_Lean_Elab_WF_packCalls(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_packCalls___boxed;
     }
     port "Lean.Elab.WF.varyingVarNames" = crate::elab::pre_definition::wf::pack_mutual::entry_varying_var_names {
         fn l_Lean_Elab_WF_varyingVarNames(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_obj::Nat, x2: lean_types::lean::elab::pre_definition::basic::PreDefinition, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
@@ -7389,14 +7395,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_predefinition_structural_smartunfolding_pending;
-    port "Lean.Elab.Structural.addSmartUnfoldingDef" = crate::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def {
-        fn l_Lean_Elab_Structural_addSmartUnfoldingDef(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_types::lean::elab::pre_definition::basic::PreDefinition, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
-        boxed l_Lean_Elab_Structural_addSmartUnfoldingDef___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_elab_predefinition_wf_basic_pending;
     port "_private.Lean.Elab.PreDefinition.WF.Basic.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Basic.753368024._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_raw_decreasing_by_goal {
         fn l___private_Lean_Elab_PreDefinition_WF_Basic_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Basic_753368024____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -7414,18 +7412,6 @@ lean_obj::export! {
     pending lean_elab_predefinition_wf_guesslex_pending;
     port "_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.initFn._@.Lean.Elab.PreDefinition.WF.GuessLex.3783957888._hygCtx._hyg.4" = crate::options_startup::init_fn_show_inferred_termination_by {
         fn l___private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_initFn_00___x40_Lean_Elab_PreDefinition_WF_GuessLex_3783957888____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_wf_packmutual_pending;
-    port "Lean.Elab.WF.withAppN" = crate::elab::pre_definition::wf::pack_mutual::entry_with_app_n {
-        fn l_Lean_Elab_WF_withAppN(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_withAppN___boxed;
-    }
-    port "Lean.Elab.WF.packCalls" = crate::elab::pre_definition::wf::pack_mutual::entry_pack_calls {
-        fn l_Lean_Elab_WF_packCalls(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_packCalls___boxed;
     }
 }
 
