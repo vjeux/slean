@@ -23,3 +23,7 @@ lean_obj::import! {
     #[slot]
     pub fn set_fun_ind_info(m: &mut lean_types::monad::CoreM<'_>, fun_ind_info0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_setFunIndInfo"(fun_ind_info0, m..2);
 }
+lean_obj::global! {
+    /// `Lean.Meta.instInhabitedFunIndInfo.default`
+    pub static INST_INHABITED_FUN_IND_INFO_DEFAULT: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo = "l_Lean_Meta_instInhabitedFunIndInfo_default";
+}

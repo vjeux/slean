@@ -307,6 +307,7 @@ Lean.Meta.getFunInductName = meta::tactic::fun_ind_info::exports::get_fun_induct
 Lean.Meta.getFunCasesName = meta::tactic::fun_ind_info::exports::get_fun_cases_name
 Lean.Meta.getMutualInductName = meta::tactic::fun_ind_info::exports::get_mutual_induct_name
 Lean.Meta.getFunIndInfo? = meta::tactic::fun_ind_info::exports::get_fun_ind_info_q
+Lean.Meta.setFunIndInfo = meta::tactic::fun_ind_info::exports::set_fun_ind_info
 Lean.Meta.FunInd.collect = meta::tactic::fun_ind_collect::exports::collect
 Lean.Elab.Tactic.SolveByElim.evalApplyAssumption = elab::tactic::solve_by_elim::exports::eval_apply_assumption
 Lean.Elab.Tactic.SolveByElim.evalApplyRules = elab::tactic::solve_by_elim::exports::eval_apply_rules

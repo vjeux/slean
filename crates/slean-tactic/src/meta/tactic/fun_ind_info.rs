@@ -124,9 +124,66 @@ pub fn get_fun_ind_info_q(
     get_fun_ind_info_for_induct_q(c, &induct_name)
 }
 
+lean_obj::global! {
+    /// `Lean.Meta.funIndInfoExt : MapDeclarationExtension FunIndInfo`.
+    pub static FUN_IND_INFO_EXT: lean_obj::Obj = "l_Lean_Meta_funIndInfoExt";
+}
+
+/// `setFunIndInfo funIndInfo`: the extension's entry for the induction principle added (the
+/// environment changed through `modifyEnv`, which resets the cache); `assert!` of its absence
+/// first, whose violation panics with Lean's message and throws the default exception.
+pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
+    use lean_obj::Value as _;
+    use lean_types::lean::env_extension::MapDeclarationExtension;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::meta::tactic::fun_ind_info::FunIndInfoApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let ext = MapDeclarationExtension::<lean_obj::Obj>::from_obj(FUN_IND_INFO_EXT.get().clone());
+    let name = info.fun_ind_name().clone();
+    let env = c.env();
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    let inhabited = lean_types::init::prelude::Inhabited::mk(
+        lean_calls::lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    if slean_env::env_extension::map_contains(inhabited, &ext, env, name.clone(), &mode) {
+        let text = "PANIC at Lean.Meta.setFunIndInfo Lean.Meta.Tactic.FunIndInfo:79:2: assertion violation: !(funIndInfoExt.contains ( __do_lift._@.Lean.Meta.Tactic.FunIndInfo.992483078._hygCtx._hyg.9.0 ) funIndInfo.funIndName)\n  ";
+        let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
+            lean_obj::LString::new(text),
+        );
+        use lean_types::init::prelude::InhabitedApi as _;
+        return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone());
+    }
+    c.modify_env(|env| {
+        slean_env::env_extension::map_insert(
+            ext.clone(),
+            env,
+            name.clone(),
+            info.clone().into_obj(),
+            false,
+        )
+    });
+    Ok(())
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
+        crate::init_ports();
+        super::set_fun_ind_info(c, info)
+    }
 
     pub fn get_fun_induct_name(decl_name: Name, unfolding: bool) -> Name {
         crate::init_ports();
