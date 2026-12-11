@@ -86,27 +86,36 @@ lean_obj::import! {
     /// `SimplePersistentEnvExtension.getState` (its type arguments erased).
     fn simple_get_state(inst: lean_obj::Obj, ext: &lean_obj::Obj, env: LeanEnvironment, async_mode: &lean_obj::Obj, async_decl: lean_obj::Obj) -> lean_obj::Obj =
         "l_Lean_SimplePersistentEnvExtension_getState___redArg";
-    /// `logInfoAt ref msg` at `CommandElabM`, as compiled `elabImportPath` specializes it.
-    fn log_info_at(m: &mut CommandM<'_>, r: Syntax, msg: MessageData) -> CommandResult<lean_obj::Obj> =
-        "l_Lean_logInfoAt___at___00Lean_Elab_Command_elabImportPath_spec__1"(r, msg, m..2);
-    /// `logErrorAt ref msg`, as compiled `elabAssertNotExists` specializes it.
-    fn log_error_at(m: &mut CommandM<'_>, r: Syntax, msg: MessageData) -> CommandResult<lean_obj::Obj> =
-        "l_Lean_logErrorAt___at___00Lean_Elab_Command_elabAssertNotExists_spec__0"(r, msg, m..2);
-    /// `logWarningAt ref msg`, as compiled `elabAssertNotImported` specializes it.
-    fn log_warning_at(m: &mut CommandM<'_>, r: Syntax, msg: MessageData) -> CommandResult<lean_obj::Obj> =
-        "l_Lean_logWarningAt___at___00Lean_Elab_Command_elabAssertNotImported_spec__0"(r, msg, m..2);
-    /// `logInfo msg`, as compiled `elabCheckAssertions` specializes it.
-    fn log_info(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<lean_obj::Obj> =
-        "l_Lean_logInfo___at___00Lean_Elab_Command_elabCheckAssertions_spec__3"(msg, m..2);
-    /// `logWarning msg`, as compiled `elabCheckAssertions` specializes it.
-    fn log_warning(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<lean_obj::Obj> =
-        "l_Lean_logWarning___at___00Lean_Elab_Command_elabCheckAssertions_spec__2"(msg, m..2);
-    /// `mkConstWithLevelParams decl`, as compiled `elabImportPath` specializes it.
-    fn mk_const_with_level_params(m: &mut CommandM<'_>, n: Name) -> CommandResult<lean_types::lean::expr::Expr> =
-        "l_Lean_mkConstWithLevelParams___at___00Lean_Elab_Command_elabImportPath_spec__0"(n, m..2);
     /// `realizeGlobalConstNoOverloadWithInfo id expectedType?` as a `CoreM` action.
     pap fn realize_pap(id: Syntax, expected: lean_obj::Obj) -> lean_obj::closure::Closure =
         "l_Lean_Elab_realizeGlobalConstNoOverloadWithInfo___boxed" / 5;
+}
+
+fn log_info_at(m: &mut CommandM<'_>, r: Syntax, msg: MessageData) -> CommandResult<()> {
+    crate::log::log_info_at(m, &r, msg)
+}
+
+fn log_error_at(m: &mut CommandM<'_>, r: Syntax, msg: MessageData) -> CommandResult<()> {
+    crate::log::log_error_at(m, &r, msg)
+}
+
+fn log_warning_at(m: &mut CommandM<'_>, r: Syntax, msg: MessageData) -> CommandResult<()> {
+    crate::log::log_warning_at(m, &r, msg)
+}
+
+fn log_info(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<()> {
+    crate::log::log_info(m, msg)
+}
+
+fn log_warning(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<()> {
+    crate::log::log_warning(m, msg)
+}
+
+fn mk_const_with_level_params(
+    m: &mut CommandM<'_>,
+    n: Name,
+) -> CommandResult<lean_types::lean::expr::Expr> {
+    crate::log::mk_const_with_level_params(m, &n)
 }
 
 fn env_of(m: &mut CommandM<'_>) -> LeanEnvironment {
