@@ -27,12 +27,6 @@ lean_obj::import! {
     /// `reduceEval e` at `Name`, as compiled `parserNodeKind?` specializes it.
     fn reduce_eval_name(m: &mut MetaM<'_>, e: Expr) -> Result<Name, Exception> =
         "l_Lean_Meta_reduceEval___at___00Lean_ParserCompiler_parserNodeKind_x3f_spec__1"(e, m..4);
-    /// `throwError msg` at `MetaM`, as compiled `compileParserExpr` specializes it.
-    fn throw_error(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00Lean_ParserCompiler_compileParserExpr_spec__4___redArg"(msg, m..4);
-    /// `getConstInfo c` at `MetaM`, as compiled `compileParserExpr` specializes it.
-    fn get_const_info(m: &mut MetaM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00Lean_ParserCompiler_compileParserExpr_spec__3"(c, m..4);
     /// `SimplePersistentEnvExtension.getState` (its type arguments erased).
     fn simple_get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, async_decl: Obj) -> Obj =
         "l_Lean_SimplePersistentEnvExtension_getState___redArg";
@@ -613,4 +607,20 @@ pub fn combinator_attribute_set_decl_for(
         Name::anonymous(),
         WriteLog::missing(),
     )
+}
+
+/// `throwError msg` at `MetaM`: slean_core's.
+fn throw_error(
+    m: &mut MetaM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, Exception> {
+    slean_core::rt::monad_env::throw_error(m, msg)
+}
+
+/// `getConstInfo c` at `MetaM`: slean_core's.
+fn get_const_info(
+    m: &mut MetaM<'_>,
+    c: Name,
+) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
+    slean_core::rt::monad_env::get_const_info(m, c)
 }

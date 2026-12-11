@@ -169,9 +169,14 @@ lean_obj::import! {
     /// through `checkPrivateInPublic`).
     fn is_inaccessible_private_name(m: &mut MetaM<'_>, n: Name) -> Result<bool, Exception> =
         "l_Lean_isInaccessiblePrivateName___at___00__private_Lean_PrettyPrinter_Delaborator_FieldNotation_0__Lean_PrettyPrinter_Delaborator_isAppOfBaseName_spec__0"(n, m..4);
-    /// `getConstInfo c` at `MetaM`, as compiled code specializes it for `generalizedFieldInfo`.
-    fn get_const_info(m: &mut MetaM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00__private_Lean_PrettyPrinter_Delaborator_FieldNotation_0__Lean_PrettyPrinter_Delaborator_generalizedFieldInfo_spec__2"(c, m..4);
+}
+
+/// `getConstInfo c` at `MetaM`: slean_core's.
+fn get_const_info(
+    m: &mut MetaM<'_>,
+    c: Name,
+) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
+    slean_core::rt::monad_env::get_const_info(m, c)
 }
 
 /// `isAppOfBaseName e baseName` (private): the head constant, without its private prefix, is
