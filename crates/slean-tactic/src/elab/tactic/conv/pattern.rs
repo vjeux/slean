@@ -244,7 +244,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let memoize = matches!(initial, State::All(_));
         let state = Rc::new(RefCell::new(initial));
         let m = t.inner_mut().inner_mut();
-        let ctx = lean_calls::lean::elab::tactic::conv::pattern::get_context(m)?;
+        let ctx = get_context(m)?;
         let ctx = lean_calls::lean::meta::tactic::simp::types::set_memoize(ctx, memoize);
         let (pat, st) = (pattern_a.clone(), state.clone());
         let pre_closure = Closure::from_monadic_fn::<MetaSimpFamily>(1, move |sm, mut args| {
@@ -302,9 +302,33 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
+/// `getContext` (private): `Simp.mkContext (simpTheorems := {}) (congrTheorems := ← getSimpCongrTheorems)
+/// (config := Simp.neutralConfig)`.
+fn get_context(
+    m: &mut MetaM<'_>,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+    let congr =
+        slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
+    Ok(slean_simp::types::mk_context(
+        m,
+        lean_calls::init::meta_types::NEUTRAL_CONFIG.get().clone(),
+        lean_obj::LArray::new(),
+        congr,
+        slean_data::data::options::empty(),
+    ))
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    /// `getContext` (private).
+    pub fn get_context(
+        m: &mut MetaM<'_>,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+        crate::init_ports();
+        super::get_context(m)
+    }
 
     pub fn eval_pattern(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();

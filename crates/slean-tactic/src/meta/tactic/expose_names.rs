@@ -164,6 +164,12 @@ pub fn with_exposed_names<R>(
 pub mod exports {
     use super::*;
 
+    /// `getLCtxWithExposedNames` (private).
+    pub fn get_lctx_with_exposed_names(m: &mut MetaM<'_>) -> MetaResult<LocalContext> {
+        crate::init_ports();
+        super::get_lctx_with_exposed_names(m)
+    }
+
     pub fn with_exposed_names(m: &mut MetaM<'_>, k: lean_obj::Obj) -> MetaResult<lean_obj::Obj> {
         use lean_obj::Value;
         crate::init_ports();

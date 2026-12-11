@@ -578,42 +578,6 @@ pub fn forall_meta_bounded_telescope(
     )?))
 }
 
-/// `isDefEqApply approx a b` (Apply's private unifier entry: `approxDefEq` when `approx`, then
-/// `isDefEqGuarded`).
-pub fn is_def_eq_apply(m: &mut MetaM<'_>, approx: bool, a: Expr, b: Expr) -> MetaResult<bool> {
-    lean_calls::lean::meta::tactic::apply::is_def_eq_apply(m, approx, a, b)
-}
-
-/// `throwApplyError mvarId eType conclusionType? targetType term? approx` (Apply's private lazy
-/// error message).
-pub fn throw_apply_error<T: Value>(
-    m: &mut MetaM<'_>,
-    id: &MVarId,
-    e_type: Expr,
-    conclusion: Option<Expr>,
-    target: Expr,
-    term: Option<MessageData>,
-    approx: bool,
-) -> MetaResult<T> {
-    let conclusion = match conclusion {
-        Some(c) => lean_types::Option::some(c),
-        None => lean_types::Option::none(),
-    };
-    let term = match term {
-        Some(t) => lean_types::Option::some(t),
-        None => lean_types::Option::none(),
-    };
-    lean_calls::lean::meta::tactic::apply::throw_apply_error(
-        m,
-        id.clone(),
-        e_type,
-        conclusion,
-        target,
-        term,
-        approx,
-    )
-}
-
 /// `getMVarsNoDelayed e`.
 pub fn get_mvars_no_delayed(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Vec<MVarId>> {
     Ok(
