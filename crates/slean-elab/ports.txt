@@ -1924,3 +1924,10 @@ Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandU
 Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4 = command::log_exception_spec (via Lean.Elab.Command.CommandElabM)
 Lean.Elab.ConfigEval.foldConfigM = config_eval::basic::entries::fold_config_m
 Lean.Elab.ConfigEval.foldConfigsM = config_eval::basic::entries::fold_configs_m
+# docstring batch 10: Lean.Elab.AssertExists (handed over by frontend)
+# pending (docstring batch 10): Lean.Elab.Command.addAssertExistsEntry = assert_exists::entry_add_assert_exists_entry
+# pending (docstring batch 10): Lean.Elab.Command.getSortedAssertExists = assert_exists::entry_get_sorted_assert_exists
+# pending (docstring batch 10): Lean.Elab.Command.elabImportPath = assert_exists::entry_elab_import_path
+# pending (docstring batch 10): Lean.Elab.Command.elabAssertNotExists = assert_exists::entry_elab_assert_not_exists
+# pending (docstring batch 10): Lean.Elab.Command.elabAssertNotImported = assert_exists::entry_elab_assert_not_imported
+# pending (docstring batch 10): Lean.Elab.Command.elabCheckAssertions = assert_exists::entry_elab_check_assertions
