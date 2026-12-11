@@ -129,6 +129,12 @@ impl ModuleParserStateApi for ModuleParserState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::parser::module::ModuleParserState as crate::lean::parser::module::ModuleParserStateApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0)), false, true))]
+    #[lean(name = "Lean.Parser.ModuleParserState", rust = crate::lean::parser::module::ModuleParserState, structure)]
+    #[lean(field = "pos", get = pos, ty = crate::init::prelude::PosRaw)]
+    #[lean(field = "recovering", get = recovering, ty = bool)]
+    #[lean(field = "hasLeading", get = has_leading, ty = bool)]
     pub struct ModuleParserState;
 }
 pub mod syntax;

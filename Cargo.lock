@@ -1231,6 +1231,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-core",
+ "slean-data",
  "slean-elab",
  "slean-grind",
  "slean-leanobj",
@@ -1343,6 +1344,7 @@ dependencies = [
  "lean-calls",
  "lean-obj",
  "lean-types",
+ "slean-data",
  "slean-leanobj",
  "slean-rt",
 ]
@@ -1376,6 +1378,7 @@ dependencies = [
  "lean-types",
  "slean-core",
  "slean-coverage",
+ "slean-data",
  "slean-frontend",
  "slean-ir",
  "slean-leanobj",

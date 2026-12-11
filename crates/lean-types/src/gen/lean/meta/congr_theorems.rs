@@ -3,7 +3,18 @@
 
 /// `Lean.Meta.CongrArgKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::meta::congr_theorems::CongrArgKind::Fixed)]
 #[lean(name = "Lean.Meta.CongrArgKind", rust = crate::lean::meta::congr_theorems::CongrArgKind, enumeration)]
 pub enum CongrArgKind {
     /// `Lean.Meta.CongrArgKind.fixed`

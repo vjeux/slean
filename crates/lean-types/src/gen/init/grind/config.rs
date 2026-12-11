@@ -1475,7 +1475,8 @@ impl OrderConfigApi for OrderConfig {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::LeanConfig)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited, lean_derive::LeanConfig)]
+    #[lean(default = <crate::init::grind::config::Config as crate::init::grind::config::ConfigApi>::mk(false, false, false, false, false, lean_obj::Nat::from_u64(9), lean_obj::Nat::from_u64(5), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(1000), true, true, true, false, false, lean_obj::Nat::from_u64(1000), true, false, true, true, true, true, true, false, true, true, true, false, true, lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(1024), true, true, lean_obj::Nat::from_u64(10000), true, true, lean_obj::Nat::from_u64(1000), lean_obj::Nat::from_u64(1048576), true, true, true, lean_obj::Nat::from_u64(10), lean_obj::Nat::from_u64(50), true, false, true, true, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Lean.Grind.Config", rust = crate::init::grind::config::Config, structure)]
     #[lean(field = "trace", get = trace, ty = bool)]
     #[lean(field = "markInstances", get = mark_instances, ty = bool)]

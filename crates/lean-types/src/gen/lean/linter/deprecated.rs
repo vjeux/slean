@@ -136,5 +136,11 @@ impl DeprecationEntryApi for DeprecationEntry {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::linter::deprecated::DeprecationEntry as crate::lean::linter::deprecated::DeprecationEntryApi>::mk(<crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Linter.DeprecationEntry", rust = crate::lean::linter::deprecated::DeprecationEntry, structure)]
+    #[lean(field = "newName?", get = new_name_q, ty = crate::Option<crate::init::prelude::Name>)]
+    #[lean(field = "text?", get = text_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "since?", get = since_q, ty = crate::Option<lean_obj::LString>)]
     pub struct DeprecationEntry;
 }

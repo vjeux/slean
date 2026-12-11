@@ -1104,6 +1104,15 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct MatchUnifyResult;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::pattern::Pattern as crate::lean::meta::sym::pattern::PatternApi>::mk(<crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <lean_obj::LArray<crate::lean::expr::Expr>>::new(), <crate::Option<crate::lean::meta::sym::sym_m::ProofInstInfo> as crate::OptionApi<_>>::none(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::data::assoc_list::AssocList<crate::init::prelude::Name, crate::lean::meta::sym::sym_m::ProofInstInfo> as crate::lean::data::assoc_list::AssocListApi<crate::init::prelude::Name, crate::lean::meta::sym::sym_m::ProofInstInfo>>::nil(), <crate::Option<lean_obj::LArray<crate::Boxed<bool>>> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Meta.Sym.Pattern", rust = crate::lean::meta::sym::pattern::Pattern, structure)]
+    #[lean(field = "levelParams", get = level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "varTypes", get = var_types, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
+    #[lean(field = "varInfos?", get = var_infos_q, ty = crate::Option<crate::lean::meta::sym::sym_m::ProofInstInfo>)]
+    #[lean(field = "pattern", get = pattern, ty = crate::lean::expr::Expr)]
+    #[lean(field = "fnInfos", get = fn_infos, ty = crate::lean::data::assoc_list::AssocList<crate::init::prelude::Name, crate::lean::meta::sym::sym_m::ProofInstInfo>)]
+    #[lean(field = "checkTypeMask?", get = check_type_mask_q, ty = crate::Option<lean_obj::LArray<crate::Boxed<bool>>>)]
     pub struct Pattern;
     pub struct DefEqMContext;
     pub struct MkPreResultResult;

@@ -213,5 +213,11 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct LocalDecl_;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::lets::State as crate::lean::meta::tactic::lets::StateApi>::mk(<crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::LArray::from_vec(vec![]), lean_obj::Value::into_obj(<crate::lean_std::data::d_hash_map::raw_def::Raw<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<lean_obj::Obj, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<lean_obj::Obj, lean_obj::Obj>>::nil(); 16])))))]
+    #[lean(name = "Lean.Meta.ExtractLets.State", rust = crate::lean::meta::tactic::lets::State, structure)]
+    #[lean(field = "givenNames", get = given_names, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "decls", get = decls, ty = lean_obj::LArray<crate::lean::meta::tactic::lets::LocalDecl_>)]
+    #[lean(field = "valueMap", get = value_map, ty = lean_obj::Obj)]
     pub struct State;
 }

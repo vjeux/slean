@@ -328,8 +328,19 @@ impl<T0: lean_obj::Value> ToMarkdownApi<T0> for ToMarkdown<T0> {
 pub mod kinds {
     pub struct MarkdownBlock<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct MarkdownInline<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::markdown::InlineCtx as crate::lean::doc_string::markdown::InlineCtxApi>::mk(false, false, false))]
+    #[lean(name = "Lean.Doc.MarkdownM.InlineCtx", rust = crate::lean::doc_string::markdown::InlineCtx, structure)]
+    #[lean(field = "inEmph", get = in_emph, ty = bool)]
+    #[lean(field = "inBold", get = in_bold, ty = bool)]
+    #[lean(field = "inLink", get = in_link, ty = bool)]
     pub struct InlineCtx;
     pub struct State;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::markdown::MdRendererState as crate::lean::doc_string::markdown::MdRendererStateApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
+    #[lean(name = "Lean.Doc.MdRendererState", rust = crate::lean::doc_string::markdown::MdRendererState, structure)]
+    #[lean(field = "imported", get = imported, ty = lean_obj::Obj)]
+    #[lean(field = "current", get = current, ty = lean_obj::Obj)]
     pub struct MdRendererState;
     pub struct ToMarkdown<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

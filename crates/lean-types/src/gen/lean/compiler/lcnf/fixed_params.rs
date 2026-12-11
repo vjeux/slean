@@ -360,7 +360,8 @@ impl lean_obj::HashEq for kinds::AbsValue {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::fixed_params::AbsValue as crate::lean::compiler::lcnf::fixed_params::AbsValueApi>::top())]
     #[lean(name = "Lean.Compiler.LCNF.FixedParams.AbsValue", rust = crate::lean::compiler::lcnf::fixed_params::AbsValue, inductive)]
     #[lean(ctor = "top", variant = Top, mk = <crate::lean::compiler::lcnf::fixed_params::AbsValue as crate::lean::compiler::lcnf::fixed_params::AbsValueApi>::top(), fields())]
     #[lean(ctor = "erased", variant = Erased, mk = <crate::lean::compiler::lcnf::fixed_params::AbsValue as crate::lean::compiler::lcnf::fixed_params::AbsValueApi>::erased(), fields())]

@@ -143,8 +143,12 @@ impl TrivialStructureInfoApi for TrivialStructureInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::irrelevant::TrivialStructureInfo as crate::lean::compiler::lcnf::irrelevant::TrivialStructureInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Compiler.LCNF.TrivialStructureInfo", rust = crate::lean::compiler::lcnf::irrelevant::TrivialStructureInfo, structure)]
+    #[lean(field = "ctorName", get = ctor_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "numParams", get = num_params, ty = lean_obj::Nat)]
+    #[lean(field = "fieldIdx", get = field_idx, ty = lean_obj::Nat)]
     #[lean(reprfield = "ctorName", get = ctor_name)]
     #[lean(reprfield = "numParams", get = num_params)]
     #[lean(reprfield = "fieldIdx", get = field_idx)]

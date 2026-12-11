@@ -570,11 +570,18 @@ impl DoElemContApi for DoElemCont {
 
 /// `Lean.Elab.Do.DoElemContKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::lean::elab::r#do::basic::DoElemContKind::NonDuplicable)]
+#[lean(name = "Lean.Elab.Do.DoElemContKind", rust = crate::lean::elab::r#do::basic::DoElemContKind, enumeration)]
 pub enum DoElemContKind {
     /// `Lean.Elab.Do.DoElemContKind.nonDuplicable`
+    #[lean(
+        ctor = "nonDuplicable",
+        full = "Lean.Elab.Do.DoElemContKind.nonDuplicable"
+    )]
     NonDuplicable = 0,
     /// `Lean.Elab.Do.DoElemContKind.duplicable`
+    #[lean(ctor = "duplicable", full = "Lean.Elab.Do.DoElemContKind.duplicable")]
     Duplicable = 1,
 }
 
@@ -1206,6 +1213,12 @@ pub mod kinds {
     pub struct DoElemCont;
     pub struct DoOps;
     pub struct MonadInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::r#do::basic::MutVar as crate::lean::elab::r#do::basic::MutVarApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), false))]
+    #[lean(name = "Lean.Elab.Do.MutVar", rust = crate::lean::elab::r#do::basic::MutVar, structure)]
+    #[lean(field = "ident", get = ident, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "baseId", get = base_id, ty = crate::lean::expr::FVarId)]
+    #[lean(field = "erased", get = erased, ty = bool)]
     pub struct MutVar;
     pub struct ReturnCont;
     pub struct SavedState;

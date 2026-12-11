@@ -262,14 +262,16 @@ impl SeqApi for Seq {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Context<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::init::grind::ac::Expr as crate::init::grind::ac::ExprApi>::var(lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Grind.AC.Expr", rust = crate::init::grind::ac::Expr, inductive)]
     #[lean(ctor = "var", variant = Var, mk = <crate::init::grind::ac::Expr as crate::init::grind::ac::ExprApi>::var(x), fields(x: lean_obj::Nat = "x"))]
     #[lean(reprctor = "Lean.Grind.AC.Expr.var", variant = Var, args(x))]
     #[lean(ctor = "op", variant = Op, mk = <crate::init::grind::ac::Expr as crate::init::grind::ac::ExprApi>::op(lhs, rhs), fields(lhs: crate::init::grind::ac::Expr = "lhs", rhs: crate::init::grind::ac::Expr = "rhs"))]
     #[lean(reprctor = "Lean.Grind.AC.Expr.op", variant = Op, args(lhs, rhs))]
     pub struct Expr;
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::init::grind::ac::Seq as crate::init::grind::ac::SeqApi>::var(lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Grind.AC.Seq", rust = crate::init::grind::ac::Seq, inductive)]
     #[lean(ctor = "var", variant = Var, mk = <crate::init::grind::ac::Seq as crate::init::grind::ac::SeqApi>::var(x), fields(x: lean_obj::Nat = "x"))]
     #[lean(reprctor = "Lean.Grind.AC.Seq.var", variant = Var, args(x))]

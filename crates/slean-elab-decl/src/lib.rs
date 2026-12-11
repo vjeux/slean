@@ -9,6 +9,10 @@
 
 #![forbid(unsafe_code)]
 
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
+
 pub mod coinductive;
 pub mod computed_fields;
 pub mod idbg;

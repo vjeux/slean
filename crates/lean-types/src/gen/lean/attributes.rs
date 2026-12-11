@@ -3,7 +3,8 @@
 
 /// `Lean.AttributeApplicationTime` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::attributes::AttributeApplicationTime::AfterTypeChecking)]
 #[lean(name = "Lean.AttributeApplicationTime", rust = crate::lean::attributes::AttributeApplicationTime, enumeration)]
 pub enum AttributeApplicationTime {
     /// `Lean.AttributeApplicationTime.afterTypeChecking`
@@ -639,7 +640,8 @@ impl AttributeImplCoreApi for AttributeImplCore {
 
 /// `Lean.AttributeKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::attributes::AttributeKind::Global)]
 #[lean(name = "Lean.AttributeKind", rust = crate::lean::attributes::AttributeKind, enumeration)]
 pub enum AttributeKind {
     /// `Lean.AttributeKind.global`
@@ -1365,8 +1367,20 @@ impl TagAttributeApi for TagAttribute {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AttributeExtensionOLeanEntry;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::attributes::AttributeExtensionState as crate::lean::attributes::AttributeExtensionStateApi>::mk(<crate::List<crate::lean::attributes::AttributeExtensionOLeanEntry> as crate::ListApi<_>>::nil(), <crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::lean::attributes::AttributeImpl> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::init::prelude::Name, crate::lean::attributes::AttributeImpl>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::init::prelude::Name, lean_obj::Obj>>::nil(); 16]))))))]
+    #[lean(name = "Lean.AttributeExtensionState", rust = crate::lean::attributes::AttributeExtensionState, structure)]
+    #[lean(field = "newEntries", get = new_entries, ty = crate::List<crate::lean::attributes::AttributeExtensionOLeanEntry>)]
+    #[lean(field = "map", get = map, ty = crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::lean::attributes::AttributeImpl>)]
     pub struct AttributeExtensionState;
     pub struct AttributeImpl;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::attributes::AttributeImplCore as crate::lean::attributes::AttributeImplCoreApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("instInhabitedAttributeImplCore")), lean_obj::LString::new("default")), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(""), crate::lean::attributes::AttributeApplicationTime::AfterTypeChecking))]
+    #[lean(name = "Lean.AttributeImplCore", rust = crate::lean::attributes::AttributeImplCore, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Name)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "descr", get = descr, ty = lean_obj::LString)]
+    #[lean(field = "applicationTime", get = application_time, ty = crate::lean::attributes::AttributeApplicationTime)]
     pub struct AttributeImplCore;
     pub struct EnumAttributes<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ParametricAttribute<T0>(core::marker::PhantomData<fn() -> (T0,)>);

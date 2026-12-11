@@ -411,6 +411,17 @@ impl PrintImportsResultApi for PrintImportsResult {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::parse_imports_fast::State as crate::lean::elab::parse_imports_fast::StateApi>::mk(lean_obj::LArray::from_vec(vec![]), <crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0)), false, <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), false, false, false, false))]
+    #[lean(name = "Lean.ParseImports.State", rust = crate::lean::elab::parse_imports_fast::State, structure)]
+    #[lean(field = "imports", get = imports, ty = lean_obj::LArray<crate::lean::setup::Import>)]
+    #[lean(field = "pos", get = pos, ty = crate::init::prelude::PosRaw)]
+    #[lean(field = "badModifier", get = bad_modifier, ty = bool)]
+    #[lean(field = "error?", get = error_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "isModule", get = is_module, ty = bool)]
+    #[lean(field = "isMeta", get = is_meta, ty = bool)]
+    #[lean(field = "isExported", get = is_exported, ty = bool)]
+    #[lean(field = "importAll", get = import_all, ty = bool)]
     pub struct State;
     #[derive(lean_derive::ToJson)]
     #[lean(name = "Lean.PrintImportResult", rust = crate::lean::elab::parse_imports_fast::PrintImportResult, structure)]

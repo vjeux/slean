@@ -2155,10 +2155,41 @@ impl StructInstStateApi for StructInstState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::struct_inst::ExplicitSourceView as crate::lean::elab::struct_inst::ExplicitSourceViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+    #[lean(name = "Lean.Elab.Term.StructInst.ExplicitSourceView", rust = crate::lean::elab::struct_inst::ExplicitSourceView, structure)]
+    #[lean(field = "stx", get = stx, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "fvar", get = fvar, ty = crate::lean::expr::Expr)]
+    #[lean(field = "structName", get = struct_name, ty = crate::init::prelude::Name)]
     pub struct ExplicitSourceView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::struct_inst::FieldLHS as crate::lean::elab::struct_inst::FieldLHSApi>::field_name(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()))]
+    #[lean(name = "Lean.Elab.Term.StructInst.FieldLHS", rust = crate::lean::elab::struct_inst::FieldLHS, inductive)]
+    #[lean(ctor = "fieldName", variant = FieldName, mk = <crate::lean::elab::struct_inst::FieldLHS as crate::lean::elab::struct_inst::FieldLHSApi>::field_name(ident), fields(ident: crate::init::prelude::Syntax = "ident"))]
+    #[lean(ctor = "parentFieldName", variant = ParentFieldName, mk = <crate::lean::elab::struct_inst::FieldLHS as crate::lean::elab::struct_inst::FieldLHSApi>::parent_field_name(r#ref, struct_name, name), fields(r#ref: crate::init::prelude::Syntax = "ref", struct_name: crate::init::prelude::Name = "structName", name: crate::init::prelude::Name = "name"))]
+    #[lean(ctor = "fieldIndex", variant = FieldIndex, mk = <crate::lean::elab::struct_inst::FieldLHS as crate::lean::elab::struct_inst::FieldLHSApi>::field_index(r#ref, idx), fields(r#ref: crate::init::prelude::Syntax = "ref", idx: lean_obj::Nat = "idx"))]
+    #[lean(ctor = "modifyOp", variant = ModifyOp, mk = <crate::lean::elab::struct_inst::FieldLHS as crate::lean::elab::struct_inst::FieldLHSApi>::modify_op(r#ref, index), fields(r#ref: crate::init::prelude::Syntax = "ref", index: crate::init::prelude::Syntax = "index"))]
     pub struct FieldLHS;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::struct_inst::FieldView as crate::lean::elab::struct_inst::FieldViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::List<crate::lean::elab::struct_inst::FieldLHS> as crate::ListApi<_>>::nil(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Elab.Term.StructInst.FieldView", rust = crate::lean::elab::struct_inst::FieldView, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "lhs", get = lhs, ty = crate::List<crate::lean::elab::struct_inst::FieldLHS>)]
+    #[lean(field = "val", get = val, ty = crate::init::prelude::TSyntax)]
     pub struct FieldView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::struct_inst::SourcesView as crate::lean::elab::struct_inst::SourcesViewApi>::mk(<lean_obj::LArray<crate::lean::elab::struct_inst::ExplicitSourceView>>::new(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), false))]
+    #[lean(name = "Lean.Elab.Term.StructInst.SourcesView", rust = crate::lean::elab::struct_inst::SourcesView, structure)]
+    #[lean(field = "explicit", get = explicit, ty = lean_obj::LArray<crate::lean::elab::struct_inst::ExplicitSourceView>)]
+    #[lean(field = "implicit", get = implicit, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "useInhabited", get = use_inhabited, ty = bool)]
     pub struct SourcesView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::struct_inst::StructInstView as crate::lean::elab::struct_inst::StructInstViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <lean_obj::LArray<crate::lean::elab::struct_inst::FieldView>>::new(), <crate::lean::elab::struct_inst::SourcesView as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Elab.Term.StructInst.StructInstView", rust = crate::lean::elab::struct_inst::StructInstView, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "fields", get = fields, ty = lean_obj::LArray<crate::lean::elab::struct_inst::FieldView>)]
+    #[lean(field = "sources", get = sources, ty = crate::lean::elab::struct_inst::SourcesView)]
     pub struct StructInstView;
     pub struct CtorHeaderResult;
     pub struct ExpandedField;

@@ -277,6 +277,18 @@ impl SymSimpVariantEntryApi for SymSimpVariantEntry {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::simp::variant::SymSimpVariant as crate::lean::meta::sym::simp::variant::SymSimpVariantApi>::mk(<crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::lean::meta::sym::simp::simp_m::Config as crate::lean::meta::sym::simp::simp_m::ConfigApi>::mk(lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(2))))]
+    #[lean(name = "Lean.Meta.Sym.Simp.SymSimpVariant", rust = crate::lean::meta::sym::simp::variant::SymSimpVariant, structure)]
+    #[lean(field = "pre?", get = pre_q, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "post?", get = post_q, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "discharger?", get = discharger_q, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "config", get = config, ty = crate::lean::meta::sym::simp::simp_m::Config)]
     pub struct SymSimpVariant;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::simp::variant::SymSimpVariantEntry as crate::lean::meta::sym::simp::variant::SymSimpVariantEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::meta::sym::simp::variant::SymSimpVariant as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Meta.Sym.Simp.SymSimpVariantEntry", rust = crate::lean::meta::sym::simp::variant::SymSimpVariantEntry, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "variant", get = variant, ty = crate::lean::meta::sym::simp::variant::SymSimpVariant)]
     pub struct SymSimpVariantEntry;
 }

@@ -1322,9 +1322,20 @@ impl<T0: lean_obj::Value> SymExtensionApi<T0> for SymExtension<T0> {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct CanonState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::sym_m::Config as crate::lean::meta::sym::sym_m::ConfigApi>::mk(true, true, true))]
+    #[lean(name = "Lean.Meta.Sym.Config", rust = crate::lean::meta::sym::sym_m::Config, structure)]
+    #[lean(field = "verbose", get = verbose, ty = bool)]
+    #[lean(field = "enforceUnfoldReducible", get = enforce_unfold_reducible, ty = bool)]
+    #[lean(field = "enforceFoldProjs", get = enforce_fold_projs, ty = bool)]
     pub struct Config;
     pub struct CongrInfo;
     pub struct Context;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::sym_m::ProofInstArgInfo as crate::lean::meta::sym::sym_m::ProofInstArgInfoApi>::mk(false, false))]
+    #[lean(name = "Lean.Meta.Sym.ProofInstArgInfo", rust = crate::lean::meta::sym::sym_m::ProofInstArgInfo, structure)]
+    #[lean(field = "isProof", get = is_proof, ty = bool)]
+    #[lean(field = "isInstance", get = is_instance, ty = bool)]
     pub struct ProofInstArgInfo;
     pub struct ProofInstInfo;
     pub struct SharedExprs;

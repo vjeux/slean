@@ -2148,7 +2148,20 @@ impl lean_obj::HashEq for kinds::ParserCacheKey {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct CacheableParserContext;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::parser::types::Error as crate::lean::parser::types::ErrorApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), lean_obj::LString::new(""), <crate::List<lean_obj::LString> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.Parser.Error", rust = crate::lean::parser::types::Error, structure)]
+    #[lean(field = "unexpectedTk", get = unexpected_tk, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "unexpected", get = unexpected, ty = lean_obj::LString)]
+    #[lean(field = "expected", get = expected, ty = crate::List<lean_obj::LString>)]
     pub struct Error;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::parser::types::FirstTokens as crate::lean::parser::types::FirstTokensApi>::epsilon())]
+    #[lean(name = "Lean.Parser.FirstTokens", rust = crate::lean::parser::types::FirstTokens, inductive)]
+    #[lean(ctor = "epsilon", variant = Epsilon, mk = <crate::lean::parser::types::FirstTokens as crate::lean::parser::types::FirstTokensApi>::epsilon(), fields())]
+    #[lean(ctor = "unknown", variant = Unknown, mk = <crate::lean::parser::types::FirstTokens as crate::lean::parser::types::FirstTokensApi>::unknown(), fields())]
+    #[lean(ctor = "tokens", variant = Tokens, mk = <crate::lean::parser::types::FirstTokens as crate::lean::parser::types::FirstTokensApi>::tokens(a0), fields(a0: crate::List<lean_obj::LString> = _))]
+    #[lean(ctor = "optTokens", variant = OptTokens, mk = <crate::lean::parser::types::FirstTokens as crate::lean::parser::types::FirstTokensApi>::opt_tokens(a0), fields(a0: crate::List<lean_obj::LString> = _))]
     pub struct FirstTokens;
     pub struct InputContext;
     pub struct Parser;

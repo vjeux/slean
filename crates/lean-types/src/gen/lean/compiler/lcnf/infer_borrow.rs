@@ -731,6 +731,10 @@ pub mod kinds {
     pub struct Ctx;
     pub struct OwnReason;
     pub struct ParamMap;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key", rust = crate::lean::compiler::lcnf::infer_borrow::Key, inductive)]
+    #[lean(ctor = "decl", variant = Decl, mk = <crate::lean::compiler::lcnf::infer_borrow::Key as crate::lean::compiler::lcnf::infer_borrow::KeyApi>::decl(name), fields(name: crate::init::prelude::Name = "name"))]
+    #[lean(ctor = "jp", variant = Jp, mk = <crate::lean::compiler::lcnf::infer_borrow::Key as crate::lean::compiler::lcnf::infer_borrow::KeyApi>::jp(name, jp_id), fields(name: crate::init::prelude::Name = "name", jp_id: crate::lean::expr::FVarId = "jpId"))]
     pub struct Key;
     pub struct State;
 }

@@ -130,7 +130,8 @@ impl ResultApi for Result {
 
 /// `Lean.Util.ParamMinimizer.Status` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean::util::param_minimizer::Status::Missing)]
 #[lean(name = "Lean.Util.ParamMinimizer.Status", rust = crate::lean::util::param_minimizer::Status, enumeration)]
 pub enum Status {
     /// `Lean.Util.ParamMinimizer.Status.missing`

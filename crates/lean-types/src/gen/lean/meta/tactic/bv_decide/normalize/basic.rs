@@ -1238,13 +1238,34 @@ impl lean_obj::HashEq for kinds::HypSource {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp as crate::lean::meta::tactic::bv_decide::normalize::basic::HypApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Meta.Tactic.BVDecide.Normalize.Hyp", rust = crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "value", get = value, ty = crate::lean::expr::Expr)]
+    #[lean(field = "source", get = source, ty = crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource)]
     pub struct Hyp;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::lean::meta::tactic::bv_decide::normalize::basic::HypSourceApi>::lctx(<crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(name = "Lean.Meta.Tactic.BVDecide.Normalize.HypSource", rust = crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource, inductive)]
+    #[lean(ctor = "lctx", variant = Lctx, mk = <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::lean::meta::tactic::bv_decide::normalize::basic::HypSourceApi>::lctx(fvar), fields(fvar: crate::lean::expr::FVarId = "fvar"))]
+    #[lean(ctor = "enumDomain", variant = EnumDomain, mk = <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::lean::meta::tactic::bv_decide::normalize::basic::HypSourceApi>::enum_domain(n), fields(n: crate::init::prelude::Name = "n"))]
+    #[lean(ctor = "structureProjection", variant = StructureProjection, mk = <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::lean::meta::tactic::bv_decide::normalize::basic::HypSourceApi>::structure_projection(e), fields(e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "andFlattened", variant = AndFlattened, mk = <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::lean::meta::tactic::bv_decide::normalize::basic::HypSourceApi>::and_flattened(s), fields(s: crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource = "s"))]
+    #[lean(ctor = "grind", variant = Grind, mk = <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::lean::meta::tactic::bv_decide::normalize::basic::HypSourceApi>::grind(), fields())]
+    #[lean(ctor = "cegar", variant = Cegar, mk = <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::lean::meta::tactic::bv_decide::normalize::basic::HypSourceApi>::cegar(), fields())]
     pub struct HypSource;
     pub struct MatchKind;
     pub struct Mode;
     pub struct Pass;
     pub struct PreProcessContext;
     pub struct PreProcessState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::bv_decide::normalize::basic::Target as crate::lean::meta::tactic::bv_decide::normalize::basic::TargetApi>::mvar_id_target(<crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(name = "Lean.Meta.Tactic.BVDecide.Normalize.Target", rust = crate::lean::meta::tactic::bv_decide::normalize::basic::Target, inductive)]
+    #[lean(ctor = "mvarIdTarget", variant = MvarIdTarget, mk = <crate::lean::meta::tactic::bv_decide::normalize::basic::Target as crate::lean::meta::tactic::bv_decide::normalize::basic::TargetApi>::mvar_id_target(mvar), fields(mvar: crate::lean::expr::MVarId = "mvar"))]
+    #[lean(ctor = "grindTarget", variant = GrindTarget, mk = <crate::lean::meta::tactic::bv_decide::normalize::basic::Target as crate::lean::meta::tactic::bv_decide::normalize::basic::TargetApi>::grind_target(goal), fields(goal: crate::lean::meta::tactic::grind::types::Goal = "goal"))]
     pub struct Target;
     pub struct TypeAnalysis;
 }

@@ -6,6 +6,10 @@
 // src/main.rs is the port of Simp/Main.lean (one Rust file per Lean file).
 #![allow(special_module_name)]
 
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
+
 pub mod arith;
 pub mod attr;
 pub mod builtin_simprocs;

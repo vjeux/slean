@@ -1286,11 +1286,28 @@ impl lean_obj::HashEq for kinds::SimpCacheKey {
 pub mod kinds {
     pub struct Cache;
     pub struct Context;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Elab.Tactic.Grind.DSimpArgs", rust = crate::lean::elab::tactic::grind::basic::DSimpArgs, structure)]
+    #[lean(raw = fvar_ids)]
+    #[lean(raw = zeta_delta_all)]
+    #[lean(raw = decl_names)]
     pub struct DSimpArgs;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Elab.Tactic.Grind.DSimpCacheKey", rust = crate::lean::elab::tactic::grind::basic::DSimpCacheKey, structure)]
+    #[lean(raw = variant)]
+    #[lean(raw = args)]
     pub struct DSimpCacheKey;
     pub struct EvalTacticFailure;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Elab.Tactic.Grind.ExtraTheorem", rust = crate::lean::elab::tactic::grind::basic::ExtraTheorem, inductive)]
+    #[lean(ctor = "const", variant = Const, mk = <crate::lean::elab::tactic::grind::basic::ExtraTheorem as crate::lean::elab::tactic::grind::basic::ExtraTheoremApi>::r#const(decl_name), fields(decl_name: crate::init::prelude::Name = "declName"))]
+    #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::elab::tactic::grind::basic::ExtraTheorem as crate::lean::elab::tactic::grind::basic::ExtraTheoremApi>::fvar(fvar_id), fields(fvar_id: crate::lean::expr::FVarId = "fvarId"))]
     pub struct ExtraTheorem;
     pub struct SavedState;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Elab.Tactic.Grind.SimpCacheKey", rust = crate::lean::elab::tactic::grind::basic::SimpCacheKey, structure)]
+    #[lean(raw = variant)]
+    #[lean(raw = extras)]
     pub struct SimpCacheKey;
     pub struct State;
 }

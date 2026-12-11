@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 111c23a9e00b3796
+//! ports.txt fingerprint: 5d27411ea54780ed
 
 lean_obj::export! {
     module leanexport_basic = "LeanExport.Basic";
@@ -131,8 +131,11 @@ lean_obj::export! {
         l_Std_DHashMap_Internal_Raw_u2080_insert___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseAxiomInfo_spec__1___redArg(O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.insert._at_._private.LeanExport.Parse.0.LeanExport.Parse.parseAxiomInfo.spec_1._redArg def (Object, TObject, TObject) : Object
     ];
     aliases [];
-    globals [l_LeanExport_instInhabitedExportedEnv, l_LeanExport_instInhabitedExportedEnv_default];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_LeanExport_instInhabitedExportedEnv_default "LeanExport.instInhabitedExportedEnv.default", constant l_LeanExport_instInhabitedExportedEnv "LeanExport.instInhabitedExportedEnv"] meta [];
+    global l_LeanExport_instInhabitedExportedEnv = crate::derived::lean_export_inst_inhabited_exported_env;
+    global l_LeanExport_instInhabitedExportedEnv_default = crate::derived::lean_export_inst_inhabited_exported_env_default;
     port "_private.LeanExport.Parse.0.LeanExport.Parse.fail" = crate::parse::fail_entry {
         fn l___private_LeanExport_Parse_0__LeanExport_Parse_fail(x0: _ O, x1: lean_obj::LString, x2: &lean_types::lean_export::parse::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
         boxed l___private_LeanExport_Parse_0__LeanExport_Parse_fail___boxed;

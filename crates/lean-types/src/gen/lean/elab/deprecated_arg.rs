@@ -207,5 +207,13 @@ impl DeprecatedArgEntryApi for DeprecatedArgEntry {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::deprecated_arg::DeprecatedArgEntry as crate::lean::elab::deprecated_arg::DeprecatedArgEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.DeprecatedArgEntry", rust = crate::lean::elab::deprecated_arg::DeprecatedArgEntry, structure)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "oldArg", get = old_arg, ty = crate::init::prelude::Name)]
+    #[lean(field = "newArg?", get = new_arg_q, ty = crate::Option<crate::init::prelude::Name>)]
+    #[lean(field = "text?", get = text_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "since?", get = since_q, ty = crate::Option<lean_obj::LString>)]
     pub struct DeprecatedArgEntry;
 }

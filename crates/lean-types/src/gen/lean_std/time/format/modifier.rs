@@ -3,7 +3,8 @@
 
 /// `Std.Time.DayPeriod` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::time::format::modifier::DayPeriod::Am)]
 #[lean(name = "Std.Time.DayPeriod", rust = crate::lean_std::time::format::modifier::DayPeriod, enumeration)]
 pub enum DayPeriod {
     /// `Std.Time.DayPeriod.am`
@@ -44,7 +45,8 @@ impl crate::BoxedScalar for DayPeriod {
 
 /// `Std.Time.ExtendedDayPeriod` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::time::format::modifier::ExtendedDayPeriod::Midnight)]
 #[lean(name = "Std.Time.ExtendedDayPeriod", rust = crate::lean_std::time::format::modifier::ExtendedDayPeriod, enumeration)]
 pub enum ExtendedDayPeriod {
     /// `Std.Time.ExtendedDayPeriod.midnight`
@@ -941,7 +943,8 @@ impl NumberApi for Number {
 
 /// `Std.Time.OffsetO` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::time::format::modifier::OffsetO::Short)]
 #[lean(name = "Std.Time.OffsetO", rust = crate::lean_std::time::format::modifier::OffsetO, enumeration)]
 pub enum OffsetO {
     /// `Std.Time.OffsetO.short`
@@ -974,7 +977,8 @@ impl crate::BoxedScalar for OffsetO {
 
 /// `Std.Time.OffsetX` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::time::format::modifier::OffsetX::Hour)]
 #[lean(name = "Std.Time.OffsetX", rust = crate::lean_std::time::format::modifier::OffsetX, enumeration)]
 pub enum OffsetX {
     /// `Std.Time.OffsetX.hour`
@@ -1022,7 +1026,8 @@ impl crate::BoxedScalar for OffsetX {
 
 /// `Std.Time.OffsetZ` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::time::format::modifier::OffsetZ::HourMinute)]
 #[lean(name = "Std.Time.OffsetZ", rust = crate::lean_std::time::format::modifier::OffsetZ, enumeration)]
 pub enum OffsetZ {
     /// `Std.Time.OffsetZ.hourMinute`
@@ -1062,7 +1067,8 @@ impl crate::BoxedScalar for OffsetZ {
 
 /// `Std.Time.Text` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::time::format::modifier::Text::Short)]
 #[lean(name = "Std.Time.Text", rust = crate::lean_std::time::format::modifier::Text, enumeration)]
 pub enum Text {
     /// `Std.Time.Text.short`
@@ -1182,7 +1188,8 @@ impl YearApi for Year {
 
 /// `Std.Time.ZoneId` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::time::format::modifier::ZoneId::Unknown)]
 #[lean(name = "Std.Time.ZoneId", rust = crate::lean_std::time::format::modifier::ZoneId, enumeration)]
 pub enum ZoneId {
     /// `Std.Time.ZoneId.unknown`
@@ -1219,7 +1226,8 @@ impl crate::BoxedScalar for ZoneId {
 
 /// `Std.Time.ZoneName` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::time::format::modifier::ZoneName::Short)]
 #[lean(name = "Std.Time.ZoneName", rust = crate::lean_std::time::format::modifier::ZoneName, enumeration)]
 pub enum ZoneName {
     /// `Std.Time.ZoneName.short`
@@ -1252,16 +1260,57 @@ impl crate::BoxedScalar for ZoneName {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::time::format::modifier::Fraction as crate::lean_std::time::format::modifier::FractionApi>::nano())]
     #[lean(name = "Std.Time.Fraction", rust = crate::lean_std::time::format::modifier::Fraction, inductive)]
     #[lean(ctor = "nano", variant = Nano, mk = <crate::lean_std::time::format::modifier::Fraction as crate::lean_std::time::format::modifier::FractionApi>::nano(), fields())]
     #[lean(reprctor = "Std.Time.Fraction.nano", variant = Nano, args())]
     #[lean(ctor = "truncated", variant = Truncated, mk = <crate::lean_std::time::format::modifier::Fraction as crate::lean_std::time::format::modifier::FractionApi>::truncated(digits), fields(digits: lean_obj::Nat = "digits"))]
     #[lean(reprctor = "Std.Time.Fraction.truncated", variant = Truncated, args(digits))]
     pub struct Fraction;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::g(<crate::lean_std::time::format::modifier::Text as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Std.Time.Modifier", rust = crate::lean_std::time::format::modifier::Modifier, inductive)]
+    #[lean(ctor = "G", variant = G, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::g(presentation), fields(presentation: crate::lean_std::time::format::modifier::Text = "presentation"))]
+    #[lean(ctor = "u", variant = U, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::u(presentation), fields(presentation: crate::lean_std::time::format::modifier::Year = "presentation"))]
+    #[lean(ctor = "y", variant = Y, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::y(presentation), fields(presentation: crate::lean_std::time::format::modifier::Year = "presentation"))]
+    #[lean(ctor = "D", variant = D, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::d(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "M", variant = M, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::m(presentation), fields(presentation: crate::init::core::Sum<crate::lean_std::time::format::modifier::Number, crate::Boxed<crate::lean_std::time::format::modifier::Text>> = "presentation"))]
+    #[lean(ctor = "L", variant = L, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::l(presentation), fields(presentation: crate::init::core::Sum<crate::lean_std::time::format::modifier::Number, crate::Boxed<crate::lean_std::time::format::modifier::Text>> = "presentation"))]
+    #[lean(ctor = "d", variant = D6, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::d_6(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "Q", variant = Q, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::q(presentation), fields(presentation: crate::init::core::Sum<crate::lean_std::time::format::modifier::Number, crate::Boxed<crate::lean_std::time::format::modifier::Text>> = "presentation"))]
+    #[lean(ctor = "q", variant = Q8, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::q_8(presentation), fields(presentation: crate::init::core::Sum<crate::lean_std::time::format::modifier::Number, crate::Boxed<crate::lean_std::time::format::modifier::Text>> = "presentation"))]
+    #[lean(ctor = "Y", variant = Y9, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::y_9(presentation), fields(presentation: crate::lean_std::time::format::modifier::Year = "presentation"))]
+    #[lean(ctor = "w", variant = W, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::w(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "W", variant = W11, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::w_11(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "E", variant = E, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::e(presentation), fields(presentation: crate::lean_std::time::format::modifier::Text = "presentation"))]
+    #[lean(ctor = "e", variant = E13, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::e_13(presentation), fields(presentation: crate::init::core::Sum<crate::lean_std::time::format::modifier::Number, crate::Boxed<crate::lean_std::time::format::modifier::Text>> = "presentation"))]
+    #[lean(ctor = "c", variant = C, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::c(presentation), fields(presentation: crate::init::core::Sum<crate::lean_std::time::format::modifier::Number, crate::Boxed<crate::lean_std::time::format::modifier::Text>> = "presentation"))]
+    #[lean(ctor = "F", variant = F, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::f(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "a", variant = A, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::a(presentation), fields(presentation: crate::lean_std::time::format::modifier::Text = "presentation"))]
+    #[lean(ctor = "b", variant = B, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::b(presentation), fields(presentation: crate::lean_std::time::format::modifier::Text = "presentation"))]
+    #[lean(ctor = "B", variant = B18, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::b_18(presentation), fields(presentation: crate::lean_std::time::format::modifier::Text = "presentation"))]
+    #[lean(ctor = "h", variant = H, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::h(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "K", variant = K, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::k(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "k", variant = K21, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::k_21(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "H", variant = H22, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::h_22(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "m", variant = M23, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::m_23(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "s", variant = S, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::s(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "S", variant = S25, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::s_25(presentation), fields(presentation: crate::lean_std::time::format::modifier::Fraction = "presentation"))]
+    #[lean(ctor = "A", variant = A26, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::a_26(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "n", variant = N, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::n(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "N", variant = N28, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::n_28(presentation), fields(presentation: crate::lean_std::time::format::modifier::Number = "presentation"))]
+    #[lean(ctor = "V", variant = V, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::v(presentation), fields(presentation: crate::lean_std::time::format::modifier::ZoneId = "presentation"))]
+    #[lean(ctor = "z", variant = Z, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::z(presentation), fields(presentation: crate::lean_std::time::format::modifier::ZoneName = "presentation"))]
+    #[lean(ctor = "v", variant = V31, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::v_31(presentation), fields(presentation: crate::lean_std::time::format::modifier::ZoneName = "presentation"))]
+    #[lean(ctor = "O", variant = O, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::o(presentation), fields(presentation: crate::lean_std::time::format::modifier::OffsetO = "presentation"))]
+    #[lean(ctor = "X", variant = X, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::x(presentation), fields(presentation: crate::lean_std::time::format::modifier::OffsetX = "presentation"))]
+    #[lean(ctor = "x", variant = X34, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::x_34(presentation), fields(presentation: crate::lean_std::time::format::modifier::OffsetX = "presentation"))]
+    #[lean(ctor = "Z", variant = Z35, mk = <crate::lean_std::time::format::modifier::Modifier as crate::lean_std::time::format::modifier::ModifierApi>::z_35(presentation), fields(presentation: crate::lean_std::time::format::modifier::OffsetZ = "presentation"))]
     pub struct Modifier;
     pub struct Number;
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::time::format::modifier::Year as crate::lean_std::time::format::modifier::YearApi>::any())]
     #[lean(name = "Std.Time.Year", rust = crate::lean_std::time::format::modifier::Year, inductive)]
     #[lean(ctor = "any", variant = Any, mk = <crate::lean_std::time::format::modifier::Year as crate::lean_std::time::format::modifier::YearApi>::any(), fields())]
     #[lean(reprctor = "Std.Time.Year.any", variant = Any, args())]

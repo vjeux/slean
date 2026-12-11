@@ -2053,9 +2053,22 @@ pub mod kinds {
     pub struct DirectImports;
     pub struct Ilean;
     pub struct LoadedILean;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::references::ModuleImport as crate::lean::server::references::ModuleImportApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(""), false, false, <crate::lean::data::lsp::extra::LeanImportMetaKind as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Server.ModuleImport", rust = crate::lean::server::references::ModuleImport, structure)]
+    #[lean(field = "module", get = module, ty = crate::init::prelude::Name)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "isAll", get = is_all, ty = bool)]
+    #[lean(field = "isPrivate", get = is_private, ty = bool)]
+    #[lean(field = "metaKind", get = meta_kind, ty = crate::lean::data::lsp::extra::LeanImportMetaKind)]
     pub struct ModuleImport;
     pub struct RefInfo;
     pub struct Reference;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::references::References as crate::lean::server::references::ReferencesApi>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, crate::lean::server::references::LoadedILean> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, crate::lean::server::references::LoadedILean>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf())), <crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, crate::lean::server::references::TransientWorkerILean> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, crate::lean::server::references::TransientWorkerILean>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf()))))]
+    #[lean(name = "Lean.Server.References", rust = crate::lean::server::references::References, structure)]
+    #[lean(field = "ileans", get = ileans, ty = crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, crate::lean::server::references::LoadedILean>)]
+    #[lean(field = "workers", get = workers, ty = crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, crate::lean::server::references::TransientWorkerILean>)]
     pub struct References;
     pub struct DocumentRefInfo;
     pub struct MatchedDefinition<T0>(core::marker::PhantomData<fn() -> (T0,)>);

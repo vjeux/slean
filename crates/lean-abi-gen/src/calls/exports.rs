@@ -166,7 +166,11 @@ pub fn port_items(
     let mut code = String::new();
     let mut natives = String::new();
     let mut symbols = Vec::new();
-    for p in ports {
+    // The derived instances' constants first (spec 002 FR17): a hand-written constant of the
+    // module may read one through lean-calls while the module initializes.
+    let mut ordered: Vec<&Port> = ports.iter().collect();
+    ordered.sort_by_key(|p| !p.rust.starts_with("derived::"));
+    for p in ordered {
         let d = *by_name
             .get(&p.lean)
             .ok_or_else(|| format!("{}: not a compiled declaration of {module}", p.lean))?;
@@ -345,13 +349,10 @@ pub fn port_items(
         }
         let red_name = format!("{}._redArg", p.lean);
         // A `_redArg` form the crate ports itself (a ports.txt line naming `X._redArg`) is that
-        // port's entry, not a `red_arg` of `X`'s. A derived instance's `_redArg` that keeps no
-        // argument (an empty structure's) stays forwarded until lean-derive's empty structures
-        // match Lean's: its derive now prints `"mk"` where Lean's prints `{}` (spec 016 FR32).
+        // port's entry, not a `red_arg` of `X`'s (spec 016 FR32).
         if let Some(red) = reds.iter().find(|r| r.name.to_string() == red_name)
             && let Some(rd) = by_name.get(&red_name)
             && !ports.iter().any(|q| q.lean == red_name)
-            && !(p.rust.starts_with("derived::") && red.kept.iter().all(Option::is_none))
         {
             let mut items = Vec::new();
             for (k, q) in red.kept.iter().zip(rd.params()) {

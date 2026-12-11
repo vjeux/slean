@@ -224,6 +224,18 @@ impl NamedArgApi for NamedArg {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::arg::Arg as crate::lean::elab::arg::ArgApi>::stx(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()))]
+    #[lean(name = "Lean.Elab.Term.Arg", rust = crate::lean::elab::arg::Arg, inductive)]
+    #[lean(ctor = "stx", variant = Stx, mk = <crate::lean::elab::arg::Arg as crate::lean::elab::arg::ArgApi>::stx(val), fields(val: crate::init::prelude::Syntax = "val"))]
+    #[lean(ctor = "expr", variant = Expr, mk = <crate::lean::elab::arg::Arg as crate::lean::elab::arg::ArgApi>::expr(val), fields(val: crate::lean::expr::Expr = "val"))]
     pub struct Arg;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::arg::NamedArg as crate::lean::elab::arg::NamedArgApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::elab::arg::Arg as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Elab.Term.NamedArg", rust = crate::lean::elab::arg::NamedArg, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "val", get = val, ty = crate::lean::elab::arg::Arg)]
+    #[lean(field = "numImplicitParams", get = num_implicit_params, ty = lean_obj::Nat)]
     pub struct NamedArg;
 }

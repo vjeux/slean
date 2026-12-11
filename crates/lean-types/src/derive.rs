@@ -287,6 +287,28 @@ impl FromJson for crate::lean::expr::MVarId {
         ))
     }
 }
+/// Lean/Expr.lean and Lean/Level.lean `deriving BEq, Hashable` on the one-field structures `FVarId`,
+/// `MVarId` and `LevelMVarId`: their name's instance, the hash mixed into 0 as a structure's
+/// derived hash is (so types holding these ids derive both, spec 002 FR17).
+macro_rules! name_id_hash_beq {
+    ($($t:ty),*) => {$(
+        impl BEq for $t {
+            fn beq(&self, other: &Self) -> bool {
+                <Name as BEq>::beq(self.name(), other.name())
+            }
+        }
+        impl Hashable for $t {
+            fn hash(&self) -> u64 {
+                mix_hash(0, <Name as Hashable>::hash(self.name()))
+            }
+        }
+    )*};
+}
+name_id_hash_beq!(
+    crate::lean::expr::FVarId,
+    crate::lean::expr::MVarId,
+    crate::lean::level::LevelMVarId
+);
 /// `p.toString`, `FilePath.mk <$> Json.getStr? j`.
 impl ToJson for crate::init::system::file_path::FilePath {
     fn to_json<R: JsonRt>(&self) -> Json {
@@ -491,6 +513,164 @@ impl<T: crate::BoxedScalar + Hashable + Copy> Hashable for crate::Boxed<T> {
 impl<T: crate::BoxedScalar + BEq + Copy> BEq for crate::Boxed<T> {
     fn beq(&self, other: &Self) -> bool {
         self.get().beq(&other.get())
+    }
+}
+
+// ----- DecidableEq and Ord (Lean/Elab/Deriving/DecEq.lean, Ord.lean) -----
+
+/// `DecidableEq α` (`Decidable` is a `Bool` at run time): the structural equality `deriving
+/// DecidableEq` decides. For the base types it agrees with their `BEq`.
+pub trait DecEq {
+    fn dec_eq(&self, other: &Self) -> bool;
+}
+/// `decEq a b`, for fields as their getters return them.
+pub fn dec_eq<T: DecEq + ?Sized>(a: &T, b: &T) -> bool {
+    a.dec_eq(b)
+}
+impl<T: DecEq + ?Sized> DecEq for &T {
+    fn dec_eq(&self, other: &Self) -> bool {
+        (**self).dec_eq(*other)
+    }
+}
+macro_rules! dec_eq_as_beq {
+    ($($t:ty),*) => {$(
+        impl DecEq for $t {
+            fn dec_eq(&self, other: &Self) -> bool {
+                BEq::beq(self, other)
+            }
+        }
+    )*};
+}
+dec_eq_as_beq!(Nat, Int, LString, bool, u8, u16, u32, u64, usize, Name);
+impl<T: DecEq + Value> DecEq for crate::Option<T> {
+    fn dec_eq(&self, other: &Self) -> bool {
+        match (self.get(), other.get()) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.dec_eq(b),
+            _ => false,
+        }
+    }
+}
+impl<T: DecEq + Value> DecEq for LArray<T> {
+    fn dec_eq(&self, other: &Self) -> bool {
+        self.len() == other.len() && self.iter().zip(other.iter()).all(|(a, b)| a.dec_eq(b))
+    }
+}
+impl<T: DecEq + Value> DecEq for crate::List<T> {
+    fn dec_eq(&self, other: &Self) -> bool {
+        let (mut a, mut b) = (self.iter(), other.iter());
+        loop {
+            match (a.next(), b.next()) {
+                (None, None) => return true,
+                (Some(x), Some(y)) if x.dec_eq(y) => {}
+                _ => return false,
+            }
+        }
+    }
+}
+impl<A: DecEq + Value, B: DecEq + Value> DecEq for crate::Prod<A, B> {
+    fn dec_eq(&self, other: &Self) -> bool {
+        self.fst().dec_eq(other.fst()) && self.snd().dec_eq(other.snd())
+    }
+}
+impl<T: crate::BoxedScalar + DecEq + Copy> DecEq for crate::Boxed<T> {
+    fn dec_eq(&self, other: &Self) -> bool {
+        self.get().dec_eq(&other.get())
+    }
+}
+
+/// `Ord α`'s `compare` (Init/Data/Ord/Basic.lean): numbers by value, `false < true`, strings by
+/// their UTF-8 bytes, `none < some`, lists and arrays lexicographically.
+pub trait LeanOrd {
+    fn ord(&self, other: &Self) -> core::cmp::Ordering;
+}
+/// `compare a b`, for fields as their getters return them.
+pub fn ord<T: LeanOrd + ?Sized>(a: &T, b: &T) -> core::cmp::Ordering {
+    a.ord(b)
+}
+impl<T: LeanOrd + ?Sized> LeanOrd for &T {
+    fn ord(&self, other: &Self) -> core::cmp::Ordering {
+        (**self).ord(*other)
+    }
+}
+macro_rules! ord_as_rust {
+    ($($t:ty),*) => {$(
+        impl LeanOrd for $t {
+            fn ord(&self, other: &Self) -> core::cmp::Ordering {
+                self.cmp(other)
+            }
+        }
+    )*};
+}
+ord_as_rust!(bool, u8, u16, u32, u64, usize);
+impl LeanOrd for Nat {
+    fn ord(&self, other: &Self) -> core::cmp::Ordering {
+        self.cmp(other)
+    }
+}
+impl LeanOrd for Int {
+    fn ord(&self, other: &Self) -> core::cmp::Ordering {
+        self.cmp(other)
+    }
+}
+impl LeanOrd for LString {
+    fn ord(&self, other: &Self) -> core::cmp::Ordering {
+        self.as_str().as_bytes().cmp(other.as_str().as_bytes())
+    }
+}
+impl<T: LeanOrd + Value> LeanOrd for crate::Option<T> {
+    fn ord(&self, other: &Self) -> core::cmp::Ordering {
+        match (self.get(), other.get()) {
+            (None, None) => core::cmp::Ordering::Equal,
+            (None, Some(_)) => core::cmp::Ordering::Less,
+            (Some(_), None) => core::cmp::Ordering::Greater,
+            (Some(a), Some(b)) => a.ord(b),
+        }
+    }
+}
+impl<T: LeanOrd + Value> LeanOrd for LArray<T> {
+    fn ord(&self, other: &Self) -> core::cmp::Ordering {
+        let (mut a, mut b) = (self.iter(), other.iter());
+        loop {
+            match (a.next(), b.next()) {
+                (None, None) => return core::cmp::Ordering::Equal,
+                (None, Some(_)) => return core::cmp::Ordering::Less,
+                (Some(_), None) => return core::cmp::Ordering::Greater,
+                (Some(x), Some(y)) => match x.ord(y) {
+                    core::cmp::Ordering::Equal => {}
+                    o => return o,
+                },
+            }
+        }
+    }
+}
+impl<T: LeanOrd + Value> LeanOrd for crate::List<T> {
+    fn ord(&self, other: &Self) -> core::cmp::Ordering {
+        let (mut a, mut b) = (self.iter(), other.iter());
+        loop {
+            match (a.next(), b.next()) {
+                (None, None) => return core::cmp::Ordering::Equal,
+                (None, Some(_)) => return core::cmp::Ordering::Less,
+                (Some(_), None) => return core::cmp::Ordering::Greater,
+                (Some(x), Some(y)) => match x.ord(y) {
+                    core::cmp::Ordering::Equal => {}
+                    o => return o,
+                },
+            }
+        }
+    }
+}
+impl<T: crate::BoxedScalar + LeanOrd + Copy> LeanOrd for crate::Boxed<T> {
+    fn ord(&self, other: &Self) -> core::cmp::Ordering {
+        self.get().ord(&other.get())
+    }
+}
+/// Lean's `Ordering` of a comparison.
+pub fn lean_ordering(o: core::cmp::Ordering) -> crate::init::data::ord::basic::Ordering {
+    match o {
+        core::cmp::Ordering::Less => crate::init::data::ord::basic::Ordering::Lt,
+        core::cmp::Ordering::Equal => crate::init::data::ord::basic::Ordering::Eq,
+        core::cmp::Ordering::Greater => crate::init::data::ord::basic::Ordering::Gt,
     }
 }
 
@@ -705,4 +885,10 @@ impl<T: crate::BoxedScalar + Repr + Copy> Repr for crate::Boxed<T> {
         self.get().repr_prec::<R>(prec)
     }
     const ATOM: bool = T::ATOM;
+}
+
+/// `Inhabited`: a type's default value, as `deriving Inhabited` builds it (lean-derive, spec 002
+/// FR17).
+pub trait Inhabited: Sized {
+    fn default_value() -> Self;
 }

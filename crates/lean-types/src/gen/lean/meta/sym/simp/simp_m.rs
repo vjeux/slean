@@ -567,9 +567,19 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::simp::simp_m::Config as crate::lean::meta::sym::simp::simp_m::ConfigApi>::mk(lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(2)))]
+    #[lean(name = "Lean.Meta.Sym.Simp.Config", rust = crate::lean::meta::sym::simp::simp_m::Config, structure)]
+    #[lean(field = "maxSteps", get = max_steps, ty = lean_obj::Nat)]
+    #[lean(field = "maxDischargeDepth", get = max_discharge_depth, ty = lean_obj::Nat)]
     pub struct Config;
     pub struct Context;
     pub struct Methods;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::simp::simp_m::Result as crate::lean::meta::sym::simp::simp_m::ResultApi>::rfl(false, false))]
+    #[lean(name = "Lean.Meta.Sym.Simp.Result", rust = crate::lean::meta::sym::simp::simp_m::Result, inductive)]
+    #[lean(ctor = "rfl", variant = Rfl, mk = <crate::lean::meta::sym::simp::simp_m::Result as crate::lean::meta::sym::simp::simp_m::ResultApi>::rfl(done, context_dependent), fields(done: bool = "done", context_dependent: bool = "contextDependent"))]
+    #[lean(ctor = "step", variant = Step, mk = <crate::lean::meta::sym::simp::simp_m::Result as crate::lean::meta::sym::simp::simp_m::ResultApi>::step(e_prime, proof, done, context_dependent), fields(e_prime: crate::lean::expr::Expr = "e'", proof: crate::lean::expr::Expr = "proof", done: bool = "done", context_dependent: bool = "contextDependent"))]
     pub struct Result;
     pub struct State;
 }

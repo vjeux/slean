@@ -2881,7 +2881,8 @@ pub mod kinds {
     #[lean(field = "subcategories", get = subcategories, ty = lean_obj::LArray<lean_obj::LString>)]
     #[lean(mk = <crate::lean::util::profiler::Category as crate::lean::util::profiler::CategoryApi>::mk(name, color, subcategories))]
     pub struct Category;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::util::profiler::FrameTable as crate::lean::util::profiler::FrameTableApi>::mk(<lean_obj::LArray<lean_obj::Int>>::new(), <lean_obj::LArray<lean_obj::Nat>>::new(), <lean_obj::LArray<crate::Option<lean_obj::Nat>>>::new(), <lean_obj::LArray<crate::Option<lean_obj::Nat>>>::new(), <lean_obj::LArray<lean_obj::Nat>>::new(), <lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>>>::new(), <lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>>>::new(), <lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>>>::new(), <lean_obj::LArray<crate::Option<lean_obj::Nat>>>::new(), <lean_obj::LArray<crate::Option<lean_obj::Nat>>>::new(), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Firefox.FrameTable", rust = crate::lean::util::profiler::FrameTable, structure)]
     #[lean(field = "address", get = address, ty = lean_obj::LArray<lean_obj::Int>)]
     #[lean(field = "inlineDepth", get = inline_depth, ty = lean_obj::LArray<lean_obj::Nat>)]

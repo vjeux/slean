@@ -55,15 +55,16 @@ pub fn generators(root: &Path) -> Vec<Generator> {
         Generator {
             name: "safe views and glue".into(),
             args: strs(&["abi-gen", "--safe"]),
-            inputs: with(&[]),
+            // Every crate's ports.txt and generated exports decide which crate a module's derived
+            // instances go to (spec 002 FR17).
+            inputs: with(&["/ports.txt", "/src/gen/exports.rs"]),
             // The derived instances' exports too (spec 002 FR17).
             outputs: strs(&[
                 "crates/lean-types/src/",
                 "crates/lean-glue/src/",
-                "crates/slean-data/src/gen/derived.rs",
-                "crates/slean-data/ports.txt",
-                "crates/slean-env/src/gen/derived.rs",
-                "crates/slean-env/ports.txt",
+                // Every crate's: a derived instance goes to its module's crate.
+                "/src/gen/derived.rs",
+                "/ports.txt",
             ]),
         },
         Generator {
@@ -637,13 +638,14 @@ mod tests {
         assert!(
             abi.contains(&"lean-calls".to_string()) && abi.contains(&"port exports".to_string())
         );
+        // A crate's ports.txt and exports also decide where derived instances go (spec 002 FR17).
         assert_eq!(
             names(&["crates/slean-elab/ports.txt"]),
-            vec!["port exports"]
+            vec!["safe views and glue", "port exports"]
         );
         assert_eq!(
             names(&["crates/slean-elab/src/gen/exports.rs"]),
-            vec!["port exports"]
+            vec!["safe views and glue", "port exports"]
         );
         assert!(
             names(&[
@@ -684,7 +686,7 @@ mod tests {
                 &["crates/slean-elab/ports.txt"],
                 &["crates/slean-elab/ports.txt"]
             ),
-            vec!["port exports"]
+            vec!["safe views and glue", "port exports"]
         );
         assert!(
             both(
@@ -739,7 +741,7 @@ mod tests {
                 &["crates/slean-meta/ports.txt"],
                 &["crates/slean-elab/ports.txt"]
             ]),
-            vec!["port exports"]
+            vec!["safe views and glue", "port exports"]
         );
     }
 

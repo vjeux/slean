@@ -404,7 +404,8 @@ impl PolyCnstrApi for PolyCnstr {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[lean(default = <crate::init::data::nat::internal::linear::Expr as crate::init::data::nat::internal::linear::ExprApi>::num(lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Nat.Internal.Linear.Expr", rust = crate::init::data::nat::internal::linear::Expr, inductive)]
     #[lean(ctor = "num", variant = Num, mk = <crate::init::data::nat::internal::linear::Expr as crate::init::data::nat::internal::linear::ExprApi>::num(v), fields(v: lean_obj::Nat = "v"))]
     #[lean(ctor = "var", variant = Var, mk = <crate::init::data::nat::internal::linear::Expr as crate::init::data::nat::internal::linear::ExprApi>::var(i), fields(i: lean_obj::Nat = "i"))]

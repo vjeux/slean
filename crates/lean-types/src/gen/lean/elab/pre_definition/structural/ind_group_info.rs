@@ -229,12 +229,22 @@ impl IndGroupInstApi for IndGroupInst {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo as crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfoApi>::mk(<lean_obj::LArray<crate::init::prelude::Name>>::new(), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Elab.Structural.IndGroupInfo", rust = crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo, structure)]
+    #[lean(field = "all", get = all, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "numNested", get = num_nested, ty = lean_obj::Nat)]
     #[lean(raw = all)]
     #[lean(raw = num_nested)]
     #[lean(reprfield = "all", get = all)]
     #[lean(reprfield = "numNested", get = num_nested)]
     pub struct IndGroupInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInstApi>::mk(<crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo as crate::derive::Inhabited>::default_value(), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil(), <lean_obj::LArray<crate::lean::expr::Expr>>::new()))]
+    #[lean(name = "Lean.Elab.Structural.IndGroupInst", rust = crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, structure)]
+    #[lean(field = "all", get = to_ind_group_info.all, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "numNested", get = to_ind_group_info.num_nested, ty = lean_obj::Nat)]
+    #[lean(field = "levels", get = levels, ty = crate::List<crate::lean::level::Level>)]
+    #[lean(field = "params", get = params, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
     pub struct IndGroupInst;
 }

@@ -76,6 +76,8 @@ struct Info {
     name: String,
     rust: Path,
     shape: Shape,
+    /// `Inhabited`: the expression of the default value.
+    default: Option<Expr>,
     /// `LeanConfig`'s items (spec 002 FR20): projections, direct fields, constructor name.
     config: ConfigItems,
 }
@@ -115,6 +117,7 @@ enum Item {
     EnumCtor(String, Option<String>),
     ReprField(String, Option<Ident>),
     ReprCtor(String, Ident, Vec<Option<Ident>>),
+    Default(Expr),
     /// `proj = "S.x", of = "x"` (LeanConfig).
     Proj(String, String),
     /// `arg = getter, ty = T` (LeanConfig).
@@ -233,6 +236,10 @@ impl Parse for Item {
                     args: args.into_iter().collect(),
                 }))
             }
+            "default" => {
+                key(input, "default")?;
+                Ok(Item::Default(input.parse()?))
+            }
             "reprfield" => {
                 key(input, "reprfield")?;
                 let name = input.parse::<LitStr>()?.value();
@@ -320,6 +327,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
     let mut ctors = Vec::new();
     let mut repr_fields = Vec::new();
     let mut repr_ctors = Vec::new();
+    let mut default = None;
     let mut config = ConfigItems::default();
     for a in input.attrs.iter().filter(|a| a.path().is_ident("lean")) {
         match a.parse_args::<Item>()? {
@@ -330,6 +338,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             Item::Ctor(c) => ctors.push(c),
             Item::ReprField(n, g) => repr_fields.push((n, g)),
             Item::ReprCtor(full, v, args) => repr_ctors.push((full, v, args)),
+            Item::Default(e) => default = Some(e),
             Item::Proj(of, proj) => config.projs.push((of, proj)),
             Item::Arg(g, t) => config.args.push((g, t)),
             Item::StructCtor(c) => config.struct_ctor = Some(c),
@@ -398,6 +407,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
         name,
         rust,
         shape,
+        default,
         config,
     })
 }
@@ -842,6 +852,34 @@ pub fn derive_beq(input: TokenStream) -> TokenStream {
     run(input, beq)
 }
 
+/// `deriving Inhabited` (Lean/Elab/Deriving/Inhabited.lean): the default value the generator
+/// read from the `<inst>.default` definition (`#[lean(default = ..)]`).
+fn inhabited(info: &Info) -> Tokens {
+    let rust = &info.rust;
+    let Some(e) = &info.default else {
+        return syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "missing #[lean(default = ..)]",
+        )
+        .to_compile_error();
+    };
+    quote! {
+        impl crate::derive::Inhabited for #rust {
+            fn default_value() -> Self {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #e
+            }
+        }
+    }
+}
+
+/// `deriving Inhabited` (Lean/Elab/Deriving/Inhabited.lean).
+#[proc_macro_derive(Inhabited, attributes(lean))]
+pub fn derive_inhabited(input: TokenStream) -> TokenStream {
+    run(input, inhabited)
+}
+
 // ----- LeanConfig (spec 002 FR20): configuration structure descriptors -----
 
 /// The `with_` setter of a getter (`r#type` gives `with_type`).
@@ -1190,4 +1228,139 @@ fn lean_default(info: &Info) -> Tokens {
             }
         }
     }
+}
+
+/// `deriving DecidableEq` (Lean/Elab/Deriving/DecEq.lean): the same constructor, and each field
+/// pair decided equal.
+fn dec_eq(info: &Info) -> Tokens {
+    let other = hyg("other");
+    let rust = &info.rust;
+    let rt = quote!(crate::derive);
+    let body = match &info.shape {
+        Shape::Structure { raw, .. } => {
+            let tests = raw
+                .iter()
+                .map(|g| quote!(#rt::dec_eq(&self.#g(), &#other.#g())));
+            quote!(true #(&& #tests)*)
+        }
+        Shape::Inductive { ctors, .. } => {
+            let view = view_of(rust);
+            let arms = ctors.iter().map(|c| {
+                let variant = &c.variant;
+                let ids: Vec<&Ident> = c.args.iter().map(|a| &a.ident).collect();
+                let others: Vec<Ident> = ids
+                    .iter()
+                    .map(|i| hyg(&format!("other_{}", i.to_string().trim_start_matches("r#"))))
+                    .collect();
+                quote! {
+                    (#view::#variant { #(#ids,)* .. }, #view::#variant { #(#ids: #others,)* .. }) => {
+                        true #(&& #rt::dec_eq(&#ids, &#others))*
+                    }
+                }
+            });
+            quote! {
+                match (self.view(), #other.view()) {
+                    #(#arms)*
+                    _ => false,
+                }
+            }
+        }
+        Shape::Enumeration { .. } => quote!(*self == *#other),
+    };
+    quote! {
+        impl #rt::DecEq for #rust {
+            fn dec_eq(&self, #other: &Self) -> bool {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #body
+            }
+        }
+    }
+}
+
+/// `deriving DecidableEq` (Lean/Elab/Deriving/DecEq.lean).
+#[proc_macro_derive(DecidableEq, attributes(lean))]
+pub fn derive_dec_eq(input: TokenStream) -> TokenStream {
+    run(input, dec_eq)
+}
+
+/// `deriving Ord` (Lean/Elab/Deriving/Ord.lean): constructors in declaration order, then the
+/// fields of the same constructor lexicographically (`Ordering.then`).
+fn ord(info: &Info) -> Tokens {
+    let (other, o) = (hyg("other"), hyg("o"));
+    let rust = &info.rust;
+    let rt = quote!(crate::derive);
+    let eq = quote!(::core::cmp::Ordering::Equal);
+    let body = match &info.shape {
+        Shape::Structure { raw, .. } => {
+            let steps = raw.iter().map(|g| {
+                quote! {
+                    if #o == #eq {
+                        #o = #rt::ord(&self.#g(), &#other.#g());
+                    }
+                }
+            });
+            quote! {
+                let mut #o = #eq;
+                #(#steps)*
+                #o
+            }
+        }
+        Shape::Inductive { ctors, .. } => {
+            let view = view_of(rust);
+            let arms = ctors.iter().map(|c| {
+                let variant = &c.variant;
+                let ids: Vec<&Ident> = c.args.iter().map(|a| &a.ident).collect();
+                let others: Vec<Ident> = ids
+                    .iter()
+                    .map(|i| hyg(&format!("other_{}", i.to_string().trim_start_matches("r#"))))
+                    .collect();
+                quote! {
+                    (#view::#variant { #(#ids,)* .. }, #view::#variant { #(#ids: #others,)* .. }) => {
+                        let mut #o = #eq;
+                        #(
+                            if #o == #eq {
+                                #o = #rt::ord(&#ids, &#others);
+                            }
+                        )*
+                        #o
+                    }
+                }
+            });
+            let idx = hyg("idx");
+            let idx_arms = ctors.iter().enumerate().map(|(i, c)| {
+                let variant = &c.variant;
+                quote!(#view::#variant { .. } => #i,)
+            });
+            quote! {
+                let #idx = |v: &#view<'_>| -> usize {
+                    match v {
+                        #(#idx_arms)*
+                        #[allow(unreachable_patterns)]
+                        _ => usize::MAX,
+                    }
+                };
+                match (self.view(), #other.view()) {
+                    #(#arms)*
+                    (a, b) => #idx(&a).cmp(&#idx(&b)),
+                }
+            }
+        }
+        Shape::Enumeration { .. } => quote!((*self as u8).cmp(&(*#other as u8))),
+    };
+    quote! {
+        impl #rt::LeanOrd for #rust {
+            fn ord(&self, #other: &Self) -> ::core::cmp::Ordering {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #body
+            }
+        }
+    }
+}
+
+/// `deriving Ord` (Lean/Elab/Deriving/Ord.lean).
+#[proc_macro_derive(Ord, attributes(lean))]
+pub fn derive_ord(input: TokenStream) -> TokenStream {
+    run(input, ord)
 }

@@ -248,8 +248,15 @@ impl SpecStateApi for SpecState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::spec_info::SpecEntry as crate::lean::compiler::lcnf::spec_info::SpecEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::lean::compiler::lcnf::spec_info::SpecParamInfo>>::new(), false))]
+    #[lean(name = "Lean.Compiler.LCNF.SpecEntry", rust = crate::lean::compiler::lcnf::spec_info::SpecEntry, structure)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "paramsInfo", get = params_info, ty = lean_obj::LArray<crate::lean::compiler::lcnf::spec_info::SpecParamInfo>)]
+    #[lean(field = "alreadySpecialized", get = already_specialized, ty = bool)]
     pub struct SpecEntry;
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::spec_info::SpecParamInfo as crate::lean::compiler::lcnf::spec_info::SpecParamInfoApi>::fixed_inst(false))]
     #[lean(name = "Lean.Compiler.LCNF.SpecParamInfo", rust = crate::lean::compiler::lcnf::spec_info::SpecParamInfo, inductive)]
     #[lean(ctor = "fixedInst", variant = FixedInst, mk = <crate::lean::compiler::lcnf::spec_info::SpecParamInfo as crate::lean::compiler::lcnf::spec_info::SpecParamInfoApi>::fixed_inst(weak), fields(weak: bool = "weak"))]
     #[lean(reprctor = "Lean.Compiler.LCNF.SpecParamInfo.fixedInst", variant = FixedInst, args(weak))]

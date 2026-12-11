@@ -96,5 +96,10 @@ impl HoleIteratorApi for HoleIterator {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::pretty_printer::delaborator::sub_expr::HoleIterator as crate::lean::pretty_printer::delaborator::sub_expr::HoleIteratorApi>::mk(lean_obj::Nat::from_u64(2), lean_obj::Nat::from_u64(4)))]
+    #[lean(name = "Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator", rust = crate::lean::pretty_printer::delaborator::sub_expr::HoleIterator, structure)]
+    #[lean(field = "curr", get = curr, ty = lean_obj::Nat)]
+    #[lean(field = "top", get = top, ty = lean_obj::Nat)]
     pub struct HoleIterator;
 }

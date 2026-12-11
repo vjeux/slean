@@ -269,7 +269,8 @@ impl PolyApi for Poly {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[lean(default = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::num(lean_obj::Int::from_i64(0)))]
     #[lean(name = "Int.Internal.Linear.Expr", rust = crate::init::data::int::linear::Expr, inductive)]
     #[lean(ctor = "num", variant = Num, mk = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::num(v), fields(v: lean_obj::Int = "v"))]
     #[lean(ctor = "var", variant = Var, mk = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::var(i), fields(i: lean_obj::Nat = "i"))]

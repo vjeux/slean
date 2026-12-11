@@ -847,6 +847,13 @@ impl SavedLocalContextApi for SavedLocalContext {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure as crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasureApi>::mk(<crate::lean::elab::pre_definition::termination_measure::TerminationMeasure as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Elab.WF.GuessLex.BasicMeasure", rust = crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure, structure)]
+    #[lean(field = "ref", get = to_termination_measure.r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "structural", get = to_termination_measure.structural, ty = bool)]
+    #[lean(field = "fn", get = to_termination_measure.r#fn, ty = crate::lean::expr::Expr)]
+    #[lean(field = "natFn", get = nat_fn, ty = crate::lean::expr::Expr)]
     pub struct BasicMeasure;
     pub struct MutualMeasure;
     pub struct RecCallCache;

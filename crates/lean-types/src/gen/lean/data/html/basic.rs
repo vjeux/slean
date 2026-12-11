@@ -122,7 +122,10 @@ impl lean_obj::HashEq for kinds::Html {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::data::html::basic::Html as crate::lean::data::html::basic::HtmlApi>::text(lean_obj::LString::new("")))]
     #[lean(name = "Lean.Html", rust = crate::lean::data::html::basic::Html, inductive)]
     #[lean(ctor = "element", variant = Element, mk = <crate::lean::data::html::basic::Html as crate::lean::data::html::basic::HtmlApi>::element(tag, attrs, children), fields(tag: lean_obj::LString = "tag", attrs: lean_obj::LArray<crate::Prod<lean_obj::LString, lean_obj::LString>> = "attrs", children: crate::lean::data::html::basic::Html = "children"))]
     #[lean(reprctor = "Lean.Html.element", variant = Element, args(tag, attrs, children))]

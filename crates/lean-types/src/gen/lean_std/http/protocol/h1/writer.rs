@@ -405,7 +405,8 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Writer;
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::pending())]
     #[lean(name = "Std.Http.Protocol.H1.Writer.State", rust = crate::lean_std::http::protocol::h1::writer::State, inductive)]
     #[lean(ctor = "pending", variant = Pending, mk = <crate::lean_std::http::protocol::h1::writer::State as crate::lean_std::http::protocol::h1::writer::StateApi>::pending(), fields())]
     #[lean(reprctor = "Std.Http.Protocol.H1.Writer.State.pending", variant = Pending, args())]

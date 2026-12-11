@@ -748,6 +748,14 @@ impl TopDownAnalyzeStateApi for TopDownAnalyzeState {
 pub mod kinds {
     pub struct AppContext;
     pub struct AppState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext as crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContextApi>::mk(false, false, false, false, <crate::lean::sub_expr::SubExpr as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.Context", rust = crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext, structure)]
+    #[lean(field = "knowsType", get = knows_type, ty = bool)]
+    #[lean(field = "knowsLevel", get = knows_level, ty = bool)]
+    #[lean(field = "inBottomUp", get = in_bottom_up, ty = bool)]
+    #[lean(field = "parentIsApp", get = parent_is_app, ty = bool)]
+    #[lean(field = "subExpr", get = sub_expr, ty = crate::lean::sub_expr::SubExpr)]
     pub struct TopDownAnalyzeContext;
     pub struct TopDownAnalyzeState;
 }

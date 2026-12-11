@@ -317,6 +317,11 @@ impl CasesInfoApi for CasesInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::cases_info::CasesAltInfo as crate::lean::meta::cases_info::CasesAltInfoApi>::ctor(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.CasesAltInfo", rust = crate::lean::meta::cases_info::CasesAltInfo, inductive)]
+    #[lean(ctor = "ctor", variant = Ctor, mk = <crate::lean::meta::cases_info::CasesAltInfo as crate::lean::meta::cases_info::CasesAltInfoApi>::ctor(ctor_name, num_fields), fields(ctor_name: crate::init::prelude::Name = "ctorName", num_fields: lean_obj::Nat = "numFields"))]
+    #[lean(ctor = "default", variant = Default, mk = <crate::lean::meta::cases_info::CasesAltInfo as crate::lean::meta::cases_info::CasesAltInfoApi>::default(num_hyps), fields(num_hyps: lean_obj::Nat = "numHyps"))]
     pub struct CasesAltInfo;
     pub struct CasesInfo;
 }

@@ -90,5 +90,10 @@ impl CasesEntryApi for CasesEntry {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::cases::CasesEntry as crate::lean::meta::tactic::grind::cases::CasesEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), false))]
+    #[lean(name = "Lean.Meta.Grind.CasesEntry", rust = crate::lean::meta::tactic::grind::cases::CasesEntry, structure)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "eager", get = eager, ty = bool)]
     pub struct CasesEntry;
 }

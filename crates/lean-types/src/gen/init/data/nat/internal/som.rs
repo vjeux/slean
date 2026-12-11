@@ -135,5 +135,12 @@ impl ExprApi for Expr {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::data::nat::internal::som::Expr as crate::init::data::nat::internal::som::ExprApi>::num(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Nat.Internal.SOM.Expr", rust = crate::init::data::nat::internal::som::Expr, inductive)]
+    #[lean(ctor = "num", variant = Num, mk = <crate::init::data::nat::internal::som::Expr as crate::init::data::nat::internal::som::ExprApi>::num(i), fields(i: lean_obj::Nat = "i"))]
+    #[lean(ctor = "var", variant = Var, mk = <crate::init::data::nat::internal::som::Expr as crate::init::data::nat::internal::som::ExprApi>::var(v), fields(v: lean_obj::Nat = "v"))]
+    #[lean(ctor = "add", variant = Add, mk = <crate::init::data::nat::internal::som::Expr as crate::init::data::nat::internal::som::ExprApi>::add(a, b), fields(a: crate::init::data::nat::internal::som::Expr = "a", b: crate::init::data::nat::internal::som::Expr = "b"))]
+    #[lean(ctor = "mul", variant = Mul, mk = <crate::init::data::nat::internal::som::Expr as crate::init::data::nat::internal::som::ExprApi>::mul(a, b), fields(a: crate::init::data::nat::internal::som::Expr = "a", b: crate::init::data::nat::internal::som::Expr = "b"))]
     pub struct Expr;
 }

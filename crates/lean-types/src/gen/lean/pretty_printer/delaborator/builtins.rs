@@ -559,7 +559,21 @@ impl ParamKindApi for ParamKind {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::pretty_printer::delaborator::builtins::AppImplicitArg as crate::lean::pretty_printer::delaborator::builtins::AppImplicitArgApi>::skip())]
+    #[lean(name = "Lean.PrettyPrinter.Delaborator.AppImplicitArg", rust = crate::lean::pretty_printer::delaborator::builtins::AppImplicitArg, inductive)]
+    #[lean(ctor = "skip", variant = Skip, mk = <crate::lean::pretty_printer::delaborator::builtins::AppImplicitArg as crate::lean::pretty_printer::delaborator::builtins::AppImplicitArgApi>::skip(), fields())]
+    #[lean(ctor = "regular", variant = Regular, mk = <crate::lean::pretty_printer::delaborator::builtins::AppImplicitArg as crate::lean::pretty_printer::delaborator::builtins::AppImplicitArgApi>::regular(s), fields(s: crate::init::prelude::TSyntax = "s"))]
+    #[lean(ctor = "optional", variant = Optional, mk = <crate::lean::pretty_printer::delaborator::builtins::AppImplicitArg as crate::lean::pretty_printer::delaborator::builtins::AppImplicitArgApi>::optional(name, s), fields(name: crate::init::prelude::Name = "name", s: crate::init::prelude::TSyntax = "s"))]
+    #[lean(ctor = "named", variant = Named, mk = <crate::lean::pretty_printer::delaborator::builtins::AppImplicitArg as crate::lean::pretty_printer::delaborator::builtins::AppImplicitArgApi>::named(s), fields(s: crate::init::prelude::TSyntax = "s"))]
     pub struct AppImplicitArg;
     pub struct AppMatchState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::pretty_printer::delaborator::builtins::ParamKind as crate::lean::pretty_printer::delaborator::builtins::ParamKindApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::BinderInfo as crate::derive::Inhabited>::default_value(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), false))]
+    #[lean(name = "Lean.PrettyPrinter.Delaborator.ParamKind", rust = crate::lean::pretty_printer::delaborator::builtins::ParamKind, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "bInfo", get = b_info, ty = crate::lean::expr::BinderInfo)]
+    #[lean(field = "defVal", get = def_val, ty = crate::Option<crate::lean::expr::Expr>)]
+    #[lean(field = "isAutoParam", get = is_auto_param, ty = bool)]
     pub struct ParamKind;
 }

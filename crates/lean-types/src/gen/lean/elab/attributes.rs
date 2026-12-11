@@ -128,5 +128,11 @@ impl AttributeApi for Attribute {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::attributes::Attribute as crate::lean::elab::attributes::AttributeApi>::mk(crate::lean::attributes::AttributeKind::Global, <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()))]
+    #[lean(name = "Lean.Elab.Attribute", rust = crate::lean::elab::attributes::Attribute, structure)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::attributes::AttributeKind)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "stx", get = stx, ty = crate::init::prelude::Syntax)]
     pub struct Attribute;
 }

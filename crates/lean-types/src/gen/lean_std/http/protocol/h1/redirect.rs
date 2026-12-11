@@ -3,7 +3,8 @@
 
 /// `Std.Http.Protocol.H1.RedirectBodyAction` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean_std::http::protocol::h1::redirect::RedirectBodyAction::Empty)]
 #[lean(name = "Std.Http.Protocol.H1.RedirectBodyAction", rust = crate::lean_std::http::protocol::h1::redirect::RedirectBodyAction, enumeration)]
 pub enum RedirectBodyAction {
     /// `Std.Http.Protocol.H1.RedirectBodyAction.empty`
@@ -305,6 +306,11 @@ impl RedirectPlanApi for RedirectPlan {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::protocol::h1::redirect::RedirectOutcome as crate::lean_std::http::protocol::h1::redirect::RedirectOutcomeApi>::done())]
+    #[lean(name = "Std.Http.Protocol.H1.RedirectOutcome", rust = crate::lean_std::http::protocol::h1::redirect::RedirectOutcome, inductive)]
+    #[lean(ctor = "done", variant = Done, mk = <crate::lean_std::http::protocol::h1::redirect::RedirectOutcome as crate::lean_std::http::protocol::h1::redirect::RedirectOutcomeApi>::done(), fields())]
+    #[lean(ctor = "follow", variant = Follow, mk = <crate::lean_std::http::protocol::h1::redirect::RedirectOutcome as crate::lean_std::http::protocol::h1::redirect::RedirectOutcomeApi>::follow(plan), fields(plan: crate::lean_std::http::protocol::h1::redirect::RedirectPlan = "plan"))]
     pub struct RedirectOutcome;
     pub struct RedirectPlan;
 }

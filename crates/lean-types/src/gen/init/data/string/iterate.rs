@@ -247,6 +247,11 @@ impl RevPosIteratorApi for RevPosIterator {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::data::string::iterate::ByteIterator as crate::init::data::string::iterate::ByteIteratorApi>::mk(<crate::init::data::string::defs::Slice as crate::init::data::string::defs::SliceApi>::mk(lean_obj::LString::new(""), <crate::init::data::string::defs::StringPos as crate::init::data::string::defs::StringPosApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0))), <crate::init::data::string::defs::StringPos as crate::init::data::string::defs::StringPosApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0)))), <crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0))))]
+    #[lean(name = "String.Slice.ByteIterator", rust = crate::init::data::string::iterate::ByteIterator, structure)]
+    #[lean(field = "s", get = s, ty = crate::init::data::string::defs::Slice)]
+    #[lean(field = "offset", get = offset, ty = crate::init::prelude::PosRaw)]
     pub struct ByteIterator;
     pub struct PosIterator;
     pub struct RevByteIterator;

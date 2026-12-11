@@ -409,6 +409,11 @@ impl MethodSpecsInfoApi for MethodSpecsInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::method_specs::MethodSpecsAttrData as crate::lean::meta::method_specs::MethodSpecsAttrDataApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), false))]
+    #[lean(name = "Lean.MethodSpecsAttrData", rust = crate::lean::meta::method_specs::MethodSpecsAttrData, structure)]
+    #[lean(field = "clsName", get = cls_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "privateSpecs", get = private_specs, ty = bool)]
     pub struct MethodSpecsAttrData;
     pub struct MethodSpecTheorem;
     pub struct MethodSpecsInfo;

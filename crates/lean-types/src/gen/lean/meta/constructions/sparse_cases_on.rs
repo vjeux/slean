@@ -310,6 +310,13 @@ impl SparseCasesOnKeyApi for SparseCasesOnKey {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo as crate::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <lean_obj::LArray<crate::init::prelude::Name>>::new()))]
+    #[lean(name = "Lean.Meta.SparseCasesOnInfo", rust = crate::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo, structure)]
+    #[lean(field = "indName", get = ind_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "majorPos", get = major_pos, ty = lean_obj::Nat)]
+    #[lean(field = "arity", get = arity, ty = lean_obj::Nat)]
+    #[lean(field = "insterestingCtors", get = insteresting_ctors, ty = lean_obj::LArray<crate::init::prelude::Name>)]
     pub struct SparseCasesOnInfo;
     #[derive(lean_derive::BEq, lean_derive::Hashable)]
     #[lean(name = "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.SparseCasesOnKey", rust = crate::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey, structure)]

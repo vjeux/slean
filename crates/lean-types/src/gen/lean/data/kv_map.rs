@@ -259,6 +259,15 @@ impl<T0: lean_obj::Value> ValueApi<T0> for Value<T0> {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::kv_map::DataValue as crate::lean::data::kv_map::DataValueApi>::of_string(lean_obj::LString::new("")))]
+    #[lean(name = "Lean.DataValue", rust = crate::lean::data::kv_map::DataValue, inductive)]
+    #[lean(ctor = "ofString", variant = OfString, mk = <crate::lean::data::kv_map::DataValue as crate::lean::data::kv_map::DataValueApi>::of_string(v), fields(v: lean_obj::LString = "v"))]
+    #[lean(ctor = "ofBool", variant = OfBool, mk = <crate::lean::data::kv_map::DataValue as crate::lean::data::kv_map::DataValueApi>::of_bool(v), fields(v: bool = "v"))]
+    #[lean(ctor = "ofName", variant = OfName, mk = <crate::lean::data::kv_map::DataValue as crate::lean::data::kv_map::DataValueApi>::of_name(v), fields(v: crate::init::prelude::Name = "v"))]
+    #[lean(ctor = "ofNat", variant = OfNat, mk = <crate::lean::data::kv_map::DataValue as crate::lean::data::kv_map::DataValueApi>::of_nat(v), fields(v: lean_obj::Nat = "v"))]
+    #[lean(ctor = "ofInt", variant = OfInt, mk = <crate::lean::data::kv_map::DataValue as crate::lean::data::kv_map::DataValueApi>::of_int(v), fields(v: lean_obj::Int = "v"))]
+    #[lean(ctor = "ofSyntax", variant = OfSyntax, mk = <crate::lean::data::kv_map::DataValue as crate::lean::data::kv_map::DataValueApi>::of_syntax(v), fields(v: crate::init::prelude::Syntax = "v"))]
     pub struct DataValue;
     pub struct KVMap;
     pub struct Value<T0>(core::marker::PhantomData<fn() -> (T0,)>);

@@ -914,6 +914,11 @@ impl TopSortStateApi for TopSortState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::r#match::Discr as crate::lean::elab::r#match::DiscrApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.Term.Discr", rust = crate::lean::elab::r#match::Discr, structure)]
+    #[lean(field = "expr", get = expr, ty = crate::lean::expr::Expr)]
+    #[lean(field = "h?", get = h_q, ty = crate::Option<crate::init::prelude::Syntax>)]
     pub struct Discr;
     pub struct ElabMatchTypeAndDiscrsResult;
     pub struct GeneralizeResult;

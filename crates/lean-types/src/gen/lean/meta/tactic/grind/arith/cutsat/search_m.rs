@@ -233,7 +233,8 @@ impl CaseKindApi for CaseKind {
 
 /// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::meta::tactic::grind::arith::cutsat::search_m::Kind::Rat)]
 #[lean(name = "Lean.Meta.Grind.Arith.Cutsat.Search.Kind", rust = crate::lean::meta::tactic::grind::arith::cutsat::search_m::Kind, enumeration)]
 pub enum Kind {
     /// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.rat`
@@ -421,7 +422,18 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::arith::cutsat::search_m::Case as crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseApi>::mk(<crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as crate::derive::Inhabited>::default_value(), <crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <crate::lean::meta::tactic::grind::arith::cutsat::types::State as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Meta.Grind.Arith.Cutsat.Case", rust = crate::lean::meta::tactic::grind::arith::cutsat::search_m::Case, structure)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind)]
+    #[lean(field = "fvarId", get = fvar_id, ty = crate::lean::expr::FVarId)]
+    #[lean(field = "saved", get = saved, ty = crate::lean::meta::tactic::grind::arith::cutsat::types::State)]
     pub struct Case;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKindApi>::cooper(<crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred as crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPredApi>::mk(false, <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrApi>::mk(<crate::init::data::int::linear::Poly as crate::init::data::int::linear::PolyApi>::num(lean_obj::Int::from_i64(0)), <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof as crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProofApi>::core(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()))), <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrApi>::mk(<crate::init::data::int::linear::Poly as crate::init::data::int::linear::PolyApi>::num(lean_obj::Int::from_i64(0)), <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof as crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProofApi>::core(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()))), <crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr> as crate::OptionApi<_>>::none()), <lean_obj::LArray<crate::Prod<crate::lean::expr::FVarId, crate::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof>>>::new(), <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::lean::expr::FVarId>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::lean::expr::FVarId, lean_obj::Obj>>::leaf())))))]
+    #[lean(name = "Lean.Meta.Grind.Arith.Cutsat.CaseKind", rust = crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind, inductive)]
+    #[lean(ctor = "diseq", variant = Diseq, mk = <crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKindApi>::diseq(d), fields(d: crate::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr = "d"))]
+    #[lean(ctor = "cooper", variant = Cooper, mk = <crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKindApi>::cooper(s, hs, dec_vars), fields(s: crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred = "s", hs: lean_obj::LArray<crate::Prod<crate::lean::expr::FVarId, crate::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof>> = "hs", dec_vars: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> = "decVars"))]
     pub struct CaseKind;
     pub struct State;
 }

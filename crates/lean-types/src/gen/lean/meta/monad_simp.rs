@@ -193,5 +193,10 @@ impl ResultApi for Result {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct MonadSimp<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::monad_simp::Result as crate::lean::meta::monad_simp::ResultApi>::rfl())]
+    #[lean(name = "Lean.Meta.MonadSimp.Result", rust = crate::lean::meta::monad_simp::Result, inductive)]
+    #[lean(ctor = "rfl", variant = Rfl, mk = <crate::lean::meta::monad_simp::Result as crate::lean::meta::monad_simp::ResultApi>::rfl(), fields())]
+    #[lean(ctor = "step", variant = Step, mk = <crate::lean::meta::monad_simp::Result as crate::lean::meta::monad_simp::ResultApi>::step(e, h), fields(e: crate::lean::expr::Expr = "e", h: crate::lean::expr::Expr = "h"))]
     pub struct Result;
 }

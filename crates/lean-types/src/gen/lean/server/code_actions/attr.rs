@@ -219,6 +219,16 @@ impl CommandCodeActionsApi for CommandCodeActions {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::code_actions::attr::CommandCodeActionEntry as crate::lean::server::code_actions::attr::CommandCodeActionEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::init::prelude::Name>>::new()))]
+    #[lean(name = "Lean.CodeAction.CommandCodeActionEntry", rust = crate::lean::server::code_actions::attr::CommandCodeActionEntry, structure)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "cmdKinds", get = cmd_kinds, ty = lean_obj::LArray<crate::init::prelude::Name>)]
     pub struct CommandCodeActionEntry;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::code_actions::attr::CommandCodeActions as crate::lean::server::code_actions::attr::CommandCodeActionsApi>::mk(<lean_obj::LArray<lean_obj::Obj>>::new(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
+    #[lean(name = "Lean.CodeAction.CommandCodeActions", rust = crate::lean::server::code_actions::attr::CommandCodeActions, structure)]
+    #[lean(field = "onAnyCmd", get = on_any_cmd, ty = lean_obj::LArray<lean_obj::Obj>)]
+    #[lean(field = "onCmd", get = on_cmd, ty = lean_obj::Obj)]
     pub struct CommandCodeActions;
 }

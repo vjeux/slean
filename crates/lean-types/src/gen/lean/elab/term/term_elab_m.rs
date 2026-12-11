@@ -3367,14 +3367,72 @@ pub mod kinds {
     pub struct CoeExpansionTrace;
     pub struct Context;
     pub struct LVal;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::term::term_elab_m::LetRecToLift as crate::lean::elab::term::term_elab_m::LetRecToLiftApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <lean_obj::LArray<crate::lean::elab::attributes::Attribute>>::new(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none(), <crate::lean::local_context::LocalContext as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::metavar_context::LocalInstance>>::new(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <crate::lean::elab::pre_definition::termination_hint::TerminationHints as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.Term.LetRecToLift", rust = crate::lean::elab::term::term_elab_m::LetRecToLift, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "fvarId", get = fvar_id, ty = crate::lean::expr::FVarId)]
+    #[lean(field = "attrs", get = attrs, ty = lean_obj::LArray<crate::lean::elab::attributes::Attribute>)]
+    #[lean(field = "shortDeclName", get = short_decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "parentName?", get = parent_name_q, ty = crate::Option<crate::init::prelude::Name>)]
+    #[lean(field = "lctx", get = lctx, ty = crate::lean::local_context::LocalContext)]
+    #[lean(field = "localInstances", get = local_instances, ty = lean_obj::LArray<crate::lean::metavar_context::LocalInstance>)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "val", get = val, ty = crate::lean::expr::Expr)]
+    #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
+    #[lean(field = "termination", get = termination, ty = crate::lean::elab::pre_definition::termination_hint::TerminationHints)]
+    #[lean(field = "binders", get = binders, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "docString?", get = doc_string_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
     pub struct LetRecToLift;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo as crate::lean::elab::term::term_elab_m::LevelMVarErrorInfoApi>::mk(<crate::lean::local_context::LocalContext as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::lean::message::MessageData> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.Term.LevelMVarErrorInfo", rust = crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo, structure)]
+    #[lean(field = "lctx", get = lctx, ty = crate::lean::local_context::LocalContext)]
+    #[lean(field = "expr", get = expr, ty = crate::lean::expr::Expr)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "msgData?", get = msg_data_q, ty = crate::Option<crate::lean::message::MessageData>)]
     pub struct LevelMVarErrorInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::term::term_elab_m::MVarErrorInfo as crate::lean::elab::term::term_elab_m::MVarErrorInfoApi>::mk(<crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::elab::term::term_elab_m::MVarErrorKind as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Elab.Term.MVarErrorInfo", rust = crate::lean::elab::term::term_elab_m::MVarErrorInfo, structure)]
+    #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::elab::term::term_elab_m::MVarErrorKind)]
     pub struct MVarErrorInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::term::term_elab_m::MVarErrorKind as crate::lean::elab::term::term_elab_m::MVarErrorKindApi>::implicit_arg(<crate::lean::local_context::LocalContext as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Elab.Term.MVarErrorKind", rust = crate::lean::elab::term::term_elab_m::MVarErrorKind, inductive)]
+    #[lean(ctor = "implicitArg", variant = ImplicitArg, mk = <crate::lean::elab::term::term_elab_m::MVarErrorKind as crate::lean::elab::term::term_elab_m::MVarErrorKindApi>::implicit_arg(lctx, ctx), fields(lctx: crate::lean::local_context::LocalContext = "lctx", ctx: crate::lean::expr::Expr = "ctx"))]
+    #[lean(ctor = "hole", variant = Hole, mk = <crate::lean::elab::term::term_elab_m::MVarErrorKind as crate::lean::elab::term::term_elab_m::MVarErrorKindApi>::hole(), fields())]
+    #[lean(ctor = "custom", variant = Custom, mk = <crate::lean::elab::term::term_elab_m::MVarErrorKind as crate::lean::elab::term::term_elab_m::MVarErrorKindApi>::custom(msg_data), fields(msg_data: crate::lean::message::MessageData = "msgData"))]
     pub struct MVarErrorKind;
     pub struct SavedContext;
     pub struct TermSavedState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::term::term_elab_m::TermState as crate::lean::elab::term::term_elab_m::TermStateApi>::mk(<crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::List<crate::lean::expr::MVarId> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::elab::term::term_elab_m::MVarErrorInfo> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::List<crate::lean::elab::term::term_elab_m::LetRecToLift> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.Elab.Term.State", rust = crate::lean::elab::term::term_elab_m::TermState, structure)]
+    #[lean(field = "levelNames", get = level_names, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "syntheticMVars", get = synthetic_m_vars, ty = lean_obj::Obj)]
+    #[lean(field = "pendingMVars", get = pending_m_vars, ty = crate::List<crate::lean::expr::MVarId>)]
+    #[lean(field = "mvarErrorInfos", get = mvar_error_infos, ty = crate::List<crate::lean::elab::term::term_elab_m::MVarErrorInfo>)]
+    #[lean(field = "levelMVarErrorInfos", get = level_m_var_error_infos, ty = crate::List<crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo>)]
+    #[lean(field = "mvarArgNames", get = mvar_arg_names, ty = lean_obj::Obj)]
+    #[lean(field = "letRecsToLift", get = let_recs_to_lift, ty = crate::List<crate::lean::elab::term::term_elab_m::LetRecToLift>)]
     pub struct TermState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::term::term_elab_m::SyntheticMVarDecl as crate::lean::elab::term::term_elab_m::SyntheticMVarDeclApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::elab::term::term_elab_m::SyntheticMVarKind as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Elab.Term.SyntheticMVarDecl", rust = crate::lean::elab::term::term_elab_m::SyntheticMVarDecl, structure)]
+    #[lean(field = "stx", get = stx, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::elab::term::term_elab_m::SyntheticMVarKind)]
     pub struct SyntheticMVarDecl;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::term::term_elab_m::SyntheticMVarKind as crate::lean::elab::term::term_elab_m::SyntheticMVarKindApi>::type_class(<crate::Option<crate::lean::message::MessageData> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.Term.SyntheticMVarKind", rust = crate::lean::elab::term::term_elab_m::SyntheticMVarKind, inductive)]
+    #[lean(ctor = "typeClass", variant = TypeClass, mk = <crate::lean::elab::term::term_elab_m::SyntheticMVarKind as crate::lean::elab::term::term_elab_m::SyntheticMVarKindApi>::type_class(extra_error_msg_q), fields(extra_error_msg_q: crate::Option<crate::lean::message::MessageData> = "extraErrorMsg?"))]
+    #[lean(ctor = "coe", variant = Coe, mk = <crate::lean::elab::term::term_elab_m::SyntheticMVarKind as crate::lean::elab::term::term_elab_m::SyntheticMVarKindApi>::coe(header_q, expected_type, e, f_q, mk_error_msg_q), fields(header_q: crate::Option<lean_obj::LString> = "header?", expected_type: crate::lean::expr::Expr = "expectedType", e: crate::lean::expr::Expr = "e", f_q: crate::Option<crate::lean::expr::Expr> = "f?", mk_error_msg_q: crate::Option<lean_obj::Obj> = "mkErrorMsg?"))]
+    #[lean(ctor = "tactic", variant = Tactic, mk = <crate::lean::elab::term::term_elab_m::SyntheticMVarKind as crate::lean::elab::term::term_elab_m::SyntheticMVarKindApi>::tactic(tactic_code, ctx, kind, delay_on_m_vars), fields(tactic_code: crate::init::prelude::Syntax = "tacticCode", ctx: crate::lean::elab::term::term_elab_m::SavedContext = "ctx", kind: crate::lean::elab::term::term_elab_m::TacticMVarKind = "kind", delay_on_m_vars: bool = "delayOnMVars"))]
+    #[lean(ctor = "postponed", variant = Postponed, mk = <crate::lean::elab::term::term_elab_m::SyntheticMVarKind as crate::lean::elab::term::term_elab_m::SyntheticMVarKindApi>::postponed(ctx), fields(ctx: crate::lean::elab::term::term_elab_m::SavedContext = "ctx"))]
     pub struct SyntheticMVarKind;
     pub struct TacticMVarKind;
     pub struct UseImplicitLambdaResult;

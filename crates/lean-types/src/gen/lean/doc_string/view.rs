@@ -4634,6 +4634,21 @@ impl UnorderedListViewApi for UnorderedListView {
 pub mod kinds {
     pub struct ArgValView;
     pub struct ArgView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::para(<crate::lean::doc_string::view::ParaView as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Doc.BlockView", rust = crate::lean::doc_string::view::BlockView, inductive)]
+    #[lean(ctor = "para", variant = Para, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::para(view_), fields(view_: crate::lean::doc_string::view::ParaView = "view"))]
+    #[lean(ctor = "ul", variant = Ul, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::ul(view_), fields(view_: crate::lean::doc_string::view::UnorderedListView = "view"))]
+    #[lean(ctor = "ol", variant = Ol, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::ol(view_), fields(view_: crate::lean::doc_string::view::OrderedListView = "view"))]
+    #[lean(ctor = "dl", variant = Dl, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::dl(view_), fields(view_: crate::lean::doc_string::view::DescListView = "view"))]
+    #[lean(ctor = "blockquote", variant = Blockquote, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::blockquote(view_), fields(view_: crate::lean::doc_string::view::BlockquoteView = "view"))]
+    #[lean(ctor = "codeblock", variant = Codeblock, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::codeblock(view_), fields(view_: crate::lean::doc_string::view::CodeBlockView = "view"))]
+    #[lean(ctor = "directive", variant = Directive, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::directive(view_), fields(view_: crate::lean::doc_string::view::DirectiveView = "view"))]
+    #[lean(ctor = "command", variant = Command, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::command(view_), fields(view_: crate::lean::doc_string::view::CommandView = "view"))]
+    #[lean(ctor = "header", variant = Header, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::header(view_), fields(view_: crate::lean::doc_string::view::HeaderView = "view"))]
+    #[lean(ctor = "linkRef", variant = LinkRef, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::link_ref(view_), fields(view_: crate::lean::doc_string::view::LinkRefView = "view"))]
+    #[lean(ctor = "footnoteRef", variant = FootnoteRef, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::footnote_ref(view_), fields(view_: crate::lean::doc_string::view::FootnoteRefView = "view"))]
+    #[lean(ctor = "metadata", variant = Metadata, mk = <crate::lean::doc_string::view::BlockView as crate::lean::doc_string::view::BlockViewApi>::metadata(view_), fields(view_: crate::lean::doc_string::view::MetadataView = "view"))]
     pub struct BlockView;
     pub struct BlockquoteView;
     pub struct BoldView;
@@ -4648,6 +4663,19 @@ pub mod kinds {
     pub struct FootnoteView;
     pub struct HeaderView;
     pub struct ImageView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::text(<crate::lean::doc_string::view::TextView as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Doc.InlineView", rust = crate::lean::doc_string::view::InlineView, inductive)]
+    #[lean(ctor = "text", variant = Text, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::text(view_), fields(view_: crate::lean::doc_string::view::TextView = "view"))]
+    #[lean(ctor = "emph", variant = Emph, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::emph(view_), fields(view_: crate::lean::doc_string::view::EmphView = "view"))]
+    #[lean(ctor = "bold", variant = Bold, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::bold(view_), fields(view_: crate::lean::doc_string::view::BoldView = "view"))]
+    #[lean(ctor = "code", variant = Code, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::code(view_), fields(view_: crate::lean::doc_string::view::CodeView = "view"))]
+    #[lean(ctor = "math", variant = Math, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::math(view_), fields(view_: crate::lean::doc_string::view::MathView = "view"))]
+    #[lean(ctor = "link", variant = Link, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::link(view_), fields(view_: crate::lean::doc_string::view::LinkView = "view"))]
+    #[lean(ctor = "image", variant = Image, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::image(view_), fields(view_: crate::lean::doc_string::view::ImageView = "view"))]
+    #[lean(ctor = "footnote", variant = Footnote, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::footnote(view_), fields(view_: crate::lean::doc_string::view::FootnoteView = "view"))]
+    #[lean(ctor = "linebreak", variant = Linebreak, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::linebreak(view_), fields(view_: crate::lean::doc_string::view::LinebreakView = "view"))]
+    #[lean(ctor = "role", variant = Role, mk = <crate::lean::doc_string::view::InlineView as crate::lean::doc_string::view::InlineViewApi>::role(view_), fields(view_: crate::lean::doc_string::view::RoleView = "view"))]
     pub struct InlineView;
     pub struct LinebreakView;
     pub struct LinkRefView;
@@ -4657,8 +4685,18 @@ pub mod kinds {
     pub struct MetadataView;
     pub struct OrderedListItemView;
     pub struct OrderedListView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::view::ParaView as crate::lean::doc_string::view::ParaViewApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj>>::new())))]
+    #[lean(name = "Lean.Doc.ParaView", rust = crate::lean::doc_string::view::ParaView, structure)]
+    #[lean(field = "stx", get = stx, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "content", get = content, ty = lean_obj::Obj)]
     pub struct ParaView;
     pub struct RoleView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::view::TextView as crate::lean::doc_string::view::TextViewApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Doc.TextView", rust = crate::lean::doc_string::view::TextView, structure)]
+    #[lean(field = "stx", get = stx, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "content", get = content, ty = crate::init::prelude::TSyntax)]
     pub struct TextView;
     pub struct UnorderedListItemView;
     pub struct UnorderedListView;

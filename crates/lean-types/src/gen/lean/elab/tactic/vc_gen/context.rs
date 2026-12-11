@@ -1639,7 +1639,22 @@ pub mod kinds {
     pub struct BackwardRules;
     pub struct Context;
     pub struct FrameDB;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::tactic::vc_gen::context::FrameEntry as crate::lean::elab::tactic::vc_gen::context::FrameEntryApi>::mk(<crate::lean::meta::sym::pattern::Pattern as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::Option<crate::init::prelude::Name>>>::new(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), lean_obj::Nat::from_u64(0), false))]
+    #[lean(name = "Lean.Elab.Tactic.VCGen.FrameEntry", rust = crate::lean::elab::tactic::vc_gen::context::FrameEntry, structure)]
+    #[lean(field = "pat", get = pat, ty = crate::lean::meta::sym::pattern::Pattern)]
+    #[lean(field = "varNames", get = var_names, ty = lean_obj::LArray<crate::Option<crate::init::prelude::Name>>)]
+    #[lean(field = "frameStx", get = frame_stx, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "srcIdx", get = src_idx, ty = lean_obj::Nat)]
+    #[lean(field = "retired", get = retired, ty = bool)]
     pub struct FrameEntry;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::tactic::vc_gen::context::Scope as crate::lean::elab::tactic::vc_gen::context::ScopeApi>::mk(<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems as crate::derive::Inhabited>::default_value(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::Option<crate::lean::expr::FVarId> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Elab.Tactic.VCGen.Scope", rust = crate::lean::elab::tactic::vc_gen::context::Scope, structure)]
+    #[lean(field = "specs", get = specs, ty = crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems)]
+    #[lean(field = "jps", get = jps, ty = lean_obj::Obj)]
+    #[lean(field = "lastLiftedPre?", get = last_lifted_pre_q, ty = crate::Option<crate::lean::expr::FVarId>)]
+    #[lean(field = "nextDeclIdx", get = next_decl_idx, ty = lean_obj::Nat)]
     pub struct Scope;
     pub struct State;
 }

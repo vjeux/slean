@@ -402,6 +402,16 @@ pub mod kinds {
     pub struct ExceptToTraceResult<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct MonadAlwaysExcept<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadTrace<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::util::trace::TraceElem as crate::lean::util::trace::TraceElemApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::message::MessageData as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.TraceElem", rust = crate::lean::util::trace::TraceElem, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "msg", get = msg, ty = crate::lean::message::MessageData)]
     pub struct TraceElem;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::util::trace::TraceState as crate::lean::util::trace::TraceStateApi>::mk(0u64, <crate::lean::data::persistent_array::PersistentArray<crate::lean::util::trace::TraceElem> as crate::lean::data::persistent_array::PersistentArrayApi<crate::lean::util::trace::TraceElem>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::util::trace::TraceElem> as crate::lean::data::persistent_array::PersistentArrayNodeApi<crate::lean::util::trace::TraceElem>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::util::trace::TraceElem>>>::new()), <lean_obj::LArray<crate::lean::util::trace::TraceElem>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0))))]
+    #[lean(name = "Lean.TraceState", rust = crate::lean::util::trace::TraceState, structure)]
+    #[lean(field = "tid", get = tid, ty = u64)]
+    #[lean(field = "traces", get = traces, ty = crate::lean::data::persistent_array::PersistentArray<crate::lean::util::trace::TraceElem>)]
     pub struct TraceState;
 }

@@ -974,5 +974,14 @@ pub mod kinds {
     pub struct Fact;
     pub struct Justification;
     pub struct Problem;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::tactic::omega::core::FourierMotzkinData as crate::lean::elab::tactic::omega::core::FourierMotzkinDataApi>::mk(lean_obj::Nat::from_u64(0), <crate::List<crate::lean::elab::tactic::omega::core::Fact> as crate::ListApi<_>>::nil(), <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>> as crate::ListApi<_>>::nil(), <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>> as crate::ListApi<_>>::nil(), true, true))]
+    #[lean(name = "Lean.Elab.Tactic.Omega.Problem.FourierMotzkinData", rust = crate::lean::elab::tactic::omega::core::FourierMotzkinData, structure)]
+    #[lean(field = "var", get = var, ty = lean_obj::Nat)]
+    #[lean(field = "irrelevant", get = irrelevant, ty = crate::List<crate::lean::elab::tactic::omega::core::Fact>)]
+    #[lean(field = "lowerBounds", get = lower_bounds, ty = crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>)]
+    #[lean(field = "upperBounds", get = upper_bounds, ty = crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>)]
+    #[lean(field = "lowerExact", get = lower_exact, ty = bool)]
+    #[lean(field = "upperExact", get = upper_exact, ty = bool)]
     pub struct FourierMotzkinData;
 }

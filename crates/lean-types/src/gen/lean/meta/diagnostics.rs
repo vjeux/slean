@@ -101,5 +101,10 @@ impl DiagSummaryApi for DiagSummary {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::diagnostics::DiagSummary as crate::lean::meta::diagnostics::DiagSummaryApi>::mk(lean_obj::LArray::from_vec(vec![]), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Meta.DiagSummary", rust = crate::lean::meta::diagnostics::DiagSummary, structure)]
+    #[lean(field = "data", get = data, ty = lean_obj::LArray<crate::lean::message::MessageData>)]
+    #[lean(field = "max", get = max, ty = lean_obj::Nat)]
     pub struct DiagSummary;
 }

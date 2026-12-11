@@ -352,5 +352,12 @@ impl ValueApi for Value {
 pub mod kinds {
     pub struct InterpContext;
     pub struct InterpState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::elim_dead_branches::Value as crate::lean::compiler::lcnf::elim_dead_branches::ValueApi>::bot())]
+    #[lean(name = "Lean.Compiler.LCNF.UnreachableBranches.Value", rust = crate::lean::compiler::lcnf::elim_dead_branches::Value, inductive)]
+    #[lean(ctor = "bot", variant = Bot, mk = <crate::lean::compiler::lcnf::elim_dead_branches::Value as crate::lean::compiler::lcnf::elim_dead_branches::ValueApi>::bot(), fields())]
+    #[lean(ctor = "top", variant = Top, mk = <crate::lean::compiler::lcnf::elim_dead_branches::Value as crate::lean::compiler::lcnf::elim_dead_branches::ValueApi>::top(), fields())]
+    #[lean(ctor = "ctor", variant = Ctor, mk = <crate::lean::compiler::lcnf::elim_dead_branches::Value as crate::lean::compiler::lcnf::elim_dead_branches::ValueApi>::ctor(i, vs), fields(i: crate::init::prelude::Name = "i", vs: lean_obj::LArray<crate::lean::compiler::lcnf::elim_dead_branches::Value> = "vs"))]
+    #[lean(ctor = "choice", variant = Choice, mk = <crate::lean::compiler::lcnf::elim_dead_branches::Value as crate::lean::compiler::lcnf::elim_dead_branches::ValueApi>::choice(vs), fields(vs: crate::List<crate::lean::compiler::lcnf::elim_dead_branches::Value> = "vs"))]
     pub struct Value;
 }

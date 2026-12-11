@@ -3,7 +3,18 @@
 
 /// `Lean.Elab.ComputeKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::elab::decl_modifiers::ComputeKind::Regular)]
 #[lean(name = "Lean.Elab.ComputeKind", rust = crate::lean::elab::decl_modifiers::ComputeKind, enumeration)]
 pub enum ComputeKind {
     /// `Lean.Elab.ComputeKind.regular`
@@ -463,13 +474,18 @@ impl ModifiersApi for Modifiers {
 
 /// `Lean.Elab.RecKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::lean::elab::decl_modifiers::RecKind::Partial)]
+#[lean(name = "Lean.Elab.RecKind", rust = crate::lean::elab::decl_modifiers::RecKind, enumeration)]
 pub enum RecKind {
     /// `Lean.Elab.RecKind.partial`
+    #[lean(ctor = "partial", full = "Lean.Elab.RecKind.partial")]
     Partial = 0,
     /// `Lean.Elab.RecKind.nonrec`
+    #[lean(ctor = "nonrec", full = "Lean.Elab.RecKind.nonrec")]
     Nonrec = 1,
     /// `Lean.Elab.RecKind.default`
+    #[lean(ctor = "default", full = "Lean.Elab.RecKind.default")]
     Default = 2,
 }
 
@@ -496,13 +512,18 @@ impl crate::BoxedScalar for RecKind {
 
 /// `Lean.Elab.Visibility` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::lean::elab::decl_modifiers::Visibility::Regular)]
+#[lean(name = "Lean.Elab.Visibility", rust = crate::lean::elab::decl_modifiers::Visibility, enumeration)]
 pub enum Visibility {
     /// `Lean.Elab.Visibility.regular`
+    #[lean(ctor = "regular", full = "Lean.Elab.Visibility.regular")]
     Regular = 0,
     /// `Lean.Elab.Visibility.private`
+    #[lean(ctor = "private", full = "Lean.Elab.Visibility.private")]
     Private = 1,
     /// `Lean.Elab.Visibility.public`
+    #[lean(ctor = "public", full = "Lean.Elab.Visibility.public")]
     Public = 2,
 }
 
@@ -530,5 +551,16 @@ impl crate::BoxedScalar for Visibility {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ExpandDeclIdResult;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::decl_modifiers::Modifiers as crate::lean::elab::decl_modifiers::ModifiersApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none(), crate::lean::elab::decl_modifiers::Visibility::Regular, false, crate::lean::elab::decl_modifiers::ComputeKind::Regular, crate::lean::elab::decl_modifiers::RecKind::Default, false, lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "Lean.Elab.Modifiers", rust = crate::lean::elab::decl_modifiers::Modifiers, structure)]
+    #[lean(field = "stx", get = stx, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "docString?", get = doc_string_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
+    #[lean(field = "visibility", get = visibility, ty = crate::lean::elab::decl_modifiers::Visibility)]
+    #[lean(field = "isProtected", get = is_protected, ty = bool)]
+    #[lean(field = "computeKind", get = compute_kind, ty = crate::lean::elab::decl_modifiers::ComputeKind)]
+    #[lean(field = "recKind", get = rec_kind, ty = crate::lean::elab::decl_modifiers::RecKind)]
+    #[lean(field = "isUnsafe", get = is_unsafe, ty = bool)]
+    #[lean(field = "attrs", get = attrs, ty = lean_obj::LArray<crate::lean::elab::attributes::Attribute>)]
     pub struct Modifiers;
 }

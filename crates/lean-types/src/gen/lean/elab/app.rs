@@ -1265,6 +1265,13 @@ pub mod kinds {
     pub struct ElabAppArgsState;
     pub struct ElabElimContext;
     pub struct ElabElimState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::app::ElabElimInfo as crate::lean::elab::app::ElabElimInfoApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "Lean.Elab.Term.ElabElimInfo", rust = crate::lean::elab::app::ElabElimInfo, structure)]
+    #[lean(field = "elimExpr", get = elim_expr, ty = crate::lean::expr::Expr)]
+    #[lean(field = "elimType", get = elim_type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "motivePos", get = motive_pos, ty = lean_obj::Nat)]
+    #[lean(field = "majorsPos", get = majors_pos, ty = lean_obj::LArray<lean_obj::Nat>)]
     pub struct ElabElimInfo;
     pub struct LValResolution;
 }

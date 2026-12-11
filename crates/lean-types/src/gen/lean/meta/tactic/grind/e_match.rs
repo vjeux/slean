@@ -543,8 +543,32 @@ impl SearchStateApi for SearchState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::e_match::Choice as crate::lean::meta::tactic::grind::e_match::ChoiceApi>::mk(<crate::List<crate::lean::meta::tactic::grind::e_match::Cnstr> as crate::ListApi<_>>::nil(), lean_obj::Nat::from_u64(0), <lean_obj::LArray<crate::lean::expr::Expr>>::new(), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+    #[lean(name = "Lean.Meta.Grind.EMatch.Choice", rust = crate::lean::meta::tactic::grind::e_match::Choice, structure)]
+    #[lean(field = "cnstrs", get = cnstrs, ty = crate::List<crate::lean::meta::tactic::grind::e_match::Cnstr>)]
+    #[lean(field = "gen", get = r#gen, ty = lean_obj::Nat)]
+    #[lean(field = "assignment", get = assignment, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
+    #[lean(field = "sources", get = sources, ty = lean_obj::Obj)]
     pub struct Choice;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::e_match::Cnstr as crate::lean::meta::tactic::grind::e_match::CnstrApi>::r#match(<crate::Option<crate::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo> as crate::OptionApi<_>>::none(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Meta.Grind.EMatch.Cnstr", rust = crate::lean::meta::tactic::grind::e_match::Cnstr, inductive)]
+    #[lean(ctor = "match", variant = Match, mk = <crate::lean::meta::tactic::grind::e_match::Cnstr as crate::lean::meta::tactic::grind::e_match::CnstrApi>::r#match(gen_q, pat, e), fields(gen_q: crate::Option<crate::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo> = "gen?", pat: crate::lean::expr::Expr = "pat", e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "offset", variant = Offset, mk = <crate::lean::meta::tactic::grind::e_match::Cnstr as crate::lean::meta::tactic::grind::e_match::CnstrApi>::offset(gen_q, pat, k, e), fields(gen_q: crate::Option<crate::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo> = "gen?", pat: crate::lean::expr::Expr = "pat", k: lean_obj::Nat = "k", e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "continue", variant = Continue, mk = <crate::lean::meta::tactic::grind::e_match::Cnstr as crate::lean::meta::tactic::grind::e_match::CnstrApi>::r#continue(pat), fields(pat: crate::lean::expr::Expr = "pat"))]
     pub struct Cnstr;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::e_match::Context as crate::lean::meta::tactic::grind::e_match::ContextApi>::mk(true, <crate::lean::meta::tactic::grind::extension::EMatchTheorem as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Meta.Grind.EMatch.Context", rust = crate::lean::meta::tactic::grind::e_match::Context, structure)]
+    #[lean(field = "useMT", get = use_mt, ty = bool)]
+    #[lean(field = "thm", get = thm, ty = crate::lean::meta::tactic::grind::extension::EMatchTheorem)]
+    #[lean(field = "initApp", get = init_app, ty = crate::lean::expr::Expr)]
     pub struct Context;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::e_match::SearchState as crate::lean::meta::tactic::grind::e_match::SearchStateApi>::mk(<crate::List<crate::lean::meta::tactic::grind::e_match::Choice> as crate::ListApi<_>>::nil(), <crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::lean::meta::tactic::grind::extension::EMatchTheorem> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::init::prelude::Name, crate::lean::meta::tactic::grind::extension::EMatchTheorem>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::init::prelude::Name, lean_obj::Obj>>::nil(); 16]))))))]
+    #[lean(name = "Lean.Meta.Grind.EMatch.SearchState", rust = crate::lean::meta::tactic::grind::e_match::SearchState, structure)]
+    #[lean(field = "choiceStack", get = choice_stack, ty = crate::List<crate::lean::meta::tactic::grind::e_match::Choice>)]
+    #[lean(field = "instanceMap", get = instance_map, ty = crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::lean::meta::tactic::grind::extension::EMatchTheorem>)]
     pub struct SearchState;
 }

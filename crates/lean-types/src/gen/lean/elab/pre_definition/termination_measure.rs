@@ -143,5 +143,11 @@ impl TerminationMeasureApi for TerminationMeasure {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::termination_measure::TerminationMeasure as crate::lean::elab::pre_definition::termination_measure::TerminationMeasureApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), false, <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Elab.TerminationMeasure", rust = crate::lean::elab::pre_definition::termination_measure::TerminationMeasure, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "structural", get = structural, ty = bool)]
+    #[lean(field = "fn", get = r#fn, ty = crate::lean::expr::Expr)]
     pub struct TerminationMeasure;
 }

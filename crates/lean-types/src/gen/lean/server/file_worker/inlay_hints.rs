@@ -169,5 +169,12 @@ impl InlayHintStateApi for InlayHintState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::inlay_hints::InlayHintState as crate::lean::server::file_worker::inlay_hints::InlayHintStateApi>::mk(<lean_obj::LArray<crate::lean::elab::info_tree::inlay_hints::InlayHintInfo>>::new(), lean_obj::Nat::from_u64(0), <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none(), false))]
+    #[lean(name = "Lean.Server.FileWorker.InlayHintState", rust = crate::lean::server::file_worker::inlay_hints::InlayHintState, structure)]
+    #[lean(field = "oldInlayHints", get = old_inlay_hints, ty = lean_obj::LArray<crate::lean::elab::info_tree::inlay_hints::InlayHintInfo>)]
+    #[lean(field = "oldFinishedSnaps", get = old_finished_snaps, ty = lean_obj::Nat)]
+    #[lean(field = "lastEditTimestamp?", get = last_edit_timestamp_q, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(field = "isFirstRequestAfterEdit", get = is_first_request_after_edit, ty = bool)]
     pub struct InlayHintState;
 }

@@ -11,6 +11,10 @@
 #![allow(non_upper_case_globals)]
 #![allow(mixed_script_confusables, confusable_idents, uncommon_codepoints)]
 
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
+
 pub mod do_;
 pub mod util;
 pub mod vc_gen;

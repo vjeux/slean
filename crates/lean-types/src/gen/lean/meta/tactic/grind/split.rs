@@ -638,7 +638,8 @@ pub mod kinds {
     pub struct SplitAnchorRefInfo;
     pub struct SplitCandidateAnchors;
     pub struct SplitCandidateWithAnchor;
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::split::SplitStatus as crate::lean::meta::tactic::grind::split::SplitStatusApi>::resolved())]
     #[lean(name = "Lean.Meta.Grind.SplitStatus", rust = crate::lean::meta::tactic::grind::split::SplitStatus, inductive)]
     #[lean(ctor = "resolved", variant = Resolved, mk = <crate::lean::meta::tactic::grind::split::SplitStatus as crate::lean::meta::tactic::grind::split::SplitStatusApi>::resolved(), fields())]
     #[lean(reprctor = "Lean.Meta.Grind.SplitStatus.resolved", variant = Resolved, args())]

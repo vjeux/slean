@@ -227,6 +227,17 @@ impl InductionSubgoalApi for InductionSubgoal {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::induction::AltVarNames as crate::lean::meta::tactic::induction::AltVarNamesApi>::mk(false, <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.Meta.AltVarNames", rust = crate::lean::meta::tactic::induction::AltVarNames, structure)]
+    #[lean(field = "explicit", get = explicit, ty = bool)]
+    #[lean(field = "varNames", get = var_names, ty = crate::List<crate::init::prelude::Name>)]
     pub struct AltVarNames;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::induction::InductionSubgoal as crate::lean::meta::tactic::induction::InductionSubgoalApi>::mk(<crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), lean_obj::LArray::from_vec(vec![]), <crate::lean::meta::tactic::f_var_subst::FVarSubst as crate::lean::meta::tactic::f_var_subst::FVarSubstApi>::mk(<crate::lean::data::assoc_list::AssocList<crate::lean::expr::FVarId, crate::lean::expr::Expr> as crate::lean::data::assoc_list::AssocListApi<crate::lean::expr::FVarId, crate::lean::expr::Expr>>::nil())))]
+    #[lean(name = "Lean.Meta.InductionSubgoal", rust = crate::lean::meta::tactic::induction::InductionSubgoal, structure)]
+    #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
+    #[lean(field = "fields", get = fields, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
+    #[lean(field = "subst", get = subst, ty = crate::lean::meta::tactic::f_var_subst::FVarSubst)]
     pub struct InductionSubgoal;
 }

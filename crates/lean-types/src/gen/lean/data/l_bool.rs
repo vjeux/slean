@@ -3,7 +3,8 @@
 
 /// `Lean.LBool` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::data::l_bool::LBool::False)]
 #[lean(name = "Lean.LBool", rust = crate::lean::data::l_bool::LBool, enumeration)]
 pub enum LBool {
     /// `Lean.LBool.false`

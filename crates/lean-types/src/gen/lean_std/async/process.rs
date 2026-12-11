@@ -560,5 +560,24 @@ impl ResourceUsageStatsApi for ResourceUsageStats {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::r#async::process::ResourceUsageStats as crate::lean_std::r#async::process::ResourceUsageStatsApi>::mk(<crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64))]
+    #[lean(name = "Std.IO.Process.ResourceUsageStats", rust = crate::lean_std::r#async::process::ResourceUsageStats, structure)]
+    #[lean(field = "cpuUserTime", get = cpu_user_time, ty = crate::lean_std::time::internal::unit_val::UnitVal)]
+    #[lean(field = "cpuSystemTime", get = cpu_system_time, ty = crate::lean_std::time::internal::unit_val::UnitVal)]
+    #[lean(field = "peakResidentSetSizeKb", get = peak_resident_set_size_kb, ty = u64)]
+    #[lean(field = "sharedMemorySizeKb", get = shared_memory_size_kb, ty = u64)]
+    #[lean(field = "unsharedDataSizeKb", get = unshared_data_size_kb, ty = u64)]
+    #[lean(field = "unsharedStackSizeKb", get = unshared_stack_size_kb, ty = u64)]
+    #[lean(field = "minorPageFaults", get = minor_page_faults, ty = u64)]
+    #[lean(field = "majorPageFaults", get = major_page_faults, ty = u64)]
+    #[lean(field = "swapOperations", get = swap_operations, ty = u64)]
+    #[lean(field = "blockInputOps", get = block_input_ops, ty = u64)]
+    #[lean(field = "blockOutputOps", get = block_output_ops, ty = u64)]
+    #[lean(field = "messagesSent", get = messages_sent, ty = u64)]
+    #[lean(field = "messagesReceived", get = messages_received, ty = u64)]
+    #[lean(field = "signalsReceived", get = signals_received, ty = u64)]
+    #[lean(field = "voluntaryContextSwitches", get = voluntary_context_switches, ty = u64)]
+    #[lean(field = "involuntaryContextSwitches", get = involuntary_context_switches, ty = u64)]
     pub struct ResourceUsageStats;
 }

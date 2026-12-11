@@ -241,6 +241,17 @@ impl SymDSimpVariantEntryApi for SymDSimpVariantEntry {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::d_simp::variant::SymDSimpVariant as crate::lean::meta::sym::d_simp::variant::SymDSimpVariantApi>::mk(<crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::lean::meta::sym::d_simp::d_simp_m::Config as crate::lean::meta::sym::d_simp::d_simp_m::ConfigApi>::mk(lean_obj::Nat::from_u64(100000), false)))]
+    #[lean(name = "Lean.Meta.Sym.DSimp.SymDSimpVariant", rust = crate::lean::meta::sym::d_simp::variant::SymDSimpVariant, structure)]
+    #[lean(field = "pre?", get = pre_q, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "post?", get = post_q, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "config", get = config, ty = crate::lean::meta::sym::d_simp::d_simp_m::Config)]
     pub struct SymDSimpVariant;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::d_simp::variant::SymDSimpVariantEntry as crate::lean::meta::sym::d_simp::variant::SymDSimpVariantEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::meta::sym::d_simp::variant::SymDSimpVariant as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Meta.Sym.DSimp.SymDSimpVariantEntry", rust = crate::lean::meta::sym::d_simp::variant::SymDSimpVariantEntry, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "variant", get = variant, ty = crate::lean::meta::sym::d_simp::variant::SymDSimpVariant)]
     pub struct SymDSimpVariantEntry;
 }

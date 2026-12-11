@@ -822,6 +822,28 @@ impl ExprWithHolesApi for ExprWithHoles {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::mutual_def::DefViewElabHeader as crate::lean::elab::mutual_def::DefViewElabHeaderApi>::mk(<crate::lean::elab::def_view::DefView as crate::derive::Inhabited>::default_value(), <crate::lean::elab::def_view::DefViewElabHeaderData as crate::derive::Inhabited>::default_value(), <crate::Option<crate::lean::language::basic::SnapshotBundle<crate::lean::elab::term::term_elab_m::TacticParsedSnapshot>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::language::basic::SnapshotBundle<crate::Option<crate::lean::elab::def_view::BodyProcessedSnapshot>>> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.DefViewElabHeader", rust = crate::lean::elab::mutual_def::DefViewElabHeader, structure)]
+    #[lean(field = "kind", get = to_def_view.kind, ty = crate::lean::elab::def_view::DefKind)]
+    #[lean(field = "ref", get = to_def_view.r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "headerRef", get = to_def_view.header_ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "modifiers", get = to_def_view.modifiers, ty = crate::lean::elab::decl_modifiers::Modifiers)]
+    #[lean(field = "declId", get = to_def_view.decl_id, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "binders", get = to_def_view.binders, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "type?", get = to_def_view.type_q, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "value", get = to_def_view.value, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "docString?", get = to_def_view.doc_string_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
+    #[lean(field = "headerSnap?", get = to_def_view.header_snap_q, ty = crate::Option<crate::lean::language::basic::SnapshotBundle<crate::Option<crate::lean::elab::def_view::HeaderProcessedSnapshot>>>)]
+    #[lean(field = "deriving?", get = to_def_view.deriving_q, ty = crate::Option<lean_obj::LArray<crate::init::prelude::Syntax>>)]
+    #[lean(field = "shortDeclName", get = to_def_view_elab_header_data.short_decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "declName", get = to_def_view_elab_header_data.decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelNames", get = to_def_view_elab_header_data.level_names, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "binderIds", get = to_def_view_elab_header_data.binder_ids, ty = lean_obj::LArray<crate::init::prelude::Syntax>)]
+    #[lean(field = "numParams", get = to_def_view_elab_header_data.num_params, ty = lean_obj::Nat)]
+    #[lean(field = "type", get = to_def_view_elab_header_data.r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "tacSnap?", get = tac_snap_q, ty = crate::Option<crate::lean::language::basic::SnapshotBundle<crate::lean::elab::term::term_elab_m::TacticParsedSnapshot>>)]
+    #[lean(field = "bodySnap?", get = body_snap_q, ty = crate::Option<crate::lean::language::basic::SnapshotBundle<crate::Option<crate::lean::elab::def_view::BodyProcessedSnapshot>>>)]
     pub struct DefViewElabHeader;
     pub struct AsyncBodyInfo;
     pub struct ClosureState;

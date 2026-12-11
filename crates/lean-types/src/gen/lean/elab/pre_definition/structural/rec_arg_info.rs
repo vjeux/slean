@@ -209,5 +209,14 @@ impl RecArgInfoApi for RecArgInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo as crate::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::Option<lean_obj::Nat>>>::new(), lean_obj::Nat::from_u64(0), <lean_obj::LArray<lean_obj::Nat>>::new(), <crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Elab.Structural.RecArgInfo", rust = crate::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, structure)]
+    #[lean(field = "fnName", get = fn_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "fixedParamPerm", get = fixed_param_perm, ty = lean_obj::LArray<crate::Option<lean_obj::Nat>>)]
+    #[lean(field = "recArgPos", get = rec_arg_pos, ty = lean_obj::Nat)]
+    #[lean(field = "indicesPos", get = indices_pos, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(field = "indGroupInst", get = ind_group_inst, ty = crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst)]
+    #[lean(field = "indIdx", get = ind_idx, ty = lean_obj::Nat)]
     pub struct RecArgInfo;
 }

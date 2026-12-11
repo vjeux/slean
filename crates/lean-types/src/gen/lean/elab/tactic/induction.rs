@@ -882,6 +882,12 @@ impl ElimTargetInfoApi for ElimTargetInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::tactic::induction::Alt as crate::lean::elab::tactic::induction::AltApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::meta::tactic::elim_info::ElimAltInfo as crate::derive::Inhabited>::default_value(), <crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(name = "Lean.Elab.Tactic.ElimApp.Alt", rust = crate::lean::elab::tactic::induction::Alt, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "info", get = info, ty = crate::lean::meta::tactic::elim_info::ElimAltInfo)]
+    #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
     pub struct Alt;
     pub struct Result;
     pub struct ElimTargetView;

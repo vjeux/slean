@@ -175,7 +175,18 @@ impl FunIndInfoApi for FunIndInfo {
 
 /// `Lean.Meta.FunIndParamKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::meta::tactic::fun_ind_info::FunIndParamKind::Dropped)]
 #[lean(name = "Lean.Meta.FunIndParamKind", rust = crate::lean::meta::tactic::fun_ind_info::FunIndParamKind, enumeration)]
 pub enum FunIndParamKind {
     /// `Lean.Meta.FunIndParamKind.dropped`
@@ -212,8 +223,13 @@ impl crate::BoxedScalar for FunIndParamKind {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::fun_ind_info::FunIndInfo as crate::lean::meta::tactic::fun_ind_info::FunIndInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::Boxed<bool>>>::new(), <lean_obj::LArray<crate::Boxed<crate::lean::meta::tactic::fun_ind_info::FunIndParamKind>>>::new()))]
     #[lean(name = "Lean.Meta.FunIndInfo", rust = crate::lean::meta::tactic::fun_ind_info::FunIndInfo, structure)]
+    #[lean(field = "funName", get = fun_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "funIndName", get = fun_ind_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelMask", get = level_mask, ty = lean_obj::LArray<crate::Boxed<bool>>)]
+    #[lean(field = "params", get = params, ty = lean_obj::LArray<crate::Boxed<crate::lean::meta::tactic::fun_ind_info::FunIndParamKind>>)]
     #[lean(reprfield = "funName", get = fun_name)]
     #[lean(reprfield = "funIndName", get = fun_ind_name)]
     #[lean(reprfield = "levelMask", get = level_mask)]

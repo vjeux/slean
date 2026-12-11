@@ -91,5 +91,12 @@ impl SplitInfoApi for SplitInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfo as crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfoApi>::ite(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Elab.Tactic.Do.SplitInfo", rust = crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfo, inductive)]
+    #[lean(ctor = "ite", variant = Ite, mk = <crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfo as crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfoApi>::ite(e), fields(e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "dite", variant = Dite, mk = <crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfo as crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfoApi>::dite(e), fields(e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "cond", variant = Cond, mk = <crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfo as crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfoApi>::cond(e), fields(e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "matcher", variant = Matcher, mk = <crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfo as crate::lean::elab::tactic::r#do::vc_gen::split::SplitInfoApi>::matcher(matcher_app), fields(matcher_app: crate::lean::meta::r#match::matcher_app::basic::MatcherApp = "matcherApp"))]
     pub struct SplitInfo;
 }

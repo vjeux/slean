@@ -5,6 +5,10 @@
 //! so the `Syntax` they produce is identical.
 #![forbid(unsafe_code)]
 
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
+
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod gen_pp_doc_parser;

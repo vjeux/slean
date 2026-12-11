@@ -486,6 +486,13 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Reader;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::protocol::h1::reader::BodyState as crate::lean_std::http::protocol::h1::reader::BodyStateApi>::fixed(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Std.Http.Protocol.H1.Reader.BodyState", rust = crate::lean_std::http::protocol::h1::reader::BodyState, inductive)]
+    #[lean(ctor = "fixed", variant = Fixed, mk = <crate::lean_std::http::protocol::h1::reader::BodyState as crate::lean_std::http::protocol::h1::reader::BodyStateApi>::fixed(remaining), fields(remaining: lean_obj::Nat = "remaining"))]
+    #[lean(ctor = "chunkedSize", variant = ChunkedSize, mk = <crate::lean_std::http::protocol::h1::reader::BodyState as crate::lean_std::http::protocol::h1::reader::BodyStateApi>::chunked_size(), fields())]
+    #[lean(ctor = "chunkedBody", variant = ChunkedBody, mk = <crate::lean_std::http::protocol::h1::reader::BodyState as crate::lean_std::http::protocol::h1::reader::BodyStateApi>::chunked_body(ext, remaining), fields(ext: lean_obj::LArray<crate::Prod<crate::lean_std::http::data::chunk::ExtensionName, crate::Option<crate::lean_std::http::data::chunk::ExtensionValue>>> = "ext", remaining: lean_obj::Nat = "remaining"))]
+    #[lean(ctor = "closeDelimited", variant = CloseDelimited, mk = <crate::lean_std::http::protocol::h1::reader::BodyState as crate::lean_std::http::protocol::h1::reader::BodyStateApi>::close_delimited(), fields())]
     pub struct BodyState;
     pub struct State;
 }

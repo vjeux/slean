@@ -3,7 +3,18 @@
 
 /// `Lean.Compiler.InlineAttributeKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Hashable)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Hashable,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::compiler::inline_attrs::InlineAttributeKind::Inline)]
 #[lean(name = "Lean.Compiler.InlineAttributeKind", rust = crate::lean::compiler::inline_attrs::InlineAttributeKind, enumeration)]
 pub enum InlineAttributeKind {
     /// `Lean.Compiler.InlineAttributeKind.inline`

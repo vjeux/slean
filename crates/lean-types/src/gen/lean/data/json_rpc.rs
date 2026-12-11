@@ -3,7 +3,8 @@
 
 /// `Lean.JsonRpc.ErrorCode` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::data::json_rpc::ErrorCode::ParseError)]
 #[lean(name = "Lean.JsonRpc.ErrorCode", rust = crate::lean::data::json_rpc::ErrorCode, enumeration)]
 pub enum ErrorCode {
     /// `Lean.JsonRpc.ErrorCode.parseError`
@@ -263,7 +264,18 @@ impl MessageApi for Message {
 
 /// `Lean.JsonRpc.MessageDirection` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::ToJson,
+    lean_derive::FromJson,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::data::json_rpc::MessageDirection::ClientToServer)]
 #[lean(name = "Lean.JsonRpc.MessageDirection", rust = crate::lean::data::json_rpc::MessageDirection, enumeration)]
 pub enum MessageDirection {
     /// `Lean.JsonRpc.MessageDirection.clientToServer`
@@ -1019,11 +1031,26 @@ impl lean_obj::HashEq for kinds::RequestID {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::json_rpc::Message as crate::lean::data::json_rpc::MessageApi>::request(<crate::lean::data::json_rpc::RequestID as crate::derive::Inhabited>::default_value(), lean_obj::LString::new(""), <crate::Option<crate::lean::data::json::basic::Structured> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.JsonRpc.Message", rust = crate::lean::data::json_rpc::Message, inductive)]
+    #[lean(ctor = "request", variant = Request, mk = <crate::lean::data::json_rpc::Message as crate::lean::data::json_rpc::MessageApi>::request(id, method, params_q), fields(id: crate::lean::data::json_rpc::RequestID = "id", method: lean_obj::LString = "method", params_q: crate::Option<crate::lean::data::json::basic::Structured> = "params?"))]
+    #[lean(ctor = "notification", variant = Notification, mk = <crate::lean::data::json_rpc::Message as crate::lean::data::json_rpc::MessageApi>::notification(method, params_q), fields(method: lean_obj::LString = "method", params_q: crate::Option<crate::lean::data::json::basic::Structured> = "params?"))]
+    #[lean(ctor = "response", variant = Response, mk = <crate::lean::data::json_rpc::Message as crate::lean::data::json_rpc::MessageApi>::response(id, result), fields(id: crate::lean::data::json_rpc::RequestID = "id", result: crate::lean::data::json::basic::Json = "result"))]
+    #[lean(ctor = "responseError", variant = ResponseError, mk = <crate::lean::data::json_rpc::Message as crate::lean::data::json_rpc::MessageApi>::response_error(id, code, message, data_q), fields(id: crate::lean::data::json_rpc::RequestID = "id", code: crate::lean::data::json_rpc::ErrorCode = "code", message: lean_obj::LString = "message", data_q: crate::Option<crate::lean::data::json::basic::Json> = "data?"))]
     pub struct Message;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::json_rpc::MessageMetaData as crate::lean::data::json_rpc::MessageMetaDataApi>::request(<crate::lean::data::json_rpc::RequestID as crate::derive::Inhabited>::default_value(), lean_obj::LString::new("")))]
+    #[lean(name = "Lean.JsonRpc.MessageMetaData", rust = crate::lean::data::json_rpc::MessageMetaData, inductive)]
+    #[lean(ctor = "request", variant = Request, mk = <crate::lean::data::json_rpc::MessageMetaData as crate::lean::data::json_rpc::MessageMetaDataApi>::request(id, method), fields(id: crate::lean::data::json_rpc::RequestID = "id", method: lean_obj::LString = "method"))]
+    #[lean(ctor = "notification", variant = Notification, mk = <crate::lean::data::json_rpc::MessageMetaData as crate::lean::data::json_rpc::MessageMetaDataApi>::notification(method), fields(method: lean_obj::LString = "method"))]
+    #[lean(ctor = "response", variant = Response, mk = <crate::lean::data::json_rpc::MessageMetaData as crate::lean::data::json_rpc::MessageMetaDataApi>::response(id), fields(id: crate::lean::data::json_rpc::RequestID = "id"))]
+    #[lean(ctor = "responseError", variant = ResponseError, mk = <crate::lean::data::json_rpc::MessageMetaData as crate::lean::data::json_rpc::MessageMetaDataApi>::response_error(id, code, message, data_q), fields(id: crate::lean::data::json_rpc::RequestID = "id", code: crate::lean::data::json_rpc::ErrorCode = "code", message: lean_obj::LString = "message", data_q: crate::Option<crate::lean::data::json::basic::Json> = "data?"))]
     pub struct MessageMetaData;
     pub struct Notification<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Request<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    #[derive(lean_derive::Hashable)]
+    #[derive(lean_derive::Hashable, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::str(lean_obj::LString::new("")))]
     #[lean(name = "Lean.JsonRpc.RequestID", rust = crate::lean::data::json_rpc::RequestID, inductive)]
     #[lean(ctor = "str", variant = Str, mk = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::str(s), fields(s: lean_obj::LString = "s"))]
     #[lean(ctor = "num", variant = Num, mk = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::num(n), fields(n: crate::lean::data::json::basic::JsonNumber = "n"))]

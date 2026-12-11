@@ -261,7 +261,8 @@ impl FlattenAllowabilityApi for FlattenAllowability {
 
 /// `Std.Format.FlattenBehavior` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::init::data::format::basic::FlattenBehavior::AllOrNone)]
 #[lean(name = "Std.Format.FlattenBehavior", rust = crate::init::data::format::basic::FlattenBehavior, enumeration)]
 pub enum FlattenBehavior {
     /// `Std.Format.FlattenBehavior.allOrNone`
@@ -978,6 +979,17 @@ impl WorkItemApi for WorkItem {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::data::format::basic::Format as crate::init::data::format::basic::FormatApi>::nil())]
+    #[lean(name = "Std.Format", rust = crate::init::data::format::basic::Format, inductive)]
+    #[lean(ctor = "nil", variant = Nil, mk = <crate::init::data::format::basic::Format as crate::init::data::format::basic::FormatApi>::nil(), fields())]
+    #[lean(ctor = "line", variant = Line, mk = <crate::init::data::format::basic::Format as crate::init::data::format::basic::FormatApi>::line(), fields())]
+    #[lean(ctor = "align", variant = Align, mk = <crate::init::data::format::basic::Format as crate::init::data::format::basic::FormatApi>::align(force), fields(force: bool = "force"))]
+    #[lean(ctor = "text", variant = Text, mk = <crate::init::data::format::basic::Format as crate::init::data::format::basic::FormatApi>::text(a0), fields(a0: lean_obj::LString = _))]
+    #[lean(ctor = "nest", variant = Nest, mk = <crate::init::data::format::basic::Format as crate::init::data::format::basic::FormatApi>::nest(indent, f), fields(indent: lean_obj::Int = "indent", f: crate::init::data::format::basic::Format = "f"))]
+    #[lean(ctor = "append", variant = Append, mk = <crate::init::data::format::basic::Format as crate::init::data::format::basic::FormatApi>::append(a0, a1), fields(a0: crate::init::data::format::basic::Format = _, a1: crate::init::data::format::basic::Format = _))]
+    #[lean(ctor = "group", variant = Group, mk = <crate::init::data::format::basic::Format as crate::init::data::format::basic::FormatApi>::group(a0, behavior), fields(a0: crate::init::data::format::basic::Format = _, behavior: crate::init::data::format::basic::FlattenBehavior = "behavior"))]
+    #[lean(ctor = "tag", variant = Tag, mk = <crate::init::data::format::basic::Format as crate::init::data::format::basic::FormatApi>::tag(a0, a1), fields(a0: lean_obj::Nat = _, a1: crate::init::data::format::basic::Format = _))]
     pub struct Format;
     #[derive(lean_derive::BEq)]
     #[lean(name = "Std.Format.FlattenAllowability", rust = crate::init::data::format::basic::FlattenAllowability, inductive)]

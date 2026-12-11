@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5ee19e928f3597d9
+//! ports.txt fingerprint: 2d68edb46b77e797
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -215,10 +215,12 @@ lean_obj::export! {
         l_Lean_Linter_setDeprecated(O, O, O, O, O, O) -> O; // Lean.Linter.setDeprecated def (Erased, Object, Object, Object, TObject, Object) : TObject
         l_Lean_Linter_setDeprecated___redArg(O, O, O, O, O) -> O; // Lean.Linter.setDeprecated._redArg def (Object, Object, Object, TObject, Object) : TObject
     ];
-    aliases [l_Lean_Linter_instInhabitedDeprecationEntry, l_Lean_Linter_instInhabitedDeprecationEntry_default];
+    aliases [];
     globals [l_Lean_Linter_deprecatedAttr, l_Lean_Linter_linter_deprecated, l_Lean_Linter_linter_deprecated_deprecatedTarget];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_1975727962____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated, init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_651724526____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated_deprecatedTarget, init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_ -> l_Lean_Linter_deprecatedAttr] meta [];
+    global l_Lean_Linter_instInhabitedDeprecationEntry = crate::derived::lean_linter_inst_inhabited_deprecation_entry;
+    global l_Lean_Linter_instInhabitedDeprecationEntry_default = crate::derived::lean_linter_inst_inhabited_deprecation_entry_default;
     port "Lean.Linter.isDeprecated" = crate::deprecated::entries::is_deprecated {
         fn l_Lean_Linter_isDeprecated(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Linter_isDeprecated___boxed;
@@ -614,9 +616,11 @@ lean_obj::export! {
         l_Lean_Linter_LinterOptions_get_x3f___redArg(O, O, O) -> O; // Lean.Linter.LinterOptions.get?._redArg def (Object, @& Object, @& TObject) : TObject
         l_Lean_Linter_LinterOptions_get_x3f___redArg___boxed(O, O, O) -> O; // Lean.Linter.LinterOptions.get?._redArg (boxed)
     ];
-    aliases [l_Lean_Linter_instInhabitedLinterSetsState, l_Lean_Linter_instInhabitedLinterSetsState_default];
+    aliases [];
     globals [l_Lean_Linter_builtinLinterSetsRef, l_Lean_Linter_envLinterOptionsRef, l_Lean_Linter_envLinterSnapshotExt, l_Lean_Linter_instEmptyCollectionLinterSets, l_Lean_Linter_instInhabitedLinterSets, l_Lean_Linter_linterSetsExt, l_Lean_Linter_linter_all, l_Lean_Linter_linter_coreInternal, l_Lean_Linter_linter_extra, l_Lean_Linter_instEmptyCollectionLinterSets___aux__1, l_Lean_Linter_instInhabitedLinterSets___aux__1];
     scalar_globals [];
+    global l_Lean_Linter_instInhabitedLinterSetsState = crate::derived::lean_linter_inst_inhabited_linter_sets_state;
+    global l_Lean_Linter_instInhabitedLinterSetsState_default = crate::derived::lean_linter_inst_inhabited_linter_sets_state_default;
     port "Lean.Linter.getLinterAll" = crate::entries::get_linter_all {
         fn l_Lean_Linter_getLinterAll(x0: &lean_types::lean::linter::init::LinterOptions, x1: bool) -> bool;
         boxed l_Lean_Linter_getLinterAll___boxed;

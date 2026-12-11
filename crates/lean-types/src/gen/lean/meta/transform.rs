@@ -91,5 +91,11 @@ impl TransformStepApi for TransformStep {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::transform::TransformStep as crate::lean::meta::transform::TransformStepApi>::done(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.TransformStep", rust = crate::lean::meta::transform::TransformStep, inductive)]
+    #[lean(ctor = "done", variant = Done, mk = <crate::lean::meta::transform::TransformStep as crate::lean::meta::transform::TransformStepApi>::done(e), fields(e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "visit", variant = Visit, mk = <crate::lean::meta::transform::TransformStep as crate::lean::meta::transform::TransformStepApi>::visit(e), fields(e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "continue", variant = Continue, mk = <crate::lean::meta::transform::TransformStep as crate::lean::meta::transform::TransformStepApi>::r#continue(e_q), fields(e_q: crate::Option<crate::lean::expr::Expr> = "e?"))]
     pub struct TransformStep;
 }

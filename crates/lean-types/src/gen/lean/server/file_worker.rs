@@ -1455,7 +1455,18 @@ impl ReportSnapshotsStateApi for ReportSnapshotsState {
 pub mod kinds {
     pub struct AvailableImportsCache;
     pub struct MemorizedInteractiveDiagnostics;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::OutputMessage as crate::lean::server::file_worker::OutputMessageApi>::mk(<crate::Option<crate::lean::data::json_rpc::Message> as crate::OptionApi<_>>::none(), lean_obj::LString::new("")))]
+    #[lean(name = "Lean.Server.FileWorker.OutputMessage", rust = crate::lean::server::file_worker::OutputMessage, structure)]
+    #[lean(field = "msg?", get = msg_q, ty = crate::Option<crate::lean::data::json_rpc::Message>)]
+    #[lean(field = "serialized", get = serialized, ty = lean_obj::LString)]
     pub struct OutputMessage;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::PartialHandlerInfo as crate::lean::server::file_worker::PartialHandlerInfoApi>::mk(lean_obj::LString::new(""), lean_obj::Nat::from_u64(0), <crate::Option<crate::lean::server::file_worker::RefreshInfo> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Server.FileWorker.PartialHandlerInfo", rust = crate::lean::server::file_worker::PartialHandlerInfo, structure)]
+    #[lean(field = "refreshMethod", get = refresh_method, ty = lean_obj::LString)]
+    #[lean(field = "requestsInFlight", get = requests_in_flight, ty = lean_obj::Nat)]
+    #[lean(field = "pendingRefreshInfo?", get = pending_refresh_info_q, ty = crate::Option<crate::lean::server::file_worker::RefreshInfo>)]
     pub struct PartialHandlerInfo;
     pub struct PendingRequest;
     pub struct RefreshInfo;

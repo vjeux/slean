@@ -2633,13 +2633,59 @@ impl ResultingUniverseResultApi for ResultingUniverseResult {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ComputedFieldView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::mutual_inductive::CtorView as crate::lean::elab::mutual_inductive::CtorViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::elab::decl_modifiers::Modifiers as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.Command.CtorView", rust = crate::lean::elab::mutual_inductive::CtorView, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "modifiers", get = modifiers, ty = crate::lean::elab::decl_modifiers::Modifiers)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "declId", get = decl_id, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "binders", get = binders, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "type?", get = type_q, ty = crate::Option<crate::init::prelude::Syntax>)]
     pub struct CtorView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::mutual_inductive::ElabHeaderResult as crate::lean::elab::mutual_inductive::ElabHeaderResultApi>::mk(<crate::lean::elab::mutual_inductive::PreElabHeaderResult as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Elab.Command.ElabHeaderResult", rust = crate::lean::elab::mutual_inductive::ElabHeaderResult, structure)]
+    #[lean(field = "view", get = to_pre_elab_header_result.view_, ty = crate::lean::elab::mutual_inductive::InductiveView)]
+    #[lean(field = "levelNames", get = to_pre_elab_header_result.level_names, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "numParams", get = to_pre_elab_header_result.num_params, ty = lean_obj::Nat)]
+    #[lean(field = "type", get = to_pre_elab_header_result.r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "origParams", get = to_pre_elab_header_result.orig_params, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
+    #[lean(field = "indFVar", get = ind_f_var, ty = crate::lean::expr::Expr)]
     pub struct ElabHeaderResult;
     pub struct InductiveElabDescr;
     pub struct InductiveElabStep1;
     pub struct InductiveElabStep2;
     pub struct InductiveElabStep3;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::mutual_inductive::InductiveView as crate::lean::elab::mutual_inductive::InductiveViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::elab::decl_modifiers::Modifiers as crate::derive::Inhabited>::default_value(), false, false, false, <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <lean_obj::LArray<crate::lean::elab::mutual_inductive::CtorView>>::new(), <lean_obj::LArray<crate::lean::elab::mutual_inductive::ComputedFieldView>>::new(), <lean_obj::LArray<crate::lean::elab::deriving::basic::DerivingClassView>>::new(), <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none(), false, <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.Command.InductiveView", rust = crate::lean::elab::mutual_inductive::InductiveView, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "declId", get = decl_id, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "modifiers", get = modifiers, ty = crate::lean::elab::decl_modifiers::Modifiers)]
+    #[lean(field = "isClass", get = is_class, ty = bool)]
+    #[lean(field = "allowIndices", get = allow_indices, ty = bool)]
+    #[lean(field = "allowSortPolymorphism", get = allow_sort_polymorphism, ty = bool)]
+    #[lean(field = "shortDeclName", get = short_decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelNames", get = level_names, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "binders", get = binders, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "type?", get = type_q, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "ctors", get = ctors, ty = lean_obj::LArray<crate::lean::elab::mutual_inductive::CtorView>)]
+    #[lean(field = "computedFields", get = computed_fields, ty = lean_obj::LArray<crate::lean::elab::mutual_inductive::ComputedFieldView>)]
+    #[lean(field = "derivingClasses", get = deriving_classes, ty = lean_obj::LArray<crate::lean::elab::deriving::basic::DerivingClassView>)]
+    #[lean(field = "docString?", get = doc_string_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
+    #[lean(field = "isCoinductive", get = is_coinductive, ty = bool)]
+    #[lean(field = "monotonicity?", get = monotonicity_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
     pub struct InductiveView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::mutual_inductive::PreElabHeaderResult as crate::lean::elab::mutual_inductive::PreElabHeaderResultApi>::mk(<crate::lean::elab::mutual_inductive::InductiveView as crate::derive::Inhabited>::default_value(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <lean_obj::LArray<crate::lean::expr::Expr>>::new()))]
+    #[lean(name = "Lean.Elab.Command.PreElabHeaderResult", rust = crate::lean::elab::mutual_inductive::PreElabHeaderResult, structure)]
+    #[lean(field = "view", get = view_, ty = crate::lean::elab::mutual_inductive::InductiveView)]
+    #[lean(field = "levelNames", get = level_names, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "numParams", get = num_params, ty = lean_obj::Nat)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "origParams", get = orig_params, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
     pub struct PreElabHeaderResult;
     pub struct AccLevelState;
     pub struct AddAndFinalizeContext;

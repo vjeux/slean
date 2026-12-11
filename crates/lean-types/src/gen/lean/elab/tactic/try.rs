@@ -258,5 +258,10 @@ impl TrySuggestionEntryApi for TrySuggestionEntry {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Ctx;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::tactic::r#try::TrySuggestionEntry as crate::lean::elab::tactic::r#try::TrySuggestionEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Elab.Tactic.Try.TrySuggestionEntry", rust = crate::lean::elab::tactic::r#try::TrySuggestionEntry, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "prio", get = prio, ty = lean_obj::Nat)]
     pub struct TrySuggestionEntry;
 }

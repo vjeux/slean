@@ -17,6 +17,10 @@
 //!   points); [`exports`]: the generated C entries of the ported declarations (`ports.txt`).
 #![forbid(unsafe_code)]
 
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
+
 pub mod abstract_mvars;
 pub mod abstract_nested_proofs;
 pub mod ac_lt;

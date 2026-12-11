@@ -3,7 +3,18 @@
 
 /// `Lean.Lsp.DependencyBuildMode` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::ToJson,
+    lean_derive::FromJson,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::data::lsp::extra::DependencyBuildMode::Always)]
 #[lean(name = "Lean.Lsp.DependencyBuildMode", rust = crate::lean::data::lsp::extra::DependencyBuildMode, enumeration)]
 pub enum DependencyBuildMode {
     /// `Lean.Lsp.DependencyBuildMode.always`
@@ -228,7 +239,8 @@ impl LeanDidOpenTextDocumentParamsApi for LeanDidOpenTextDocumentParams {
 
 /// `Lean.Lsp.LeanFileProgressKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::data::lsp::extra::LeanFileProgressKind::Processing)]
 #[lean(name = "Lean.Lsp.LeanFileProgressKind", rust = crate::lean::data::lsp::extra::LeanFileProgressKind, enumeration)]
 pub enum LeanFileProgressKind {
     /// `Lean.Lsp.LeanFileProgressKind.processing`
@@ -717,7 +729,18 @@ impl LeanImportKindApi for LeanImportKind {
 
 /// `Lean.Lsp.LeanImportMetaKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::ToJson,
+    lean_derive::FromJson,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::data::lsp::extra::LeanImportMetaKind::NonMeta)]
 #[lean(name = "Lean.Lsp.LeanImportMetaKind", rust = crate::lean::data::lsp::extra::LeanImportMetaKind, enumeration)]
 pub enum LeanImportMetaKind {
     /// `Lean.Lsp.LeanImportMetaKind.nonMeta`
@@ -2247,8 +2270,8 @@ impl WaitForILeansParamsApi for WaitForILeansParams {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
-    #[lean(name = "Lean.Lsp.HighlightMatchesOptions", rust = crate::lean::data::lsp::extra::HighlightMatchesOptions, inductive)]
-    #[lean(ctor = "mk", variant = Mk, mk = <crate::lean::data::lsp::extra::HighlightMatchesOptions as crate::lean::data::lsp::extra::HighlightMatchesOptionsApi>::mk_(), fields())]
+    #[lean(name = "Lean.Lsp.HighlightMatchesOptions", rust = crate::lean::data::lsp::extra::HighlightMatchesOptions, structure)]
+    #[lean(mk = <crate::lean::data::lsp::extra::HighlightMatchesOptions as crate::lean::data::lsp::extra::HighlightMatchesOptionsApi>::mk_())]
     pub struct HighlightMatchesOptions;
     pub struct LeanDidOpenTextDocumentParams;
     pub struct LeanFileProgressParams;
@@ -2276,7 +2299,10 @@ pub mod kinds {
     pub struct LeanModuleHierarchyImportedByParams;
     pub struct LeanModuleHierarchyImportsParams;
     pub struct LeanPrepareModuleHierarchyParams;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Repr)]
+    #[derive(
+        lean_derive::ToJson, lean_derive::FromJson, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::data::lsp::extra::LineRange as crate::lean::data::lsp::extra::LineRangeApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Lsp.LineRange", rust = crate::lean::data::lsp::extra::LineRange, structure)]
     #[lean(field = "start", get = start, ty = lean_obj::Nat)]
     #[lean(field = "end", get = end, ty = lean_obj::Nat)]
@@ -2285,8 +2311,8 @@ pub mod kinds {
     #[lean(mk = <crate::lean::data::lsp::extra::LineRange as crate::lean::data::lsp::extra::LineRangeApi>::mk(start, end))]
     pub struct LineRange;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
-    #[lean(name = "Lean.Lsp.ModuleHierarchyOptions", rust = crate::lean::data::lsp::extra::ModuleHierarchyOptions, inductive)]
-    #[lean(ctor = "mk", variant = Mk, mk = <crate::lean::data::lsp::extra::ModuleHierarchyOptions as crate::lean::data::lsp::extra::ModuleHierarchyOptionsApi>::mk_(), fields())]
+    #[lean(name = "Lean.Lsp.ModuleHierarchyOptions", rust = crate::lean::data::lsp::extra::ModuleHierarchyOptions, structure)]
+    #[lean(mk = <crate::lean::data::lsp::extra::ModuleHierarchyOptions as crate::lean::data::lsp::extra::ModuleHierarchyOptionsApi>::mk_())]
     pub struct ModuleHierarchyOptions;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.PlainGoal", rust = crate::lean::data::lsp::extra::PlainGoal, structure)]
@@ -2331,8 +2357,8 @@ pub mod kinds {
     #[lean(mk = <crate::lean::data::lsp::extra::WaitForDiagnosticsParams as crate::lean::data::lsp::extra::WaitForDiagnosticsParamsApi>::mk(uri, version))]
     pub struct WaitForDiagnosticsParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
-    #[lean(name = "Lean.Lsp.WaitForILeans", rust = crate::lean::data::lsp::extra::WaitForILeans, inductive)]
-    #[lean(ctor = "mk", variant = Mk, mk = <crate::lean::data::lsp::extra::WaitForILeans as crate::lean::data::lsp::extra::WaitForILeansApi>::mk_(), fields())]
+    #[lean(name = "Lean.Lsp.WaitForILeans", rust = crate::lean::data::lsp::extra::WaitForILeans, structure)]
+    #[lean(mk = <crate::lean::data::lsp::extra::WaitForILeans as crate::lean::data::lsp::extra::WaitForILeansApi>::mk_())]
     pub struct WaitForILeans;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.WaitForILeansParams", rust = crate::lean::data::lsp::extra::WaitForILeansParams, structure)]

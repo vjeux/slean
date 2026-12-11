@@ -297,7 +297,10 @@ impl lean_obj::HashEq for kinds::Decision {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct BaseFloatContext;
-    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::compiler::lcnf::float_let_in::Decision as crate::lean::compiler::lcnf::float_let_in::DecisionApi>::arm(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
     #[lean(name = "Lean.Compiler.LCNF.FloatLetIn.Decision", rust = crate::lean::compiler::lcnf::float_let_in::Decision, inductive)]
     #[lean(ctor = "arm", variant = Arm, mk = <crate::lean::compiler::lcnf::float_let_in::Decision as crate::lean::compiler::lcnf::float_let_in::DecisionApi>::arm(name), fields(name: crate::init::prelude::Name = "name"))]
     #[lean(reprctor = "Lean.Compiler.LCNF.FloatLetIn.Decision.arm", variant = Arm, args(name))]

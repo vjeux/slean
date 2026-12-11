@@ -969,7 +969,9 @@ impl MessageLogApi for MessageLog {
     lean_derive::ToJson,
     lean_derive::FromJson,
     lean_derive::BEq,
+    lean_derive::Inhabited,
 )]
+#[lean(default = crate::lean::message::MessageSeverity::Information)]
 #[lean(name = "Lean.MessageSeverity", rust = crate::lean::message::MessageSeverity, enumeration)]
 pub enum MessageSeverity {
     /// `Lean.MessageSeverity.information`
@@ -1444,7 +1446,18 @@ impl TraceDataApi for TraceData {
 
 /// `Lean.TraceResult` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::message::TraceResult::Success)]
 #[lean(name = "Lean.TraceResult", rust = crate::lean::message::TraceResult, enumeration)]
 pub enum TraceResult {
     /// `Lean.TraceResult.success`
@@ -1483,8 +1496,29 @@ impl crate::BoxedScalar for TraceResult {
 pub mod kinds {
     pub struct AddMessageContext<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct BaseMessage<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_goal(<crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(name = "Lean.MessageData", rust = crate::lean::message::MessageData, inductive)]
+    #[lean(ctor = "ofFormatWithInfos", variant = OfFormatWithInfos, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_format_with_infos(a0), fields(a0: crate::lean::util::pp_ext::FormatWithInfos = _))]
+    #[lean(ctor = "ofGoal", variant = OfGoal, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_goal(a0), fields(a0: crate::lean::expr::MVarId = _))]
+    #[lean(ctor = "ofWidget", variant = OfWidget, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_widget(a0, a1), fields(a0: crate::lean::widget::types::WidgetInstance = _, a1: crate::lean::message::MessageData = _))]
+    #[lean(ctor = "withContext", variant = WithContext, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::with_context(a0, a1), fields(a0: crate::lean::message::MessageDataContext = _, a1: crate::lean::message::MessageData = _))]
+    #[lean(ctor = "withNamingContext", variant = WithNamingContext, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::with_naming_context(a0, a1), fields(a0: crate::lean::message::NamingContext = _, a1: crate::lean::message::MessageData = _))]
+    #[lean(ctor = "nest", variant = Nest, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::nest(a0, a1), fields(a0: lean_obj::Nat = _, a1: crate::lean::message::MessageData = _))]
+    #[lean(ctor = "group", variant = Group, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::group(a0), fields(a0: crate::lean::message::MessageData = _))]
+    #[lean(ctor = "compose", variant = Compose, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::compose(a0, a1), fields(a0: crate::lean::message::MessageData = _, a1: crate::lean::message::MessageData = _))]
+    #[lean(ctor = "tagged", variant = Tagged, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::tagged(a0, a1), fields(a0: crate::init::prelude::Name = _, a1: crate::lean::message::MessageData = _))]
+    #[lean(ctor = "trace", variant = Trace, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::trace(data, msg, children), fields(data: crate::lean::message::TraceData = "data", msg: crate::lean::message::MessageData = "msg", children: lean_obj::LArray<crate::lean::message::MessageData> = "children"))]
+    #[lean(ctor = "ofLazy", variant = OfLazy, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_lazy(f, has_synthetic_sorry), fields(f: lean_obj::Obj = "f", has_synthetic_sorry: lean_obj::Obj = "hasSyntheticSorry"))]
+    #[lean(ctor = "ofOriginatingSyntax", variant = OfOriginatingSyntax, mk = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_originating_syntax(a0, a1), fields(a0: crate::init::prelude::Syntax = _, a1: crate::lean::message::MessageData = _))]
     pub struct MessageData;
     pub struct MessageDataContext;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::message::MessageLog as crate::lean::message::MessageLogApi>::mk(<crate::lean::data::persistent_array::PersistentArray<crate::lean::message::BaseMessage<crate::lean::message::MessageData>> as crate::lean::data::persistent_array::PersistentArrayApi<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::message::BaseMessage<crate::lean::message::MessageData>> as crate::lean::data::persistent_array::PersistentArrayNodeApi<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>>>::new()), <lean_obj::LArray<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0)), <crate::lean::data::persistent_array::PersistentArray<crate::lean::message::BaseMessage<crate::lean::message::MessageData>> as crate::lean::data::persistent_array::PersistentArrayApi<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::message::BaseMessage<crate::lean::message::MessageData>> as crate::lean::data::persistent_array::PersistentArrayNodeApi<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>>>::new()), <lean_obj::LArray<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0)), <crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::init::prelude::Name>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf())))))]
+    #[lean(name = "Lean.MessageLog", rust = crate::lean::message::MessageLog, structure)]
+    #[lean(field = "reported", get = reported, ty = crate::lean::data::persistent_array::PersistentArray<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>)]
+    #[lean(field = "unreported", get = unreported, ty = crate::lean::data::persistent_array::PersistentArray<crate::lean::message::BaseMessage<crate::lean::message::MessageData>>)]
+    #[lean(field = "loggedKinds", get = logged_kinds, ty = crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>)]
     pub struct MessageLog;
     pub struct NamingContext;
     pub struct SerialMessage;

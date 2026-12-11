@@ -168,5 +168,11 @@ impl FindIntValResultApi for FindIntValResult {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DvdSolution;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult as crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResultApi>::found(lean_obj::Int::from_i64(0)))]
+    #[lean(name = "Lean.Meta.Grind.Arith.Cutsat.FindIntValResult", rust = crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult, inductive)]
+    #[lean(ctor = "found", variant = Found, mk = <crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult as crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResultApi>::found(val), fields(val: lean_obj::Int = "val"))]
+    #[lean(ctor = "diseq", variant = Diseq, mk = <crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult as crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResultApi>::diseq(c), fields(c: crate::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr = "c"))]
+    #[lean(ctor = "dvd", variant = Dvd, mk = <crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult as crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResultApi>::dvd(), fields())]
     pub struct FindIntValResult;
 }

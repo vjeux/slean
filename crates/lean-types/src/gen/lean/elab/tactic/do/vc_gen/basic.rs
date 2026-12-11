@@ -644,6 +644,10 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Context;
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Lean.Elab.Tactic.Do.Fuel", rust = crate::lean::elab::tactic::r#do::vc_gen::basic::Fuel, inductive)]
+    #[lean(ctor = "limited", variant = Limited, mk = <crate::lean::elab::tactic::r#do::vc_gen::basic::Fuel as crate::lean::elab::tactic::r#do::vc_gen::basic::FuelApi>::limited(n), fields(n: lean_obj::Nat = "n"))]
+    #[lean(ctor = "unlimited", variant = Unlimited, mk = <crate::lean::elab::tactic::r#do::vc_gen::basic::Fuel as crate::lean::elab::tactic::r#do::vc_gen::basic::FuelApi>::unlimited(), fields())]
     pub struct Fuel;
     pub struct JumpSiteInfo;
     pub struct State;

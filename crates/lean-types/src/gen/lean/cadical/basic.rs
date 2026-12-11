@@ -68,7 +68,18 @@ pub type State = u16;
 
 /// `Lean.Cadical.Status` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::Hashable,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::cadical::basic::Status::Satisfiable)]
 #[lean(name = "Lean.Cadical.Status", rust = crate::lean::cadical::basic::Status, enumeration)]
 pub enum Status {
     /// `Lean.Cadical.Status.satisfiable`

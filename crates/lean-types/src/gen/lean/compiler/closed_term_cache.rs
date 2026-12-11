@@ -143,5 +143,11 @@ impl ClosedTermCacheApi for ClosedTermCache {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::closed_term_cache::ClosedTermCache as crate::lean::compiler::closed_term_cache::ClosedTermCacheApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32]))), <crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::init::prelude::Name>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf()))), <crate::List<crate::lean::expr::Expr> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.ClosedTermCache", rust = crate::lean::compiler::closed_term_cache::ClosedTermCache, structure)]
+    #[lean(field = "map", get = map, ty = lean_obj::Obj)]
+    #[lean(field = "constNames", get = const_names, ty = crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>)]
+    #[lean(field = "revExprs", get = rev_exprs, ty = crate::List<crate::lean::expr::Expr>)]
     pub struct ClosedTermCache;
 }

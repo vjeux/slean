@@ -521,6 +521,11 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::specialize::CacheEntry as crate::lean::compiler::lcnf::specialize::CacheEntryApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+    #[lean(name = "Lean.Compiler.LCNF.Specialize.CacheEntry", rust = crate::lean::compiler::lcnf::specialize::CacheEntry, structure)]
+    #[lean(field = "key", get = key, ty = crate::lean::expr::Expr)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
     pub struct CacheEntry;
     pub struct Context;
     pub struct State;

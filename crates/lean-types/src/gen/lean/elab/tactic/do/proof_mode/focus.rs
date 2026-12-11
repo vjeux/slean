@@ -128,5 +128,11 @@ impl FocusResultApi for FocusResult {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::tactic::r#do::proof_mode::focus::FocusResult as crate::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Elab.Tactic.Do.ProofMode.FocusResult", rust = crate::lean::elab::tactic::r#do::proof_mode::focus::FocusResult, structure)]
+    #[lean(field = "focusHyp", get = focus_hyp, ty = crate::lean::expr::Expr)]
+    #[lean(field = "restHyps", get = rest_hyps, ty = crate::lean::expr::Expr)]
+    #[lean(field = "proof", get = proof, ty = crate::lean::expr::Expr)]
     pub struct FocusResult;
 }

@@ -586,6 +586,7 @@ impl<T0: lean_obj::Value> ListItemApi<T0> for ListItem<T0> {
     lean_derive::BEq,
     lean_derive::Hashable,
     lean_derive::Repr,
+    lean_derive::Ord,
 )]
 #[lean(name = "Lean.Doc.MathMode", rust = crate::lean::doc_string::types::MathMode, enumeration)]
 pub enum MathMode {
