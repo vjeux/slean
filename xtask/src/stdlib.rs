@@ -311,20 +311,24 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // link's own undefined-symbol errors (one retry per new batch). The gate's lean-tests catch a
     // live call to one; LTO builds stay strict.
     let gate = profile == "gate";
+    // slean's `leanchecker` (crates/slean-leanchecker) links like `lake`, from its own arguments.
+    let leanchecker_link = link_file.with_file_name("leanchecker-link-args.txt");
     let base_links = (
         link_file.clone(),
         lake_link.clone(),
         leanexport_link.clone(),
+        leanchecker_link.clone(),
     );
-    let (link_file, lake_link, leanexport_link) = if gate {
+    let (link_file, lake_link, leanexport_link, leanchecker_link) = if gate {
         gate_link_files(
             &cc_for_trap(&args),
             &link_file,
             &lake_link,
             &leanexport_link,
+            &leanchecker_link,
         )?
     } else {
-        (link_file, lake_link, leanexport_link)
+        (link_file, lake_link, leanexport_link, leanchecker_link)
     };
     // The same packages, features and environment in every invocation (so the shared crates
     // build once), but one binary at a time: their thin-LTO links take ~23 GB each, and three at
@@ -339,7 +343,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
             .env("SLEAN_LINK_ARGS", &link_file)
             .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
-            .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link);
+            .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link)
+            .env("SLEAN_LEANCHECKER_LINK_ARGS", &leanchecker_link);
         if !gate {
             let s = c.status().map_err(|e| e.to_string())?;
             return Ok((s.success(), String::new()));
@@ -350,6 +355,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         eprint!("{err}");
         Ok((o.status.success(), err))
     };
+    let mut leanchecker_args: Vec<String> = vec![
+        "build".into(),
+        "--profile".into(),
+        profile.into(),
+        "-p".into(),
+        "slean-leanchecker".into(),
+    ];
+    leanchecker_args.extend(features.iter().map(|f| f.to_string()));
     let steps: Vec<(String, Vec<String>, Vec<&str>)> = vec![
         ("slean".into(), cargo_args.clone(), vec!["--bin", "slean"]),
         ("lake".into(), cargo_args.clone(), vec!["--bin", "lake"]),
@@ -359,6 +372,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             vec!["--bin", "leanexport"],
         ),
         ("leanir".into(), cargo_args.clone(), vec!["--bin", "leanir"]),
+        // Its own package and features (slean-runtime and coverage, like leanexport's), but
+        // the same profile and link environment.
+        ("leanchecker".into(), leanchecker_args, vec![]),
     ];
     for (name, a, b) in &steps {
         let mut tries = 0;
@@ -385,6 +401,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                     &base_links.0,
                     &base_links.1,
                     &base_links.2,
+                    &base_links.3,
                 )?;
             }
         }
@@ -397,20 +414,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     eprintln!("leanexport: {}", leanexport.display());
     let leanir = bin_dir.join("leanir");
     eprintln!("leanir: {}", leanir.display());
-    // slean's `leanchecker`: LeanChecker's driver linked like `lake` (crates/slean-leanchecker).
-    let leanchecker_link = link_file.with_file_name("leanchecker-link-args.txt");
-    let status = Command::new(&cargo)
-        .current_dir(&root)
-        .args(["build", "--release", "-p", "slean-leanchecker"])
-        .args(&features)
-        .env("CARGO_TARGET_DIR", &target)
-        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
-        .env("SLEAN_LEANCHECKER_LINK_ARGS", &leanchecker_link)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !status.success() {
-        return Err("cargo build -p slean-leanchecker failed".into());
-    }
     let leanchecker = bin_dir.join("leanchecker");
     eprintln!("leanchecker: {}", leanchecker.display());
     let base = match args.value("toolchain-base") {
@@ -1810,7 +1813,8 @@ fn gate_link_files(
     link_file: &Path,
     lake_link: &Path,
     leanexport_link: &Path,
-) -> Result<(PathBuf, PathBuf, PathBuf), String> {
+    leanchecker_link: &Path,
+) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), String> {
     let dir = link_file.parent().ok_or("link-args.txt has no directory")?;
     let trap_c = dir.join("slean-gate-trap.c");
     let trap_o = dir.join("slean-gate-trap.o");
@@ -1876,6 +1880,7 @@ fn gate_link_files(
         gate_file(link_file)?,
         gate_file(lake_link)?,
         gate_file(leanexport_link)?,
+        gate_file(leanchecker_link)?,
     ))
 }
 
