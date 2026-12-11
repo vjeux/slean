@@ -33,6 +33,8 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 - **FR16 — Lean's generic semantics at every monad.** Each helper MUST behave as the generic Lean declaration does with that monad's instances: `logAt` drops errors on synthetic sorries and honours `warningAsError`; the position comes from `replaceRef`/`getRefPos` and the file map; the message goes through the monad's `AddMessageContext`; `getConstInfo` raises the unknown-constant error with `mkUnknownIdentifierMessage`'s hint, computed over the environment; throws go through the monad's `AddErrorMessageContext`.
 - **FR17 — Dictionary forms read the compiled layouts.** *(review)* Compiled code calls the instance-generic forms (`rt::log::log_at`, `log`) for any monad. They MUST read class fields at the compiled layout: fields in declaration order; a parent field holds the parent instance; a single-field class is represented by that field. (v4.36's `MonadOptions` has two fields, so `getOptions` is field 0.)
 - **FR18 — `{}` as compiled.** *(review)* `rt::defaults`' contexts and states MUST equal, field by field, the closed constants that compiled Lean builds for `{}`. That covers the scalar fields (taken from the `sset` lines) and the key of the `isDefEq` configuration.
+- **FR19 — `modifyEnv` goes through the monad.** `TraceM::modify_env_m(f)` MUST be the monad's `modifyEnv f`. For `CoreM` it is Core's (the environment updated in place, `Core.Cache` cleared). For `MetaM`, and every layer lifted over it, it MUST also clear `Meta.Cache`, as `instance : MonadEnv MetaM` does. A Rust port that changes the environment on behalf of a Lean-generic caller MUST go through it, not through `CoreM`'s.
+- **FR20 — Extra module uses are recorded through the monad.** *(review)* `record_extra_mod_use_core(m, module, is_meta, hint)` and `record_extra_mod_use_from_decl(m, decl, is_meta)` in slean-env MUST be Lean's `recordExtraModUseCore`/`recordExtraModUseFromDecl` for every monad at or above `CoreM` (`m: &mut impl TraceM`): the entry added through `m.modify_env_m` (FR19), the `extraModUses` trace through `m`'s `addMessageContext`.
 
 ## Verification plan
 
@@ -56,6 +58,8 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR16 | `oracle lean-tests` (message, synthetic-sorry and warningAsError tests); `oracle slean-tests` (unknown-constant messages, tests/lean/meta/linter_*.lean) | integration |
 | FR17 | `oracle slean-tests` on linter_init_generic.lean and unused_decidable_linter.lean (compiled generic callers on MetaM's dictionaries); `review: log_at reads MonadOptions field 0` | integration, review |
 | FR18 | `review: rt::defaults equals, field by field, the closed constants compiled Lean builds for the empty contexts and states` | review |
+| FR19 | `oracle slean-tests` (tests/lean/env/extra_mod_use_meta_cache.lean: a stale Meta cache shifts the hygienic names the test prints) | integration |
+| FR20 | `oracle slean-tests` (tests/lean/env/extra_mod_use_meta_cache.lean); `review: record_extra_mod_use goes through modify_env_m and addMessageContext` | integration, review |
 
 ## Decision log
 
