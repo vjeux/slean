@@ -437,7 +437,7 @@ pub fn elab_match_alts(
     );
     let gamma = dm::ctx(m).do_block_result_type().clone();
     let m_gamma = mk_monad_app(m, gamma)?;
-    let match_type = orig::mk_dep_match_motive(dm::term(m), discrs.clone(), m_gamma)?;
+    let match_type = mk_dep_match_motive(dm::term(m), &discrs, m_gamma)?;
     let mut lhss = Vec::with_capacity(alts.len());
     let mut rhss = Vec::with_capacity(alts.len());
     for alt in alts.iter() {
@@ -1190,4 +1190,45 @@ fn expand_to_term_match_loop(
         true,
         true,
     )
+}
+
+/// `mkDepMatchMotive discrs body`: `body` under one binder per discriminant, the first outermost,
+/// each typed by its discriminant's type (let-bound values only where used, the earlier
+/// discriminants abstracted, the closest earlier one as de Bruijn index 0).
+fn mk_dep_match_motive(m: &mut TermM<'_>, discrs: &LArray<Discr>, body: Expr) -> R<Expr> {
+    use slean_meta::basic::MetaOps;
+    let mut match_type = body;
+    let n = discrs.len();
+    for i in 0..n {
+        let idx = n - 1 - i;
+        let discr = discrs.get(idx).expect("an index below the size");
+        let meta = m.inner_mut();
+        let discr_type = meta.infer_type(discr.expr().clone())?;
+        let discr_type = meta.instantiate_mvars(discr_type);
+        let discr_type = slean_meta::transform::transform(
+            meta,
+            &discr_type,
+            &mut slean_meta::transform::meta_continue,
+            &mut slean_meta::transform::meta_done,
+            true,
+            false,
+        )?;
+        // `discrs[:idx].toArray.map (·.expr) |>.reverse`: non-fvar discriminants keep their slots
+        let mut earlier: Vec<Expr> = discrs.iter().take(idx).map(|d| d.expr().clone()).collect();
+        earlier.reverse();
+        let earlier = LArray::from_vec(earlier);
+        let discr_type = if earlier.is_empty() {
+            discr_type
+        } else {
+            lean_calls::lean::expr::abstract_range(
+                &discr_type,
+                &Nat::from_u64(earlier.len() as u64),
+                &earlier,
+            )
+        };
+        let user_name = lean_calls::lean::elab::r#match::mk_user_name_for(m, discr.expr().clone())?;
+        // `.default` binder
+        match_type = lean_calls::lean::expr::mk_forall(user_name, 0, discr_type, match_type);
+    }
+    Ok(match_type)
 }
