@@ -225,3 +225,9 @@ _private.Lean.Elab.Idbg.0.Lean.Idbg.recvMsg = idbg::recv_msg
 _private.Lean.Elab.Idbg.0.Lean.Idbg.idbgServer = idbg::idbg_server_port
 _private.Lean.Elab.Idbg.0.Lean.Idbg.idbgCompileAndEval = idbg::idbg_compile_and_eval
 _private.Lean.Elab.Idbg.0.Lean.Idbg.idbgClientLoopImpl = idbg::idbg_client_loop_impl
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualInductive.3550478639._hygCtx._hyg.4 = options_startup::init_fn_inductive_auto_promote_indices
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualInductive.723052858._hygCtx._hyg.4 = options_startup::init_fn_bootstrap_inductive_check_resulting_universe
+# pending (startup, off until its landing gate): _private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._@.Lean.Elab.Structure.4158476._hygCtx._hyg.4 = options_startup::init_fn_structure_strict_resolution_order
+# pending (startup, off until its landing gate): _private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._@.Lean.Elab.Structure.3541201813._hygCtx._hyg.4 = options_startup::init_fn_structure_diamond_warning

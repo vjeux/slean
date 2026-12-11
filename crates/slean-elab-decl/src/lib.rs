@@ -24,6 +24,7 @@ pub(crate) mod util;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod options_startup;
 
 /// Every port's exported symbols, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
