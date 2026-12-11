@@ -141,50 +141,60 @@ fn modify(arr: LArray<Child>, i: usize, f: impl FnOnce(Child) -> Child) -> LArra
     arr
 }
 
-/// `Array.binInsertM (fun a b => a.1 < b.1) merge add as (k, _)`, at `Id`.
+/// `Array.binInsertM (fun a b => a.1 < b.1) merge add as (k, _)`, at `Id`. The search compares
+/// borrowed keys (no reference-count traffic on the children it reads), then updates the array.
 fn bin_insert_m(
     arr: LArray<Child>,
     k: &Key,
     merge: impl FnOnce(Child) -> Child,
     add: impl FnOnce() -> Child,
 ) -> LArray<Child> {
-    let key_at = |arr: &LArray<Child>, i: usize| -> Key {
+    enum Act {
+        Push,
+        Insert(usize),
+        Modify(usize),
+    }
+    let act = {
         use lean_types::ProdApi as _;
-        arr.get(i)
-            .map(|p| p.fst().clone())
-            .unwrap_or_else(|| unreachable!())
-    };
-    let n = arr.len();
-    if n == 0 {
-        return arr.push(add());
-    }
-    if key_lt(k, &key_at(&arr, 0)) {
-        return insert_idx(arr, 0, add());
-    }
-    if !key_lt(&key_at(&arr, 0), k) {
-        return modify(arr, 0, merge);
-    }
-    if key_lt(&key_at(&arr, n - 1), k) {
-        return arr.push(add());
-    }
-    if !key_lt(k, &key_at(&arr, n - 1)) {
-        return modify(arr, n - 1, merge);
-    }
-    // `binInsertAux`: `as[lo] < k < as[hi]`.
-    let (mut lo, mut hi) = (0usize, n - 1);
-    loop {
-        let mid = (lo + hi) / 2;
-        let mid_key = key_at(&arr, mid);
-        if key_lt(&mid_key, k) {
-            if mid == lo {
-                return insert_idx(arr, lo + 1, add());
-            }
-            lo = mid;
-        } else if key_lt(k, &mid_key) {
-            hi = mid;
+        let key_at = |i: usize| -> &Key {
+            arr.get(i)
+                .map(|p| p.fst())
+                .unwrap_or_else(|| unreachable!())
+        };
+        let n = arr.len();
+        if n == 0 {
+            Act::Push
+        } else if key_lt(k, key_at(0)) {
+            Act::Insert(0)
+        } else if !key_lt(key_at(0), k) {
+            Act::Modify(0)
+        } else if key_lt(key_at(n - 1), k) {
+            Act::Push
+        } else if !key_lt(k, key_at(n - 1)) {
+            Act::Modify(n - 1)
         } else {
-            return modify(arr, mid, merge);
+            // `binInsertAux`: `as[lo] < k < as[hi]`.
+            let (mut lo, mut hi) = (0usize, n - 1);
+            loop {
+                let mid = (lo + hi) / 2;
+                let mid_key = key_at(mid);
+                if key_lt(mid_key, k) {
+                    if mid == lo {
+                        break Act::Insert(lo + 1);
+                    }
+                    lo = mid;
+                } else if key_lt(k, mid_key) {
+                    hi = mid;
+                } else {
+                    break Act::Modify(mid);
+                }
+            }
         }
+    };
+    match act {
+        Act::Push => arr.push(add()),
+        Act::Insert(i) => insert_idx(arr, i, add()),
+        Act::Modify(i) => modify(arr, i, merge),
     }
 }
 
