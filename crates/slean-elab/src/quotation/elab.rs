@@ -1559,7 +1559,7 @@ pub fn quote_preresolved(p: &lean_types::init::prelude::Preresolved) -> Syntax {
 lean_obj::import! {
     /// `instQuotePreresolved._lam_0 f g` (its quoting function, the coercions it was given unused).
     pap fn inst_quote_preresolved_lam_0_pap(f: Obj, g: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Elab_Term_Quotation_instQuotePreresolvedMkStr1__lean___lam__0___boxed" / 3;
+        "l_Lean_Elab_Term_Quotation_instQuotePreresolvedMkStr1__lean___lam__0" / 3;
 }
 
 /// Port entries of `instance : Quote Syntax.Preresolved`.
