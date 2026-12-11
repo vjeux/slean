@@ -1046,3 +1046,4 @@ _private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tact
 _private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.initFn._@.Lean.Meta.Tactic.SolveByElim.1979843508._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_solve_by_elim
 _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.3526097586._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_split_if
 _private.Lean.Meta.Tactic.Subst.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Subst.1630641459._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_subst
+_private.Lean.Meta.Tactic.FunIndInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.FunIndInfo.2193198776._hygCtx._hyg.2 = meta_startup::init_fn_fun_ind_info_ext
