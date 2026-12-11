@@ -827,9 +827,10 @@ const OWNERS: &[(&str, &str)] = &[
     // Moved to runtime and compiler-ir on Dec 10 (IR's word).
     ("Lean.Compiler.LCNF.Types", "runtime"),
     ("Lean.Compiler.LCNF.Simp.ConstantFold", "elab-decl"),
-    // 17:55 (IR, the coordinator's load balance): four LCNF passes to kernel.
-    ("Lean.Compiler.LCNF.Specialize", "kernel"),
-    ("Lean.Compiler.LCNF.ToMono", "kernel"),
+    // 17:55 (IR, the coordinator's load balance): four LCNF passes to kernel; 20:08 (kernel):
+    // ToMono and Specialize on to tactic-meta.
+    ("Lean.Compiler.LCNF.Specialize", "tactic-meta"),
+    ("Lean.Compiler.LCNF.ToMono", "tactic-meta"),
     ("Lean.Compiler.LCNF.Internalize", "kernel"),
     ("Lean.Compiler.LCNF.PushProj", "kernel"),
     // 18:40 (runtime): FuzzyMatching, the profiler and HTML (but CharRef; Syntax and Elab are
