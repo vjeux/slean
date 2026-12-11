@@ -695,3 +695,10 @@ Lean.Meta.Simp.getMethods = main::exports::get_methods_e
 Lean.Meta.Simp.modifyDiag = main::exports::modify_diag_e
 Lean.Meta.Simp.withInDSimpWithCache = dsimp::exports::with_in_dsimp_with_cache
 Lean.Meta.Simp.getUserConfigOption = main::exports::get_user_config_option_e
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SimpAll.main
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Simp.Arith.Nat.ToLinear.addAsVar
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Simp.Arith.Nat.ToLinear.run
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearCnstr?
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearExpr
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Nat.Internal.Linear.Expr.applyPerm
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Nat.Internal.Linear.ExprCnstr.applyPerm
