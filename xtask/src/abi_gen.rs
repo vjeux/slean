@@ -1959,7 +1959,9 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
             .map(String::from)
             .collect();
     }
-    let (views, markers) = tdb.emit_safe_views(&|m: &str| !m.starts_with("Lake"));
+    // Lake's modules too, behind lean-types' `lake` feature (only slean-lake enables it): the views
+    // its derived instances need (spec 002 FR17). The export glue keeps Lake types untyped.
+    let (views, markers) = tdb.emit_safe_views(&|_: &str| true);
     let emitted = tdb.updates_emitted.lock().unwrap().clone();
     let mut unknown: Vec<&String> = tdb
         .updates
@@ -1986,13 +1988,15 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
         ));
     }
     // Every module's code refers to `kinds::T`: modules without markers get none.
-    let modules: Vec<String> = tdb
-        .modules
-        .iter()
-        .filter(|m| !m.starts_with("Lake"))
-        .cloned()
-        .collect();
-    let files = lean_abi_gen::views::module_files(&code, &modules);
+    let modules: Vec<String> = tdb.modules.iter().cloned().collect();
+    let mut files = lean_abi_gen::views::module_files(&code, &modules);
+    // Lake's views compile only with lean-types' `lake` feature.
+    if let Some(root) = files.get_mut("mod.rs") {
+        *root = root.replace(
+            "\npub mod lake;\n",
+            "\n#[cfg(feature = \"lake\")]\npub mod lake;\n",
+        );
+    }
     let out = PathBuf::from("crates/lean-types/src/gen");
     if out.exists() {
         std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
@@ -2016,6 +2020,9 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
                     .chars()
                     .take_while(|c| c.is_alphanumeric() || *c == '_')
                     .collect();
+                if m.starts_with("Lake") {
+                    prelude.push_str("#[cfg(feature = \"lake\")]\n");
+                }
                 prelude.push_str(&format!("pub use crate::generated::{path}::{name} as _;\n"));
             }
         }
@@ -2348,15 +2355,35 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             .and_then(|i| i.scalar())
             .is_some();
         let b0 = borrow.first().copied().unwrap_or(false);
-        let (param, arg) = match (enumeration, b0) {
-            (true, _) => (ty.clone(), "&x"),
-            (false, true) => (format!("&{ty}"), "x"),
-            (false, false) => (ty.clone(), "&x"),
+        // Lake's types reach the glue untyped (slean-lake's ports are written over `Obj`, IR's word):
+        // the function takes what the glue passes (`u8` for an enumeration, `Obj` otherwise) and
+        // reads it as the view (spec 002 FR17).
+        let lake = trivial.is_none()
+            && tdb
+                .inductive(name)
+                .is_some_and(|i| i.module.starts_with("Lake"));
+        let param = match (lake, enumeration, b0) {
+            (true, true, _) => "u8".to_string(),
+            (true, false, true) => "&lean_obj::Obj".to_string(),
+            (true, false, false) => "lean_obj::Obj".to_string(),
+            (false, true, _) | (false, false, false) => ty.clone(),
+            (false, false, true) => format!("&{ty}"),
         };
+        // The parameter `v` as a `&` of the view.
+        let arg_of = |v: &str| -> String {
+            match (lake, enumeration, b0) {
+                (true, true, _) => format!("&<{ty}>::from_repr({v})"),
+                (true, false, true) => format!("<{ty} as lean_obj::Value>::cast_ref({v})"),
+                (true, false, false) => format!("<{ty} as lean_obj::Value>::cast_ref(&{v})"),
+                (false, false, true) => v.to_string(),
+                (false, _, _) => format!("&{v}"),
+            }
+        };
+        let arg = arg_of("x");
+        let arg = arg.as_str();
         let s = code.get_mut(c).expect("a derived crate");
         if *class == "BEq" {
-            let (a, b) = if arg == "x" { ("a", "b") } else { ("&a", "&b") };
-            let (a, b) = (as_field(a), as_field(b));
+            let (a, b) = (as_field(&arg_of("a")), as_field(&arg_of("b")));
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}(a: {param}, b: {param}) -> bool {{\n    BEq::beq({a}, {b})\n}}\n"
             ));
@@ -2368,14 +2395,12 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             ));
         } else if *class == "DecidableEq" {
             // `Decidable` is a `Bool` at run time.
-            let (a, b) = if arg == "x" { ("a", "b") } else { ("&a", "&b") };
-            let (a, b) = (as_field(a), as_field(b));
+            let (a, b) = (as_field(&arg_of("a")), as_field(&arg_of("b")));
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}(a: {param}, b: {param}) -> bool {{\n    DecEq::dec_eq({a}, {b})\n}}\n"
             ));
         } else if *class == "Ord" {
-            let (a, b) = if arg == "x" { ("a", "b") } else { ("&a", "&b") };
-            let (a, b) = (as_field(a), as_field(b));
+            let (a, b) = (as_field(&arg_of("a")), as_field(&arg_of("b")));
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}(a: {param}, b: {param}) -> lean_types::init::data::ord::basic::Ordering {{\n    lean_types::derive::lean_ordering(LeanOrd::ord({a}, {b}))\n}}\n"
             ));
@@ -2446,9 +2471,16 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             } else {
                 ty.clone()
             };
-            s.push_str(&format!(
-                "/// `{decl}`.\npub fn {f}(x: {jparam}) -> lean_types::init::prelude::Except<lean_obj::LString, {out}> {{\n    except(<{out} as FromJson>::from_json::<Rt>({jarg}))\n}}\n"
-            ));
+            if lake {
+                // The same object as `Except String Obj`, the glue's type.
+                s.push_str(&format!(
+                    "/// `{decl}`.\npub fn {f}(x: {jparam}) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj> {{\n    lean_obj::Value::from_obj(lean_obj::Value::into_obj(except(<{out} as FromJson>::from_json::<Rt>({jarg}))))\n}}\n"
+                ));
+            } else {
+                s.push_str(&format!(
+                    "/// `{decl}`.\npub fn {f}(x: {jparam}) -> lean_types::init::prelude::Except<lean_obj::LString, {out}> {{\n    except(<{out} as FromJson>::from_json::<Rt>({jarg}))\n}}\n"
+                ));
+            }
         }
         entries
             .get_mut(c)
@@ -2601,6 +2633,10 @@ fn derived_hash_eq(
         let Some(ind) = tdb.inductive(&n) else {
             continue;
         };
+        // Lake's compiled instances are not in every binary that links lean-glue.
+        if ind.module.starts_with("Lake") {
+            continue;
+        }
         let Some(path) = tdb.view_path(&n) else {
             continue;
         };

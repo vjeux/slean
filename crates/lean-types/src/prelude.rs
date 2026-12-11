@@ -370,6 +370,414 @@ pub use crate::generated::init::tactics::LibrarySearchConfigApi as _;
 pub use crate::generated::init::r#try::ConfigApi as _;
 pub use crate::generated::init::wf::WellFoundedRelationApi as _;
 pub use crate::generated::init::r#while::LoopApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::common::BuildMetadataApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::common::ResolveOutputsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::common::SavedTraceApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::common::ToOutputJsonApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::context::BuildConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::context::BuildContextApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::data::DataKindApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::data::OptDataKindApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::facets::ModuleExportInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::facets::ModuleFacetApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::facets::ModuleImportInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::facets::ModuleLinkInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::facets::ModuleMetaExportInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::info::BuildInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::infos::ModuleImportApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::infos::ModuleInputApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::infos::ModulePreSetupApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::job::basic::JobApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::job::basic::JobStateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::key::BuildKeyApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::library::ModuleCollectionApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::module::ModuleDepsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::module::ModuleFetchStateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::module::ModuleImportDataApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::module::ModuleOutputsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::module::TransImportEntryApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::module_artifacts::ModuleOutputArtifactsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::module_artifacts::ModuleOutputDescrsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::run::MonitorResultApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::run::BuildResultApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::run::MonitorContextApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::run::MonitorStateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::target::basic::TargetApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::trace::BuildTraceApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::trace::CheckExistsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::trace::ComputeHashApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::trace::ComputeTraceApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::trace::GetMTimeApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::trace::MixTraceApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::trace::NilTraceApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::build::trace::TextFilePathApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::build::BuildSpecApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::builtin_lint::ArgsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::builtin_lint::DeferredCheckOutcomeApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::builtin_lint::DeferredCheckResultsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::builtin_lint::ExceptionRecordApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::builtin_lint::LintingOutcomeApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::builtin_lint::PackageCodeQualityCheckOutcomeApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::check::ConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::check::ContextApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::check::SandboxArgsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::check::SandboxLocationApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::error::CliErrorApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::main::LakeOptionsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::main::ReservoirConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::shake::ArgsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::shake::BitsetApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::shake::NeedsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::shake::NeedsKindApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::shake::StateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::translate::lean::AddDeclFieldApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::translate::lean::MkDeclFieldsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::translate::lean::ToLeanApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::translate::lean::ToLean_Api as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::translate::toml::EncodeFieldApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::cli::translate::toml::InsertFieldApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::check::axioms::ContextApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::check::axioms::StateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::check::compare::ContextApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::check::compare::StateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::artifact::ArtifactApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::artifact::ArtifactDescrApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::CacheApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::EntryApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::CacheOutputApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::CachePlatformApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::CacheServiceApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::CacheServiceNameApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::CacheServiceScopeApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::CacheToolchainApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::TransferConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::TransferDictApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::TransferInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::TransferStateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::CacheServiceImplApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::cache::CacheServiceScopeImplApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::config_decl::ConfigDeclApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::config_decl::KConfigDeclApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::config_decl::NConfigDeclApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::config_decl::PConfigDeclApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::config_target::ConfigTargetApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::context::ContextApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::dependency::DependencyApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::dependency::DependencySrcApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::dependency::InputVerApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::dynlib::DynlibApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::env::EnvApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::extern_lib_config::ExternLibConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::facet_config::FacetConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::facet_config::KFacetConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::facet_config::NamedConfigDeclApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::glob::GlobApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::input_file_config::InputDirConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::input_file_config::InputFileConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::install_path::ElanInstallApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::install_path::LakeInstallApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::install_path::LeanInstallApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::lake_config::CacheConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::lake_config::CacheServiceConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::lake_config::LakeConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::lake_config::LoadedLakeConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::lakefile_config::LakefileConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::lean_config::LeanConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::lean_exe_config::LeanExeConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::lean_lib_config::LeanLibConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::meta::FieldMetadataApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::meta::FieldViewApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::meta_classes::ConfigFieldApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::meta_classes::ConfigFieldInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::meta_classes::ConfigFieldsApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::meta_classes::ConfigInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::meta_classes::ConfigParentApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::meta_classes::ConfigProjApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::module::ModuleApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::monad::MonadWorkspaceApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::out_format::FormatQueryApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::out_format::QueryJsonApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::out_format::QueryTextApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::out_format::ToTextApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::package::NPackageApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::package::PackageApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::package::PostUpdateHookApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::package::PostUpdateHookDeclApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::package_config::PackageConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::package_config::PackageDeclApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::pattern::IsPatternApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::pattern::PathPatDescrApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::pattern::PatternApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::pattern::PatternDescrApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::pattern::StrPatDescrApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::script::ScriptApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::target_config::TargetConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::workspace::WorkspaceApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::workspace::RawApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::config::workspace_config::WorkspaceConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::dsl::decl_util::FieldApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::config::LoadConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::lean::elab::ConfigTraceApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::manifest::ManifestApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::manifest::PackageEntryApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::manifest::PackageEntrySrcApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::manifest::PackageEntryV6Api as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::materialize::MaterializedDepApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::resolve::ResolveStateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::resolve::ToolchainCandidateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::resolve::ToolchainStateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::toml::DecodeFieldApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::toml::TomlFieldInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::toml::ConfigTomlInfoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::load::toml::DecodeTargetStateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::reservoir::RegistryPkgApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::reservoir::RegistrySrcApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::reservoir::RegistryVerApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::data::date_time::DateTimeApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::data::date_time::TimeApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::data::dict::RBDictApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::data::value::ValueApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::decode::DecodeTomlApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::decode::DecodeErrorApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::elab::expression::ElabStateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::elab::expression::KeyvalApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::encode::ToTomlApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::encode::ToToml_Api as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::toml::encode::SmartInsertApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::binder::BinderSyntaxViewApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::cli::OptionHandlersApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::cycle::MonadCallStackApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::cycle::MonadCallStackOfApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::cycle::MonadCycleApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::cycle::MonadCycleOfApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::date::DateApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::e_state_t::EResultApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::error::MonadErrorApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::exit::MonadExitApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::git::GitRepoApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::log::LogApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::log::PosApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::log::LogConfigApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::log::LogEntryApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::log::MonadLogApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::log::OutStreamApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::ord_hash_set::OrdHashSetApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::ordered_tag_attribute::OrderedTagAttributeApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::rb_array::RBArrayApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::reservoir::ReservoirRespApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::store::MonadDStoreApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::store::MonadStore1Api as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::store::MonadStore1OfApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::version::DecodeVersionApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::version::SemVerCoreApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::version::StdVerApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::version::VerComparatorApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::version::VerRangeApi as _;
+#[cfg(feature = "lake")]
+pub use crate::generated::lake::util::version::VerComponentApi as _;
 pub use crate::generated::lean::attributes::AttributeExtensionOLeanEntryApi as _;
 pub use crate::generated::lean::attributes::AttributeExtensionStateApi as _;
 pub use crate::generated::lean::attributes::AttributeImplApi as _;

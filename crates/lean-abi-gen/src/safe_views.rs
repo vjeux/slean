@@ -222,6 +222,12 @@ impl TypeDb {
             if ["List", "Option", "Prod"].contains(&name.as_str()) {
                 continue;
             }
+            // Lake's computed-field types: their constructors are compiled `_override`s, which only
+            // the binaries that link Lake have (lean-glue imports nothing of Lake), so they stay untyped.
+            if ind.module.starts_with("Lake") && self.inductive(&format!("{name}._impl")).is_some()
+            {
+                continue;
+            }
             if self.impure.get(&name).copied() == Some(crate::types::Impure::Erased) {
                 continue;
             }
