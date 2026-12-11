@@ -28,8 +28,13 @@ fn part_cmp(a: &Obj, b: &Obj) -> Ordering {
     }
 }
 
+thread_local! {
+    /// `NamePart.cmp` as the prefix tree's comparator, allocated once per thread.
+    static PART_CMP: Cmp = Rc::new(part_cmp);
+}
+
 fn cmp() -> Cmp {
-    Rc::new(part_cmp)
+    PART_CMP.with(Rc::clone)
 }
 
 /// `NamePart.cmp a b`.
