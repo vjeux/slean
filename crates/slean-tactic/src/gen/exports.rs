@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 97f7d70f212f33ad
+//! ports.txt fingerprint: 73f23115dbff4513
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -1238,6 +1238,22 @@ lean_obj::export! {
     }
     global l_Lean_Elab_Tactic_instMonadBacktrackSavedStateTacticM = crate::elab::tactic::basic::exports::inst_monad_backtrack_saved_state_tactic_m;
     global l_Lean_Elab_Tactic_instMonadExceptExceptionTacticM = crate::elab::tactic::basic::exports::inst_monad_except_exception_tactic_m;
+    port "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Basic.3237160090._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_basic_3237160090 {
+        fn l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Basic_3237160090____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Basic_3237160090____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Basic.778036212._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_basic_778036212 {
+        fn l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Basic_778036212____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Basic_778036212____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Basic.661363189._hygCtx._hyg.2" = crate::trace_startup::init_fn_no_fallback_attr {
+        fn l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Basic_661363189____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Basic_661363189____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._lam_0._@.Lean.Elab.Tactic.Basic.661363189._hygCtx._hyg.2" = crate::trace_startup::init_fn_no_fallback_attr_lam_0 {
+        fn l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn___lam__0_00___x40_Lean_Elab_Tactic_Basic_661363189____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn___lam__0_00___x40_Lean_Elab_Tactic_Basic_661363189____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2764,6 +2780,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_3941137370____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_3941137370____hygCtx___hyg_4____boxed;
     }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.1722949572._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_induction_1722949572 {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_1722949572____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_1722949572____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2956,6 +2976,10 @@ lean_obj::export! {
         boxed l_Lean_Meta_Monotonicity_evalMonotonicity___boxed;
         red_arg l_Lean_Meta_Monotonicity_evalMonotonicity___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Monotonicity_evalMonotonicity___redArg___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Monotonicity.0.initFn._@.Lean.Elab.Tactic.Monotonicity.67824763._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_monotonicity_67824763 {
+        fn l___private_Lean_Elab_Tactic_Monotonicity_0__initFn_00___x40_Lean_Elab_Tactic_Monotonicity_67824763____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Tactic_Monotonicity_0__initFn_00___x40_Lean_Elab_Tactic_Monotonicity_67824763____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3020,6 +3044,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.NormCast.numeralToCoe" = crate::elab::tactic::norm_cast::exports::numeral_to_coe {
         fn l_Lean_Elab_Tactic_NormCast_numeralToCoe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_NormCast_numeralToCoe___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.initFn._@.Lean.Elab.Tactic.NormCast.1508164376._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_norm_cast_1508164376 {
+        fn l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_initFn_00___x40_Lean_Elab_Tactic_NormCast_1508164376____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_initFn_00___x40_Lean_Elab_Tactic_NormCast_1508164376____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -3218,6 +3246,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Omega.Justification.instToString" = crate::elab::tactic::omega::core::exports::justification_inst_to_string {
         fn l_Lean_Elab_Tactic_Omega_Justification_instToString(x0: lean_types::init::omega::constraint::Constraint, x1: lean_types::List<lean_obj::Int>) -> lean_types::init::data::to_string::basic::ToString<lean_types::lean::elab::tactic::omega::core::Justification>;
     }
+    port "_private.Lean.Elab.Tactic.Omega.Core.0.Lean.Elab.Tactic.Omega.initFn._@.Lean.Elab.Tactic.Omega.Core.3193685152._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_core_3193685152 {
+        fn l___private_Lean_Elab_Tactic_Omega_Core_0__Lean_Elab_Tactic_Omega_initFn_00___x40_Lean_Elab_Tactic_Omega_Core_3193685152____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Tactic_Omega_Core_0__Lean_Elab_Tactic_Omega_initFn_00___x40_Lean_Elab_Tactic_Omega_Core_3193685152____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3330,6 +3362,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: slot restored, x3: slot cell, x4: slot, x5: slot scalar u8, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::OmegaM<'_>;
         boxed l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq___boxed;
         red_arg l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq___redArg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.initFn._@.Lean.Elab.Tactic.Omega.Frontend.4145254065._hygCtx._hyg.2" = crate::trace_startup::init_fn_bitvec_to_nat {
+        fn l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_initFn_00___x40_Lean_Elab_Tactic_Omega_Frontend_4145254065____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_initFn_00___x40_Lean_Elab_Tactic_Omega_Frontend_4145254065____hygCtx___hyg_2____boxed;
     }
 }
 

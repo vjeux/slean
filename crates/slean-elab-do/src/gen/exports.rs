@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 061b38b25a46a454
+//! ports.txt fingerprint: 2ee73ec3fcce7918
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -980,6 +980,18 @@ lean_obj::export! {
     port "Lean.Elab.Do.mkDoElemElabAttributeUnsafe" = crate::do_::basic::mk_do_elem_elab_attribute_unsafe {
         fn l_Lean_Elab_Do_mkDoElemElabAttributeUnsafe(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
         boxed l_Lean_Elab_Do_mkDoElemElabAttributeUnsafe___boxed;
+    }
+    port "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.1048975768._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_basic_1048975768 {
+        fn l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1048975768____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1048975768____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.14640500._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_basic_14640500 {
+        fn l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_14640500____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_14640500____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.2778424898._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_basic_2778424898 {
+        fn l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_2778424898____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_2778424898____hygCtx___hyg_2____boxed;
     }
     port "Lean.Elab.Do.warnIntrinsicExperimental" = crate::do_::basic::warn_intrinsic_experimental {
         fn l_Lean_Elab_Do_warnIntrinsicExperimental(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::Syntax, x6: lean_types::lean::message::MessageData) -> lean_obj::Obj;

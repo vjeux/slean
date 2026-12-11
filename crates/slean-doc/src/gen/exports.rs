@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 103602410df14859
+//! ports.txt fingerprint: b358b5e4230f3792
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1478,6 +1478,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_doc_deferred {
         fn l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_initFn_00___x40_Lean_Elab_DocString_Builtin_Postponed_3257731387____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_initFn_00___x40_Lean_Elab_DocString_Builtin_Postponed_3257731387____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3985216099._hygCtx._hyg.2" = crate::options_startup::init_fn_builtin_handlers_ref {
+        fn l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn_00___x40_Lean_Elab_DocString_Builtin_Postponed_3985216099____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn_00___x40_Lean_Elab_DocString_Builtin_Postponed_3985216099____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_Builtin_Postponed_1706582166____hygCtx___hyg_8_ = crate::gen_constants::c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8;
     global l_Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_Builtin_Postponed_1858815893____hygCtx___hyg_8_ = crate::gen_constants::c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8;

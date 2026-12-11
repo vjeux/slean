@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ec50e1648d796cb5
+//! ports.txt fingerprint: f6d1c8fab552cd24
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -548,6 +548,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_CCPOProdProjs(x0: &lean_obj::Nat, x1: lean_types::lean::expr::Expr) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
         boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_CCPOProdProjs___boxed;
     }
+    port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.486719255._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_induction_486719255 {
+        fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_486719255____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_486719255____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -583,6 +587,10 @@ lean_obj::export! {
     port "Lean.Elab.partialFixpoint" = crate::elab::pre_definition::partial_fixpoint::driver::partial_fixpoint {
         fn l_Lean_Elab_partialFixpoint(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_partialFixpoint___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Main.1869300320._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_main_1869300320 {
+        fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Main_1869300320____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Main_0__initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Main_1869300320____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1226,6 +1234,10 @@ lean_obj::export! {
         fn l_Lean_Elab_WF_preprocess(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_preprocess___boxed;
     }
+    port "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Preprocess.1389474921._hygCtx._hyg.2" = crate::trace_startup::init_fn_wf_preprocess_simp_extension {
+        fn l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Preprocess_1389474921____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Preprocess_1389474921____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1302,6 +1314,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkMatchArgPusher" = crate::elab::pre_definition::wf::unfold::mk_match_arg_pusher {
         fn l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_mkMatchArgPusher(x0: lean_types::init::prelude::Name, x1: lean_types::lean::meta::r#match::matcher_info::MatcherInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_mkMatchArgPusher___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Unfold.417821031._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_unfold_417821031 {
+        fn l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Unfold_417821031____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Unfold_417821031____hygCtx___hyg_2____boxed;
     }
 }
 

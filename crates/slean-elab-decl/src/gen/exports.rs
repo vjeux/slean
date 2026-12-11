@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 00d2de5b6829bd10
+//! ports.txt fingerprint: e1fa7be6e44134cc
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -55,6 +55,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabCoinductive" = crate::coinductive::elab_coinductive {
         fn l_Lean_Elab_Command_elabCoinductive(x0: lean_obj::LArray<lean_types::lean::elab::coinductive::CoinductiveElabData>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Command_elabCoinductive___boxed;
+    }
+    port "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.Coinductive.793488904._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_coinductive_793488904 {
+        fn l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Coinductive_793488904____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Coinductive_793488904____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -632,6 +636,10 @@ lean_obj::export! {
         boxed l_Lean_Elab_Command_isMutualInductive___boxed;
         red_arg l_Lean_Elab_Command_isMutualInductive___redArg(x1, x2, x3 borrowed) boxed l_Lean_Elab_Command_isMutualInductive___redArg___boxed;
     }
+    port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualInductive.3220189436._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_mutual_inductive_3220189436 {
+        fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_MutualInductive_3220189436____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_MutualInductive_3220189436____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1075,6 +1083,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::structure::State, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___boxed;
         red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_structure_771155504 {
+        fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_771155504____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_771155504____hygCtx___hyg_2____boxed;
     }
 }
 

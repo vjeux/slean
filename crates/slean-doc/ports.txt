@@ -326,7 +326,7 @@ _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.406
 _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4 = options_startup::init_fn_linter_doc_deferred
 # register_builtin_option initFns, continued (compiler-ir, for the modules' owners, agreed per module)
 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2573617544._hygCtx._hyg.4 = options_startup::init_fn_doc_verso_suggestions
-# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3985216099._hygCtx._hyg.2 = options_startup::init_fn_builtin_handlers_ref
+_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3985216099._hygCtx._hyg.2 = options_startup::init_fn_builtin_handlers_ref
 # Lean.DocString (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.DocString --all at 54671572).
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString's own On or replaced declarations): Lean.findMarkdownDocString?
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString's own On or replaced declarations): Lean.findMarkdownDocString?._redArg
