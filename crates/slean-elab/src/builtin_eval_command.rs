@@ -746,17 +746,599 @@ pub fn add_and_compile_expr_for_eval(
     Ok(priv_name)
 }
 
-// ----- `elabEvalCoreUnsafe`
+// ----- `elabEvalCoreUnsafe`: the whole pipeline (`mkAct`, `mkMAct?`, the evaluated actions) in
+// Rust, no compiled lambda of this module.
 
-lean_obj::import! {
-    pap fn eval_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__0___boxed" / 1;
-    pap fn mk_format_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkFormat___boxed" / 6;
-    pap fn mk_message_data_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkMessageData___boxed" / 6;
-    pap fn eval_lam_1_pap(term: lean_obj::Obj, expected: lean_obj::Obj, decl_name: lean_obj::Obj, bang: lean_obj::Obj, mk_format: lean_obj::Obj, lam_0: lean_obj::Obj, mk_message_data: lean_obj::Obj, leaf: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__1___boxed" / 15;
-    pap fn eval_lam_2_pap(decl_name: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__2___boxed" / 10;
-    pap fn run_term_elab_m_pap(e: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_runTermElabM___boxed" / 5;
-    pap fn eval_lam_3_pap(run: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabEvalCoreUnsafe___lam__3___boxed" / 4;
+/// How `mkAct`'s value becomes a message: `MessageData` itself (`mkMessageData`), or a `Format`
+/// (`mkFormat`) then `MessageData.ofFormat` when `MessageData.ofFormat` is not in scope.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EvalRepr {
+    MessageData,
+    Format,
+}
+
+impl EvalRepr {
+    /// `mkT e`.
+    fn mk_t(
+        self,
+        m: &mut lean_types::monad::MetaM<'_>,
+        e: lean_types::lean::expr::Expr,
+    ) -> R<lean_types::lean::expr::Expr> {
+        match self {
+            EvalRepr::MessageData => mk_message_data(m, e),
+            EvalRepr::Format => mk_format(m, e),
+        }
+    }
+
+    /// `toMessageData v`: `id`, or `MessageData.ofFormat`.
+    fn to_message_data(self, v: lean_obj::Obj) -> lean_obj::Obj {
+        match self {
+            EvalRepr::MessageData => v,
+            EvalRepr::Format => lean_calls::lean::message::of_format(
+                <lean_types::init::data::format::basic::Format as lean_obj::Value>::from_obj(v),
+            )
+            .into_obj(),
+        }
+    }
+}
+
+/// The monads `mkMAct?` tries, in this order.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EvalMonad {
+    Command,
+    Term,
+    Meta,
+    Core,
+    Io,
+}
+
+const EVAL_MONADS: [EvalMonad; 5] = [
+    EvalMonad::Command,
+    EvalMonad::Term,
+    EvalMonad::Meta,
+    EvalMonad::Core,
+    EvalMonad::Io,
+];
+
+impl EvalMonad {
+    fn name(self) -> Name {
+        match self {
+            EvalMonad::Command => name(&["Lean", "Elab", "Command", "CommandElabM"]),
+            EvalMonad::Term => name(&["Lean", "Elab", "Term", "TermElabM"]),
+            EvalMonad::Meta => name(&["Lean", "Meta", "MetaM"]),
+            EvalMonad::Core => name(&["Lean", "Core", "CoreM"]),
+            EvalMonad::Io => name(&["IO"]),
+        }
+    }
+
+    fn of_tag(t: usize) -> Self {
+        EVAL_MONADS[t]
+    }
+}
+
+/// `MessageData.ofFormat ""`: a `Unit` action's message (`pure ""`).
+fn empty_eval_message() -> lean_obj::Obj {
+    lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+        LString::new(""),
+    ))
+    .into_obj()
+}
+
+/// `MonadEvalT.monadEval mf` in `CommandElabM`, with this stage's instances: `mf` (an action of
+/// `mc` that `evalConst` produced) run in `CommandElabM` itself, through `liftTermElabM` for
+/// `TermElabM`, and lifted into `TermElabM` first for `MetaM`, `CoreM` and `IO` (an `IO.Error`
+/// becoming an error at the reference, as `liftIO` does).
+fn run_evaluated(m: &mut CommandM<'_>, mc: EvalMonad, mf: &lean_obj::Obj) -> R<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    match mc {
+        EvalMonad::Command => Closure::cast_ref(mf)
+            .call(m, vec![])
+            .map_err(Exception::from_obj),
+        EvalMonad::Term => crate::command::lift_term_elab_m(m, mf.clone()),
+        EvalMonad::Meta | EvalMonad::Core | EvalMonad::Io => {
+            let lifted = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                vec![mf.clone(), lean_obj::Obj::boxed(mc as usize)],
+                0,
+                |tm, caps, _args| {
+                    let mf = Closure::cast_ref(&caps[0]);
+                    match EvalMonad::of_tag(caps[1].unbox().unwrap_or(0)) {
+                        EvalMonad::Meta => mf.call(tm.inner_mut(), vec![]),
+                        EvalMonad::Core => mf.call(tm.inner_mut().inner_mut(), vec![]),
+                        _ => mf.call(&mut lean_obj::monad::Io::new(), vec![]).map_err(|e| {
+                            use lean_types::lean::core_m::ContextApi as _;
+                            let r = tm.inner().inner().ctx().r#ref().clone();
+                            let e = <lean_types::init::system::io_error::Error as lean_obj::Value>::from_obj(e);
+                            let s = lean_calls::init::system::io_error::to_string(e);
+                            let msg = lean_calls::lean::message::of_format(
+                                lean_types::init::data::format::basic::Format::text(s),
+                            );
+                            Exception::error(r, msg).into_obj()
+                        }),
+                    }
+                },
+            );
+            crate::command::lift_term_elab_m(m, lean_obj::Value::into_obj(lifted))
+        }
+    }
+}
+
+/// An `EvalAction`'s `eval` for `mf`: the value as a message
+/// (`toMessageData <$> MonadEvalT.monadEval mf`), or `""` for a `Unit` action
+/// (`do MonadEvalT.monadEval mf; pure ""`, `repr` absent).
+fn eval_monadic(mc: EvalMonad, repr: Option<EvalRepr>, mf: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let repr_tag = match repr {
+        None => 0,
+        Some(EvalRepr::MessageData) => 1,
+        Some(EvalRepr::Format) => 2,
+    };
+    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
+        vec![
+            mf,
+            lean_obj::Obj::boxed(mc as usize),
+            lean_obj::Obj::boxed(repr_tag),
+        ],
+        0,
+        |m, caps, _args| {
+            let mc = EvalMonad::of_tag(caps[1].unbox().unwrap_or(0));
+            let v = run_evaluated(m, mc, &caps[0]).map_err(|e| e.into_obj())?;
+            Ok(match caps[2].unbox() {
+                Some(1) => EvalRepr::MessageData.to_message_data(v),
+                Some(2) => EvalRepr::Format.to_message_data(v),
+                _ => empty_eval_message(),
+            })
+        },
+    )
+    .into_obj()
+}
+
+/// An `EvalAction`'s `eval` for a pure value: `pure r`.
+fn eval_pure(r: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
+        vec![r],
+        0,
+        |_m, caps, _args| Ok(caps[0].clone()),
+    )
+    .into_obj()
+}
+
+/// `{ eval, printVal }` (`EvalAction`, private).
+fn eval_action(
+    eval: lean_obj::Obj,
+    print_val: Option<lean_types::lean::expr::Expr>,
+) -> lean_obj::Obj {
+    let pv = match print_val {
+        Some(t) => lean_types::Option::some(t).into_obj(),
+        None => lean_types::Option::<lean_types::lean::expr::Expr>::none().into_obj(),
+    };
+    lean_obj::Obj::new_ctor(0, [eval, pv], 0).finish()
+}
+
+/// `!Elab.inServer.get (← getOptions)`: `evalConst`'s `checkMeta`.
+fn eval_check_meta(m: &mut lean_types::monad::TermM<'_>) -> bool {
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    !lean_calls::lean::data::options::option_get_bool(opts, name(&["Elab", "inServer"]), false)
+}
+
+/// `evalConst α declName checkMeta` in TermElabM: a silent abort for a declaration whose
+/// compilation failed, an evaluation error thrown as its message.
+fn term_eval_const(
+    m: &mut lean_types::monad::TermM<'_>,
+    decl: &Name,
+    check_meta: bool,
+) -> R<lean_obj::Obj> {
+    use lean_types::init::prelude::ExceptView;
+    let env = m.inner().inner().with_state(|st| st.env().clone());
+    if lean_calls::lean::monad_env::has_compile_error(env.clone(), decl.clone()) {
+        return Err(Exception::internal(
+            lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+                .get()
+                .clone(),
+            lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        ));
+    }
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let r =
+        lean_calls::lean::environment::eval_const::<lean_obj::Obj>(&env, &opts, decl, check_meta);
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => {
+            let msg = lean_calls::lean::message::string_to_message_data(a0.clone());
+            term_throw_error(m, msg)
+        }
+        _ => unreachable!("an Except"),
+    }
+}
+
+/// `observing? x` in TermElabM: `none` (the state put back, its info trees kept) when `x` throws
+/// a catchable exception.
+fn term_observing<A>(
+    m: &mut lean_types::monad::TermM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> R<A>,
+) -> R<Option<A>> {
+    let s = lean_calls::lean::elab::term::term_elab_m::save_state(m)?;
+    match x(m) {
+        Ok(a) => Ok(Some(a)),
+        Err(ex) if is_uncatchable(&ex) => Err(ex),
+        Err(_) => {
+            lean_calls::lean::elab::term::term_elab_m::restore(m, s, false)?;
+            Ok(None)
+        }
+    }
+}
+
+/// `withLocalDeclD `x ty fun x => k x` at the `MetaM` layer.
+fn with_local_x<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ty: lean_types::lean::expr::Expr,
+    k: impl FnOnce(&mut lean_types::monad::MetaM<'_>, lean_types::lean::expr::Expr) -> R<T>,
+) -> R<T> {
+    slean_meta::scoped::with_local_decl_imp(
+        m,
+        name(&["x"]),
+        lean_types::lean::expr::BinderInfo::Default,
+        ty,
+        0,
+        k,
+    )
+}
+
+/// `mkMAct? mc m e`: `MonadEvalT.monadEval e` elaborated for the monad `mc` (none when that
+/// fails), compiled (`Unit`, or mapped by `mkT` to a message representation) and evaluated.
+fn mk_m_act(
+    m: &mut lean_types::monad::TermM<'_>,
+    mc: EvalMonad,
+    repr: EvalRepr,
+    decl_name: &Name,
+    bang: bool,
+    e: &lean_types::lean::expr::Expr,
+) -> R<Option<lean_obj::Obj>> {
+    use lean_types::lean::expr::Expr;
+    let args = vec![
+        lean_types::Option::<Expr>::none(),
+        lean_types::Option::some(lean_calls::lean::expr::mk_const(
+            mc.name(),
+            lean_types::List::nil(),
+        )),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::some(e.clone()),
+    ];
+    let Some(e2) = term_observing(m, |m| {
+        lean_calls::lean::meta::app_builder::mk_app_opt_m(
+            m.inner_mut(),
+            name(&["MonadEvalT", "monadEval"]),
+            lean_obj::LArray::from_vec(args),
+        )
+    })?
+    else {
+        return Ok(None);
+    };
+    let e_type = lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(&e2));
+    let unit = lean_calls::lean::expr::mk_const(name(&["Unit"]), lean_types::List::nil());
+    if slean_meta::basic::MetaOps::is_def_eq(m.inner_mut(), e_type.clone(), unit)? {
+        let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), e2, bang)?;
+        let check_meta = eval_check_meta(m);
+        let mf = term_eval_const(m, &decl, check_meta)?;
+        return Ok(Some(eval_action(eval_monadic(mc, None, mf), None)));
+    }
+    let rf = with_local_x(m.inner_mut(), e_type.clone(), |mm, x| {
+        let r = repr.mk_t(mm, x.clone())?;
+        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            mm,
+            &lean_obj::LArray::from_vec(vec![x]),
+            r,
+            false,
+            true,
+            false,
+            true,
+            1,
+        )
+    })?;
+    let r = lean_calls::lean::meta::app_builder::mk_app_m(
+        m.inner_mut(),
+        name(&["Functor", "map"]),
+        lean_obj::LArray::from_vec(vec![rf, e2]),
+    )?;
+    let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), r, bang)?;
+    let check_meta = eval_check_meta(m);
+    let mf = term_eval_const(m, &decl, check_meta)?;
+    Ok(Some(eval_action(
+        eval_monadic(mc, Some(repr), mf),
+        Some(e_type),
+    )))
+}
+
+/// `mkAct toMessageData mkT e`: the first monad `e` adapts to, else `e` as a pure value
+/// (with a `MonadEval` diagnosis when `mkT` fails on a monadic value it could represent).
+fn mk_act(
+    m: &mut lean_types::monad::TermM<'_>,
+    repr: EvalRepr,
+    decl_name: &Name,
+    bang: bool,
+    e: lean_types::lean::expr::Expr,
+) -> R<lean_obj::Obj> {
+    use slean_meta::basic::MetaOps as _;
+    for mc in EVAL_MONADS {
+        if let Some(act) = mk_m_act(m, mc, repr, decl_name, bang, &e)? {
+            return Ok(act);
+        }
+    }
+    let r = match repr.mk_t(m.inner_mut(), e.clone()) {
+        Ok(r) => r,
+        Err(ex) if is_uncatchable(&ex) => return Err(ex),
+        Err(ex) => {
+            // Whether the value is monadic for a representable value (`failure`/`guard` throw).
+            let diag = (|| -> R<bool> {
+                let ty = m.inner_mut().infer_type(e.clone())?;
+                let Some(p) = lean_calls::lean::meta::coe::is_type_app_q(m.inner_mut(), ty)?
+                    .get()
+                    .cloned()
+                else {
+                    return Ok(false);
+                };
+                let (mon, arg) = (p.fst().clone(), p.snd().clone());
+                if lean_calls::lean::meta::app_builder::is_monad_q(m.inner_mut(), mon)?
+                    .get()
+                    .is_none()
+                {
+                    return Ok(false);
+                }
+                with_local_x(m.inner_mut(), arg, |mm, x| repr.mk_t(mm, x))?;
+                Ok(true)
+            })();
+            match diag {
+                Err(inner) if is_uncatchable(&inner) => return Err(inner),
+                Err(_) | Ok(false) => return Err(ex),
+                Ok(true) => {
+                    let ty = m.inner_mut().infer_type(e.clone())?;
+                    let parts = [
+                        msg_text("Unable to synthesize `"),
+                        lean_calls::lean::message::of_const_name(name(&["MonadEval"]), false),
+                        msg_text("` instance to adapt"),
+                        lean_calls::lean::message::indent_expr(ty),
+                        msg_text("\nto `"),
+                        lean_calls::lean::message::of_const_name(name(&["IO"]), false),
+                        msg_text("` or `"),
+                        lean_calls::lean::message::of_const_name(
+                            name(&["Lean", "Elab", "Command", "CommandElabM"]),
+                            false,
+                        ),
+                        msg_text("`."),
+                    ];
+                    let msg = parts
+                        .into_iter()
+                        .reduce(lean_types::lean::message::MessageData::compose)
+                        .expect("parts");
+                    return term_throw_error(m, msg);
+                }
+            }
+        }
+    };
+    let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), r, bang)?;
+    let check_meta = eval_check_meta(m);
+    let v = term_eval_const(m, &decl, check_meta)?;
+    let r = repr.to_message_data(v);
+    let ty = m.inner_mut().infer_type(e)?;
+    Ok(eval_action(eval_pure(r), Some(ty)))
+}
+
+/// `CommandContextInfo.save` in TermElabM.
+fn term_command_context_info(
+    m: &mut lean_types::monad::TermM<'_>,
+) -> lean_types::lean::elab::info_tree::types::CommandContextInfo {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi as _,
+    };
+    use lean_types::lean::meta::basic::StateApi as _;
+    let core_ctx = m.inner().inner().ctx().clone();
+    let cold = core_ctx.to_cold().clone();
+    let (env, ngen) = m
+        .inner()
+        .inner()
+        .with_state(|st| (st.env().clone(), st.ngen().clone()));
+    let mctx = m.inner().with_state(|st| st.mctx().clone());
+    CommandContextInfo::mk(
+        env,
+        lean_types::Option::none(),
+        cold.file_map().clone(),
+        mctx,
+        lean_calls::lean::core_m::checked_options(&core_ctx),
+        cold.curr_namespace().clone(),
+        cold.open_decls().clone(),
+        ngen,
+    )
+}
+
+/// `withSaveInfoContext x` in TermElabM: `x`'s info trees under the command context.
+fn term_with_save_info_context<A>(
+    m: &mut lean_types::monad::TermM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> R<A>,
+) -> R<A> {
+    use lean_types::lean::elab::info_tree::types::{
+        PartialContextInfo, PartialContextInfoApi as _,
+    };
+    crate::info_tree::main::with_saved_partial_info_context(m, x, |m| {
+        Ok(Some(PartialContextInfo::command_ctx(
+            term_command_context_info(m),
+        )))
+    })
+}
+
+/// The `TermElabM` part of `#eval`: `term` elaborated (no synthetic sorry, no free variable) and
+/// made an `EvalAction` under the declaration name `_eval` (made private), with the info trees
+/// saved under the command context.
+fn eval_term_action(
+    m: &mut lean_types::monad::TermM<'_>,
+    term: Syntax,
+    expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
+    bang: bool,
+) -> R<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let decl_name = name(&["_eval"]);
+    let env = m.inner().inner().with_state(|st| st.env().clone());
+    let priv_name = lean_calls::lean::modifiers::mk_private_name(&env, decl_name.clone());
+    let body = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![
+            term.into_obj(),
+            expected_type.into_obj(),
+            lean_obj::Obj::boxed(bang as usize),
+        ],
+        0,
+        |m, caps, _args| {
+            let term = <Syntax as lean_obj::Value>::from_obj(caps[0].clone());
+            let expected = lean_obj::Value::from_obj(caps[1].clone());
+            let bang = caps[2].unbox() == Some(1);
+            term_with_save_info_context(m, |m| eval_term_body(m, term, expected, bang))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    crate::term::term_elab_m::with_decl_name(m, priv_name, body.into_obj())
+}
+
+/// `withSaveInfoContext`'s body in `#eval`'s `TermElabM` part.
+fn eval_term_body(
+    m: &mut lean_types::monad::TermM<'_>,
+    term: Syntax,
+    expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
+    bang: bool,
+) -> R<lean_obj::Obj> {
+    let e = elab_term_for_eval(m, term, expected_type)?;
+    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+        return term_throw_abort(m);
+    }
+    if lean_calls::lean::expr::expr_has_f_var(&e) {
+        let st = lean_calls::lean::util::collect_f_vars::collect_f_vars(collect_f_vars_init(), e);
+        let fvar_ids = {
+            use lean_types::lean::util::collect_f_vars::StateApi as _;
+            st.fvar_ids().clone()
+        };
+        let tick = msg_text("`");
+        let items: Vec<_> = fvar_ids
+            .iter()
+            .map(|id| {
+                let fv = lean_calls::lean::message::of_expr(lean_types::lean::expr::Expr::fvar(
+                    id.clone(),
+                ));
+                lean_types::lean::message::MessageData::compose(
+                    lean_types::lean::message::MessageData::compose(tick.clone(), fv),
+                    tick.clone(),
+                )
+            })
+            .collect();
+        let fvar_msg = lean_calls::lean::message::and_list(lean_types::List::from_vec(items));
+        // `fvarIds.size.plural` (`""`, or `m!"s"`).
+        let plural = if fvar_ids.len() == 1 {
+            lean_calls::lean::message::NIL.get().clone()
+        } else {
+            lean_types::lean::message::MessageData::compose(
+                lean_calls::lean::message::NIL.get().clone(),
+                msg_text("s"),
+            )
+        };
+        let msg = lean_types::lean::message::MessageData::compose(
+            lean_types::lean::message::MessageData::compose(
+                lean_types::lean::message::MessageData::compose(
+                    msg_text("Cannot evaluate, contains free variable"),
+                    plural,
+                ),
+                msg_text(" "),
+            ),
+            fvar_msg,
+        );
+        return term_throw_error(m, msg);
+    }
+    let env = m.inner().inner().with_state(|st| st.env().clone());
+    let repr = if lean_calls::lean::environment::contains(
+        env,
+        name(&["Lean", "MessageData", "ofFormat"]),
+        true,
+    ) {
+        EvalRepr::MessageData
+    } else {
+        EvalRepr::Format
+    };
+    mk_act(m, repr, &name(&["_eval"]), bang, e)
+}
+
+/// `{}` for `collectFVars`: an empty visited set, fvar set and fvar list.
+fn collect_f_vars_init() -> lean_types::lean::util::collect_f_vars::State {
+    use lean_obj::Value as _;
+    // `Std.HashSet` (`Raw.mk 0 (Array.replicate 16 .nil)`), `NameSet` (`leaf`), `#[]`.
+    let buckets = lean_obj::LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
+    let visited = lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Nat::from_u64(0).into_obj(), buckets.into_obj()],
+        0,
+    )
+    .finish();
+    let fvar_ids = lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![]);
+    <lean_types::lean::util::collect_f_vars::State as lean_obj::Value>::from_obj(
+        lean_obj::Obj::new_ctor(
+            0,
+            [visited, lean_obj::Obj::boxed(1), fvar_ids.into_obj()],
+            0,
+        )
+        .finish(),
+    )
+}
+
+/// `withoutModifyingEnv x` in CommandElabM (`withEnv (← getEnv).unlockAsync x`).
+fn cmd_without_modifying_env<T>(
+    m: &mut CommandM<'_>,
+    x: impl FnOnce(&mut CommandM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::elab::command::StateApi as _;
+    let saved = m.with_state(|s| s.env().clone());
+    let env = lean_calls::lean::environment::unlock_async(saved.clone());
+    m.state().update(|s| s.with_env(env));
+    let r = x(m);
+    m.state().update(|s| s.with_env(saved));
+    r
+}
+
+/// `#eval`'s action in CommandElabM: the `EvalAction` made without modifying the environment,
+/// then run; `Sum.inl ex` for a non-interrupt exception, `Sum.inr (res, printVal?)` otherwise.
+fn eval_try(
+    m: &mut CommandM<'_>,
+    term: Syntax,
+    expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
+    bang: bool,
+) -> R<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let r = (|| -> R<lean_obj::Obj> {
+        let elab_fn =
+            lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                vec![
+                    term.into_obj(),
+                    expected_type.into_obj(),
+                    lean_obj::Obj::boxed(bang as usize),
+                ],
+                1,
+                |m, caps, _args| {
+                    let term = <Syntax as lean_obj::Value>::from_obj(caps[0].clone());
+                    let expected = lean_obj::Value::from_obj(caps[1].clone());
+                    eval_term_action(m, term, expected, caps[2].unbox() == Some(1))
+                        .map_err(|e| e.into_obj())
+                },
+            );
+        let act = cmd_without_modifying_env(m, |m| {
+            crate::command::run_term_elab_m(m, elab_fn.into_obj())
+        })?;
+        let c = act.ctor().expect("an EvalAction").clone();
+        let res = lean_obj::closure::Closure::cast_ref(c.field(0))
+            .call(m, vec![])
+            .map_err(Exception::from_obj)?;
+        Ok(lean_obj::Obj::new_ctor(0, [res, c.field(1).clone()], 0).finish())
+    })();
+    match r {
+        Ok(p) => Ok(lean_obj::Obj::new_ctor(1, [p], 0).finish()),
+        Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) => Err(ex),
+        Err(ex) => Ok(lean_obj::Obj::new_ctor(0, [ex.into_obj()], 0).finish()),
+    }
 }
 
 /// The current scope's option `n` (`Bool`, default `d`).
@@ -771,8 +1353,7 @@ fn cmd_bool_option(m: &mut CommandM<'_>, n: &[&str], d: bool) -> R<bool> {
 }
 
 /// `elabEvalCoreUnsafe bang tk term expectedType?`: `#eval`/`#eval!` at `tk`: the term's action
-/// built and run with its output streams isolated (the action itself is the compiled `mkAct`
-/// pipeline, run by `runTermElabM`); its captured output, then its exception or its value (with
+/// built and run with its output streams isolated (`mkAct`'s action, made by `runTermElabM`); its captured output, then its exception or its value (with
 /// its type under `eval.type`) are logged.
 pub fn elab_eval_core_unsafe(
     m: &mut CommandM<'_>,
@@ -781,29 +1362,12 @@ pub fn elab_eval_core_unsafe(
     term: Syntax,
     expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
 ) -> R<()> {
-    use lean_obj::Value as _;
-    let decl_name = name(&["_eval"]).into_obj();
-    let lam_1 = eval_lam_1_pap(
-        term.into_obj(),
-        expected_type.into_obj(),
-        decl_name.clone(),
-        lean_obj::Obj::boxed(bang as usize),
-        mk_format_pap().into_obj(),
-        eval_lam_0_pap().into_obj(),
-        mk_message_data_pap().into_obj(),
-        // `{}` (an empty `NameSet`: the tree map's `leaf`, a nullary constructor).
-        lean_obj::Obj::boxed(1),
-    )
-    .into_obj();
-    let lam_2 = eval_lam_2_pap(decl_name, lam_1).into_obj();
     crate::builtin_command::with_ref_cmd(m, tk, |m| {
-        let run = run_term_elab_m_pap(lean_obj::Obj::boxed(0), lam_2).into_obj();
-        let act = eval_lam_3_pap(run).into_obj();
         let isolate = cmd_bool_option(m, &["stderrAsMessages"], true)?;
-        let r = crate::isolated_streams::with_isolated_streams(m, act, isolate as u8)?;
-        let c = r.ctor().expect("a pair");
-        let (output, ex_or_res) = (c.field(0).clone(), c.field(1).clone());
-        let output = LString::from_obj(output);
+        let (output, ex_or_res) =
+            crate::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
+                eval_try(m, term, expected_type, bang)
+            })?;
         if !output.as_str().is_empty() {
             let msg = lean_calls::lean::message::of_format(
                 lean_types::init::data::format::basic::Format::text(output),

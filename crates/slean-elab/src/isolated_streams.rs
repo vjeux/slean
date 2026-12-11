@@ -8,15 +8,15 @@ use lean_obj::LString;
 use lean_obj::monad::MonadHandle;
 use lean_types::lean::exception::Exception;
 
-/// `IO.FS.withIsolatedStreams act isolateStderr`: the monadic action `act` with stdin reading an
-/// empty buffer and stdout (and stderr when `isolateStderr`) writing another, the streams put
-/// back afterwards (`try … finally`); `(output, result)`, the output decoded as UTF-8 (a
-/// `String.fromUTF8!` panic and `""` when invalid).
-pub fn with_isolated_streams<H: MonadHandle>(
+/// `IO.FS.withIsolatedStreams x isolateStderr` for a Rust computation `x`: `x` with stdin
+/// reading an empty buffer and stdout (and stderr when `isolateStderr`) writing another, the
+/// streams put back afterwards (`try … finally`); `(output, result)`, the output decoded as
+/// UTF-8 (a `String.fromUTF8!` panic and `""` when invalid).
+pub fn with_isolated_streams_with<H, T>(
     m: &mut H,
-    act: lean_obj::Obj,
-    isolate_stderr: u8,
-) -> Result<lean_obj::Obj, Exception> {
+    isolate_stderr: bool,
+    x: impl FnOnce(&mut H) -> Result<T, Exception>,
+) -> Result<(LString, T), Exception> {
     use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdin, set_stdout};
     use lean_obj::Value as _;
     // `{ : Stream.Buffer }`: `⟨ByteArray.empty, 0⟩`.
@@ -40,10 +40,8 @@ pub fn with_isolated_streams<H: MonadHandle>(
     let s_out = of_buffer(b_out.clone().into_obj());
     let prev_in = set_stdin(s_in);
     let prev_out = set_stdout(s_out.clone());
-    let prev_err = (isolate_stderr != 0).then(|| set_stderr(s_out));
-    let r = lean_obj::closure::Closure::cast_ref(&act)
-        .call(m, vec![])
-        .map_err(Exception::from_obj);
+    let prev_err = isolate_stderr.then(|| set_stderr(s_out));
+    let r = x(m);
     if let Some(p) = prev_err {
         set_stderr(p);
     }
@@ -69,5 +67,21 @@ pub fn with_isolated_streams<H: MonadHandle>(
         );
         lean_calls::init::prelude::panic_core(&inst, msg)
     };
+    Ok((out, r))
+}
+
+/// `IO.FS.withIsolatedStreams act isolateStderr` for a monadic action `act` (a Lean closure
+/// run on `m`): `(output, result)` as a Lean pair.
+pub fn with_isolated_streams<H: MonadHandle>(
+    m: &mut H,
+    act: lean_obj::Obj,
+    isolate_stderr: u8,
+) -> Result<lean_obj::Obj, Exception> {
+    use lean_obj::Value as _;
+    let (out, r) = with_isolated_streams_with(m, isolate_stderr != 0, |m| {
+        lean_obj::closure::Closure::cast_ref(&act)
+            .call(m, vec![])
+            .map_err(Exception::from_obj)
+    })?;
     Ok(lean_obj::Obj::new_ctor(0, [out.into_obj(), r], 0).finish())
 }
