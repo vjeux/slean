@@ -423,3 +423,80 @@ pub mod exports {
         super::collect(m, &mvar_id, &config)
     }
 }
+
+/// The collector's functions at Lean's `Collector.M` (`ReaderT Context (StateRefT Result
+/// MetaM)`), over the Rust ones above: the configuration and the result cell read into `St`, the
+/// result written back whatever the outcome.
+pub mod m_entries {
+    use super::*;
+    use lean_types::monad::TryCollectorM;
+
+    fn at_m<T>(
+        m: &mut TryCollectorM<'_>,
+        f: impl FnOnce(&mut MetaM<'_>, &mut St) -> MetaResult<T>,
+    ) -> MetaResult<T> {
+        let mut st = St {
+            config: m.ctx().config().clone(),
+            result: m.with_state(|s| s.clone()),
+        };
+        let r = f(m.inner_mut(), &mut st);
+        m.state().set(st.result);
+        r
+    }
+
+    /// `getConfig`.
+    pub fn get_config(m: &mut TryCollectorM<'_>) -> MetaResult<Config> {
+        at_m(m, |_, st| Ok(super::get_config(st)))
+    }
+    /// `saveConst declName`.
+    pub fn save_const(m: &mut TryCollectorM<'_>, decl_name: Name) -> MetaResult<()> {
+        at_m(m, |_, st| {
+            super::save_const(st, &decl_name);
+            Ok(())
+        })
+    }
+    /// `isEligible declName`.
+    pub fn is_eligible(m: &mut TryCollectorM<'_>, decl_name: &Name) -> MetaResult<bool> {
+        at_m(m, |m, st| super::is_eligible(m, st, decl_name))
+    }
+    /// `saveEqnCandidate declName`.
+    pub fn save_eqn_candidate(m: &mut TryCollectorM<'_>, decl_name: Name) -> MetaResult<()> {
+        at_m(m, |m, st| super::save_eqn_candidate(m, st, &decl_name))
+    }
+    /// `saveUnfoldCandidate declName`.
+    pub fn save_unfold_candidate(m: &mut TryCollectorM<'_>, decl_name: Name) -> MetaResult<()> {
+        at_m(m, |m, st| super::save_unfold_candidate(m, st, &decl_name))
+    }
+    /// `visitConst declName`.
+    pub fn visit_const(m: &mut TryCollectorM<'_>, decl_name: Name) -> MetaResult<()> {
+        at_m(m, |m, st| super::visit_const(m, st, &decl_name))
+    }
+    /// `saveFunInd e declName args`.
+    pub fn save_fun_ind(
+        m: &mut TryCollectorM<'_>,
+        e: Expr,
+        decl_name: Name,
+        args: &LArray<Expr>,
+    ) -> MetaResult<()> {
+        let args: Vec<Expr> = args.iter().cloned().collect();
+        at_m(m, |m, st| super::save_fun_ind(m, st, &e, &decl_name, &args))
+    }
+    /// `saveLibSearchCandidates e`.
+    pub fn save_lib_search_candidates(m: &mut TryCollectorM<'_>, e: Expr) -> MetaResult<()> {
+        at_m(m, |m, st| super::save_lib_search_candidates(m, st, &e))
+    }
+    /// `visitApp e declName args`.
+    pub fn visit_app(
+        m: &mut TryCollectorM<'_>,
+        e: Expr,
+        decl_name: Name,
+        args: &LArray<Expr>,
+    ) -> MetaResult<()> {
+        let args: Vec<Expr> = args.iter().cloned().collect();
+        at_m(m, |m, st| super::visit_app(m, st, &e, &decl_name, &args))
+    }
+    /// `checkInductive localDecl`.
+    pub fn check_inductive(m: &mut TryCollectorM<'_>, local_decl: &LocalDecl) -> MetaResult<()> {
+        at_m(m, |m, st| super::check_inductive(m, st, local_decl))
+    }
+}
