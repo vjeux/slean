@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c20e2ad01cebefdc
+//! ports.txt fingerprint: 5eb5d6b59369e421
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2683,6 +2683,14 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_prettyprinter_formatter_pending;
+    port "Lean.Name.toStringWithToken._at_.Lean.PrettyPrinter.Formatter.identNoAntiquot.formatter.spec_0._lam_0" = crate::formatter::lam_entries::ident_is_token {
+        fn l_Lean_Name_toStringWithToken___at___00Lean_PrettyPrinter_Formatter_identNoAntiquot_formatter_spec__0___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Name_toStringWithToken___at___00Lean_PrettyPrinter_Formatter_identNoAntiquot_formatter_spec__0___lam__0___boxed;
+    }
+    port "Lean.PrettyPrinter.Formatter.categoryFormatterCore._lam_1" = crate::formatter::lam_entries::push_go_left {
+        fn l_Lean_PrettyPrinter_Formatter_categoryFormatterCore___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_PrettyPrinter_Formatter_categoryFormatterCore___lam__1___boxed;
+    }
     port "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.3543717407._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_oneline {
         fn l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_3543717407____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }

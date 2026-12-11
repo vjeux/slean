@@ -612,6 +612,8 @@ Lean.PrettyPrinter.Delaborator.SubExpr.getPos = delab_consts::sub_expr_get_pos
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.instOrElseFormatterM._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3
 # PrettyPrinter.Basic, Formatter and Parenthesizer leftovers (elab-decl; batch switched on after its landing gate):
+# pending (batch off until the landing gate): Lean.Name.toStringWithToken._at_.Lean.PrettyPrinter.Formatter.identNoAntiquot.formatter.spec_0._lam_0 = formatter::lam_entries::ident_is_token
+# pending (batch off until the landing gate): Lean.PrettyPrinter.Formatter.categoryFormatterCore._lam_1 = formatter::lam_entries::push_go_left (via Lean.PrettyPrinter.FormatterM)
 Lean.PrettyPrinter.FormatterM.orElse = formatter::entries_or_else::formatter_m_or_else
 Lean.PrettyPrinter.instOrElseFormatterM = formatter::entries_or_else::inst_or_else_formatter_m
 Lean.PrettyPrinter.OneLine.continuation = formatter::entries_or_else::one_line_continuation
