@@ -2091,6 +2091,8 @@ _private.Lean.Expr.0.Lean.intLEPred = vocab::expr_consts::int_le_pred
 _private.Lean.Expr.0.Lean.intLTPred = vocab::expr_consts::int_lt_pred
 _private.Lean.Expr.0.Lean.intEqPred = vocab::expr_consts::int_eq_pred
 # pending (runtime, reached batch 12): Lean.occursCheck = util::occurs_check::occurs_check
+# pending (runtime, reached batch 12): Std.DTreeMap.Internal.Impl.insert._at_.Lean.MVarIdSet.insert.spec_1._redArg = vocab::expr_odb::spec_entries::dtree_insert_mvar_id
+# pending (runtime, reached batch 12): Std.DTreeMap.Internal.Impl.insert._at_.Lean.instSingletonFVarIdFVarIdSet.spec_1._redArg = vocab::expr_odb::spec_entries::dtree_insert_fvar_id
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format

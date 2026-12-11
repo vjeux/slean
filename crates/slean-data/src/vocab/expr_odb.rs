@@ -274,3 +274,36 @@ pub fn fvar_id_set_of_array(l: &lean_obj::LArray<FVarId>) -> TreeSet<FVarId> {
     l.iter()
         .fold(TreeSet::empty(), |s, f| fvar_id_set_insert(s, f.clone()))
 }
+
+/// Port entries of the tree insertions Lean's compiler specialized for `Lean.Expr`'s id sets.
+pub mod spec_entries {
+    use super::*;
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+
+    /// `Std.DTreeMap.Internal.Impl.insert k v t` at `MVarIdSet.insert`'s order (`MVarId`s by
+    /// `Name.quickCmp` of their names).
+    pub fn dtree_insert_mvar_id(
+        k: lean_obj::Obj,
+        v: lean_obj::Obj,
+        t: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        let k = MVarId::from_obj(k);
+        TreeMap::<MVarId, lean_obj::Obj>::from_obj(t)
+            .insert(|a, b| quick_cmp(a.name(), b.name()), k, v)
+            .into_obj()
+    }
+
+    /// `Std.DTreeMap.Internal.Impl.insert k v t` at `FVarIdSet`'s order (`FVarId`s by
+    /// `Name.quickCmp` of their names).
+    pub fn dtree_insert_fvar_id(
+        k: lean_obj::Obj,
+        v: lean_obj::Obj,
+        t: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        let k = FVarId::from_obj(k);
+        TreeMap::<FVarId, lean_obj::Obj>::from_obj(t)
+            .insert(|a, b| quick_cmp(a.name(), b.name()), k, v)
+            .into_obj()
+    }
+}
