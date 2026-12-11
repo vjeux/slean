@@ -50,9 +50,6 @@ Lean.PrettyPrinter.FormatterM	FormatterM	4	-c-c
 # `ReaderT Context (StateRefT State MetaM)` (runtime's request).
 Lean.PrettyPrinter.Delaborator.DelabM	DelabM	6	-c-c-c
 # `ReaderT Context (StateRefT State MetaM)` and `ReaderT Context (StateRefT Result MetaM)`: the
-# delaborator's top-down analysis and `try?`'s collector (tactic-meta's requests).
-Lean.PrettyPrinter.Delaborator.TopDownAnalyze.AnalyzeM	AnalyzeM	6	-c-c-c
-Lean.Meta.Try.Collector.M	TryCollectorM	6	-c-c-c
 # kernel's LCNF passes: `StateRefT ToMonoM.State CompilerM` and `ReaderT Context (StateRefT State
 # CompilerM)`; a pass's own state is restored.
 Lean.Compiler.LCNF.ToMonoM	ToMonoM	5	r-c-c

@@ -907,34 +907,6 @@ pub type ElimDeadM<'a> = StateLayer<
     CompilerM<'a>,
 >;
 
-/// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.AnalyzeM := ReaderT Context (StateRefT State
-/// MetaM)` (`Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`).
-pub type AnalyzeM<'a> = Layer<
-    'a,
-    crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext,
-    crate::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeState,
-    MetaM<'a>,
->;
-/// [`AnalyzeM`]'s family.
-pub struct AnalyzeFamily;
-impl lean_obj::closure::MonadFamily for AnalyzeFamily {
-    type Handle<'a> = AnalyzeM<'a>;
-}
-
-/// `Lean.Meta.Try.Collector.M := ReaderT Context <| StateRefT Result MetaM`
-/// (`Lean/Meta/Tactic/Try/Collect.lean`).
-pub type TryCollectorM<'a> = Layer<
-    'a,
-    crate::lean::meta::tactic::r#try::collect::Context,
-    crate::lean::meta::tactic::r#try::collect::Result,
-    MetaM<'a>,
->;
-/// [`TryCollectorM`]'s family.
-pub struct TryCollectorFamily;
-impl lean_obj::closure::MonadFamily for TryCollectorFamily {
-    type Handle<'a> = TryCollectorM<'a>;
-}
-
 /// `Lean.Compiler.LCNF.ToMonoM := StateRefT ToMonoM.State CompilerM`
 /// (`Lean/Compiler/LCNF/ToMono.lean`).
 pub type ToMonoM<'a> = StateLayer<'a, crate::lean::compiler::lcnf::to_mono::State, CompilerM<'a>>;
