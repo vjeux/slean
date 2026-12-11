@@ -127,7 +127,7 @@ fn raw_nat(i: usize) -> Expr {
 /// `mkCtorElimType indName`: declares `indName.ctorElimType`.
 fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, ind_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
@@ -181,7 +181,7 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 /// `mkIndCtorElim indName`: declares `indName.ctorElim`.
 fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, ind_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };
@@ -297,7 +297,7 @@ pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     if !has_const(m, &ctor_idx_name(ind_name)) {
         return Ok(());
     }
-    let c = get_const_info(m, ind_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
         return Ok(());
     };
@@ -324,7 +324,7 @@ pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 /// `mkConstructorElim indName`: the per-constructor eliminators `T.ctor.elim`.
 fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
-    let c = get_const_info(m, ind_name)?;
+    let c = slean_core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
         unreachable!()
     };

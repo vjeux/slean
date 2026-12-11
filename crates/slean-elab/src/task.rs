@@ -8,7 +8,7 @@
 //! FR13). Module handed to meta-match by frontend (Dec 11).
 
 use lean_calls::init::system::cancel_token;
-use lean_obj::closure::{Closure, est_out};
+use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::init::system::cancel_token::CancelToken;
@@ -95,11 +95,11 @@ pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     Ok(Prod::new(set.into_obj(), task_map(f, task, 0, true)))
 }
 
-/// `cancelToken.set` as a `BaseIO Unit` action.
+/// `cancelToken.set` as a `BaseIO Unit` action. A `BaseIO` closure returns its value directly,
+/// as compiled `IO.CancelToken.set` does (`BaseIO` cannot fail).
 fn set_hook(tk: &CancelToken) -> Closure {
     Closure::from_fn_with(vec![tk.clone().into_obj()], 1, |caps, _| {
-        let _ = cancel_token::set(CancelToken::cast_ref(&caps[0]));
-        est_out(Ok(Obj::boxed(0)))
+        cancel_token::set(CancelToken::cast_ref(&caps[0]))
     })
 }
 

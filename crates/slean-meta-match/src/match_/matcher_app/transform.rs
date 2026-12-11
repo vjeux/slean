@@ -889,7 +889,10 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
                 m,
                 |m| lean_calls::lean::meta::tactic::refl::refl(m, goal.clone(), true).map(drop),
                 |m, _| {
-                    log_info(m, m!("Cannot close goal after splitting: ", of_goal(&goal)))?;
+                    slean_core::rt::log::log_info(
+                        m,
+                        m!("Cannot close goal after splitting: ", of_goal(&goal)),
+                    )?;
                     lean_calls::lean::meta::tactic::util::admit(m, goal.clone(), true).map(drop)
                 },
             )?;
@@ -907,36 +910,6 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
             on_remaining: None,
         },
     )
-}
-
-/// `logInfo msg` at `MetaM`: `addMessageContextFull`, then CoreM's `logAt` (which `MetaM` lifts) with
-/// the context already added.
-fn log_info(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> R<()> {
-    use lean_calls::lean::core_m as cm;
-    use lean_obj::Value;
-    use lean_types::lean::core_m::ContextApi as _;
-    let data = add_message_context(m, msg)?;
-    let r = m.inner_mut().ctx().r#ref().clone();
-    let id_ctx = lean_obj::Value::from_obj(
-        lean_obj::closure::Closure::from_fn(4, |a| {
-            lean_obj::closure::est_out(Ok(a.into_iter().next().expect("the message")))
-        })
-        .into_obj(),
-    );
-    let act = lean_calls::lean::log::log_at::<lean_obj::Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_LOG_CORE_M.get().clone(),
-        id_ctx,
-        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-        r,
-        data,
-        0, // MessageSeverity.information
-        false,
-    );
-    lean_obj::closure::Closure::from_obj(act)
-        .call(m.inner_mut(), vec![])
-        .map(drop)
-        .map_err(lean_obj::Value::from_obj)
 }
 
 /// `fvar.fvarId!.getUserName`.

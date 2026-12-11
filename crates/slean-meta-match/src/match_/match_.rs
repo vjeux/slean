@@ -486,7 +486,7 @@ fn get_inductive_val_q(m: &mut MetaM<'_>, x: &Expr) -> R<Option<InductiveVal>> {
     let x_type = whnf_d(m, &x_type)?;
     match get_app_fn(&x_type).view() {
         ExprView::Const { decl_name, .. } => {
-            let cinfo = get_const_info(m, decl_name)?;
+            let cinfo = slean_core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
             Ok(match cinfo.view() {
                 ConstantInfoView::InductInfo { val } => Some(val.clone()),
                 _ => None,
@@ -2430,8 +2430,9 @@ pub fn get_mk_matcher_input_in_context(
             ),
         );
     };
-    let matcher_const =
-        lean_calls::lean::declaration::to_constant_val(&get_const_info(m, &matcher_name)?);
+    let matcher_const = lean_calls::lean::declaration::to_constant_val(
+        &slean_core::rt::monad_env::get_const_info(m, (&matcher_name).clone())?,
+    );
     let us = list(vec_of_array(ma.matcher_levels()));
     let matcher_type = lean_calls::lean::core_m::instantiate_type_level_params(
         m.inner_mut(),
@@ -2543,7 +2544,7 @@ pub fn with_mk_matcher_input<T>(
             ),
         );
     };
-    let cinfo = get_const_info(m, matcher_name)?;
+    let cinfo = slean_core::rt::monad_env::get_const_info(m, (matcher_name).clone())?;
     let cval = lean_calls::lean::declaration::to_constant_val(&cinfo);
     let arity = crate::match_::matcher_info::arity(&info);
     m.forall_telescope_reducing_aux(
@@ -2708,7 +2709,13 @@ pub mod pattern_count_entries {
             small(&actual),
             pattern_msgs(&inst.into_obj(), &pats),
         );
-        log_at(m, &r, msg, 2)
+        slean_core::rt::log::log_at(
+            m,
+            &r,
+            msg,
+            lean_types::lean::message::MessageSeverity::Error,
+            false,
+        )
     }
 }
 

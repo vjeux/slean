@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 990996824c393c47
+//! ports.txt fingerprint: 7ba0664b5b3566e7
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -1574,8 +1574,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Diagnostics, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_Elab_Command_Scope, runtime_initialize_Lean_Elab_SetOption, runtime_initialize_Lean_Elab_DeprecatedSyntax, runtime_initialize_Lean_Linter_PersistentLintLog] meta [runtime_initialize_Lean_Parser_Command];
     forward [
-        l_Lean_Elab_Command_initialLinterStates() -> O; // Lean.Elab.Command.initialLinterStates def (Void) : Object
-        l_Lean_Elab_Command_initialLinterStates___boxed(O) -> O; // Lean.Elab.Command.initialLinterStates (boxed)
         l_Lean_Elab_Command_instInhabitedCommandElabM(O) -> O; // Lean.Elab.Command.instInhabitedCommandElabM def (Erased) : Object
         l_Lean_Elab_Command_instInhabitedCommandElabM___redArg() -> O; // Lean.Elab.Command.instInhabitedCommandElabM._redArg def (Void) : Object
         l_Lean_Elab_Command_instInhabitedCommandElabM___redArg___boxed(O) -> O; // Lean.Elab.Command.instInhabitedCommandElabM._redArg (boxed)
@@ -1587,24 +1585,10 @@ lean_obj::export! {
         l_Lean_Elab_Command_instInhabitedStatefulLinter_default___redArg___boxed(O) -> O; // Lean.Elab.Command.instInhabitedStatefulLinter.default._redArg (boxed)
         l_Lean_Elab_Command_instMonadCommandElabM___lam__0___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.instMonadCommandElabM._lam_0 (boxed)
         l_Lean_Elab_Command_instMonadCommandElabM___lam__1___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.instMonadCommandElabM._lam_1 (boxed)
-        l_Lean_Elab_Command_prevLinterStatesTask(O) -> O; // Lean.Elab.Command.prevLinterStatesTask def (@& TObject, Void) : Object
-        l_Lean_Elab_Command_prevLinterStatesTask___boxed(O, O) -> O; // Lean.Elab.Command.prevLinterStatesTask (boxed)
         l_Lean_Elab_Command_registerStatefulLinterImpl(O, O, O, O, O) -> O; // Lean.Elab.Command.registerStatefulLinterImpl def (Erased, Erased, TObject, Object, Object, Void) : Object
         l_Lean_Elab_Command_registerStatefulLinterImpl___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Command.registerStatefulLinterImpl (boxed)
         l_Lean_Elab_Command_registerStatefulLinterImpl___redArg(O, O, O) -> O; // Lean.Elab.Command.registerStatefulLinterImpl._redArg def (TObject, Object, Object, Void) : Object
         l_Lean_Elab_Command_registerStatefulLinterImpl___redArg___boxed(O, O, O, O) -> O; // Lean.Elab.Command.registerStatefulLinterImpl._redArg (boxed)
-        l_Lean_Elab_Command_runLinters(O, O, O, O, O) -> O; // Lean.Elab.Command.runLinters def (TObject, TObject, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_runLintersAsync(O, O, O) -> O; // Lean.Elab.Command.runLintersAsync def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_runLintersAsync___boxed(O, O, O, O) -> O; // Lean.Elab.Command.runLintersAsync (boxed)
-        l_Lean_Elab_Command_runLinters___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Command.runLinters (boxed)
-        l_Lean_Elab_Command_runModuleLinters(O, O, O, O) -> O; // Lean.Elab.Command.runModuleLinters def (Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_runModuleLintersAsync(O, O, O) -> O; // Lean.Elab.Command.runModuleLintersAsync def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_runModuleLintersAsync___boxed(O, O, O, O) -> O; // Lean.Elab.Command.runModuleLintersAsync (boxed)
-        l_Lean_Elab_Command_runModuleLinters___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.runModuleLinters (boxed)
-        l_Lean_Elab_Command_runStatefulLinters(O, O, O, O, O, O) -> O; // Lean.Elab.Command.runStatefulLinters def (TObject, Object, TObject, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_runStatefulLintersAsync(O, O, O) -> O; // Lean.Elab.Command.runStatefulLintersAsync def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_runStatefulLintersAsync___boxed(O, O, O, O) -> O; // Lean.Elab.Command.runStatefulLintersAsync (boxed)
-        l_Lean_Elab_Command_runStatefulLinters___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.runStatefulLinters (boxed)
         l_Lean_liftCommandElabM(O, O, u8, O, O) -> O; // Lean.liftCommandElabM def (Erased, Object, UInt8, @& Object, @& TObject, Void) : Object
         l_Lean_liftCommandElabM___boxed(O, O, O, O, O, O) -> O; // Lean.liftCommandElabM (boxed)
         l_Lean_liftCommandElabM___redArg(O, u8, O, O) -> O; // Lean.liftCommandElabM._redArg def (Object, UInt8, @& Object, @& TObject, Void) : Object
@@ -1613,6 +1597,38 @@ lean_obj::export! {
     aliases [l_Lean_Elab_Command_LinterStateSpec, l_Lean_Elab_Command_instMonadEvalTermElabMCommandElabM, l_Lean_Elab_Command_instTypeNameMacroExpandedSnapshot];
     globals [l_Lean_Elab_Command_commandElabAttribute, l_Lean_Elab_Command_instAddErrorMessageContextCommandElabM, l_Lean_Elab_Command_instAddMessageContextCommandElabM, l_Lean_Elab_Command_instInhabitedLinterState, l_Lean_Elab_Command_instMonadCommandElabM, l_Lean_Elab_Command_instMonadQuotationCommandElabM, l_Lean_Elab_Command_instToSnapshotTreeMacroExpandedSnapshot, l_Lean_Elab_Command_lintersRef, l_Lean_Elab_Command_moduleLintersRef, l_Lean_Elab_Command_showPartialSyntaxErrors, l_Lean_Elab_Command_statefulLintersRef, l_Lean_Elab_Command_Linter_name___autoParam, l_Lean_Elab_Command_ModuleLinter_name___autoParam, l_Lean_Elab_Command_wrapAsyncAsSnapshot___auto__1];
     scalar_globals [];
+    port "Lean.Elab.Command.runLinters" = crate::command_linters::entries::run_linters {
+        fn l_Lean_Elab_Command_runLinters(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::system::promise::Promise<lean_types::lean::elab::info_tree::types::InfoTree>>, x2: lean_types::Option<lean_types::init::system::promise::Promise<lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>>, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_runLinters___boxed;
+    }
+    port "Lean.Elab.Command.runModuleLinters" = crate::command_linters::entries::run_module_linters {
+        fn l_Lean_Elab_Command_runModuleLinters(x0: lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: lean_types::Option<lean_types::init::system::promise::Promise<lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_runModuleLinters___boxed;
+    }
+    port "Lean.Elab.Command.runStatefulLinters" = crate::command_linters::entries::run_stateful_linters {
+        fn l_Lean_Elab_Command_runStatefulLinters(x0: lean_types::init::prelude::Syntax, x1: lean_obj::LArray<lean_obj::Obj>, x2: lean_types::Option<lean_types::init::system::promise::Promise<lean_types::lean::elab::info_tree::types::InfoTree>>, x3: lean_types::Option<lean_types::init::system::promise::Promise<lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>>, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_runStatefulLinters___boxed;
+    }
+    port "Lean.Elab.Command.initialLinterStates" = crate::command_linters::entries::initial_linter_states {
+        fn l_Lean_Elab_Command_initialLinterStates(x0: void) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_Elab_Command_initialLinterStates___boxed;
+    }
+    port "Lean.Elab.Command.prevLinterStatesTask" = crate::command_linters::entries::prev_linter_states_task {
+        fn l_Lean_Elab_Command_prevLinterStatesTask(x0: &lean_types::Option<lean_types::Task<lean_obj::LArray<lean_obj::Obj>>>, x1: void) -> lean_types::Task<lean_obj::LArray<lean_obj::Obj>>;
+        boxed l_Lean_Elab_Command_prevLinterStatesTask___boxed;
+    }
+    port "Lean.Elab.Command.runLintersAsync" = crate::command_linters::entries::run_linters_async {
+        fn l_Lean_Elab_Command_runLintersAsync(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_runLintersAsync___boxed;
+    }
+    port "Lean.Elab.Command.runModuleLintersAsync" = crate::command_linters::entries::run_module_linters_async {
+        fn l_Lean_Elab_Command_runModuleLintersAsync(x0: lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_runModuleLintersAsync___boxed;
+    }
+    port "Lean.Elab.Command.runStatefulLintersAsync" = crate::command_linters::entries::run_stateful_linters_async {
+        fn l_Lean_Elab_Command_runStatefulLintersAsync(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_runStatefulLintersAsync___boxed;
+    }
     port "Lean.Elab.Command.getRef" = crate::command::get_ref {
         fn l_Lean_Elab_Command_getRef(x0: slot, x1: slot cell, x2: void) -> eio lean_types::init::prelude::Syntax via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_getRef___boxed;
@@ -8758,6 +8774,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Types, runtime_initialize_Lean_Util_Trace, runtime_initialize_Lean_Elab_InfoTree_Basic] meta [];
     forward [
+        l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3(O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 def (Object, Void) : Object
+        l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3___boxed(O, O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 (boxed)
         l_Lean_Language_SnapshotTask_ReportingRange_ctorElim(O, O, O, O, O) -> O; // Lean.Language.SnapshotTask.ReportingRange.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
         l_Lean_Language_SnapshotTask_ReportingRange_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Language.SnapshotTask.ReportingRange.ctorElim (boxed)
         l_Lean_Language_SnapshotTask_ReportingRange_ctorElim___redArg(O, O) -> O; // Lean.Language.SnapshotTask.ReportingRange.ctorElim._redArg def (TObject, TObject) : TObject
