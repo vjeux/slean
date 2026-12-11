@@ -533,3 +533,184 @@ pub fn use_diagnostic_msg_lam_0(_u: Obj) -> Obj {
     )))
     .into_obj()
 }
+
+// ----- The methods of `CoreM`'s instances above (src/Lean/CoreM.lean), each an exported lambda
+// over `CoreM`'s context and state reference -----
+
+type CoreCtx = lean_types::lean::core_m::Context;
+type CoreState = lean_types::lean::core_m::State;
+
+fn core_ctx(ctx: &Obj) -> &CoreCtx {
+    CoreCtx::cast_ref(ctx)
+}
+fn core_cold(ctx: &Obj) -> &lean_types::lean::core_m::Cold {
+    use lean_types::lean::core_m::ContextApi;
+    core_ctx(ctx).to_cold()
+}
+fn core_state(st: &Obj) -> lean_obj::monad::LeanRef<CoreState> {
+    lean_obj::monad::LeanRef::new(st.clone()).expect("CoreM's state: an ST.Ref")
+}
+/// `pure v` in `CoreM`.
+fn core_ok(v: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(v))
+}
+/// `x` under the context `ctx`, on the same state.
+fn core_run_with(x: &Obj, ctx: Obj, st: &Obj) -> Obj {
+    Closure::cast_ref(x).apply3(ctx, st.clone(), Obj::boxed(0))
+}
+
+/// `getRef := return (← read).ref`.
+pub fn core_ref_get_ref_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ContextApi;
+    core_ok(core_ctx(ctx).r#ref().clone().into_obj())
+}
+/// `withRef ref x := withReader (fun ctx => { ctx with ref := ref }) x`.
+pub fn core_ref_with_ref_l(r: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ContextApi;
+    let ctx = core_ctx(ctx).clone().with_ref(Syntax::from_obj(r));
+    core_run_with(&x, ctx.into_obj(), st)
+}
+/// `getEnv := return (← get).env`.
+pub fn core_env_get_env(_ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    core_ok(core_state(st).get().env().clone().into_obj())
+}
+/// `modifyEnv f := modify fun s => { s with env := f s.env, cache := {} }`.
+pub fn core_env_modify_env(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
+    use lean_containers::PersistentHashMapExt;
+    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    core_state(st).modify(|s| {
+        let env = Closure::cast_ref(&f).apply1(s.env().clone().into_obj());
+        s.with_env(lean_types::lean::environment::LeanEnvironment::from_obj(
+            env,
+        ))
+        .with_cache(Cache::mk(
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        ))
+    });
+    core_ok(Obj::boxed(0))
+}
+/// `getOptions := return checkedOptions (← read)`.
+pub fn core_options_get_options_l(ctx: &Obj, _st: &Obj) -> Obj {
+    core_ok(crate::core_m_ops::checked_options(core_ctx(ctx)).into_obj())
+}
+/// `getOptionsUnrestricted := return (← read).options`.
+pub fn core_options_get_options_unrestricted_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ColdApi;
+    core_ok(core_cold(ctx).options().clone().into_obj())
+}
+/// `getNGen := return (← get).ngen`.
+pub fn core_ngen_get_l(_ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    core_ok(core_state(st).get().ngen().clone().into_obj())
+}
+/// `setNGen ngen := modify fun s => { s with ngen := ngen }`.
+pub fn core_ngen_set_l(ngen: Obj, _ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    core_state(st)
+        .modify(|s| s.with_ngen(lean_types::init::meta_types::NameGenerator::from_obj(ngen)));
+    core_ok(Obj::boxed(0))
+}
+/// `getDeclNGen := return (← get).auxDeclNGen`.
+pub fn core_decl_ngen_get_l(_ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    core_ok(core_state(st).get().aux_decl_n_gen().clone().into_obj())
+}
+/// `setDeclNGen ngen := modify fun s => { s with auxDeclNGen := ngen }`.
+pub fn core_decl_ngen_set_l(ngen: Obj, _ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    core_state(st).modify(|s| {
+        s.with_aux_decl_n_gen(lean_types::lean::core_m::DeclNameGenerator::from_obj(ngen))
+    });
+    core_ok(Obj::boxed(0))
+}
+/// `withRecDepth d x := withReader (fun ctx => { ctx with currRecDepth := d }) x`.
+pub fn core_rec_depth_with_l(d: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ContextApi;
+    let ctx = core_ctx(ctx).clone().with_curr_rec_depth(Nat::from_obj(d));
+    core_run_with(&x, ctx.into_obj(), st)
+}
+/// `getRecDepth := return (← read).currRecDepth`.
+pub fn core_rec_depth_get_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ContextApi;
+    core_ok(core_ctx(ctx).curr_rec_depth().clone().into_obj())
+}
+/// `getMaxRecDepth := return (← read).maxRecDepth`.
+pub fn core_rec_depth_get_max_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ColdApi;
+    core_ok(core_cold(ctx).max_rec_depth().clone().into_obj())
+}
+/// `getCurrNamespace := return (← read).currNamespace`.
+pub fn core_resolve_get_curr_namespace_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ColdApi;
+    core_ok(core_cold(ctx).curr_namespace().clone().into_obj())
+}
+/// `getOpenDecls := return (← read).openDecls`.
+pub fn core_resolve_get_open_decls_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ColdApi;
+    core_ok(core_cold(ctx).open_decls().clone().into_obj())
+}
+/// `getCurrMacroScope := return (← read).currMacroScope`.
+pub fn core_quot_get_curr_macro_scope_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ColdApi;
+    core_ok(core_cold(ctx).curr_macro_scope().clone().into_obj())
+}
+/// `getContext := return (← read).quotContext`.
+pub fn core_quot_get_context_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ColdApi;
+    core_ok(core_cold(ctx).quot_context().clone().into_obj())
+}
+/// `getInfoState := return (← get).infoState`.
+pub fn core_info_get_info_state_l(_ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    core_ok(core_state(st).get().info_state().clone().into_obj())
+}
+/// `modifyInfoState f := modify fun s => { s with infoState := f s.infoState }`.
+pub fn core_info_modify_info_state_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    core_state(st).modify(|s| {
+        let i = Closure::cast_ref(&f).apply1(s.info_state().clone().into_obj());
+        s.with_info_state(lean_obj::Lean::from_obj(i))
+    });
+    core_ok(Obj::boxed(0))
+}
+/// `modifyTraceState f := modify fun s => { s with traceState := f s.traceState }`.
+pub fn core_trace_modify_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    core_state(st).modify(|s| {
+        let t = Closure::cast_ref(&f).apply1(s.trace_state().clone().into_obj());
+        s.with_trace_state(lean_obj::Lean::from_obj(t))
+    });
+    core_ok(Obj::boxed(0))
+}
+/// `getTraceState := return (← get).traceState`.
+pub fn core_trace_get_l(_ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    core_ok(core_state(st).get().trace_state().clone().into_obj())
+}
+/// `getInheritedTraceOptions := return (← read).inheritedTraceOptions`.
+pub fn core_trace_get_inherited_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ColdApi;
+    core_ok(core_cold(ctx).inherited_trace_options().clone().into_obj())
+}
+/// `getFileMap := return (← read).fileMap`.
+pub fn core_log_get_file_map_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ColdApi;
+    core_ok(core_cold(ctx).file_map().clone().into_obj())
+}
+/// `hasErrors := return (← get).messages.hasErrors`.
+pub fn core_log_has_errors_l(_ctx: &Obj, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::StateApi;
+    let b = slean_data::vocab::message::has_errors(core_state(st).get().messages());
+    core_ok(Obj::boxed(b as usize))
+}
+/// `getFileName := return (← read).fileName`.
+pub fn core_log_get_file_name_l(ctx: &Obj, _st: &Obj) -> Obj {
+    use lean_types::lean::core_m::ColdApi;
+    core_ok(core_cold(ctx).file_name().clone().into_obj())
+}
+/// `MonadExceptOf Exception CoreM`'s `throw` (`_lam_0`): the exception, thrown.
+pub fn core_except_throw_l(ex: Obj, _ctx: &Obj, _st: &Obj) -> Obj {
+    lean_obj::closure::est_out(Err(ex))
+}
