@@ -5682,44 +5682,7 @@ pub fn lift_macro_m_spec(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
 /// `logException ex` in `TermElabM` (Lean.Elab.Util): an error logged at its reference, an
 /// internal exception logged by name unless it is an abort or an interrupt.
 pub fn log_exception(m: &mut TermM<'_>, ex: Exception) -> TermResult<()> {
-    use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
-    use lean_types::lean::message::MessageDataApi as _;
-    match ex.view() {
-        ExceptionView::Error { r#ref, msg } => {
-            slean_core::rt::log::log_error_at(m, r#ref, msg.clone())
-        }
-        ExceptionView::Internal { id, .. } => {
-            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
-                || lean_calls::lean::exception::is_interrupt(&ex)
-            {
-                return Ok(());
-            }
-            let name = match lean_calls::lean::internal_exception_id::get_name(id) {
-                Ok(n) => n,
-                // `liftIO`: the error's text at the reference
-                Err(e) => {
-                    use lean_types::init::data::format::basic::FormatApi as _;
-                    let text = lean_calls::init::system::io_error::to_string(e);
-                    let msg = lean_calls::lean::message::of_format(
-                        lean_types::init::data::format::basic::Format::text(text),
-                    );
-                    return Err(Exception::error(
-                        m.inner().inner().ctx().r#ref().clone(),
-                        msg,
-                    ));
-                }
-            };
-            let msg = MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(LString::new(
-                    "internal exception: ",
-                )),
-                lean_calls::lean::message::of_name(name),
-            );
-            slean_core::rt::log::log_error(m, msg)
-        }
-        #[allow(unreachable_patterns)]
-        _ => unreachable!("Exception has two constructors"),
-    }
+    slean_core::rt::log::log_exception(m, &ex)
 }
 
 /// `nestedExceptionToMessageData ex` in `TermElabM` (Lean.Elab.Util): the exception's message,

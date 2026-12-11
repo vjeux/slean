@@ -1797,48 +1797,7 @@ pub fn throw_error<T>(
 /// `logException ex` in `CommandElabM` (Lean.Elab.Util): an error logged at its reference
 /// (`logErrorAt`), an internal exception logged by name unless it is an abort or an interrupt.
 pub fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CommandResult<()> {
-    use lean_types::lean::exception::ExceptionView;
-    use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    match ex.view() {
-        ExceptionView::Error { r#ref, msg } => {
-            slean_core::rt::log::log_error_at(m, r#ref, msg.clone())
-        }
-        ExceptionView::Internal { id, .. } => {
-            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
-                || lean_calls::lean::exception::is_interrupt(&ex)
-            {
-                return Ok(());
-            }
-            let name = match lean_calls::lean::internal_exception_id::get_name(id) {
-                Ok(n) => n,
-                Err(e) => return Err(io_error_to_exception(m, e)),
-            };
-            let msg = MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    "internal exception: ",
-                )),
-                lean_calls::lean::message::of_name(name),
-            );
-            slean_core::rt::log::log_error(m, msg)
-        }
-        #[allow(unreachable_patterns)]
-        _ => unreachable!("Exception has two constructors"),
-    }
-}
-
-/// An `IO.Error` as `liftIO` turns it into an exception: an `Exception.error` at the context's
-/// reference whose message is the error's text.
-fn io_error_to_exception(
-    m: &mut CommandM<'_>,
-    e: lean_types::init::system::io_error::Error,
-) -> Exception {
-    use lean_types::init::data::format::basic::FormatApi as _;
-    use lean_types::lean::exception::ExceptionApi as _;
-    let text = lean_calls::init::system::io_error::to_string(e);
-    let msg = lean_calls::lean::message::of_format(
-        lean_types::init::data::format::basic::Format::text(text),
-    );
-    Exception::error(m.ctx().r#ref().clone(), msg)
+    slean_core::rt::log::log_exception(m, &ex)
 }
 
 /// `isIncrementalElab decl` (Lean.Elab.Term) in `CommandElabM`: whether `decl` is a builtin
