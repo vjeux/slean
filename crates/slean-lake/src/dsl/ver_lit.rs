@@ -114,10 +114,7 @@ pub fn input_ver_to_expr(v: Obj) -> Expr {
     }
 }
 
-lean_obj::import! {
-    /// `throwError msg` at `TermElabM` (this module's specialization)
-    fn throw_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00__private_Lake_DSL_VerLit_0__Lake_DSL_evalDecodeVersion_spec__0___redArg"(msg, m..6);
-}
+lean_obj::import! {}
 
 type TermR<T> = Result<T, lean_types::lean::exception::Exception>;
 
@@ -243,4 +240,12 @@ pub fn expand_ver_lit(
 lean_obj::import! {
     /// `Macro.throwError msg`
     fn macro_throw_error(msg: LString, ctx: &Obj, state: Obj) -> Obj = "l_Lean_Macro_throwError___redArg";
+}
+
+/// `throwError msg` at `TermElabM`.
+fn throw_error(
+    m: &mut lean_types::monad::TermM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_elab::throw::throw_error(m, msg)
 }

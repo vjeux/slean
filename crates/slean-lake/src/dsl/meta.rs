@@ -96,18 +96,7 @@ pub fn elab_meta_if(
     .map(drop)
 }
 
-lean_obj::import! {
-    /// `throwUnsupportedSyntax` at `TermElabM` (this module's specialization)
-    fn throw_unsupported_syntax(_m: &mut lean_types::monad::TermM<'_>) -> Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_throwUnsupportedSyntax___at___00__private_Lake_DSL_Meta_0__Lake_DSL_elabRunIO_spec__0___redArg"();
-    /// `IO.FS.withIsolatedStreams x isolateStderr` at `TermElabM` (this module's specialization)
-    fn with_isolated_streams(m: &mut lean_types::monad::TermM<'_>, x: Obj, isolate_stderr: bool) -> Result<Obj, lean_types::lean::exception::Exception> = "l_IO_FS_withIsolatedStreams___at___00__private_Lake_DSL_Meta_0__Lake_DSL_elabRunIO_spec__2___redArg"(x, isolate_stderr, m..6);
-    /// `throwErrorAt ref msg` at `TermElabM` (this module's specialization)
-    fn throw_error_at_term(m: &mut lean_types::monad::TermM<'_>, r: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00__private_Lake_DSL_Meta_0__Lake_DSL_elabRunIO_spec__3___redArg"(r, msg, m..6);
-    /// `logInfoAt ref msg` at `TermElabM` (this module's specialization)
-    fn log_info_at(m: &mut lean_types::monad::TermM<'_>, r: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfoAt___at___00__private_Lake_DSL_Meta_0__Lake_DSL_elabRunIO_spec__4"(r, msg, m..6);
-    /// `throwAbortTerm` at `TermElabM` (this module's specialization)
-    fn throw_abort_term(_m: &mut lean_types::monad::TermM<'_>) -> Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_throwAbortTerm___at___00__private_Lake_DSL_Meta_0__Lake_DSL_elabRunIO_spec__5___redArg"();
-}
+lean_obj::import! {}
 
 /// `MessageData.ofFormat (.text s)`.
 fn text_msg(s: lean_obj::LString) -> lean_types::lean::message::MessageData {
@@ -255,4 +244,52 @@ fn instantiate_mvars(
         s.with_mctx(r.snd().clone())
     });
     out.expect("set by the update")
+}
+
+/// `throwUnsupportedSyntax` at `TermElabM`.
+fn throw_unsupported_syntax(
+    _m: &mut lean_types::monad::TermM<'_>,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    Err(slean_elab::exception::unsupported_syntax_exception())
+}
+
+/// `IO.FS.withIsolatedStreams x isolateStderr` at `TermElabM`.
+fn with_isolated_streams(
+    m: &mut lean_types::monad::TermM<'_>,
+    x: Obj,
+    isolate_stderr: bool,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_elab::isolated_streams::with_isolated_streams(m, x, isolate_stderr as u8)
+}
+
+/// `throwErrorAt ref msg` at `TermElabM`.
+fn throw_error_at_term(
+    m: &mut lean_types::monad::TermM<'_>,
+    r: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_elab::throw::throw_error_at(m, r, msg)
+}
+
+/// `logInfoAt ref msg` at `TermElabM`.
+fn log_info_at(
+    m: &mut lean_types::monad::TermM<'_>,
+    r: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_elab::log_at::log_at(
+        m,
+        r,
+        msg,
+        lean_types::lean::message::MessageSeverity::Information,
+        false,
+    )
+    .map(|()| Obj::boxed(0))
+}
+
+/// `throwAbortTerm` at `TermElabM`.
+fn throw_abort_term(
+    _m: &mut lean_types::monad::TermM<'_>,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    Err(slean_elab::exception::abort_term_exception())
 }

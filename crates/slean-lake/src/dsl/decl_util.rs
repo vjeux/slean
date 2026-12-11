@@ -19,14 +19,8 @@ use lean_types::monad::CommandM;
 type R<T> = Result<T, Exception>;
 
 lean_obj::import! {
-    /// `throwErrorAt` in `CommandElabM`
-    pub(crate) fn throw_error_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Result<Obj, Exception> = "l_Lean_throwErrorAt___at___00__private_Lake_DSL_DeclUtil_0__Lake_DSL_mkConfigFields_spec__0___redArg"(r, msg, m..2);
-    /// `addCompletionInfo` in `CommandElabM`
-    fn add_completion_info(m: &mut CommandM<'_>, info: Obj) -> Result<Obj, Exception> = "l_Lean_Elab_addCompletionInfo___at___00__private_Lake_DSL_DeclUtil_0__Lake_DSL_mkConfigFields_spec__1"(info, m..2);
-    /// `logWarningAt` in `CommandElabM`
-    fn log_warning_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Result<Obj, Exception> = "l_Lean_logWarningAt___at___00__private_Lake_DSL_DeclUtil_0__Lake_DSL_mkConfigFields_spec__2"(r, msg, m..2);
-    /// `Elab.Term.mkFreshIdent` in `CommandElabM`
-    fn mk_fresh_ident(m: &mut CommandM<'_>, r: &Syntax, canonical: bool) -> Result<Syntax, Exception> = "l_Lean_Elab_Term_mkFreshIdent___at___00Lake_DSL_mkConfigDeclIdent_spec__0"(r, canonical, m..2);
+    /// `Elab.Term.mkFreshIdent ref canonical` (generic: `[Monad m] [MonadQuotation m]`): the action.
+    fn mk_fresh_ident_generic(i_monad: Obj, i_quot: Obj, r: Syntax, canonical: u8) -> Obj = "l_Lean_Elab_Term_mkFreshIdent"(_, i_monad, i_quot, r, canonical);
     /// `MessageData.ofConstName`
     fn of_const_name(n: Name, full_names: bool) -> MessageData = "l_Lean_MessageData_ofConstName";
     /// `MessageData.ofName`
@@ -631,4 +625,55 @@ pub fn simple_binder() -> ParserDescr {
         "Lake.DSL.simpleBinder",
         pd::or_else(pd::constant("ident"), bracketed_simple_binder()),
     )
+}
+
+/// `throwErrorAt ref msg` in `CommandElabM`.
+pub(crate) fn throw_error_at(
+    m: &mut CommandM<'_>,
+    r: &Syntax,
+    msg: MessageData,
+) -> Result<Obj, Exception> {
+    slean_elab::syntax::throw_error_at_cmd(m, r, msg)
+}
+
+/// `addCompletionInfo info` in `CommandElabM`.
+fn add_completion_info(m: &mut CommandM<'_>, info: Obj) -> Result<Obj, Exception> {
+    let info =
+        <lean_types::lean::elab::info_tree::types::CompletionInfo as lean_obj::Value>::from_obj(
+            info,
+        );
+    slean_elab::info_tree::main::add_completion_info(m, info);
+    Ok(Obj::boxed(0))
+}
+
+/// `logWarningAt ref msg` in `CommandElabM`.
+fn log_warning_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Result<Obj, Exception> {
+    slean_elab::log_at::log_at_cmd(
+        m,
+        r,
+        msg,
+        lean_types::lean::message::MessageSeverity::Warning,
+        false,
+    )
+    .map(|()| Obj::boxed(0))
+}
+
+/// `Elab.Term.mkFreshIdent ref canonical` in `CommandElabM`: the generic declaration over
+/// `CommandElabM`'s `Monad` and `MonadQuotation` instances.
+fn mk_fresh_ident(m: &mut CommandM<'_>, r: &Syntax, canonical: bool) -> Result<Syntax, Exception> {
+    use lean_calls::lean::elab::command as c;
+    use lean_obj::Value as _;
+    let act = mk_fresh_ident_generic(
+        c::INST_MONAD_COMMAND_ELAB_M.get().clone().into_obj(),
+        c::INST_MONAD_QUOTATION_COMMAND_ELAB_M
+            .get()
+            .clone()
+            .into_obj(),
+        r.clone(),
+        canonical as u8,
+    );
+    lean_obj::closure::Closure::cast_ref(&act)
+        .call(m, vec![])
+        .map(Syntax::from_obj)
+        .map_err(Exception::from_obj)
 }

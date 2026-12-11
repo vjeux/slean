@@ -21,8 +21,6 @@ lean_obj::global! {
 }
 
 lean_obj::import! {
-    /// `withMacroExpansion before after x` at `TermElabM` (this module's specialization)
-    fn with_macro_expansion(m: &mut TermM<'_>, before: Syntax, after: Syntax, x: Obj) -> Result<Obj, Exception> = "l_Lean_Elab_Term_withMacroExpansion___at___00__private_Lake_DSL_Config_0__Lake_DSL_elabNameConst_spec__0___redArg"(before, after, x, m..6);
     /// `elabTerm stx expectedType? catchExPostpone implicitLambda` as a `TermElabM` action
     pap fn elab_term_pap(stx: Syntax, expected: Obj, catch_ex_postpone: Obj, implicit_lambda: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_elabTerm___boxed" / 11;
     /// `Lean.Elab.Term.tryPostponeIfNoneOrMVar`
@@ -237,4 +235,30 @@ pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
         ),
     };
     elab_expansion(m, stx, exp, expected)
+}
+
+/// `withMacroExpansion before after x` at `TermElabM` (`src/Lean/Elab/Term/TermElabM.lean`,
+/// `controlAt TermElabM` being the identity there): `x` with the expansion pushed on the macro
+/// stack, inside a macro expansion info node (`withMacroExpansionInfo`; its local context is
+/// the reader's, the same before and after `x`).
+fn with_macro_expansion(
+    m: &mut TermM<'_>,
+    before: Syntax,
+    after: Syntax,
+    x: Obj,
+) -> Result<Obj, Exception> {
+    use lean_types::lean::elab::info_tree::types::{Info, MacroExpansionInfo};
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use lean_types::prelude::*;
+    let lctx = m.inner().ctx().lctx().clone();
+    let (b, a) = (before.clone(), after.clone());
+    slean_elab::info_tree::main::with_info_context(
+        m,
+        |m| slean_elab::term::term_elab_m::with_push_macro_expansion_stack(m, before, after, x),
+        move |_| {
+            Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                lctx, b, a,
+            )))
+        },
+    )
 }
