@@ -5366,3 +5366,47 @@ fn structure_finalize(
     lean_calls::lean::elab::declaration::with_save_info_context_at_elab_axiom(m, k.into_obj())?;
     Ok(())
 }
+
+// ----- `instance : Inhabited (StructElabM α) := ⟨throw default⟩`
+
+/// `instInhabitedStructElabM._redArg._lam_0 ex s …`: `throw ex` in `StructElabM`
+/// (`StateT State TermElabM`), the result `EST.Out.error ex` whatever the state.
+#[allow(clippy::too_many_arguments)]
+pub fn inst_inhabited_struct_elab_m_lam_0(
+    ex: lean_obj::Obj,
+    _s: &lean_obj::Obj,
+    _term_ctx: &lean_obj::Obj,
+    _term_st: &lean_obj::Obj,
+    _meta_ctx: &lean_obj::Obj,
+    _meta_st: &lean_obj::Obj,
+    _core_ctx: &lean_obj::Obj,
+    _core_st: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    // `EST.Out.error ex`: constructor 1 with the exception
+    lean_obj::Obj::new_ctor(1, [ex], 0).finish()
+}
+
+lean_obj::import! {
+    pap fn struct_elab_m_throw_pap(ex: lean_types::lean::exception::Exception) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg___lam__0___boxed" / 9;
+}
+
+/// The instance's value, built once (spec 002 FR16): `throw default`, `default` being
+/// `Exception.error .missing default`.
+static INST_INHABITED_STRUCT_ELAB_M: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_types::init::prelude::SyntaxApi as _;
+        use lean_types::lean::exception::{Exception, ExceptionApi as _};
+        let ex = Exception::error(
+            lean_types::init::prelude::Syntax::missing(),
+            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+                .get()
+                .clone(),
+        );
+        struct_elab_m_throw_pap(ex).into_obj()
+    });
+
+/// `instInhabitedStructElabM`: `⟨throw default⟩`.
+pub fn inst_inhabited_struct_elab_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> {
+    lean_types::init::prelude::Inhabited::from_obj(INST_INHABITED_STRUCT_ELAB_M.get().clone())
+}

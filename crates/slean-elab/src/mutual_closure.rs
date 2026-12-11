@@ -1057,3 +1057,28 @@ pub mod fix_point_entries {
         st.used_f_vars_map().clone()
     }
 }
+
+/// `collectUsed headers values toLift` (`StateRefT CollectFVars.State MetaM`, lean-types'
+/// `CollectFVarsM`): the free variables of the headers' types, the values, and each `let rec`'s
+/// type and value, collected in that order (`Expr.collectFVars`, which instantiates first).
+pub fn collect_used_entry(
+    m: &mut lean_types::monad::CollectFVarsM<'_>,
+    headers: &LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>,
+    values: &LArray<Expr>,
+    to_lift: List<LetRecToLift>,
+) -> R<()> {
+    use lean_calls::lean::meta::collect_f_vars::expr_collect_f_vars;
+    use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi as _;
+    use lean_types::lean::elab::mutual_def::DefViewElabHeaderApi as _;
+    for h in headers.iter() {
+        expr_collect_f_vars(m, h.to_def_view_elab_header_data().r#type().clone())?;
+    }
+    for v in values.iter() {
+        expr_collect_f_vars(m, v.clone())?;
+    }
+    for t in to_lift.iter() {
+        expr_collect_f_vars(m, t.r#type().clone())?;
+        expr_collect_f_vars(m, t.val().clone())?;
+    }
+    Ok(())
+}

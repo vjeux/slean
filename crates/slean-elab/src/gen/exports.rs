@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4e0575b9fc7c8244
+//! ports.txt fingerprint: ca42ec02d62b9deb
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -9199,6 +9199,10 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualDef.3514833330._hygCtx._hyg.2" = crate::mutual_def_startup::init_fn_elab_definition_traces {
         fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_MutualDef_3514833330____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.collectUsed" = crate::mutual_closure::collect_used_entry {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_collectUsed(x0: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::CollectFVarsM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_collectUsed___boxed;
     }
 }
 
