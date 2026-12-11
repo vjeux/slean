@@ -684,7 +684,7 @@ fn check_type_is_prop(m: &mut MetaM<'_>, ty: &Expr) -> R<()> {
 }
 
 fn log_warning(m: &mut MetaM<'_>, msg: MessageData) -> R<()> {
-    lc::meta::tactic::simp::simp_theorems::log_warning_meta(m, msg).map(drop)
+    slean_core::rt::log::log_warning(m, msg).map(drop)
 }
 
 fn is_key_star(k: &Key) -> bool {
@@ -1059,8 +1059,7 @@ pub fn ignore_equations(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 /// `mkSimpEntryOfDeclToUnfold declName`.
 pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R<Vec<SimpEntry>> {
     let mut entries = Vec::new();
-    let info =
-        lc::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(m, decl_name.clone())?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     if !lc::declaration::is_definition(&info) {
         let env = m.env().clone();
         let kind = lc::original_const_kind::get_original_const_kind_q(env, decl_name.clone());

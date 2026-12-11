@@ -1101,10 +1101,7 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
                     m!("mkNoConfusion: Missing ", of_name(&no_confusion_name)),
                 );
             }
-            let no_confusion_info = lc::meta::infer_type::get_const_val_at_infer_const_type(
-                m,
-                no_confusion_name.clone(),
-            )?;
+            let no_confusion_info = crate::imports::get_const_val(m, no_confusion_name.clone())?;
             let num_params = ctor_a
                 .num_params()
                 .to_u64()

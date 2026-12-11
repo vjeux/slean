@@ -225,10 +225,7 @@ pub fn get_proof_for_decl(
     use lean_types::lean::declaration::ConstantValApi;
     use lean_types::lean::expr::Expr;
     use lean_types::lean::level::Level;
-    let info = lean_calls::lean::meta::infer_type::get_const_val_at_infer_const_type(
-        m,
-        decl_name.clone(),
-    )?;
+    let info = slean_meta::imports::get_const_val(m, decl_name.clone())?;
     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
     if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone())
         && !lean_calls::lean::meta::infer_type::is_prop(m, info.r#type().clone())?

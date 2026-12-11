@@ -575,13 +575,38 @@ pub fn mk_app_range(f: Expr, i: usize, j: usize, args: &[Expr]) -> Expr {
     )
 }
 
-/// `getConstVal c` in `MetaM` (InferType's specialization, so that an unknown constant throws
-/// Lean's own error).
+/// `getConstVal c` in `MetaM` (MonadEnv.lean): `(← getEnv).findConstVal? c`, else
+/// `throwUnknownConstant c` (slean-core's, with MetaM's message context). It replaces the
+/// compiled specialization `getConstVal._at_.inferConstType.spec_0`, which the all-Rust binary
+/// lacks.
 pub fn get_const_val(
     m: &mut MetaM<'_>,
     c: Name,
 ) -> MetaResult<lean_types::lean::declaration::ConstantVal> {
-    lc::meta::infer_type::get_const_val_at_infer_const_type(m, c)
+    use slean_core::rt::core_m::CoreOps as _;
+    match lc::environment::find_const_val_q(m.inner().env().clone(), c.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(v) => Ok(v),
+        None => slean_core::rt::monad_env::throw_unknown_constant(m, c),
+    }
+}
+
+/// `mkAuxDeclName kind` in `MetaM` (CoreM.lean): a name unique in the environment from Core's
+/// declaration name generator (`DeclNameGenerator.mkUniqueName`), the generator advanced. It
+/// replaces the compiled specialization `mkAuxDeclName._at_.wrapInstance.go.spec_1`.
+pub fn mk_aux_decl_name(m: &mut MetaM<'_>, kind: Name) -> MetaResult<Name> {
+    use lean_types::lean::core_m::StateApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = m.inner().env().clone();
+    let ngen = m.inner().with_state(|s| s.aux_decl_n_gen().clone());
+    let p = lc::core_m::mk_unique_name(env, ngen, kind);
+    let (n, ngen) = (p.fst().clone(), p.snd().clone());
+    m.inner_mut()
+        .state()
+        .update(|s| s.with_aux_decl_n_gen(ngen));
+    Ok(n)
 }
 
 /// `instantiateTypeLevelParams c us`.
@@ -875,13 +900,10 @@ pub fn config_with_key_with_can_unfold_at_matcher_pred(
 
 /// `throwUnknownConstant constName`.
 pub fn throw_unknown_constant<T: Value>(m: &mut MetaM<'_>, c: Name) -> MetaResult<T> {
-    // MetaM's `getConstInfo c` for a constant the environment does not have: Lean's
-    // `throwUnknownConstant` in MetaM, whose message context is MetaM's (the metavariable and
-    // local contexts included), not CoreM's (spec 027 FR4).
-    match lc::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(m, c.clone()) {
-        Err(e) => Err(e),
-        Ok(_) => throw_error_meta(m, slean_core::m!("unknown constant '", c, "'")),
-    }
+    // slean-core's throwUnknownConstant, whose message context is MetaM's (the metavariable and
+    // local contexts included), not CoreM's (spec 027 FR4). It no longer runs the compiled
+    // `getConstInfo` specialization on the missing name.
+    slean_core::rt::monad_env::throw_unknown_constant(m, c)
 }
 
 /// `e.instantiateLevelParams ps us`.

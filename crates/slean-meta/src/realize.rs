@@ -120,11 +120,6 @@ lean_obj::import! {
         realize: Obj,
         core_ctx: lean_types::lean::core_m::Context,
     ) -> Closure = "l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport___boxed" / 6;
-    /// `logError msg` in `CoreM` (realizeConst's specialization).
-    fn log_error_core(
-        m: &mut lean_types::monad::CoreM<'_>,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00Lean_Meta_realizeConst_spec__0"(msg, m..2);
 }
 
 slean_core::static_name! {
@@ -351,7 +346,11 @@ pub fn realize_const(
                     };
                     let opts = m.options().clone();
                     let msg = lc::message::exception_to_message_data(ex, opts);
-                    log_error_core(m, msg).map_err(|e| e.into_obj())
+                    // `logError msg` at CoreM: slean-core's (realizeConst's compiled
+                    // specialization is not in the all-Rust binary).
+                    slean_core::rt::log::log_error(m, msg)
+                        .map(|()| Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
                 },
             );
             let ex_act = lc::core_m::wrap_async_as_snapshot(

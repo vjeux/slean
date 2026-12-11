@@ -385,10 +385,7 @@ pub fn with_protected_mctx_finalize(
         )
     } else {
         // `mkAuxDeclName `grind` (its compiled `MetaM` specialization).
-        let name = lean_calls::lean::meta::wrap_instance::mk_aux_decl_name_at_wrap_instance(
-            m,
-            N_GRIND_AUX.get().clone(),
-        )?;
+        let name = slean_meta::imports::mk_aux_decl_name(m, N_GRIND_AUX.get().clone())?;
         lean_calls::lean::meta::closure::mk_aux_definition(m, name, ty, val, true, true, true)
     }
 }

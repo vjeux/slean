@@ -158,7 +158,7 @@ pub fn check_unused_activations(
         slean_core::rt::message::of_str("grind: activated but unused E-matching lemmas"),
         data,
     );
-    lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(grind_meta(m), msg)?;
+    slean_core::rt::log::log_warning(grind_meta(m), msg)?;
     Ok(())
 }
 
@@ -258,7 +258,7 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
         let msg = slean_core::rt::message::of_str(
             "use `set_option grind.ematch.diagnostics true` when using `set_option trace.grind.ematch.diagnostics.compact true`",
         );
-        lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(grind_meta(m), msg)?;
+        slean_core::rt::log::log_warning(grind_meta(m), msg)?;
     }
     let infos: Vec<EMatchDiagInfo> =
         PersistentArray::<EMatchDiagInfo>::cast_ref(diag).foldl(Vec::new(), |mut v, d| {

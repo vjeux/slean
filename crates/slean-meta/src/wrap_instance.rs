@@ -261,7 +261,7 @@ fn wrap_aux_definition(
     value_ty: &Expr,
     inline: bool,
 ) -> R<Expr> {
-    let name = lc::meta::wrap_instance::mk_aux_decl_name_at_wrap_instance(m, N_AUX.get().clone())?;
+    let name = crate::imports::mk_aux_decl_name(m, N_AUX.get().clone())?;
     let wrapped = without_exporting(m, !flags.expose_aux, |m| {
         crate::closure::mk_aux_definition(m, &name, ty, value, false, false, true)
     })?;

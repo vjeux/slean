@@ -35,7 +35,7 @@ fn ensure_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<()> {
 
 /// `checkConstant constName us`.
 fn check_constant(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaResult<()> {
-    let cinfo = lc::meta::infer_type::get_const_val_at_infer_const_type(m, c.clone())?;
+    let cinfo = crate::imports::get_const_val(m, c.clone())?;
     use lean_types::lean::declaration::ConstantValApi as _;
     if us.len() != cinfo.level_params().len() {
         return thrown(lc::meta::infer_type::throw_incorrect_number_of_levels(

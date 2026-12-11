@@ -1118,7 +1118,7 @@ pub fn check_tactic(
             );
             let meta_m: &mut lean_types::monad::MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
             if warn_only {
-                lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(meta_m, msg)?;
+                slean_core::rt::log::log_warning(meta_m, msg)?;
             } else {
                 use slean_core::rt::trace::TraceM;
                 let r = slean_core::rt::core_m::CoreOps::ref_(meta_m.inner());

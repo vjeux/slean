@@ -2165,10 +2165,7 @@ fn instantiate_struct_default_value_fn_q(
     params: &LArray<Expr>,
     field_val_q: impl Fn(&Name) -> Option<Expr>,
 ) -> R<Option<Expr>> {
-    let cinfo = lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
-        m.inner_mut(),
-        default_fn,
-    )?;
+    let cinfo = slean_core::rt::monad_env::get_const_info(m.inner_mut(), default_fn)?;
     let us = lean_calls::lean::meta::basic::mk_fresh_level_m_vars_for(m.inner_mut(), &cinfo)?;
     let n_params = lean_calls::lean::declaration::level_params(&cinfo)
         .iter()
