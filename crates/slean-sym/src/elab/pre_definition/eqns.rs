@@ -1355,3 +1355,92 @@ pub fn entry_mk_eqn_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<E
 pub fn entry_mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
     mk_eqn_proof_go(m, &decl_name, &mvar_id)
 }
+
+/// Port entries of `EqnTypesKey`'s and `EqnTypes`' derived instances (`deriving BEq, Hashable,
+/// TypeName` in src/Lean/Elab/PreDefinition/Eqns.lean): the instances `mkEqns` hands
+/// `realizeValue`.
+pub mod derived_entries {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::elab::pre_definition::eqns::{EqnTypesKey, EqnTypesKeyApi as _};
+
+    type NameKind = lean_types::init::prelude::kinds::Name;
+
+    /// `instBEqEqnTypesKey.beq a b` (derived): the names and the clique's names are equal.
+    pub fn eqn_types_key_beq(a: &EqnTypesKey, b: &EqnTypesKey) -> bool {
+        let eq = <NameKind as lean_obj::HashEq>::lean_beq(
+            a.decl_name().as_obj(),
+            b.decl_name().as_obj(),
+        ) && a.decl_names().len() == b.decl_names().len()
+            && a.decl_names()
+                .iter()
+                .zip(b.decl_names().iter())
+                .all(|(x, y)| <NameKind as lean_obj::HashEq>::lean_beq(x.as_obj(), y.as_obj()));
+        eq
+    }
+
+    /// `instHashableEqnTypesKey.hash k` (derived): `mixHash (mixHash 0 (hash declName))
+    /// (hash declNames)`, an array hashing as `foldl (mixHash · (hash ·)) 7`.
+    pub fn eqn_types_key_hash(k: &EqnTypesKey) -> u64 {
+        use lean_types::hash_eq::mix_hash;
+        let h = mix_hash(
+            0,
+            <NameKind as lean_obj::HashEq>::lean_hash(k.decl_name().as_obj()),
+        );
+        let names = k.decl_names().iter().fold(7u64, |r, n| {
+            mix_hash(r, <NameKind as lean_obj::HashEq>::lean_hash(n.as_obj()))
+        });
+        mix_hash(h, names)
+    }
+
+    lean_obj::import! {
+        pap fn beq_pap() -> lean_obj::closure::Closure =
+            "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq___boxed" / 2;
+        pap fn hash_pap() -> lean_obj::closure::Closure =
+            "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash___boxed" / 1;
+    }
+
+    /// `instBEqEqnTypesKey`: its `beq`.
+    pub fn inst_b_eq_eqn_types_key() -> lean_obj::Obj {
+        beq_pap().into_obj()
+    }
+
+    /// `instHashableEqnTypesKey`: its `hash`.
+    pub fn inst_hashable_eqn_types_key() -> lean_obj::Obj {
+        hash_pap().into_obj()
+    }
+
+    /// The private name `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.<s>` of one of the
+    /// module's private structures.
+    fn private_type_name(s: &str) -> Name {
+        use lean_types::init::prelude::NameApi as _;
+        let str_ = |p: Name, s: &str| Name::str(p, lean_obj::LString::new(s));
+        let prefix = ["_private", "Lean", "Elab", "PreDefinition", "Eqns"]
+            .iter()
+            .fold(Name::anonymous(), |p, s| str_(p, s));
+        let n = Name::num(prefix, lean_obj::Nat::from_u64(0));
+        ["Lean", "Elab", "Eqns", s]
+            .iter()
+            .fold(n, |p, s| str_(p, s))
+    }
+
+    /// The derived `TypeName EqnTypes` instance's implementation: the structure's name.
+    pub fn inst_impl_eqn_types() -> Name {
+        private_type_name("EqnTypes")
+    }
+
+    /// The derived `TypeName EqnTypesKey` instance's implementation: the structure's name.
+    pub fn inst_impl_eqn_types_key() -> Name {
+        private_type_name("EqnTypesKey")
+    }
+
+    /// `instTypeNameEqnTypes` (a `TypeName` is its name).
+    pub fn inst_type_name_eqn_types() -> Name {
+        inst_impl_eqn_types()
+    }
+
+    /// `instTypeNameEqnTypesKey`.
+    pub fn inst_type_name_eqn_types_key() -> Name {
+        inst_impl_eqn_types_key()
+    }
+}

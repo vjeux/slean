@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b6c102c281d67054
+//! ports.txt fingerprint: c460bf61c47e3b0b
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -7396,6 +7396,24 @@ lean_obj::export! {
         boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___boxed;
         red_arg l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg(x0 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_eqns_pending;
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq" = crate::elab::pre_definition::eqns::derived_entries::eqn_types_key_beq {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq(x0: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey, x1: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> bool;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash" = crate::elab::pre_definition::eqns::derived_entries::eqn_types_key_hash {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash(x0: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> u64;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash___boxed;
+    }
+    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_b_eq_eqn_types_key;
+    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_hashable_eqn_types_key;
+    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_1132255812____hygCtx___hyg_9_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types;
+    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_2651471495____hygCtx___hyg_59_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types_key;
+    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypes = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types;
+    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types_key;
 }
 
 lean_obj::export! {
