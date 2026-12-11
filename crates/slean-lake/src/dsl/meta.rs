@@ -1,5 +1,5 @@
 //! Port of Lake's `Lake.DSL.Meta` (`src/lake/Lake/DSL/Meta.lean`): elaboration-time control flow
-//! in a Lakefile. `run_io` and `toExprIO` (generic) stay the original's. Lake code is not under a
+//! in a Lakefile, and `toExprIO`. `run_io` stays the original's. Lake code is not under a
 //! heartbeat budget.
 
 #![forbid(unsafe_code)]
@@ -292,4 +292,18 @@ fn throw_abort_term(
     _m: &mut lean_types::monad::TermM<'_>,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     Err(slean_elab::exception::abort_term_exception())
+}
+
+/// `Lake.DSL.toExprIO x`: `toExpr <$> x` (`run_io`'s action, run by `evalExpr`).
+pub fn to_expr_io(
+    inst: lean_types::lean::to_expr::ToExpr<Obj>,
+    x: Obj,
+) -> Result<lean_types::lean::expr::Expr, lean_types::init::system::io_error::Error> {
+    use lean_obj::closure::{Closure, decode_est_out};
+    use lean_types::lean::to_expr::ToExprApi;
+    let a = decode_est_out(Closure::cast_ref(&x).apply1(Obj::boxed(0)))
+        .map_err(lean_types::init::system::io_error::Error::from_obj)?;
+    Ok(lean_types::lean::expr::Expr::from_obj(
+        Closure::cast_ref(inst.to_expr()).apply1(a),
+    ))
 }

@@ -1,7 +1,7 @@
 //! Port of Lake's `Lake.DSL.VerLit` (`src/lake/Lake/DSL/VerLit.lean`): version literals'
 //! `ToExpr` functions (`SemVerCore`, `StdVer`, `ComparatorOp`, `VerComparator`, `VerRange`,
-//! `InputVer`), the `eval_ver%` elaborator and the `v!` macro. The `ToExpr` instances and generic
-//! `toResultExpr` stay the original's. Lake code is not under a heartbeat budget.
+//! `InputVer`), the `eval_ver%` elaborator, the `v!` macro and `toResultExpr`. The `ToExpr`
+//! instances are referenced nowhere (spec 040 FR33). Lake code is not under a heartbeat budget.
 //!
 //! Layouts: `SemVerCore`: major, minor, patch; `StdVer`: the `SemVerCore`, specialDescr;
 //! `VerComparator`: ver, then the bytes op and includeSuffixes; `VerRange`: toString, clauses (an
@@ -248,4 +248,21 @@ fn throw_error(
     msg: lean_types::lean::message::MessageData,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     slean_elab::throw::throw_error(m, msg)
+}
+
+/// `Lake.DSL.toResultExpr x`: `Functor.map toExpr x` over `Except String` (version literals'
+/// decoders, run by `evalExpr`).
+pub fn to_result_expr(
+    inst: lean_types::lean::to_expr::ToExpr<Obj>,
+    x: lean_types::init::prelude::Except<LString, Obj>,
+) -> lean_types::init::prelude::Except<LString, lean_types::lean::expr::Expr> {
+    use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
+    use lean_types::lean::to_expr::ToExprApi;
+    match x.view() {
+        ExceptView::Error { a0 } => Except::error(a0.clone()),
+        ExceptView::Ok { a0 } => Except::ok(lean_types::lean::expr::Expr::from_obj(
+            lean_obj::closure::Closure::cast_ref(inst.to_expr()).apply1(a0.clone()),
+        )),
+        ExceptView::_Phantom(..) => unreachable!(),
+    }
 }
