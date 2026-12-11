@@ -29,6 +29,7 @@ pub mod declaration;
 pub mod declaration_range;
 pub mod def_view;
 pub mod error_utils;
+pub mod eval;
 pub mod exception;
 pub mod extra;
 pub mod guard_msgs;

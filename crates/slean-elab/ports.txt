@@ -1571,3 +1571,5 @@ _private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.contains
 _private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.isAfterHoverPos = language::lean::util::find_cmd_parsed_snap_is_after_hover_pos
 Lean.Language.Lean.findCmdDataAtPos = language::lean::util::find_cmd_data_at_pos
 Lean.Language.Lean.findInfoTreeAtPos = language::lean::util::find_info_tree_at_pos
+# Batch X (kernel-perf, handed over by elab-do): Elab.Eval's evalTerm.
+# pending: Lean.Elab.Term.evalTerm = eval::entry_eval_term
