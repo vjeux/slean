@@ -170,3 +170,6 @@ Lean.Linter.List.binders = list::list_entries::binders
 Lean.Linter.UnusedVariables.unusedVariables = constants::unused_variables
 Lean.Linter.omit = constants::omit
 Lean.Linter.MissingDocs.mkHandlerUnsafe = missing_docs::mk_handler_unsafe
+# Lean.Linter.AmbiguousOpen (tactic-meta):
+# pending (batch off until the landing gate): Lean.Linter.linter.ambiguousOpen = ambiguous_open::linter_ambiguous_open
+# pending (batch off until the landing gate): _private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates = ambiguous_open::entries::scope_candidates

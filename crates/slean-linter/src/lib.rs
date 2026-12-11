@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod ambiguous_open;
 pub mod basic;
 pub mod builtin;
 pub mod check_univs;
