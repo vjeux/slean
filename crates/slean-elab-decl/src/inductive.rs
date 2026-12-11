@@ -112,13 +112,20 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
                 Obj::boxed(r as usize)
             });
             let (pm, _scope_pm) = slean_elab::scoped::scoped_fn(1, |_| Obj::boxed(0));
-            if lean_calls::lean::elab::inductive::local_decl_depends_on_pred_at_reorder_ctor_args(
-                m,
+            // `localDeclDependsOnPred` (the generic declaration on `MetaM`'s `Monad` and `MonadMCtx`)
+            let depends = lean_calls::lean::metavar_context::local_decl_depends_on_pred::<Obj>(
+                lean_calls::lean::meta::basic::INST_MONAD_META_M
+                    .get()
+                    .clone(),
+                lean_calls::lean::meta::basic::INST_MONAD_M_CTX_META_M
+                    .get()
+                    .clone(),
                 local_decl,
                 pf.into_obj(),
                 pm.into_obj(),
                 true,
-            )? {
+            );
+            if slean_meta::dicts::run_meta(m, depends)?.unbox() == Some(1) {
                 break;
             }
             bs_prefix.push(b.clone());
@@ -608,11 +615,7 @@ fn inductive_ctor_view(
         .cloned()
     {
         if ctor_modifiers.doc_string_q().get().is_some() {
-            lean_calls::lean::elab::structure::log_error_at_structure_syntax_to_view(
-                m,
-                &leading,
-                fmt_msg("Duplicate doc string"),
-            )?;
+            slean_elab::log_at::log_error_at(m, &leading, fmt_msg("Duplicate doc string"))?;
         }
         ctor_modifiers = ctor_modifiers.with_doc_string_q(lean_types::Option::some(
             lean_types::init::prelude::TSyntax::mk(leading),

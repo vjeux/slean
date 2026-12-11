@@ -483,7 +483,7 @@ pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
         text("Failed to compute strict resolution order:\n"),
         lean_calls::lean::message::join_sep(lean_types::ListApi::from_vec(defects), sep),
     );
-    lean_calls::lean::elab::structure::log_warning_at_check_resolution_order(m, msg)?;
+    slean_elab::log_at::log_warning(m, msg)?;
     Ok(())
 }
 
@@ -2286,7 +2286,7 @@ pub fn get_field_default_value_q(
                 lean_calls::lean::message::of_const_name(struct_name, false),
                 "` could not be instantiated; ignoring"
             );
-            lean_calls::lean::elab::structure::log_warning_at_check_resolution_order(m, msg)?;
+            slean_elab::log_at::log_warning(m, msg)?;
             Ok(Prod::new(lean_types::Option::none(), s))
         }
     }
@@ -3060,11 +3060,7 @@ pub fn structure_syntax_to_view(
                 ),
                 note(),
             );
-            lean_calls::lean::elab::structure::log_warning_at_structure_syntax_to_view(
-                m,
-                &arg(&ext_type(), 0),
-                msg,
-            )?;
+            slean_elab::log_at::log_warning_at(m, &arg(&ext_type(), 0), msg)?;
             lean_types::Option::some(arg(&arg(&ext_type(), 0), 1))
         } else {
             if !is_none(&exts) && !is_none(&ext_type()) {
@@ -3074,11 +3070,7 @@ pub fn structure_syntax_to_view(
                     ),
                     note(),
                 );
-                lean_calls::lean::elab::structure::log_error_at_structure_syntax_to_view(
-                    m,
-                    &arg(&ext_type(), 0),
-                    msg,
-                )?;
+                slean_elab::log_at::log_error_at(m, &arg(&ext_type(), 0), msg)?;
             }
             type_q
         };
@@ -3285,7 +3277,7 @@ fn with_struct_field_k(
                 lean_calls::lean::message::of_const_name(struct_name.clone(), false),
                 "` has already been declared"
             );
-            lean_calls::lean::elab::structure::log_warning_at_check_resolution_order(m, msg)?;
+            slean_elab::log_at::log_warning(m, msg)?;
         }
         let existing_type =
             lean_calls::lean::meta::basic::infer_type(m.inner_mut(), existing.fvar().clone())?;
@@ -4082,7 +4074,7 @@ fn with_parents_go(
                     "Structure extends itself; skipping",
                 )))
             };
-            lean_calls::lean::elab::structure::log_warning_at_check_resolution_order(m, msg)?;
+            slean_elab::log_at::log_warning(m, msg)?;
             return with_parents_go(m, c2.clone(), i + 1, s);
         }
         if rs
@@ -4126,7 +4118,7 @@ fn with_parents_go(
                 lean_calls::lean::message::of_const_name(parent_struct_name, false),
                 "`; skipping"
             );
-            lean_calls::lean::elab::structure::log_warning_at_check_resolution_order(m, msg)?;
+            slean_elab::log_at::log_warning(m, msg)?;
             return with_parents_go(m, c2.clone(), i + 1, s);
         }
         if s.parents()
@@ -4370,10 +4362,7 @@ fn with_fields_step(
                 return throw_error(m, msg);
             };
             if let Some(proj_fn) = info.proj_fn_q().get() {
-                let c = lean_calls::lean::elab::mutual_inductive::mk_const_with_level_params_at_add_term_info_views(
-                    m,
-                    proj_fn.clone(),
-                )?;
+                let c = mk_const_with_level_params(m.inner_mut(), proj_fn.clone())?;
                 lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
                     m,
                     view.r#ref().clone(),
@@ -5281,12 +5270,12 @@ fn structure_finalize(
             if let StructFieldKindView::Subobject { struct_name } = fi.kind().view() {
                 let env = m.inner().inner().env().clone();
                 if lean_calls::lean::class::is_class(env, struct_name) {
-                    lean_calls::lean::elab::mutual_def::set_reducibility_status_at_elab_mutual_def(
-                        m,
+                    set_reducibility_status(
+                        m.inner_mut().inner_mut(),
                         fi.decl_name().clone(),
                         lean_types::lean::reducibility_attrs::ReducibilityStatus::InstanceReducible
                             as u8,
-                    )?;
+                    );
                 }
             }
         }
@@ -5311,23 +5300,43 @@ fn structure_finalize(
         })?;
     }
     let (fields, parents) = (view.fields().clone(), parents.clone());
-    let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
-        0,
-        move |m, _| {
+    let (k, _scope_k) =
+        slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             (|| -> R<()> {
-            for field in fields.iter() {
-                let private = lean_calls::lean::private_name::is_private_name(field.decl_name());
-                let f2 = field.clone();
-                term::without_exporting_when(m, private, move |m| {
-                    let env = m.inner().inner().env().clone();
-                    if lean_calls::lean::environment::contains(env, f2.decl_name().clone(), true) {
-                        let c = lean_calls::lean::elab::mutual_inductive::mk_const_with_level_params_at_add_term_info_views(
-                            m,
+                for field in fields.iter() {
+                    let private =
+                        lean_calls::lean::private_name::is_private_name(field.decl_name());
+                    let f2 = field.clone();
+                    term::without_exporting_when(m, private, move |m| {
+                        let env = m.inner().inner().env().clone();
+                        if lean_calls::lean::environment::contains(
+                            env,
                             f2.decl_name().clone(),
-                        )?;
+                            true,
+                        ) {
+                            let c =
+                                mk_const_with_level_params(m.inner_mut(), f2.decl_name().clone())?;
+                            lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                                m,
+                                f2.r#ref().clone(),
+                                c,
+                                lean_types::Option::none(),
+                                lean_types::Option::none(),
+                                Name::anonymous(),
+                                true,
+                                false,
+                            )?;
+                        }
+                        Ok(unit())
+                    })?;
+                }
+                for parent in parents.iter() {
+                    if parent.add_term_info() {
+                        let c =
+                            mk_const_with_level_params(m.inner_mut(), parent.decl_name().clone())?;
                         lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
                             m,
-                            f2.r#ref().clone(),
+                            parent.r#ref().clone(),
                             c,
                             lean_types::Option::none(),
                             lean_types::Option::none(),
@@ -5336,33 +5345,12 @@ fn structure_finalize(
                             false,
                         )?;
                     }
-                    Ok(unit())
-                })?;
-            }
-            for parent in parents.iter() {
-                if parent.add_term_info() {
-                    let c = lean_calls::lean::elab::mutual_inductive::mk_const_with_level_params_at_add_term_info_views(
-                        m,
-                        parent.decl_name().clone(),
-                    )?;
-                    lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
-                        m,
-                        parent.r#ref().clone(),
-                        c,
-                        lean_types::Option::none(),
-                        lean_types::Option::none(),
-                        Name::anonymous(),
-                        true,
-                        false,
-                    )?;
                 }
-            }
-            Ok(())
-        })()
-        .map(|_| unit())
-        .map_err(|e| e.into_obj())
-        },
-    );
+                Ok(())
+            })()
+            .map(|_| unit())
+            .map_err(|e| e.into_obj())
+        });
     lean_calls::lean::elab::declaration::with_save_info_context_at_elab_axiom(m, k.into_obj())?;
     Ok(())
 }
