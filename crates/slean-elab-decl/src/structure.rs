@@ -5352,7 +5352,7 @@ fn structure_finalize(
             .map(|_| unit())
             .map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::declaration::with_save_info_context_at_elab_axiom(m, k.into_obj())?;
+    slean_elab::log::term_with_save_info_context(m, k.into_obj())?;
     Ok(())
 }
 

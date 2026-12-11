@@ -452,7 +452,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
         lean_calls::lean::message::of_name(d.to_constant_val().name().clone()),
         children,
     );
-    lean_calls::lean::elab::builtin_command::log_info_at_elab_synth(m, msg)?;
+    crate::log::core_log_info(m, msg)?;
     Ok(())
 }
 
@@ -858,7 +858,7 @@ fn with_save_info_context_t(
                 .expect("withSaveInfoContext runs its action once");
             x(m).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::declaration::with_save_info_context_at_elab_axiom(m, k.into_obj())?;
+    crate::log::term_with_save_info_context(m, k.into_obj())?;
     Ok(())
 }
 

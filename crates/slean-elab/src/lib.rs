@@ -48,6 +48,7 @@ pub mod info_tree {
 pub mod isolated_streams;
 pub mod let_rec;
 pub mod level;
+pub mod log;
 pub mod log_at;
 pub mod match_elab;
 pub mod match_expr;

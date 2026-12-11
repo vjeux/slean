@@ -675,7 +675,7 @@ pub fn is_modify_op_q(
     let array_ref = STRUCT_INST_ARRAY_REF.get();
     let throw_at =
         |m: &mut lean_types::monad::TermM<'_>, r: &Syntax, msg: &str| -> Result<LOption<Syntax>> {
-            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(m, r, text(msg))?;
+            crate::log::term_throw_error_at::<lean_obj::Obj>(m, r, text(msg))?;
             unreachable!("throwErrorAt returns no value")
         };
     let mut s_q: Option<Syntax> = None;
@@ -733,8 +733,7 @@ pub fn mk_ctor_header(
     let cval = ctor_val.to_constant_val();
     let flat_ctor_name =
         lean_calls::lean::structure::mk_flat_ctor_of_struct_ctor_name(cval.name().clone());
-    let cinfo =
-        lean_calls::lean::elab::struct_inst::get_const_info_at_mk_ctor_header(m, flat_ctor_name)?;
+    let cinfo = crate::log::term_get_const_info(m, &flat_ctor_name)?;
     let n_levels = cval.level_params().iter().count();
     let us = lean_calls::lean::meta::basic::mk_fresh_level_m_vars(
         m.inner_mut(),
@@ -935,9 +934,7 @@ pub fn expand_fields(
                             matches!(field.val().view(), ExpandedFieldValView::Nested { .. });
                         if rest_empty || !nested {
                             let msg = field_msg("field `", name, "` has already been specified");
-                            lean_calls::lean::elab::struct_inst::throw_error_at_normalize_field(
-                                m, &ident, msg,
-                            )?;
+                            crate::log::meta_throw_error_at::<lean_obj::Obj>(m, &ident, msg)?;
                             unreachable!("throwErrorAt returns no value");
                         }
                         let ExpandedFieldValView::Nested {
@@ -985,8 +982,7 @@ pub fn expand_fields(
                 }) if lhs.len() == 1 => {
                     let (r, parent_struct_name, name) =
                         (r#ref.clone(), parent_struct_name.clone(), name.clone());
-                    let fvar_id =
-                        lean_calls::lean::elab::struct_inst::mk_fresh_fvar_id_at_expand_fields(m)?;
+                    let fvar_id = crate::log::meta_mk_fresh_fvar_id(m);
                     let env = m.inner().with_state(|s| s.env().clone());
                     for parent_field in lean_calls::lean::structure::get_structure_fields_flattened(
                         env,
@@ -1006,9 +1002,7 @@ pub fn expand_fields(
                                 ),
                                 text("` has already been specified"),
                             );
-                            lean_calls::lean::elab::struct_inst::throw_error_at_normalize_field(
-                                m, &r, msg,
-                            )?;
+                            crate::log::meta_throw_error_at::<lean_obj::Obj>(m, &r, msg)?;
                             unreachable!("throwErrorAt returns no value");
                         }
                         let val = ExpandedFieldVal::proj(
@@ -1035,7 +1029,7 @@ pub fn expand_fields(
             }
             Err(ex) => {
                 if recover {
-                    lean_calls::lean::elab::struct_inst::log_exception_at_expand_fields(m, ex)?;
+                    crate::log::core_log_exception(m, ex)?;
                     errors = true;
                 } else {
                     return Err(ex);
@@ -1072,7 +1066,7 @@ pub fn normalize_field(
                         r: &Syntax,
                         msg: MessageData|
          -> Result<lean_types::lean::elab::struct_inst::FieldView> {
-            lean_calls::lean::elab::struct_inst::throw_error_at_normalize_field(m, r, msg)?;
+            crate::log::meta_throw_error_at::<lean_obj::Obj>(m, r, msg)?;
             unreachable!("throwErrorAt returns no value")
         };
         match lhs.first().map(|h| h.view()) {
@@ -1131,9 +1125,7 @@ pub fn normalize_field(
                     lctx,
                     struct_name.clone(),
                 );
-                lean_calls::lean::elab::struct_inst::add_completion_info_at_normalize_field(
-                    m, info,
-                )?;
+                crate::info_tree::main::add_completion_info(m, info);
                 if let Some(parent_name) = lean_calls::lean::structure::find_parent_proj_struct_q(
                     env.clone(),
                     struct_name.clone(),
@@ -1361,7 +1353,7 @@ pub fn get_field_default_value_q(
             lean_calls::lean::message::of_const_name(struct_name, false),
             text("` could not be instantiated, ignoring"),
         ];
-        lean_calls::lean::elab::struct_inst::log_error_at_get_field_default_value_q(
+        crate::log::core_log_error(
             m,
             parts
                 .into_iter()
@@ -1418,10 +1410,23 @@ pub fn elab_struct_inst_view(
         )?;
         let f2 = fields.clone();
         slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
-            let list = lean_calls::lean::elab::struct_inst::fields_to_list_at_elab_struct_inst_view(
-                lean_types::List::from_vec(vec![]),
+            // `fields.toList`: the field map's entries in key order (its `foldr` consing).
+            let list: lean_types::List<
+                lean_types::Prod<Name, lean_types::lean::elab::struct_inst::ExpandedField>,
+            > = lean_types::List::from_vec(lean_containers::tree_map::raw::foldl(
                 &f2,
-            );
+                Vec::new(),
+                |mut v, k, x| {
+                    v.push(<lean_types::Prod<
+                        Name,
+                        lean_types::lean::elab::struct_inst::ExpandedField,
+                    > as lean_types::ProdApi<_, _>>::new(
+                        Name::from_obj(k.clone()),
+                        lean_types::lean::elab::struct_inst::ExpandedField::from_obj(x.clone()),
+                    ));
+                    v
+                },
+            ));
             use lean_types::lean::message::MessageDataApi as _;
             let inst = lean_calls::lean::elab::struct_inst::INST_TO_MESSAGE_DATA_EXPANDED_FIELD
                 .get()
@@ -3278,7 +3283,7 @@ fn synth_opt_param_fields_handle_stuck_r(
                 slean_meta::imports::mvar_id_assign(meta, mvar_id, s)?;
             }
         }
-        lean_calls::lean::elab::struct_inst::log_error_at_get_field_default_value_q(m, msg)?;
+        crate::log::core_log_error(m, msg)?;
         return Ok(());
     }
     Err(throw_struct_inst_error(m, msg))
@@ -3808,13 +3813,8 @@ pub fn elab_struct_inst(
                 .map_err(|ex| ex.into_obj())
             },
         );
-        return lean_calls::lean::elab::struct_inst::with_macro_expansion_at_elab_modify_op(
-            m,
-            stx,
-            stx_new,
-            x.into_obj(),
-        )
-        .map(Expr::from_obj);
+        return crate::log::term_with_macro_expansion(m, stx, stx_new, x.into_obj())
+            .map(Expr::from_obj);
     }
     let sources_view = get_struct_sources(m, &stx)?;
     if let Some(modify_op) = is_modify_op_q(m, &stx)?.get().cloned() {

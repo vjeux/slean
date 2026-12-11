@@ -228,7 +228,7 @@ pub fn elab_calc_steps(
                 text("invalid 'calc' step, relation expected"),
                 lean_calls::lean::message::indent_expr(ty),
             );
-            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(m, &term_stx, msg)?;
+            crate::log::term_throw_error_at::<lean_obj::Obj>(m, &term_stx, msg)?;
             unreachable!("throwErrorAt returns no value");
         };
         if let Some(prev_rhs) = &prev_rhs_q {
@@ -245,9 +245,7 @@ pub fn elab_calc_steps(
                     text("\nbut previous right-hand side is"),
                     p,
                 ]);
-                lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
-                    m, &term_stx, msg,
-                )?;
+                crate::log::term_throw_error_at::<lean_obj::Obj>(m, &term_stx, msg)?;
                 unreachable!("throwErrorAt returns no value");
             }
         }

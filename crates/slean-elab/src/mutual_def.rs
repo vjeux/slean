@@ -640,7 +640,7 @@ pub fn push_main(
                 text("` is not a proposition"),
                 lean_calls::lean::message::indent_expr(ty),
             ];
-            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+            crate::log::term_throw_error_at::<lean_obj::Obj>(
                 m,
                 view.r#ref(),
                 parts
@@ -691,11 +691,7 @@ pub fn check_all_decl_names_distinct(
             );
             let dup_stx = dup_stx.clone();
             crate::log_at::log_error_at(m, &dup_stx, msg.clone())?;
-            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
-                m,
-                pre_def.r#ref(),
-                msg,
-            )?;
+            crate::log::term_throw_error_at::<lean_obj::Obj>(m, pre_def.r#ref(), msg)?;
             unreachable!("throwErrorAt returns no value");
         }
         match names
