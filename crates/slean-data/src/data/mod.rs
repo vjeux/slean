@@ -16,7 +16,6 @@ pub mod kv_map;
 pub mod l_bool;
 pub mod l_option;
 pub mod lsp;
-pub mod lsp_cancel_params;
 pub mod lsp_ipc;
 pub mod lsp_language_features;
 pub mod lsp_utf16;
