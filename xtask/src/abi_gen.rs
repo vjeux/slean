@@ -978,13 +978,25 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 // initializer computes gets its initializer replaced by `init!` steps (FR22), and
                 // each global left unported then runs on the IR interpreter, which loads the IR of
                 // the module's whole import closure at startup (+776% `lean` startup for
-                // TermElabM's, Dec 11).
+                // TermElabM's, Dec 11). An instance named like a derived one that an `instance`
+                // command wrote is this generator's (`Lean.KVMap.instBEq`), lean-derive's
+                // otherwise.
+                let candidates: Vec<slean_ir::name::Name> = ir
+                    .decls
+                    .iter()
+                    .filter(|d| {
+                        lean_abi_gen::calls::constants::is_derived_instance(&d.name().to_string())
+                    })
+                    .map(|d| d.name().clone())
+                    .collect();
+                let hand = lean_abi_gen::calls::hand_written(&search, module, &candidates)?;
                 lean_abi_gen::calls::constants::translate(
                     &mut generated,
                     &ir.decls,
                     &env,
                     &parts.aliases,
                     &ported,
+                    &hand,
                 );
                 continue;
             }

@@ -307,3 +307,37 @@ fn state_t_over_a_handle_gets_the_handle() {
         "{code}"
     );
 }
+
+/// spec 016 FR46: an instance named like a derived one is the closed-constant generator's when
+/// an `instance` command wrote it (`Lean.KVMap.instBEq`, `instance : BEq KVMap where`) or its
+/// `deriving` clause sits on a `def` (`Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle`,
+/// `def SuggestionStyle := Json deriving Inhabited, ToJson`); one a structure's or inductive
+/// type's clause made (`Lean.IR.instBEqArg`) stays lean-derive's.
+#[test]
+fn hand_written_instances_are_told_from_derived_ones_by_their_source() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let name = slean_ir::name::Name::from_dotted;
+    let kv = lean_abi_gen::calls::hand_written(
+        &search,
+        "Lean.Data.KVMap",
+        &[name("Lean.KVMap.instBEq")],
+    )
+    .expect("Lean.Data.KVMap's ranges and source read");
+    assert!(kv.contains(&name("Lean.KVMap.instBEq")), "{kv:?}");
+    let try_this = lean_abi_gen::calls::hand_written(
+        &search,
+        "Lean.Meta.TryThis",
+        &[name("Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle")],
+    )
+    .expect("Lean.Meta.TryThis's ranges and source read");
+    assert_eq!(try_this.len(), 1, "{try_this:?}");
+    let ir = lean_abi_gen::calls::hand_written(
+        &search,
+        "Lean.Compiler.IR.Basic",
+        &[name("Lean.IR.instBEqArg")],
+    )
+    .expect("Lean.Compiler.IR.Basic's ranges and source read");
+    assert!(ir.is_empty(), "{ir:?}");
+}
