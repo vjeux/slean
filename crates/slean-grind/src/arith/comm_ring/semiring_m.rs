@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/SemiringM.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: `SemiringM`'s semiring records and
 //! solver states, the semiring of each term, and `Expr.denoteAsRingExpr` (the ring operations
-//! through the module's compiled `Sym.Arith` getter specializations). `mkSVarCore` (generic)
+//! through `SemiringM`'s instances on slean-sym's `Sym.Arith` getters). `mkSVarCore` (generic)
 //! stays Lean's.
 //!
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
@@ -154,19 +154,6 @@ pub fn entry_modify_semiring_state(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> R
     Ok(())
 }
 
-lean_obj::import! {
-    /// `Sym.Arith.denoteNum k` at `SemiringM` (the module's specialization).
-    fn denote_num_s(m: &mut SemiringM<'_>, k: lean_obj::Int) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_denoteNum___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__0"(k, m..11);
-    /// `Sym.Arith.getToQFn` at `SemiringM`.
-    fn get_to_q_fn_s(m: &mut SemiringM<'_>) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_getToQFn___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__2"(m..11);
-    /// `Sym.Arith.getAddFn` at `SemiringM`.
-    fn get_add_fn_s(m: &mut SemiringM<'_>) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_getAddFn___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__3"(m..11);
-    /// `Sym.Arith.getMulFn` at `SemiringM`.
-    fn get_mul_fn_s(m: &mut SemiringM<'_>) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_getMulFn___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__4"(m..11);
-    /// `Sym.Arith.getPowFn` at `SemiringM`.
-    fn get_pow_fn_s(m: &mut SemiringM<'_>) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_getPowFn___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__5"(m..11);
-}
-
 /// `Expr.denoteAsRingExpr.go e` (private): the semiring expression as a term of the ring it
 /// embeds in (`toQ` on variables, which are internalized with generation `gen`).
 fn denote_as_ring_expr_go(
@@ -177,10 +164,17 @@ fn denote_as_ring_expr_go(
     use lean_types::init::grind::ring::comm_solver::ExprView as RExpr;
     use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringStateApi;
     match e.view() {
-        RExpr::Num { k } => denote_num_s(m, k.clone()),
-        RExpr::NatCast { k } => denote_num_s(m, lean_obj::Int::of_nat(k)),
+        RExpr::Num { k } => {
+            slean_sym::arith::denote_expr::denote_num(&mut super::arith_insts::SemiringArith(m), k)
+        }
+        RExpr::NatCast { k } => slean_sym::arith::denote_expr::denote_num(
+            &mut super::arith_insts::SemiringArith(m),
+            &lean_obj::Int::of_nat(k),
+        ),
         RExpr::Var { i } => {
-            let to_q = get_to_q_fn_s(m)?;
+            let to_q = slean_sym::arith::functions::get_to_q_fn(
+                &mut super::arith_insts::SemiringArith(m),
+            )?;
             let s = get_semiring_state(m)?;
             let vars = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
                 s.vars(),
@@ -211,19 +205,22 @@ fn denote_as_ring_expr_go(
             Ok(e)
         }
         RExpr::Add { a, b } => {
-            let f = get_add_fn_s(m)?;
+            let f =
+                slean_sym::arith::functions::get_add_fn(&mut super::arith_insts::SemiringArith(m))?;
             let a = denote_as_ring_expr_go(m, gen_, a)?;
             let b = denote_as_ring_expr_go(m, gen_, b)?;
             Ok(Expr::app(Expr::app(f, a), b))
         }
         RExpr::Mul { a, b } => {
-            let f = get_mul_fn_s(m)?;
+            let f =
+                slean_sym::arith::functions::get_mul_fn(&mut super::arith_insts::SemiringArith(m))?;
             let a = denote_as_ring_expr_go(m, gen_, a)?;
             let b = denote_as_ring_expr_go(m, gen_, b)?;
             Ok(Expr::app(Expr::app(f, a), b))
         }
         RExpr::Pow { a, k } => {
-            let f = get_pow_fn_s(m)?;
+            let f =
+                slean_sym::arith::functions::get_pow_fn(&mut super::arith_insts::SemiringArith(m))?;
             let a = denote_as_ring_expr_go(m, gen_, a)?;
             Ok(Expr::app(
                 Expr::app(f, a),

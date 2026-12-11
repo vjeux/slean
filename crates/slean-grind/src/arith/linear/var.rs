@@ -3,7 +3,7 @@
 //! affiliates, Apache 2.0), the latter for
 //! `LinearM`: linarith's variables, and the terms its polynomials and constraints denote, ring
 //! polynomials included (`CommRing.Poly.denoteAsIntModuleExpr`/`toIntModuleExpr`, their monomials
-//! through `LinearM`'s `MonadRing` by the module's compiled `denoteMon` specialization).
+//! through `LinearM`'s instances, `LinearArith`, on slean-sym's `denoteMon`).
 //!
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
@@ -216,12 +216,6 @@ pub fn denote_num(m: &mut LinearM<'_>, k: &Int) -> Res<Expr> {
     ))
 }
 
-lean_obj::import! {
-    /// `Sym.Arith.denoteMon mn` at `LinearM` (through its `MonadRing`; the module's
-    /// specialization).
-    fn denote_mon_linear(m: &mut LinearM<'_>, mn: lean_types::init::grind::ring::comm_solver::Mon) -> Res<lean_types::lean::expr::Expr> = "l_Lean_Meta_Sym_Arith_denoteMon___at___00Lean_Grind_CommRing_Poly_denoteAsIntModuleExpr_spec__0"(mn, m..11);
-}
-
 /// `CommRing.Poly.denoteAsIntModuleExpr p`: the ring polynomial as a module term (each monomial
 /// scaled by its coefficient with `zsmul`).
 pub fn poly_denote_as_int_module_expr(
@@ -237,7 +231,7 @@ pub fn poly_denote_as_int_module_expr(
             let (k, v, p) = (k.clone(), v.clone(), p.clone());
             let add = get_struct(m)?.add_fn().clone();
             let zsmul = get_struct(m)?.zsmul_fn().clone();
-            let mon = denote_mon_linear(m, v)?;
+            let mon = slean_sym::arith::denote_expr::denote_mon(&mut LinearArith(m), &v)?;
             let rest = poly_denote_as_int_module_expr(m, p)?;
             let term = Expr::app(Expr::app(zsmul, mk_int_lit(&k)), mon);
             Ok(Expr::app(Expr::app(add, term), rest))
@@ -262,4 +256,94 @@ pub fn poly_to_int_module_expr(
         lean_types::Option::some(crate::arith::util::get_int_module_virtual_parent()),
     )?;
     Ok(e)
+}
+
+/// `LinearM`'s instances (`LinearM.lean`): `MonadCanon`, `MonadRing` (the structure's ring, read
+/// with `getRing?` and modified through `withRingM`) and `MonadGetVar` (the ring state's
+/// variables); no `MonadCommRing`, `MonadSemiring` or `MonadMkVar`.
+pub struct LinearArith<'b, 'a>(pub &'b mut LinearM<'a>);
+
+impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for LinearArith<'b, 'a> {
+    fn meta(&mut self) -> &mut lean_types::monad::MetaM<'a> {
+        crate::handles::meta(self.0.inner_mut())
+    }
+    fn canon_expr(&mut self, e: lean_types::lean::expr::Expr) -> Res<lean_types::lean::expr::Expr> {
+        crate::arith::comm_ring::arith_insts::goal_canon_expr(self.0.inner_mut(), e)
+    }
+    fn synth_instance_q(
+        &mut self,
+        ty: lean_types::lean::expr::Expr,
+    ) -> Res<Option<lean_types::lean::expr::Expr>> {
+        crate::arith::comm_ring::arith_insts::goal_synth_instance_q(self.0.inner_mut(), ty)
+    }
+    fn get_ring(&mut self) -> Res<lean_types::lean::meta::sym::arith::types::Ring> {
+        super::linear_m::linear_m_get_ring(self.0)
+    }
+    fn modify_ring(
+        &mut self,
+        f: impl FnOnce(
+            lean_types::lean::meta::sym::arith::types::Ring,
+        ) -> lean_types::lean::meta::sym::arith::types::Ring,
+    ) -> Res<()> {
+        super::linear_m::with_ring_m(self.0, |r| {
+            crate::arith::comm_ring::arith_insts::RingArith(r).modify_ring(f)
+        })
+    }
+    fn get_comm_ring(&mut self) -> Res<lean_types::lean::meta::sym::arith::types::CommRing> {
+        slean_sym::arith::monad::no_instance(self.meta(), "MonadCommRing LinearM")
+    }
+    fn modify_comm_ring(
+        &mut self,
+        _: impl FnOnce(
+            lean_types::lean::meta::sym::arith::types::CommRing,
+        ) -> lean_types::lean::meta::sym::arith::types::CommRing,
+    ) -> Res<()> {
+        slean_sym::arith::monad::no_instance(self.meta(), "MonadCommRing LinearM")
+    }
+    fn get_semiring(&mut self) -> Res<lean_types::lean::meta::sym::arith::types::Semiring> {
+        slean_sym::arith::monad::no_instance(self.meta(), "MonadSemiring LinearM")
+    }
+    fn modify_semiring(
+        &mut self,
+        _: impl FnOnce(
+            lean_types::lean::meta::sym::arith::types::Semiring,
+        ) -> lean_types::lean::meta::sym::arith::types::Semiring,
+    ) -> Res<()> {
+        slean_sym::arith::monad::no_instance(self.meta(), "MonadSemiring LinearM")
+    }
+    fn get_comm_semiring(
+        &mut self,
+    ) -> Res<lean_types::lean::meta::sym::arith::types::CommSemiring> {
+        slean_sym::arith::monad::no_instance(self.meta(), "MonadCommSemiring LinearM")
+    }
+    fn modify_comm_semiring(
+        &mut self,
+        _: impl FnOnce(
+            lean_types::lean::meta::sym::arith::types::CommSemiring,
+        ) -> lean_types::lean::meta::sym::arith::types::CommSemiring,
+    ) -> Res<()> {
+        slean_sym::arith::monad::no_instance(self.meta(), "MonadCommSemiring LinearM")
+    }
+    fn get_var(&mut self, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
+        // `(← getRingState).vars[x]!`, `getRingState` through `withRingM`.
+        use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingStateApi as _;
+        use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi as _;
+        let s = super::linear_m::with_ring_m(self.0, |r| {
+            crate::arith::comm_ring::ring_m::get_comm_ring_state(r)
+        })?;
+        Ok(
+            crate::arith::comm_ring::arith_insts::vars_get_bang(
+                <lean_types::lean::data::persistent_array::PersistentArray<
+                    lean_types::lean::expr::Expr,
+                > as lean_obj::Value>::cast_ref(s.to_ring_state().vars()),
+                x,
+            ),
+        )
+    }
+    fn mk_var(&mut self, _: &lean_types::lean::expr::Expr) -> Res<Nat> {
+        slean_sym::arith::monad::no_instance(self.meta(), "MonadMkVar LinearM")
+    }
+    fn report_issue_if_verbose(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
+        crate::arith::comm_ring::arith_insts::goal_report_issue_if_verbose(self.0.inner_mut(), msg)
+    }
 }

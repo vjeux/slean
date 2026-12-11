@@ -34,20 +34,20 @@ macro_rules! solver_mk_var {
 }
 
 /// `canonExpr e` in the solver monads: `shareCommon (← canon e)`.
-fn goal_canon_expr(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
+pub(crate) fn goal_canon_expr(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = lean_calls::lean::meta::sym::canon::sym_canon(crate::handles::sym(g), e)?;
     lean_calls::lean::meta::sym::sym_m::share_common(crate::handles::sym(g), e)
 }
 
 /// `synthInstance? e` in the solver monads: `Grind.synthInstance? e` (`Sym.synthInstance?`).
-fn goal_synth_instance_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<Expr>> {
+pub(crate) fn goal_synth_instance_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<Expr>> {
     let r =
         lean_calls::lean::meta::sym::synth_instance::synth_instance_q(crate::handles::sym(g), ty)?;
     Ok(r.get().cloned())
 }
 
 /// `vars[x]!` (Lean's out-of-bounds panic, then `default`).
-fn vars_get_bang(vars: &PersistentArray<Expr>, x: &Nat) -> Expr {
+pub(crate) fn vars_get_bang(vars: &PersistentArray<Expr>, x: &Nat) -> Expr {
     match x.to_small().and_then(|i| vars.get(i)) {
         Some(v) => v.clone(),
         None => lean_calls::init::prelude::panic(
@@ -393,7 +393,7 @@ fn nc_semiring_mk_s_var_core(m: &mut NonCommSemiringM<'_>, e: &Expr) -> Res<Nat>
 }
 
 /// `reportIssue! msg` in a solver monad (through its `SymM` layer).
-fn goal_report_issue_if_verbose(
+pub(crate) fn goal_report_issue_if_verbose(
     g: &mut GoalM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> Res<()> {

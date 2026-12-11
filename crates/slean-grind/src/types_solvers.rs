@@ -580,3 +580,35 @@ pub fn solver_extension_set_methods(
     });
     Ok(())
 }
+
+/// `registerSolverExtension`'s default `internalize` (`fun _ _ => return ()`).
+pub fn default_internalize_lam(_g: &mut GoalM<'_>, _e: &Obj, _parent: &Obj) -> Res<Obj> {
+    Ok(Obj::boxed(0))
+}
+
+/// `registerSolverExtension`'s default `newEq`/`newDiseq` (`fun _ _ => return ()`).
+pub fn default_new_eq_lam(_g: &mut GoalM<'_>, _a: &Obj, _b: &Obj) -> Res<Obj> {
+    Ok(Obj::boxed(0))
+}
+
+/// `registerSolverExtension`'s default `mbtc`/`check` (`return false`).
+pub fn default_mbtc_lam(_g: &mut GoalM<'_>) -> Res<Obj> {
+    Ok(Obj::boxed(0))
+}
+
+/// `registerSolverExtension`'s default `checkInv` (`return ()`).
+pub fn default_check_inv_lam(_g: &mut GoalM<'_>) -> Res<Obj> {
+    Ok(Obj::boxed(0))
+}
+
+/// The default solver extension's `action` (`Action.notApplicable`: `kna goal`).
+pub fn default_action_lam(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: Obj,
+    kna: Obj,
+    _kp: &Obj,
+) -> Res<Obj> {
+    lean_obj::closure::Closure::cast_ref(&kna)
+        .call(m, vec![goal])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a11b03ac2f8ba897
+//! ports.txt fingerprint: 59d4c652dcc2f579
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10177,6 +10177,30 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_instHasAnchorSplitCandidateWithAnchor___lam__0___boxed;
     }
     global l_Lean_Meta_Grind_instHasAnchorSplitCandidateWithAnchor = crate::split_anchor::inst_has_anchor_split_candidate_with_anchor;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_types_pending;
+    port "Lean.Meta.Grind.registerSolverExtension._redArg._lam_0" = crate::types_solvers::default_internalize_lam {
+        fn l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.registerSolverExtension._redArg._lam_1" = crate::types_solvers::default_new_eq_lam {
+        fn l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__1___boxed;
+    }
+    port "Lean.Meta.Grind.registerSolverExtension._redArg._lam_2" = crate::types_solvers::default_mbtc_lam {
+        fn l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__2(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__2___boxed;
+    }
+    port "Lean.Meta.Grind.registerSolverExtension._redArg._lam_3" = crate::types_solvers::default_check_inv_lam {
+        fn l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__3(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
+        boxed l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__3___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_3" = crate::types_solvers::default_action_lam {
+        fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: slot owned, x4: slot owned, x5: slot owned restored, x6: slot owned, x7: slot owned restored, x8: slot owned, x9: slot owned cell, x10: slot owned, x11: slot owned cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__3___boxed;
+    }
 }
 
 lean_obj::export! {
