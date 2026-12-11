@@ -1,0 +1,3 @@
+{"module": "Lean.Linter.Omit", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Linter.Omit","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Linter_Omit"}
+]}

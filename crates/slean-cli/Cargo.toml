@@ -1,0 +1,49 @@
+[package]
+name = "slean-cli"
+description = "The slean command"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "slean"
+path = "src/main.rs"
+
+[dependencies]
+slean-panic = { path = "../slean-panic" }
+slean-frontend = { path = "../slean-frontend" }
+slean-grind = { path = "../slean-grind" }
+slean-export = { path = "../slean-export" }
+slean-kernel = { path = "../slean-kernel" }
+slean-build = { path = "../slean-build" }
+slean-olean = { path = "../slean-olean" }
+slean-olean-abi = { path = "../slean-olean-abi" }
+lean-abi = { path = "../lean-abi" }
+slean-term = { path = "../slean-term" }
+# Only with `slean-runtime`; the other crates use its API, bound to whichever runtime is linked.
+slean-rt = { path = "../slean-rt", optional = true }
+# Only with `coverage` (`cargo xtask slean --coverage`, the oracle's test selection).
+# The interpreter: `init!`'s constant evaluator, registered at startup (spec 016 FR22), and for
+# `memcheck`, the interpreter's own reference counting checks.
+slean-ir = { path = "../slean-ir" }
+# The swap machinery's startup hooks (`init!`'s constant evaluator).
+slean-leanobj = { path = "../slean-leanobj" }
+slean-coverage = { path = "../slean-coverage", optional = true }
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`
+# executable's startup and Rust's global allocator come from slean-rt, and none of Lean's C++ is
+# linked but CaDiCaL's bindings.
+slean-runtime = ["dep:slean-rt", "slean-rt/lean-lib"]
+# Function coverage hooks for Lean's C compiled with -fsanitize-coverage (`cargo xtask slean
+# --coverage`): the oracle maps tests to the code they reach.
+coverage = ["dep:slean-coverage"]
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
+memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
+# memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
+# shadow memory too.
+asan = ["memcheck", "slean-rt/asan"]
+
+[dev-dependencies]
+serde_json = "1"

@@ -1,0 +1,342 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Apache 2.0): folding of `Char` literals (case conversion, classification,
+//! `toNat`, `toString`, `val`, comparisons), `Char.ofNatAux`, `default`, and the `Nat.digitChar`
+//! disequalities.
+
+use super::util::eval_prop_step;
+use super::*;
+use lean_obj::closure::Closure;
+use lean_types::lean::to_expr::ToExprApi as _;
+
+slean_core::static_name! {
+    N_TO_LOWER = "Char.toLower";
+    N_TO_UPPER = "Char.toUpper";
+    N_TO_NAT = "Char.toNat";
+    N_IS_WHITESPACE = "Char.isWhitespace";
+    N_IS_UPPER = "Char.isUpper";
+    N_IS_LOWER = "Char.isLower";
+    N_IS_ALPHA = "Char.isAlpha";
+    N_IS_DIGIT = "Char.isDigit";
+    N_IS_ALPHANUM = "Char.isAlphanum";
+    N_TO_STRING = "ToString.toString";
+    N_VAL = "Char.val";
+    N_OF_NAT_AUX = "Char.ofNatAux";
+    N_DEFAULT = "Inhabited.default";
+    N_LT = "LT.lt";
+    N_LE = "LE.le";
+    N_GT = "GT.gt";
+    N_GE = "GE.ge";
+    N_EQ = "Eq";
+    N_NE = "Ne";
+    N_BEQ = "BEq.beq";
+    N_BNE = "bne";
+    N_DIGIT_CHAR = "Nat.digitChar";
+    N_DIGIT_CHAR_NE = "Nat.digitChar_ne";
+    N_EQ_FALSE = "eq_false";
+    N_NE_SYMM = "Ne.symm";
+    N_CHAR = "Char";
+}
+
+/// `Char.fromExpr? e` (`getCharValue?`).
+pub(super) fn from_expr(m: &mut SimpM<'_>, e: &Expr) -> R<Option<u32>> {
+    slean_meta::lit_values::get_char_value_q(m.meta_m(), e)
+}
+
+/// `toExpr c` through the compiled `ToExpr Char`.
+pub(super) fn to_expr(c: u32) -> Expr {
+    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_CHAR
+        .get()
+        .to_expr()
+        .clone();
+    Expr::from_obj(Closure::from_obj(inst).apply1(lean_types::Boxed::new(c).into_obj()))
+}
+
+/// `toExpr s` through the compiled `ToExpr String`.
+pub(super) fn string_to_expr(s: &str) -> Expr {
+    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_STRING
+        .get()
+        .to_expr()
+        .clone();
+    Expr::from_obj(Closure::from_obj(inst).apply1(lean_obj::LString::new(s).into_obj()))
+}
+
+fn to_expr_u32(v: u32) -> Expr {
+    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_U_INT32
+        .get()
+        .to_expr()
+        .clone();
+    Expr::from_obj(Closure::from_obj(inst).apply1(lean_types::Boxed::new(v).into_obj()))
+}
+
+fn is_upper(c: u32) -> bool {
+    (65..=90).contains(&c)
+}
+fn is_lower(c: u32) -> bool {
+    (97..=122).contains(&c)
+}
+fn is_digit(c: u32) -> bool {
+    (48..=57).contains(&c)
+}
+fn as_char(c: u32) -> char {
+    char::from_u32(c).unwrap_or('\0')
+}
+
+/// `reduceUnary declName op arity e`.
+fn reduce_unary(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    decl: &Name,
+    arity: usize,
+    op: impl Fn(u32) -> Expr,
+) -> R<TransformStep> {
+    if !is_app_of_arity(e, decl, arity) {
+        return Ok(dcontinue());
+    }
+    let Some(c) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        return Ok(dcontinue());
+    };
+    Ok(TransformStep::done(op(c)))
+}
+
+fn bin_args(m: &mut SimpM<'_>, e: &Expr, decl: &Name, arity: usize) -> R<Option<(u32, u32)>> {
+    if !is_app_of_arity(e, decl, arity) {
+        return Ok(None);
+    }
+    let Some(a) = from_expr(m, &app_fn_arg(e))? else {
+        return Ok(None);
+    };
+    let Some(b) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        return Ok(None);
+    };
+    Ok(Some((a, b)))
+}
+
+fn reduce_bin_pred(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    decl: &Name,
+    arity: usize,
+    op: impl Fn(u32, u32) -> bool,
+) -> R<Step> {
+    match bin_args(m, e, decl, arity)? {
+        Some((a, b)) => eval_prop_step(m, e, op(a, b)),
+        None => Ok(scontinue()),
+    }
+}
+
+fn reduce_bool_pred(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    decl: &Name,
+    op: impl Fn(u32, u32) -> bool,
+) -> R<TransformStep> {
+    Ok(match bin_args(m, e, decl, 4)? {
+        Some((a, b)) => TransformStep::done(to_expr_bool(op(a, b))),
+        None => dcontinue(),
+    })
+}
+
+const DIGIT_CHARS: [u32; 17] = [
+    b'0' as u32,
+    b'1' as u32,
+    b'2' as u32,
+    b'3' as u32,
+    b'4' as u32,
+    b'5' as u32,
+    b'6' as u32,
+    b'7' as u32,
+    b'8' as u32,
+    b'9' as u32,
+    b'a' as u32,
+    b'b' as u32,
+    b'c' as u32,
+    b'd' as u32,
+    b'e' as u32,
+    b'f' as u32,
+    b'*' as u32,
+];
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    /// `Lean.Char.fromExpr? e`: `getCharValue? e`.
+    pub fn from_expr_q(
+        m: &mut SimpM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<u32>>> {
+        use lean_types::containers::OptionApi as _;
+        Ok(lean_types::Option::from_option(
+            super::from_expr(m, &e)?.map(lean_types::Boxed::new),
+        ))
+    }
+
+    pub fn reduce_to_lower(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_TO_LOWER.get(), 1, |c| {
+            to_expr(if is_upper(c) { c + 32 } else { c })
+        })
+    }
+    pub fn reduce_to_upper(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_TO_UPPER.get(), 1, |c| {
+            to_expr(if is_lower(c) { c - 32 } else { c })
+        })
+    }
+    pub fn reduce_to_nat(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_TO_NAT.get(), 1, |c| {
+            lc::expr::mk_nat_lit(Nat::from_u64(u64::from(c)))
+        })
+    }
+    pub fn reduce_is_whitespace(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_IS_WHITESPACE.get(), 1, |c| {
+            to_expr_bool(c == 32 || c == 9 || c == 13 || c == 10)
+        })
+    }
+    pub fn reduce_is_upper(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_IS_UPPER.get(), 1, |c| to_expr_bool(is_upper(c)))
+    }
+    pub fn reduce_is_lower(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_IS_LOWER.get(), 1, |c| to_expr_bool(is_lower(c)))
+    }
+    pub fn reduce_is_alpha(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_IS_ALPHA.get(), 1, |c| {
+            to_expr_bool(is_upper(c) || is_lower(c))
+        })
+    }
+    pub fn reduce_is_digit(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_IS_DIGIT.get(), 1, |c| to_expr_bool(is_digit(c)))
+    }
+    pub fn reduce_is_alpha_num(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_IS_ALPHANUM.get(), 1, |c| {
+            to_expr_bool(is_upper(c) || is_lower(c) || is_digit(c))
+        })
+    }
+    pub fn reduce_to_string(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_unary(m, e, N_TO_STRING.get(), 3, |c| {
+            string_to_expr(&as_char(c).to_string())
+        })
+    }
+    pub fn reduce_val(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        let Some(args) = let_expr_m(m, &e, N_VAL.get(), 1) else {
+            return Ok(dcontinue());
+        };
+        let Some(c) = from_expr(m, &args[0])? else {
+            return Ok(dcontinue());
+        };
+        Ok(TransformStep::done(to_expr_u32(c)))
+    }
+    pub fn reduce_lt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        reduce_bin_pred(m, &e, N_LT.get(), 4, |a, b| a < b)
+    }
+    pub fn reduce_le(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        reduce_bin_pred(m, &e, N_LE.get(), 4, |a, b| a <= b)
+    }
+    pub fn reduce_gt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        reduce_bin_pred(m, &e, N_GT.get(), 4, |a, b| a > b)
+    }
+    pub fn reduce_ge(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        reduce_bin_pred(m, &e, N_GE.get(), 4, |a, b| a >= b)
+    }
+    pub fn reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        reduce_bin_pred(m, &e, N_EQ.get(), 3, |a, b| a == b)
+    }
+    pub fn reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        reduce_bin_pred(m, &e, N_NE.get(), 3, |a, b| a != b)
+    }
+    pub fn reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_bool_pred(m, e, N_BEQ.get(), |a, b| a == b)
+    }
+    pub fn reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        reduce_bool_pred(m, e, N_BNE.get(), |a, b| a != b)
+    }
+    pub fn is_value(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        if from_expr(m, &e)?.is_none() {
+            return Ok(dcontinue());
+        }
+        Ok(TransformStep::done(e))
+    }
+    pub fn reduce_of_nat_aux(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        let Some(args) = let_expr_m(m, &e, N_OF_NAT_AUX.get(), 2) else {
+            return Ok(dcontinue());
+        };
+        let Some(n) = super::super::nat::from_expr(m, &args[0])? else {
+            return Ok(dcontinue());
+        };
+        let c = match n.to_u64() {
+            Some(v) if v < 0xd800 || (0xdfff < v && v < 0x110000) => v as u32,
+            _ => 0,
+        };
+        Ok(TransformStep::done(to_expr(c)))
+    }
+    pub fn reduce_default(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        if let_expr_m(m, &e, N_DEFAULT.get(), 2).is_none() {
+            return Ok(dcontinue());
+        }
+        Ok(TransformStep::done(to_expr(u32::from(b'A'))))
+    }
+    /// `Nat.reduceDigitCharEq`.
+    pub fn nat_reduce_digit_char_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        if !is_app_of_arity(&e, N_EQ.get(), 3) {
+            return Ok(scontinue());
+        }
+        let lhs = app_fn_arg(&e);
+        let rhs = lc::expr::app_arg_bang(&e);
+        if !is_app_of_arity(&lhs, N_DIGIT_CHAR.get(), 1) {
+            return Ok(scontinue());
+        }
+        let Some(c) = from_expr(m, &rhs)? else {
+            return Ok(scontinue());
+        };
+        if DIGIT_CHARS.contains(&c) {
+            return Ok(scontinue());
+        }
+        let n = lc::expr::app_arg_bang(&lhs);
+        let ne = Expr::app(
+            Expr::app(Expr::app(mk_const(N_DIGIT_CHAR_NE.get()), n), rhs),
+            lc::expr::EAGER_REFL_BOOL_TRUE.get().clone(),
+        );
+        let proof = Expr::app(Expr::app(mk_const(N_EQ_FALSE.get()), e.clone()), ne);
+        Ok(Step::done(mk_result(
+            mk_const(N_FALSE.get()),
+            Some(proof),
+            true,
+        )))
+    }
+    /// `Nat.reduceEqDigitChar`.
+    pub fn nat_reduce_eq_digit_char(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        if !is_app_of_arity(&e, N_EQ.get(), 3) {
+            return Ok(scontinue());
+        }
+        let char_expr = app_fn_arg(&e);
+        let digit_char_expr = lc::expr::app_arg_bang(&e);
+        if !is_app_of_arity(&digit_char_expr, N_DIGIT_CHAR.get(), 1) {
+            return Ok(scontinue());
+        }
+        let Some(c) = from_expr(m, &char_expr)? else {
+            return Ok(scontinue());
+        };
+        if DIGIT_CHARS.contains(&c) {
+            return Ok(scontinue());
+        }
+        let n = lc::expr::app_arg_bang(&digit_char_expr);
+        let ne = Expr::app(
+            Expr::app(
+                Expr::app(mk_const(N_DIGIT_CHAR_NE.get()), n),
+                char_expr.clone(),
+            ),
+            lc::expr::EAGER_REFL_BOOL_TRUE.get().clone(),
+        );
+        let one = Level::succ(Level::zero());
+        let ne_symm = [mk_const(N_CHAR.get()), digit_char_expr, char_expr, ne]
+            .into_iter()
+            .fold(
+                Expr::r#const(N_NE_SYMM.get().clone(), List::cons(one, List::nil())),
+                Expr::app,
+            );
+        let proof = Expr::app(Expr::app(mk_const(N_EQ_FALSE.get()), e.clone()), ne_symm);
+        Ok(Step::done(mk_result(
+            mk_const(N_FALSE.get()),
+            Some(proof),
+            true,
+        )))
+    }
+}

@@ -1,0 +1,9 @@
+{"module": "Lean.Runtime", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Runtime","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Runtime"},
+{"boxed":null,"by_library":{"Lean":8},"decl":"Lean.closureMaxArgs","form":"global","modules":3,"references":8,"symbol":"l_Lean_closureMaxArgs"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.maxCtorNumObjs","form":"global","modules":3,"references":4,"symbol":"l_Lean_maxCtorNumObjs"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.maxCtorScalarsSize","form":"global","modules":2,"references":2,"symbol":"l_Lean_maxCtorScalarsSize"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.maxCtorTag","form":"global","modules":2,"references":2,"symbol":"l_Lean_maxCtorTag"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.maxSmallNat","form":"global","modules":1,"references":1,"symbol":"l_Lean_maxSmallNat"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.usizeSize","form":"global","modules":2,"references":2,"symbol":"l_Lean_usizeSize"}
+]}

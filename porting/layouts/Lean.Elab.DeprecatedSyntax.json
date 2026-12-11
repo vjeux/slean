@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.DeprecatedSyntax", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.BuiltinCommand":1},"ctor":"Lean.Elab.SyntaxDeprecationEntry.mk","field_reads":{"kind":{"Lean.Elab.DeprecatedSyntax":2},"text?":{"Lean.Elab.Command":1,"Lean.Elab.DeprecatedSyntax":1,"Lean.Elab.Quotation.Precheck":1,"Lean.Elab.Tactic.Basic":1,"Lean.Elab.Term.TermElabM":1}},"fields":["kind","text?","since?"],"matched_by":{"Lean.Elab.Command":1,"Lean.Elab.DeprecatedSyntax":3,"Lean.Elab.Quotation.Precheck":1,"Lean.Elab.Tactic.Basic":1,"Lean.Elab.Term.TermElabM":1}}],"type":"Lean.Elab.SyntaxDeprecationEntry"}
+]}

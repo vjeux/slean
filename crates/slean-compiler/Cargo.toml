@@ -1,0 +1,26 @@
+[package]
+name = "slean-compiler"
+description = "Lean's compiler (Lean.Compiler: LCNF, IR, code generation) in Rust on lean-obj's safe API, exact output (PORT-DESIGN.md; IR track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+# Lean's containers (Std.HashSet & co.) with Lean's algorithms, for results that escape.
+lean-containers = { path = "../lean-containers" }
+# Pass-internal maps (spec 019 FR3).
+rustc-hash = "2"
+# Lean's pointer-preserving `Expr` updates (`ExprUpdate`).
+slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
+# Keyed recording for incremental reuse (PhaseExt's lookups and saves).
+slean-record = { path = "../slean-record", features = ["keyed"] }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }

@@ -1,0 +1,21 @@
+[package]
+name = "xtask"
+description = "Development tasks for slean (cargo xtask ...)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+object = { version = "0.37", default-features = false, features = ["read_core", "archive", "elf", "std"] }
+cpp_demangle = "0.4"
+slean-oracle = { path = "../crates/slean-oracle" }
+slean-ir = { path = "../crates/slean-ir" }
+serde_json = "1"
+slean-db = { path = "../crates/slean-db" }
+slean-olean = { path = "../crates/slean-olean" }
+slean-term = { path = "../crates/slean-term" }
+rayon = "1.10"
+rustc-hash = "2"
+lean-abi-gen = { path = "../crates/lean-abi-gen" }
