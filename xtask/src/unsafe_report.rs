@@ -238,7 +238,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-term", 37),
     // +2 (Dec 10, frontend's OK): the builtin registry's section read and declaration closure
     // (spec 002 FR19).
-    ("lean-obj", 133),
+    // +4 (Dec 11, frontend's OK): the executable's GNU hash table (`lean_obj::dynsym`, spec 002
+    // FR22), moved from slean-leanobj's 6 blocks.
+    ("lean-obj", 137),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
 ];
@@ -251,7 +253,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-ir", 89),
     ("slean-kernel-lean", 176),
     ("slean-olean-abi", 58),
-    ("slean-leanobj", 262),
+    ("slean-leanobj", 261),
     ("slean-hooks", 46),
     ("slean-record", 30),
     ("slean-olean", 16),

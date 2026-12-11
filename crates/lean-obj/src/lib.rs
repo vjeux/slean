@@ -39,6 +39,7 @@ pub use lean_obj_macros::{builtin_command_elab, builtin_doc, builtin_tactic, bui
 pub mod builtin;
 pub mod closure;
 pub mod containers;
+pub mod dynsym;
 pub mod except;
 pub mod ffi;
 pub mod graph;
