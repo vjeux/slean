@@ -1482,3 +1482,5 @@ Lean.Elab.UserWidgetInfo.format = info_tree::main::user_widget_info_format
 _private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.evalFilePathUnsafe = builtin_term::eval_file_path_unsafe
 Lean.Elab.Term.elabIncludeStr._redArg = builtin_term::elab_include_str_red_arg (via Lean.Elab.Term.TermElabM)
 Lean.Elab.Term.elabIncludeStr = builtin_term::elab_include_str
+Lean.Elab.Term.FixedTermElab.toFixedTermElabRefImpl = term::term_elab_m::fixed_term_elab_to_fixed_term_elab_ref_impl
+Lean.Elab.Term.FixedTermElabRef.toFixedTermElabImpl = term::term_elab_m::fixed_term_elab_ref_to_fixed_term_elab_impl

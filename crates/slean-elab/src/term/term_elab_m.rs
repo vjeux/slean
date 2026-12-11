@@ -5325,3 +5325,21 @@ pub fn mk_term_elab_attribute_unsafe(
         r#ref,
     )
 }
+
+/// `FixedTermElab.toFixedTermElabRefImpl m`: `m` itself (`unsafeCast`).
+pub fn fixed_term_elab_to_fixed_term_elab_ref_impl(m: &Obj) -> Obj {
+    m.clone()
+}
+
+/// `FixedTermElabRef.toFixedTermElabImpl m expectedType?`: the elaborator `m` (cast back) run on
+/// `expectedType?`.
+pub fn fixed_term_elab_ref_to_fixed_term_elab_impl(
+    m: &mut TermM<'_>,
+    f: Obj,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    Closure::cast_ref(&f)
+        .call(m, vec![expected_type_q.into_obj()])
+        .map(Expr::from_obj)
+        .map_err(Exception::from_obj)
+}
