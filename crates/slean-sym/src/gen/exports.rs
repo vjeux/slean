@@ -3,23 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b33095a74db49376
-
-lean_obj::export! {
-    module lean_cadical = "Lean.Cadical";
-    initializers runtime_initialize_Lean_Cadical, meta_initialize_Lean_Cadical, initialize_Lean_Cadical;
-    imports [
-        Lean_Cadical_Internal: runtime_initialize_Lean_Cadical_Internal, initialize_Lean_Cadical_Internal;
-        Lean_Cadical_Basic: runtime_initialize_Lean_Cadical_Basic, initialize_Lean_Cadical_Basic;
-    ];
-    phases runtime [runtime_initialize_Lean_Cadical_Internal, runtime_initialize_Lean_Cadical_Basic] meta [];
-    forward [
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
+//! ports.txt fingerprint: 97cf064e3368ea2d
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -58,20 +42,14 @@ lean_obj::export! {
         l_Lean_Cadical_instDecidableEqStatus___boxed(O, O) -> O; // Lean.Cadical.instDecidableEqStatus (boxed)
         l_Lean_Cadical_instHashableState_hash(u16) -> u64; // Lean.Cadical.instHashableState.hash def (UInt16) : UInt64
         l_Lean_Cadical_instHashableState_hash___boxed(O) -> O; // Lean.Cadical.instHashableState.hash (boxed)
+        l_Lean_Cadical_instHashableStatus_hash(u8) -> u64; // Lean.Cadical.instHashableStatus.hash def (UInt8) : UInt64
+        l_Lean_Cadical_instHashableStatus_hash___boxed(O) -> O; // Lean.Cadical.instHashableStatus.hash (boxed)
+        l_Lean_Cadical_instReprStatus_repr(u8, O) -> O; // Lean.Cadical.instReprStatus.repr def (UInt8, @& TObject) : TObject
+        l_Lean_Cadical_instReprStatus_repr___boxed(O, O) -> O; // Lean.Cadical.instReprStatus.repr (boxed)
     ];
-    aliases [l_Lean_Cadical_instHashableState];
+    aliases [l_Lean_Cadical_instHashableState, l_Lean_Cadical_instHashableStatus, l_Lean_Cadical_instReprStatus];
     globals [];
     scalar_globals [l_Lean_Cadical_State_adding: u16, l_Lean_Cadical_State_configuring: u16, l_Lean_Cadical_State_deleting: u16, l_Lean_Cadical_State_inconclusive: u16, l_Lean_Cadical_State_initializing: u16, l_Lean_Cadical_State_satisfied: u16, l_Lean_Cadical_State_solving: u16, l_Lean_Cadical_State_steady: u16, l_Lean_Cadical_State_unsatisfied: u16, l_Lean_Cadical_instInhabitedState: u16, l_Lean_Cadical_instInhabitedState_default: u16, l_Lean_Cadical_instInhabitedStatus: u8, l_Lean_Cadical_instInhabitedStatus_default: u8, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid: u16];
-    port "Lean.Cadical.instHashableStatus.hash" = crate::derived::lean_cadical_inst_hashable_status_hash {
-        fn l_Lean_Cadical_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::basic::Status) -> u64;
-        boxed l_Lean_Cadical_instHashableStatus_hash___boxed;
-    }
-    global l_Lean_Cadical_instHashableStatus = crate::derived::lean_cadical_inst_hashable_status;
-    port "Lean.Cadical.instReprStatus.repr" = crate::derived::lean_cadical_inst_repr_status_repr {
-        fn l_Lean_Cadical_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::basic::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Cadical_instReprStatus_repr___boxed;
-    }
-    global l_Lean_Cadical_instReprStatus = crate::derived::lean_cadical_inst_repr_status;
     port "Lean.Cadical.State.toString" = crate::cadical::basic::entry_state_to_string {
         fn l_Lean_Cadical_State_toString(x0: u16) -> lean_obj::LString;
         boxed l_Lean_Cadical_State_toString___boxed;
@@ -274,19 +252,19 @@ lean_obj::export! {
     aliases [l_Lean_Cadical_Internal_instHashableStatus, l_Lean_Cadical_Internal_instReprStatus];
     globals [l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl];
     scalar_globals [l_Lean_Cadical_Internal_instInhabitedStatus: u8, l_Lean_Cadical_Internal_instInhabitedStatus_default: u8];
-    port "Lean.Cadical.Internal.instHashableStatus.hash" = crate::derived::lean_cadical_internal_inst_hashable_status_hash {
-        fn l_Lean_Cadical_Internal_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::internal::Status) -> u64;
-        boxed l_Lean_Cadical_Internal_instHashableStatus_hash___boxed;
-    }
-    port "Lean.Cadical.Internal.instReprStatus.repr" = crate::derived::lean_cadical_internal_inst_repr_status_repr {
-        fn l_Lean_Cadical_Internal_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::internal::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Cadical_Internal_instReprStatus_repr___boxed;
-    }
     port "Lean.Cadical.Internal.Status.toInt32" = crate::cadical::basic::entry_internal_status_to_int32 {
         fn l_Lean_Cadical_Internal_Status_toInt32(x0: u8 as lean_types::lean::cadical::internal::Status) -> u32;
         boxed l_Lean_Cadical_Internal_Status_toInt32___boxed;
     }
     global l_Lean_Cadical_Internal_signature = crate::cadical::basic::entry_internal_signature;
+    port "Lean.Cadical.Internal.instHashableStatus.hash" = crate::cadical::basic::entry_internal_inst_hashable_status_hash {
+        fn l_Lean_Cadical_Internal_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::internal::Status) -> u64;
+        boxed l_Lean_Cadical_Internal_instHashableStatus_hash___boxed;
+    }
+    port "Lean.Cadical.Internal.instReprStatus.repr" = crate::cadical::basic::entry_internal_inst_repr_status_repr {
+        fn l_Lean_Cadical_Internal_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::internal::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Cadical_Internal_instReprStatus_repr___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -306,16 +284,6 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_initFn_00___x40_Lean_Elab_PreDefinition_Eqns_1787451831____hygCtx___hyg_2_] meta [];
-    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq" = crate::derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_beq {
-        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq(x0: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey, x1: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> bool;
-        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq___boxed;
-    }
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey = crate::derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key;
-    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash" = crate::derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_hash {
-        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash(x0: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> u64;
-        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash___boxed;
-    }
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey = crate::derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key;
     port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS" = crate::elab::pre_definition::eqns::entry_unfold_lhs {
         fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_unfoldLHS(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_unfoldLHS___boxed;
@@ -441,11 +409,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Elab_PartialFixpoint_eqnInfoExt];
+    globals [l_Lean_Elab_PartialFixpoint_eqnInfoExt, l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo, l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default "Lean.Elab.PartialFixpoint.instInhabitedEqnInfo.default", constant l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo "Lean.Elab.PartialFixpoint.instInhabitedEqnInfo", init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2_ -> l_Lean_Elab_PartialFixpoint_eqnInfoExt, init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_1741434721____hygCtx___hyg_2_] meta [];
-    global l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo = crate::derived::lean_elab_partial_fixpoint_inst_inhabited_eqn_info;
-    global l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default = crate::derived::lean_elab_partial_fixpoint_inst_inhabited_eqn_info_default;
     port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.deltaLHSUntilFix" = crate::elab::pre_definition::partial_fixpoint::eqns::entry_delta_lhs_until_fix {
         fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_deltaLHSUntilFix(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::MVarId, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_deltaLHSUntilFix___boxed;
@@ -651,11 +616,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Elab_Structural_eqnInfoExt];
+    globals [l_Lean_Elab_Structural_eqnInfoExt, l_Lean_Elab_Structural_instInhabitedEqnInfo, l_Lean_Elab_Structural_instInhabitedEqnInfo_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Elab_Structural_instInhabitedEqnInfo_default "Lean.Elab.Structural.instInhabitedEqnInfo.default", constant l_Lean_Elab_Structural_instInhabitedEqnInfo "Lean.Elab.Structural.instInhabitedEqnInfo", init l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2576816323____hygCtx___hyg_2_ -> l_Lean_Elab_Structural_eqnInfoExt, init l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2295916746____hygCtx___hyg_2_] meta [];
-    global l_Lean_Elab_Structural_instInhabitedEqnInfo = crate::derived::lean_elab_structural_inst_inhabited_eqn_info;
-    global l_Lean_Elab_Structural_instInhabitedEqnInfo_default = crate::derived::lean_elab_structural_inst_inhabited_eqn_info_default;
     port "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.findBRecOnLHS" = crate::elab::pre_definition::structural::eqns::entry_find_brec_on_lhs {
         fn l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_findBRecOnLHS(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_findBRecOnLHS___boxed;
@@ -739,11 +701,8 @@ lean_obj::export! {
         l_Lean_Elab_Structural_instReprRecArgInfo_repr___redArg(O) -> O; // Lean.Elab.Structural.instReprRecArgInfo.repr._redArg def (Object) : TObject
     ];
     aliases [l_Lean_Elab_Structural_instReprRecArgInfo];
-    globals [];
+    globals [l_Lean_Elab_Structural_instInhabitedRecArgInfo, l_Lean_Elab_Structural_instInhabitedRecArgInfo_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Elab_Structural_instInhabitedRecArgInfo_default "Lean.Elab.Structural.instInhabitedRecArgInfo.default", constant l_Lean_Elab_Structural_instInhabitedRecArgInfo "Lean.Elab.Structural.instInhabitedRecArgInfo"] meta [];
-    global l_Lean_Elab_Structural_instInhabitedRecArgInfo = crate::derived::lean_elab_structural_inst_inhabited_rec_arg_info;
-    global l_Lean_Elab_Structural_instInhabitedRecArgInfo_default = crate::derived::lean_elab_structural_inst_inhabited_rec_arg_info_default;
     port "Lean.Elab.Structural.RecArgInfo.indicesAndRecArgPos" = crate::elab::pre_definition::structural::rec_arg_info::entry_indices_and_rec_arg_pos {
         fn l_Lean_Elab_Structural_RecArgInfo_indicesAndRecArgPos(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo) -> lean_obj::LArray<lean_obj::Nat>;
     }
@@ -765,6 +724,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic] meta [];
     forward [
+        l_Lean_Elab_Structural_addSmartUnfoldingDef(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.addSmartUnfoldingDef def (Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Structural_addSmartUnfoldingDef___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.addSmartUnfoldingDef (boxed)
     ];
     aliases [];
     globals [];
@@ -773,10 +734,6 @@ lean_obj::export! {
     port "Lean.Elab.Structural.addSmartUnfoldingDefAux" = crate::elab::pre_definition::structural::smart_unfolding::entry_add_smart_unfolding_def_aux {
         fn l_Lean_Elab_Structural_addSmartUnfoldingDefAux(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Structural_addSmartUnfoldingDefAux___boxed;
-    }
-    port "Lean.Elab.Structural.addSmartUnfoldingDef" = crate::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def {
-        fn l_Lean_Elab_Structural_addSmartUnfoldingDef(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_types::lean::elab::pre_definition::basic::PreDefinition, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
-        boxed l_Lean_Elab_Structural_addSmartUnfoldingDef___boxed;
     }
 }
 
@@ -789,24 +746,17 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Binders, runtime_initialize_Init_Omega] meta [];
     forward [
+        l_Lean_Elab_TerminationMeasure_delab(O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.delab def (@& TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_TerminationMeasure_delab___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.delab (boxed)
+        l_Lean_Elab_TerminationMeasure_elab(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.elab def (TObject, Object, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_TerminationMeasure_elab___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.elab (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_Elab_instInhabitedTerminationMeasure, l_Lean_Elab_instInhabitedTerminationMeasure_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Elab_instInhabitedTerminationMeasure_default "Lean.Elab.instInhabitedTerminationMeasure.default", constant l_Lean_Elab_instInhabitedTerminationMeasure "Lean.Elab.instInhabitedTerminationMeasure"] meta [];
-    global l_Lean_Elab_instInhabitedTerminationMeasure = crate::derived::lean_elab_inst_inhabited_termination_measure;
-    global l_Lean_Elab_instInhabitedTerminationMeasure_default = crate::derived::lean_elab_inst_inhabited_termination_measure_default;
     port "Lean.Elab.TerminationMeasure.structuralArg" = crate::elab::pre_definition::termination_measure::entry_structural_arg {
         fn l_Lean_Elab_TerminationMeasure_structuralArg(x0: lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Nat via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_TerminationMeasure_structuralArg___boxed;
-    }
-    port "Lean.Elab.TerminationMeasure.elab" = crate::elab::pre_definition::termination_measure::elab {
-        fn l_Lean_Elab_TerminationMeasure_elab(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_obj::Nat, x3: lean_obj::Nat, x4: lean_types::lean::elab::pre_definition::termination_hint::TerminationBy, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure via lean_types::monad::TermM<'_>;
-        boxed l_Lean_Elab_TerminationMeasure_elab___boxed;
-    }
-    port "Lean.Elab.TerminationMeasure.delab" = crate::elab::pre_definition::termination_measure::entry_delab {
-        fn l_Lean_Elab_TerminationMeasure_delab(x0: &lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_TerminationMeasure_delab___boxed;
     }
 }
 
@@ -840,11 +790,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Elab_WF_eqnInfoExt];
+    globals [l_Lean_Elab_WF_eqnInfoExt, l_Lean_Elab_WF_instInhabitedEqnInfo, l_Lean_Elab_WF_instInhabitedEqnInfo_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Elab_WF_instInhabitedEqnInfo_default "Lean.Elab.WF.instInhabitedEqnInfo.default", constant l_Lean_Elab_WF_instInhabitedEqnInfo "Lean.Elab.WF.instInhabitedEqnInfo", init l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2576816323____hygCtx___hyg_2_ -> l_Lean_Elab_WF_eqnInfoExt, init l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2013126914____hygCtx___hyg_2_] meta [];
-    global l_Lean_Elab_WF_instInhabitedEqnInfo = crate::derived::lean_elab_wf_inst_inhabited_eqn_info;
-    global l_Lean_Elab_WF_instInhabitedEqnInfo_default = crate::derived::lean_elab_wf_inst_inhabited_eqn_info_default;
     port "Lean.Elab.WF.registerEqnsInfo" = crate::elab::pre_definition::wf::eqns::entry_register_eqns_info {
         fn l_Lean_Elab_WF_registerEqnsInfo(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: lean_types::init::prelude::Name, x2: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x3: lean_types::lean::meta::args_packer::basic::ArgsPacker, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_registerEqnsInfo___boxed;
@@ -960,18 +907,12 @@ lean_obj::export! {
         l_Lean_Elab_WF_GuessLex_MutualMeasure_func_elim___redArg(O, O) -> O; // Lean.Elab.WF.GuessLex.MutualMeasure.func.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_WF_GuessLex_instDecidableEqGuessLexRel(u8, u8) -> u8; // Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel def (UInt8, UInt8) : UInt8
         l_Lean_Elab_WF_GuessLex_instDecidableEqGuessLexRel___boxed(O, O) -> O; // Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel (boxed)
+        l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr(u8, O) -> O; // Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr def (UInt8, @& TObject) : TObject
+        l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr___boxed(O, O) -> O; // Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr (boxed)
     ];
-    aliases [];
-    globals [l_Lean_Elab_WF_GuessLex_showInferredTerminationBy];
+    aliases [l_Lean_Elab_WF_GuessLex_instReprGuessLexRel];
+    globals [l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure, l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure_default, l_Lean_Elab_WF_GuessLex_showInferredTerminationBy];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_initFn_00___x40_Lean_Elab_PreDefinition_WF_GuessLex_3783957888____hygCtx___hyg_4_ -> l_Lean_Elab_WF_GuessLex_showInferredTerminationBy, constant l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure_default "Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure.default", constant l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure "Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure"] meta [];
-    global l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure = crate::derived::lean_elab_wf_guess_lex_inst_inhabited_basic_measure;
-    global l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure_default = crate::derived::lean_elab_wf_guess_lex_inst_inhabited_basic_measure_default;
-    port "Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr" = crate::derived::lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_repr {
-        fn l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr(x0: u8 as lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr___boxed;
-    }
-    global l_Lean_Elab_WF_GuessLex_instReprGuessLexRel = crate::derived::lean_elab_wf_guess_lex_inst_repr_guess_lex_rel;
     port "Lean.Elab.WF.GuessLex.originalVarNames" = crate::elab::pre_definition::wf::guess_lex::entry_original_var_names {
         fn l_Lean_Elab_WF_GuessLex_originalVarNames(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_GuessLex_originalVarNames___boxed;
@@ -1145,6 +1086,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_ArgsPacker, runtime_initialize_Lean_Elab_PreDefinition_WF_Eqns] meta [];
     forward [
+        l_Lean_Elab_WF_packCalls(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.packCalls def (Object, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_WF_packCalls___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.packCalls (boxed)
+        l_Lean_Elab_WF_withAppN(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.withAppN def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_WF_withAppN___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.withAppN (boxed)
     ];
     aliases [];
     globals [];
@@ -1157,14 +1102,6 @@ lean_obj::export! {
     port "Lean.Elab.WF.packMutual" = crate::elab::pre_definition::wf::pack_mutual::entry_pack_mutual {
         fn l_Lean_Elab_WF_packMutual(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_packMutual___boxed;
-    }
-    port "Lean.Elab.WF.withAppN" = crate::elab::pre_definition::wf::pack_mutual::entry_with_app_n {
-        fn l_Lean_Elab_WF_withAppN(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_withAppN___boxed;
-    }
-    port "Lean.Elab.WF.packCalls" = crate::elab::pre_definition::wf::pack_mutual::entry_pack_calls {
-        fn l_Lean_Elab_WF_packCalls(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_packCalls___boxed;
     }
     port "Lean.Elab.WF.varyingVarNames" = crate::elab::pre_definition::wf::pack_mutual::entry_varying_var_names {
         fn l_Lean_Elab_WF_varyingVarNames(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_obj::Nat, x2: lean_types::lean::elab::pre_definition::basic::PreDefinition, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
@@ -1303,46 +1240,6 @@ lean_obj::export! {
         fn l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_mkMatchArgPusher(x0: lean_types::init::prelude::Name, x1: lean_types::lean::meta::r#match::matcher_info::MatcherInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_mkMatchArgPusher___boxed;
     }
-}
-
-lean_obj::export! {
-    module lean_meta_sym = "Lean.Meta.Sym";
-    initializers runtime_initialize_Lean_Meta_Sym, meta_initialize_Lean_Meta_Sym, initialize_Lean_Meta_Sym;
-    imports [
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
-        Lean_Meta_Sym_AlphaShareCommon: runtime_initialize_Lean_Meta_Sym_AlphaShareCommon, initialize_Lean_Meta_Sym_AlphaShareCommon;
-        Lean_Meta_Sym_ExprPtr: runtime_initialize_Lean_Meta_Sym_ExprPtr, initialize_Lean_Meta_Sym_ExprPtr;
-        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
-        Lean_Meta_Sym_MaxFVar: runtime_initialize_Lean_Meta_Sym_MaxFVar, initialize_Lean_Meta_Sym_MaxFVar;
-        Lean_Meta_Sym_ReplaceS: runtime_initialize_Lean_Meta_Sym_ReplaceS, initialize_Lean_Meta_Sym_ReplaceS;
-        Lean_Meta_Sym_LooseBVarsS: runtime_initialize_Lean_Meta_Sym_LooseBVarsS, initialize_Lean_Meta_Sym_LooseBVarsS;
-        Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
-        Lean_Meta_Sym_IsClass: runtime_initialize_Lean_Meta_Sym_IsClass, initialize_Lean_Meta_Sym_IsClass;
-        Lean_Meta_Sym_Intro: runtime_initialize_Lean_Meta_Sym_Intro, initialize_Lean_Meta_Sym_Intro;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
-        Lean_Meta_Sym_LiftLet: runtime_initialize_Lean_Meta_Sym_LiftLet, initialize_Lean_Meta_Sym_LiftLet;
-        Lean_Meta_Sym_LetToHave: runtime_initialize_Lean_Meta_Sym_LetToHave, initialize_Lean_Meta_Sym_LetToHave;
-        Lean_Meta_Sym_ProofInstInfo: runtime_initialize_Lean_Meta_Sym_ProofInstInfo, initialize_Lean_Meta_Sym_ProofInstInfo;
-        Lean_Meta_Sym_AbstractS: runtime_initialize_Lean_Meta_Sym_AbstractS, initialize_Lean_Meta_Sym_AbstractS;
-        Lean_Meta_Sym_Pattern: runtime_initialize_Lean_Meta_Sym_Pattern, initialize_Lean_Meta_Sym_Pattern;
-        Lean_Meta_Sym_Apply: runtime_initialize_Lean_Meta_Sym_Apply, initialize_Lean_Meta_Sym_Apply;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
-        Lean_Meta_Sym_Simp: runtime_initialize_Lean_Meta_Sym_Simp, initialize_Lean_Meta_Sym_Simp;
-        Lean_Meta_Sym_DSimp: runtime_initialize_Lean_Meta_Sym_DSimp, initialize_Lean_Meta_Sym_DSimp;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Lean_Meta_Sym_Eta: runtime_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta;
-        Lean_Meta_Sym_Canon: runtime_initialize_Lean_Meta_Sym_Canon, initialize_Lean_Meta_Sym_Canon;
-        Lean_Meta_Sym_Arith: runtime_initialize_Lean_Meta_Sym_Arith, initialize_Lean_Meta_Sym_Arith;
-        Lean_Meta_Sym_Grind: runtime_initialize_Lean_Meta_Sym_Grind, initialize_Lean_Meta_Sym_Grind;
-        Lean_Meta_Sym_SynthInstance: runtime_initialize_Lean_Meta_Sym_SynthInstance, initialize_Lean_Meta_Sym_SynthInstance;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_AlphaShareCommon, runtime_initialize_Lean_Meta_Sym_ExprPtr, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_MaxFVar, runtime_initialize_Lean_Meta_Sym_ReplaceS, runtime_initialize_Lean_Meta_Sym_LooseBVarsS, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_IsClass, runtime_initialize_Lean_Meta_Sym_Intro, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_LiftLet, runtime_initialize_Lean_Meta_Sym_LetToHave, runtime_initialize_Lean_Meta_Sym_ProofInstInfo, runtime_initialize_Lean_Meta_Sym_AbstractS, runtime_initialize_Lean_Meta_Sym_Pattern, runtime_initialize_Lean_Meta_Sym_Apply, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_Simp, runtime_initialize_Lean_Meta_Sym_DSimp, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_Eta, runtime_initialize_Lean_Meta_Sym_Canon, runtime_initialize_Lean_Meta_Sym_Arith, runtime_initialize_Lean_Meta_Sym_Grind, runtime_initialize_Lean_Meta_Sym_SynthInstance] meta [];
-    forward [
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -1733,52 +1630,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Arith_classifyOrder_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Arith_classifyOrder_x3f___boxed;
     }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRingQ?" = crate::arith::classify::helper_entries::try_comm_ring_q_q {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommRingQ_x3f(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommRingQ_x3f___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRingCore?" = crate::arith::classify::helper_entries::try_comm_ring_core_q {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommRingCore_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommRingCore_x3f___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRing?" = crate::arith::classify::helper_entries::try_comm_ring_q {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommRing_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommRing_x3f___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommRing?" = crate::arith::classify::helper_entries::try_non_comm_ring_q {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryNonCommRing_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryNonCommRing_x3f___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCacheAndCommRing?" = crate::arith::classify::helper_entries::try_cache_and_comm_ring_q {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCacheAndCommRing_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCacheAndCommRing_x3f___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommSemiring?" = crate::arith::classify::helper_entries::try_comm_semiring_q {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommSemiring_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryCommSemiring_x3f___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommSemiring?" = crate::arith::classify::helper_entries::try_non_comm_semiring_q {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryNonCommSemiring_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryNonCommSemiring_x3f___boxed;
-        red_arg l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryNonCommSemiring_x3f___redArg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryNonCommSemiring_x3f___redArg___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.classify?.go" = crate::arith::classify::helper_entries::classify_go {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_classify_x3f_go(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::sym::arith::types::ClassifyResult via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_classify_x3f_go___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.canonFn" = crate::arith::classify::helper_entries::canon_fn {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_canonFn(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_canonFn___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.mkOrderedRingInst?" = crate::arith::classify::helper_entries::mk_ordered_ring_inst_q {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_mkOrderedRingInst_x3f(x0: lean_types::lean::level::Level, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_mkOrderedRingInst_x3f___boxed;
-        red_arg l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_mkOrderedRingInst_x3f___redArg(x0, x1, x2, x3, x4, x5, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_mkOrderedRingInst_x3f___redArg___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryOrder?" = crate::arith::classify::helper_entries::try_order_q {
-        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryOrder_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryOrder_x3f___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -1845,18 +1696,6 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Arith.isOffset?" = crate::arith::eval_num::entry_is_offset_q {
         fn l_Lean_Meta_Sym_Arith_isOffset_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>> via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Arith_isOffset_x3f___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.evalNatCore" = crate::arith::eval_num::entry_eval_nat_core {
-        fn l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_evalNatCore(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_evalNatCore___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.evalIntCore" = crate::arith::eval_num::entry_eval_int_core {
-        fn l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_evalIntCore(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Int> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_evalIntCore___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.getOffset" = crate::arith::eval_num::entry_get_offset {
-        fn l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_getOffset(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat> via lean_types::monad::SymM<'_>;
-        boxed l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_getOffset___boxed;
     }
 }
 
@@ -1966,83 +1805,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_meta_sym_arith_monadcanon = "Lean.Meta.Sym.Arith.MonadCanon";
-    initializers runtime_initialize_Lean_Meta_Sym_Arith_MonadCanon, meta_initialize_Lean_Meta_Sym_Arith_MonadCanon, initialize_Lean_Meta_Sym_Arith_MonadCanon;
-    imports [
-        Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Types] meta [];
-    forward [
-        l_Lean_Meta_Sym_Arith_MonadCanon_synthInstance(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.MonadCanon.synthInstance def (Erased, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_MonadCanon_synthInstance___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.MonadCanon.synthInstance._redArg def (Object, Object, Object, Object) : TObject
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-    port "Lean.Meta.Sym.Arith.instMonadCanonOfMonadLift" = crate::arith::monad_insts::inst_monad_canon_of_monad_lift {
-        fn l_Lean_Meta_Sym_Arith_instMonadCanonOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_Arith_instMonadCanonOfMonadLift___redArg(x2, x3);
-    }
-}
-
-lean_obj::export! {
-    module lean_meta_sym_arith_monadring = "Lean.Meta.Sym.Arith.MonadRing";
-    initializers runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, meta_initialize_Lean_Meta_Sym_Arith_MonadRing, initialize_Lean_Meta_Sym_Arith_MonadRing;
-    imports [
-        Lean_Meta_Sym_Arith_MonadCanon: runtime_initialize_Lean_Meta_Sym_Arith_MonadCanon, initialize_Lean_Meta_Sym_Arith_MonadCanon;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_MonadCanon] meta [];
-    forward [
-        l_Lean_Meta_Sym_Arith_instMonadRingOfMonadOfMonadCommRing___redArg___lam__1(O, O) -> O; // Lean.Meta.Sym.Arith.instMonadRingOfMonadOfMonadCommRing._redArg._lam_1 def (TObject, Object) : TObject
-        l_Lean_Meta_Sym_Arith_instMonadRingOfMonadOfMonadCommRing___redArg___lam__2(O, O) -> O; // Lean.Meta.Sym.Arith.instMonadRingOfMonadOfMonadCommRing._redArg._lam_2 def (TObject, Object) : TObject
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-    port "Lean.Meta.Sym.Arith.instMonadRingOfMonadLift" = crate::arith::monad_insts::inst_monad_ring_of_monad_lift {
-        fn l_Lean_Meta_Sym_Arith_instMonadRingOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_Arith_instMonadRingOfMonadLift___redArg(x2, x3);
-    }
-    port "Lean.Meta.Sym.Arith.instMonadCommRingOfMonadLift" = crate::arith::monad_insts::inst_monad_comm_ring_of_monad_lift {
-        fn l_Lean_Meta_Sym_Arith_instMonadCommRingOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_ring::MonadCommRing<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_ring::MonadCommRing<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_Arith_instMonadCommRingOfMonadLift___redArg(x2, x3);
-    }
-    port "Lean.Meta.Sym.Arith.instMonadRingOfMonadOfMonadCommRing" = crate::arith::monad_insts::inst_monad_ring_of_monad_of_monad_comm_ring {
-        fn l_Lean_Meta_Sym_Arith_instMonadRingOfMonadOfMonadCommRing(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::meta::sym::arith::monad_ring::MonadCommRing<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_Arith_instMonadRingOfMonadOfMonadCommRing___redArg(x1, x2);
-    }
-}
-
-lean_obj::export! {
-    module lean_meta_sym_arith_monadsemiring = "Lean.Meta.Sym.Arith.MonadSemiring";
-    initializers runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, meta_initialize_Lean_Meta_Sym_Arith_MonadSemiring, initialize_Lean_Meta_Sym_Arith_MonadSemiring;
-    imports [
-        Lean_Meta_Sym_Arith_MonadCanon: runtime_initialize_Lean_Meta_Sym_Arith_MonadCanon, initialize_Lean_Meta_Sym_Arith_MonadCanon;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_MonadCanon] meta [];
-    forward [
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-    port "Lean.Meta.Sym.Arith.instMonadSemiringOfMonadLift" = crate::arith::monad_insts::inst_monad_semiring_of_monad_lift {
-        fn l_Lean_Meta_Sym_Arith_instMonadSemiringOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_semiring::MonadSemiring<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_semiring::MonadSemiring<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_Arith_instMonadSemiringOfMonadLift___redArg(x2, x3);
-    }
-    port "Lean.Meta.Sym.Arith.instMonadCommSemiringOfMonadLift" = crate::arith::monad_insts::inst_monad_comm_semiring_of_monad_lift {
-        fn l_Lean_Meta_Sym_Arith_instMonadCommSemiringOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_semiring::MonadCommSemiring<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_semiring::MonadCommSemiring<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_Arith_instMonadCommSemiringOfMonadLift___redArg(x2, x3);
-    }
-    port "Lean.Meta.Sym.Arith.instMonadSemiringOfMonadOfMonadCommSemiring" = crate::arith::monad_insts::inst_monad_semiring_of_monad_of_monad_comm_semiring {
-        fn l_Lean_Meta_Sym_Arith_instMonadSemiringOfMonadOfMonadCommSemiring(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::meta::sym::arith::monad_semiring::MonadCommSemiring<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_semiring::MonadSemiring<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_Arith_instMonadSemiringOfMonadOfMonadCommSemiring___redArg(x1, x2);
-    }
-}
-
-lean_obj::export! {
     module lean_meta_sym_arith_monadvar = "Lean.Meta.Sym.Arith.MonadVar";
     initializers runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, meta_initialize_Lean_Meta_Sym_Arith_MonadVar, initialize_Lean_Meta_Sym_Arith_MonadVar;
     imports [
@@ -2050,19 +1812,15 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Types] meta [];
     forward [
+        l_Lean_Meta_Sym_Arith_instMonadGetVarOfMonadLift(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.instMonadGetVarOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_instMonadGetVarOfMonadLift___redArg(O, O) -> O; // Lean.Meta.Sym.Arith.instMonadGetVarOfMonadLift._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_instMonadMkVarOfMonadLift(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.instMonadMkVarOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
+        l_Lean_Meta_Sym_Arith_instMonadMkVarOfMonadLift___redArg(O, O) -> O; // Lean.Meta.Sym.Arith.instMonadMkVarOfMonadLift._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
-    port "Lean.Meta.Sym.Arith.instMonadGetVarOfMonadLift" = crate::arith::monad_insts::inst_monad_get_var_of_monad_lift {
-        fn l_Lean_Meta_Sym_Arith_instMonadGetVarOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_var::MonadGetVar<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_var::MonadGetVar<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_Arith_instMonadGetVarOfMonadLift___redArg(x2, x3);
-    }
-    port "Lean.Meta.Sym.Arith.instMonadMkVarOfMonadLift" = crate::arith::monad_insts::inst_monad_mk_var_of_monad_lift {
-        fn l_Lean_Meta_Sym_Arith_instMonadMkVarOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_var::MonadMkVar<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_var::MonadMkVar<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_Arith_instMonadMkVarOfMonadLift___redArg(x2, x3);
-    }
 }
 
 lean_obj::export! {
@@ -2115,21 +1873,16 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Arith_RelKind_lt_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.RelKind.lt.elim (boxed)
         l_Lean_Meta_Sym_Arith_RelKind_lt_elim___redArg(O) -> O; // Lean.Meta.Sym.Arith.RelKind.lt.elim._redArg def (@& TObject) : TObject
         l_Lean_Meta_Sym_Arith_RelKind_lt_elim___redArg___boxed(O) -> O; // Lean.Meta.Sym.Arith.RelKind.lt.elim._redArg (boxed)
+        l_Lean_Meta_Sym_Arith_instBEqRelKind_beq(u8, u8) -> u8; // Lean.Meta.Sym.Arith.instBEqRelKind.beq def (UInt8, UInt8) : UInt8
+        l_Lean_Meta_Sym_Arith_instBEqRelKind_beq___boxed(O, O) -> O; // Lean.Meta.Sym.Arith.instBEqRelKind.beq (boxed)
         l_Lean_Meta_Sym_Arith_normalize_x3f(O, O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.Sym.Arith.normalize? def (Erased, Object, TObject, TObject, Object, TObject, TObject, UInt8, UInt8) : TObject
         l_Lean_Meta_Sym_Arith_normalize_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.normalize? (boxed)
         l_Lean_Meta_Sym_Arith_normalize_x3f___redArg(O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.Sym.Arith.normalize?._redArg def (Object, TObject, TObject, Object, TObject, TObject, UInt8, UInt8) : TObject
         l_Lean_Meta_Sym_Arith_normalize_x3f___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.normalize?._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_Sym_Arith_instMonadCanonNormM, l_Lean_Meta_Sym_Arith_instMonadMkVarNormM];
+    aliases [l_Lean_Meta_Sym_Arith_instBEqRelKind, l_Lean_Meta_Sym_Arith_instInhabitedKind, l_Lean_Meta_Sym_Arith_instInhabitedKind_default, l_Lean_Meta_Sym_Arith_instMonadCanonNormM, l_Lean_Meta_Sym_Arith_instMonadMkVarNormM];
     globals [l_Lean_Meta_Sym_Arith_instInhabitedNode_default, l_Lean_Meta_Sym_Arith_instMonadCommRingNormM, l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM, l_Lean_Meta_Sym_Arith_instMonadGetVarNormM, l_Lean_Meta_Sym_Arith_instMonadRingNormM, l_Lean_Meta_Sym_Arith_instMonadSemiringNormM, l_Lean_Meta_Sym_Arith_sym_arith_maxDegree, l_Lean_Meta_Sym_Arith_sym_arith_maxTerms, l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode];
     scalar_globals [l_Lean_Meta_Sym_Arith_instInhabitedRelKind: u8, l_Lean_Meta_Sym_Arith_instInhabitedRelKind_default: u8];
-    global l_Lean_Meta_Sym_Arith_instInhabitedKind = crate::derived::lean_meta_sym_arith_inst_inhabited_kind;
-    global l_Lean_Meta_Sym_Arith_instInhabitedKind_default = crate::derived::lean_meta_sym_arith_inst_inhabited_kind_default;
-    port "Lean.Meta.Sym.Arith.instBEqRelKind.beq" = crate::derived::lean_meta_sym_arith_inst_beq_rel_kind_beq {
-        fn l_Lean_Meta_Sym_Arith_instBEqRelKind_beq(x0: u8 as lean_types::lean::meta::sym::arith::norm::RelKind, x1: u8 as lean_types::lean::meta::sym::arith::norm::RelKind) -> bool;
-        boxed l_Lean_Meta_Sym_Arith_instBEqRelKind_beq___boxed;
-    }
-    global l_Lean_Meta_Sym_Arith_instBEqRelKind = crate::derived::lean_meta_sym_arith_inst_beq_rel_kind;
     port "Lean.Meta.Sym.Arith.Kind.isRing" = crate::arith::norm::entry_kind_is_ring {
         fn l_Lean_Meta_Sym_Arith_Kind_isRing(x0: &lean_types::lean::meta::sym::arith::norm::Kind) -> bool;
         boxed l_Lean_Meta_Sym_Arith_Kind_isRing___boxed;
@@ -2154,12 +1907,6 @@ lean_obj::export! {
     port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkSMulStep" = crate::arith::norm::entry_mk_smul_step value_only {
         fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_mkSMulStep(x0: &lean_types::lean::meta::sym::arith::norm::Kind, x1: bool, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> via lean_types::monad::NormM<'_>;
         boxed l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_mkSMulStep___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.3918386688._hygCtx._hyg.4" = crate::arith::norm_startup::init_fn_sym_arith_max_terms {
-        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_3918386688____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.1646479203._hygCtx._hyg.4" = crate::arith::norm_startup::init_fn_sym_arith_max_degree {
-        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_1646479203____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
     port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkCastLitStep?" = crate::arith::norm::entry_mk_cast_lit_step_q value_only {
         fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_mkCastLitStep_x3f(x0: &lean_types::lean::meta::sym::arith::norm::Kind, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> via lean_types::monad::NormM<'_>;
@@ -2356,19 +2103,6 @@ lean_obj::export! {
     port "Lean.Grind.CommRing.Poly.numTerms" = crate::arith::poly::poly_num_terms {
         fn l_Lean_Grind_CommRing_Poly_numTerms(x0: &lean_types::init::grind::ring::comm_solver::Poly) -> lean_obj::Nat;
         boxed l_Lean_Grind_CommRing_Poly_numTerms___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.numTerms.go" = crate::arith::poly::poly_num_terms_go {
-        fn l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Poly_numTerms_go(x0: &lean_types::init::grind::ring::comm_solver::Poly, x1: lean_obj::Nat) -> lean_obj::Nat;
-        boxed l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Poly_numTerms_go___boxed;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Mon.toExpr.go" = crate::arith::poly::mon_to_expr_go {
-        fn l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Mon_toExpr_go(x0: lean_types::init::grind::ring::comm_solver::Mon, x1: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::init::grind::ring::comm_solver::Expr;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.goTerm" = crate::arith::poly::poly_to_expr_go_term {
-        fn l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Poly_toExpr_goTerm(x0: lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Expr;
-    }
-    port "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.go" = crate::arith::poly::poly_to_expr_go {
-        fn l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Poly_toExpr_go(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::init::grind::ring::comm_solver::Expr;
     }
     port "Lean.Grind.CommRing.Poly.divides" = crate::arith::poly::poly_divides {
         fn l_Lean_Grind_CommRing_Poly_divides(x0: &lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_types::init::grind::ring::comm_solver::Mon) -> bool;
@@ -2576,24 +2310,9 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Arith_ClassifyResult_none_elim(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.ClassifyResult.none.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_Sym_Arith_ClassifyResult_none_elim___redArg(O, O) -> O; // Lean.Meta.Sym.Arith.ClassifyResult.none.elim._redArg def (TObject, TObject) : TObject
     ];
-    aliases [];
-    globals [l_Lean_Meta_Sym_Arith_arithExt];
+    aliases [l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult, l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult_default];
+    globals [l_Lean_Meta_Sym_Arith_arithExt, l_Lean_Meta_Sym_Arith_instInhabitedCommRing, l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default, l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring, l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default, l_Lean_Meta_Sym_Arith_instInhabitedOrder, l_Lean_Meta_Sym_Arith_instInhabitedOrder_default, l_Lean_Meta_Sym_Arith_instInhabitedRing, l_Lean_Meta_Sym_Arith_instInhabitedRing_default, l_Lean_Meta_Sym_Arith_instInhabitedSemiring, l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default, l_Lean_Meta_Sym_Arith_instInhabitedState, l_Lean_Meta_Sym_Arith_instInhabitedState_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default "Lean.Meta.Sym.Arith.instInhabitedSemiring.default", constant l_Lean_Meta_Sym_Arith_instInhabitedSemiring "Lean.Meta.Sym.Arith.instInhabitedSemiring", constant l_Lean_Meta_Sym_Arith_instInhabitedRing_default "Lean.Meta.Sym.Arith.instInhabitedRing.default", constant l_Lean_Meta_Sym_Arith_instInhabitedRing "Lean.Meta.Sym.Arith.instInhabitedRing", constant l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default "Lean.Meta.Sym.Arith.instInhabitedCommRing.default", constant l_Lean_Meta_Sym_Arith_instInhabitedCommRing "Lean.Meta.Sym.Arith.instInhabitedCommRing", constant l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default "Lean.Meta.Sym.Arith.instInhabitedCommSemiring.default", constant l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring "Lean.Meta.Sym.Arith.instInhabitedCommSemiring", constant l_Lean_Meta_Sym_Arith_instInhabitedOrder_default "Lean.Meta.Sym.Arith.instInhabitedOrder.default", constant l_Lean_Meta_Sym_Arith_instInhabitedOrder "Lean.Meta.Sym.Arith.instInhabitedOrder", constant l_Lean_Meta_Sym_Arith_instInhabitedState_default "Lean.Meta.Sym.Arith.instInhabitedState.default", constant l_Lean_Meta_Sym_Arith_instInhabitedState "Lean.Meta.Sym.Arith.instInhabitedState", init l___private_Lean_Meta_Sym_Arith_Types_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Types_1023037793____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_Arith_arithExt] meta [];
-    global l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult = crate::derived::lean_meta_sym_arith_inst_inhabited_classify_result;
-    global l_Lean_Meta_Sym_Arith_instInhabitedClassifyResult_default = crate::derived::lean_meta_sym_arith_inst_inhabited_classify_result_default;
-    global l_Lean_Meta_Sym_Arith_instInhabitedCommRing = crate::derived::lean_meta_sym_arith_inst_inhabited_comm_ring;
-    global l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default = crate::derived::lean_meta_sym_arith_inst_inhabited_comm_ring_default;
-    global l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring = crate::derived::lean_meta_sym_arith_inst_inhabited_comm_semiring;
-    global l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default = crate::derived::lean_meta_sym_arith_inst_inhabited_comm_semiring_default;
-    global l_Lean_Meta_Sym_Arith_instInhabitedOrder = crate::derived::lean_meta_sym_arith_inst_inhabited_order;
-    global l_Lean_Meta_Sym_Arith_instInhabitedOrder_default = crate::derived::lean_meta_sym_arith_inst_inhabited_order_default;
-    global l_Lean_Meta_Sym_Arith_instInhabitedRing = crate::derived::lean_meta_sym_arith_inst_inhabited_ring;
-    global l_Lean_Meta_Sym_Arith_instInhabitedRing_default = crate::derived::lean_meta_sym_arith_inst_inhabited_ring_default;
-    global l_Lean_Meta_Sym_Arith_instInhabitedSemiring = crate::derived::lean_meta_sym_arith_inst_inhabited_semiring;
-    global l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default = crate::derived::lean_meta_sym_arith_inst_inhabited_semiring_default;
-    global l_Lean_Meta_Sym_Arith_instInhabitedState = crate::derived::lean_meta_sym_arith_inst_inhabited_state;
-    global l_Lean_Meta_Sym_Arith_instInhabitedState_default = crate::derived::lean_meta_sym_arith_inst_inhabited_state_default;
     port "Lean.Meta.Sym.Arith.getArithState" = crate::arith::types::get_arith_state {
         fn l_Lean_Meta_Sym_Arith_getArithState(x0: slot, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::sym::arith::types::State via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Arith_getArithState___boxed;
@@ -2720,32 +2439,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_meta_sym_dsimp = "Lean.Meta.Sym.DSimp";
-    initializers runtime_initialize_Lean_Meta_Sym_DSimp, meta_initialize_Lean_Meta_Sym_DSimp, initialize_Lean_Meta_Sym_DSimp;
-    imports [
-        Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
-        Lean_Meta_Sym_DSimp_Result: runtime_initialize_Lean_Meta_Sym_DSimp_Result, initialize_Lean_Meta_Sym_DSimp_Result;
-        Lean_Meta_Sym_DSimp_DSimproc: runtime_initialize_Lean_Meta_Sym_DSimp_DSimproc, initialize_Lean_Meta_Sym_DSimp_DSimproc;
-        Lean_Meta_Sym_DSimp_App: runtime_initialize_Lean_Meta_Sym_DSimp_App, initialize_Lean_Meta_Sym_DSimp_App;
-        Lean_Meta_Sym_DSimp_Lambda: runtime_initialize_Lean_Meta_Sym_DSimp_Lambda, initialize_Lean_Meta_Sym_DSimp_Lambda;
-        Lean_Meta_Sym_DSimp_Forall: runtime_initialize_Lean_Meta_Sym_DSimp_Forall, initialize_Lean_Meta_Sym_DSimp_Forall;
-        Lean_Meta_Sym_DSimp_Let: runtime_initialize_Lean_Meta_Sym_DSimp_Let, initialize_Lean_Meta_Sym_DSimp_Let;
-        Lean_Meta_Sym_DSimp_Main: runtime_initialize_Lean_Meta_Sym_DSimp_Main, initialize_Lean_Meta_Sym_DSimp_Main;
-        Lean_Meta_Sym_DSimp_Reduce: runtime_initialize_Lean_Meta_Sym_DSimp_Reduce, initialize_Lean_Meta_Sym_DSimp_Reduce;
-        Lean_Meta_Sym_DSimp_Rewrite: runtime_initialize_Lean_Meta_Sym_DSimp_Rewrite, initialize_Lean_Meta_Sym_DSimp_Rewrite;
-        Lean_Meta_Sym_DSimp_Variant: runtime_initialize_Lean_Meta_Sym_DSimp_Variant, initialize_Lean_Meta_Sym_DSimp_Variant;
-        Lean_Meta_Sym_DSimp_EvalGround: runtime_initialize_Lean_Meta_Sym_DSimp_EvalGround, initialize_Lean_Meta_Sym_DSimp_EvalGround;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_Result, runtime_initialize_Lean_Meta_Sym_DSimp_DSimproc, runtime_initialize_Lean_Meta_Sym_DSimp_App, runtime_initialize_Lean_Meta_Sym_DSimp_Lambda, runtime_initialize_Lean_Meta_Sym_DSimp_Forall, runtime_initialize_Lean_Meta_Sym_DSimp_Let, runtime_initialize_Lean_Meta_Sym_DSimp_Main, runtime_initialize_Lean_Meta_Sym_DSimp_Reduce, runtime_initialize_Lean_Meta_Sym_DSimp_Rewrite, runtime_initialize_Lean_Meta_Sym_DSimp_Variant, runtime_initialize_Lean_Meta_Sym_DSimp_EvalGround] meta [];
-    forward [
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-
-lean_obj::export! {
     module lean_meta_sym_dsimp_app = "Lean.Meta.Sym.DSimp.App";
     initializers runtime_initialize_Lean_Meta_Sym_DSimp_App, meta_initialize_Lean_Meta_Sym_DSimp_App, initialize_Lean_Meta_Sym_DSimp_App;
     imports [
@@ -2788,14 +2481,10 @@ lean_obj::export! {
     extern_boxed [
         l_Lean_Meta_Sym_DSimp_dsimp___boxed = lean_sym_dsimp(O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Sym.DSimp.dsimp (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Meta_Sym_DSimp_instInhabitedMethods, l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default];
+    aliases [l_Lean_Meta_Sym_DSimp_instInhabitedConfig, l_Lean_Meta_Sym_DSimp_instInhabitedConfig_default, l_Lean_Meta_Sym_DSimp_instInhabitedMethods, l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default, l_Lean_Meta_Sym_DSimp_instInhabitedResult, l_Lean_Meta_Sym_DSimp_instInhabitedResult_default];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Meta_Sym_DSimp_DSimpM_0__Lean_Meta_Sym_DSimp_MethodsRefPointed "_private.Lean.Meta.Sym.DSimp.DSimpM.0.Lean.Meta.Sym.DSimp.MethodsRefPointed"] meta [];
-    global l_Lean_Meta_Sym_DSimp_instInhabitedConfig = crate::derived::lean_meta_sym_dsimp_inst_inhabited_config;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedConfig_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_config_default;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedResult = crate::derived::lean_meta_sym_dsimp_inst_inhabited_result;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedResult_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_result_default;
     port "Lean.Meta.Sym.DSimp.getMethods" = crate::d_simp::d_simp_m::get_methods {
         fn l_Lean_Meta_Sym_DSimp_getMethods(x0: slot, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Methods via lean_types::monad::DSimpM<'_>;
         boxed l_Lean_Meta_Sym_DSimp_getMethods___boxed;
@@ -3341,14 +3030,10 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_ScopedEnvExtension] meta [];
     forward [
     ];
-    aliases [];
+    aliases [l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant, l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry, l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry_default, l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant_default];
     globals [l_Lean_Meta_Sym_DSimp_symDSimpVariantExtension];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_DSimp_symDSimpVariantExtension] meta [];
-    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_default;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_entry;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_entry_default;
     port "Lean.Meta.Sym.DSimp.getSymDSimpVariant?" = crate::d_simp::variant::get_sym_d_simp_variant_q {
         fn l_Lean_Meta_Sym_DSimp_getSymDSimpVariant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::sym::d_simp::variant::SymDSimpVariant>;
         boxed l_Lean_Meta_Sym_DSimp_getSymDSimpVariant_x3f___boxed;
@@ -3887,12 +3572,10 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Offset_num_elim(O, O, O, O) -> O; // Lean.Meta.Sym.Offset.num.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Sym_Offset_num_elim___redArg(O, O) -> O; // Lean.Meta.Sym.Offset.num.elim._redArg def (Object, TObject) : TObject
     ];
-    aliases [];
+    aliases [l_Lean_Meta_Sym_instInhabitedOffset, l_Lean_Meta_Sym_instInhabitedOffset_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
-    global l_Lean_Meta_Sym_instInhabitedOffset = crate::derived::lean_meta_sym_inst_inhabited_offset;
-    global l_Lean_Meta_Sym_instInhabitedOffset_default = crate::derived::lean_meta_sym_inst_inhabited_offset_default;
     port "Lean.Meta.Sym.Offset.inc" = crate::offset::entry_inc {
         fn l_Lean_Meta_Sym_Offset_inc(x0: lean_types::lean::meta::sym::offset::Offset, x1: &lean_obj::Nat) -> lean_types::lean::meta::sym::offset::Offset;
         boxed l_Lean_Meta_Sym_Offset_inc___boxed;
@@ -3952,11 +3635,8 @@ lean_obj::export! {
         l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_Meta_Sym_instInhabitedPattern, l_Lean_Meta_Sym_instInhabitedPattern_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Meta_Sym_instInhabitedPattern_default "Lean.Meta.Sym.instInhabitedPattern.default", constant l_Lean_Meta_Sym_instInhabitedPattern "Lean.Meta.Sym.instInhabitedPattern"] meta [];
-    global l_Lean_Meta_Sym_instInhabitedPattern = crate::derived::lean_meta_sym_inst_inhabited_pattern;
-    global l_Lean_Meta_Sym_instInhabitedPattern_default = crate::derived::lean_meta_sym_inst_inhabited_pattern_default;
     port "Lean.Meta.Sym.Pattern.match?" = crate::pattern::entry_pattern_match_q {
         fn l_Lean_Meta_Sym_Pattern_match_x3f(x0: lean_types::lean::meta::sym::pattern::Pattern, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::lean::meta::sym::pattern::MatchUnifyResult> via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Pattern_match_x3f___boxed;
@@ -4610,11 +4290,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_Meta_Sym_Simp_instInhabitedToBetaAppResult, l_Lean_Meta_Sym_Simp_instInhabitedToBetaAppResult_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Meta_Sym_Simp_instInhabitedToBetaAppResult_default "Lean.Meta.Sym.Simp.instInhabitedToBetaAppResult.default", constant l_Lean_Meta_Sym_Simp_instInhabitedToBetaAppResult "Lean.Meta.Sym.Simp.instInhabitedToBetaAppResult"] meta [];
-    global l_Lean_Meta_Sym_Simp_instInhabitedToBetaAppResult = crate::derived::lean_meta_sym_simp_inst_inhabited_to_beta_app_result;
-    global l_Lean_Meta_Sym_Simp_instInhabitedToBetaAppResult_default = crate::derived::lean_meta_sym_simp_inst_inhabited_to_beta_app_result_default;
     port "Lean.Meta.Sym.Simp.simpLet" = crate::simp::have::simp_let value_only {
         fn l_Lean_Meta_Sym_Simp_simpLet(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_simpLet___boxed;
@@ -4846,14 +4523,10 @@ lean_obj::export! {
     extern_boxed [
         l_Lean_Meta_Sym_Simp_simp___boxed = lean_sym_simp(O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Sym.Simp.simp (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Meta_Sym_Simp_instInhabitedMethods, l_Lean_Meta_Sym_Simp_instInhabitedMethods_default];
+    aliases [l_Lean_Meta_Sym_Simp_instInhabitedConfig, l_Lean_Meta_Sym_Simp_instInhabitedConfig_default, l_Lean_Meta_Sym_Simp_instInhabitedMethods, l_Lean_Meta_Sym_Simp_instInhabitedMethods_default, l_Lean_Meta_Sym_Simp_instInhabitedResult, l_Lean_Meta_Sym_Simp_instInhabitedResult_default];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Meta_Sym_Simp_SimpM_0__Lean_Meta_Sym_Simp_MethodsRefPointed "_private.Lean.Meta.Sym.Simp.SimpM.0.Lean.Meta.Sym.Simp.MethodsRefPointed"] meta [];
-    global l_Lean_Meta_Sym_Simp_instInhabitedConfig = crate::derived::lean_meta_sym_simp_inst_inhabited_config;
-    global l_Lean_Meta_Sym_Simp_instInhabitedConfig_default = crate::derived::lean_meta_sym_simp_inst_inhabited_config_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedResult = crate::derived::lean_meta_sym_simp_inst_inhabited_result;
-    global l_Lean_Meta_Sym_Simp_instInhabitedResult_default = crate::derived::lean_meta_sym_simp_inst_inhabited_result_default;
     port "Lean.Meta.Sym.Simp.mkRflResult" = crate::simp::simp_m::mk_rfl_result {
         fn l_Lean_Meta_Sym_Simp_mkRflResult(x0: bool, x1: bool) -> lean_types::lean::meta::sym::simp::simp_m::Result;
         boxed l_Lean_Meta_Sym_Simp_mkRflResult___boxed;
@@ -5017,12 +4690,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_Simp_symSimpExtensionMapRef, l_Lean_Meta_Sym_Simp_mkSymSimpExt___auto__1];
+    globals [l_Lean_Meta_Sym_Simp_instInhabitedTheorem, l_Lean_Meta_Sym_Simp_instInhabitedTheorem_default, l_Lean_Meta_Sym_Simp_instInhabitedTheorems, l_Lean_Meta_Sym_Simp_instInhabitedTheorems_default, l_Lean_Meta_Sym_Simp_symSimpExtensionMapRef, l_Lean_Meta_Sym_Simp_mkSymSimpExt___auto__1];
     scalar_globals [];
-    global l_Lean_Meta_Sym_Simp_instInhabitedTheorem = crate::derived::lean_meta_sym_simp_inst_inhabited_theorem;
-    global l_Lean_Meta_Sym_Simp_instInhabitedTheorem_default = crate::derived::lean_meta_sym_simp_inst_inhabited_theorem_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedTheorems = crate::derived::lean_meta_sym_simp_inst_inhabited_theorems;
-    global l_Lean_Meta_Sym_Simp_instInhabitedTheorems_default = crate::derived::lean_meta_sym_simp_inst_inhabited_theorems_default;
     port "Lean.Meta.Sym.Simp.Theorems.isEmpty" = crate::simp::theorems::theorems_is_empty {
         fn l_Lean_Meta_Sym_Simp_Theorems_isEmpty(x0: &lean_types::lean::meta::sym::simp::theorems::Theorems) -> bool;
         boxed l_Lean_Meta_Sym_Simp_Theorems_isEmpty___boxed;
@@ -5104,14 +4773,10 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_ScopedEnvExtension] meta [];
     forward [
     ];
-    aliases [];
+    aliases [l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant, l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry, l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry_default, l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant_default];
     globals [l_Lean_Meta_Sym_Simp_symSimpVariantExtension];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_Simp_symSimpVariantExtension] meta [];
-    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant;
-    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant_default = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry;
-    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry_default = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry_default;
     port "Lean.Meta.Sym.Simp.getSymSimpVariant?" = crate::simp::variant::get_sym_simp_variant_q {
         fn l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::sym::simp::variant::SymSimpVariant>;
         boxed l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f___boxed;
@@ -5148,14 +4813,10 @@ lean_obj::export! {
         l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg() -> O; // Lean.Meta.Sym.instInhabitedSymExtension.default._redArg def (Void) : Object
         l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___boxed(O) -> O; // Lean.Meta.Sym.instInhabitedSymExtension.default._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_Sym_instInhabitedProofInstInfo, l_Lean_Meta_Sym_instInhabitedProofInstInfo_default];
+    aliases [l_Lean_Meta_Sym_instInhabitedConfig, l_Lean_Meta_Sym_instInhabitedConfig_default, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default, l_Lean_Meta_Sym_instInhabitedProofInstInfo, l_Lean_Meta_Sym_instInhabitedProofInstInfo_default];
     globals [l_Lean_Meta_Sym_sym_debug, l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_3481378630____hygCtx___hyg_4_ -> l_Lean_Meta_Sym_sym_debug, init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_2410647589____hygCtx___hyg_2_, constant l_Lean_Meta_Sym_instInhabitedSymExtensionState "Lean.Meta.Sym.instInhabitedSymExtensionState", init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_1317853661____hygCtx___hyg_2_ -> l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef] meta [];
-    global l_Lean_Meta_Sym_instInhabitedConfig = crate::derived::lean_meta_sym_inst_inhabited_config;
-    global l_Lean_Meta_Sym_instInhabitedConfig_default = crate::derived::lean_meta_sym_inst_inhabited_config_default;
-    global l_Lean_Meta_Sym_instInhabitedProofInstArgInfo = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_arg_info;
-    global l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_arg_info_default;
     port "Lean.Meta.Sym.unfoldReducibleStep" = crate::sym_m::unfold_reducible_step {
         fn l_Lean_Meta_Sym_unfoldReducibleStep(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_unfoldReducibleStep___boxed;
@@ -5482,29 +5143,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_meta_tactic_bvdecide = "Lean.Meta.Tactic.BVDecide";
-    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide, meta_initialize_Lean_Meta_Tactic_BVDecide, initialize_Lean_Meta_Tactic_BVDecide;
-    imports [
-        Lean_Meta_Tactic_BVDecide_External: runtime_initialize_Lean_Meta_Tactic_BVDecide_External, initialize_Lean_Meta_Tactic_BVDecide_External;
-        Lean_Meta_Tactic_BVDecide_LRAT: runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT, initialize_Lean_Meta_Tactic_BVDecide_LRAT;
-        Lean_Meta_Tactic_BVDecide_Normalize: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize, initialize_Lean_Meta_Tactic_BVDecide_Normalize;
-        Lean_Meta_Tactic_BVDecide_Attr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, initialize_Lean_Meta_Tactic_BVDecide_Attr;
-        Lean_Meta_Tactic_BVDecide_Prover: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover, initialize_Lean_Meta_Tactic_BVDecide_Prover;
-        Lean_Meta_Tactic_BVDecide_Counterexample: runtime_initialize_Lean_Meta_Tactic_BVDecide_Counterexample, initialize_Lean_Meta_Tactic_BVDecide_Counterexample;
-        Lean_Meta_Tactic_BVDecide_Reflect: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect, initialize_Lean_Meta_Tactic_BVDecide_Reflect;
-        Lean_Meta_Tactic_BVDecide_Main: runtime_initialize_Lean_Meta_Tactic_BVDecide_Main, initialize_Lean_Meta_Tactic_BVDecide_Main;
-        Lean_Meta_Tactic_BVDecide_TacticContext: runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext, initialize_Lean_Meta_Tactic_BVDecide_TacticContext;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_External, runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize, runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover, runtime_initialize_Lean_Meta_Tactic_BVDecide_Counterexample, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect, runtime_initialize_Lean_Meta_Tactic_BVDecide_Main, runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext] meta [];
-    forward [
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-
-lean_obj::export! {
     module lean_meta_tactic_bvdecide_attr = "Lean.Meta.Tactic.BVDecide.Attr";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, meta_initialize_Lean_Meta_Tactic_BVDecide_Attr, initialize_Lean_Meta_Tactic_BVDecide_Attr;
     imports [
@@ -5535,33 +5173,6 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Tactic_BVDecide_symIntToBitVecName = crate::bv_decide::attr::entry_sym_int_to_bit_vec_name;
     global l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecName = crate::bv_decide::attr::entry_meta_int_to_bit_vec_name;
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1024257597._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_bv_uf {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1024257597____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.2280756816._hygCtx._hyg.2" = crate::meta_startup::init_fn_int_to_bit_vec_meta_simp_attr {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_2280756816____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.3575118154._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_bv {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_3575118154____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.921759773._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_sat {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_921759773____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1523930783._hygCtx._hyg.2" = crate::meta_startup::init_fn_bv_normalize_ext {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1523930783____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.980589113._hygCtx._hyg.2" = crate::meta_startup::init_fn_sym_int_to_bit_vec_ext {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_980589113____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._lam_0._@.Lean.Meta.Tactic.BVDecide.Attr.846454893._hygCtx._hyg.2" = crate::meta_startup::int_to_bit_vec_attr_add {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._lam_1._@.Lean.Meta.Tactic.BVDecide.Attr.846454893._hygCtx._hyg.2" = crate::meta_startup::int_to_bit_vec_attr_erase {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__1_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.846454893._hygCtx._hyg.2" = crate::meta_startup::init_fn_int_to_bit_vec_attr {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
 }
 
 lean_obj::export! {
@@ -6150,16 +5761,9 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_BVDecide_Normalize_withDoneResult(O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.withDoneResult def (Erased, Object, TObject) : TObject
         l_Lean_Meta_Tactic_BVDecide_Normalize_withDoneResult___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.withDoneResult._redArg def (Object, TObject) : TObject
     ];
-    aliases [l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource, l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource];
-    globals [];
+    aliases [l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource, l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource, l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource, l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource_default, l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedTarget, l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedTarget_default];
+    globals [l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp, l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp_default "Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default", constant l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp "Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp"] meta [];
-    global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp;
-    global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp_default = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_default;
-    global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source;
-    global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource_default = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source_default;
-    global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedTarget = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_target;
-    global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedTarget_default = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_target_default;
     port "Lean.Meta.Tactic.BVDecide.Normalize.Target.mvarId" = crate::bv_decide::normalize::basic::entry_target_mvar_id {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_Target_mvarId(x0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target) -> lean_types::lean::expr::MVarId;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_Target_mvarId___boxed;
@@ -6433,15 +6037,6 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass._lam_5" = crate::bv_decide::normalize::enums::entry_enums_run {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_enumsPass___lam__5(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_enumsPass___lam__5___boxed;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._lam_0._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.4181078009._hygCtx._hyg.2" = crate::meta_startup::bv_enums_reserved_name_predicate {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_4181078009____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.4181078009._hygCtx._hyg.2" = crate::meta_startup::init_fn_bv_enums_reserved_name_predicate {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_4181078009____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.253798575._hygCtx._hyg.2" = crate::meta_startup::init_fn_bv_enums_reserved_name_action {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_253798575____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
@@ -7312,27 +6907,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_meta_tactic_bvdecide_reflect = "Lean.Meta.Tactic.BVDecide.Reflect";
-    initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect, initialize_Lean_Meta_Tactic_BVDecide_Reflect;
-    imports [
-        Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical;
-        Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas;
-        Lean_Meta_Tactic_BVDecide_Reflect_Reify: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify] meta [];
-    forward [
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-
-lean_obj::export! {
     module lean_meta_tactic_bvdecide_reflect_basic = "Lean.Meta.Tactic.BVDecide.Reflect.Basic";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
     imports [
@@ -7815,20 +7389,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_cadical_internal_pending;
-    global l_Lean_Cadical_Internal_instHashableStatus = crate::derived::lean_cadical_internal_inst_hashable_status;
-    global l_Lean_Cadical_Internal_instReprStatus = crate::derived::lean_cadical_internal_inst_repr_status;
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_eqns_pending;
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_1132255812____hygCtx___hyg_9_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types;
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_2651471495____hygCtx___hyg_59_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types_key;
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypes = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types;
-    global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types_key;
-}
-
-lean_obj::export! {
     pending lean_elab_predefinition_wf_basic_pending;
     port "_private.Lean.Elab.PreDefinition.WF.Basic.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Basic.753368024._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_raw_decreasing_by_goal {
         fn l___private_Lean_Elab_PreDefinition_WF_Basic_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Basic_753368024____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -7857,6 +7417,16 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_sym_arith_norm_pending;
+    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.3918386688._hygCtx._hyg.4" = crate::arith::norm_startup::init_fn_sym_arith_max_terms {
+        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_3918386688____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.1646479203._hygCtx._hyg.4" = crate::arith::norm_startup::init_fn_sym_arith_max_degree {
+        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_1646479203____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_sym_symm_pending;
     port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4" = crate::options_startup::init_fn_sym_debug {
         fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_3481378630____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -7871,5 +7441,29 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_cadical, lean_cadical_basic, lean_cadical_internal, lean_elab_predefinition_eqns, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_partialfixpoint_eqns, lean_elab_predefinition_partialfixpoint_induction, lean_elab_predefinition_partialfixpoint_main, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_eqns, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_terminationmeasure, lean_elab_predefinition_wf_basic, lean_elab_predefinition_wf_eqns, lean_elab_predefinition_wf_fix, lean_elab_predefinition_wf_guesslex, lean_elab_predefinition_wf_packmutual, lean_elab_predefinition_wf_preprocess, lean_elab_predefinition_wf_rel, lean_elab_predefinition_wf_unfold, lean_meta_sym, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_denoteexpr, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_functions, lean_meta_sym_arith_insts, lean_meta_sym_arith_monadcanon, lean_meta_sym_arith_monadring, lean_meta_sym_arith_monadsemiring, lean_meta_sym_arith_monadvar, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_reify, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_dsimproc, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_dsimp_variant, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_attr, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_debug, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_rewrite, lean_meta_sym_simp_simpm, lean_meta_sym_simp_simproc, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_simp_variant, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide, lean_meta_tactic_bvdecide_attr, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_main, lean_meta_tactic_bvdecide_normalize, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_andflatten, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_collecthyps, lean_meta_tactic_bvdecide_normalize_embeddedconstraint, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_rewrite, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_basic, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_prover_cegar_bitvec, lean_meta_tactic_bvdecide_prover_cegar_function, lean_meta_tactic_bvdecide_prover_cegar_lemmas, lean_meta_tactic_bvdecide_reflect, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical, lean_meta_tactic_bvdecide_tacticcontext];
+    pending lean_meta_tactic_bvdecide_normalize_rewrite_pending;
+    port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0" = crate::bv_decide::normalize::rewrite::rewrite_rules_stats_header value_only {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_1" = crate::bv_decide::normalize::rewrite::rewrite_rules_pre value_only {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_prover_cegar_function_pending;
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_0" = crate::bv_decide::prover::cegar::function::congr_tactic_proof_lam_0 {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__0___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_1" = crate::bv_decide::prover::cegar::function::congr_grind_proof_lam_1 {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__1___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_cadical_basic, lean_cadical_internal, lean_elab_predefinition_eqns, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_partialfixpoint_eqns, lean_elab_predefinition_partialfixpoint_induction, lean_elab_predefinition_partialfixpoint_main, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_eqns, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_terminationmeasure, lean_elab_predefinition_wf_basic, lean_elab_predefinition_wf_eqns, lean_elab_predefinition_wf_fix, lean_elab_predefinition_wf_guesslex, lean_elab_predefinition_wf_packmutual, lean_elab_predefinition_wf_preprocess, lean_elab_predefinition_wf_rel, lean_elab_predefinition_wf_unfold, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_denoteexpr, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_functions, lean_meta_sym_arith_insts, lean_meta_sym_arith_monadvar, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_reify, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_dsimproc, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_dsimp_variant, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_attr, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_debug, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_rewrite, lean_meta_sym_simp_simpm, lean_meta_sym_simp_simproc, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_simp_variant, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_attr, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_main, lean_meta_tactic_bvdecide_normalize, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_andflatten, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_collecthyps, lean_meta_tactic_bvdecide_normalize_embeddedconstraint, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_rewrite, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_basic, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_prover_cegar_bitvec, lean_meta_tactic_bvdecide_prover_cegar_function, lean_meta_tactic_bvdecide_prover_cegar_lemmas, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical, lean_meta_tactic_bvdecide_tacticcontext];
 }
