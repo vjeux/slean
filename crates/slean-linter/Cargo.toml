@@ -7,8 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-# spec 002 FR19: the builtin registry's runner, which the generated init! steps call.
-slean-core = { path = "../slean-core" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
@@ -18,7 +16,8 @@ slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
 # CoreM access (environment, options), isAutoDeclOrPrivate_Internal and getSrcSearchPath for
-# EnvLinter.Frontend's formatting (tactic-meta track).
+# EnvLinter.Frontend's formatting (tactic-meta track), and the builtin registry's runner, which
+# the generated init! steps call (spec 002 FR19).
 slean-core = { path = "../slean-core" }
 slean-env = { path = "../slean-env" }
 slean-data = { path = "../slean-data" }
