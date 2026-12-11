@@ -6,7 +6,6 @@ pub mod collect_m_vars;
 pub mod diff;
 pub mod find_expr;
 pub mod fold_consts;
-pub mod for_each_expr;
 pub mod heartbeats;
 pub mod instantiate_level_params;
 pub mod lake_path;

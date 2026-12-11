@@ -2,6 +2,5 @@
 pub mod attr;
 pub mod contract;
 pub mod proof_mode;
-pub mod spec;
 pub mod syntax;
 pub mod vc_gen;

@@ -35,7 +35,6 @@ pub mod info_tree;
 pub mod let_rec;
 pub mod level;
 pub mod r#match;
-pub mod match_alt_view;
 pub mod mutual_def;
 pub mod mutual_inductive;
 pub mod open;
