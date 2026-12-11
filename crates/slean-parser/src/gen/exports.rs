@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fb17632e7f2fc31f
+//! ports.txt fingerprint: eca4ca543967d4f7
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3709,6 +3709,13 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_docstring_links_pending;
+    port "_private.Lean.DocString.Links.0.Lean.initFn._@.Lean.DocString.Links.3730308748._hygCtx._hyg.2" = crate::safe::links::init_fn_manual_root {
+        fn l___private_Lean_DocString_Links_0__Lean_initFn_00___x40_Lean_DocString_Links_3730308748____hygCtx___hyg_2_(x0: void) -> eio lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
     pending lean_parser_basic_pending;
     port "Lean.Parser.isQuotableCharDefault" = crate::safe::entries2::is_quotable_char_default {
         fn l_Lean_Parser_isQuotableCharDefault(x0: char) -> bool;
@@ -3833,6 +3840,25 @@ lean_obj::export! {
     global l_Lean_Parser_ParserExtension_instInhabitedState_default = crate::derived::lean_parser_parser_extension_inst_inhabited_state_default;
     port "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.4243742150._hygCtx._hyg.4" = crate::options_startup::init_fn_internal_parse_quot_with_current_stage {
         fn l___private_Lean_Parser_Extension_0__Lean_Parser_initFn_00___x40_Lean_Parser_Extension_4243742150____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_tactic_doc_pending;
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.44007290._hygCtx._hyg.2" = crate::safe::tactic_doc::startup::init_fn_tactic_alternative_ext {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_44007290____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_obj::Obj>;
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3047250029._hygCtx._hyg.2" = crate::safe::tactic_doc::startup::init_fn_known_tactic_tag_ext {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3047250029____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_obj::LString, lean_types::Option<lean_obj::LString>>>, lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_obj::LString, lean_types::Option<lean_obj::LString>>>, lean_obj::Obj>;
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2845012366._hygCtx._hyg.2" = crate::safe::tactic_doc::startup::init_fn_tactic_tag_ext {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2845012366____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_obj::Obj>;
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.291731992._hygCtx._hyg.2" = crate::safe::tactic_doc::startup::init_fn_tactic_doc_ext_ext {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_291731992____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_obj::LString>>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LString>, lean_obj::Obj>;
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.754966946._hygCtx._hyg.2" = crate::safe::tactic_doc::startup::init_fn_tactic_name_ext {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_754966946____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LString>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LString>, lean_obj::Obj>;
     }
 }
 

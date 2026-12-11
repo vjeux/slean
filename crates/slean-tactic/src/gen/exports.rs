@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 02461c842942ba41
+//! ports.txt fingerprint: b35fa60b0f8f5771
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -5914,6 +5914,12 @@ lean_obj::export! {
     port "Lean.MVarId.liftReflToEq" = crate::meta::tactic::rfl::exports::lift_refl_to_eq {
         fn l_Lean_MVarId_liftReflToEq(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_liftReflToEq___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_3._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::refl_attr_add {
+        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__3_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_4._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::refl_attr_erase {
+        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__4_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
     }
 }
 

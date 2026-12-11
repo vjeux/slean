@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3a2bddcf38bbe6b7
+//! ports.txt fingerprint: e4852df0ac0179e0
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -2053,6 +2053,52 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_parser_tactic_doc = "Lean.Parser.Tactic.Doc";
+    initializers runtime_initialize_Lean_Parser_Tactic_Doc, meta_initialize_Lean_Parser_Tactic_Doc, initialize_Lean_Parser_Tactic_Doc;
+    imports [
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Lean_Elab_InfoTree_Main: runtime_initialize_Lean_Elab_InfoTree_Main, initialize_Lean_Elab_InfoTree_Main;
+        Lean_Parser_Attr: runtime_initialize_Lean_Parser_Attr, initialize_Lean_Parser_Attr;
+        Lean_Parser_Extension: runtime_initialize_Lean_Parser_Extension, initialize_Lean_Parser_Extension;
+        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
+    ];
+    phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_ExtraModUses] meta [runtime_initialize_Lean_Parser_Attr];
+    forward [
+        l_Lean_Parser_Tactic_Doc_aliases(O, O, O, O) -> O; // Lean.Parser.Tactic.Doc.aliases def (Erased, Object, Object, TObject) : TObject
+        l_Lean_Parser_Tactic_Doc_aliases___redArg(O, O, O) -> O; // Lean.Parser.Tactic.Doc.aliases._redArg def (Object, Object, TObject) : TObject
+        l_Lean_Parser_Tactic_Doc_allTags(O, O, O) -> O; // Lean.Parser.Tactic.Doc.allTags def (Erased, Object, Object) : TObject
+        l_Lean_Parser_Tactic_Doc_allTagsWithInfo(O, O, O) -> O; // Lean.Parser.Tactic.Doc.allTagsWithInfo def (Erased, Object, Object) : TObject
+        l_Lean_Parser_Tactic_Doc_allTagsWithInfo___redArg(O, O) -> O; // Lean.Parser.Tactic.Doc.allTagsWithInfo._redArg def (Object, Object) : TObject
+        l_Lean_Parser_Tactic_Doc_allTags___redArg(O, O) -> O; // Lean.Parser.Tactic.Doc.allTags._redArg def (Object, Object) : TObject
+        l_Lean_Parser_Tactic_Doc_alternativeOfTactic(O, O) -> O; // Lean.Parser.Tactic.Doc.alternativeOfTactic def (Object, TObject) : TObject
+        l_Lean_Parser_Tactic_Doc_customTacticName(O, O, O, O) -> O; // Lean.Parser.Tactic.Doc.customTacticName def (Erased, Object, Object, TObject) : TObject
+        l_Lean_Parser_Tactic_Doc_customTacticName___redArg(O, O, O) -> O; // Lean.Parser.Tactic.Doc.customTacticName._redArg def (Object, Object, TObject) : TObject
+        l_Lean_Parser_Tactic_Doc_getTacticExtensionString(O, O) -> O; // Lean.Parser.Tactic.Doc.getTacticExtensionString def (Object, TObject) : Object
+        l_Lean_Parser_Tactic_Doc_getTacticExtensions(O, O) -> O; // Lean.Parser.Tactic.Doc.getTacticExtensions def (Object, TObject) : Object
+        l_Lean_Parser_Tactic_Doc_isTactic(O, O) -> u8; // Lean.Parser.Tactic.Doc.isTactic def (Object, @& TObject) : UInt8
+        l_Lean_Parser_Tactic_Doc_isTactic___boxed(O, O) -> O; // Lean.Parser.Tactic.Doc.isTactic (boxed)
+        l_Lean_Parser_Tactic_Doc_tagInfo(O, O, O, O) -> O; // Lean.Parser.Tactic.Doc.tagInfo def (Erased, Object, Object, TObject) : TObject
+        l_Lean_Parser_Tactic_Doc_tagInfo___redArg(O, O, O) -> O; // Lean.Parser.Tactic.Doc.tagInfo._redArg def (Object, Object, TObject) : TObject
+    ];
+    aliases [];
+    globals [l_Lean_Parser_Tactic_Doc_knownTacticTagExt, l_Lean_Parser_Tactic_Doc_tacticAlternativeExt, l_Lean_Parser_Tactic_Doc_tacticDocExtExt, l_Lean_Parser_Tactic_Doc_tacticNameExt, l_Lean_Parser_Tactic_Doc_tacticTagExt];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_44007290____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticAlternativeExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2_, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3047250029____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_knownTacticTagExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2845012366____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticTagExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2_, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_291731992____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticDocExtExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_754966946____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticNameExt, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2_, init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2735967850____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2" = crate::tactic_doc_attrs::attr_erase {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__0_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_3._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2" = crate::tactic_doc_attrs::tactic_alt_attr_add {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__3_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: u8, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_1._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2" = crate::tactic_doc_attrs::tactic_tag_attr_add {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__1_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: u8, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2" = crate::tactic_doc_attrs::tactic_name_attr_add {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__0_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: u8, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+}
+
+lean_obj::export! {
     pending lean_elab_tactic_autotry_pending;
     port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3400009768._hygCtx._hyg.4" = crate::auto_try_startup::init_fn_auto_try_on_empty_proof {
         fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_3400009768____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -2104,5 +2150,21 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_deriving_typename, lean_elab_tactic_autotry, lean_elab_tactic_calc, lean_elab_tactic_cbvsimproc, lean_elab_tactic_classical, lean_elab_tactic_config, lean_elab_tactic_conv_cbv, lean_elab_tactic_impossible, lean_elab_tactic_meta, lean_elab_tactic_rewrites, lean_elab_tactic_rwa, lean_elab_tactic_simparith, lean_elab_tactic_simptrace, lean_elab_tactic_simpa, lean_elab_tactic_simproc, lean_elab_tactic_try, lean_meta_tactic_auxlemma, lean_meta_tactic_cbv, lean_meta_tactic_cbv_builtincbvsimprocs_array, lean_meta_tactic_cbv_builtincbvsimprocs_core, lean_meta_tactic_cbv_builtincbvsimprocs_string, lean_meta_tactic_cbv_cbvevalext, lean_meta_tactic_cbv_cbvsimproc, lean_meta_tactic_cbv_controlflow, lean_meta_tactic_cbv_main, lean_meta_tactic_cbv_opaque, lean_meta_tactic_cbv_theoremslookup, lean_meta_tactic_cbv_util, lean_meta_tactic_ext, lean_meta_tactic_funind, lean_meta_tactic_independentof, lean_meta_tactic_try, lean_meta_tactic_try_collect, lean_meta_tactic_trythis];
+    pending lean_parser_tactic_doc_pending;
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2" = crate::tactic_doc_attrs::init_fn_tactic_alt_attr {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2" = crate::tactic_doc_attrs::init_fn_tactic_tag_attr {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2" = crate::tactic_doc_attrs::init_fn_tactic_name_attr {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2735967850._hygCtx._hyg.2" = crate::tactic_doc_attrs::init_fn_tactic_docs_on_tactics {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2735967850____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_elab_deriving_typename, lean_elab_tactic_autotry, lean_elab_tactic_calc, lean_elab_tactic_cbvsimproc, lean_elab_tactic_classical, lean_elab_tactic_config, lean_elab_tactic_conv_cbv, lean_elab_tactic_impossible, lean_elab_tactic_meta, lean_elab_tactic_rewrites, lean_elab_tactic_rwa, lean_elab_tactic_simparith, lean_elab_tactic_simptrace, lean_elab_tactic_simpa, lean_elab_tactic_simproc, lean_elab_tactic_try, lean_meta_tactic_auxlemma, lean_meta_tactic_cbv, lean_meta_tactic_cbv_builtincbvsimprocs_array, lean_meta_tactic_cbv_builtincbvsimprocs_core, lean_meta_tactic_cbv_builtincbvsimprocs_string, lean_meta_tactic_cbv_cbvevalext, lean_meta_tactic_cbv_cbvsimproc, lean_meta_tactic_cbv_controlflow, lean_meta_tactic_cbv_main, lean_meta_tactic_cbv_opaque, lean_meta_tactic_cbv_theoremslookup, lean_meta_tactic_cbv_util, lean_meta_tactic_ext, lean_meta_tactic_funind, lean_meta_tactic_independentof, lean_meta_tactic_try, lean_meta_tactic_try_collect, lean_meta_tactic_trythis, lean_parser_tactic_doc];
 }

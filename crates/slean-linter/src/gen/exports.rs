@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 44517b7276386891
+//! ports.txt fingerprint: c14fa006f5ff8b26
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -159,6 +159,12 @@ lean_obj::export! {
     port "Lean.Linter.CodeQuality.runPackageChecks" = crate::code_quality_frontend::entries::run_package_checks {
         fn l_Lean_Linter_CodeQuality_runPackageChecks(x0: lean_obj::LArray<lean_types::lean::linter::code_quality::frontend::NamedPackageCheck>, x1: lean_types::lean::linter::code_quality::frontend::PackageCheckContext, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::linter::code_quality::frontend::CheckResult via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Linter_CodeQuality_runPackageChecks___boxed;
+    }
+    port "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_1._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2" = crate::code_quality_frontend::package_code_quality_check_attr::package_code_quality_check_attr_add {
+        fn l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn___lam__1_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: &lean_obj::Obj, x8: u8, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_2._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2" = crate::code_quality_frontend::package_code_quality_check_attr::package_code_quality_check_attr_erase {
+        fn l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn___lam__2_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
     }
 }
 
@@ -357,6 +363,12 @@ lean_obj::export! {
     }
     port "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.487034324._hygCtx._hyg.2" = crate::env_linter_frontend::basic_startup::init_fn_env_linter_ext {
         fn l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn_00___x40_Lean_Linter_EnvLinter_Basic_487034324____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_1._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2" = crate::env_linter_frontend::builtin_env_linter_attr::builtin_env_linter_attr_add {
+        fn l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__1_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: u8, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_2._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2" = crate::env_linter_frontend::builtin_env_linter_attr::builtin_env_linter_attr_erase {
+        fn l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__2_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
     }
 }
 
@@ -1232,6 +1244,9 @@ lean_obj::export! {
     port "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2" = crate::code_quality_frontend::init_fn_package_check_ext {
         fn l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn_00___x40_Lean_Linter_CodeQuality_Frontend_282274628____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
+    port "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2" = crate::code_quality_frontend::package_code_quality_check_attr::init_fn_package_code_quality_check_attr {
+        fn l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
 }
 
 lean_obj::export! {
@@ -1269,6 +1284,13 @@ lean_obj::export! {
     pending lean_linter_docsonalt_pending;
     port "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.initFn._@.Lean.Linter.DocsOnAlt.861232146._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_tactic_docs_on_alt {
         fn l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_initFn_00___x40_Lean_Linter_DocsOnAlt_861232146____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_linter_envlinter_basic_pending;
+    port "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2" = crate::env_linter_frontend::builtin_env_linter_attr::init_fn_builtin_env_linter_attr {
+        fn l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
