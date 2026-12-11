@@ -1380,3 +1380,5 @@ _private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport = realize::ex
 # pending (startup, off until its landing gate): _private.Lean.Meta.TryThis.0.Lean.Meta.Tactic.TryThis.initFn._@.Lean.Meta.TryThis.1556063926._hygCtx._hyg.4 = options_startup::init_fn_format_input_width
 Lean.Expr.collectFVars = collect_fvars::exports::expr_collect_fvars
 Lean.LocalDecl.collectFVars = collect_fvars::exports::local_decl_collect_fvars
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.instHashableKey = discr_tree::types::exports::inst_hashable_key
+# unreferenced (oracle refscan d7ec34b4: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImpAux
