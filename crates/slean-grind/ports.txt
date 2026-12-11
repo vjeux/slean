@@ -2090,6 +2090,6 @@ Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr = module
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteIneq
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.mkEq
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteNum
-# pending: Lean.Meta.Grind.mkExtension = extension::mk_extension
-# pending: Lean.Meta.Grind.mkExtension._lam_0 = extension::mk_extension_lam_0
-# pending: Lean.Meta.Grind.mkExtension._lam_1 = extension::mk_extension_lam_1
+Lean.Meta.Grind.mkExtension = extension::mk_extension
+Lean.Meta.Grind.mkExtension._lam_0 = extension::mk_extension_lam_0
+Lean.Meta.Grind.mkExtension._lam_1 = extension::mk_extension_lam_1
