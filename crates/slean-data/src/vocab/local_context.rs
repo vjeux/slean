@@ -1152,3 +1152,16 @@ pub fn lctx_find_decl_rev_m_q(
         f,
     )
 }
+
+/// `LocalContext.mkBinding isLambda lctx xs b usedLetOnly generalizeNondepLet`: `mk_binding`,
+/// the exported form.
+pub fn lctx_mk_binding(
+    is_lambda: bool,
+    l: LocalContext,
+    xs: lean_obj::LArray<Expr>,
+    b: &Expr,
+    used_let_only: bool,
+    generalize_nondep_let: bool,
+) -> Expr {
+    mk_binding(is_lambda, &l, &xs, b, used_let_only, generalize_nondep_let)
+}
