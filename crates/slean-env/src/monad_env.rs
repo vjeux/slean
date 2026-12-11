@@ -245,3 +245,408 @@ pub fn mk_const_with_level_params(
         k.pure(Expr::r#const(n.clone(), List::from_vec(us)).into_obj())
     })
 }
+
+// ----- matchConst and friends, getConstInfoDefn/…, isLargeEliminating, findModuleOf?,
+// isEnumType, withEnv (src/Lean/MonadEnv.lean; runtime, from elab-do) -----
+//
+// Continuations carry their Lean values as captures (spec 003 FR13).
+
+/// `matchConst e failK k` filtered by `pick` (`matchConstInduct` and the rest): `k` of the
+/// constant's info (as `pick` projects it) and levels, else `failK ()`.
+fn match_const_with(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    e: Expr,
+    fail_k: Obj,
+    k: Obj,
+    pick: fn(&lean_types::lean::declaration::ConstantInfo) -> Option<Obj>,
+) -> Obj {
+    use lean_types::lean::expr::ExprView;
+    let ExprView::Const { decl_name, us } = e.view() else {
+        return Closure::from_obj(fail_k).apply1(Obj::boxed(0));
+    };
+    let d = Dict::new(&monad);
+    let caps = vec![
+        decl_name.clone().into_obj(),
+        us.clone().into_obj(),
+        fail_k,
+        k,
+    ];
+    d.bind_with(menv.get_env().clone(), caps, move |c, env| {
+        let env = LeanEnvironment::from_obj(env);
+        let found = find_q(env, Name::from_obj(c[0].clone()), false);
+        match found.get().and_then(pick) {
+            Some(v) => Closure::cast_ref(&c[3]).apply2(v, c[1].clone()),
+            None => Closure::cast_ref(&c[2]).apply1(Obj::boxed(0)),
+        }
+    })
+}
+
+/// `matchConst e failK k`.
+pub fn match_const(monad: Monad<Obj>, menv: MonadEnv<Obj>, e: Expr, fail_k: Obj, k: Obj) -> Obj {
+    match_const_with(monad, menv, e, fail_k, k, |ci| Some(ci.clone().into_obj()))
+}
+/// `matchConstInduct e failK k`.
+pub fn match_const_induct(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    e: Expr,
+    fail_k: Obj,
+    k: Obj,
+) -> Obj {
+    match_const_with(monad, menv, e, fail_k, k, |ci| match ci.view() {
+        ConstantInfoView::InductInfo { val } => Some(val.clone().into_obj()),
+        _ => None,
+    })
+}
+/// `matchConstCtor e failK k`.
+pub fn match_const_ctor(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    e: Expr,
+    fail_k: Obj,
+    k: Obj,
+) -> Obj {
+    match_const_with(monad, menv, e, fail_k, k, |ci| match ci.view() {
+        ConstantInfoView::CtorInfo { val } => Some(val.clone().into_obj()),
+        _ => None,
+    })
+}
+/// `matchConstRec e failK k`.
+pub fn match_const_rec(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    e: Expr,
+    fail_k: Obj,
+    k: Obj,
+) -> Obj {
+    match_const_with(monad, menv, e, fail_k, k, |ci| match ci.view() {
+        ConstantInfoView::RecInfo { val } => Some(val.clone().into_obj()),
+        _ => None,
+    })
+}
+
+/// `m!"`{.ofConstName constName}` {what}"`.
+fn not_a_msg(n: Name, what: &str) -> lean_types::lean::message::MessageData {
+    use lean_calls::lean::message::{of_const_name, string_to_message_data};
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    MessageData::compose(
+        MessageData::compose(
+            string_to_message_data(lean_obj::LString::new("`")),
+            of_const_name(n, false),
+        ),
+        string_to_message_data(lean_obj::LString::new(&format!("` {what}"))),
+    )
+}
+
+/// `(← q).getDM (throwError msg)`: the value, else the error thrown.
+fn get_dm(monad: Monad<Obj>, merr: MonadError<Obj>, q: Obj, n: Name, what: &'static str) -> Obj {
+    let d = Dict::new(&monad);
+    let caps = vec![d.inst(), merr.into_obj(), n.into_obj()];
+    d.bind_with(q, caps, move |c, o| {
+        match LOption::<Obj>::cast_ref(&o).get() {
+            Some(v) => Dict::of(&c[0]).pure(v.clone()),
+            None => exc::throw_error(
+                Monad::from_obj(c[0].clone()),
+                MonadError::from_obj(c[1].clone()),
+                not_a_msg(Name::from_obj(c[2].clone()), what),
+            ),
+        }
+    })
+}
+/// `getConstInfoDefn constName`.
+pub fn get_const_info_defn(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    n: Name,
+) -> Obj {
+    let q = is_defn_q(monad.clone(), menv, n.clone());
+    get_dm(monad, merr, q, n, "is not a definition")
+}
+/// `getConstInfoInduct constName`.
+pub fn get_const_info_induct(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    n: Name,
+) -> Obj {
+    let q = is_inductive_q(monad.clone(), menv, n.clone());
+    get_dm(monad, merr, q, n, "is not an inductive type")
+}
+/// `getConstInfoCtor constName`.
+pub fn get_const_info_ctor(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    n: Name,
+) -> Obj {
+    let q = is_ctor_q(monad.clone(), menv, n.clone());
+    get_dm(monad, merr, q, n, "is not a constructor")
+}
+/// `getConstInfoRec constName`.
+pub fn get_const_info_rec(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    n: Name,
+) -> Obj {
+    let q = is_rec_q(monad.clone(), menv, n.clone());
+    get_dm(monad, merr, q, n, "is not a recursor")
+}
+
+/// `isLargeEliminating declName`: whether the recursor takes one more universe parameter than the
+/// inductive type (`false` for a non-inductive).
+pub fn is_large_eliminating(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    n: Name,
+) -> Obj {
+    let d = Dict::new(&monad);
+    let ci = get_const_info(monad.clone(), menv.clone(), merr.clone(), n.clone());
+    let caps = vec![d.inst(), menv.into_obj(), merr.into_obj(), n.into_obj()];
+    d.bind_with(ci, caps, |c, ci| {
+        use lean_types::lean::declaration::{ConstantInfo, InductiveValApi as _};
+        let d = Dict::of(&c[0]);
+        let ci = ConstantInfo::from_obj(ci);
+        let ConstantInfoView::InductInfo { val } = ci.view() else {
+            return d.pure(bool_obj(false));
+        };
+        let ind_params = val.to_constant_val().level_params().len();
+        let ind_params = lean_obj::Nat::from_u64(ind_params as u64);
+        let rec_name = Name::str(Name::from_obj(c[3].clone()), lean_obj::LString::new("rec"));
+        let rec = get_const_info(
+            Monad::from_obj(c[0].clone()),
+            MonadEnv::from_obj(c[1].clone()),
+            MonadError::from_obj(c[2].clone()),
+            rec_name,
+        );
+        d.bind_with(rec, vec![d.inst(), ind_params.into_obj()], |c, r| {
+            let r = ConstantInfo::from_obj(r);
+            let rec_params = slean_data::vocab::declaration::to_constant_val(&r)
+                .level_params()
+                .len() as u64;
+            let ind = lean_obj::Nat::from_obj(c[1].clone()).to_u64().unwrap_or(0);
+            Dict::of(&c[0]).pure(bool_obj(rec_params > ind))
+        })
+    })
+}
+
+/// `findModuleOf? declName`: the constant checked to exist (`getConstInfo`), then the module that
+/// defines it (`none` for the current module).
+pub fn find_module_of_q(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    n: Name,
+) -> Obj {
+    let d = Dict::new(&monad);
+    let ci = get_const_info(monad.clone(), menv.clone(), merr, n.clone());
+    let caps = vec![d.inst(), menv.into_obj(), n.into_obj()];
+    d.bind_with(ci, caps, |c, _| {
+        let d = Dict::of(&c[0]);
+        let menv = MonadEnv::<Obj>::cast_ref(&c[1]);
+        d.bind_with(
+            menv.get_env().clone(),
+            vec![d.inst(), c[2].clone()],
+            |c, env| {
+                let env = LeanEnvironment::from_obj(env);
+                let n = Name::from_obj(c[1].clone());
+                let r = match crate::environment::get_module_idx_for_q(&env, &n).get() {
+                    None => LOption::<Name>::none(),
+                    Some(idx) => {
+                        let names = crate::environment::all_imported_module_names(&env);
+                        let i = idx.to_u64().map_or(usize::MAX, |i| i as usize);
+                        // `allImportedModuleNames[modIdx.toNat]!`
+                        let m = match names.get(i).cloned() {
+                            Some(m) => m,
+                            None => {
+                                Name::from_obj(lean_array_get_panic(Name::anonymous().into_obj()))
+                            }
+                        };
+                        LOption::some(m)
+                    }
+                };
+                Dict::of(&c[0]).pure(r.into_obj())
+            },
+        )
+    })
+}
+
+lean_obj::import! {
+    /// `a[i]!` out of bounds (`lean_array_get`'s slow path): the panic, then the default.
+    fn lean_array_get_panic(def_val: Obj) -> Obj = "lean_array_get_panic";
+}
+
+/// `isEnumType declName`: a non-`Prop`, non-recursive, safe inductive type of one type former, no
+/// parameters or indices, and constructors that are all field-less.
+pub fn is_enum_type(monad: Monad<Obj>, menv: MonadEnv<Obj>, merr: MonadError<Obj>, n: Name) -> Obj {
+    let d = Dict::new(&monad);
+    let ci = get_const_info(monad.clone(), menv.clone(), merr.clone(), n);
+    let caps = vec![d.inst(), menv.into_obj(), merr.into_obj()];
+    d.bind_with(ci, caps, |c, ci| {
+        use lean_types::lean::declaration::{ConstantInfo, InductiveValApi as _};
+        let d = Dict::of(&c[0]);
+        let ci = ConstantInfo::from_obj(ci);
+        let ConstantInfoView::InductInfo { val } = ci.view() else {
+            return d.pure(bool_obj(false));
+        };
+        let small = |x: &lean_obj::Nat, v: u64| x.to_u64() == Some(v);
+        let ok = !slean_data::vocab::expr::is_prop(val.to_constant_val().r#type())
+            && small(&slean_data::vocab::declaration::num_type_formers(val), 1)
+            && small(val.num_indices(), 0)
+            && small(val.num_params(), 0)
+            && val.ctors().iter().next().is_some()
+            && !val.is_rec()
+            && !val.is_unsafe();
+        if !ok {
+            return d.pure(bool_obj(false));
+        }
+        // `info.ctors.allM fun ctorName => do let .ctorInfo info ← getConstInfo ctorName | return
+        // false; return info.numFields == 0`, stopping at the first `false`
+        let ctors: Vec<Obj> = val.ctors().iter().map(|n| n.clone().into_obj()).collect();
+        all_ctors_fieldless(
+            &d,
+            c[1].clone(),
+            c[2].clone(),
+            lean_obj::LArray::from_vec(ctors),
+            0,
+        )
+    })
+}
+
+fn all_ctors_fieldless(
+    d: &Dict,
+    menv: Obj,
+    merr: Obj,
+    ctors: lean_obj::LArray<Obj>,
+    i: usize,
+) -> Obj {
+    let Some(n) = ctors.get(i).cloned() else {
+        return d.pure(bool_obj(true));
+    };
+    let ci = get_const_info(
+        Monad::from_obj(d.inst()),
+        MonadEnv::from_obj(menv.clone()),
+        MonadError::from_obj(merr.clone()),
+        Name::from_obj(n),
+    );
+    d.bind_with(
+        ci,
+        vec![d.inst(), menv, merr, ctors.into_obj()],
+        move |c, ci| {
+            use lean_types::lean::declaration::{ConstantInfo, ConstructorValApi as _};
+            let d = Dict::of(&c[0]);
+            match ConstantInfo::from_obj(ci).view() {
+                ConstantInfoView::CtorInfo { val } if val.num_fields().to_u64() == Some(0) => {
+                    all_ctors_fieldless(
+                        &d,
+                        c[1].clone(),
+                        c[2].clone(),
+                        lean_obj::LArray::from_obj(c[3].clone()),
+                        i + 1,
+                    )
+                }
+                _ => d.pure(bool_obj(false)),
+            }
+        },
+    )
+}
+
+/// `setEnv env` (`modifyEnv fun _ => env`), its function a closure over `env`.
+fn set_env_with(menv: &MonadEnv<Obj>, env: Obj) -> Obj {
+    let f = Closure::from_fn_with(vec![env], 1, |c, _| c[0].clone());
+    Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
+}
+
+/// `tryFinally x finalizer` (Init): `(·.1) <$> tryFinally' x (fun _ => finalizer)`, the
+/// `MonadFinally m` instance being its `tryFinally'`.
+fn try_finally(monad: &Monad<Obj>, fin: &Obj, x: Obj, finalizer: Obj) -> Obj {
+    use lean_types::init::prelude::{ApplicativeApi as _, FunctorApi as _, MonadApi as _};
+    let k = Closure::from_fn_with(vec![finalizer], 1, |c, _| c[0].clone());
+    let y = Closure::cast_ref(fin).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj());
+    let map = Closure::cast_ref(monad.to_applicative().to_functor().map()).clone();
+    let fst = Closure::from_fn_with(vec![], 1, |_, a| {
+        a[0].ctor().expect("a pair").field(0).clone()
+    });
+    map.apply4(Obj::boxed(0), Obj::boxed(0), fst.into_obj(), y)
+}
+
+/// `withEnv env x`: `x` under `env`, the saved environment restored afterwards (`try setEnv env;
+/// x finally setEnv saved`).
+pub fn with_env_entry(
+    monad: Monad<Obj>,
+    fin: lean_types::init::control::except::MonadFinally<Obj>,
+    menv: MonadEnv<Obj>,
+    env: LeanEnvironment,
+    x: Obj,
+) -> Obj {
+    let d = Dict::new(&monad);
+    let caps = vec![
+        d.inst(),
+        fin.into_obj(),
+        menv.clone().into_obj(),
+        env.into_obj(),
+        x,
+    ];
+    d.bind_with(menv.get_env().clone(), caps, |c, saved| {
+        let monad = Monad::<Obj>::from_obj(c[0].clone());
+        let menv = MonadEnv::<Obj>::from_obj(c[2].clone());
+        let d = Dict::of(&c[0]);
+        let body = d.bind_with(
+            set_env_with(&menv, c[3].clone()),
+            vec![c[4].clone()],
+            |c, _| c[0].clone(),
+        );
+        try_finally(&monad, &c[1], body, set_env_with(&menv, saved))
+    })
+}
+
+/// `withoutModifyingEnv x`: `withEnv (← getEnv).unlockAsync x`.
+pub fn without_modifying_env(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    fin: lean_types::init::control::except::MonadFinally<Obj>,
+    x: Obj,
+) -> Obj {
+    let d = Dict::new(&monad);
+    let caps = vec![d.inst(), menv.clone().into_obj(), fin.into_obj(), x];
+    d.bind_with(menv.get_env().clone(), caps, |c, env| {
+        let env = crate::environment::unlock_async(LeanEnvironment::from_obj(env));
+        with_env_entry(
+            Monad::from_obj(c[0].clone()),
+            Value::from_obj(c[2].clone()),
+            MonadEnv::from_obj(c[1].clone()),
+            env,
+            c[3].clone(),
+        )
+    })
+}
+
+/// `withoutModifyingEnv' x`: `x`'s result and the environment it left, the original environment
+/// restored afterwards.
+pub fn without_modifying_env_prime(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    fin: lean_types::init::control::except::MonadFinally<Obj>,
+    x: Obj,
+) -> Obj {
+    let d = Dict::new(&monad);
+    let caps = vec![d.inst(), menv.clone().into_obj(), fin.into_obj(), x];
+    d.bind_with(menv.get_env().clone(), caps, |c, env| {
+        let monad = Monad::<Obj>::from_obj(c[0].clone());
+        let menv = MonadEnv::<Obj>::from_obj(c[1].clone());
+        let d = Dict::of(&c[0]);
+        // `let a ← x; return (a, ← getEnv)`
+        let body = d.bind_with(c[3].clone(), vec![d.inst(), c[1].clone()], |c, a| {
+            let d = Dict::of(&c[0]);
+            let menv = MonadEnv::<Obj>::cast_ref(&c[1]);
+            d.bind_with(menv.get_env().clone(), vec![d.inst(), a], |c, e| {
+                let pair = Obj::new_ctor(0, [c[1].clone(), e], 0).finish();
+                Dict::of(&c[0]).pure(pair)
+            })
+        });
+        try_finally(&monad, &c[2], body, set_env_with(&menv, env))
+    })
+}
