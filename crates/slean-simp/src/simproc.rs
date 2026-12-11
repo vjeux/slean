@@ -1011,7 +1011,7 @@ pub fn simprocs_add(
 }
 
 /// `{} : Simprocs`.
-fn simprocs_empty() -> Simprocs {
+pub fn simprocs_empty() -> Simprocs {
     let empty_tree = lc::meta::discr_tree::basic::empty::<SimprocEntry>;
     let empty_set = || PersistentHashSet::<Name>::empty().into_obj();
     Simprocs::mk(

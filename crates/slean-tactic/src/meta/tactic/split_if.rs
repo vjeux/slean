@@ -404,7 +404,7 @@ pub fn simp_if_target(
     let r = if use_new_semantics(m, use_new) {
         let ctx = get_simp_context_prime(m)?;
         let num_indices = get_num_indices(m, mvar_id)?;
-        let s = si::get_simprocs(m, num_indices, use_decide)?;
+        let s = get_simprocs(&num_indices, use_decide);
         lean_calls::lean::meta::tactic::simp::main::simp_target(
             m,
             mvar_id.clone(),
@@ -444,7 +444,7 @@ pub fn simp_if_local_decl(
     let r = if use_new_semantics(m, use_new) {
         let ctx = get_simp_context_prime(m)?;
         let num_indices = get_num_indices(m, mvar_id)?;
-        let s = si::get_simprocs(m, num_indices, false)?;
+        let s = get_simprocs(&num_indices, false);
         lean_calls::lean::meta::tactic::simp::main::simp_local_decl(
             m,
             mvar_id.clone(),
@@ -953,4 +953,62 @@ pub mod exports {
     fn _value_in_scope(e: &Expr) -> &lean_obj::Obj {
         e.as_obj()
     }
+}
+
+mod simproc_paps {
+    lean_obj::import! {
+        /// `reduceIte' numIndices useDecide : Simproc` (compiled; boxed `useDecide`).
+        pub pap fn reduce_ite_prime(num_indices: lean_obj::Nat, use_decide: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_reduceIte_x27___boxed" / 11;
+        /// `reduceDIte' numIndices useDecide : Simproc`.
+        pub pap fn reduce_d_ite_prime(num_indices: lean_obj::Nat, use_decide: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_SplitIf_reduceDIte_x27___boxed" / 11;
+    }
+}
+
+/// `getSimprocs numIndices useDecide` (private): one simproc set with `reduceIte'` and
+/// `reduceDIte'` as pre-procedures on `ite`/`dite` applications.
+pub fn get_simprocs(
+    num_indices: &lean_obj::Nat,
+    use_decide: bool,
+) -> LArray<lean_types::lean::meta::tactic::simp::types::Simprocs> {
+    use lean_obj::Value as _;
+    use lean_types::init::core::{Sum, SumApi as _};
+    use lean_types::lean::meta::discr_tree::types::{Key, KeyApi as _};
+    let keys = |head: &str| {
+        let mut v = vec![Key::r#const(
+            Name::str(Name::anonymous(), lean_obj::LString::new(head)),
+            lean_obj::Nat::small(5),
+        )];
+        v.extend((0..5).map(|_| Key::star()));
+        LArray::from_vec(v)
+    };
+    // `_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.<base>`
+    let private = |base: &str| {
+        let m = slean_core::rt::names::name(&["_private", "Lean", "Meta", "Tactic", "SplitIf"]);
+        ["Lean", "Meta", "SplitIf", base]
+            .iter()
+            .fold(Name::num(m, lean_obj::Nat::small(0)), |p, s| {
+                Name::str(p, lean_obj::LString::new(s))
+            })
+    };
+    let flag = lean_obj::Obj::boxed(use_decide as usize);
+    let s = slean_simp::simproc::simprocs_empty();
+    let ite = simproc_paps::reduce_ite_prime(num_indices.clone(), flag.clone());
+    let s = slean_simp::simproc::simprocs_add_core(
+        s,
+        keys("ite"),
+        private("reduceIte'"),
+        false,
+        Sum::inl(ite.into_obj()),
+    );
+    let dite = simproc_paps::reduce_d_ite_prime(num_indices.clone(), flag);
+    let s = slean_simp::simproc::simprocs_add_core(
+        s,
+        keys("dite"),
+        private("reduceDIte'"),
+        false,
+        Sum::inl(dite.into_obj()),
+    );
+    LArray::from_vec(vec![s])
 }
