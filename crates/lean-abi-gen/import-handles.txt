@@ -128,6 +128,8 @@ Lean.Meta.Grind.Arith.CommRing.ProofM	CommRingProofM	13	-r-r--r-r-c-c
 Lean.Compiler.LCNF.Closure.ClosureM	ClosureM	6	-c-c-c
 Lean.Compiler.LCNF.Simp.DiscrM	LcnfDiscrM	5	--c-c
 Lean.Compiler.LCNF.Simp.SimpM	LcnfSimpM	7	-r--c-c
+# `ReaderT Context (StateRefT (FVarSubst pu) CompilerM)` (kernel, Lean/Compiler/LCNF/Internalize.lean): the context is one Bool (`uniqueIdents`), passed unboxed.
+Lean.Compiler.LCNF.Internalize.InternalizeM	InternalizeM	6	sc-c-c
 # `MarkdownM := StateRefT MarkdownM.State CoreM` (grind-elab: Lean/DocString/Markdown.lean's
 # renderers).
 Lean.Doc.MarkdownM	MarkdownM	3	c-c

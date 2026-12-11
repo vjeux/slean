@@ -359,3 +359,28 @@ pub fn profileit_grind<T: lean_obj::Value>(
     PROFILE_BODIES_GRIND.with(|s| s.borrow_mut().truncate(depth));
     r
 }
+
+/// `ext.add b kind` (`ScopedEnvExtension.add`, `Lean/ScopedEnvExtension.lean`) at `CoreM`:
+/// `modifyEnv (ext.addCore · b kind (← getCurrNamespace))`.
+pub fn scoped_env_extension_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    ext: &lean_obj::Obj,
+    b: lean_obj::Obj,
+    kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<()> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    let ns = m.ctx().to_cold().curr_namespace().clone();
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >::from_obj(ext.clone());
+    slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
+        lean_calls::lean::scoped_env_extension::add_core::<
+            lean_obj::Obj,
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >(env, ext, b, kind as u8, ns)
+    });
+    Ok(())
+}

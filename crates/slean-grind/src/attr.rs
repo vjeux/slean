@@ -311,13 +311,7 @@ fn ext_add(
     entry: lean_types::lean::meta::tactic::grind::extension::Entry,
     attr_kind: lean_types::lean::attributes::AttributeKind,
 ) -> Res<()> {
-    lean_calls::lean::meta::tactic::grind::attr::scoped_env_extension_add_at_add_cases_attr(
-        m,
-        ext.clone(),
-        entry,
-        attr_kind as u8,
-    )
-    .map(|_| ())
+    crate::handles::scoped_env_extension_add(m, ext, entry.into_obj(), attr_kind)
 }
 
 /// `ext.addCasesAttr declName eager attrKind` (tactic-meta track).

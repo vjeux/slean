@@ -672,6 +672,26 @@ impl lean_obj::closure::MonadFamily for LcnfSimpFamily {
     type Handle<'a> = LcnfSimpM<'a>;
 }
 
+/// `Internalize.InternalizeM pu := ReaderT Context (StateRefT (FVarSubst pu) CompilerM)`
+/// (`Lean/Compiler/LCNF/Internalize.lean`, kernel): the context is one `Bool` (`uniqueIdents`),
+/// passed unboxed (`u8`); the state is the substitution.
+pub type InternalizeM<'a> = lean_obj::monad::ScalarReaderLayer<
+    u8,
+    StateLayer<
+        'a,
+        crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::Arg,
+        >,
+        CompilerM<'a>,
+    >,
+>;
+/// [`InternalizeM`]'s family.
+pub struct InternalizeFamily;
+impl lean_obj::closure::MonadFamily for InternalizeFamily {
+    type Handle<'a> = InternalizeM<'a>;
+}
+
 /// [`CompilerM`]'s family.
 pub struct CompilerFamily;
 impl lean_obj::closure::MonadFamily for CompilerFamily {

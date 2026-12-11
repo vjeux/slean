@@ -402,11 +402,11 @@ pub fn extension_add_ematch_attr_and_suggest(
         );
     }
     let thm = mk_ematch_theorem_and_suggest(m, r, decl_name, prios, min_indexable, is_param)?;
-    lean_calls::lean::meta::tactic::grind::e_match_theorem::scoped_env_extension_add_at_add_symbol_priority_attr(
-        m,
-        ext,
+    crate::handles::scoped_env_extension_add(
+        m.inner_mut(),
+        &ext,
         Entry::ematch(thm).into_obj(),
-        attr_kind as u8,
+        attr_kind,
     )?;
     Ok(())
 }

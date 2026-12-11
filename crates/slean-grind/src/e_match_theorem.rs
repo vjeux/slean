@@ -526,13 +526,12 @@ pub fn add_symbol_priority_attr(
         SymbolPriorityEntry, SymbolPriorityEntryApi as _,
     };
     let entry = SymbolPriorityEntry::mk(decl_name, prio);
-    lean_calls::lean::meta::tactic::grind::e_match_theorem::scoped_env_extension_add_at_add_symbol_priority_attr(
-        m,
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT.get().clone(),
+    crate::handles::scoped_env_extension_add(
+        m.inner_mut(),
+        lean_calls::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT.get(),
         entry.into_obj(),
-        attr_kind as u8,
+        attr_kind,
     )
-    .map(|_| ())
 }
 
 /// `ensureNoMinIndexable minIndexable` (tactic-meta track).
@@ -556,13 +555,7 @@ fn ext_add_meta(
     entry: lean_types::lean::meta::tactic::grind::extension::Entry,
     attr_kind: lean_types::lean::attributes::AttributeKind,
 ) -> crate::handles::Res<()> {
-    lean_calls::lean::meta::tactic::grind::e_match_theorem::scoped_env_extension_add_at_add_symbol_priority_attr(
-        m,
-        ext.clone(),
-        entry.into_obj(),
-        attr_kind as u8,
-    )
-    .map(|_| ())
+    crate::handles::scoped_env_extension_add(m.inner_mut(), ext, entry.into_obj(), attr_kind)
 }
 
 /// `ext.addEMatchAttr declName attrKind thmKind prios showInfo minIndexable` (tactic-meta

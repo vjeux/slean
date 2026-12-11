@@ -957,13 +957,12 @@ pub fn add_homo_pred_attr(
             Nat::from_u64(xs_explicit.len() as u64),
         );
         let entry = Prod::new(key.clone(), thm);
-        lean_calls::lean::meta::tactic::grind::homo::scoped_env_extension_add_at_add_homo_attr(
-            m,
-            lean_calls::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get().clone(),
+        crate::handles::scoped_env_extension_add(
+            m.inner_mut(),
+            lean_calls::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get(),
             entry.into_obj(),
-            attr_kind as u8,
+            attr_kind,
         )
-        .map(|_| ())
     })
 }
 
@@ -976,13 +975,11 @@ fn homo_validate(
 ) -> Res<()> {
     validate_homo_theorem(m, decl_name)?;
     if let Some(f) = check_eq_injection_q(m, decl_name)? {
-        lean_calls::lean::meta::tactic::grind::homo::scoped_env_extension_add_at_add_homo_attr(
-            m,
-            lean_calls::lean::meta::tactic::grind::homo::HOMO_SOURCE_TYPES_EXT
-                .get()
-                .clone(),
+        crate::handles::scoped_env_extension_add(
+            m.inner_mut(),
+            lean_calls::lean::meta::tactic::grind::homo::HOMO_SOURCE_TYPES_EXT.get(),
             f.into_obj(),
-            attr_kind as u8,
+            attr_kind,
         )?;
     }
     Ok(())
@@ -1000,13 +997,11 @@ pub fn add_homo_attr(
     if fallback {
         homo_validate(m, &decl_name, attr_kind)?;
         let thm = lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(m, decl_name)?;
-        lean_calls::lean::meta::tactic::grind::homo::scoped_env_extension_add_at_add_homo_attr(
-            m,
-            lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT
-                .get()
-                .clone(),
+        crate::handles::scoped_env_extension_add(
+            m.inner_mut(),
+            lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
             thm.with_fallback(true).into_obj(),
-            attr_kind as u8,
+            attr_kind,
         )?;
         return Ok(());
     }

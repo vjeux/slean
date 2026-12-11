@@ -568,3 +568,55 @@ pub fn normalize_fvar_ids(
     m.state().update(|s| s.with_ngen(saved));
     r
 }
+
+/// Runs `f` on an [`Internalize`] over `InternalizeM`'s layers: the `uniqueIdents` context and
+/// the substitution cell, written back afterwards (a `StateRefT` cell keeps its updates when
+/// `f` throws).
+fn with_internalize_m<R>(
+    m: &mut lean_types::monad::InternalizeM<'_>,
+    pu: Purity,
+    f: impl FnOnce(&mut Internalize<'_, '_>) -> Res<R>,
+) -> Res<R> {
+    let unique_idents = m.val() != 0;
+    let st = m.inner_mut();
+    let subst: FVarSubst = st.with_state(|s| s.clone());
+    let (r, subst) = {
+        let mut i = Internalize {
+            m: st.inner_mut(),
+            pu,
+            subst,
+            unique_idents,
+        };
+        let r = f(&mut i);
+        (r, i.subst)
+    };
+    st.state().update(|_| subst);
+    r
+}
+
+/// `Lean.Compiler.LCNF.Internalize.internalizeParam`'s C entry (`InternalizeM`).
+pub fn entry_internalize_param(
+    m: &mut lean_types::monad::InternalizeM<'_>,
+    pu: Purity,
+    p: Param,
+) -> Res<Param> {
+    with_internalize_m(m, pu, |i| Ok(i.internalize_param(&p)))
+}
+
+/// `Lean.Compiler.LCNF.Internalize.internalizeCode`'s C entry (`InternalizeM`).
+pub fn entry_internalize_code(
+    m: &mut lean_types::monad::InternalizeM<'_>,
+    pu: Purity,
+    code: Code,
+) -> Res<Code> {
+    with_internalize_m(m, pu, |i| i.internalize_code(&code))
+}
+
+/// `Lean.Compiler.LCNF.Internalize.internalizeCodeDecl`'s C entry (`InternalizeM`).
+pub fn entry_internalize_code_decl(
+    m: &mut lean_types::monad::InternalizeM<'_>,
+    pu: Purity,
+    decl: CodeDecl,
+) -> Res<CodeDecl> {
+    with_internalize_m(m, pu, |i| i.internalize_code_decl(&decl))
+}

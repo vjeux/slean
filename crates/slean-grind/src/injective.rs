@@ -170,11 +170,11 @@ pub fn extension_add_injective_attr(
     attr_kind: lean_types::lean::attributes::AttributeKind,
 ) -> Res<()> {
     let thm = mk_injective_theorem(m, decl_name)?;
-    lean_calls::lean::meta::tactic::grind::e_match_theorem::scoped_env_extension_add_at_add_symbol_priority_attr(
-        m,
-        ext,
+    crate::handles::scoped_env_extension_add(
+        m.inner_mut(),
+        &ext,
         Entry::inj(thm).into_obj(),
-        attr_kind as u8,
+        attr_kind,
     )?;
     Ok(())
 }
