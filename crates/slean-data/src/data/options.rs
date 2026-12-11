@@ -726,3 +726,33 @@ pub fn register_builtin_string_option(
         r#ref,
     )
 }
+
+/// `register_builtin_option` blocks' `initFn`s, one line per option, for a module's ported
+/// startup code: `builtin_options! { namespace "Lean.Elab"; init_fn_auto_implicit = "autoImplicit":
+/// Bool = true, "…"; }` defines `pub fn init_fn_auto_implicit()`, which registers the option
+/// (`ref := decl_name%`, the option's constant in the namespace) and returns it. Types: `Bool`,
+/// `Nat` (a `u64` literal), `String` (a `&str`).
+#[macro_export]
+macro_rules! builtin_options {
+    (namespace $ns:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
+        $(#[$doc])*
+        #[doc = concat!("`register_builtin_option ", $name, " : ", stringify!($ty), "` (`namespace ", $ns, "`): its `initFn`.")]
+        pub fn $init() -> Result<
+            ::lean_types::lean::data::options::Option<::lean_obj::Obj>,
+            ::lean_types::init::system::io_error::Error,
+        > {
+            let n = $crate::data::options::name($name);
+            let r = $crate::data::options::name(concat!($ns, ".", $name));
+            $crate::builtin_options!(@register $ty, n, $def, $descr, r)
+        }
+    )*};
+    (@register Bool, $n:expr, $def:expr, $descr:expr, $r:expr) => {
+        $crate::data::options::register_builtin_bool_option($n, $def, $descr, $r)
+    };
+    (@register Nat, $n:expr, $def:expr, $descr:expr, $r:expr) => {
+        $crate::data::options::register_builtin_nat_option($n, ::lean_obj::Nat::from_u64($def), $descr, $r)
+    };
+    (@register String, $n:expr, $def:expr, $descr:expr, $r:expr) => {
+        $crate::data::options::register_builtin_string_option($n, $def, $descr, $r)
+    };
+}
