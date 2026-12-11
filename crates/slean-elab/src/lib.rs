@@ -48,6 +48,7 @@ pub mod match_expr;
 pub mod mutual_closure;
 pub mod mutual_def;
 pub(crate) mod options;
+pub mod parallel;
 pub mod synthetic_m_vars;
 pub mod language {
     pub mod basic;
