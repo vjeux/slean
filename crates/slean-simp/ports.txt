@@ -740,3 +740,10 @@ _private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Lean.Meta.Simp.Arith.Int.ToLine
 Lean.Meta.Simp.Arith.Int.ToLinear.eqCnstr? = arith::int::entry_eq_cnstr_q
 Lean.Meta.Simp.Arith.Int.ToLinear.leCnstr? = arith::int::entry_le_cnstr_q
 Lean.Meta.Simp.Arith.Int.ToLinear.dvdCnstr? = arith::int::entry_dvd_cnstr_q
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1784667116._hygCtx._hyg.4 = options_startup::init_fn_simprocs
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.LoopProtection.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.LoopProtection.3636494630._hygCtx._hyg.4 = options_startup::init_fn_linter_looping_simp_args
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Types.1833177992._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_instances
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.2384327777._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_proofs
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.3634004939._hygCtx._hyg.4 = options_startup::init_fn_debug_simp_check_have

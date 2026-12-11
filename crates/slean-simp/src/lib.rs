@@ -28,6 +28,7 @@ pub mod types;
 /// --exports`.
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod options_startup;
 
 /// Every C symbol slean-simp exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).
