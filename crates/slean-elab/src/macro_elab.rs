@@ -58,6 +58,13 @@ fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
 
 /// `elabMacro stx`: `syntax …` for the macro's arguments (its kind from `elabSyntax`), then the
 /// `macro_rules` rewriting the pattern to the right-hand side.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.macro",
+    decl = "Lean.Elab.Command.elabMacro",
+    lean_src = "Lean/Elab/Macro.lean:18",
+    range = "18:0-47:31",
+    selection = "18:54-18:63"
+)]
 pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     if !is_of_kind(stx, &cmd("macro")) {
         return unsupported();
