@@ -1010,6 +1010,6 @@ Lean.Compiler.LCNF.normalizeFVarIds = lcnf::internalize::normalize_fvar_ids
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.internalizeFunDecl
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.internalizeLetDecl
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.cleanup
-# pending: Lean.Compiler.LCNF.Internalize.internalizeParam = lcnf::internalize::entry_internalize_param
-# pending: Lean.Compiler.LCNF.Internalize.internalizeCode = lcnf::internalize::entry_internalize_code
-# pending: Lean.Compiler.LCNF.Internalize.internalizeCodeDecl = lcnf::internalize::entry_internalize_code_decl
+Lean.Compiler.LCNF.Internalize.internalizeParam = lcnf::internalize::entry_internalize_param
+Lean.Compiler.LCNF.Internalize.internalizeCode = lcnf::internalize::entry_internalize_code
+Lean.Compiler.LCNF.Internalize.internalizeCodeDecl = lcnf::internalize::entry_internalize_code_decl
