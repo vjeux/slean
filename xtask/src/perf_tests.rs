@@ -205,12 +205,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         (Some(a), Some(b)) if a > 0 => Some(b as f64 / a as f64),
         _ => None,
     };
+    // Highest ratio first, the unmeasured last (a total order: `total_cmp`, no NaN).
     rows.sort_by(|a, b| {
-        ratio(b)
-            .unwrap_or(f64::NAN)
-            .partial_cmp(&ratio(a).unwrap_or(f64::NAN))
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| a.file.cmp(&b.file))
+        let key = |r: &Row| ratio(r).unwrap_or(f64::NEG_INFINITY);
+        key(b).total_cmp(&key(a)).then_with(|| a.file.cmp(&b.file))
     });
     if let Some(path) = value("--out") {
         let mut tsv = String::from("file\treference_instructions\tslean_instructions\tratio\n");
