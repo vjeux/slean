@@ -635,20 +635,39 @@ fn run_module(
             .find(|p| p.exists())
             .ok_or_else(|| format!("{module}: no source under {}", src.display()))?;
         let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        // An anonymous instance (`<instance at line N>`) resolves to its generated names through the
+        // reference .ilean, as `remaining` does; constants and instances are data nodes (closed
+        // terms with their `_init_` functions), judged like functions.
+        let ilean = crate::remaining::ilean_decls(&rel);
         for c in crate::port_context::chunks(&text) {
-            if crate::remaining::no_code(&c) || c.name.contains('<') {
+            if crate::remaining::no_code(&c) {
                 continue;
             }
-            let private = format!("_private.{module}.0.{}", c.name);
-            let n = if decls.contains(&c_symbol(&c.name)) {
-                c.name.clone()
-            } else if decls.contains(&c_symbol(&private)) {
-                private
-            } else {
-                continue;
+            let candidates: Vec<String> = match c
+                .name
+                .split("<instance at line ")
+                .nth(1)
+                .and_then(|r| r.trim_end_matches('>').parse::<usize>().ok())
+            {
+                Some(line) => ilean
+                    .range(c.start.min(line)..=line)
+                    .flat_map(|(_, v)| v.iter().cloned())
+                    .collect(),
+                None if c.name.contains('<') => vec![],
+                None => vec![c.name.clone()],
             };
-            if !judged.contains(&n) {
-                judged.push(n);
+            for name in candidates {
+                let private = format!("_private.{module}.0.{name}");
+                let n = if decls.contains(&c_symbol(&name)) {
+                    name
+                } else if decls.contains(&c_symbol(&private)) {
+                    private
+                } else {
+                    continue;
+                };
+                if !judged.contains(&n) {
+                    judged.push(n);
+                }
             }
         }
     }
