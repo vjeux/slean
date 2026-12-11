@@ -3,7 +3,671 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f9587e6ec0d40652
+//! ports.txt fingerprint: 867e730548d70a9c
+
+lean_obj::export! {
+    module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
+    initializers runtime_initialize_Lean_Compiler_IR_EmitLLVM, meta_initialize_Lean_Compiler_IR_EmitLLVM, initialize_Lean_Compiler_IR_EmitLLVM;
+    imports [
+        Lean_Compiler_NameMangling: runtime_initialize_Lean_Compiler_NameMangling, initialize_Lean_Compiler_NameMangling;
+        Lean_Compiler_IR_EmitUtil: runtime_initialize_Lean_Compiler_IR_EmitUtil, initialize_Lean_Compiler_IR_EmitUtil;
+        Lean_Compiler_IR_NormIds: runtime_initialize_Lean_Compiler_IR_NormIds, initialize_Lean_Compiler_IR_NormIds;
+        Lean_Compiler_IR_LLVMBindings: runtime_initialize_Lean_Compiler_IR_LLVMBindings, initialize_Lean_Compiler_IR_LLVMBindings;
+        Lean_Compiler_LCNF_Types: runtime_initialize_Lean_Compiler_LCNF_Types, initialize_Lean_Compiler_LCNF_Types;
+        Lean_Compiler_ModPkgExt: runtime_initialize_Lean_Compiler_ModPkgExt, initialize_Lean_Compiler_ModPkgExt;
+        Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
+        Lean_Compiler_ClosedTermCache: runtime_initialize_Lean_Compiler_ClosedTermCache, initialize_Lean_Compiler_ClosedTermCache;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_IR_EmitUtil, runtime_initialize_Lean_Compiler_IR_NormIds, runtime_initialize_Lean_Compiler_IR_LLVMBindings, runtime_initialize_Lean_Compiler_LCNF_Types, runtime_initialize_Lean_Compiler_ModPkgExt, runtime_initialize_Lean_Runtime, runtime_initialize_Lean_Compiler_ClosedTermCache, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    forward [
+        l_Lean_IR_EmitLLVM_RefcountKind_ctorElim(O, O, u8, O, O) -> O; // Lean.IR.EmitLLVM.RefcountKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_IR_EmitLLVM_RefcountKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.RefcountKind.ctorElim (boxed)
+        l_Lean_IR_EmitLLVM_RefcountKind_ctorElim___redArg(O) -> O; // Lean.IR.EmitLLVM.RefcountKind.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_IR_EmitLLVM_RefcountKind_ctorElim___redArg___boxed(O) -> O; // Lean.IR.EmitLLVM.RefcountKind.ctorElim._redArg (boxed)
+        l_Lean_IR_EmitLLVM_RefcountKind_dec_elim(O, u8, O, O) -> O; // Lean.IR.EmitLLVM.RefcountKind.dec.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_IR_EmitLLVM_RefcountKind_dec_elim___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.RefcountKind.dec.elim (boxed)
+        l_Lean_IR_EmitLLVM_RefcountKind_dec_elim___redArg(O) -> O; // Lean.IR.EmitLLVM.RefcountKind.dec.elim._redArg def (@& TObject) : TObject
+        l_Lean_IR_EmitLLVM_RefcountKind_dec_elim___redArg___boxed(O) -> O; // Lean.IR.EmitLLVM.RefcountKind.dec.elim._redArg (boxed)
+        l_Lean_IR_EmitLLVM_RefcountKind_inc_elim(O, u8, O, O) -> O; // Lean.IR.EmitLLVM.RefcountKind.inc.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_IR_EmitLLVM_RefcountKind_inc_elim___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.RefcountKind.inc.elim (boxed)
+        l_Lean_IR_EmitLLVM_RefcountKind_inc_elim___redArg(O) -> O; // Lean.IR.EmitLLVM.RefcountKind.inc.elim._redArg def (@& TObject) : TObject
+        l_Lean_IR_EmitLLVM_RefcountKind_inc_elim___redArg___boxed(O) -> O; // Lean.IR.EmitLLVM.RefcountKind.inc.elim._redArg (boxed)
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_ctorElim(O, O, u8, O, O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.ctorElim (boxed)
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_ctorElim___redArg(O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_ctorElim___redArg___boxed(O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.ctorElim._redArg (boxed)
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_no_elim(O, u8, O, O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.no.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_no_elim___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.no.elim (boxed)
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_no_elim___redArg(O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.no.elim._redArg def (@& TObject) : TObject
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_no_elim___redArg___boxed(O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.no.elim._redArg (boxed)
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_yes_elim(O, u8, O, O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.yes.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_yes_elim___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.yes.elim (boxed)
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_yes_elim___redArg(O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.yes.elim._redArg def (@& TObject) : TObject
+        l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_yes_elim___redArg___boxed(O) -> O; // Lean.IR.EmitLLVM.ShouldForwardControlFlow.yes.elim._redArg (boxed)
+        l_Lean_IR_EmitLLVM_addJpToState(usize, O, usize, O, O) -> O; // Lean.IR.EmitLLVM.addJpToState def (USize, TObject, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_addJpToState___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.addJpToState (boxed)
+        l_Lean_IR_EmitLLVM_addJpToState___redArg(O, usize, O) -> O; // Lean.IR.EmitLLVM.addJpToState._redArg def (TObject, USize, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_addJpToState___redArg___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.addJpToState._redArg (boxed)
+        l_Lean_IR_EmitLLVM_addVarToState(usize, O, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.addVarToState def (USize, TObject, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_addVarToState___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.addVarToState (boxed)
+        l_Lean_IR_EmitLLVM_addVarToState___redArg(O, usize, usize, O) -> O; // Lean.IR.EmitLLVM.addVarToState._redArg def (TObject, USize, USize, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_addVarToState___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.addVarToState._redArg (boxed)
+        l_Lean_IR_EmitLLVM_buildIfThenElse__(usize, usize, O, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.buildIfThenElse_ def (USize, USize, Object, USize, Object, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_buildIfThen__(usize, usize, O, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.buildIfThen_ def (USize, USize, Object, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_buildLeanBoolTrue_x3f(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.buildLeanBoolTrue? def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_buildLeanBoolTrue_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.buildLeanBoolTrue? (boxed)
+        l_Lean_IR_EmitLLVM_buildLeanBoolTrue_x3f___redArg(usize, usize, usize, O) -> O; // Lean.IR.EmitLLVM.buildLeanBoolTrue?._redArg def (USize, USize, USize, Object, Void) : Object
+        l_Lean_IR_EmitLLVM_buildLeanBoolTrue_x3f___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.buildLeanBoolTrue?._redArg (boxed)
+        l_Lean_IR_EmitLLVM_buildPrologueAlloca(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.buildPrologueAlloca def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_buildPrologueAlloca___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.buildPrologueAlloca (boxed)
+        l_Lean_IR_EmitLLVM_buildPrologueAlloca___redArg(usize, usize, usize, O) -> O; // Lean.IR.EmitLLVM.buildPrologueAlloca._redArg def (USize, USize, USize, Object, Void) : Object
+        l_Lean_IR_EmitLLVM_buildPrologueAlloca___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.buildPrologueAlloca._redArg (boxed)
+        l_Lean_IR_EmitLLVM_buildWhile__(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.buildWhile_ def (USize, USize, Object, Object, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_builderAppendBasicBlock(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.builderAppendBasicBlock def (USize, USize, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_builderAppendBasicBlock___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.builderAppendBasicBlock (boxed)
+        l_Lean_IR_EmitLLVM_builderAppendBasicBlock___redArg(usize, usize, O) -> O; // Lean.IR.EmitLLVM.builderAppendBasicBlock._redArg def (USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_builderAppendBasicBlock___redArg___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.builderAppendBasicBlock._redArg (boxed)
+        l_Lean_IR_EmitLLVM_builderGetInsertionFn(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.builderGetInsertionFn def (USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_builderGetInsertionFn___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.builderGetInsertionFn (boxed)
+        l_Lean_IR_EmitLLVM_builderGetInsertionFn___redArg(usize, usize) -> O; // Lean.IR.EmitLLVM.builderGetInsertionFn._redArg def (USize, USize, Void) : Object
+        l_Lean_IR_EmitLLVM_builderGetInsertionFn___redArg___boxed(O, O, O) -> O; // Lean.IR.EmitLLVM.builderGetInsertionFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callIODeclInitFn(usize, usize, O, usize, O, O) -> O; // Lean.IR.EmitLLVM.callIODeclInitFn def (USize, USize, @& Object, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callIODeclInitFn___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callIODeclInitFn (boxed)
+        l_Lean_IR_EmitLLVM_callIODeclInitFn___redArg(usize, usize, O, usize, O) -> O; // Lean.IR.EmitLLVM.callIODeclInitFn._redArg def (USize, USize, @& Object, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callIODeclInitFn___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callIODeclInitFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanAllocClosureFn(usize, usize, usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanAllocClosureFn def (USize, USize, USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanAllocClosureFn___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanAllocClosureFn (boxed)
+        l_Lean_IR_EmitLLVM_callLeanAllocClosureFn___redArg(usize, usize, usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanAllocClosureFn._redArg def (USize, USize, USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanAllocClosureFn___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanAllocClosureFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanAllocCtor(usize, usize, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanAllocCtor def (USize, USize, @& TObject, @& TObject, @& TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanAllocCtor___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanAllocCtor (boxed)
+        l_Lean_IR_EmitLLVM_callLeanAllocCtor___redArg(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanAllocCtor._redArg def (USize, USize, @& TObject, @& TObject, @& TObject, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanAllocCtor___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanAllocCtor._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanBox(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanBox def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanBox___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanBox (boxed)
+        l_Lean_IR_EmitLLVM_callLeanBox___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanBox._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanBox___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanBox._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCStrToNatFn(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCStrToNatFn def (USize, USize, TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCStrToNatFn___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCStrToNatFn (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCStrToNatFn___redArg(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCStrToNatFn._redArg def (USize, USize, TObject, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCStrToNatFn___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCStrToNatFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanClosureSetFn(usize, usize, usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanClosureSetFn def (USize, USize, USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanClosureSetFn___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanClosureSetFn (boxed)
+        l_Lean_IR_EmitLLVM_callLeanClosureSetFn___redArg(usize, usize, usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanClosureSetFn._redArg def (USize, USize, USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanClosureSetFn___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanClosureSetFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorGet(usize, usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorGet def (USize, USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorGetUsize(usize, usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorGetUsize def (USize, USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorGetUsize___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorGetUsize (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorGetUsize___redArg(usize, usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorGetUsize._redArg def (USize, USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorGetUsize___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorGetUsize._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorGet___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorGet (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorGet___redArg(usize, usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorGet._redArg def (USize, USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorGet___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorGet._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorRelease(usize, usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorRelease def (USize, USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorRelease___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorRelease (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorRelease___redArg(usize, usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorRelease._redArg def (USize, USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorRelease___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorRelease._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorSet(usize, usize, usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorSet def (USize, USize, USize, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorSetTag(usize, usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorSetTag def (USize, USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorSetTag___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorSetTag (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorSetTag___redArg(usize, usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorSetTag._redArg def (USize, USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorSetTag___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorSetTag._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorSet___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorSet (boxed)
+        l_Lean_IR_EmitLLVM_callLeanCtorSet___redArg(usize, usize, usize, usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorSet._redArg def (USize, USize, USize, USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanCtorSet___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanCtorSet._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanDecRef(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanDecRef def (USize, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanDecRef___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanDecRef (boxed)
+        l_Lean_IR_EmitLLVM_callLeanDecRef___redArg(usize, usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanDecRef._redArg def (USize, USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanDecRef___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanDecRef._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanFinalizeTaskManager(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanFinalizeTaskManager def (USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanFinalizeTaskManager___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanFinalizeTaskManager (boxed)
+        l_Lean_IR_EmitLLVM_callLeanFinalizeTaskManager___redArg(usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanFinalizeTaskManager._redArg def (USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanFinalizeTaskManager___redArg___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanFinalizeTaskManager._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOMarkEndInitialization(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOMarkEndInitialization def (USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOMarkEndInitialization___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOMarkEndInitialization (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOMarkEndInitialization___redArg(usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanIOMarkEndInitialization._redArg def (USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOMarkEndInitialization___redArg___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOMarkEndInitialization._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOMkWorld(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOMkWorld def (USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOMkWorld___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOMkWorld (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOMkWorld___redArg(usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanIOMkWorld._redArg def (USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOMkWorld___redArg___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOMkWorld._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultGetValue(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultGetValue def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultGetValue___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultGetValue (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultGetValue___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultGetValue._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultGetValue___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultGetValue._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultIsError(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultIsError def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultIsError___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultIsError (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultIsError___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultIsError._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultIsError___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultIsError._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultIsOk(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultIsOk def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultIsOk___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultIsOk (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultIsOk___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultIsOk._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultIsOk___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultIsOk._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultMKOk(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultMKOk def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultMKOk___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultMKOk (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultMKOk___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultMKOk._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultMKOk___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultMKOk._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultShowError(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultShowError def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultShowError___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultShowError (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIOResultShowError___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultShowError._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIOResultShowError___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIOResultShowError._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanInitTaskManager(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanInitTaskManager def (USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanInitTaskManager___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanInitTaskManager (boxed)
+        l_Lean_IR_EmitLLVM_callLeanInitTaskManager___redArg(usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanInitTaskManager._redArg def (USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanInitTaskManager___redArg___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanInitTaskManager._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanInitialize(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanInitialize def (USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanInitializeRuntimeModule(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanInitializeRuntimeModule def (USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanInitializeRuntimeModule___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanInitializeRuntimeModule (boxed)
+        l_Lean_IR_EmitLLVM_callLeanInitializeRuntimeModule___redArg(usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanInitializeRuntimeModule._redArg def (USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanInitializeRuntimeModule___redArg___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanInitializeRuntimeModule._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanInitialize___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanInitialize (boxed)
+        l_Lean_IR_EmitLLVM_callLeanInitialize___redArg(usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanInitialize._redArg def (USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanInitialize___redArg___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanInitialize._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIsExclusive(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIsExclusive def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIsExclusive___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIsExclusive (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIsExclusive___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIsExclusive._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIsExclusive___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIsExclusive._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIsScalar(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIsScalar def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIsScalar___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIsScalar (boxed)
+        l_Lean_IR_EmitLLVM_callLeanIsScalar___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIsScalar._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanIsScalar___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanIsScalar._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanMainFn(usize, usize, O, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMainFn def (USize, USize, TObject, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanMainFn___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMainFn (boxed)
+        l_Lean_IR_EmitLLVM_callLeanMainFn___redArg(usize, usize, O, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMainFn._redArg def (USize, USize, TObject, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanMainFn___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMainFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanMarkPersistentFn(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMarkPersistentFn def (USize, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanMarkPersistentFn___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMarkPersistentFn (boxed)
+        l_Lean_IR_EmitLLVM_callLeanMarkPersistentFn___redArg(usize, usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanMarkPersistentFn._redArg def (USize, USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanMarkPersistentFn___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMarkPersistentFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanMkString(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMkString def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanMkStringUncheckedFn(usize, usize, usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMkStringUncheckedFn def (USize, USize, USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanMkStringUncheckedFn___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMkStringUncheckedFn (boxed)
+        l_Lean_IR_EmitLLVM_callLeanMkStringUncheckedFn___redArg(usize, usize, usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMkStringUncheckedFn._redArg def (USize, USize, USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanMkStringUncheckedFn___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMkStringUncheckedFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanMkString___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMkString (boxed)
+        l_Lean_IR_EmitLLVM_callLeanMkString___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMkString._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanMkString___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanMkString._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanObjTag(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanObjTag def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanObjTag___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanObjTag (boxed)
+        l_Lean_IR_EmitLLVM_callLeanObjTag___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanObjTag._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanObjTag___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanObjTag._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanRefcountFn(usize, usize, u8, u8, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanRefcountFn def (USize, USize, UInt8, UInt8, USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanRefcountFn___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanRefcountFn (boxed)
+        l_Lean_IR_EmitLLVM_callLeanRefcountFn___redArg(usize, usize, u8, u8, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanRefcountFn._redArg def (USize, USize, UInt8, UInt8, USize, TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanRefcountFn___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanRefcountFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanSetPanicMessages(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanSetPanicMessages def (USize, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanSetPanicMessages___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanSetPanicMessages (boxed)
+        l_Lean_IR_EmitLLVM_callLeanSetPanicMessages___redArg(usize, usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanSetPanicMessages._redArg def (USize, USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanSetPanicMessages___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanSetPanicMessages._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanSetupLibUV(usize, usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanSetupLibUV def (USize, USize, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanSetupLibUV___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanSetupLibUV (boxed)
+        l_Lean_IR_EmitLLVM_callLeanSetupLibUV___redArg(usize, usize, usize, usize, O) -> O; // Lean.IR.EmitLLVM.callLeanSetupLibUV._redArg def (USize, USize, USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanSetupLibUV___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanSetupLibUV._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanUnboxUint32(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanUnboxUint32 def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanUnboxUint32___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanUnboxUint32 (boxed)
+        l_Lean_IR_EmitLLVM_callLeanUnboxUint32___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callLeanUnboxUint32._redArg def (USize, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanUnboxUint32___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanUnboxUint32._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callLeanUnsignedToNatFn(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanUnsignedToNatFn def (USize, USize, @& TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanUnsignedToNatFn___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanUnsignedToNatFn (boxed)
+        l_Lean_IR_EmitLLVM_callLeanUnsignedToNatFn___redArg(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanUnsignedToNatFn._redArg def (USize, USize, @& TObject, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callLeanUnsignedToNatFn___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callLeanUnsignedToNatFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callModInitFn(usize, usize, O, O, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callModInitFn def (USize, USize, TObject, @& TObject, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callModInitFn___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callModInitFn (boxed)
+        l_Lean_IR_EmitLLVM_callModInitFn___redArg(usize, usize, O, O, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.callModInitFn._redArg def (USize, USize, TObject, @& TObject, USize, USize, Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callModInitFn___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callModInitFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callPureDeclInitFn(usize, usize, O, usize, O, O) -> O; // Lean.IR.EmitLLVM.callPureDeclInitFn def (USize, USize, @& Object, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callPureDeclInitFn___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callPureDeclInitFn (boxed)
+        l_Lean_IR_EmitLLVM_callPureDeclInitFn___redArg(usize, usize, O, usize, O) -> O; // Lean.IR.EmitLLVM.callPureDeclInitFn._redArg def (USize, USize, @& Object, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callPureDeclInitFn___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callPureDeclInitFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_callUnboxForType(usize, usize, O, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.callUnboxForType def (USize, USize, @& TObject, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_callUnboxForType___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.callUnboxForType (boxed)
+        l_Lean_IR_EmitLLVM_constInt64(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.constInt64 def (USize, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_constInt64___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.constInt64 (boxed)
+        l_Lean_IR_EmitLLVM_constInt64___redArg(usize, O) -> O; // Lean.IR.EmitLLVM.constInt64._redArg def (USize, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_constInt64___redArg___boxed(O, O, O) -> O; // Lean.IR.EmitLLVM.constInt64._redArg (boxed)
+        l_Lean_IR_EmitLLVM_constInt8(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.constInt8 def (USize, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_constInt8___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.constInt8 (boxed)
+        l_Lean_IR_EmitLLVM_constInt8___redArg(usize, O) -> O; // Lean.IR.EmitLLVM.constInt8._redArg def (USize, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_constInt8___redArg___boxed(O, O, O) -> O; // Lean.IR.EmitLLVM.constInt8._redArg (boxed)
+        l_Lean_IR_EmitLLVM_constIntSizeT(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.constIntSizeT def (USize, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_constIntSizeT___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.constIntSizeT (boxed)
+        l_Lean_IR_EmitLLVM_constIntSizeT___redArg(usize, O) -> O; // Lean.IR.EmitLLVM.constIntSizeT._redArg def (USize, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_constIntSizeT___redArg___boxed(O, O, O) -> O; // Lean.IR.EmitLLVM.constIntSizeT._redArg (boxed)
+        l_Lean_IR_EmitLLVM_constIntUnsigned(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.constIntUnsigned def (USize, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_constIntUnsigned___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.constIntUnsigned (boxed)
+        l_Lean_IR_EmitLLVM_constIntUnsigned___redArg(usize, O) -> O; // Lean.IR.EmitLLVM.constIntUnsigned._redArg def (USize, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_constIntUnsigned___redArg___boxed(O, O, O) -> O; // Lean.IR.EmitLLVM.constIntUnsigned._redArg (boxed)
+        l_Lean_IR_EmitLLVM_declareVar(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.declareVar def (USize, USize, TObject, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_declareVar___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.declareVar (boxed)
+        l_Lean_IR_EmitLLVM_declareVars(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.declareVars def (USize, USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_declareVars___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.declareVars (boxed)
+        l_Lean_IR_EmitLLVM_emitAllocCtor(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitAllocCtor def (USize, USize, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitAllocCtor___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitAllocCtor (boxed)
+        l_Lean_IR_EmitLLVM_emitAllocCtor___redArg(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.emitAllocCtor._redArg def (USize, USize, @& Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitAllocCtor___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitAllocCtor._redArg (boxed)
+        l_Lean_IR_EmitLLVM_emitApp(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitApp def (USize, USize, TObject, TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitApp___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitApp (boxed)
+        l_Lean_IR_EmitLLVM_emitArgSlot__(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitArgSlot_ def (USize, USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitArgVal(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitArgVal def (USize, USize, TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitArgVal___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitArgVal (boxed)
+        l_Lean_IR_EmitLLVM_emitBlock(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitBlock def (USize, USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitBlock___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitBlock (boxed)
+        l_Lean_IR_EmitLLVM_emitBox(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitBox def (USize, USize, TObject, TObject, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitBox___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitBox (boxed)
+        l_Lean_IR_EmitLLVM_emitCase(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitCase def (USize, USize, TObject, TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitCase___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitCase (boxed)
+        l_Lean_IR_EmitLLVM_emitCtor(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitCtor def (USize, USize, TObject, @& Object, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitCtorSetArgs(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitCtorSetArgs def (USize, USize, TObject, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitCtorSetArgs___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitCtorSetArgs (boxed)
+        l_Lean_IR_EmitLLVM_emitCtor___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitCtor (boxed)
+        l_Lean_IR_EmitLLVM_emitDec(usize, usize, O, O, u8, O, O) -> O; // Lean.IR.EmitLLVM.emitDec def (USize, USize, TObject, @& TObject, UInt8, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitDec___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitDec (boxed)
+        l_Lean_IR_EmitLLVM_emitDecl(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitDecl def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitDeclAux(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitDeclAux def (USize, USize, USize, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitDeclAux___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitDeclAux (boxed)
+        l_Lean_IR_EmitLLVM_emitDeclInit(usize, usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitDeclInit def (USize, USize, USize, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitDeclInit___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitDeclInit (boxed)
+        l_Lean_IR_EmitLLVM_emitDecl___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitDecl (boxed)
+        l_Lean_IR_EmitLLVM_emitDel(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitDel def (USize, USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitDel___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitDel (boxed)
+        l_Lean_IR_EmitLLVM_emitExternCall(usize, usize, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitExternCall def (USize, USize, TObject, @& Object, @& TObject, @& Object, @& TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitExternCall___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitExternCall (boxed)
+        l_Lean_IR_EmitLLVM_emitExternDeclAux(usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitExternDeclAux def (USize, @& Object, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitExternDeclAux___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitExternDeclAux (boxed)
+        l_Lean_IR_EmitLLVM_emitFnArgs(usize, usize, u8, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFnArgs def (USize, USize, UInt8, USize, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitFnArgs___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFnArgs (boxed)
+        l_Lean_IR_EmitLLVM_emitFnBody(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFnBody def (USize, USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitFnBody___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFnBody (boxed)
+        l_Lean_IR_EmitLLVM_emitFnDecl(usize, O, u8, O, O) -> O; // Lean.IR.EmitLLVM.emitFnDecl def (USize, @& Object, UInt8, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitFnDeclAux(usize, usize, O, O, u8, O, O) -> O; // Lean.IR.EmitLLVM.emitFnDeclAux def (USize, USize, @& Object, @& Object, UInt8, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitFnDeclAux___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFnDeclAux (boxed)
+        l_Lean_IR_EmitLLVM_emitFnDecl___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFnDecl (boxed)
+        l_Lean_IR_EmitLLVM_emitFnDecls(usize, O, O) -> O; // Lean.IR.EmitLLVM.emitFnDecls def (USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitFnDecls___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFnDecls (boxed)
+        l_Lean_IR_EmitLLVM_emitFns(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.emitFns def (USize, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitFns___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFns (boxed)
+        l_Lean_IR_EmitLLVM_emitFullApp(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFullApp def (USize, USize, TObject, TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitFullApp___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitFullApp (boxed)
+        l_Lean_IR_EmitLLVM_emitInc(usize, usize, O, O, u8, O, O) -> O; // Lean.IR.EmitLLVM.emitInc def (USize, USize, TObject, @& TObject, UInt8, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitInc___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitInc (boxed)
+        l_Lean_IR_EmitLLVM_emitInitFn(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.emitInitFn def (USize, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitInitFn___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitInitFn (boxed)
+        l_Lean_IR_EmitLLVM_emitIsShared(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitIsShared def (USize, USize, TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitIsShared___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitIsShared (boxed)
+        l_Lean_IR_EmitLLVM_emitJDecl(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitJDecl def (USize, USize, TObject, @& Object, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitJDecl___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitJDecl (boxed)
+        l_Lean_IR_EmitLLVM_emitJDecl___redArg(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitJDecl._redArg def (USize, USize, TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitJDecl___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitJDecl._redArg (boxed)
+        l_Lean_IR_EmitLLVM_emitJmp(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitJmp def (USize, USize, TObject, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitJmp___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitJmp (boxed)
+        l_Lean_IR_EmitLLVM_emitJp(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitJp def (USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitJp___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitJp (boxed)
+        l_Lean_IR_EmitLLVM_emitJp___redArg(O, O) -> O; // Lean.IR.EmitLLVM.emitJp._redArg def (TObject, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_emitJp___redArg___boxed(O, O, O) -> O; // Lean.IR.EmitLLVM.emitJp._redArg (boxed)
+        l_Lean_IR_EmitLLVM_emitLhsSlotStore(usize, usize, O, usize, O, O) -> O; // Lean.IR.EmitLLVM.emitLhsSlotStore def (USize, USize, TObject, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitLhsSlotStore___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLhsSlotStore (boxed)
+        l_Lean_IR_EmitLLVM_emitLhsSlotStore___redArg(usize, usize, O, usize, O) -> O; // Lean.IR.EmitLLVM.emitLhsSlotStore._redArg def (USize, USize, TObject, USize, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_emitLhsSlotStore___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLhsSlotStore._redArg (boxed)
+        l_Lean_IR_EmitLLVM_emitLhsSlot__(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLhsSlot_ def (USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitLhsVal(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLhsVal def (USize, USize, TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitLhsVal___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLhsVal (boxed)
+        l_Lean_IR_EmitLLVM_emitLhsVal___redArg(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLhsVal._redArg def (USize, USize, TObject, Object, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_emitLhsVal___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLhsVal._redArg (boxed)
+        l_Lean_IR_EmitLLVM_emitLit(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLit def (USize, USize, TObject, @& TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitLit___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLit (boxed)
+        l_Lean_IR_EmitLLVM_emitMainFn(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.emitMainFn def (USize, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitMainFnIfNeeded(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.emitMainFnIfNeeded def (USize, USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitMainFnIfNeeded___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitMainFnIfNeeded (boxed)
+        l_Lean_IR_EmitLLVM_emitMainFn___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitMainFn (boxed)
+        l_Lean_IR_EmitLLVM_emitNumLit(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitNumLit def (USize, USize, @& TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitNumLit___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitNumLit (boxed)
+        l_Lean_IR_EmitLLVM_emitOffset(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitOffset def (USize, USize, @& TObject, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitOffset___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitOffset (boxed)
+        l_Lean_IR_EmitLLVM_emitOffset___redArg(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.emitOffset._redArg def (USize, USize, @& TObject, @& TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_emitOffset___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitOffset._redArg (boxed)
+        l_Lean_IR_EmitLLVM_emitPartialApp(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitPartialApp def (USize, USize, TObject, TObject, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitPartialApp___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitPartialApp (boxed)
+        l_Lean_IR_EmitLLVM_emitProj(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitProj def (USize, USize, TObject, @& TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitProj___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitProj (boxed)
+        l_Lean_IR_EmitLLVM_emitReset(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitReset def (USize, USize, TObject, TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitReset___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitReset (boxed)
+        l_Lean_IR_EmitLLVM_emitReuse(usize, usize, O, O, O, u8, O, O, O) -> O; // Lean.IR.EmitLLVM.emitReuse def (USize, USize, TObject, TObject, Object, UInt8, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitReuse___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitReuse (boxed)
+        l_Lean_IR_EmitLLVM_emitSProj(usize, usize, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSProj def (USize, USize, TObject, TObject, @& TObject, @& TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitSProj___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSProj (boxed)
+        l_Lean_IR_EmitLLVM_emitSSet(usize, usize, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSSet def (USize, USize, TObject, @& TObject, @& TObject, TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitSSet___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSSet (boxed)
+        l_Lean_IR_EmitLLVM_emitSet(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSet def (USize, USize, TObject, @& TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitSetTag(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSetTag def (USize, USize, TObject, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitSetTag___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSetTag (boxed)
+        l_Lean_IR_EmitLLVM_emitSet___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSet (boxed)
+        l_Lean_IR_EmitLLVM_emitSimpleExternalCall(usize, usize, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSimpleExternalCall def (USize, USize, @& Object, @& Object, @& Object, @& TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitSimpleExternalCall___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitSimpleExternalCall (boxed)
+        l_Lean_IR_EmitLLVM_emitTag(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitTag def (USize, USize, TObject, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitTag___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitTag (boxed)
+        l_Lean_IR_EmitLLVM_emitTailCall(usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitTailCall def (USize, USize, TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitTailCall___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitTailCall (boxed)
+        l_Lean_IR_EmitLLVM_emitUProj(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitUProj def (USize, USize, TObject, @& TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitUProj___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitUProj (boxed)
+        l_Lean_IR_EmitLLVM_emitUSet(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitUSet def (USize, USize, TObject, @& TObject, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitUSet___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitUSet (boxed)
+        l_Lean_IR_EmitLLVM_emitUnbox(usize, usize, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitUnbox def (USize, USize, TObject, @& TObject, TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitUnbox___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitUnbox (boxed)
+        l_Lean_IR_EmitLLVM_emitUnreachable(usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.emitUnreachable def (USize, USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitUnreachable___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitUnreachable (boxed)
+        l_Lean_IR_EmitLLVM_emitUnreachable___redArg(usize, usize, O) -> O; // Lean.IR.EmitLLVM.emitUnreachable._redArg def (USize, USize, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitUnreachable___redArg___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitUnreachable._redArg (boxed)
+        l_Lean_IR_EmitLLVM_emitVDecl(usize, usize, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitVDecl def (USize, USize, TObject, TObject, Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_emitVDecl___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.emitVDecl (boxed)
+        l_Lean_IR_EmitLLVM_getDecl(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.getDecl def (USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getDecl___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.getDecl (boxed)
+        l_Lean_IR_EmitLLVM_getDecl___redArg(O, O) -> O; // Lean.IR.EmitLLVM.getDecl._redArg def (TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getDecl___redArg___boxed(O, O, O) -> O; // Lean.IR.EmitLLVM.getDecl._redArg (boxed)
+        l_Lean_IR_EmitLLVM_getEnv(usize, O, O) -> O; // Lean.IR.EmitLLVM.getEnv def (USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getEnv___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.getEnv (boxed)
+        l_Lean_IR_EmitLLVM_getEnv___redArg(O) -> O; // Lean.IR.EmitLLVM.getEnv._redArg def (@& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getEnv___redArg___boxed(O, O) -> O; // Lean.IR.EmitLLVM.getEnv._redArg (boxed)
+        l_Lean_IR_EmitLLVM_getFunIdTy(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.getFunIdTy def (USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getFunIdTy___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.getFunIdTy (boxed)
+        l_Lean_IR_EmitLLVM_getLLVMModule(usize, O, O) -> O; // Lean.IR.EmitLLVM.getLLVMModule def (USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getLLVMModule___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.getLLVMModule (boxed)
+        l_Lean_IR_EmitLLVM_getLLVMModule___redArg(O) -> O; // Lean.IR.EmitLLVM.getLLVMModule._redArg def (@& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getLLVMModule___redArg___boxed(O, O) -> O; // Lean.IR.EmitLLVM.getLLVMModule._redArg (boxed)
+        l_Lean_IR_EmitLLVM_getModName(usize, O, O) -> O; // Lean.IR.EmitLLVM.getModName def (USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getModName___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.getModName (boxed)
+        l_Lean_IR_EmitLLVM_getModName___redArg(O) -> O; // Lean.IR.EmitLLVM.getModName._redArg def (@& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getModName___redArg___boxed(O, O) -> O; // Lean.IR.EmitLLVM.getModName._redArg (boxed)
+        l_Lean_IR_EmitLLVM_getOrAddFunIdValue(usize, usize, O, O, O) -> O; // Lean.IR.EmitLLVM.getOrAddFunIdValue def (USize, USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getOrAddFunIdValue___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.getOrAddFunIdValue (boxed)
+        l_Lean_IR_EmitLLVM_getOrCreateFunctionPrototype(usize, usize, usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.getOrCreateFunctionPrototype def (USize, USize, USize, @& Object, @& Object, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getOrCreateFunctionPrototype___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.getOrCreateFunctionPrototype (boxed)
+        l_Lean_IR_EmitLLVM_getOrCreateFunctionPrototype___redArg(usize, usize, usize, O, O) -> O; // Lean.IR.EmitLLVM.getOrCreateFunctionPrototype._redArg def (USize, USize, USize, @& Object, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_getOrCreateFunctionPrototype___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.getOrCreateFunctionPrototype._redArg (boxed)
+        l_Lean_IR_EmitLLVM_hasMainFn(usize, O, O) -> O; // Lean.IR.EmitLLVM.hasMainFn def (USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_hasMainFn___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.hasMainFn (boxed)
+        l_Lean_IR_EmitLLVM_hasMainFn___redArg(O) -> O; // Lean.IR.EmitLLVM.hasMainFn._redArg def (@& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_hasMainFn___redArg___boxed(O, O) -> O; // Lean.IR.EmitLLVM.hasMainFn._redArg (boxed)
+        l_Lean_IR_EmitLLVM_main(usize, O, O) -> O; // Lean.IR.EmitLLVM.main def (USize, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_main___boxed(O, O, O, O) -> O; // Lean.IR.EmitLLVM.main (boxed)
+        l_Lean_IR_EmitLLVM_throwInvalidExportName(usize, O, O, O, O) -> O; // Lean.IR.EmitLLVM.throwInvalidExportName def (USize, Erased, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_throwInvalidExportName___boxed(O, O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.throwInvalidExportName (boxed)
+        l_Lean_IR_EmitLLVM_throwInvalidExportName___redArg(O) -> O; // Lean.IR.EmitLLVM.throwInvalidExportName._redArg def (TObject, Void) : Object
+        l_Lean_IR_EmitLLVM_throwInvalidExportName___redArg___boxed(O, O) -> O; // Lean.IR.EmitLLVM.throwInvalidExportName._redArg (boxed)
+        l_Lean_IR_EmitLLVM_toCInitName(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.toCInitName def (USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_toCInitName___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.toCInitName (boxed)
+        l_Lean_IR_EmitLLVM_toCInitName___redArg(O, O) -> O; // Lean.IR.EmitLLVM.toCInitName._redArg def (TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_toCInitName___redArg___boxed(O, O, O) -> O; // Lean.IR.EmitLLVM.toCInitName._redArg (boxed)
+        l_Lean_IR_EmitLLVM_toCName(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.toCName def (USize, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_toCName___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.toCName (boxed)
+        l_Lean_IR_EmitLLVM_toCName___redArg(O, O) -> O; // Lean.IR.EmitLLVM.toCName._redArg def (TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_toCName___redArg___boxed(O, O, O) -> O; // Lean.IR.EmitLLVM.toCName._redArg (boxed)
+        l_Lean_IR_EmitLLVM_toLLVMType(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.toLLVMType def (USize, @& TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_IR_EmitLLVM_toLLVMType___boxed(O, O, O, O, O) -> O; // Lean.IR.EmitLLVM.toLLVMType (boxed)
+    ];
+    aliases [l_Lean_IR_EmitLLVM_instToStringRefcountKind];
+    globals [];
+    scalar_globals [];
+    global l_Lean_IR_leanMainFn = crate::compiler::ir::emit_llvm::lean_main_fn;
+    port "Lean.IR.EmitLLVM.instInhabitedM" = crate::compiler::ir::emit_llvm::inst_inhabited_m {
+        fn l_Lean_IR_EmitLLVM_instInhabitedM(x0: usize, x1: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        boxed l_Lean_IR_EmitLLVM_instInhabitedM___boxed;
+        red_arg l_Lean_IR_EmitLLVM_instInhabitedM___redArg(void) boxed l_Lean_IR_EmitLLVM_instInhabitedM___redArg___boxed;
+    }
+    port "Lean.IR.LLVM.size_tType" = crate::compiler::ir::emit_llvm::size_t_type {
+        fn l_Lean_IR_LLVM_size__tType(x0: usize, x1: void) -> usize;
+        boxed l_Lean_IR_LLVM_size__tType___boxed;
+    }
+    port "Lean.IR.LLVM.unsignedType" = crate::compiler::ir::emit_llvm::unsigned_type {
+        fn l_Lean_IR_LLVM_unsignedType(x0: usize, x1: void) -> usize;
+        boxed l_Lean_IR_LLVM_unsignedType___boxed;
+    }
+    port "Lean.IR.LLVM.getOrAddFunction" = crate::compiler::ir::emit_llvm::get_or_add_function {
+        fn l_Lean_IR_LLVM_getOrAddFunction(x0: usize, x1: usize, x2: &lean_obj::LString, x3: usize, x4: void) -> usize;
+        boxed l_Lean_IR_LLVM_getOrAddFunction___boxed;
+    }
+    port "Lean.IR.LLVM.getOrAddGlobal" = crate::compiler::ir::emit_llvm::get_or_add_global {
+        fn l_Lean_IR_LLVM_getOrAddGlobal(x0: usize, x1: usize, x2: &lean_obj::LString, x3: usize, x4: void) -> usize;
+        boxed l_Lean_IR_LLVM_getOrAddGlobal___boxed;
+    }
+    port "Lean.IR.EmitLLVM.toHexDigit" = crate::compiler::ir::emit_llvm::to_hex_digit {
+        fn l_Lean_IR_EmitLLVM_toHexDigit(x0: &lean_obj::Nat) -> lean_obj::LString;
+        boxed l_Lean_IR_EmitLLVM_toHexDigit___boxed;
+    }
+    port "Lean.IR.EmitLLVM.quoteString" = crate::compiler::ir::emit_llvm::quote_string {
+        fn l_Lean_IR_EmitLLVM_quoteString(x0: &lean_obj::LString) -> lean_obj::LString;
+        boxed l_Lean_IR_EmitLLVM_quoteString___boxed;
+    }
+    port "Lean.IR.EmitLLVM.IRType.isIntegerType" = crate::compiler::ir::emit_llvm::ir_type_is_integer_type {
+        fn l_Lean_IR_EmitLLVM_IRType_isIntegerType(x0: &lean_types::lean::compiler::ir::basic::IRType) -> bool;
+        boxed l_Lean_IR_EmitLLVM_IRType_isIntegerType___boxed;
+    }
+    port "Lean.IR.EmitLLVM.ensureHasDefault'" = crate::compiler::ir::emit_llvm::ensure_has_default_prime {
+        fn l_Lean_IR_EmitLLVM_ensureHasDefault_x27(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Alt>) -> lean_obj::LArray<lean_types::lean::compiler::ir::basic::Alt>;
+    }
+    port "Lean.IR.getLeanHBcPath" = crate::compiler::ir::emit_llvm::get_lean_h_bc_path {
+        fn l_Lean_IR_getLeanHBcPath(x0: void) -> eio lean_types::init::system::file_path::FilePath;
+        boxed l_Lean_IR_getLeanHBcPath___boxed;
+    }
+    port "Lean.IR.getModuleGlobals" = crate::compiler::ir::emit_llvm::get_module_globals {
+        fn l_Lean_IR_getModuleGlobals(x0: usize, x1: usize, x2: void) -> eio lean_obj::LArray<lean_types::Boxed<usize>>;
+        boxed l_Lean_IR_getModuleGlobals___boxed;
+    }
+    port "Lean.IR.getModuleFunctions" = crate::compiler::ir::emit_llvm::get_module_functions {
+        fn l_Lean_IR_getModuleFunctions(x0: usize, x1: usize, x2: void) -> eio lean_obj::LArray<lean_types::Boxed<usize>>;
+        boxed l_Lean_IR_getModuleFunctions___boxed;
+    }
+    port "Lean.IR.emitLLVM" = crate::compiler::ir::emit_llvm::emit_llvm {
+        fn lean_ir_emit_llvm(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_obj::LString, x3: void) -> eio ();
+        boxed l_Lean_IR_emitLLVM___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_librarysuggestions_basic = "Lean.LibrarySuggestions.Basic";
+    initializers runtime_initialize_Lean_LibrarySuggestions_Basic, meta_initialize_Lean_LibrarySuggestions_Basic, initialize_Lean_LibrarySuggestions_Basic;
+    imports [
+        Lean_Meta_Eval: runtime_initialize_Lean_Meta_Eval, initialize_Lean_Meta_Eval;
+        Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
+        Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
+        Lean_Elab_Tactic_Grind_Annotated: runtime_initialize_Lean_Elab_Tactic_Grind_Annotated, initialize_Lean_Elab_Tactic_Grind_Annotated;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Eval, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Init_Data_Random, runtime_initialize_Lean_Elab_Tactic_Grind_Annotated, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_LibrarySuggestions_random(O, O, O, O, O, O, O) -> O; // Lean.LibrarySuggestions.random def (Object, @& TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_LibrarySuggestions_random___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.LibrarySuggestions.random (boxed)
+        l_Lean_LibrarySuggestions_random___redArg(O, O, O, O, O, O) -> O; // Lean.LibrarySuggestions.random._redArg def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_LibrarySuggestions_random___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.LibrarySuggestions.random._redArg (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_LibrarySuggestions_librarySuggestionsAttr, l_Lean_LibrarySuggestions_librarySuggestionsExt, l_Lean_LibrarySuggestions_moduleDenyListExt, l_Lean_LibrarySuggestions_nameDenyListExt, l_Lean_LibrarySuggestions_typePrefixDenyListExt];
+    scalar_globals [l_Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind_default: u8, l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind: u8];
+    port "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.argKinds" = crate::library_suggestions::basic::arg_kinds {
+        fn l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_argKinds(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::Boxed<lean_types::lean::library_suggestions::basic::ArgKind>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_argKinds___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.foldUnsafe" = crate::library_suggestions::basic::fold_unsafe {
+        fn l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_foldUnsafe(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_foldUnsafe___boxed;
+        red_arg l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_foldUnsafe___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_foldUnsafe___redArg___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.relevantConstantsOfEachUnsafe" = crate::library_suggestions::basic::relevant_constants_of_each_unsafe {
+        fn l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_relevantConstantsOfEachUnsafe(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: &lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_relevantConstantsOfEachUnsafe___boxed;
+    }
+    port "Lean.Expr.relevantConstants" = crate::library_suggestions::basic::relevant_constants {
+        fn l_Lean_Expr_relevantConstants(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Expr_relevantConstants___boxed;
+    }
+    port "Lean.Expr.relevantConstantsAsSet" = crate::library_suggestions::basic::relevant_constants_as_set {
+        fn l_Lean_Expr_relevantConstantsAsSet(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Expr_relevantConstantsAsSet___boxed;
+    }
+    port "Lean.MVarId.getConstants" = crate::library_suggestions::basic::mvar_id_get_constants {
+        fn l_Lean_MVarId_getConstants(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_getConstants___boxed;
+    }
+    port "Lean.MVarId.getRelevantConstants" = crate::library_suggestions::basic::mvar_id_get_relevant_constants {
+        fn l_Lean_MVarId_getRelevantConstants(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_getRelevantConstants___boxed;
+    }
+    port "Lean.LibrarySuggestions.ppSelector" = crate::library_suggestions::basic::pp_selector {
+        fn l_Lean_LibrarySuggestions_ppSelector(x0: lean_obj::Obj, x1: &lean_types::lean::expr::MVarId, x2: lean_types::lean::library_suggestions::basic::Config, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_ppSelector___boxed;
+    }
+    port "Lean.LibrarySuggestions.Selector.postFilter" = crate::library_suggestions::basic::selector_post_filter {
+        fn l_Lean_LibrarySuggestions_Selector_postFilter(x0: lean_obj::Obj, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::library_suggestions::basic::Config, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_Selector_postFilter___boxed;
+    }
+    port "Lean.LibrarySuggestions.Selector.maxSuggestions" = crate::library_suggestions::basic::selector_max_suggestions {
+        fn l_Lean_LibrarySuggestions_Selector_maxSuggestions(x0: lean_obj::Obj, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::library_suggestions::basic::Config, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_Selector_maxSuggestions___boxed;
+    }
+    port "Lean.LibrarySuggestions.Selector.combine" = crate::library_suggestions::basic::selector_combine {
+        fn l_Lean_LibrarySuggestions_Selector_combine(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::MVarId, x3: lean_types::lean::library_suggestions::basic::Config, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_Selector_combine___boxed;
+    }
+    port "Lean.LibrarySuggestions.Selector.filterGrindAnnotated" = crate::library_suggestions::basic::selector_filter_grind_annotated {
+        fn l_Lean_LibrarySuggestions_Selector_filterGrindAnnotated(x0: lean_obj::Obj, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::library_suggestions::basic::Config, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_Selector_filterGrindAnnotated___boxed;
+    }
+    port "Lean.LibrarySuggestions.Selector.intersperse" = crate::library_suggestions::basic::selector_intersperse {
+        fn l_Lean_LibrarySuggestions_Selector_intersperse(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: f64, x3: lean_types::lean::expr::MVarId, x4: lean_types::lean::library_suggestions::basic::Config, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_Selector_intersperse___boxed;
+    }
+    port "Lean.LibrarySuggestions.isDeniedModule" = crate::library_suggestions::basic::is_denied_module {
+        fn l_Lean_LibrarySuggestions_isDeniedModule(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_LibrarySuggestions_isDeniedModule___boxed;
+    }
+    port "Lean.LibrarySuggestions.isDeniedPremise" = crate::library_suggestions::basic::is_denied_premise {
+        fn l_Lean_LibrarySuggestions_isDeniedPremise(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> bool;
+        boxed l_Lean_LibrarySuggestions_isDeniedPremise___boxed;
+    }
+    port "Lean.LibrarySuggestions.empty" = crate::library_suggestions::basic::empty {
+        fn l_Lean_LibrarySuggestions_empty(x0: &lean_types::lean::expr::MVarId, x1: &lean_types::lean::library_suggestions::basic::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_empty___boxed;
+        red_arg l_Lean_LibrarySuggestions_empty___redArg(void) boxed l_Lean_LibrarySuggestions_empty___redArg___boxed;
+    }
+    port "Lean.LibrarySuggestions.currentFile" = crate::library_suggestions::basic::current_file {
+        fn l_Lean_LibrarySuggestions_currentFile(x0: &lean_types::lean::expr::MVarId, x1: lean_types::lean::library_suggestions::basic::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_currentFile___boxed;
+        red_arg l_Lean_LibrarySuggestions_currentFile___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_LibrarySuggestions_currentFile___redArg___boxed;
+    }
+    port "Lean.LibrarySuggestions.getSelectorImpl" = crate::library_suggestions::basic::get_selector_impl {
+        fn l_Lean_LibrarySuggestions_getSelectorImpl(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_getSelectorImpl___boxed;
+    }
+    port "Lean.LibrarySuggestions.select" = crate::library_suggestions::basic::select {
+        fn l_Lean_LibrarySuggestions_select(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::library_suggestions::basic::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_select___boxed;
+    }
+    port "Lean.LibrarySuggestions.evalSuggestions" = crate::library_suggestions::basic::eval_suggestions {
+        fn l_Lean_LibrarySuggestions_evalSuggestions(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_LibrarySuggestions_evalSuggestions___boxed;
+        red_arg l_Lean_LibrarySuggestions_evalSuggestions___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_LibrarySuggestions_evalSuggestions___redArg___boxed;
+    }
+    port "Lean.LibrarySuggestions.elabSetLibrarySuggestions" = crate::library_suggestions::basic::elab_set_library_suggestions {
+        fn l_Lean_LibrarySuggestions_elabSetLibrarySuggestions(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_LibrarySuggestions_elabSetLibrarySuggestions___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_librarysuggestions_mepo = "Lean.LibrarySuggestions.MePo";
+    initializers runtime_initialize_Lean_LibrarySuggestions_MePo, meta_initialize_Lean_LibrarySuggestions_MePo, initialize_Lean_LibrarySuggestions_MePo;
+    imports [
+        Lean_LibrarySuggestions_Basic: runtime_initialize_Lean_LibrarySuggestions_Basic, initialize_Lean_LibrarySuggestions_Basic;
+        Lean_LibrarySuggestions_SymbolFrequency: runtime_initialize_Lean_LibrarySuggestions_SymbolFrequency, initialize_Lean_LibrarySuggestions_SymbolFrequency;
+    ];
+    phases runtime [runtime_initialize_Lean_LibrarySuggestions_Basic, runtime_initialize_Lean_LibrarySuggestions_SymbolFrequency] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.weightedScore" = crate::library_suggestions::me_po::weighted_score {
+        fn l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_weightedScore(x0: lean_obj::Obj, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> f64;
+        boxed l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_weightedScore___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.weightFunction" = crate::library_suggestions::me_po::weight_function {
+        fn l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_weightFunction(x0: &lean_obj::Nat) -> f64;
+        boxed l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_weightFunction___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.frequencyScore" = crate::library_suggestions::me_po::frequency_score {
+        fn l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_frequencyScore(x0: lean_obj::Obj, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> f64;
+        boxed l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_frequencyScore___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.unweightedScore" = crate::library_suggestions::me_po::unweighted_score {
+        fn l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_unweightedScore(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> f64;
+        boxed l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_unweightedScore___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.mepo" = crate::library_suggestions::me_po::mepo {
+        fn l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_mepo(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Nat, x4: f64, x5: f64, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_mepo___boxed;
+    }
+    port "Lean.LibrarySuggestions.mepoSelector" = crate::library_suggestions::me_po::mepo_selector {
+        fn l_Lean_LibrarySuggestions_mepoSelector(x0: bool, x1: f64, x2: f64, x3: lean_types::lean::expr::MVarId, x4: lean_types::lean::library_suggestions::basic::Config, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_mepoSelector___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_librarysuggestions_sinequanon = "Lean.LibrarySuggestions.SineQuaNon";
+    initializers runtime_initialize_Lean_LibrarySuggestions_SineQuaNon, meta_initialize_Lean_LibrarySuggestions_SineQuaNon, initialize_Lean_LibrarySuggestions_SineQuaNon;
+    imports [
+        Lean_LibrarySuggestions_SymbolFrequency: runtime_initialize_Lean_LibrarySuggestions_SymbolFrequency, initialize_Lean_LibrarySuggestions_SymbolFrequency;
+        Lean_LibrarySuggestions_Basic: runtime_initialize_Lean_LibrarySuggestions_Basic, initialize_Lean_LibrarySuggestions_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_LibrarySuggestions_SymbolFrequency, runtime_initialize_Lean_LibrarySuggestions_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggersRef, l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggerDenyListExt];
+    scalar_globals [];
+    port "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf" = crate::library_suggestions::sine_qua_non::triggers_of {
+        fn l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggersOf(x0: lean_obj::Obj, x1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x2: &lean_obj::LArray<lean_types::init::prelude::Name>, x3: f64) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<f64>>>;
+        boxed l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggersOf___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbolsUsing" = crate::library_suggestions::sine_qua_non::trigger_symbols_using {
+        fn l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggerSymbolsUsing(x0: lean_obj::Obj, x1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x2: &lean_types::lean::declaration::ConstantInfo, x3: f64, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<f64>>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggerSymbolsUsing___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbols" = crate::library_suggestions::sine_qua_non::trigger_symbols {
+        fn l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggerSymbols(x0: &lean_types::lean::declaration::ConstantInfo, x1: f64, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<f64>>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggerSymbols___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.prepareTriggers" = crate::library_suggestions::sine_qua_non::prepare_triggers {
+        fn l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_prepareTriggers(x0: f64, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_prepareTriggers___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap" = crate::library_suggestions::sine_qua_non::sine_qua_non_trigger_map {
+        fn l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggerMap(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggerMap___boxed;
+    }
+    port "Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTheorems" = crate::library_suggestions::sine_qua_non::sine_qua_non_theorems {
+        fn l_Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTheorems(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<f64>>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTheorems___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggersFor" = crate::library_suggestions::sine_qua_non::sine_qua_non_triggers_for {
+        fn l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggersFor(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<f64>>> via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggersFor___boxed;
+    }
+    global l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_instOrdProdFloatName__lean = crate::library_suggestions::sine_qua_non::inst_ord_prod_float_name;
+    port "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.frequencyScore" = crate::library_suggestions::sine_qua_non::frequency_score {
+        fn l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_frequencyScore(x0: &lean_types::init::prelude::Name, x1: f64, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio f64 via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_frequencyScore___boxed;
+        red_arg l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_frequencyScore___redArg(x0 borrowed, x1, x4 borrowed, x5 borrowed, void) boxed l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_frequencyScore___redArg___boxed;
+    }
+    port "Lean.LibrarySuggestions.SineQuaNon.sineQuaNon" = crate::library_suggestions::sine_qua_non::sine_qua_non {
+        fn l_Lean_LibrarySuggestions_SineQuaNon_sineQuaNon(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: &lean_obj::Nat, x2: f64, x3: f64, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_SineQuaNon_sineQuaNon___boxed;
+    }
+    port "Lean.LibrarySuggestions.sineQuaNonSelector" = crate::library_suggestions::sine_qua_non::sine_qua_non_selector {
+        fn l_Lean_LibrarySuggestions_sineQuaNonSelector(x0: f64, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::library_suggestions::basic::Config, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_LibrarySuggestions_sineQuaNonSelector___boxed;
+    }
+}
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -4343,5 +5007,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_protocoloverview, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
+    entry_points [lean_compiler_ir_emitllvm, lean_librarysuggestions_basic, lean_librarysuggestions_mepo, lean_librarysuggestions_sinequanon, lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_protocoloverview, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
 }
