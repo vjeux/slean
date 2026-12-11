@@ -3501,9 +3501,9 @@ Lake.Toml.Table.instDecodeTomlNameMap = toml::decode::inst_decode_toml_name_map
 Lake.Toml.Table.instDecodeTomlNameMap._redArg._lam_0 = toml::decode::inst_decode_toml_name_map_lam_0
 
 # build track (session 4653518b): the Lake.Build.* and Lake.Check.* leftovers (Dec 10).
-# pending (batch off until the landing gate): Lake.initFacetConfigs = build::init_facets::init_facet_configs
-# pending (batch off until the landing gate): Lake.Target.repr = build::target_basic::target_repr
-# pending (batch off until the landing gate): Lake.Target.repr._redArg = build::target_basic::target_repr_red_arg
+Lake.initFacetConfigs = build::init_facets::init_facet_configs
+Lake.Target.repr = build::target_basic::target_repr
+Lake.Target.repr._redArg = build::target_basic::target_repr_red_arg
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.noServerOLeanError
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.noPrivateOLeanError
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.Build.Module.0.Lake.noIRError

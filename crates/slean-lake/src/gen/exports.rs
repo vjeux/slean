@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ebe54875b5fec982
+//! ports.txt fingerprint: 477f714b2d9b7367
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -1168,6 +1168,28 @@ lean_obj::export! {
     global l_Lake_Package_depsFacet = crate::build::consts::names::package_deps_facet;
     global l_Lake_Package_transDepsFacet = crate::build::consts::names::package_trans_deps_facet;
     global l_Lake_Package_defaultModulesFacet = crate::build::consts::names::package_default_modules_facet;
+}
+
+lean_obj::export! {
+    module lake_build_initfacets = "Lake.Build.InitFacets";
+    initializers runtime_initialize_Lake_Build_InitFacets, meta_initialize_Lake_Build_InitFacets, initialize_Lake_Build_InitFacets;
+    imports [
+        Lake_Config_FacetConfig: runtime_initialize_Lake_Config_FacetConfig, initialize_Lake_Config_FacetConfig;
+        Lake_Build_Module: runtime_initialize_Lake_Build_Module, initialize_Lake_Build_Module;
+        Lake_Build_Package: runtime_initialize_Lake_Build_Package, initialize_Lake_Build_Package;
+        Lake_Build_Library: runtime_initialize_Lake_Build_Library, initialize_Lake_Build_Library;
+        Lake_Build_Executable: runtime_initialize_Lake_Build_Executable, initialize_Lake_Build_Executable;
+        Lake_Build_ExternLib: runtime_initialize_Lake_Build_ExternLib, initialize_Lake_Build_ExternLib;
+        Lake_Build_InputFile: runtime_initialize_Lake_Build_InputFile, initialize_Lake_Build_InputFile;
+    ];
+    phases runtime [runtime_initialize_Lake_Config_FacetConfig, runtime_initialize_Lake_Build_Module, runtime_initialize_Lake_Build_Package, runtime_initialize_Lake_Build_Library, runtime_initialize_Lake_Build_Executable, runtime_initialize_Lake_Build_ExternLib, runtime_initialize_Lake_Build_InputFile] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Lake_initFacetConfigs "Lake.initFacetConfigs"] meta [];
+    global l_Lake_initFacetConfigs = crate::build::init_facets::init_facet_configs;
 }
 
 lean_obj::export! {
@@ -2716,6 +2738,38 @@ lean_obj::export! {
     port "Lake.BuildStore.collectSharedExternLibs" = crate::build::store::collect_shared_extern_libs {
         fn l_Lake_BuildStore_collectSharedExternLibs(x0: _ O, x1: lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>, x2: _ O) -> lean_obj::LArray<lean_obj::Obj>;
         red_arg l_Lake_BuildStore_collectSharedExternLibs___redArg(x1);
+    }
+}
+
+lean_obj::export! {
+    module lake_build_target_basic = "Lake.Build.Target.Basic";
+    initializers runtime_initialize_Lake_Build_Target_Basic, meta_initialize_Lake_Build_Target_Basic, initialize_Lake_Build_Target_Basic;
+    imports [
+        Lake_Build_Key: runtime_initialize_Lake_Build_Key, initialize_Lake_Build_Key;
+    ];
+    phases runtime [runtime_initialize_Lake_Build_Key] meta [];
+    forward [
+        l_Lake_Target_instCoePartialBuildKey(O) -> O; // Lake.Target.instCoePartialBuildKey def (Erased) : Object
+        l_Lake_Target_instCoePartialBuildKey___redArg() -> O; // Lake.Target.instCoePartialBuildKey._redArg def (Void) : Object
+        l_Lake_Target_instCoePartialBuildKey___redArg___boxed(O) -> O; // Lake.Target.instCoePartialBuildKey._redArg (boxed)
+        l_Lake_Target_instRepr(O) -> O; // Lake.Target.instRepr def (Erased) : Object
+        l_Lake_Target_instRepr___redArg() -> O; // Lake.Target.instRepr._redArg def (Void) : Object
+        l_Lake_Target_instRepr___redArg___boxed(O) -> O; // Lake.Target.instRepr._redArg (boxed)
+        l_Lake_Target_instToString(O) -> O; // Lake.Target.instToString def (Erased) : Object
+        l_Lake_Target_instToString___redArg() -> O; // Lake.Target.instToString._redArg def (Void) : Object
+        l_Lake_Target_instToString___redArg___boxed(O) -> O; // Lake.Target.instToString._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lake.Target.repr" = crate::build::target_basic::target_repr {
+        fn l_Lake_Target_repr(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_Target_repr___boxed;
+    }
+    port "Lake.Target.repr._redArg" = crate::build::target_basic::target_repr_red_arg {
+        fn l_Lake_Target_repr___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_Target_repr___redArg___boxed;
     }
 }
 
@@ -14524,23 +14578,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lake_build_initfacets_pending;
-    global l_Lake_initFacetConfigs = crate::build::init_facets::init_facet_configs;
-}
-
-lean_obj::export! {
-    pending lake_build_target_basic_pending;
-    port "Lake.Target.repr" = crate::build::target_basic::target_repr {
-        fn l_Lake_Target_repr(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lake_Target_repr___boxed;
-    }
-    port "Lake.Target.repr._redArg" = crate::build::target_basic::target_repr_red_arg {
-        fn l_Lake_Target_repr___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_Target_repr___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lake_cli_shake_pending;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_priv = crate::cli::shake::needs_kind_priv;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
@@ -14609,5 +14646,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lake_build_actions, lake_build_common, lake_build_context, lake_build_data, lake_build_executable, lake_build_externlib, lake_build_fetch, lake_build_index, lake_build_info, lake_build_infos, lake_build_inputfile, lake_build_job_basic, lake_build_job_monad, lake_build_job_register, lake_build_key, lake_build_library, lake_build_module, lake_build_moduleartifacts, lake_build_package, lake_build_run, lake_build_store, lake_build_target_fetch, lake_build_targets, lake_build_trace, lake_cli_actions, lake_cli_build, lake_cli_builtinlint, lake_cli_check, lake_cli_error, lake_cli_help, lake_cli_init, lake_cli_main, lake_cli_samply, lake_cli_serve, lake_cli_shake, lake_cli_translate, lake_cli_translate_lean, lake_cli_translate_toml, lake_check_axioms, lake_check_compare, lake_config_artifact, lake_config_cache, lake_config_configdecl, lake_config_configtarget, lake_config_context, lake_config_defaults, lake_config_dependency, lake_config_dynlib, lake_config_env, lake_config_externlib, lake_config_facetconfig, lake_config_glob, lake_config_inputfile, lake_config_installpath, lake_config_kinds, lake_config_lakeconfig, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_module, lake_config_monad, lake_config_outformat, lake_config_package, lake_config_packageconfig, lake_config_pattern, lake_config_script, lake_config_targetconfig, lake_config_workspace, lake_dsl_config, lake_dsl_declutil, lake_dsl_key, lake_dsl_meta, lake_dsl_package, lake_dsl_require, lake_dsl_script, lake_dsl_syntax, lake_dsl_targets, lake_dsl_verlit, lake_load_config, lake_load_lean, lake_load_lean_elab, lake_load_lean_eval, lake_load_manifest, lake_load_materialize, lake_load_package, lake_load_resolve, lake_load_workspace, lake_toml_data_datetime, lake_toml_data_dict, lake_toml_data_value, lake_toml_decode, lake_toml_elab_expression, lake_toml_elab_value, lake_toml_encode, lake_toml_grammar, lake_toml_load, lake_toml_parserutil, lake_util_binder, lake_util_casing, lake_util_cli, lake_util_cycle, lake_util_date, lake_util_estatet, lake_util_equipt, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_jsonobject, lake_util_lift, lake_util_lock, lake_util_log, lake_util_mainm, lake_util_message, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_ordhashset, lake_util_orderedtagattribute, lake_util_proc, lake_util_rbarray, lake_util_reservoir, lake_util_store, lake_util_storeinsts, lake_util_string, lake_util_url, lake_util_version];
+    entry_points [lake_build_actions, lake_build_common, lake_build_context, lake_build_data, lake_build_executable, lake_build_externlib, lake_build_fetch, lake_build_index, lake_build_info, lake_build_infos, lake_build_initfacets, lake_build_inputfile, lake_build_job_basic, lake_build_job_monad, lake_build_job_register, lake_build_key, lake_build_library, lake_build_module, lake_build_moduleartifacts, lake_build_package, lake_build_run, lake_build_store, lake_build_target_basic, lake_build_target_fetch, lake_build_targets, lake_build_trace, lake_cli_actions, lake_cli_build, lake_cli_builtinlint, lake_cli_check, lake_cli_error, lake_cli_help, lake_cli_init, lake_cli_main, lake_cli_samply, lake_cli_serve, lake_cli_shake, lake_cli_translate, lake_cli_translate_lean, lake_cli_translate_toml, lake_check_axioms, lake_check_compare, lake_config_artifact, lake_config_cache, lake_config_configdecl, lake_config_configtarget, lake_config_context, lake_config_defaults, lake_config_dependency, lake_config_dynlib, lake_config_env, lake_config_externlib, lake_config_facetconfig, lake_config_glob, lake_config_inputfile, lake_config_installpath, lake_config_kinds, lake_config_lakeconfig, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_module, lake_config_monad, lake_config_outformat, lake_config_package, lake_config_packageconfig, lake_config_pattern, lake_config_script, lake_config_targetconfig, lake_config_workspace, lake_dsl_config, lake_dsl_declutil, lake_dsl_key, lake_dsl_meta, lake_dsl_package, lake_dsl_require, lake_dsl_script, lake_dsl_syntax, lake_dsl_targets, lake_dsl_verlit, lake_load_config, lake_load_lean, lake_load_lean_elab, lake_load_lean_eval, lake_load_manifest, lake_load_materialize, lake_load_package, lake_load_resolve, lake_load_workspace, lake_toml_data_datetime, lake_toml_data_dict, lake_toml_data_value, lake_toml_decode, lake_toml_elab_expression, lake_toml_elab_value, lake_toml_encode, lake_toml_grammar, lake_toml_load, lake_toml_parserutil, lake_util_binder, lake_util_casing, lake_util_cli, lake_util_cycle, lake_util_date, lake_util_estatet, lake_util_equipt, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_jsonobject, lake_util_lift, lake_util_lock, lake_util_log, lake_util_mainm, lake_util_message, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_ordhashset, lake_util_orderedtagattribute, lake_util_proc, lake_util_rbarray, lake_util_reservoir, lake_util_store, lake_util_storeinsts, lake_util_string, lake_util_url, lake_util_version];
 }
