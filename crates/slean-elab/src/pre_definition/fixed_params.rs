@@ -1317,3 +1317,28 @@ pub fn perm_forall_telescope_impl(
     let sort0 = lean_types::lean::expr::Expr::sort(lean_types::lean::level::Level::zero());
     forall_telescope_impl_go(m, &perm, &k, 0, ty, vec![sort0; n])
 }
+
+/// `FixedParamPerm.forallTelescope perm type k` in any `[MonadControlT MetaM n] [Monad n]`:
+/// `map1MetaM (fun k => perm.forallTelescopeImpl type k) k`, the `MetaM` action capturing the
+/// permutation and the type (spec 003 FR13).
+pub fn perm_forall_telescope_generic(
+    inst_control: lean_types::init::control::basic::MonadControlT<Obj, Obj>,
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    perm: LArray<LOption<Nat>>,
+    ty: lean_types::lean::expr::Expr,
+    k: Obj,
+) -> Obj {
+    use lean_obj::Value as _;
+    // `fun {α} k => perm.forallTelescopeImpl type k`: the erased `α`, then `k`
+    let f = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![perm.into_obj(), ty.into_obj()],
+        2,
+        |m, caps, args| {
+            let perm = LArray::<LOption<Nat>>::cast_ref(&caps[0]).clone();
+            let ty = lean_types::lean::expr::Expr::cast_ref(&caps[1]).clone();
+            let k = args[1].clone();
+            perm_forall_telescope_impl(m, perm, ty, k).map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::meta::basic::map1_meta_m::<Obj>(inst_control, inst_monad, f.into_obj(), k)
+}

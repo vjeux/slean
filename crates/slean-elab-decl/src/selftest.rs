@@ -29,6 +29,8 @@ lean_obj::export! {
     native fn l_SleanElabDecl_withViewTypeRefOrig(_m: _ O, _a: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, r: lean_types::init::prelude::MonadRef<lean_obj::Obj>, views: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, k: lean_obj::Obj) -> lean_obj::Obj = crate::selftest::with_view_type_ref_orig;
     native fn l_SleanElabDecl_elabTerminationHints(_m: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, error: lean_types::lean::exception::MonadError<lean_obj::Obj>, stx: lean_types::init::prelude::TSyntax) -> lean_obj::Obj = slean_elab::pre_definition::termination_hint::elab_termination_hints_generic;
     native fn l_SleanElabDecl_elabTerminationHintsOrig(_m: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, error: lean_types::lean::exception::MonadError<lean_obj::Obj>, stx: lean_types::init::prelude::TSyntax) -> lean_obj::Obj = crate::selftest::elab_termination_hints_orig;
+    native fn l_SleanElabDecl_forallTelescope(_n: _ O, _a: _ O, control: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, perm: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj) -> lean_obj::Obj = slean_elab::pre_definition::fixed_params::perm_forall_telescope_generic;
+    native fn l_SleanElabDecl_forallTelescopeOrig(_n: _ O, _a: _ O, control: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, perm: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj) -> lean_obj::Obj = crate::selftest::forall_telescope_orig;
 }
 
 use lean_calls::lean::elab::mutual_inductive as calls;
@@ -111,6 +113,8 @@ pub fn probes() -> Vec<*const ()> {
         l_SleanElabDecl_withViewTypeRefOrig as *const (),
         l_SleanElabDecl_elabTerminationHints as *const (),
         l_SleanElabDecl_elabTerminationHintsOrig as *const (),
+        l_SleanElabDecl_forallTelescope as *const (),
+        l_SleanElabDecl_forallTelescopeOrig as *const (),
     ]
 }
 
@@ -122,5 +126,18 @@ pub fn elab_termination_hints_orig(
 ) -> Obj {
     lean_calls::lean::elab::pre_definition::termination_hint::elab_termination_hints::<Obj>(
         monad, error, stx,
+    )
+}
+
+/// `FixedParamPerm.forallTelescope` through its generic symbol.
+pub fn forall_telescope_orig(
+    control: lean_types::init::control::basic::MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    perm: LArray<lean_types::Option<lean_obj::Nat>>,
+    ty: lean_types::lean::expr::Expr,
+    k: Obj,
+) -> Obj {
+    lean_calls::lean::elab::pre_definition::fixed_params::forall_telescope::<Obj>(
+        control, monad, perm, ty, k,
     )
 }
