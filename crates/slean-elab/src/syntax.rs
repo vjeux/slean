@@ -1654,6 +1654,11 @@ pub mod es_aux_entries {
     use super::*;
 
     /// `elabSyntaxAux` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.syntax",
+        decl = "_private.Lean.Elab.Syntax.0.Lean.Elab.Command.elabSyntaxAux",
+        lean_src = "Lean/Elab/Syntax.lean:454"
+    )]
     pub fn elab_syntax_aux(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
         super::elab_syntax(m, &stx).map(|_| ())
     }
@@ -1865,6 +1870,13 @@ pub fn declare_syntax_cat_quot_parser(
 
 /// `elabDeclareSyntaxCat stx`: registers the category, declares its `Lean.Parser.Category`
 /// constant and its quotation parser.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.syntaxCat",
+    decl = "Lean.Elab.Command.elabDeclareSyntaxCat",
+    lean_src = "Lean/Elab/Syntax.lean:307",
+    range = "307:0-322:17",
+    selection = "307:38-307:58"
+)]
 pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     use lean_types::lean::elab::command::StateApi as _;
     let doc = crate::quot::get_optional(&arg(stx, 0));
@@ -1972,6 +1984,13 @@ mod sa_imports {
 
 /// `elabSyntaxAbbrev stx`: `syntax n := ps` as a `meta def n : Lean.ParserDescr` with
 /// `ParserDescr.nodeWithAntiquot`.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.syntaxAbbrev",
+    decl = "Lean.Elab.Command.elabSyntaxAbbrev",
+    lean_src = "Lean/Elab/Syntax.lean:457",
+    range = "457:0-467:49",
+    selection = "457:43-457:59"
+)]
 pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     if !is_of_kind(stx, &cmd_k("syntaxAbbrev")) {

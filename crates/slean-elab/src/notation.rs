@@ -582,6 +582,11 @@ fn cmd_unsupported<T>() -> Result<T, Exception> {
 
 /// `elabNotation stx`: the notation's `syntax` declaration, its `macro_rules` (local notations
 /// allowing section variables in the quotation precheck) and, when derivable, its unexpander.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.notation",
+    decl = "Lean.Elab.Command.elabNotation",
+    lean_src = "Lean/Elab/Notation.lean:135"
+)]
 pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     use crate::macro_arg_util::imports::lift_macro_m;
     let opt_node = |s: &Syntax, k: &Name| -> Option<Option<Syntax>> {

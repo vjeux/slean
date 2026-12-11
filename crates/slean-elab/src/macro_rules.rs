@@ -471,6 +471,13 @@ pub mod entries {
 
     /// `elabMacroRules` (`adaptExpander` over the expander): the expansion elaborated as a
     /// command, recorded as a macro expansion.
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.macro_rules",
+        decl = "Lean.Elab.Command.elabMacroRules",
+        lean_src = "Lean/Elab/MacroRules.lean:55",
+        range = "55:0-75:32",
+        selection = "55:42-55:56"
+    )]
     pub fn elab_macro_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let stx2 = super::expand_macro_rules(m, &stx)?;
         let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
