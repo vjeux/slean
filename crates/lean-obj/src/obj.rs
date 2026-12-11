@@ -45,16 +45,19 @@ impl Obj {
     }
 
     /// The scalar a boxed value holds, `None` for an object.
+    #[inline]
     pub fn unbox(&self) -> Option<usize> {
         lean_is_scalar(self.ptr).then(|| lean_unbox(self.ptr))
     }
 
+    #[inline]
     pub fn is_scalar(&self) -> bool {
         lean_is_scalar(self.ptr)
     }
 
     /// The object's tag (constructor index, or the kind of a runtime object), `None` for a
     /// scalar.
+    #[inline]
     pub fn tag(&self) -> Option<u8> {
         // SAFETY: `ptr` is a valid object (checked not scalar), whose header is readable.
         (!self.is_scalar()).then(|| unsafe { lean_ptr_tag(self.ptr) })
@@ -62,6 +65,7 @@ impl Obj {
 
     /// The constructor object's checked view, `None` for a scalar or a runtime object (array,
     /// string, closure, thunk, ...).
+    #[inline]
     pub fn ctor(&self) -> Option<Ctor<'_>> {
         let tag = self.tag()?;
         if tag > LeanMaxCtorTag {
@@ -226,23 +230,28 @@ pub struct Ctor<'a> {
 }
 
 impl<'a> Ctor<'a> {
+    #[inline]
     pub fn tag(&self) -> u8 {
         self.tag
     }
+    #[inline]
     pub fn num_objs(&self) -> usize {
         self.num_objs
     }
+    #[inline]
     pub fn scalar_size(&self) -> usize {
         self.scalar_size
     }
 
     /// Whether the object has `num_objs` object fields and at least `scalar_size` scalar bytes
     /// (the layout of the constructor the caller expects).
+    #[inline]
     pub fn has_shape(&self, num_objs: usize, scalar_size: usize) -> bool {
         self.num_objs == num_objs && self.scalar_size >= scalar_size
     }
 
     /// Object field `i` (borrowed). Panics when out of range.
+    #[inline]
     pub fn field(&self, i: usize) -> &'a Obj {
         assert!(
             i < self.num_objs,
@@ -254,6 +263,7 @@ impl<'a> Ctor<'a> {
         unsafe { &*(lean_ctor_obj_cptr(self.obj.ptr).add(i) as *const Obj) }
     }
 
+    #[inline]
     fn scalar_ptr(&self, off: usize, size: usize) -> *const u8 {
         assert!(
             off + size <= self.scalar_size,
@@ -266,29 +276,36 @@ impl<'a> Ctor<'a> {
     }
 
     /// The scalar at byte `off` of the scalar area (after the `usize` fields, which start it).
+    #[inline]
     pub fn u8(&self, off: usize) -> u8 {
         // SAFETY: checked in range; unaligned reads are allowed for any bytes.
         unsafe { self.scalar_ptr(off, 1).read() }
     }
+    #[inline]
     pub fn u16(&self, off: usize) -> u16 {
         // SAFETY: checked in range.
         unsafe { (self.scalar_ptr(off, 2) as *const u16).read_unaligned() }
     }
+    #[inline]
     pub fn u32(&self, off: usize) -> u32 {
         // SAFETY: checked in range.
         unsafe { (self.scalar_ptr(off, 4) as *const u32).read_unaligned() }
     }
+    #[inline]
     pub fn u64(&self, off: usize) -> u64 {
         // SAFETY: checked in range.
         unsafe { (self.scalar_ptr(off, 8) as *const u64).read_unaligned() }
     }
+    #[inline]
     pub fn f64(&self, off: usize) -> f64 {
         f64::from_bits(self.u64(off))
     }
+    #[inline]
     pub fn f32(&self, off: usize) -> f32 {
         f32::from_bits(self.u32(off))
     }
     /// `usize` field `i` (they come first in the scalar area).
+    #[inline]
     pub fn usize(&self, i: usize) -> usize {
         self.u64(8 * i) as usize
     }
