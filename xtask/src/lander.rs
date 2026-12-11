@@ -205,15 +205,12 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
             .1
             .trim()
             .to_string();
-        let base = git(dir, &["merge-base", "origin/main", &b.tip])
-            .map_err(e)?
-            .1
-            .trim()
-            .to_string();
         git(dir, &["branch", "-f", "lander-tmp", &b.tip]).map_err(e)?;
         if let Err(out) = crate::push::rebase_collect(
             dir,
-            &["rebase", "-q", "--onto", &head, &base, "lander-tmp"],
+            // Upstream origin/main, not the merge base: rebase then skips the commits whose patch
+            // is already on main (a resubmit that bundles landed commits: elab-decl, runtime).
+            &["rebase", "-q", "--onto", &head, "origin/main", "lander-tmp"],
             // Generated conflicts take main's side without regenerating here: the union's check
             // (pre-push's gen-check) regenerates once for all of them, and push commits the drift
             // (elab-decl's union spent 727 s composing with a regeneration per conflict).
