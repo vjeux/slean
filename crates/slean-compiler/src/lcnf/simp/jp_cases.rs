@@ -57,16 +57,21 @@ fn is_jp_cases(m: &CompilerM<'_>, decl: &FunDecl) -> Option<usize> {
         return None;
     }
     let small = config_options(m).small_threshold().clone();
-    let mut code = decl.value();
-    let mut prefix_size: u64 = 0;
+    is_jp_cases_go(decl, &small, decl.value(), 0)
+}
+
+/// `isJpCases?.go code prefixSize`: through at most `small` lets to a `cases` on a parameter.
+fn is_jp_cases_go(decl: &FunDecl, small: &Nat, code: &Code, prefix_size: u64) -> Option<usize> {
+    let mut code = code;
+    let mut prefix_size = prefix_size;
     loop {
-        if Nat::from_u64(prefix_size) > small {
+        if Nat::from_u64(prefix_size) > *small {
             return None;
         }
         match code.view() {
             CodeView::Let { k, .. } => {
                 code = k;
-                prefix_size += 1;
+                prefix_size = prefix_size.saturating_add(1);
             }
             CodeView::Cases { cases } => {
                 return decl
@@ -561,4 +566,104 @@ pub fn simp_jp_cases_entry(m: &mut CompilerM<'_>, code: Code) -> Res<lean_types:
         Some(c) => lean_types::Option::some(c),
         None => lean_types::Option::none(),
     })
+}
+
+/// Port entries of JpCases' helpers on Lean's values. An index past an array is taken as its
+/// size, which Lean's clamping slices make equivalent.
+pub mod entries {
+    use super::*;
+    use lean_types::Prod;
+    use lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesAlt as LJpCasesAlt;
+
+    fn opt(o: Option<usize>) -> lean_types::Option<Nat> {
+        match o {
+            Some(i) => lean_types::Option::some(Nat::from_u64(i as u64)),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    fn index(n: &Nat, len: usize) -> usize {
+        n.to_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .map_or(len, |n| n.min(len))
+    }
+
+    /// `Simp.isJpCases? decl`.
+    pub fn is_jp_cases_q(m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<lean_types::Option<Nat>> {
+        Ok(opt(is_jp_cases(m, decl)))
+    }
+
+    /// `isJpCases?.go code prefixSize` (its `decl` and `small` captured).
+    pub fn is_jp_cases_q_go(
+        decl: &FunDecl,
+        small: &Nat,
+        code: &Code,
+        prefix_size: Nat,
+    ) -> lean_types::Option<Nat> {
+        let prefix = prefix_size.to_u64().unwrap_or(u64::MAX);
+        opt(is_jp_cases_go(decl, small, code, prefix))
+    }
+
+    /// `extractJpCases code`.
+    pub fn extract_jp_cases_entry(code: &Code) -> Prod<LArray<CodeDecl>, Cases> {
+        let (decls, cases) = extract_jp_cases(code);
+        Prod::new(LArray::from_vec(decls), cases)
+    }
+
+    /// `extractJpCases.go code decls`.
+    pub fn extract_jp_cases_go(
+        code: &Code,
+        decls: LArray<CodeDecl>,
+    ) -> Prod<LArray<CodeDecl>, Cases> {
+        let (more, cases) = extract_jp_cases(code);
+        let mut v: Vec<CodeDecl> = decls.iter().cloned().collect();
+        v.extend(more);
+        Prod::new(LArray::from_vec(v), cases)
+    }
+
+    /// `mkJpAlt decls params targetParamIdx fields k default`.
+    pub fn mk_jp_alt_entry(
+        m: &mut CompilerM<'_>,
+        decls: LArray<CodeDecl>,
+        params: &LArray<Param>,
+        target_param_idx: &Nat,
+        fields: LArray<Param>,
+        k: Code,
+        default: bool,
+    ) -> Res<LJpCasesAlt> {
+        let decls: Vec<CodeDecl> = decls.iter().cloned().collect();
+        let fields: Vec<Param> = fields.iter().cloned().collect();
+        let target = index(target_param_idx, params.len());
+        let a = mk_jp_alt(m, &decls, params, target, &fields, &k, default)?;
+        Ok(LJpCasesAlt::mk(a.decl, a.default, a.depends_on_discr))
+    }
+
+    /// `mkJmpNewArgs args targetParamIdx fields dependsOnTarget`.
+    pub fn mk_jmp_new_args_entry(
+        args: LArray<Arg>,
+        target_param_idx: Nat,
+        fields: &LArray<Arg>,
+        depends_on_target: bool,
+    ) -> LArray<Arg> {
+        let args: Vec<Arg> = args.iter().cloned().collect();
+        let target = index(&target_param_idx, args.len());
+        mk_jmp_new_args(
+            &args,
+            target,
+            fields.iter().cloned().collect(),
+            depends_on_target,
+        )
+    }
+
+    /// `mkJmpArgsAtJp params targetParamIdx fields dependsOnTarget`.
+    pub fn mk_jmp_args_at_jp_entry(
+        params: LArray<Param>,
+        target_param_idx: Nat,
+        fields: LArray<Param>,
+        depends_on_target: bool,
+    ) -> LArray<Arg> {
+        let fields: Vec<Param> = fields.iter().cloned().collect();
+        let target = index(&target_param_idx, params.len());
+        mk_jmp_args_at_jp(&params, target, &fields, depends_on_target)
+    }
 }
