@@ -133,6 +133,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .position(|a| a == "--module")
         .and_then(|i| args.get(i + 1))
         .cloned();
+    // --paps: every hand-written pap whose arity differs from its compiled symbol's.
+    if args.iter().any(|a| a == "--paps") {
+        return pap_arities(&root, &lean_c);
+    }
     // --owners FILE: the owner and module of each C symbol in FILE.
     if let Some(f) = value("--owners") {
         return owners_of(&lean_c, &f);
@@ -1387,4 +1391,133 @@ pub fn owners_of(lean_c: &Path, file: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// `refscan --paps`: every hand-written `pap fn … = "SYM" / N` whose N differs from the number of
+/// parameters SYM's compiled definition takes (lake-config, Dec 11: formatQuery's `___boxed` paps
+/// at 5 where it takes 4, a closure that could never saturate). Symbols Lean's C does not define
+/// (Rust-provided glue) are skipped; exits non-zero on a mismatch.
+pub fn pap_arities(root: &Path, lean_c: &Path) -> Result<(), String> {
+    use std::collections::HashMap;
+    let mut arity: HashMap<String, usize> = HashMap::new();
+    let mut boxed_args: Vec<String> = vec![];
+    let mut cfiles = vec![];
+    c_files(lean_c, &mut cfiles);
+    for f in &cfiles {
+        let Ok(t) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for l in t.lines() {
+            if l.starts_with([' ', '\t', '#']) || !l.trim_end().ends_with('{') {
+                continue;
+            }
+            let Some(open) = l.find('(') else {
+                continue;
+            };
+            let head = &l[..open];
+            let Some(sym) = head
+                .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .rfind(|w| !w.is_empty())
+            else {
+                continue;
+            };
+            if !(sym.starts_with("l_") || sym.starts_with("lean_")) {
+                continue;
+            }
+            let Some(close) = l.rfind(')') else {
+                continue;
+            };
+            let params = l[open + 1..close].trim();
+            // Over 16 parameters a boxed form takes `lean_object** _args` (Lean's closure ABI):
+            // its arity is the unboxed form's, resolved below.
+            if params.contains("**") {
+                boxed_args.push(sym.to_string());
+                continue;
+            }
+            let n = if params.is_empty() || params == "void" {
+                0
+            } else {
+                params.split(',').count()
+            };
+            arity.entry(sym.to_string()).or_insert(n);
+        }
+    }
+    for b in boxed_args {
+        if let Some(&n) = b.strip_suffix("___boxed").and_then(|u| arity.get(u)) {
+            arity.insert(b, n);
+        }
+    }
+    let mut rs = vec![];
+    rust_files(&root.join("crates"), &mut rs);
+    rs.sort();
+    let (mut checked, mut bad) = (0, 0);
+    for f in &rs {
+        let Ok(t) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for (i, l) in t.lines().enumerate() {
+            let Some(p) = l.find("pap fn ") else {
+                continue;
+            };
+            let rest = &l[p..];
+            let Some((_, rhs)) = rest.rsplit_once("= \"") else {
+                continue;
+            };
+            let Some((sym, tail)) = rhs.split_once('"') else {
+                continue;
+            };
+            let Some(n) = tail
+                .trim_start()
+                .strip_prefix('/')
+                .map(|s| s.trim().trim_end_matches([';', ',']).trim())
+                .and_then(|s| s.parse::<usize>().ok())
+            else {
+                continue;
+            };
+            let Some(&a) = arity.get(sym) else {
+                continue;
+            };
+            checked += 1;
+            if a != n {
+                bad += 1;
+                println!(
+                    "{}:{}: pap of {sym} at {n}, but its compiled definition takes {a}",
+                    f.strip_prefix(root).unwrap_or(f).display(),
+                    i + 1
+                );
+            }
+        }
+    }
+    println!(
+        "refscan --paps: {checked} pap(s) of compiled symbols checked, {bad} with a wrong arity"
+    );
+    if bad > 0 {
+        return Err(format!("{bad} pap(s) with a wrong arity"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod pap_tests {
+    /// spec 040 FR36: a pap whose `/ N` differs from its compiled symbol's parameter count is
+    /// reported (positive control: the same pap at the right arity passes); a boxed form over
+    /// 16 parameters (`lean_object** _args`) takes its unboxed form's arity.
+    #[test]
+    fn paps_are_checked_against_compiled_arities() {
+        let root = std::env::temp_dir().join(format!("refscan-paps-{}", std::process::id()));
+        let c = root.join("c/Lean");
+        std::fs::create_dir_all(&c).unwrap();
+        std::fs::create_dir_all(root.join("crates/x/src")).unwrap();
+        std::fs::write(
+            c.join("M.c"),
+            "LEAN_EXPORT lean_object* l_M_f(lean_object* x_1, lean_object* x_2){\n}\nLEAN_EXPORT lean_object* l_M_g(lean_object* a1, lean_object* a2, lean_object* a3){\n}\nLEAN_EXPORT lean_object* l_M_g___boxed(lean_object** _args){\n}\n",
+        )
+        .unwrap();
+        let rs = root.join("crates/x/src/lib.rs");
+        std::fs::write(&rs, "pap fn f() -> Closure = \"l_M_f\" / 3;\npap fn g() -> Closure = \"l_M_g___boxed\" / 3;\n").unwrap();
+        assert!(super::pap_arities(&root, &root.join("c")).is_err());
+        std::fs::write(&rs, "pap fn f() -> Closure = \"l_M_f\" / 2;\npap fn g() -> Closure = \"l_M_g___boxed\" / 3;\n").unwrap();
+        assert!(super::pap_arities(&root, &root.join("c")).is_ok());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
