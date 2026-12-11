@@ -683,11 +683,10 @@ pub fn to_error_msg(ctx: &InputContext, s: &ParserState) -> LString {
 
 /// `initCacheForInput input`.
 pub fn init_cache_for_input(input: &LString) -> ParserCache {
-    use lean_containers::hash_map::HashMapExt;
     let size = input.as_bytes().len();
     ParserCache::mk(
         TokenCacheEntry::mk(pos(size + 1), pos(0), Syntax::missing()),
-        HashMapExt::empty(),
+        EMPTY_PARSER_CACHE.get().clone(),
     )
 }
 
