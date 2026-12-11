@@ -1874,8 +1874,8 @@ pub fn declare_syntax_cat_quot_parser(
     "Lean.Parser.Command.syntaxCat",
     decl = "Lean.Elab.Command.elabDeclareSyntaxCat",
     lean_src = "Lean/Elab/Syntax.lean:307",
-    range = "307:0-322:17",
-    selection = "307:38-307:58"
+    range = "281:34-296:17",
+    selection = "281:38-281:58"
 )]
 pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     use lean_types::lean::elab::command::StateApi as _;
@@ -1988,8 +1988,8 @@ mod sa_imports {
     "Lean.Parser.Command.syntaxAbbrev",
     decl = "Lean.Elab.Command.elabSyntaxAbbrev",
     lean_src = "Lean/Elab/Syntax.lean:457",
-    range = "457:0-467:49",
-    selection = "457:43-457:59"
+    range = "403:39-409:49",
+    selection = "403:43-403:59"
 )]
 pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     use lean_types::lean::elab::command::scope::ScopeApi as _;
