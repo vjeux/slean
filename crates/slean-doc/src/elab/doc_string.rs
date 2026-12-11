@@ -3848,8 +3848,8 @@ fn builtin_values(r: &Obj) -> LArray<Obj> {
 /// builtin ones.
 pub fn code_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
     let names = name_set_to_array(&scoped_state(c::CODE_SUGGESTION_EXT.get(), term_env(t)));
-    let sz = names.len();
-    let evaluated = c::term_eval_const_code_suggestions(t, sz, 0, names)?;
+
+    let evaluated = term_eval_consts(t, &names)?;
     let builtins = builtin_values(c::BUILTIN_CODE_SUGGESTIONS.get());
     Ok(lean_calls::init::data::array::basic::append(
         evaluated, &builtins,
@@ -3863,8 +3863,8 @@ pub fn code_block_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
         c::CODE_BLOCK_SUGGESTION_EXT.get(),
         term_env(t),
     ));
-    let sz = names.len();
-    let evaluated = c::term_eval_const_code_block_suggestions(t, sz, 0, names)?;
+
+    let evaluated = term_eval_consts(t, &names)?;
     let builtins = builtin_values(c::BUILTIN_CODE_BLOCK_SUGGESTIONS.get());
     Ok(lean_calls::init::data::array::basic::append(
         evaluated, &builtins,
@@ -3935,7 +3935,7 @@ pub fn role_expanders_for_unsafe(
         &role_name,
         c::DOC_ROLE_EXT.get(),
         c::BUILTIN_DOC_ROLES.get(),
-        |t, sz, names| c::term_eval_const_role_expanders(t, sz, 0, names),
+        |t, _sz, names| term_eval_const_pairs(t, &names),
     )
 }
 
@@ -3949,7 +3949,7 @@ pub fn code_block_expanders_for_unsafe(
         &code_block_name,
         c::DOC_CODE_BLOCK_EXT.get(),
         c::BUILTIN_DOC_CODE_BLOCKS.get(),
-        |t, sz, names| c::term_eval_const_code_block_expanders(t, sz, 0, names),
+        |t, _sz, names| term_eval_const_pairs(t, &names),
     )
 }
 
@@ -3963,7 +3963,7 @@ pub fn directive_expanders_for_unsafe(
         &directive_name,
         c::DOC_DIRECTIVE_EXT.get(),
         c::BUILTIN_DOC_DIRECTIVES.get(),
-        |t, sz, names| c::term_eval_const_directive_expanders(t, sz, 0, names),
+        |t, _sz, names| term_eval_const_pairs(t, &names),
     )
 }
 
@@ -3978,8 +3978,8 @@ pub fn command_expanders_for_unsafe(
             name_map_get_or_empty(&scoped_state(c::DOC_COMMAND_EXT.get(), term_env(t)), &x);
         let builtins: LArray<Prod<Name, Obj>> =
             name_map_get_or_empty(&builtin_ref_get(c::BUILTIN_DOC_COMMANDS.get()), &x);
-        let sz = names.len();
-        let evaluated = c::term_eval_const_command_expanders(t, sz, 0, names)?;
+
+        let evaluated = term_eval_const_pairs(t, &names)?;
         Ok(lean_calls::init::data::array::basic::append(
             evaluated, &builtins,
         ))
@@ -4732,4 +4732,50 @@ pub(crate) fn get_declaration_range_q(
             range.stop(),
         ),
     ))
+}
+
+/// `evalConst _ n` (Lean/MonadEnv.lean) at `TermElabM`: an abort when the constant failed to
+/// compile, else the environment's `evalConst` (meta checked), its error thrown (`ofExcept`).
+fn term_eval_const(t: &mut TermM<'_>, n: &Name) -> R<Obj> {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::exception::ExceptionApi as _;
+    let env = term_env(t);
+    if lean_calls::lean::monad_env::has_compile_error(env.clone(), n.clone()) {
+        // `Elab.throwAbortCommand`.
+        return Err(Exception::internal(
+            lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+                .get()
+                .clone(),
+            lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
+        ));
+    }
+    let opts = t.inner().inner().ctx().to_cold().options().clone();
+    match lean_calls::lean::environment::eval_const::<Obj>(&env, &opts, n, true).view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => crate::log::throw_error(
+            t,
+            lean_calls::lean::message::string_to_message_data(a0.clone()),
+        ),
+        _ => unreachable!("an Except is an error or a value"),
+    }
+}
+
+/// `names.mapM (evalConst _)` at `TermElabM`.
+fn term_eval_consts(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Obj>> {
+    let mut out = Vec::with_capacity(names.len());
+    for n in names.iter() {
+        out.push(term_eval_const(t, n)?);
+    }
+    Ok(LArray::from_vec(out))
+}
+
+/// `names.mapM fun x => do return (x, ← evalConst _ x)` at `TermElabM`.
+fn term_eval_const_pairs(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Prod<Name, Obj>>> {
+    let mut out = Vec::with_capacity(names.len());
+    for n in names.iter() {
+        let v = term_eval_const(t, n)?;
+        out.push(Prod::new(n.clone(), v));
+    }
+    Ok(LArray::from_vec(out))
 }
