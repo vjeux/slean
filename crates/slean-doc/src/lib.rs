@@ -16,4 +16,5 @@ pub mod exports;
 pub mod log;
 pub mod options_startup;
 pub mod startup;
+pub mod startup_attrs;
 pub use slean_elab::term_dicts;

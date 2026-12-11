@@ -289,6 +289,22 @@ _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.getHandl
 # pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2 = startup::init_lams::finalize_import_lam_1
 # pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2 = startup::init_lams::add_entry_map_lam_0
 # pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2 = startup::init_lams::export_entry_map_lam_1
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.406435892._hygCtx._hyg.2 = startup_attrs::init_fn_doc_code_suggestions
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3012667787._hygCtx._hyg.2 = startup_attrs::init_fn_builtin_doc_code_suggestions
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2433914457._hygCtx._hyg.2 = startup_attrs::init_fn_doc_role
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1425945125._hygCtx._hyg.2 = startup_attrs::init_fn_builtin_doc_role
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4079295832._hygCtx._hyg.2 = startup_attrs::init_fn_doc_code_block
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1743325469._hygCtx._hyg.2 = startup_attrs::init_fn_builtin_doc_code_block
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3302344128._hygCtx._hyg.2 = startup_attrs::init_fn_doc_code_block_suggestions
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.117358691._hygCtx._hyg.2 = startup_attrs::init_fn_builtin_doc_code_block_suggestions
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1190586923._hygCtx._hyg.2 = startup_attrs::init_fn_doc_directive
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4071728719._hygCtx._hyg.2 = startup_attrs::init_fn_builtin_doc_directive
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.470231149._hygCtx._hyg.2 = startup_attrs::init_fn_doc_command
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.239944653._hygCtx._hyg.2 = startup_attrs::init_fn_builtin_doc_command
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2207032658._hygCtx._hyg.2 = startup_attrs::init_fn_doc_inline_md
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.647825297._hygCtx._hyg.2 = startup_attrs::init_fn_builtin_doc_inline_md
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.6324635._hygCtx._hyg.2 = startup_attrs::init_fn_doc_block_md
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.627192069._hygCtx._hyg.2 = startup_attrs::init_fn_builtin_doc_block_md
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4 = options_startup::init_fn_linter_doc_deferred
 # register_builtin_option initFns, continued (compiler-ir, for the modules' owners, agreed per module)

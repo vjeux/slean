@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 310cae147697b166
+//! ports.txt fingerprint: 52b7ec410755ba5a
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1334,6 +1334,54 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2" = crate::startup::init_lams::export_entry_map_lam_1 {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1180459801____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.406435892._hygCtx._hyg.2" = crate::startup_attrs::init_fn_doc_code_suggestions {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3012667787._hygCtx._hyg.2" = crate::startup_attrs::init_fn_builtin_doc_code_suggestions {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3012667787____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2433914457._hygCtx._hyg.2" = crate::startup_attrs::init_fn_doc_role {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2433914457____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1425945125._hygCtx._hyg.2" = crate::startup_attrs::init_fn_builtin_doc_role {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1425945125____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4079295832._hygCtx._hyg.2" = crate::startup_attrs::init_fn_doc_code_block {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4079295832____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1743325469._hygCtx._hyg.2" = crate::startup_attrs::init_fn_builtin_doc_code_block {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1743325469____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3302344128._hygCtx._hyg.2" = crate::startup_attrs::init_fn_doc_code_block_suggestions {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3302344128____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.117358691._hygCtx._hyg.2" = crate::startup_attrs::init_fn_builtin_doc_code_block_suggestions {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_117358691____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1190586923._hygCtx._hyg.2" = crate::startup_attrs::init_fn_doc_directive {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1190586923____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4071728719._hygCtx._hyg.2" = crate::startup_attrs::init_fn_builtin_doc_directive {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4071728719____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.470231149._hygCtx._hyg.2" = crate::startup_attrs::init_fn_doc_command {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_470231149____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.239944653._hygCtx._hyg.2" = crate::startup_attrs::init_fn_builtin_doc_command {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_239944653____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2207032658._hygCtx._hyg.2" = crate::startup_attrs::init_fn_doc_inline_md {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2207032658____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.647825297._hygCtx._hyg.2" = crate::startup_attrs::init_fn_builtin_doc_inline_md {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_647825297____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.6324635._hygCtx._hyg.2" = crate::startup_attrs::init_fn_doc_block_md {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_6324635____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.627192069._hygCtx._hyg.2" = crate::startup_attrs::init_fn_builtin_doc_block_md {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_627192069____hygCtx___hyg_2_(x0: void) -> eio ();
     }
     port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2573617544._hygCtx._hyg.4" = crate::options_startup::init_fn_doc_verso_suggestions {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2573617544____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
