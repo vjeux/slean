@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 636838ebeb72c645
+//! ports.txt fingerprint: 60814ded2a741c98
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6418,6 +6418,66 @@ lean_obj::export! {
     port "Lean.Meta.liftMetaM" = crate::generic::lift_meta_m {
         fn l_Lean_Meta_liftMetaM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_liftMetaM___redArg(x2, x3);
+    }
+    port "Lean.Meta.forallTelescope" = crate::generic::forall_telescope {
+        fn l_Lean_Meta_forallTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_forallTelescope___boxed;
+        red_arg l_Lean_Meta_forallTelescope___redArg(x1, x2, x4, x5, x6) boxed l_Lean_Meta_forallTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.forallTelescopeReducing" = crate::generic::forall_telescope_reducing {
+        fn l_Lean_Meta_forallTelescopeReducing(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_forallTelescopeReducing___boxed;
+        red_arg l_Lean_Meta_forallTelescopeReducing___redArg(x1, x2, x4, x5, x6, x7) boxed l_Lean_Meta_forallTelescopeReducing___redArg___boxed;
+    }
+    port "Lean.Meta.forallBoundedTelescope" = crate::generic::forall_bounded_telescope {
+        fn l_Lean_Meta_forallBoundedTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_types::Option<lean_obj::Nat>, x6: lean_obj::Obj, x7: bool, x8: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_forallBoundedTelescope___boxed;
+        red_arg l_Lean_Meta_forallBoundedTelescope___redArg(x1, x2, x4, x5, x6, x7, x8) boxed l_Lean_Meta_forallBoundedTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.lambdaTelescope" = crate::generic::lambda_telescope {
+        fn l_Lean_Meta_lambdaTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_lambdaTelescope___boxed;
+        red_arg l_Lean_Meta_lambdaTelescope___redArg(x1, x2, x4, x5, x6) boxed l_Lean_Meta_lambdaTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.lambdaBoundedTelescope" = crate::generic::lambda_bounded_telescope {
+        fn l_Lean_Meta_lambdaBoundedTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Nat, x6: lean_obj::Obj, x7: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_lambdaBoundedTelescope___boxed;
+        red_arg l_Lean_Meta_lambdaBoundedTelescope___redArg(x1, x2, x4, x5, x6, x7) boxed l_Lean_Meta_lambdaBoundedTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.lambdaLetTelescope" = crate::generic::lambda_let_telescope {
+        fn l_Lean_Meta_lambdaLetTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_lambdaLetTelescope___boxed;
+        red_arg l_Lean_Meta_lambdaLetTelescope___redArg(x1, x2, x4, x5, x6, x7) boxed l_Lean_Meta_lambdaLetTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.letTelescope" = crate::generic::let_telescope {
+        fn l_Lean_Meta_letTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool, x8: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_letTelescope___boxed;
+        red_arg l_Lean_Meta_letTelescope___redArg(x1, x2, x4, x5, x6, x7, x8) boxed l_Lean_Meta_letTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.letBoundedTelescope" = crate::generic::let_bounded_telescope {
+        fn l_Lean_Meta_letBoundedTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_types::Option<lean_obj::Nat>, x6: lean_obj::Obj, x7: bool, x8: bool, x9: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_letBoundedTelescope___boxed;
+        red_arg l_Lean_Meta_letBoundedTelescope___redArg(x1, x2, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_letBoundedTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.mapLetDecl" = crate::generic::map_let_decl {
+        fn l_Lean_Meta_mapLetDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: bool, x9: u8 as lean_types::lean::local_context::LocalDeclKind, x10: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_mapLetDecl___boxed;
+        red_arg l_Lean_Meta_mapLetDecl___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10) boxed l_Lean_Meta_mapLetDecl___redArg___boxed;
+    }
+    port "Lean.Meta.mapLetDeclZeta" = crate::generic::map_let_decl_zeta {
+        fn l_Lean_Meta_mapLetDeclZeta(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: bool, x9: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
+        boxed l_Lean_Meta_mapLetDeclZeta___boxed;
+        red_arg l_Lean_Meta_mapLetDeclZeta___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_mapLetDeclZeta___redArg___boxed;
+    }
+    port "Lean.Meta.mapLetTelescope" = crate::generic::map_let_telescope {
+        fn l_Lean_Meta_mapLetTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool, x8: bool, x9: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_mapLetTelescope___boxed;
+        red_arg l_Lean_Meta_mapLetTelescope___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_mapLetTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.mapLambdaLetTelescope" = crate::generic::map_lambda_let_telescope {
+        fn l_Lean_Meta_mapLambdaLetTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool, x8: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_mapLambdaLetTelescope___boxed;
+        red_arg l_Lean_Meta_mapLambdaLetTelescope___redArg(x1, x2, x3, x4, x5, x6, x7, x8) boxed l_Lean_Meta_mapLambdaLetTelescope___redArg___boxed;
     }
 }
 

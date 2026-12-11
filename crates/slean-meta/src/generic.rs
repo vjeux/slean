@@ -940,3 +940,462 @@ pub fn orelse_merge_errors(
 pub fn lift_meta_m(lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>, x: Obj) -> Obj {
     Closure::from_obj(lift.into_obj()).apply(vec![Obj::boxed(0), x])
 }
+
+/// A `MetaM` wrapper of a continuation of a telescope's free variables and body.
+type Wrap2 = Arc<
+    dyn Fn(
+            &mut MetaM<'_>,
+            &[Obj],
+            &dyn Fn(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<Obj>,
+        ) -> MetaResult<Obj>
+        + Send
+        + Sync,
+>;
+
+/// `map2MetaM f k` with `f` the Rust wrapper `g` of a telescope continuation (`k xs b` gets the
+/// free variables as an array).
+pub fn map2_meta_m(
+    ctl: &MonadControlT<Obj, Obj>,
+    monad: &Monad<Obj>,
+    k: Obj,
+    caps: Vec<Obj>,
+    g: Wrap2,
+) -> Obj {
+    let mut fixed = vec![k];
+    fixed.extend(caps);
+    let f = Closure::from_fn_with(fixed, 1, move |fcaps, args| {
+        // `fun runInBase => f fun xs b => runInBase (k xs b)`.
+        let rib = args.into_iter().next().expect("runInBase");
+        let mut acaps = vec![rib, fcaps[0].clone()];
+        acaps.extend(fcaps[1..].iter().cloned());
+        let g = g.clone();
+        Closure::from_monadic_fn_with::<MetaFamily>(acaps, 0, move |m, acaps, _| {
+            let (rib, k) = (&acaps[0], &acaps[1]);
+            g(m, &acaps[2..], &|m, xs, b| {
+                let xs = lean_obj::LArray::from_vec(xs.to_vec());
+                let kb = Closure::cast_ref(k).apply(vec![xs.into_obj(), b.into_obj()]);
+                let action = Closure::cast_ref(rib).apply(vec![Obj::boxed(0), kb]);
+                run(m, &action)
+            })
+            .map_err(Value::into_obj)
+        })
+        .into_obj()
+    });
+    control_at(ctl, monad, f)
+}
+
+/// An `Option Nat` bound as Rust's.
+fn max_fvars_of(o: &lean_types::Option<Nat>) -> Option<usize> {
+    o.get().map(|n| n.to_small().unwrap_or(usize::MAX))
+}
+
+/// `forallTelescope type k cleanupAnnotations`.
+pub fn forall_telescope(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    ty: Expr,
+    k: Obj,
+    cleanup: bool,
+) -> Obj {
+    map2_meta_m(
+        &ctl,
+        &monad,
+        k,
+        vec![ty.into_obj()],
+        Arc::new(move |m, caps, k| {
+            m.forall_telescope(Expr::cast_ref(&caps[0]).clone(), cleanup, k)
+        }),
+    )
+}
+
+/// `forallTelescopeReducing type k cleanupAnnotations whnfType`.
+pub fn forall_telescope_reducing(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    ty: Expr,
+    k: Obj,
+    cleanup: bool,
+    whnf_type: bool,
+) -> Obj {
+    map2_meta_m(
+        &ctl,
+        &monad,
+        k,
+        vec![ty.into_obj()],
+        Arc::new(move |m, caps, k| {
+            m.forall_telescope_reducing(Expr::cast_ref(&caps[0]).clone(), cleanup, whnf_type, k)
+        }),
+    )
+}
+
+/// `forallBoundedTelescope type maxFVars? k cleanupAnnotations whnfType`.
+#[allow(clippy::too_many_arguments)]
+pub fn forall_bounded_telescope(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    ty: Expr,
+    max_fvars: lean_types::Option<Nat>,
+    k: Obj,
+    cleanup: bool,
+    whnf_type: bool,
+) -> Obj {
+    let max = max_fvars_of(&max_fvars);
+    map2_meta_m(
+        &ctl,
+        &monad,
+        k,
+        vec![ty.into_obj()],
+        Arc::new(move |m, caps, k| {
+            m.forall_telescope_reducing_aux(
+                Expr::cast_ref(&caps[0]).clone(),
+                max,
+                cleanup,
+                whnf_type,
+                k,
+            )
+        }),
+    )
+}
+
+/// `lambdaTelescopeImp e consumeLambda consumeLet preserveNondepLet nondepLetOnly maxFVars? k
+/// cleanupAnnotations` over a telescope continuation.
+#[allow(clippy::too_many_arguments)]
+fn lambda_telescope_with(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    e: Expr,
+    k: Obj,
+    consume_lambda: bool,
+    consume_let: bool,
+    preserve_nondep_let: bool,
+    nondep_let_only: bool,
+    max_fvars: Option<usize>,
+    cleanup: bool,
+) -> Obj {
+    map2_meta_m(
+        &ctl,
+        &monad,
+        k,
+        vec![e.into_obj()],
+        Arc::new(move |m, caps, k| {
+            crate::imports::lambda_telescope_imp(
+                m,
+                Expr::cast_ref(&caps[0]).clone(),
+                consume_lambda,
+                consume_let,
+                preserve_nondep_let,
+                nondep_let_only,
+                max_fvars,
+                cleanup,
+                k,
+            )
+        }),
+    )
+}
+
+/// `lambdaTelescope e k cleanupAnnotations`.
+pub fn lambda_telescope(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    e: Expr,
+    k: Obj,
+    cleanup: bool,
+) -> Obj {
+    lambda_telescope_with(ctl, monad, e, k, true, false, true, false, None, cleanup)
+}
+
+/// `lambdaBoundedTelescope e maxFVars k cleanupAnnotations`.
+pub fn lambda_bounded_telescope(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    e: Expr,
+    max_fvars: Nat,
+    k: Obj,
+    cleanup: bool,
+) -> Obj {
+    let max = Some(max_fvars.to_small().unwrap_or(usize::MAX));
+    lambda_telescope_with(ctl, monad, e, k, true, false, true, false, max, cleanup)
+}
+
+/// `lambdaLetTelescope e k cleanupAnnotations preserveNondepLet`.
+pub fn lambda_let_telescope(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    e: Expr,
+    k: Obj,
+    cleanup: bool,
+    preserve_nondep_let: bool,
+) -> Obj {
+    lambda_telescope_with(
+        ctl,
+        monad,
+        e,
+        k,
+        true,
+        true,
+        preserve_nondep_let,
+        false,
+        None,
+        cleanup,
+    )
+}
+
+/// `letTelescope e k cleanupAnnotations preserveNondepLet nondepLetOnly`.
+#[allow(clippy::too_many_arguments)]
+pub fn let_telescope(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    e: Expr,
+    k: Obj,
+    cleanup: bool,
+    preserve_nondep_let: bool,
+    nondep_let_only: bool,
+) -> Obj {
+    lambda_telescope_with(
+        ctl,
+        monad,
+        e,
+        k,
+        false,
+        true,
+        preserve_nondep_let,
+        nondep_let_only,
+        None,
+        cleanup,
+    )
+}
+
+/// `letBoundedTelescope e maxFVars? k cleanupAnnotations preserveNondepLet nondepLetOnly`.
+#[allow(clippy::too_many_arguments)]
+pub fn let_bounded_telescope(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    e: Expr,
+    max_fvars: lean_types::Option<Nat>,
+    k: Obj,
+    cleanup: bool,
+    preserve_nondep_let: bool,
+    nondep_let_only: bool,
+) -> Obj {
+    let max = max_fvars_of(&max_fvars);
+    lambda_telescope_with(
+        ctl,
+        monad,
+        e,
+        k,
+        false,
+        true,
+        preserve_nondep_let,
+        nondep_let_only,
+        max,
+        cleanup,
+    )
+}
+
+/// `do f (← kx)` in `n`: `bind kx fun b => monadLift (f b)`, with `f b` the `MetaM` action
+/// `meta` builds from `b` (its captures `caps` first).
+fn bind_lift(
+    monad: &Monad<Obj>,
+    lift: &lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    kx: Obj,
+    caps: Vec<Obj>,
+    meta: fn(&mut MetaM<'_>, &[Obj], Expr) -> MetaResult<Expr>,
+) -> Obj {
+    let mut fixed = vec![lift.obj().clone()];
+    fixed.extend(caps);
+    let cont = Closure::from_fn_with(fixed, 1, move |fcaps, args| {
+        let b = args.into_iter().next().expect("the continuation's value");
+        let mut acaps = vec![b];
+        acaps.extend(fcaps[1..].iter().cloned());
+        let action = Closure::from_monadic_fn_with::<MetaFamily>(acaps, 0, move |m, acaps, _| {
+            meta(m, &acaps[1..], Expr::cast_ref(&acaps[0]).clone())
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        });
+        Closure::cast_ref(&fcaps[0]).apply(vec![Obj::boxed(0), action.into_obj()])
+    });
+    Closure::from_obj(dict_field(monad.obj(), 1)).apply(vec![
+        Obj::boxed(0),
+        Obj::boxed(0),
+        kx,
+        cont.into_obj(),
+    ])
+}
+
+/// `mkLetFVars xs b (usedLetOnly) (generalizeNondepLet := false)` (`caps`: `xs`, `usedLetOnly`).
+fn mk_let_fvars_cap(m: &mut MetaM<'_>, caps: &[Obj], b: Expr) -> MetaResult<Expr> {
+    crate::binding::exports::mk_let_fvars(
+        m,
+        lean_obj::LArray::<Expr>::cast_ref(&caps[0]),
+        b,
+        caps[1].unbox() == Some(1),
+        false,
+        BinderInfo::Implicit,
+    )
+}
+
+/// `mkLambdaFVars xs b (usedLetOnly) (generalizeNondepLet := false)`.
+fn mk_lambda_fvars_cap(m: &mut MetaM<'_>, caps: &[Obj], b: Expr) -> MetaResult<Expr> {
+    crate::binding::mk_lambda_fvars(
+        m,
+        lean_obj::LArray::<Expr>::cast_ref(&caps[0]),
+        b,
+        false,
+        caps[1].unbox() == Some(1),
+        false,
+        false,
+        BinderInfo::Implicit,
+    )
+}
+
+/// `b.replaceFVarsM xs vs`.
+fn replace_fvars_cap(m: &mut MetaM<'_>, caps: &[Obj], b: Expr) -> MetaResult<Expr> {
+    crate::basic_misc::replace_fvars_m(
+        m,
+        b,
+        lean_obj::LArray::<Expr>::cast_ref(&caps[0]),
+        lean_obj::LArray::<Expr>::cast_ref(&caps[1]),
+    )
+}
+
+/// `mapLetDecl name type val k nondep kind usedLetOnly`: `withLetDecl` whose continuation
+/// abstracts the new variable out of `k x` with `mkLetFVars`.
+#[allow(clippy::too_many_arguments)]
+pub fn map_let_decl(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    name: Name,
+    ty: Expr,
+    val: Expr,
+    k: Obj,
+    nondep: bool,
+    kind: LocalDeclKind,
+    used_let_only: bool,
+) -> Obj {
+    let kk = Closure::from_fn_with(
+        vec![k, monad.clone().into_obj(), lift.into_obj()],
+        1,
+        move |caps, args| {
+            let x = args.into_iter().next().expect("the new variable");
+            let kx = Closure::cast_ref(&caps[0]).apply(vec![x.clone()]);
+            let xs = lean_obj::LArray::from_vec(vec![Expr::from_obj(x)]);
+            bind_lift(
+                Monad::cast_ref(&caps[1]),
+                lean_types::init::prelude::MonadLiftT::cast_ref(&caps[2]),
+                kx,
+                vec![xs.into_obj(), Obj::boxed(used_let_only as usize)],
+                mk_let_fvars_cap,
+            )
+        },
+    );
+    with_let_decl(ctl, monad, name, ty, val, kk.into_obj(), nondep, kind)
+}
+
+/// `mapLetDeclZeta name type rhs k nondep kind`: `withLetDecl` whose continuation replaces the
+/// new variable by `rhs` in `k x`.
+#[allow(clippy::too_many_arguments)]
+pub fn map_let_decl_zeta(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    name: Name,
+    ty: Expr,
+    rhs: Expr,
+    k: Obj,
+    nondep: bool,
+    kind: LocalDeclKind,
+) -> Obj {
+    let kk = Closure::from_fn_with(
+        vec![
+            k,
+            monad.clone().into_obj(),
+            lift.into_obj(),
+            rhs.clone().into_obj(),
+        ],
+        1,
+        |caps, args| {
+            let x = args.into_iter().next().expect("the new variable");
+            let kx = Closure::cast_ref(&caps[0]).apply(vec![x.clone()]);
+            let xs = lean_obj::LArray::from_vec(vec![Expr::from_obj(x)]);
+            let vs = lean_obj::LArray::from_vec(vec![Expr::cast_ref(&caps[3]).clone()]);
+            bind_lift(
+                Monad::cast_ref(&caps[1]),
+                lean_types::init::prelude::MonadLiftT::cast_ref(&caps[2]),
+                kx,
+                vec![xs.into_obj(), vs.into_obj()],
+                replace_fvars_cap,
+            )
+        },
+    );
+    with_let_decl(ctl, monad, name, ty, rhs, kk.into_obj(), nondep, kind)
+}
+
+/// The continuation `fun xs b => do rebuild xs (← k xs b)` of the map-telescopes.
+fn rebuild_telescope_k(
+    monad: &Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    k: Obj,
+    used_let_only: bool,
+    rebuild: fn(&mut MetaM<'_>, &[Obj], Expr) -> MetaResult<Expr>,
+) -> Obj {
+    Closure::from_fn_with(
+        vec![k, monad.clone().into_obj(), lift.into_obj()],
+        2,
+        move |caps, args| {
+            let mut args = args.into_iter();
+            let xs = args.next().expect("the telescope's variables");
+            let b = args.next().expect("the telescope's body");
+            let kxb = Closure::cast_ref(&caps[0]).apply(vec![xs.clone(), b]);
+            bind_lift(
+                Monad::cast_ref(&caps[1]),
+                lean_types::init::prelude::MonadLiftT::cast_ref(&caps[2]),
+                kxb,
+                vec![xs, Obj::boxed(used_let_only as usize)],
+                rebuild,
+            )
+        },
+    )
+    .into_obj()
+}
+
+/// `mapLetTelescope e k cleanupAnnotations preserveNondepLet nondepLetOnly usedLetOnly`.
+#[allow(clippy::too_many_arguments)]
+pub fn map_let_telescope(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    e: Expr,
+    k: Obj,
+    cleanup: bool,
+    preserve_nondep_let: bool,
+    nondep_let_only: bool,
+    used_let_only: bool,
+) -> Obj {
+    let kk = rebuild_telescope_k(&monad, lift, k, used_let_only, mk_let_fvars_cap);
+    let_telescope(
+        ctl,
+        monad,
+        e,
+        kk,
+        cleanup,
+        preserve_nondep_let,
+        nondep_let_only,
+    )
+}
+
+/// `mapLambdaLetTelescope e k cleanupAnnotations preserveNondepLet usedLetOnly`.
+#[allow(clippy::too_many_arguments)]
+pub fn map_lambda_let_telescope(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    e: Expr,
+    k: Obj,
+    cleanup: bool,
+    preserve_nondep_let: bool,
+    used_let_only: bool,
+) -> Obj {
+    let kk = rebuild_telescope_k(&monad, lift, k, used_let_only, mk_lambda_fvars_cap);
+    lambda_let_telescope(ctl, monad, e, kk, cleanup, preserve_nondep_let)
+}
