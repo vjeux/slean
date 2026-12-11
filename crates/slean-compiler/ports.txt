@@ -1219,7 +1219,6 @@ _private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.initFn._@.Lean.Compi
 _private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ElimDeadBranches.3955956072._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_elim_dead_branches
 _private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.400919853._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_main
 _private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Passes.1750802602._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_passes
-_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Specialize.4224660852._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_specialize
 _private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SpecInfo.513551779._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_spec_info
 Lean.Compiler.LCNF.normalizeFVarIds = lcnf::internalize::normalize_fvar_ids
 
