@@ -203,6 +203,7 @@ Lean.Elab.Structural.Positions.mapMwith = pre_definition::structural::basic::pos
 _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespaceRelative = command::with_weak_namespace::resolve_namespace_relative
 _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.withWeakNamespace._redArg = command::with_weak_namespace::with_weak_namespace_red_arg (via Lean.Elab.Command.CommandElabM)
 _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.elabWithWeakNamespace = command::with_weak_namespace::elab_with_weak_namespace
+_private.Lean.Elab.GenInjective.0.Lean.Elab.Command.elabGenInjectiveTheorems = gen_injective::elab_gen_injective_theorems
 Lean.Elab.Structural.IndGroupInfo.ofInductiveVal = pre_definition::structural::ind_group_info::of_inductive_val
 Lean.Elab.Structural.IndGroupInfo.numMotives = pre_definition::structural::ind_group_info::num_motives
 Lean.Elab.Structural.IndGroupInfo.brecOnName = pre_definition::structural::ind_group_info::brec_on_name
