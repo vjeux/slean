@@ -350,3 +350,36 @@ pub fn get_proof_with_fresh_mvar_levels(
         ),
     )
 }
+
+// `Origin`'s `BEq` and `Hashable` instances (by `key`), built as Lean builds them: paps over
+// their lambdas.
+
+lean_obj::import! {
+    pap fn origin_beq_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqOrigin___lam__0___boxed" / 2;
+    pap fn origin_hash_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableOrigin___lam__0___boxed" / 1;
+}
+
+/// `instBEqOrigin`'s `beq a b := a.key == b.key`.
+pub fn inst_beq_origin_lam(a: &Obj, b: &Obj) -> u8 {
+    use lean_types::derive::BEq;
+    key(Origin::cast_ref(a)).beq(&key(Origin::cast_ref(b))) as u8
+}
+
+/// `instHashableOrigin`'s `hash a := hash a.key`.
+pub fn inst_hashable_origin_lam(a: &Obj) -> u64 {
+    lean_types::derive::Hashable::hash(&key(Origin::cast_ref(a)))
+}
+
+/// `instBEqOrigin`.
+pub fn inst_beq_origin() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(origin_beq_closure()));
+    V.get().clone()
+}
+
+/// `instHashableOrigin`.
+pub fn inst_hashable_origin() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(origin_hash_closure()));
+    V.get().clone()
+}

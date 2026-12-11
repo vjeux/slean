@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 01bbf9756d3823e3
+//! ports.txt fingerprint: 336bacb4fea8eba6
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10133,6 +10133,31 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_mkCnstrNorm0(x0: lean_types::lean::meta::sym::arith::types::Order, x1: lean_types::lean::expr::Expr, x2: u8 as lean_types::lean::meta::tactic::grind::order::types::CnstrKind, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
         boxed l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_mkCnstrNorm0___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_order_util_pending;
+    global l_Lean_Meta_Grind_Order_instOrdWeight = crate::order::order_m::inst_ord_weight;
+    global l_Lean_Meta_Grind_Order_instAddWeight = crate::order::order_m::inst_add_weight;
+    port "Lean.Meta.Grind.Order.instToStringWeight._lam_0" = crate::order::order_m::inst_to_string_weight_lam {
+        fn l_Lean_Meta_Grind_Order_instToStringWeight___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Order_instToStringWeight___lam__0___boxed;
+    }
+    global l_Lean_Meta_Grind_Order_instToStringWeight = crate::order::order_m::inst_to_string_weight;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_theorems_pending;
+    port "Lean.Meta.Grind.instBEqOrigin._lam_0" = crate::theorems::inst_beq_origin_lam {
+        fn l_Lean_Meta_Grind_instBEqOrigin___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_Grind_instBEqOrigin___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.instHashableOrigin._lam_0" = crate::theorems::inst_hashable_origin_lam {
+        fn l_Lean_Meta_Grind_instHashableOrigin___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lean_Meta_Grind_instHashableOrigin___lam__0___boxed;
+    }
+    global l_Lean_Meta_Grind_instBEqOrigin = crate::theorems::inst_beq_origin;
+    global l_Lean_Meta_Grind_instHashableOrigin = crate::theorems::inst_hashable_origin;
 }
 
 lean_obj::export! {
