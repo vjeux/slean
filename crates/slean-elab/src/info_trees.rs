@@ -15,9 +15,6 @@ lean_obj::import! {
     /// `elabCommand stx`.
     fn elab_command(m: &mut CommandM<'_>, stx: Syntax) -> Result<Obj, Exception> =
         "l_Lean_Elab_Command_elabCommand"(stx, m..2);
-    /// `logError msg` at `CommandElabM`, as compiled `elabInfoTrees` specializes it.
-    fn log_error(m: &mut CommandM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logError___at___00Lean_Elab_Tactic_InfoTrees_elabInfoTrees_spec__1"(msg, m..2);
     /// `logInfoAt ref msg` at `CommandElabM` (compiled `elabTimeCmd`'s specialization).
     fn log_info_at(m: &mut CommandM<'_>, r#ref: &Syntax, msg: MessageData) -> Result<Obj, Exception> =
         "l_Lean_logInfoAt___at___00Lean_Elab_Time_elabTimeCmd_spec__1"(r#ref, msg, m..2);
@@ -37,7 +34,7 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
         let msg = lean_calls::lean::message::string_to_message_data(LString::new(
             "Info trees are disabled, can not use `#info_trees`.",
         ));
-        log_error(m, msg)?;
+        slean_core::rt::log::log_error(m, msg)?;
         return Ok(());
     }
     elab_command(m, cmd)?;

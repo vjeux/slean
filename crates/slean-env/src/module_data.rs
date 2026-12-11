@@ -224,7 +224,8 @@ pub fn save_module_data_parts(
 ) -> Result<Obj, IoError> {
     let mut cs: LOption<Obj> = LOption::none();
     for p in parts.iter() {
-        let c = orig::save_module_data_parts_unsafe_1(m, cs, p.fst(), p.snd())?;
+        // `unsafe CompactedRegion.save fname mod data #[] cs`
+        let c = region::save(p.fst(), m, p.snd(), &LArray::new(), cs, 0)?;
         cs = LOption::some(c);
     }
     Ok(Obj::boxed(0))
@@ -236,7 +237,7 @@ pub fn read_module_data_parts(
     let mut dep_regions: LArray<CompactedRegion> = LArray::new();
     let mut result = LArray::new();
     for fname in fnames.iter() {
-        let part = orig::read_module_data_parts_unsafe_1(fname, &dep_regions)?;
+        let part = region::read(fname, &dep_regions)?;
         dep_regions = dep_regions.push(part.snd().clone());
         result = result.push(part);
     }
@@ -244,11 +245,23 @@ pub fn read_module_data_parts(
 }
 /// `saveModuleData fname mod data`.
 pub fn save_module_data(fname: &FilePath, m: &Name, data: &ModuleData) -> Result<Obj, IoError> {
-    orig::save_module_data_unsafe_1(fname, m, data).map(|_| Obj::boxed(0))
+    region::save(fname, m, data, &LArray::new(), LOption::none(), 0).map(|_| Obj::boxed(0))
 }
 /// `readModuleData fname`.
 pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
-    orig::read_module_data_unsafe_1(fname)
+    region::read(fname, &LArray::new())
+}
+
+mod region {
+    lean_obj::import! {
+        /// `CompactedRegion.read (α := ModuleData) fname depRegions` (Lean source:
+        /// src/Lean/CompactedRegion.lean; an extern of the runtime).
+        pub fn read(fname: &lean_types::init::system::file_path::FilePath, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::ModuleData, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "lean_compacted_region_read";
+        /// `Array.set!` out of range: the runtime's index panic, the array unchanged.
+        pub fn array_set_panic(a: lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj = "lean_array_set_panic";
+        /// `CompactedRegion.save fname key data depRegions prev allowClosures`.
+        pub fn save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_types::lean::environment::ModuleData, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, prev: lean_types::Option<lean_obj::Obj>, allow_closures: u8) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_save";
+    }
 }
 
 // ----- The import's helpers -----
@@ -272,6 +285,25 @@ pub fn mk_ext_name_map(starting_at: Nat) -> Result<HashMap<Name, Nat>, IoError> 
     }
     Ok(result)
 }
+type Pees = lean_types::lean::environment::PersistentEnvExtensionState<Obj, Obj>;
+/// A type-erased extension state, as a `PersistentEnvExtensionState`.
+fn pees(s: Obj) -> Pees {
+    Pees::from_obj(s)
+}
+/// `extDescrs[entryIdx]!`.
+fn ext_descr_bang<'e>(descrs: &'e LArray<Ext>, idx: &Nat) -> &'e Ext {
+    idx.to_u64()
+        .and_then(|i| descrs.get(i as usize))
+        .expect("an index of mkExtNameMap")
+}
+/// `a.set! i v` (out of range, `a` after the runtime's index panic).
+fn array_set_bang<T: Value>(a: LArray<T>, i: usize, v: T) -> LArray<T> {
+    if i < a.len() {
+        a.set(i, v)
+    } else {
+        LArray::from_obj(region::array_set_panic(a.into_obj(), v.into_obj()))
+    }
+}
 /// `setImportedEntries states mods startingAt`: the extensions from `startingAt` get one entry
 /// array per module, then each module's entries go to their extension.
 pub fn set_imported_entries(
@@ -283,19 +315,26 @@ pub fn set_imported_entries(
     let ext_descrs = persistent_env_extensions();
     let start = starting_at.to_u64().map_or(usize::MAX, |s| s as usize);
     for d in ext_descrs.iter().skip(start) {
-        states = orig::set_imported_entries_unsafe_1(mods.clone(), d, states);
+        // `{ s with importedEntries := .replicate mods.size #[] }`
+        states = crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
+            pees(s)
+                .with_imported_entries(LArray::replicate(mods.len(), LArray::new()))
+                .into_obj()
+        });
     }
     let ext_name_idx = mk_ext_name_map(starting_at.clone())?;
     for (mod_idx, m) in mods.iter().enumerate() {
         for e in m.entries().iter() {
             if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
-                states = orig::set_imported_entries_unsafe_4(
-                    &ext_descrs,
-                    Nat::from_u64(mod_idx as u64),
-                    states,
-                    e.snd().clone(),
-                    entry_idx,
-                );
+                // `{ s with importedEntries := s.importedEntries.set! modIdx entries }`
+                let d = ext_descr_bang(&ext_descrs, entry_idx);
+                let entries = e.snd().clone();
+                states =
+                    crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
+                        let s = pees(s);
+                        let ie = array_set_bang(s.imported_entries().clone(), mod_idx, entries);
+                        s.with_imported_entries(ie).into_obj()
+                    });
             }
         }
     }
@@ -313,14 +352,21 @@ pub fn set_imported_ir_entries(
     for (mod_idx, m) in mods.iter().enumerate() {
         for e in m.entries().iter() {
             if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
-                states = orig::set_imported_ir_entries_unsafe_1(
-                    mods.clone(),
-                    &ext_descrs,
-                    Nat::from_u64(mod_idx as u64),
-                    states,
-                    e.snd().clone(),
-                    entry_idx,
-                );
+                // `importedEntries` one array per module once the extension has entries
+                let d = ext_descr_bang(&ext_descrs, entry_idx);
+                let entries = e.snd().clone();
+                let n = mods.len();
+                states =
+                    crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
+                        let s = pees(s);
+                        let ie = if s.imported_entries().is_empty() {
+                            LArray::replicate(n, LArray::new())
+                        } else {
+                            s.imported_entries().clone()
+                        };
+                        let ie = array_set_bang(ie, mod_idx, entries);
+                        s.with_imported_entries(ie).into_obj()
+                    });
             }
         }
     }
@@ -339,14 +385,17 @@ pub fn read_module_data_parts_of_mod(
             name_string(&m)
         )));
     }
-    let main = orig::read_module_data_parts_of_mod_unsafe_1(&m_file)?;
+    let main = region::read(&m_file, &LArray::new())?;
     if !main.fst().is_module() {
         return Ok(LArray::from_vec(vec![main]));
     }
     let s_file = adjust_file_name(m_file.clone(), OLeanLevel::Server);
-    let server = orig::read_module_data_parts_of_mod_unsafe_4(main.clone(), &s_file)?;
+    let server = region::read(&s_file, &LArray::from_vec(vec![main.snd().clone()]))?;
     let p_file = adjust_file_name(m_file, OLeanLevel::Private);
-    let private = orig::unsafe_7(main.clone(), server.clone(), &p_file)?;
+    let private = region::read(
+        &p_file,
+        &LArray::from_vec(vec![main.snd().clone(), server.snd().clone()]),
+    )?;
     Ok(LArray::from_vec(vec![main, server, private]))
 }
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
@@ -356,9 +405,9 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     if !lean_calls::init::system::io::path_exists(&ir_sig_file) {
         return Ok(LArray::new());
     }
-    let ir_sig = orig::read_ir_parts_of_mod_unsafe_1(&ir_sig_file)?;
+    let ir_sig = region::read(&ir_sig_file, &LArray::new())?;
     let ir_file = slean_data::util::path::file_path_with_extension(&m_file, "ir");
-    let ir = orig::read_ir_parts_of_mod_unsafe_4(ir_sig.clone(), &ir_file)?;
+    let ir = region::read(&ir_file, &LArray::from_vec(vec![ir_sig.snd().clone()]))?;
     Ok(LArray::from_vec(vec![ir_sig, ir]))
 }
 fn user_error(msg: &str) -> IoError {
@@ -972,7 +1021,7 @@ pub fn finalize_import(
             md_arr.clone(),
         )
     };
-    let ext_gens = lean_calls::lean::environment::ensure_gens_array_size(LArray::new())?;
+    let ext_gens = crate::environment::ensure_gens_array_size_port(LArray::new());
     let base = |constants, exts: LArray<Obj>, ir_exts: LArray<Obj>, regions| {
         KernelEnvironment::mk(
             constants,
