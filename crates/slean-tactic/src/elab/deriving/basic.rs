@@ -75,9 +75,52 @@ pub fn get_class_name(m: &mut CoreM<'_>, view: &DerivingClassView) -> TacticResu
     )
 }
 
+lean_obj::global! {
+    /// `Lean.Elab.derivingHandlersRef : IO.Ref (NameMap (List DerivingHandler))`.
+    pub static DERIVING_HANDLERS_REF: lean_obj::Obj = "l_Lean_Elab_derivingHandlersRef";
+}
+
+/// `registerDerivingHandler className handler`: during initialization only, `className` made
+/// derivable and `handler` put first in its handler list.
+pub fn register_deriving_handler(
+    class_name: Name,
+    handler: lean_obj::Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::prelude::*;
+    if !lean_calls::lean::importing_flag::initializing() {
+        return Err(lean_calls::init::system::io_error::user_error(
+            lean_obj::LString::new(
+                "failed to register deriving handler, it can only be registered during initialization",
+            ),
+        ));
+    }
+    lean_calls::lean::elab::term::term_elab_m::register_derivable_class(class_name.clone())?;
+    let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(DERIVING_HANDLERS_REF.get().clone())
+        .expect("IO.Ref");
+    r.modify(|m| {
+        let found: lean_types::Option<lean_types::List<lean_obj::Obj>> =
+            lean_calls::lean::data::name_map::basic::find_q(&m, &class_name);
+        let hs = match found.get() {
+            Some(l) => lean_types::List::cons(handler, l.clone()),
+            None => lean_types::List::from_vec(vec![handler]),
+        };
+        lean_calls::lean::data::name_map::basic::name_map_insert(m, class_name, hs).into_obj()
+    });
+    Ok(())
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    /// `registerDerivingHandler className handler`.
+    pub fn register_deriving_handler(
+        class_name: Name,
+        handler: lean_obj::Obj,
+    ) -> Result<(), lean_types::init::system::io_error::Error> {
+        crate::init_ports();
+        super::register_deriving_handler(class_name, handler)
+    }
 
     /// `DerivingClassView.ofSyntax stx`.
     pub fn deriving_class_view_of_syntax(

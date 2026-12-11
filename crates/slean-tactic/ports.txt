@@ -909,3 +909,4 @@ Lean.Elab.Tactic.Cbv.evalCbv = elab::tactic::cbv::exports::eval_cbv
 Lean.Elab.Tactic.Cbv.evalDecideCbv = elab::tactic::cbv::exports::eval_decide_cbv
 Lean.Elab.Tactic.Doc.firstTacticTokens = elab::tactic::doc::exports::first_tactic_tokens
 _private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.docCommentMarkdown = elab::tactic::doc::exports::doc_comment_markdown
+# pending (batch off until the landing gate): Lean.Elab.registerDerivingHandler = elab::deriving::basic::exports::register_deriving_handler
