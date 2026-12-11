@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5334667b748ca79c
+//! ports.txt fingerprint: 068828cee3d71a81
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -2464,6 +2464,23 @@ lean_obj::export! {
     port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.maybeWithoutTopLevelHighlight" = crate::server::file_worker::widget_requests::popups::private_entries::maybe_without_top_level_highlight_e {
         fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_makePopup_maybeWithoutTopLevelHighlight(x0: bool, x1: &lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>;
         boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_makePopup_maybeWithoutTopLevelHighlight___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.findTaggedTextMatches" = crate::server::file_worker::widget_requests::popups::private_entries::find_tagged_text_matches_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_findTaggedTextMatches(x0: _ O, x1: lean_obj::LString, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::LArray<lean_types::init::prelude::PosRaw>;
+        red_arg l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_findTaggedTextMatches___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightTaggedText" = crate::server::file_worker::widget_requests::popups::private_entries::highlight_tagged_text_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightTaggedText(x0: _ O, x1: _ O, x2: lean_obj::LString, x3: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::Prod<lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>, lean_types::Boxed<bool>>;
+        red_arg l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightTaggedText___redArg(x2, x3, x4, x5, x6);
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightTaggedText.go" = crate::server::file_worker::widget_requests::popups::private_entries::highlight_tagged_text_go_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightTaggedText_go(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>, x5: lean_types::lean::server::file_worker::widget_requests::TaggedTextHighlightState) -> lean_obj::Obj;
+        red_arg l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightTaggedText_go___redArg(x2, x3, x4, x5);
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.go" = crate::server::file_worker::widget_requests::popups::private_entries::highlight_interactive_message_with_exprs_go_e {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightInteractiveMessageWithExprs_go(x0: lean_types::lean::widget::interactive_diagnostic::MsgEmbed, x1: &lean_obj::Obj, x2: lean_types::lean::server::file_worker::widget_requests::TaggedTextHighlightState) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightInteractiveMessageWithExprs_go___boxed;
+        red_arg l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightInteractiveMessageWithExprs_go___redArg(x0, x2);
     }
     port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopup" = crate::server::file_worker::widget_requests::popups::private_entries::pp_expr_for_popup_e {
         fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_makePopup_ppExprForPopup(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo> via lean_types::monad::MetaM<'_>;

@@ -637,6 +637,32 @@ pub mod popups {
         tt_map(msg, &highlighted_msg_embed_of)
     }
 
+    /// `highlightInteractiveMessageWithExprs.go e _`: expressions highlighted in the same state, the
+    /// rest as they are.
+    pub(crate) fn highlight_interactive_message_with_exprs_go(
+        e: &Obj,
+        s: TaggedTextHighlightState,
+    ) -> (Obj, TaggedTextHighlightState) {
+        match WMsgEmbed::cast_ref(e).view() {
+            WMsgEmbedView::Expr { a0 } => {
+                let (tt, s) = highlight_tagged_text_go(
+                    &Value::from_obj(a0.clone().into_obj()),
+                    &HighlightedSubexprInfo::highlighted().into_obj(),
+                    &subexpr_tag,
+                    s,
+                );
+                (
+                    HighlightedMsgEmbed::expr(Value::from_obj(tt.into_obj())).into_obj(),
+                    s,
+                )
+            }
+            _ => (
+                highlighted_msg_embed_of(WMsgEmbed::cast_ref(e)).into_obj(),
+                s,
+            ),
+        }
+    }
+
     /// `highlightInteractiveMessageWithExprs query msg`: matches highlighted in the message text and
     /// inside its expressions.
     pub(crate) fn highlight_interactive_message_with_exprs(
@@ -652,33 +678,12 @@ pub mod popups {
                 _ => LString::new(""),
             }
         };
-        // `go`: expressions highlighted in the same state, the rest as they are.
-        let go = |e: &Obj, s: TaggedTextHighlightState| -> (Obj, TaggedTextHighlightState) {
-            match WMsgEmbed::cast_ref(e).view() {
-                WMsgEmbedView::Expr { a0 } => {
-                    let (tt, s) = highlight_tagged_text_go(
-                        &Value::from_obj(a0.clone().into_obj()),
-                        &HighlightedSubexprInfo::highlighted().into_obj(),
-                        &subexpr_tag,
-                        s,
-                    );
-                    (
-                        HighlightedMsgEmbed::expr(Value::from_obj(tt.into_obj())).into_obj(),
-                        s,
-                    )
-                }
-                _ => (
-                    highlighted_msg_embed_of(WMsgEmbed::cast_ref(e)).into_obj(),
-                    s,
-                ),
-            }
-        };
         let (tt, b) = highlight_tagged_text(
             query,
             &Value::from_obj(msg.clone().into_obj()),
             &HighlightedMsgEmbed::highlighted().into_obj(),
             &to_text,
-            &go,
+            &highlight_interactive_message_with_exprs_go,
         );
         (Value::from_obj(tt.into_obj()), b)
     }
@@ -881,6 +886,84 @@ pub mod popups {
     /// The private helpers' compiled entries (Lean/Server/FileWorker/WidgetRequests.lean).
     pub mod private_entries {
         use super::*;
+
+        lean_obj::import! {
+            pap fn highlight_go_pap(a: Obj, b: Obj, highlighted: Obj, highlight_tag: Obj) -> Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightTaggedText_go" / 6;
+        }
+
+        /// The compiled `toText : α → String`.
+        fn to_text_of(to_text: &Obj) -> impl Fn(&Obj) -> LString + '_ {
+            move |a| LString::from_obj(Closure::cast_ref(to_text).apply1(a.clone()))
+        }
+        /// The compiled `highlightTag t go : StateM TaggedTextHighlightState β`, given `go` (the
+        /// compiled `highlightTaggedText.go` over the same `highlighted` and `highlightTag`).
+        fn highlight_tag_of<'a>(
+            highlighted: &'a Obj,
+            highlight_tag: &'a Obj,
+        ) -> impl Fn(&Obj, TaggedTextHighlightState) -> (Obj, TaggedTextHighlightState) + 'a
+        {
+            move |t, s| {
+                let go = highlight_go_pap(
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                    highlighted.clone(),
+                    highlight_tag.clone(),
+                );
+                let r =
+                    Closure::cast_ref(highlight_tag).apply3(t.clone(), go.into_obj(), s.into_obj());
+                let p = Prod::<Obj, TaggedTextHighlightState>::from_obj(r);
+                (p.fst().clone(), p.snd().clone())
+            }
+        }
+        /// `findTaggedTextMatches query tt toText`.
+        pub fn find_tagged_text_matches_e(
+            query: LString,
+            tt: TT<Obj>,
+            to_text: Obj,
+        ) -> LArray<PosRaw> {
+            super::find_tagged_text_matches(&query, &tt, &to_text_of(&to_text))
+        }
+        /// `highlightTaggedText query tt highlighted toText highlightTag`.
+        pub fn highlight_tagged_text_e(
+            query: LString,
+            tt: TT<Obj>,
+            highlighted: Obj,
+            to_text: Obj,
+            highlight_tag: Obj,
+        ) -> Prod<TT<Obj>, lean_types::Boxed<bool>> {
+            let (tt, b) = super::highlight_tagged_text(
+                &query,
+                &tt,
+                &highlighted,
+                &to_text_of(&to_text),
+                &highlight_tag_of(&highlighted, &highlight_tag),
+            );
+            Prod::new(tt, lean_types::Boxed::new(b))
+        }
+        /// `highlightTaggedText.go highlighted highlightTag tt` (in `StateM`: the pair).
+        pub fn highlight_tagged_text_go_e(
+            highlighted: Obj,
+            highlight_tag: Obj,
+            tt: TT<Obj>,
+            s: TaggedTextHighlightState,
+        ) -> Obj {
+            let (tt, s) = super::highlight_tagged_text_go(
+                &tt,
+                &highlighted,
+                &highlight_tag_of(&highlighted, &highlight_tag),
+                s,
+            );
+            Prod::new(tt, s).into_obj()
+        }
+        /// `highlightInteractiveMessageWithExprs.go e _` (in `StateM`: the pair).
+        pub fn highlight_interactive_message_with_exprs_go_e(
+            e: lean_types::lean::widget::interactive_diagnostic::MsgEmbed,
+            _go: &Obj,
+            s: TaggedTextHighlightState,
+        ) -> Obj {
+            let (r, s) = super::highlight_interactive_message_with_exprs_go(e.as_obj(), s);
+            Prod::new(r, s).into_obj()
+        }
 
         /// `makePopup.maybeWithoutTopLevelHighlight explicit tt`.
         pub fn maybe_without_top_level_highlight_e(

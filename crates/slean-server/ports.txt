@@ -1117,6 +1117,10 @@ Lean.IR.emitLLVM = compiler::ir::emit_llvm::emit_llvm
 # unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toCName._redArg
 # unreferenced (oracle refscan 2873d704: no reference outside Lean.Compiler.IR.EmitLLVM's own On or replaced declarations): Lean.IR.EmitLLVM.toLLVMType
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.maybeWithoutTopLevelHighlight = server::file_worker::widget_requests::popups::private_entries::maybe_without_top_level_highlight_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.findTaggedTextMatches = server::file_worker::widget_requests::popups::private_entries::find_tagged_text_matches_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightTaggedText = server::file_worker::widget_requests::popups::private_entries::highlight_tagged_text_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightTaggedText.go = server::file_worker::widget_requests::popups::private_entries::highlight_tagged_text_go_e
+_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.go = server::file_worker::widget_requests::popups::private_entries::highlight_interactive_message_with_exprs_go_e
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopup = server::file_worker::widget_requests::popups::private_entries::pp_expr_for_popup_e
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopupAux = server::file_worker::widget_requests::popups::private_entries::pp_expr_for_popup_aux_e
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedCodeWithInfos.ofCodeWithInfos = server::file_worker::widget_requests::popups::private_entries::of_code_with_infos_e

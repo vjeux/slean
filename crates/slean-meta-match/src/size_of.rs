@@ -657,6 +657,30 @@ fn mk_minor_proof_step(
     mk_size_of_aux_lemma(m, cx, &lhs, rhs)
 }
 
+/// `mkSizeOfAuxLemmaProof.mkSizeOf ys`: the first `_sizeOf_<idx>` application to `ys` that is
+/// type correct.
+fn mk_size_of_aux_lemma_proof_mk_size_of(
+    m: &mut MetaM<'_>,
+    cx: &Ctx,
+    size_of_base_args: &[Expr],
+    size_of_levels: &List<Level>,
+    ys: &[Expr],
+) -> R<Expr> {
+    for size_of_fn in &cx.size_of_fns {
+        let candidate = mk_app_n(
+            mk_app_n(
+                mk_const(size_of_fn.clone(), size_of_levels.clone()),
+                &size_of_base_args,
+            ),
+            ys,
+        );
+        if lean_calls::lean::meta::check::is_type_correct(m, candidate.clone())? {
+            return Ok(candidate);
+        }
+    }
+    throw_failed(m, cx)
+}
+
 /// `SizeOfSpecNested.mkSizeOfAuxLemmaProof info lhs`.
 fn mk_size_of_aux_lemma_proof(
     m: &mut MetaM<'_>,
@@ -671,19 +695,7 @@ fn mk_size_of_aux_lemma_proof(
     let indices_major = slice(&lhs_args, cut, lhs_args.len());
     let size_of_levels = const_levels(get_app_fn(lhs));
     let mk_size_of = |m: &mut MetaM<'_>, ys: &[Expr]| -> R<Expr> {
-        for size_of_fn in &cx.size_of_fns {
-            let candidate = mk_app_n(
-                mk_app_n(
-                    mk_const(size_of_fn.clone(), size_of_levels.clone()),
-                    &size_of_base_args,
-                ),
-                ys,
-            );
-            if lean_calls::lean::meta::check::is_type_correct(m, candidate.clone())? {
-                return Ok(candidate);
-            }
-        }
-        throw_failed(m, cx)
+        mk_size_of_aux_lemma_proof_mk_size_of(m, cx, &size_of_base_args, &size_of_levels, ys)
     };
     let major = app_arg(lhs);
     let mt = infer(m, &major)?;
@@ -1461,5 +1473,34 @@ pub mod private_entries {
     ) -> R<Expr> {
         let cx = Ctx::from_lean(m.ctx());
         super::mk_size_of_aux_lemma_proof(m.inner_mut(), &cx, &info, &lhs)
+    }
+    /// `SizeOfSpecNested.mkSizeOfAuxLemmaProof.mkSizeOf sizeOfBaseArgs sizeOfLevels ys`
+    /// (`sizeOfBaseArgs` a subarray).
+    pub fn mk_size_of_aux_lemma_proof_mk_size_of_e(
+        m: &mut SizeOfSpecNestedM<'_>,
+        size_of_base_args: lean_obj::Obj,
+        size_of_levels: List<Level>,
+        ys: &LArray<Expr>,
+    ) -> R<Expr> {
+        let cx = Ctx::from_lean(m.ctx());
+        let c = size_of_base_args.ctor().expect("Subarray");
+        let arr = LArray::<Expr>::cast_ref(c.field(0));
+        let bound = |o: &lean_obj::Obj| {
+            lean_obj::Nat::cast_ref(o)
+                .to_u64()
+                .map_or(usize::MAX, |n| n as usize)
+        };
+        let (start, stop) = (bound(c.field(1)), bound(c.field(2)));
+        let base: Vec<Expr> = (start..stop.min(arr.len()))
+            .map(|i| arr.get(i).expect("in range").clone())
+            .collect();
+        let ys: Vec<Expr> = ys.iter().cloned().collect();
+        super::mk_size_of_aux_lemma_proof_mk_size_of(
+            m.inner_mut(),
+            &cx,
+            &base,
+            &size_of_levels,
+            &ys,
+        )
     }
 }

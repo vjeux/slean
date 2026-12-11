@@ -3015,6 +3015,125 @@ pub mod private_entries {
         let cx = alts_ctx(&motive, &discrs, &infos, None);
         super::mk_not_alt(m, &cx, &to_vec(&xs), &lhs)
     }
+    /// The Lean continuation of `withAlts` (`List Alt → Array Expr → Array AltParamInfo → MetaM α`),
+    /// applied in the current context.
+    fn alts_cont(
+        k: &Obj,
+    ) -> impl FnMut(&mut MetaM<'_>, Vec<Alt>, Vec<Expr>, Vec<AltParamInfo>) -> R<Obj> + '_ {
+        move |m, alts, minors, alt_infos| {
+            lean_obj::closure::Closure::cast_ref(k)
+                .call(
+                    m,
+                    vec![
+                        list(alts).into_obj(),
+                        LArray::from_vec(minors).into_obj(),
+                        LArray::from_vec(alt_infos).into_obj(),
+                    ],
+                )
+                .map_err(Value::from_obj)
+        }
+    }
+    /// `isValueOnlyTransitionCore p isValue`: `isValue`, the compiled `Expr → MetaM Bool`.
+    pub fn is_value_only_transition_core_e(
+        m: &mut MetaM<'_>,
+        p: Problem,
+        is_value: Obj,
+    ) -> R<bool> {
+        super::is_value_only_transition_core(m, &p, &mut |m, e| {
+            lean_obj::closure::Closure::cast_ref(&is_value)
+                .call(m, vec![e.clone().into_obj()])
+                .map(|b| b.unbox() == Some(1))
+                .map_err(Value::from_obj)
+        })
+    }
+    /// `solveSomeLocalFVarIdCnstr?.go alt cnstrs`: the first constraint `x ≡ v` on a local `x` of
+    /// `alt` that `v` does not depend on, with the same type, and the other constraints.
+    #[allow(clippy::type_complexity)]
+    pub fn solve_some_local_fvar_id_cnstr_q_go_e(
+        m: &mut MetaM<'_>,
+        alt: &Alt,
+        cnstrs: List<Prod<Expr, Expr>>,
+    ) -> R<Prod<LOption<Prod<FVarId, Expr>>, List<Prod<Expr, Expr>>>> {
+        let cs = vec_of(&cnstrs);
+        for (i, c) in cs.iter().enumerate() {
+            let (lhs, rhs) = (c.fst(), c.snd());
+            if is_fvar(lhs) && alt_is_local_decl(&fvar_id_of(lhs), alt) {
+                // Both nested actions run before the conjunction is tested.
+                let dep = depends_on(m, rhs, &fvar_id_of(lhs))?;
+                let lt = infer_type(m, lhs)?;
+                let rt = infer_type(m, rhs)?;
+                let eq = is_def_eq_guarded(m, &lt, &rt)?;
+                if !dep && eq {
+                    let rest: Vec<Prod<Expr, Expr>> =
+                        cs[..i].iter().chain(cs[i + 1..].iter()).cloned().collect();
+                    return Ok(Prod::new(
+                        LOption::some(Prod::new(fvar_id_of(lhs), rhs.clone())),
+                        list(rest),
+                    ));
+                }
+            }
+        }
+        Ok(Prod::new(LOption::none(), cnstrs))
+    }
+    /// `withAlts motive discrs discrInfos lhss isSplitter k`.
+    pub fn with_alts_e(
+        m: &mut MetaM<'_>,
+        motive: Expr,
+        discrs: LArray<Expr>,
+        discr_infos: LArray<DiscrInfo>,
+        lhss: List<AltLHS>,
+        is_splitter: LOption<Overlaps>,
+        k: Obj,
+    ) -> R<Obj> {
+        let (discrs, lhss) = (to_vec(&discrs), vec_of(&lhss));
+        super::with_alts(
+            m,
+            &motive,
+            &discrs,
+            &discr_infos,
+            &lhss,
+            is_splitter.get(),
+            &mut alts_cont(&k),
+        )
+    }
+    /// `withAlts.loop lhss alts minors altInfos notAlts overlappingAlts` (`alts` newest first, as
+    /// Lean accumulates them).
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_alts_loop_e(
+        m: &mut MetaM<'_>,
+        motive: Expr,
+        discrs: LArray<Expr>,
+        discr_infos: LArray<DiscrInfo>,
+        is_splitter: LOption<Overlaps>,
+        k: Obj,
+        lhss: List<AltLHS>,
+        alts: List<Alt>,
+        minors: LArray<Expr>,
+        alt_infos: LArray<AltParamInfo>,
+        not_alts: LArray<Expr>,
+        overlapping_alts: lean_types::lean_std::data::hash_set::basic::HashSet<Nat>,
+    ) -> R<Obj> {
+        use lean_containers::HashSetExt;
+        let (discrs, lhss) = (to_vec(&discrs), vec_of(&lhss));
+        let mut cx = alts_ctx(&motive, &discrs, &discr_infos, is_splitter.get());
+        cx.lhss = &lhss;
+        cx.overlapping_alts = overlapping_alts.fold(Default::default(), |mut s, n| {
+            s.insert(usize_of(n));
+            s
+        });
+        let mut alts = vec_of(&alts);
+        alts.reverse();
+        super::with_alts_loop(
+            m,
+            &cx,
+            0,
+            alts,
+            to_vec(&minors),
+            to_vec(&alt_infos),
+            to_vec(&not_alts),
+            &mut alts_cont(&k),
+        )
+    }
     /// `withAlts.mkSplitterHyps isSplitter idx lhs notAlts`.
     pub fn with_alts_mk_splitter_hyps_e(
         m: &mut MetaM<'_>,

@@ -351,4 +351,18 @@ pub mod exports {
     pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
         super::mk_ctor_idx(m, &ind_name)
     }
+
+    /// `mkCtorIdxImplName indName`.
+    pub fn mk_ctor_idx_impl_name_e(ind_name: Name) -> Name {
+        super::mk_ctor_idx_impl_name(&ind_name)
+    }
+    /// `mkCtorIdxImpl indName levelParams declType`.
+    pub fn mk_ctor_idx_impl_e(
+        m: &mut MetaM<'_>,
+        ind_name: Name,
+        level_params: List<Name>,
+        decl_type: Expr,
+    ) -> R<Name> {
+        super::mk_ctor_idx_impl(m, &ind_name, &level_params, &decl_type)
+    }
 }
