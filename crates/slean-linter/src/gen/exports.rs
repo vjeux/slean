@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4603572ca92f79e8
+//! ports.txt fingerprint: f02b0ff42cd918c6
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -1213,6 +1213,13 @@ lean_obj::export! {
     pending lean_linter_docsonalt_pending;
     port "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.initFn._@.Lean.Linter.DocsOnAlt.861232146._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_tactic_docs_on_alt {
         fn l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_initFn_00___x40_Lean_Linter_DocsOnAlt_861232146____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_linter_envlinter_basic_pending;
+    port "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.487034324._hygCtx._hyg.2" = crate::env_linter_frontend::basic_startup::init_fn_env_linter_ext {
+        fn l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn_00___x40_Lean_Linter_EnvLinter_Basic_487034324____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 

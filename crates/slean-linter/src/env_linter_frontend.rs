@@ -797,3 +797,78 @@ pub mod entries {
         Ok(LArray::from_vec(super::get_decls_in_package(m, pkg)))
     }
 }
+
+/// Startup code of `Lean.Linter.EnvLinter.Basic`.
+pub mod basic_startup {
+    use lean_containers::rbmap::RBMapExt as _;
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Obj, Value};
+    use lean_types::init::prelude::{Inhabited, Name};
+    use lean_types::prelude::*;
+
+    /// `NameMap Name` (an `RBMap`, represented by its tree).
+    type NameMap = lean_types::lean::data::rb_map::RBNode<Name, Name>;
+
+    /// `addEntryFn := fun m (optName, declName) => m.insert optName declName`.
+    fn add_entry(m: NameMap, e: &Obj) -> NameMap {
+        let p = lean_types::Prod::<Name, Name>::cast_ref(e);
+        m.insert(
+            lean_containers::name::quick_cmp,
+            p.fst().clone(),
+            p.snd().clone(),
+        )
+    }
+
+    /// `builtin_initialize envLinterExt : SimplePersistentEnvExtension (Name × Name) (NameMap Name)`:
+    /// its `initFn` (every descriptor function a Rust closure).
+    pub fn init_fn_env_linter_ext() -> Result<
+        lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
+        lean_types::init::system::io_error::Error,
+    > {
+        use lean_types::lean::env_extension::{
+            SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+        };
+        use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+        let add_entry_fn = Closure::from_fn(2, |mut args| {
+            let e = args.pop().expect("two arguments");
+            let m = NameMap::from_obj(args.pop().expect("two arguments"));
+            add_entry(m, &e).into_obj()
+        });
+        // `addImportedFn := fun nss => nss.foldl (init := {}) fun m ns => ns.foldl (init := m) addEntryFn`
+        let add_imported_fn = Closure::from_fn(1, |mut args| {
+            let nss = LArray::<LArray<Obj>>::from_obj(args.pop().expect("one argument"));
+            let mut m = NameMap::empty();
+            for ns in nss.iter() {
+                for e in ns.iter() {
+                    m = add_entry(m, e);
+                }
+            }
+            m.into_obj()
+        });
+        // `toArrayFn := fun es => es.toArray`
+        let to_array_fn = Closure::from_fn(1, |mut args| {
+            let es = lean_types::List::<Obj>::from_obj(args.pop().expect("one argument"));
+            LArray::from_vec(es.iter().cloned().collect()).into_obj()
+        });
+        let name = ["Lean", "Linter", "EnvLinter", "envLinterExt"]
+            .iter()
+            .fold(Name::anonymous(), |p, s| {
+                Name::str(p, lean_obj::LString::new(s))
+            });
+        let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+            name,
+            add_entry_fn.into_obj(),
+            add_imported_fn.into_obj(),
+            to_array_fn.into_obj(),
+            lean_types::Option::none(),
+            AsyncMode::main_only(),
+            lean_types::Option::none(),
+            false,
+        );
+        // `Inhabited (NameMap Name)`: `{}`.
+        slean_env::env_extension::register_simple_persistent_env_extension(
+            &Inhabited::<Obj>::from_obj(NameMap::empty().into_obj()),
+            descr,
+        )
+    }
+}
