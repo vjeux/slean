@@ -2605,7 +2605,7 @@ pub fn elab_match_default(
 
 /// `withMacroExpansion beforeStx afterStx x` in `TermElabM`: `x` with the expansion on the macro
 /// stack, under a macro-expansion info node.
-fn with_macro_expansion_t<T>(
+pub(crate) fn with_macro_expansion_t<T>(
     m: &mut TermM<'_>,
     before: Syntax,
     after: Syntax,

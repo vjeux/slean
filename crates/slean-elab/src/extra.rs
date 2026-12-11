@@ -158,11 +158,9 @@ pub fn to_expr_core(m: &mut TermM<'_>, t: Tree) -> Result<Expr> {
             tem::with_ref(m, &s1, move |m| {
                 let (sa, sb) = (stx.clone(), stx2.clone());
                 let (x, _scope_x) = action(move |m| {
-                    let (inner, _scope_inner) =
-                        action(move |m| Ok(to_expr_core(m, nested)?.into_obj()));
-                    lean_calls::lean::elab::extra::with_macro_expansion_at_to_expr_core(
-                        m, sa, sb, inner,
-                    )
+                    crate::match_elab::with_macro_expansion_t(m, sa, sb, |m| {
+                        Ok(to_expr_core(m, nested)?.into_obj())
+                    })
                 });
                 tem::with_term_info_context_prime(
                     m,
@@ -204,16 +202,27 @@ pub fn has_heterogeneous_default_instances(
         return Ok(false);
     };
     let class_name = lean_calls::lean::data::name::get_prefix(f_name);
-    let def_instances = lean_calls::lean::elab::extra::get_default_instances_at_has_heterogeneous_default_instances(m, &class_name)?;
+    let def_instances = {
+        // `getDefaultInstances className` (the generic declaration on `MetaM`'s dictionaries)
+        let action = lean_calls::lean::meta::instances::get_default_instances::<Obj>(
+            lean_calls::lean::meta::basic::INST_MONAD_META_M
+                .get()
+                .clone(),
+            lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+                .get()
+                .clone(),
+            class_name.clone(),
+        );
+        lean_types::List::<lean_types::Prod<Name, Nat>>::from_obj(slean_meta::dicts::run_meta(
+            m, action,
+        )?)
+    };
     if def_instances.iter().count() <= 1 {
         return Ok(false);
     }
     for p in def_instances.iter() {
         let inst_name = p.fst().clone();
-        let info =
-            lean_calls::lean::elab::extra::get_const_info_at_has_heterogeneous_default_instances(
-                m, inst_name,
-            )?;
+        let info = slean_meta::dicts::get_const_info_meta(m, inst_name)?;
         let body =
             lean_calls::lean::expr::get_forall_body(&lean_calls::lean::declaration::r_type(&info));
         if let ExprView::App { r#fn: f1, .. } = body.view() {
@@ -608,17 +617,10 @@ fn bool_const() -> Expr {
 /// outer metavariables.
 fn is_prop_at_new_depth(m: &mut TermM<'_>, t: Expr) -> Result<bool> {
     use lean_types::lean::level::{Level, LevelApi};
-    let (k, _scope_k) = action(move |m| {
-        let b = lean_calls::lean::meta::basic::is_expr_def_eq(
-            m.inner_mut(),
-            t,
-            Expr::sort(Level::zero()),
-        )?;
-        Ok(Obj::boxed(b as usize))
-    });
-    let r =
-        lean_calls::lean::elab::extra::with_new_mctx_depth_at_to_bool_if_necessary(m, k, false)?;
-    Ok(r.unbox() == Some(1))
+    use slean_meta::basic::MetaOps;
+    m.inner_mut().with_new_mctx_depth(false, |mm| {
+        lean_calls::lean::meta::basic::is_expr_def_eq(mm, t, Expr::sort(Level::zero()))
+    })
 }
 
 /// `elabBinRelCore.toBoolIfNecessary noProp e`: with `noProp`, a proposition coerced to `Bool`.
@@ -658,8 +660,7 @@ pub fn elab_bin_rel_core(
         .cloned()
     else {
         let id = lean_calls::init::prelude::get_id(&f_stx);
-        return lean_calls::lean::elab::extra::throw_unknown_constant_at_extra(m, &f_stx, id)
-            .map(|_| unreachable!("throwUnknownConstantAt returns no value"));
+        return throw_unknown_constant_at(m.inner_mut(), &f_stx, id);
     };
     let (lhs_stx, rhs_stx) = (arg(2), arg(3));
     let (k, _scope_k) = action(move |m| {
@@ -906,8 +907,7 @@ fn to_tree_process_bin_op(
         .cloned()
     else {
         let id = lean_calls::init::prelude::get_id(&f);
-        return lean_calls::lean::elab::extra::throw_unknown_constant_at_extra(m, &f, id)
-            .map(|_| unreachable!("throwUnknownConstantAt returns no value"));
+        return throw_unknown_constant_at(m.inner_mut(), &f, id);
     };
     let lhs = if kind == BinOpKind::Leftact {
         to_tree_process_leaf(m, lhs)?
@@ -929,8 +929,7 @@ fn to_tree_process_un_op(m: &mut TermM<'_>, r: &Syntax, f: Syntax, a: Syntax) ->
         .cloned()
     else {
         let id = lean_calls::init::prelude::get_id(&f);
-        return lean_calls::lean::elab::extra::throw_unknown_constant_at_extra(m, &f, id)
-            .map(|_| unreachable!("throwUnknownConstantAt returns no value"));
+        return throw_unknown_constant_at(m.inner_mut(), &f, id);
     };
     let arg = to_tree_go(m, a)?;
     Ok(Tree::unop(r.clone(), fe, arg))
@@ -1274,4 +1273,22 @@ pub fn to_tree_process_un_op_entry(
     a: Syntax,
 ) -> Result<Tree> {
     to_tree_process_un_op(m, &r, f, a)
+}
+
+/// `throwUnknownConstantAt ref c` at the `MetaM` under `TermElabM` (the generic declaration on
+/// `MetaM`'s dictionaries; Lean source: src/Lean/Exception.lean).
+fn throw_unknown_constant_at<T>(m: &mut MetaM<'_>, r: &Syntax, c: Name) -> Result<T> {
+    let action = lean_calls::lean::exception::throw_unknown_constant_at::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        slean_meta::dicts::meta_monad_error(),
+        r.clone(),
+        c,
+    );
+    slean_meta::dicts::run_meta(m, action)?;
+    unreachable!("throwUnknownConstantAt returned")
 }
