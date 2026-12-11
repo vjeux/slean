@@ -765,6 +765,8 @@ _private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._h
 # pending (runtime, elab-do handoff batch 20): Lean.isBuiltinAttribute = attributes::rest_entries::is_builtin_attribute
 # pending (runtime, elab-do handoff batch 20): Lean.getBuiltinAttributeNames = attributes::rest_entries::get_builtin_attribute_names
 # pending (runtime, elab-do handoff batch 20): Lean.Attribute.Builtin.getId? = attributes::rest_entries::get_id_q
+# pending (runtime, elab-do handoff batch 20): Lean.matchConstStructure = monad_env::match_const_structure
+# pending (runtime, elab-do handoff batch 20): Lean.matchConstNonRecStructure = monad_env::match_const_non_rec_structure
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5c2b206b281c6a76
+//! ports.txt fingerprint: 2c88f4069e40c4e2
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3698,6 +3698,14 @@ lean_obj::export! {
     port "Lean.withoutModifyingEnv'" = crate::monad_env::without_modifying_env_prime {
         fn l_Lean_withoutModifyingEnv_x27(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_withoutModifyingEnv_x27___redArg(x1, x2, x3, x5);
+    }
+    port "Lean.matchConstStructure" = crate::monad_env::match_const_structure {
+        fn l_Lean_matchConstStructure(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::lean::expr::Expr, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_matchConstStructure___redArg(x2, x3, x4, x5, x6, x7);
+    }
+    port "Lean.matchConstNonRecStructure" = crate::monad_env::match_const_non_rec_structure {
+        fn l_Lean_matchConstNonRecStructure(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::lean::expr::Expr, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_matchConstNonRecStructure___redArg(x2, x3, x4, x5, x6, x7);
     }
 }
 

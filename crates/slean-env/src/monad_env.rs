@@ -650,3 +650,87 @@ pub fn without_modifying_env_prime(
         try_finally(&monad, &c[2], body, set_env_with(&menv, env))
     })
 }
+
+/// `matchConstStructure`/`matchConstNonRecStructure`'s continuation: a single-constructor
+/// inductive (and, `non_rec`, non-recursive with no indices) passes its constructor's value to
+/// `k`; anything else is `failK ()`.
+fn structure_k(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    fail_k: Obj,
+    k: Obj,
+    non_rec: bool,
+) -> Obj {
+    let caps = vec![
+        monad.into_obj(),
+        menv.into_obj(),
+        merr.into_obj(),
+        fail_k,
+        k,
+        Obj::boxed(non_rec as usize),
+    ];
+    Closure::from_fn_with(caps, 2, |c, a| {
+        use lean_types::lean::declaration::{InductiveVal, InductiveValApi as _};
+        let fail = || Closure::cast_ref(&c[3]).apply1(Obj::boxed(0));
+        let ival = InductiveVal::cast_ref(&a[0]);
+        if c[5].unbox() == Some(1)
+            && (ival.is_rec() || *ival.num_indices() != lean_obj::Nat::small(0))
+        {
+            return fail();
+        }
+        let ctors: Vec<Name> = ival.ctors().iter().cloned().collect();
+        let [ctor] = ctors.as_slice() else {
+            return fail();
+        };
+        let q = get_const_info(
+            Monad::from_obj(c[0].clone()),
+            MonadEnv::from_obj(c[1].clone()),
+            MonadError::from_obj(c[2].clone()),
+            ctor.clone(),
+        );
+        let d = Dict::of(&c[0]);
+        let caps = vec![c[3].clone(), c[4].clone(), a[0].clone(), a[1].clone()];
+        d.bind_with(
+            q,
+            caps,
+            |c, ci| match lean_types::lean::declaration::ConstantInfo::cast_ref(&ci).view() {
+                ConstantInfoView::CtorInfo { val } => Closure::cast_ref(&c[1]).apply3(
+                    c[2].clone(),
+                    c[3].clone(),
+                    val.clone().into_obj(),
+                ),
+                _ => Closure::cast_ref(&c[0]).apply1(Obj::boxed(0)),
+            },
+        )
+    })
+    .into_obj()
+}
+
+/// `matchConstStructure e failK k`: `e` a constant naming an inductive type with one
+/// constructor (`k ival us cval`), else `failK ()`.
+pub fn match_const_structure(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    e: Expr,
+    fail_k: Obj,
+    k: Obj,
+) -> Obj {
+    let k2 = structure_k(monad.clone(), menv.clone(), merr, fail_k.clone(), k, false);
+    match_const_induct(monad, menv, e, fail_k, k2)
+}
+
+/// `matchConstNonRecStructure e failK k`: as `matchConstStructure`, the inductive type also
+/// non-recursive with no indices.
+pub fn match_const_non_rec_structure(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    e: Expr,
+    fail_k: Obj,
+    k: Obj,
+) -> Obj {
+    let k2 = structure_k(monad.clone(), menv.clone(), merr, fail_k.clone(), k, true);
+    match_const_induct(monad, menv, e, fail_k, k2)
+}
