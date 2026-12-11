@@ -1716,13 +1716,41 @@ pub mod wrap_entries {
 // registerParserCategory, getParserPriority, resolveParserName)
 
 mod token_imports {
-    lean_obj::import! {
-        /// `ofExcept` at `AttrM` over `Except String TokenTable`, as compiled `addToken` calls it.
-        pub fn of_except_attr(m: &mut lean_types::monad::CoreM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_ofExcept___at___00Lean_Parser_addToken_spec__0___redArg"(x, m..2);
-        /// `parserExtension.add entry kind`, as compiled `addToken` calls it.
-        pub fn scoped_add(m: &mut lean_types::monad::CoreM<'_>, ext: lean_obj::Obj, b: lean_obj::Obj, kind: u8) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_ScopedEnvExtension_add___at___00Lean_Parser_addToken_spec__1___redArg"(ext, b, kind, m..2);
+
+    /// `ofExcept x` at `AttrM` over `Except String TokenTable`: the value, else `throwError` of
+    /// the message (`ToMessageData String`).
+    pub fn of_except_attr(
+        m: &mut lean_types::monad::CoreM<'_>,
+        x: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        use lean_types::init::prelude::{Except, ExceptView};
+        match Except::<lean_obj::LString, lean_obj::Obj>::from_obj(x).view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => slean_core::rt::monad_env::throw_error(
+                m,
+                lean_calls::lean::message::string_to_message_data(a0.clone()),
+            ),
+        }
+    }
+
+    /// `parserExtension.add entry kind` at `AttrM`: `modifyEnv (ext.addCore · entry kind (←
+    /// getCurrNamespace))`, the namespace `CoreM`'s.
+    pub fn scoped_add(
+        m: &mut lean_types::monad::CoreM<'_>,
+        ext: lean_obj::Obj,
+        b: lean_obj::Obj,
+        kind: u8,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        use slean_core::rt::core_m::CoreOps as _;
+        let ns = m.ctx().to_cold().curr_namespace().clone();
+        let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+            lean_obj::Obj,
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >::from_obj(ext);
+        m.modify_env(|env| lean_calls::lean::scoped_env_extension::add_core(env, ext, b, kind, ns));
+        Ok(lean_obj::Obj::boxed(0))
     }
 }
 
@@ -2020,10 +2048,12 @@ pub mod olean_entries {
 // The parser attribute (Extension.lean: ParserAttribute.add), run for every `syntax` declaration
 
 mod attr_imports {
-    lean_obj::import! {
-        /// `throwError msg` at `AttrM`, the specialization compiled `ParserAttribute.add` calls.
-        pub fn throw_error(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_throwError___at___00__private_Lean_Parser_Extension_0__Lean_Parser_initFn_00___x40_Lean_Parser_Extension_3646333153____hygCtx___hyg_2__spec__0___redArg"(msg, m..2);
+    /// `throwError msg` at `AttrM`: slean_core's (`CoreM`'s error context).
+    pub fn throw_error(
+        m: &mut lean_types::monad::CoreM<'_>,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        slean_core::rt::monad_env::throw_error(m, msg)
     }
 }
 
