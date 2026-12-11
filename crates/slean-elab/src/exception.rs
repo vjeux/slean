@@ -32,7 +32,7 @@ fn throw_with(throw: &Obj, ex: Exception) -> Obj {
 }
 
 /// `Exception.internal id` (no extra data).
-fn internal(id: &InternalExceptionId) -> Exception {
+pub fn internal(id: &InternalExceptionId) -> Exception {
     Exception::internal(id.clone(), EMPTY.get().clone())
 }
 

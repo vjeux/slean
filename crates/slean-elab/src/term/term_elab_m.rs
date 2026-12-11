@@ -6201,3 +6201,74 @@ pub fn with_local_instances_with<R>(
     }
     r
 }
+
+/// `mkFreshBinderName` over `Monad m` and `MonadQuotation m` (its `_redArg`):
+/// `withFreshMacroScope <| MonadQuotation.addMacroScope `x`, built from the dictionaries as the
+/// compiled code builds it (`getContext >>= fun mainModule => getCurrMacroScope >>= fun scp =>
+/// pure (addMacroScope mainModule `x scp)`).
+pub fn mk_fresh_binder_name_red_arg(inst_monad: Obj, inst_quot: Obj) -> Obj {
+    use lean_obj::closure::Closure;
+    let field = |o: &Obj, i: usize| o.ctor().expect("a structure instance").field(i).clone();
+    let to_applicative = field(&inst_monad, 0);
+    let to_bind = field(&inst_monad, 1);
+    let to_pure = field(&to_applicative, 1);
+    let get_curr_macro_scope = field(&inst_quot, 1);
+    let get_context = field(&inst_quot, 2);
+    let with_fresh_macro_scope = field(&inst_quot, 3);
+    let k = Closure::from_fn_with(
+        vec![to_pure, to_bind.clone(), get_curr_macro_scope],
+        1,
+        |caps, args| {
+            let main_module = args.into_iter().next().expect("the main module");
+            let k2 = Closure::from_fn_with(vec![caps[0].clone(), main_module], 1, |caps, args| {
+                let scp =
+                    lean_obj::Nat::from_obj(args.into_iter().next().expect("the macro scope"));
+                let n = lean_calls::init::prelude::lean_add_macro_scope(
+                    Name::from_obj(caps[1].clone()),
+                    crate::options::name_of(&["x"]),
+                    scp,
+                );
+                Closure::cast_ref(&caps[0]).apply(vec![Obj::boxed(0), n.into_obj()])
+            });
+            Closure::cast_ref(&caps[1]).apply(vec![
+                Obj::boxed(0),
+                Obj::boxed(0),
+                caps[2].clone(),
+                k2.into_obj(),
+            ])
+        },
+    );
+    let act = Closure::cast_ref(&to_bind).apply(vec![
+        Obj::boxed(0),
+        Obj::boxed(0),
+        get_context,
+        k.into_obj(),
+    ]);
+    Closure::cast_ref(&with_fresh_macro_scope).apply(vec![Obj::boxed(0), act])
+}
+
+/// `mkFreshIdent ref canonical` over `Monad m` and `MonadQuotation m` (its `_redArg`):
+/// `return mkIdentFrom ref (← mkFreshBinderName) canonical`.
+pub fn mk_fresh_ident_red_arg(inst_monad: Obj, inst_quot: Obj, r: Obj, canonical: u8) -> Obj {
+    use lean_obj::closure::Closure;
+    let field = |o: &Obj, i: usize| o.ctor().expect("a structure instance").field(i).clone();
+    let to_applicative = field(&inst_monad, 0);
+    let to_bind = field(&inst_monad, 1);
+    let to_pure = field(&to_applicative, 1);
+    let name = mk_fresh_binder_name_red_arg(inst_monad, inst_quot);
+    let k = Closure::from_fn_with(
+        vec![r, Obj::boxed(canonical as usize), to_pure],
+        1,
+        |caps, args| {
+            let n = Name::from_obj(args.into_iter().next().expect("the fresh name"));
+            let canonical = caps[1].unbox() == Some(1);
+            let id = lean_calls::init::meta::defs::mk_ident_from(
+                Syntax::cast_ref(&caps[0]),
+                n,
+                canonical,
+            );
+            Closure::cast_ref(&caps[2]).apply(vec![Obj::boxed(0), id.into_obj()])
+        },
+    );
+    Closure::cast_ref(&to_bind).apply(vec![Obj::boxed(0), Obj::boxed(0), name, k.into_obj()])
+}

@@ -4327,7 +4327,7 @@ pub fn resolve_lval_aux(
                 name: field_name, ..
             },
         ) => {
-            let opts = ca::reverse_field_lookup(env, field_name.clone());
+            let opts = reverse_field_lookup(env, field_name.clone());
             let opts: Vec<Name> = opts.iter().cloned().collect();
             let hint = match opts.as_slice() {
                 [] => lean_calls::lean::message::NIL.get().clone(),
@@ -4901,7 +4901,7 @@ pub fn resolve_dotted_ident_fn_throw_no_expected_type(m: &mut TermM<'_>, id: Nam
     let text = |s: &str| string_to_message_data(LString::new(s));
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let field = lean_calls::lean::data::name::get_string_bang(&id);
-    let suggestions = lean_calls::lean::elab::app::reverse_field_lookup(env, field);
+    let suggestions = reverse_field_lookup(env, field);
     let n = suggestions.len();
     let hint = if n == 0 {
         lean_calls::lean::message::NIL.get().clone()
@@ -6007,4 +6007,42 @@ fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Resul
         }
     }
     Ok(())
+}
+
+/// `Name.isInternal` (Init/Meta): some component starts with `_`.
+fn name_is_internal(n: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    let mut n = n;
+    loop {
+        match n.view() {
+            NameView::Str { pre, str } => {
+                if str.as_str().starts_with('_') {
+                    return true;
+                }
+                n = pre;
+            }
+            NameView::Num { pre, .. } => n = pre,
+            _ => return false,
+        }
+    }
+}
+
+/// `reverseFieldLookup env fieldName` (private in Lean): every constant whose last component is
+/// `fieldName` and that is not internal, sorted by `Name.lt`.
+pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray<Name> {
+    use lean_containers::smap::SMapExt as _;
+    use lean_types::init::prelude::NameView;
+    let field = field_name.as_str();
+    let consts = lean_calls::lean::environment::constants(env);
+    let mut names: Vec<Name> = consts.fold(Vec::new(), |mut acc, n, _| {
+        if let NameView::Str { str, .. } = n.view() {
+            if str.as_str() == field && !name_is_internal(n) {
+                acc.push(n.clone());
+            }
+        }
+        acc
+    });
+    // `qsort (lt := Name.lt)`: the names are distinct, so any sort gives Lean's order.
+    names.sort_by(lean_containers::name::cmp);
+    LArray::from_vec(names)
 }
