@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d25bd22b2185773d
+//! ports.txt fingerprint: 30679b328f3fb615
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -5247,6 +5247,30 @@ lean_obj::export! {
     port "Lean.Parser.Term.binderDefault.parenthesizer" = crate::pp_hand::binder_default_parenthesizer {
         fn l_Lean_Parser_Term_binderDefault_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_binderDefault_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_extra_pending;
+    port "Lean.Parser.withForbidden.formatter" = crate::gen_pp::extra::with_forbidden_formatter_entry {
+        fn l_Lean_Parser_withForbidden_formatter(x0: &lean_obj::LString, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_withForbidden_formatter___boxed;
+        red_arg l_Lean_Parser_withForbidden_formatter___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_withForbidden_formatter___redArg___boxed;
+    }
+    port "Lean.Parser.withForbidden.parenthesizer" = crate::gen_pp::extra::with_forbidden_parenthesizer_entry {
+        fn l_Lean_Parser_withForbidden_parenthesizer(x0: &lean_obj::LString, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_withForbidden_parenthesizer___boxed;
+        red_arg l_Lean_Parser_withForbidden_parenthesizer___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_withForbidden_parenthesizer___redArg___boxed;
+    }
+    port "Lean.Parser.setExpected.formatter" = crate::gen_pp::extra::set_expected_formatter_entry {
+        fn l_Lean_Parser_setExpected_formatter(x0: &lean_types::List<lean_obj::LString>, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_setExpected_formatter___boxed;
+        red_arg l_Lean_Parser_setExpected_formatter___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_setExpected_formatter___redArg___boxed;
+    }
+    port "Lean.Parser.setExpected.parenthesizer" = crate::gen_pp::extra::set_expected_parenthesizer_entry {
+        fn l_Lean_Parser_setExpected_parenthesizer(x0: &lean_types::List<lean_obj::LString>, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_setExpected_parenthesizer___boxed;
+        red_arg l_Lean_Parser_setExpected_parenthesizer___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_setExpected_parenthesizer___redArg___boxed;
     }
 }
 

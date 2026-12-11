@@ -23,6 +23,8 @@ enum PType {
     Name,
     /// A function: passed on as an object (a closure).
     Opaque,
+    /// A `List String`.
+    StrList,
 }
 
 fn ptype(lean: &str) -> Option<PType> {
@@ -30,9 +32,10 @@ fn ptype(lean: &str) -> Option<PType> {
         "Lean.PrettyPrinter.Formatter" | "Lean.PrettyPrinter.Parenthesizer" => PType::Pp,
         "Nat" => PType::Nat,
         "Bool" => PType::Bool,
-        "String" => PType::Str,
+        "String" | "Lean.Parser.Token" => PType::Str,
         "Lean.Name" | "Lean.SyntaxNodeKind" => PType::Name,
         "→" => PType::Opaque,
+        "List String" => PType::StrList,
         _ => return None,
     })
 }
@@ -45,6 +48,7 @@ fn rust_type(p: PType) -> &'static str {
         PType::Str => "LString",
         PType::Name => "Name",
         PType::Opaque => "Obj",
+        PType::StrList => "lean_types::List<LString>",
     }
 }
 
@@ -61,6 +65,11 @@ fn kind_names(k: GrammarKind) -> (&'static str, &'static str, &'static str) {
 struct Local {
     rust: String,
     arity: usize,
+    /// Which parameters are opaque objects (`List String`, a function): an argument there is
+    /// passed as an object.
+    opaque: Vec<bool>,
+    /// Which parameters are `List String`s.
+    str_list: Vec<bool>,
 }
 
 struct Ctx<'a> {
@@ -123,6 +132,11 @@ impl Ctx<'_> {
             for (i, a) in args.iter().enumerate() {
                 xs.push(if ignores_fn_arg(f, i, a) {
                     "Obj::boxed(0)".to_string()
+                } else if l.opaque.get(i).copied().unwrap_or(false) {
+                    format!("Value::into_obj({})", self.value(a, false, None))
+                } else if l.str_list.get(i).copied().unwrap_or(false) {
+                    let v = self.value(a, false, None);
+                    format!("{{ let v: lean_types::List<LString> = {v}; v }}")
                 } else {
                     self.value(a, false, None)
                 });
@@ -483,6 +497,16 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
                     // `byTactic'` and `terminationBy?` end in `_`: keep the name snake case
                     rust: rust_fn_name(&d.g.name, "Lean.Parser").replace("__", "_x_"),
                     arity: d.params.len(),
+                    opaque: d
+                        .ptypes
+                        .as_ref()
+                        .map(|p| p.iter().map(|t| *t == PType::Opaque).collect())
+                        .unwrap_or_default(),
+                    str_list: d
+                        .ptypes
+                        .as_ref()
+                        .map(|p| p.iter().map(|t| *t == PType::StrList).collect())
+                        .unwrap_or_default(),
                 },
             )
         })
@@ -639,6 +663,8 @@ mod tests {
             Local {
                 rust: "term_argument_formatter".into(),
                 arity: 0,
+                opaque: Vec::new(),
+                str_list: Vec::new(),
             },
         );
         let t = Term::Call(

@@ -559,6 +559,13 @@ pub fn translate(a: &Arena, index: &Index, ty: u32, value: u32) -> (Vec<(String,
     let const_name = |t: u32| match a.exprs[t as usize] {
         Node::Const(c) => a.name(c),
         Node::Pi(..) => "→".to_string(),
+        // `List String` (setExpected's expected tokens)
+        Node::App(f, x) => match (&a.exprs[f as usize], &a.exprs[x as usize]) {
+            (Node::Const(f), Node::Const(x)) if a.name(*f) == "List" && a.name(*x) == "String" => {
+                "List String".to_string()
+            }
+            _ => "?".to_string(),
+        },
         _ => "?".to_string(),
     };
     let mut params = Vec::new();
