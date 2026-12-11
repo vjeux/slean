@@ -2389,3 +2389,40 @@ pub fn entry_eval_rec_call(
         callee_measure_idx,
     )
 }
+
+/// `measureHeader measure` (`StateT (Nat × String) MetaM`)'s entry.
+pub fn entry_measure_header(
+    m: &mut MetaM<'_>,
+    measure: BasicMeasure,
+    st: lean_types::Prod<Nat, lean_obj::LString>,
+) -> Res<lean_types::Prod<lean_obj::LString, lean_types::Prod<Nat, lean_obj::LString>>> {
+    let i = st.fst().clone();
+    let footer = st.snd().clone();
+    let s = basic_measure_to_string(m, &measure)?;
+    if s.chars().count() > 5 {
+        let i = i.add(&Nat::small(1));
+        let footer = lean_obj::LString::new(&format!("{}#{}: {}\n", footer.as_str(), i, s));
+        let r = lean_obj::LString::new(&format!("#{i}"));
+        Ok(lean_types::Prod::new(r, lean_types::Prod::new(i, footer)))
+    } else {
+        Ok(lean_types::Prod::new(
+            lean_obj::LString::new(&s),
+            lean_types::Prod::new(i, footer),
+        ))
+    }
+}
+
+/// `withUserNames xs ns k`'s entry, `k` a Lean `MetaM` action.
+pub fn entry_with_user_names(
+    m: &mut MetaM<'_>,
+    xs: &LArray<Expr>,
+    ns: LArray<Name>,
+    k: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    let xs: Vec<Expr> = xs.iter().cloned().collect();
+    with_user_names(m, &xs, &ns, |m| {
+        lean_obj::closure::Closure::from_obj(k)
+            .call(m, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
