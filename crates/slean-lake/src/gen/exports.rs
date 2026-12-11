@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b02e80d73aa6a9f5
+//! ports.txt fingerprint: 18e0cbc3c36ea6b5
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -4815,10 +4815,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Config_Opaque, runtime_initialize_Lake_Config_LeanLibConfig, runtime_initialize_Lake_Config_LeanExeConfig, runtime_initialize_Lake_Config_ExternLibConfig, runtime_initialize_Lake_Config_InputFileConfig, runtime_initialize_Lake_Util_Name] meta [];
     forward [
-        l_Lake_instCoeOutKConfigDeclPartialBuildKey(O) -> O; // Lake.instCoeOutKConfigDeclPartialBuildKey def (@& TObject) : Object
-        l_Lake_instCoeOutKConfigDeclPartialBuildKey___boxed(O) -> O; // Lake.instCoeOutKConfigDeclPartialBuildKey (boxed)
-        l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg() -> O; // Lake.instCoeOutKConfigDeclPartialBuildKey._redArg def (Void) : Object
-        l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg___boxed(O) -> O; // Lake.instCoeOutKConfigDeclPartialBuildKey._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -4948,6 +4944,15 @@ lean_obj::export! {
     global l_Lake_PConfigDecl_pkg__eq___autoParam = crate::config::config_decl::by_rfl_auto_param;
     global l_Lake_NConfigDecl_name__eq___autoParam = crate::config::config_decl::by_rfl_auto_param;
     global l_Lake_KConfigDecl_kind__eq___autoParam = crate::config::config_decl::by_rfl_auto_param;
+    port "Lake.instCoeOutKConfigDeclPartialBuildKey" = crate::config::config_decl::inst_coe_out_partial_build_key {
+        fn l_Lake_instCoeOutKConfigDeclPartialBuildKey(x0: &lean_types::init::prelude::Name) -> lean_types::init::coe::CoeOut<lean_obj::Obj>;
+        boxed l_Lake_instCoeOutKConfigDeclPartialBuildKey___boxed;
+        red_arg l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg(void) boxed l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg___boxed;
+    }
+    port "Lake.instCoeOutKConfigDeclPartialBuildKey._redArg._lam_0" = crate::config::config_decl::inst_coe_out_partial_build_key_lam_0 {
+        fn l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -9730,10 +9735,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Lake_Toml_Data, runtime_initialize_Init_Data_ToString_Macro] meta [];
     forward [
-        l_Lake_Toml_Table_instDecodeTomlNameMap(O, O) -> O; // Lake.Toml.Table.instDecodeTomlNameMap def (Erased, Object) : Object
-        l_Lake_Toml_Table_instDecodeTomlNameMap___redArg(O) -> O; // Lake.Toml.Table.instDecodeTomlNameMap._redArg def (Object) : Object
-        l_Lake_Toml_Value_instDecodeTomlArray(O, O) -> O; // Lake.Toml.Value.instDecodeTomlArray def (Erased, Object) : Object
-        l_Lake_Toml_Value_instDecodeTomlArray___redArg(O) -> O; // Lake.Toml.Value.instDecodeTomlArray._redArg def (Object) : Object
     ];
     aliases [];
     globals [];
@@ -9899,6 +9900,19 @@ lean_obj::export! {
     global l_Lake_Toml_Value_instDecodeTomlString = crate::toml::decode::inst_decode_toml_string;
     port "Lake.Toml.Value.instDecodeTomlFilePath._lam_0" = crate::toml::decode::inst_decode_toml_file_path_lam_0 {
         fn l_Lake_Toml_Value_instDecodeTomlFilePath___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l___private_Lake_Toml_Decode_0__Lake_Toml_instDecodeTomlValue = crate::toml::decode::inst_decode_toml_value;
+    global l___private_Lake_Toml_Decode_0__Lake_Toml_Value_instDecodeTomlTable = crate::toml::decode::inst_decode_toml_table;
+    port "Lake.Toml.Value.instDecodeTomlArray" = crate::toml::decode::inst_decode_toml_array {
+        fn l_Lake_Toml_Value_instDecodeTomlArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_Toml_Value_instDecodeTomlArray___redArg(x1);
+    }
+    port "Lake.Toml.Table.instDecodeTomlNameMap" = crate::toml::decode::inst_decode_toml_name_map {
+        fn l_Lake_Toml_Table_instDecodeTomlNameMap(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_Toml_Table_instDecodeTomlNameMap___redArg(x1);
+    }
+    port "Lake.Toml.Table.instDecodeTomlNameMap._redArg._lam_0" = crate::toml::decode::inst_decode_toml_name_map_lam_0 {
+        fn l_Lake_Toml_Table_instDecodeTomlNameMap___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -11062,18 +11076,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_ToString] meta [];
     forward [
-        l_Lake_instMonadCallStackOfCallStackTOfMonad(O, O, O) -> O; // Lake.instMonadCallStackOfCallStackTOfMonad def (Erased, Erased, Object) : Object
-        l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg(O) -> O; // Lake.instMonadCallStackOfCallStackTOfMonad._redArg def (Object) : Object
-        l_Lake_instMonadCallStackOfMonadCallStackOf(O, O, O) -> O; // Lake.instMonadCallStackOfMonadCallStackOf def (Erased, Erased, Object) : Object
-        l_Lake_instMonadCallStackOfMonadCallStackOf___redArg(O) -> O; // Lake.instMonadCallStackOfMonadCallStackOf._redArg def (Object) : Object
-        l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor(O, O, O, O, O, O) -> O; // Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor def (Erased, Erased, Erased, TObject, TObject, Object) : Object
-        l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg(O, O, O) -> O; // Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor._redArg def (TObject, TObject, Object) : Object
-        l_Lake_instMonadCycleOfCycleTOfMonad(O, O, O) -> O; // Lake.instMonadCycleOfCycleTOfMonad def (Erased, Erased, Object) : Object
-        l_Lake_instMonadCycleOfCycleTOfMonad___redArg(O) -> O; // Lake.instMonadCycleOfCycleTOfMonad._redArg def (Object) : Object
-        l_Lake_instMonadCycleOfMonadCycleOf(O, O, O) -> O; // Lake.instMonadCycleOfMonadCycleOf def (Erased, Erased, Object) : Object
-        l_Lake_instMonadCycleOfMonadCycleOf___redArg(O) -> O; // Lake.instMonadCycleOfMonadCycleOf._redArg def (Object) : Object
-        l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor(O, O, O, O, O, O) -> O; // Lake.instMonadCycleOfOfMonadLiftOfMonadFunctor def (Erased, Erased, Erased, TObject, TObject, Object) : Object
-        l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor___redArg(O, O, O) -> O; // Lake.instMonadCycleOfOfMonadLiftOfMonadFunctor._redArg def (TObject, TObject, Object) : Object
     ];
     aliases [];
     globals [];
@@ -11096,6 +11098,53 @@ lean_obj::export! {
     port "Lake.inhabitedOfMonadCycle" = crate::util::cycle::inhabited_of_monad_cycle {
         fn l_Lake_inhabitedOfMonadCycle(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
         red_arg l_Lake_inhabitedOfMonadCycle___redArg(x3);
+    }
+    port "Lake.instMonadCallStackOfMonadCallStackOf" = crate::util::cycle::inst_call_stack_of_call_stack_of {
+        fn l_Lake_instMonadCallStackOfMonadCallStackOf(x0: _ O, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCallStackOfMonadCallStackOf___redArg(x2);
+    }
+    port "Lake.instMonadCallStackOfMonadCallStackOf._redArg._lam_0" = crate::util::cycle::inst_call_stack_of_call_stack_of_lam_0 {
+        fn l_Lake_instMonadCallStackOfMonadCallStackOf___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor" = crate::util::cycle::inst_call_stack_of_lift {
+        fn l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x4: lean_types::init::prelude::MonadFunctor<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg(x3, x4, x5);
+    }
+    port "Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor._redArg._lam_0" = crate::util::cycle::inst_call_stack_of_lift_lam_0 {
+        fn l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor._redArg._lam_1" = crate::util::cycle::inst_call_stack_of_lift_lam_1 {
+        fn l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCycleOfMonadCycleOf" = crate::util::cycle::inst_cycle_of_cycle_of {
+        fn l_Lake_instMonadCycleOfMonadCycleOf(x0: _ O, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCycleOfMonadCycleOf___redArg(x2);
+    }
+    port "Lake.instMonadCycleOfMonadCycleOf._redArg._lam_0" = crate::util::cycle::inst_cycle_of_cycle_of_lam_0 {
+        fn l_Lake_instMonadCycleOfMonadCycleOf___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCycleOfOfMonadLiftOfMonadFunctor" = crate::util::cycle::inst_cycle_of_lift {
+        fn l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x4: lean_types::init::prelude::MonadFunctor<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor___redArg(x3, x4, x5);
+    }
+    port "Lake.instMonadCycleOfOfMonadLiftOfMonadFunctor._redArg._lam_0" = crate::util::cycle::inst_cycle_of_lift_lam_0 {
+        fn l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCallStackOfCallStackTOfMonad" = crate::util::cycle::inst_call_stack_t {
+        fn l_Lake_instMonadCallStackOfCallStackTOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg(x2);
+    }
+    port "Lake.instMonadCallStackOfCallStackTOfMonad._redArg._lam_0" = crate::util::cycle::inst_call_stack_t_lam_0 {
+        fn l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg___lam__0___boxed;
+    }
+    port "Lake.instMonadCycleOfCycleTOfMonad" = crate::util::cycle::inst_cycle_t {
+        fn l_Lake_instMonadCycleOfCycleTOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCycleOfCycleTOfMonad___redArg(x2);
+    }
+    port "Lake.instMonadCycleOfCycleTOfMonad._redArg._lam_0" = crate::util::cycle::inst_cycle_t_lam_0 {
+        fn l_Lake_instMonadCycleOfCycleTOfMonad___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instMonadCycleOfCycleTOfMonad___redArg___lam__0___boxed;
     }
 }
 
@@ -11690,10 +11739,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_IO] meta [];
     forward [
-        l_Lake_MonadError_runEIO(O, O, O, O, O, O, O, O) -> O; // Lake.MonadError.runEIO def (Erased, Erased, Erased, Object, TObject, TObject, Object, Object) : TObject
-        l_Lake_MonadError_runEIO___redArg(O, O, O, O, O) -> O; // Lake.MonadError.runEIO._redArg def (Object, TObject, TObject, Object, Object) : TObject
-        l_Lake_MonadError_runIO(O, O, O, O, O, O) -> O; // Lake.MonadError.runIO def (Erased, Erased, Object, TObject, TObject, Object) : TObject
-        l_Lake_MonadError_runIO___redArg(O, O, O, O) -> O; // Lake.MonadError.runIO._redArg def (Object, TObject, TObject, Object) : TObject
     ];
     aliases [];
     globals [];
@@ -11717,6 +11762,20 @@ lean_obj::export! {
     port "Lake.instMonadErrorIO._lam_0" = crate::util::error::inst_monad_error_io_lam_0 {
         fn l_Lake_instMonadErrorIO___lam__0(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lake_instMonadErrorIO___lam__0___boxed;
+    }
+    port "Lake.MonadError.runEIO" = crate::util::error::run_eio {
+        fn l_Lake_MonadError_runEIO(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x6: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_MonadError_runEIO___redArg(x3, x4, x5, x6, x7);
+    }
+    port "Lake.MonadError.runEIO._redArg._lam_0" = crate::util::error::run_eio_lam_0 {
+        fn l_Lake_MonadError_runEIO___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.MonadError.runIO" = crate::util::error::run_io {
+        fn l_Lake_MonadError_runIO(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_MonadError_runIO___redArg(x2, x3, x4, x5);
+    }
+    port "Lake.MonadError.runIO._redArg._lam_0" = crate::util::error::run_io_lam_0 {
+        fn l_Lake_MonadError_runIO___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -13537,6 +13596,30 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lake_util_orderedtagattribute = "Lake.Util.OrderedTagAttribute";
+    initializers runtime_initialize_Lake_Util_OrderedTagAttribute, meta_initialize_Lake_Util_OrderedTagAttribute, initialize_Lake_Util_OrderedTagAttribute;
+    imports [
+        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
+    ];
+    phases runtime [runtime_initialize_Lean_Attributes] meta [];
+    forward [
+        l_Lake_registerOrderedTagAttribute(O, O, O, O) -> O; // Lake.registerOrderedTagAttribute def (TObject, Object, Object, TObject, Void) : Object
+        l_Lake_registerOrderedTagAttribute___boxed(O, O, O, O, O) -> O; // Lake.registerOrderedTagAttribute (boxed)
+    ];
+    aliases [];
+    globals [l_Lake_instInhabitedOrderedTagAttribute, l_Lake_instInhabitedOrderedTagAttribute_default, l_Lake_registerOrderedTagAttribute___auto__1];
+    scalar_globals [];
+    port "Lake.OrderedTagAttribute.hasTag" = crate::util::ordered_tag_attribute::has_tag {
+        fn l_Lake_OrderedTagAttribute_hasTag(x0: &lean_obj::Obj, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lake_OrderedTagAttribute_hasTag___boxed;
+    }
+    port "Lake.OrderedTagAttribute.getAllEntries" = crate::util::ordered_tag_attribute::get_all_entries {
+        fn l_Lake_OrderedTagAttribute_getAllEntries(x0: &lean_obj::Obj, x1: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lake_OrderedTagAttribute_getAllEntries___boxed;
+    }
+}
+
+lean_obj::export! {
     module lake_util_proc = "Lake.Util.Proc";
     initializers runtime_initialize_Lake_Util_Proc, meta_initialize_Lake_Util_Proc, initialize_Lake_Util_Proc;
     imports [
@@ -13733,13 +13816,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Prelude] meta [];
     forward [
-        l_Lake_instMonadDStoreOfMonadLift(O, O, O, O, O, O) -> O; // Lake.instMonadDStoreOfMonadLift def (Erased, Erased, Erased, Erased, TObject, Object) : Object
-        l_Lake_instMonadDStoreOfMonadLift___redArg(O, O) -> O; // Lake.instMonadDStoreOfMonadLift._redArg def (TObject, Object) : Object
-        l_Lake_instMonadStore1OfMonadStore1Of(O, O, O, O, O) -> O; // Lake.instMonadStore1OfMonadStore1Of def (Erased, @& TObject, Erased, Erased, Object) : Object
-        l_Lake_instMonadStore1OfMonadStore1Of___boxed(O, O, O, O, O) -> O; // Lake.instMonadStore1OfMonadStore1Of (boxed)
-        l_Lake_instMonadStore1OfMonadStore1Of___redArg(O) -> O; // Lake.instMonadStore1OfMonadStore1Of._redArg def (Object) : Object
-        l_Lake_instMonadStore1OfOfMonadDStore(O, O, O, O, O) -> O; // Lake.instMonadStore1OfOfMonadDStore def (Erased, Erased, Erased, TObject, Object) : Object
-        l_Lake_instMonadStore1OfOfMonadDStore___redArg(O, O) -> O; // Lake.instMonadStore1OfOfMonadDStore._redArg def (TObject, Object) : Object
     ];
     aliases [];
     globals [];
@@ -13757,6 +13833,28 @@ lean_obj::export! {
     }
     port "Lake.fetchOrCreate._redArg._lam_0" = crate::util::store::fetch_or_create_lam_0 {
         fn l_Lake_fetchOrCreate___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadDStoreOfMonadLift" = crate::util::store::inst_dstore_of_lift {
+        fn l_Lake_instMonadDStoreOfMonadLift(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadDStoreOfMonadLift___redArg(x4, x5);
+    }
+    port "Lake.instMonadDStoreOfMonadLift._redArg._lam_0" = crate::util::store::inst_dstore_of_lift_lam_0 {
+        fn l_Lake_instMonadDStoreOfMonadLift___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadDStoreOfMonadLift._redArg._lam_1" = crate::util::store::inst_dstore_of_lift_lam_1 {
+        fn l_Lake_instMonadDStoreOfMonadLift___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadStore1OfMonadStore1Of" = crate::util::store::inst_store1_of_store1_of {
+        fn l_Lake_instMonadStore1OfMonadStore1Of(x0: _ O, x1: &lean_obj::Obj, x2: _ O, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instMonadStore1OfMonadStore1Of___boxed;
+        red_arg l_Lake_instMonadStore1OfMonadStore1Of___redArg(x4);
+    }
+    port "Lake.instMonadStore1OfOfMonadDStore" = crate::util::store::inst_store1_of_dstore {
+        fn l_Lake_instMonadStore1OfOfMonadDStore(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadStore1OfOfMonadDStore___redArg(x3, x4);
+    }
+    port "Lake.instMonadStore1OfOfMonadDStore._redArg._lam_0" = crate::util::store::inst_store1_of_dstore_lam_0 {
+        fn l_Lake_instMonadStore1OfOfMonadDStore___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -14324,19 +14422,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lake_config_configdecl_pending;
-    port "Lake.instCoeOutKConfigDeclPartialBuildKey" = crate::config::config_decl::inst_coe_out_partial_build_key {
-        fn l_Lake_instCoeOutKConfigDeclPartialBuildKey(x0: &lean_types::init::prelude::Name) -> lean_types::init::coe::CoeOut<lean_obj::Obj>;
-        boxed l_Lake_instCoeOutKConfigDeclPartialBuildKey___boxed;
-        red_arg l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg(void) boxed l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg___boxed;
-    }
-    port "Lake.instCoeOutKConfigDeclPartialBuildKey._redArg._lam_0" = crate::config::config_decl::inst_coe_out_partial_build_key_lam_0 {
-        fn l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg___lam__0___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lake_load_toml_pending;
     port "Lake.Glob.ofString?" = crate::load::toml::glob_of_string_q {
         fn l_Lake_Glob_ofString_x3f(x0: lean_obj::LString) -> lean_types::Option<lean_obj::Obj>;
@@ -14397,129 +14482,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lake_toml_decode_pending;
-    global l___private_Lake_Toml_Decode_0__Lake_Toml_instDecodeTomlValue = crate::toml::decode::inst_decode_toml_value;
-    global l___private_Lake_Toml_Decode_0__Lake_Toml_Value_instDecodeTomlTable = crate::toml::decode::inst_decode_toml_table;
-    port "Lake.Toml.Value.instDecodeTomlArray" = crate::toml::decode::inst_decode_toml_array {
-        fn l_Lake_Toml_Value_instDecodeTomlArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_Toml_Value_instDecodeTomlArray___redArg(x1);
-    }
-    port "Lake.Toml.Table.instDecodeTomlNameMap" = crate::toml::decode::inst_decode_toml_name_map {
-        fn l_Lake_Toml_Table_instDecodeTomlNameMap(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_Toml_Table_instDecodeTomlNameMap___redArg(x1);
-    }
-    port "Lake.Toml.Table.instDecodeTomlNameMap._redArg._lam_0" = crate::toml::decode::inst_decode_toml_name_map_lam_0 {
-        fn l_Lake_Toml_Table_instDecodeTomlNameMap___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lake_util_cycle_pending;
-    port "Lake.instMonadCallStackOfMonadCallStackOf" = crate::util::cycle::inst_call_stack_of_call_stack_of {
-        fn l_Lake_instMonadCallStackOfMonadCallStackOf(x0: _ O, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instMonadCallStackOfMonadCallStackOf___redArg(x2);
-    }
-    port "Lake.instMonadCallStackOfMonadCallStackOf._redArg._lam_0" = crate::util::cycle::inst_call_stack_of_call_stack_of_lam_0 {
-        fn l_Lake_instMonadCallStackOfMonadCallStackOf___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor" = crate::util::cycle::inst_call_stack_of_lift {
-        fn l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x4: lean_types::init::prelude::MonadFunctor<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg(x3, x4, x5);
-    }
-    port "Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor._redArg._lam_0" = crate::util::cycle::inst_call_stack_of_lift_lam_0 {
-        fn l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor._redArg._lam_1" = crate::util::cycle::inst_call_stack_of_lift_lam_1 {
-        fn l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instMonadCycleOfMonadCycleOf" = crate::util::cycle::inst_cycle_of_cycle_of {
-        fn l_Lake_instMonadCycleOfMonadCycleOf(x0: _ O, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instMonadCycleOfMonadCycleOf___redArg(x2);
-    }
-    port "Lake.instMonadCycleOfMonadCycleOf._redArg._lam_0" = crate::util::cycle::inst_cycle_of_cycle_of_lam_0 {
-        fn l_Lake_instMonadCycleOfMonadCycleOf___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instMonadCycleOfOfMonadLiftOfMonadFunctor" = crate::util::cycle::inst_cycle_of_lift {
-        fn l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x4: lean_types::init::prelude::MonadFunctor<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor___redArg(x3, x4, x5);
-    }
-    port "Lake.instMonadCycleOfOfMonadLiftOfMonadFunctor._redArg._lam_0" = crate::util::cycle::inst_cycle_of_lift_lam_0 {
-        fn l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instMonadCallStackOfCallStackTOfMonad" = crate::util::cycle::inst_call_stack_t {
-        fn l_Lake_instMonadCallStackOfCallStackTOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
-        red_arg l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg(x2);
-    }
-    port "Lake.instMonadCallStackOfCallStackTOfMonad._redArg._lam_0" = crate::util::cycle::inst_call_stack_t_lam_0 {
-        fn l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg___lam__0___boxed;
-    }
-    port "Lake.instMonadCycleOfCycleTOfMonad" = crate::util::cycle::inst_cycle_t {
-        fn l_Lake_instMonadCycleOfCycleTOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
-        red_arg l_Lake_instMonadCycleOfCycleTOfMonad___redArg(x2);
-    }
-    port "Lake.instMonadCycleOfCycleTOfMonad._redArg._lam_0" = crate::util::cycle::inst_cycle_t_lam_0 {
-        fn l_Lake_instMonadCycleOfCycleTOfMonad___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_instMonadCycleOfCycleTOfMonad___redArg___lam__0___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lake_util_error_pending;
-    port "Lake.MonadError.runEIO" = crate::util::error::run_eio {
-        fn l_Lake_MonadError_runEIO(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x6: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_MonadError_runEIO___redArg(x3, x4, x5, x6, x7);
-    }
-    port "Lake.MonadError.runEIO._redArg._lam_0" = crate::util::error::run_eio_lam_0 {
-        fn l_Lake_MonadError_runEIO___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.MonadError.runIO" = crate::util::error::run_io {
-        fn l_Lake_MonadError_runIO(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_MonadError_runIO___redArg(x2, x3, x4, x5);
-    }
-    port "Lake.MonadError.runIO._redArg._lam_0" = crate::util::error::run_io_lam_0 {
-        fn l_Lake_MonadError_runIO___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lake_util_orderedtagattribute_pending;
-    port "Lake.OrderedTagAttribute.hasTag" = crate::util::ordered_tag_attribute::has_tag {
-        fn l_Lake_OrderedTagAttribute_hasTag(x0: &lean_obj::Obj, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::init::prelude::Name) -> bool;
-        boxed l_Lake_OrderedTagAttribute_hasTag___boxed;
-    }
-    port "Lake.OrderedTagAttribute.getAllEntries" = crate::util::ordered_tag_attribute::get_all_entries {
-        fn l_Lake_OrderedTagAttribute_getAllEntries(x0: &lean_obj::Obj, x1: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::init::prelude::Name>;
-        boxed l_Lake_OrderedTagAttribute_getAllEntries___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lake_util_store_pending;
-    port "Lake.instMonadDStoreOfMonadLift" = crate::util::store::inst_dstore_of_lift {
-        fn l_Lake_instMonadDStoreOfMonadLift(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instMonadDStoreOfMonadLift___redArg(x4, x5);
-    }
-    port "Lake.instMonadDStoreOfMonadLift._redArg._lam_0" = crate::util::store::inst_dstore_of_lift_lam_0 {
-        fn l_Lake_instMonadDStoreOfMonadLift___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instMonadDStoreOfMonadLift._redArg._lam_1" = crate::util::store::inst_dstore_of_lift_lam_1 {
-        fn l_Lake_instMonadDStoreOfMonadLift___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instMonadStore1OfMonadStore1Of" = crate::util::store::inst_store1_of_store1_of {
-        fn l_Lake_instMonadStore1OfMonadStore1Of(x0: _ O, x1: &lean_obj::Obj, x2: _ O, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_instMonadStore1OfMonadStore1Of___boxed;
-        red_arg l_Lake_instMonadStore1OfMonadStore1Of___redArg(x4);
-    }
-    port "Lake.instMonadStore1OfOfMonadDStore" = crate::util::store::inst_store1_of_dstore {
-        fn l_Lake_instMonadStore1OfOfMonadDStore(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instMonadStore1OfOfMonadDStore___redArg(x3, x4);
-    }
-    port "Lake.instMonadStore1OfOfMonadDStore._redArg._lam_0" = crate::util::store::inst_store1_of_dstore_lam_0 {
-        fn l_Lake_instMonadStore1OfOfMonadDStore___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    entry_points [lake_build_actions, lake_build_common, lake_build_context, lake_build_data, lake_build_executable, lake_build_externlib, lake_build_fetch, lake_build_index, lake_build_info, lake_build_infos, lake_build_inputfile, lake_build_job_basic, lake_build_job_monad, lake_build_job_register, lake_build_key, lake_build_library, lake_build_module, lake_build_moduleartifacts, lake_build_package, lake_build_run, lake_build_store, lake_build_target_fetch, lake_build_targets, lake_build_trace, lake_cli_actions, lake_cli_build, lake_cli_builtinlint, lake_cli_check, lake_cli_error, lake_cli_help, lake_cli_init, lake_cli_main, lake_cli_samply, lake_cli_serve, lake_cli_shake, lake_cli_translate, lake_cli_translate_lean, lake_cli_translate_toml, lake_check_axioms, lake_check_compare, lake_config_artifact, lake_config_cache, lake_config_configdecl, lake_config_configtarget, lake_config_context, lake_config_defaults, lake_config_dependency, lake_config_dynlib, lake_config_env, lake_config_externlib, lake_config_facetconfig, lake_config_glob, lake_config_inputfile, lake_config_installpath, lake_config_kinds, lake_config_lakeconfig, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_module, lake_config_monad, lake_config_outformat, lake_config_package, lake_config_packageconfig, lake_config_pattern, lake_config_script, lake_config_targetconfig, lake_config_workspace, lake_dsl_config, lake_dsl_declutil, lake_dsl_key, lake_dsl_meta, lake_dsl_package, lake_dsl_require, lake_dsl_script, lake_dsl_syntax, lake_dsl_targets, lake_dsl_verlit, lake_load_config, lake_load_lean, lake_load_lean_elab, lake_load_lean_eval, lake_load_manifest, lake_load_materialize, lake_load_package, lake_load_resolve, lake_load_workspace, lake_toml_data_datetime, lake_toml_data_dict, lake_toml_data_value, lake_toml_decode, lake_toml_elab_expression, lake_toml_elab_value, lake_toml_encode, lake_toml_grammar, lake_toml_load, lake_toml_parserutil, lake_util_binder, lake_util_casing, lake_util_cli, lake_util_cycle, lake_util_date, lake_util_estatet, lake_util_equipt, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_jsonobject, lake_util_lift, lake_util_lock, lake_util_log, lake_util_mainm, lake_util_message, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_ordhashset, lake_util_proc, lake_util_rbarray, lake_util_reservoir, lake_util_store, lake_util_storeinsts, lake_util_string, lake_util_url, lake_util_version];
+    entry_points [lake_build_actions, lake_build_common, lake_build_context, lake_build_data, lake_build_executable, lake_build_externlib, lake_build_fetch, lake_build_index, lake_build_info, lake_build_infos, lake_build_inputfile, lake_build_job_basic, lake_build_job_monad, lake_build_job_register, lake_build_key, lake_build_library, lake_build_module, lake_build_moduleartifacts, lake_build_package, lake_build_run, lake_build_store, lake_build_target_fetch, lake_build_targets, lake_build_trace, lake_cli_actions, lake_cli_build, lake_cli_builtinlint, lake_cli_check, lake_cli_error, lake_cli_help, lake_cli_init, lake_cli_main, lake_cli_samply, lake_cli_serve, lake_cli_shake, lake_cli_translate, lake_cli_translate_lean, lake_cli_translate_toml, lake_check_axioms, lake_check_compare, lake_config_artifact, lake_config_cache, lake_config_configdecl, lake_config_configtarget, lake_config_context, lake_config_defaults, lake_config_dependency, lake_config_dynlib, lake_config_env, lake_config_externlib, lake_config_facetconfig, lake_config_glob, lake_config_inputfile, lake_config_installpath, lake_config_kinds, lake_config_lakeconfig, lake_config_lang, lake_config_leanconfig, lake_config_leanexe, lake_config_leanlib, lake_config_leanlibconfig, lake_config_module, lake_config_monad, lake_config_outformat, lake_config_package, lake_config_packageconfig, lake_config_pattern, lake_config_script, lake_config_targetconfig, lake_config_workspace, lake_dsl_config, lake_dsl_declutil, lake_dsl_key, lake_dsl_meta, lake_dsl_package, lake_dsl_require, lake_dsl_script, lake_dsl_syntax, lake_dsl_targets, lake_dsl_verlit, lake_load_config, lake_load_lean, lake_load_lean_elab, lake_load_lean_eval, lake_load_manifest, lake_load_materialize, lake_load_package, lake_load_resolve, lake_load_workspace, lake_toml_data_datetime, lake_toml_data_dict, lake_toml_data_value, lake_toml_decode, lake_toml_elab_expression, lake_toml_elab_value, lake_toml_encode, lake_toml_grammar, lake_toml_load, lake_toml_parserutil, lake_util_binder, lake_util_casing, lake_util_cli, lake_util_cycle, lake_util_date, lake_util_estatet, lake_util_equipt, lake_util_error, lake_util_exit, lake_util_filepath, lake_util_git, lake_util_io, lake_util_jsonobject, lake_util_lift, lake_util_lock, lake_util_log, lake_util_mainm, lake_util_message, lake_util_name, lake_util_nativelib, lake_util_opaque, lake_util_ordhashset, lake_util_orderedtagattribute, lake_util_proc, lake_util_rbarray, lake_util_reservoir, lake_util_store, lake_util_storeinsts, lake_util_string, lake_util_url, lake_util_version];
 }
