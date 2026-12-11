@@ -1062,9 +1062,6 @@ pub fn eval_dbg_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 lean_obj::import! {
-    // `liftMacroM` at `TacticM` (this module's specialization; `α` erased).
-    #[slot]
-    fn lift_macro_m_intro_match(m: &mut TacticM<'_>, alpha: lean_obj::Obj, x: lean_obj::Obj) -> core::result::Result<Syntax, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Tactic_evalIntroMatch_spec__0"(alpha, x, m..8);
     fn expand_match_alts_into_match_tactic_boxed(r: lean_obj::Obj, alts: lean_obj::Obj, ctx: lean_obj::Obj, st: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Term_expandMatchAltsIntoMatchTactic___boxed";
 }
 
@@ -1090,7 +1087,7 @@ fn intro_match_expand(
         let ctx = args.pop().expect("two arguments");
         expand_match_alts_into_match_tactic_boxed(c[0].clone(), c[1].clone(), ctx, st)
     });
-    lift_macro_m_intro_match(t, lean_obj::Obj::boxed(0), x.into_obj())
+    slean_elab::util::lift_macro_m(t, &x.into_obj()).map(Syntax::from_obj)
 }
 
 /// `evalSleep`: `sleep ms`.

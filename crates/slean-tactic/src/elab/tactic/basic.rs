@@ -481,12 +481,6 @@ pub fn run(
 
 // ---- evalTactic ----
 
-lean_obj::import! {
-    // `recordExtraModUseFromDecl` at `TacticM` (this module's specialization).
-    #[slot]
-    fn record_extra_mod_use_from_decl(m: &mut TacticM<'_>, decl: Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_recordExtraModUseFromDecl___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_eval_spec__3"(decl, is_meta, m..8);
-}
-
 type TacticFn = lean_types::lean::keyed_decls_attribute::AttributeEntry<lean_obj::Obj>;
 
 fn core<'m, 'a>(t: &'m mut TacticM<'a>) -> &'m mut lean_types::monad::CoreM<'a> {
@@ -947,7 +941,9 @@ pub fn eval(
                         f.call(t, vec![stx.clone().into_obj()])
                             .map_err(Exception::from_obj)?;
                         if !eval_fn.is_builtin() {
-                            record_extra_mod_use_from_decl(t, decl_name.clone(), true)?;
+                            slean_env::extra_mod_uses::record_extra_mod_use_from_decl(
+                                t, &decl_name, true,
+                            )?;
                         }
                         Ok(())
                     })
@@ -963,9 +959,6 @@ pub fn eval(
 }
 
 lean_obj::import! {
-    // `liftMacroM` at `TacticM` (this module's specialization; `α` erased).
-    #[slot]
-    fn lift_macro_m(m: &mut TacticM<'_>, alpha: lean_obj::Obj, x: lean_obj::Obj) -> core::result::Result<Syntax, Exception> = "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_expandEval_spec__0"(alpha, x, m..8);
     fn snapshot_task_get(t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_get___redArg";
     fn snapshot_task_finished(stx: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_finished___redArg";
     fn snapshot_task_cancel_rec(inst: lean_obj::Obj, t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_cancelRec___redArg";
@@ -1038,8 +1031,8 @@ pub fn expand_eval_impl(
                 with_tactic_info_context(t, stx, |t| {
                     let x = lean_obj::closure::Closure::from_obj(mac.value().clone())
                         .apply(vec![stx.clone().into_obj()]);
-                    let stx2 = lift_macro_m(t, lean_obj::Obj::boxed(0), x)?;
-                    record_extra_mod_use_from_decl(t, decl_name.clone(), true)?;
+                    let stx2 = Syntax::from_obj(slean_elab::util::lift_macro_m(t, &x)?);
+                    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(t, &decl_name, true)?;
                     if matches!(eval_fns.view(), ListView::Nil)
                         && matches!(ms.view(), ListView::Nil)
                     {
