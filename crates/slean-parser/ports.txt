@@ -987,3 +987,12 @@ Lean.Parser.Tactic.Doc.allTagsWithInfo = safe::tactic_doc::enumerate_entries::al
 # pending (docstring batch 8): Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_21 = safe::doc_quot::inst_coe_t_syntax
 # pending (docstring batch 8): Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_22 = safe::doc_quot::inst_coe_t_syntax
 # pending (docstring batch 8): Lean.Doc.instCoeVersoDocumentTSyntaxArrayConsSyntaxNodeKindMkStr4Nil = safe::doc_quot::inst_coe_verso_document
+# docstring batch 9: the rest of Lean.DocString.Parser
+# pending (docstring batch 9): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.OrderedListType.all = safe::doc_parser_rest::ordered_list_type_all
+# pending (docstring batch 9): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.UnorderedListType.all = safe::doc_parser_rest::unordered_list_type_all
+# pending (docstring batch 9): Lean.Doc.Parser.instOrdOrderedListType = safe::doc_parser_rest::inst_ord_ordered_list_type
+# pending (docstring batch 9): Lean.Doc.Parser.instOrdUnorderedListType = safe::doc_parser_rest::inst_ord_unordered_list_type
+# pending (docstring batch 9): Lean.Doc.Parser.metadataContents = safe::doc_parser_rest::metadata_contents
+# pending (docstring batch 9): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPercents = safe::doc_parser_rest::with_percents
+# pending (docstring batch 9): Lean.Doc.Parser.documentKinds = safe::doc_parser_rest::document_kinds
+# pending (docstring batch 9): Lean.Doc.Parser.documentInfo = safe::doc_parser_rest::document_info

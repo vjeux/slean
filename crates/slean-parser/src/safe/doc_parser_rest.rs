@@ -1,0 +1,208 @@
+//! Port of the rest of Lean v4.36.0's `src/Lean/DocString/Parser.lean` (Copyright Lean FRO, LLC,
+//! Apache 2.0): the list types' `all` and `Ord` instances, `metadataContents`, `withPercents`,
+//! `documentKinds` and `documentInfo` (spec 002 FR16). The Verso parser itself is `doc.rs`.
+
+#![forbid(unsafe_code)]
+
+use lean_calls::lean::parser::extra;
+use lean_containers::phash_map::PersistentHashMapExt;
+use lean_obj::closure::Closure;
+use lean_obj::{LString, LeanLazy, Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::doc_string::parser::{OrderedListType, UnorderedListType};
+use lean_types::lean::parser::types::*;
+use lean_types::prelude::*;
+
+/// A dotted name.
+fn qn(dotted: &str) -> Name {
+    dotted
+        .split('.')
+        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
+}
+
+/// `OrderedListType.all`.
+pub fn ordered_list_type_all() -> List<lean_types::Boxed<OrderedListType>> {
+    List::from_vec(vec![
+        lean_types::Boxed::new(OrderedListType::NumDot),
+        lean_types::Boxed::new(OrderedListType::ParenAfter),
+    ])
+}
+
+/// `UnorderedListType.all`.
+pub fn unordered_list_type_all() -> List<lean_types::Boxed<UnorderedListType>> {
+    List::from_vec(vec![
+        lean_types::Boxed::new(UnorderedListType::Asterisk),
+        lean_types::Boxed::new(UnorderedListType::Dash),
+        lean_types::Boxed::new(UnorderedListType::Plus),
+    ])
+}
+
+/// `Ordering`'s constructor indices: `lt`, `eq`, `gt`.
+const LT: usize = 0;
+const EQ: usize = 1;
+const GT: usize = 2;
+
+/// An `Ord` instance on an enumeration by its constructor index.
+fn ord_instance(compare: fn(usize, usize) -> usize) -> Obj {
+    Closure::from_fn_with(Vec::new(), 2, move |_, args| {
+        let a = args[0].unbox().expect("a constructor");
+        let b = args[1].unbox().expect("a constructor");
+        Obj::boxed(compare(a, b))
+    })
+    .into_obj()
+}
+
+/// `instance : Ord OrderedListType`: `numDot < parenAfter`.
+pub fn inst_ord_ordered_list_type() -> Obj {
+    ord_instance(|a, b| match (a, b) {
+        (0, 0) => EQ,
+        (0, _) => LT,
+        (_, 0) => GT,
+        _ => EQ,
+    })
+}
+
+/// `instance : Ord UnorderedListType`: `asterisk < dash < plus`.
+pub fn inst_ord_unordered_list_type() -> Obj {
+    ord_instance(|a, b| match (a, b) {
+        (0, 0) => EQ,
+        (0, _) => LT,
+        (1, 0) => GT,
+        (1, 1) => EQ,
+        (1, _) => LT,
+        (_, 2) => EQ,
+        _ => GT,
+    })
+}
+
+/// `metadataContents`: a metadata block's fields, those of a structure instance.
+pub fn metadata_contents() -> Parser {
+    use lean_calls::lean::parser::term::basic as term;
+    term::struct_inst_fields(extra::sep_by_indent(
+        term::STRUCT_INST_FIELD.get().clone(),
+        LString::new(", "),
+        super::basic::symbol(&LString::new(", ")),
+        true,
+    ))
+}
+
+/// `fun c => { c with tokens := c.tokens.insert "%%%" "%%%" }`.
+static ADD_PERCENTS: LeanLazy<Obj> = LeanLazy::new(|| {
+    Closure::from_fn_with(Vec::new(), 1, |_, mut args| {
+        let core = ParserContextCore::from_obj(args.pop().expect("the parser context"));
+        let tokens = lean_calls::lean::data::trie::insert(
+            core.tokens().clone(),
+            &LString::new("%%%"),
+            LString::new("%%%"),
+        );
+        core.with_tokens(tokens).into_obj()
+    })
+    .into_obj()
+});
+
+/// `withPercents p`: `p` with `%%%` a token.
+pub fn with_percents(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    lean_calls::lean::parser::types::adapt_uncacheable_context_fn(
+        ADD_PERCENTS.get().clone(),
+        p,
+        c,
+        s,
+    )
+}
+
+/// `documentKinds`: the syntax kinds that the Verso parser produces.
+pub fn document_kinds() -> List<Name> {
+    let p = |x: &str| qn(&format!("Lean.Doc.Parser.{x}"));
+    let mut v = vec![
+        p("document"),
+        p("versoText"),
+        p("versoRef"),
+        p("versoLinkUrl"),
+        p("versoLinkRefUrl"),
+        p("versoImageAlt"),
+        p("versoCode"),
+        p("versoCodeLine"),
+        p("versoCodeBlock"),
+    ];
+    for x in [
+        "headerMarker",
+        "listMarker",
+        "emphDelimiter",
+        "boldDelimiter",
+        "codeDelimiter",
+        "codeBlockFence",
+        "directiveDelimiter",
+        "inlineMathMarker",
+        "displayMathMarker",
+        "ArgVal.str",
+        "ArgVal.ident",
+        "ArgVal.num",
+        "Arg.anon",
+        "Arg.named",
+        "Arg.named_no_paren",
+        "Arg.flag_on",
+        "Arg.flag_off",
+        "LinkTarget.url",
+        "LinkTarget.ref",
+        "Inline.text",
+        "Inline.emph",
+        "Inline.bold",
+        "Inline.code",
+        "Inline.inline_math",
+        "Inline.display_math",
+        "Inline.link",
+        "Inline.image",
+        "Inline.footnote",
+        "Inline.linebreak",
+        "Inline.role",
+        "ListItem.item",
+        "DescItem.item",
+        "Block.para",
+        "Block.ul",
+        "Block.ol",
+        "Block.dl",
+        "Block.blockquote",
+        "Block.codeblock",
+        "Block.directive",
+        "Block.header",
+        "Block.link_ref",
+        "Block.footnote_ref",
+        "Block.metadata_block",
+        "Block.command",
+    ] {
+        v.push(p(x));
+    }
+    List::from_vec(v)
+}
+
+/// `documentInfo`'s `collectKinds`: the document kinds added to `s`, each only when absent.
+fn collect_document_kinds(s: PersistentHashMap<Name, Obj>) -> PersistentHashMap<Name, Obj> {
+    let kinds = lean_calls::lean::doc_string::parser::DOCUMENT_KINDS
+        .get()
+        .clone();
+    kinds.iter().fold(s, |s, k| {
+        if s.contains(k) {
+            s
+        } else {
+            lean_calls::lean::parser::types::insert(s, k.clone())
+        }
+    })
+}
+
+/// `documentInfo`: parser information for Verso markup, listing the kinds that `documentFn`
+/// produces.
+pub fn document_info() -> ParserInfo {
+    let collect_tokens =
+        Closure::from_fn_with(Vec::new(), 1, |_, mut args| args.pop().expect("the tokens"));
+    let collect_kinds = Closure::from_fn_with(Vec::new(), 1, |_, mut args| {
+        let s = PersistentHashMap::<Name, Obj>::from_obj(args.pop().expect("the kinds"));
+        collect_document_kinds(s).into_obj()
+    });
+    ParserInfo::mk(
+        collect_tokens.into_obj(),
+        collect_kinds.into_obj(),
+        FirstTokens::unknown(),
+    )
+}
