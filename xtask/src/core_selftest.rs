@@ -107,3 +107,15 @@ pub fn run_dir(dir: &Path) -> Result<(), String> {
         Err(format!("failed: {}", failed.join(", ")))
     }
 }
+
+pub const ELAB_DECL_USAGE: &str = "  elab-decl-selftest
+      Run slean-elab-decl's differential tests (crates/slean-elab-decl/tests/lean/*.lean) with
+      target/slean-toolchain/bin/lean --run: the generic symbols of ported modules, reached only
+      through `@[extern]` entry points, against the compiled originals.
+";
+
+/// `cargo xtask elab-decl-selftest`: slean-elab-decl's ports of generic code against Lean's
+/// compiled code.
+pub fn run_elab_decl(_args: impl Iterator<Item = String>) -> Result<(), String> {
+    run_dir(Path::new("crates/slean-elab-decl/tests/lean"))
+}

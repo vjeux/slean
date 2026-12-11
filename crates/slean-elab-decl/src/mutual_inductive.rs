@@ -1,12 +1,15 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/MutualInductive.lean` (Copyright Lean FRO, LLC, Apache
 //! 2.0): the framework that elaborates (mutually recursive) inductive types: headers, their local
 //! declarations, index promotion, universe inference, and the declaration's finalization.
-//! Stay compiled: the monad-generic helpers (`isInductiveCommand`, `checkValidInductiveModifier`,
+//! The monad-generic helpers (`isInductiveCommand`, `checkValidInductiveModifier`,
 //! `checkValidCtorModifier`, `withCtorRef`, `InductiveView.withTypeRef`, `withViewTypeRef`,
-//! `throwLevelNameMismatch`, `isMutualInductive`), each rewritten in the caller's monad where a
-//! Rust caller needs it (`elabParamInfoUpdates` is `elab_param_info_updates` in `TermElabM`),
-//! the `@[builtin_inductive_elab]` attribute and the options. `collectUsed` (`StateRefT`) and
-//! `accLevelAtCtor` stay switched off until the generated glue passes their state.
+//! `isMutualInductive`) are ported on their callers' `Monad m` dictionaries
+//! (`slean_data::monad::Dict`), checked against the compiled originals by
+//! `cargo xtask elab-decl-selftest`; Rust callers use versions in their own monad
+//! (`elabParamInfoUpdates` is `elab_param_info_updates` in `TermElabM`). Stay compiled:
+//! `throwLevelNameMismatch`, the `@[builtin_inductive_elab]` attribute and the options.
+//! `collectUsed` (`StateRefT`) and `accLevelAtCtor` stay switched off until the generated glue
+//! passes their state.
 
 use crate::term::{self, with_meta_ctx};
 use crate::util::*;
@@ -4860,4 +4863,237 @@ fn check_valid_inductive_modifier(
         );
     }
     Ok(())
+}
+
+// ------------------------------------------------------------------ the monad-generic helpers
+
+/// The `if c then throwError msg` statements of a `do` block in a generic monad, in order, then
+/// `pure ()`: a throw continues into the rest through `bind`, as the compiled code does.
+fn throw_checks(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    checks: Vec<(bool, &'static str)>,
+    i: usize,
+) -> Obj {
+    let d = slean_data::monad::Dict::new(&inst_monad);
+    let mut i = i;
+    while i < checks.len() && !checks[i].0 {
+        i += 1;
+    }
+    if i >= checks.len() {
+        return d.pure(Obj::boxed(0));
+    }
+    let msg = lean_calls::lean::message::string_to_message_data(LString::new(checks[i].1));
+    let thrown = lean_calls::lean::exception::throw_error::<Obj>(
+        inst_monad.clone(),
+        inst_error.clone(),
+        msg,
+    );
+    // the continuation's Lean values are its captures (spec 003 FR13)
+    let caps = vec![inst_monad.into_obj(), inst_error.into_obj()];
+    d.bind_with(thrown, caps, move |c, _| {
+        throw_checks(
+            lean_types::init::prelude::Monad::<Obj>::cast_ref(&c[0]).clone(),
+            lean_types::lean::exception::MonadError::<Obj>::cast_ref(&c[1]).clone(),
+            checks.clone(),
+            i + 1,
+        )
+    })
+}
+
+/// `checkValidInductiveModifier modifiers` (`[Monad m] [MonadError m]`): inductive types are
+/// neither `noncomputable` nor `partial`.
+pub fn check_valid_inductive_modifier_generic(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    modifiers: Modifiers,
+) -> Obj {
+    use lean_calls::lean::elab::decl_modifiers::{is_noncomputable, is_partial};
+    throw_checks(
+        inst_monad,
+        inst_error,
+        vec![
+            (
+                is_noncomputable(&modifiers),
+                "Invalid modifier: Inductive declarations cannot be marked as `noncomputable`",
+            ),
+            (
+                is_partial(&modifiers),
+                "Invalid modifier: Inductive declarations cannot be marked as `partial`",
+            ),
+        ],
+        0,
+    )
+}
+
+/// `checkValidCtorModifier modifiers` (`[Monad m] [MonadError m]`): constructors are neither
+/// `noncomputable`, `partial` nor `unsafe`, and have no attributes.
+pub fn check_valid_ctor_modifier(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    modifiers: Modifiers,
+) -> Obj {
+    use lean_calls::lean::elab::decl_modifiers::{is_noncomputable, is_partial};
+    throw_checks(
+        inst_monad,
+        inst_error,
+        vec![
+            (
+                is_noncomputable(&modifiers),
+                "Invalid modifier: Constructors cannot be marked as `noncomputable`",
+            ),
+            (
+                is_partial(&modifiers),
+                "Invalid modifier: Constructors cannot be marked as `partial`",
+            ),
+            (
+                modifiers.is_unsafe(),
+                "Invalid modifier: Constructors cannot be marked as `unsafe`",
+            ),
+            (
+                modifiers.attrs().len() != 0,
+                "Invalid attribute: Attributes cannot be added to constructors",
+            ),
+        ],
+        0,
+    )
+}
+
+/// `isInductiveCommand stx` (`[Monad m] [MonadEnv m]`): whether an `@[inductive_elab]`
+/// elaborator handles the command's kind.
+pub fn is_inductive_command(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<Obj>,
+    stx: Syntax,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&inst_monad);
+    let get_env = inst_env.get_env().clone();
+    d.bind_with(get_env, vec![d.inst(), stx.into_obj()], |c, env| {
+        let d = slean_data::monad::Dict::of(&c[0]);
+        let kind = lean_calls::init::prelude::get_kind(Syntax::cast_ref(&c[1]).clone());
+        let entries = lean_calls::lean::keyed_decls_attribute::get_entries(
+            lean_calls::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get(),
+            lean_types::lean::environment::LeanEnvironment::from_obj(env),
+            &kind,
+        );
+        d.pure(Obj::boxed(entries.iter().next().is_none() as usize ^ 1))
+    })
+}
+
+/// `isMutualInductive stx` (`[Monad m] [MonadEnv m]`): whether every command of the `mutual`
+/// block is an inductive one (`allM`, stopping at the first that is not).
+pub fn is_mutual_inductive(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<Obj>,
+    stx: &Syntax,
+) -> Obj {
+    let elems = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
+        stx,
+        &Nat::small(1),
+    ));
+    all_inductive(inst_monad, inst_env, elems, 0)
+}
+
+fn all_inductive(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<Obj>,
+    elems: LArray<Syntax>,
+    i: usize,
+) -> Obj {
+    let d = slean_data::monad::Dict::new(&inst_monad);
+    let Some(elem) = elems.get(i).cloned() else {
+        return d.pure(Obj::boxed(1));
+    };
+    let x = is_inductive_command(
+        inst_monad.clone(),
+        inst_env.clone(),
+        lean_calls::init::prelude::get_arg(&elem, &Nat::small(1)),
+    );
+    let caps = vec![inst_monad.into_obj(), inst_env.into_obj(), elems.into_obj()];
+    d.bind_with(x, caps, move |c, b| {
+        let inst_monad = lean_types::init::prelude::Monad::<Obj>::cast_ref(&c[0]).clone();
+        if b.unbox() == Some(0) {
+            return slean_data::monad::Dict::new(&inst_monad).pure(Obj::boxed(0));
+        }
+        all_inductive(
+            inst_monad,
+            lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[1]).clone(),
+            LArray::<Syntax>::cast_ref(&c[2]).clone(),
+            i + 1,
+        )
+    })
+}
+
+/// `withCtorRef views ctorName k` (`[Monad m] [MonadRef m]`): `k` with the constructor's syntax
+/// as the reference, when one of the views declares it.
+pub fn with_ctor_ref_generic(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_ref: lean_types::init::prelude::MonadRef<Obj>,
+    views: LArray<InductiveView>,
+    ctor_name: Name,
+    k: Obj,
+) -> Obj {
+    use lean_types::lean::elab::mutual_inductive::CtorViewApi;
+    for view in views.iter() {
+        for ctor in view.ctors().iter() {
+            if ctor.decl_name() == &ctor_name {
+                return lean_calls::init::prelude::with_ref::<Obj>(
+                    inst_monad,
+                    inst_ref,
+                    ctor.r#ref().clone(),
+                    k,
+                );
+            }
+        }
+    }
+    k
+}
+
+/// `InductiveView.withTypeRef view k` (`[Monad m] [MonadRef m]`): `k` with the type as the
+/// reference, else the view.
+pub fn inductive_view_with_type_ref(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_ref: lean_types::init::prelude::MonadRef<Obj>,
+    view: InductiveView,
+    k: Obj,
+) -> Obj {
+    let inner = lean_calls::init::prelude::with_ref_q::<Obj>(
+        inst_monad.clone(),
+        inst_ref.clone(),
+        view.type_q().clone(),
+        k,
+    );
+    lean_calls::init::prelude::with_ref::<Obj>(inst_monad, inst_ref, view.r#ref().clone(), inner)
+}
+
+/// `withViewTypeRef views k` (`[Monad m] [MonadRef m]`): `k` with the first view's type as the
+/// reference, else the first view.
+pub fn with_view_type_ref_generic(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_ref: lean_types::init::prelude::MonadRef<Obj>,
+    views: LArray<InductiveView>,
+    k: Obj,
+) -> Obj {
+    for view in views.iter() {
+        if let Some(ty) = view.type_q().get() {
+            return lean_calls::init::prelude::with_ref::<Obj>(inst_monad, inst_ref, ty.clone(), k);
+        }
+    }
+    let first = match views.get(0) {
+        Some(v) => v.r#ref().clone(),
+        None => {
+            let d = lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+                .get()
+                .clone();
+            let none = lean_types::init::prelude::Inhabited::mk(d);
+            lean_calls::init::prelude::panic::<InductiveView>(
+                &none,
+                LString::new("Error: index out of bounds"),
+            )
+            .r#ref()
+            .clone()
+        }
+    };
+    lean_calls::init::prelude::with_ref::<Obj>(inst_monad, inst_ref, first, k)
 }

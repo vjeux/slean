@@ -4,8 +4,8 @@
 //! `MutualInductive.lean`), computed fields (`ComputedFields.lean`) and pattern variables
 //! (`PatternVar.lean`). One Rust file per Lean file, one function per definition, same names and
 //! order. Ported declarations are listed in `ports.txt`; `cargo xtask abi-gen --exports`
-//! generates their C entries in `gen/exports.rs`. Definitions that build syntax with quotations,
-//! derived instances and monad-generic helpers stay compiled.
+//! generates their C entries in `gen/exports.rs`. Definitions that build syntax with quotations
+//! and derived instances stay compiled; monad-generic helpers run on their callers' dictionaries.
 
 #![forbid(unsafe_code)]
 
@@ -15,6 +15,7 @@ pub mod idbg;
 pub mod inductive;
 pub mod mutual_inductive;
 pub mod pattern_var;
+pub mod selftest;
 pub mod structure;
 #[allow(dead_code)]
 pub(crate) mod term;
@@ -26,5 +27,7 @@ pub mod exports;
 
 /// Every port's exported symbols, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    exports::entry_points()
+    let mut v = exports::entry_points();
+    v.extend(selftest::probes());
+    v
 }

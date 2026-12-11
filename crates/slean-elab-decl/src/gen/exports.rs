@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 74c33d07a2475c3d
+//! ports.txt fingerprint: 597791d4bafba173
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -1011,6 +1011,39 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::structure::State, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___boxed;
         red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_mutualinductive_pending;
+    port "Lean.Elab.Command.isInductiveCommand" = crate::mutual_inductive::is_inductive_command {
+        fn l_Lean_Elab_Command_isInductiveCommand(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Syntax) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_isInductiveCommand___redArg(x1, x2, x3);
+    }
+    port "Lean.Elab.Command.checkValidInductiveModifier" = crate::mutual_inductive::check_valid_inductive_modifier_generic {
+        fn l_Lean_Elab_Command_checkValidInductiveModifier(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::elab::decl_modifiers::Modifiers) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_checkValidInductiveModifier___redArg(x1, x2, x3);
+    }
+    port "Lean.Elab.Command.checkValidCtorModifier" = crate::mutual_inductive::check_valid_ctor_modifier {
+        fn l_Lean_Elab_Command_checkValidCtorModifier(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::elab::decl_modifiers::Modifiers) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_checkValidCtorModifier___redArg(x1, x2, x3);
+    }
+    port "Lean.Elab.Command.withCtorRef" = crate::mutual_inductive::with_ctor_ref_generic {
+        fn l_Lean_Elab_Command_withCtorRef(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadRef<lean_obj::Obj>, x4: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, x5: lean_types::init::prelude::Name, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_withCtorRef___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.Elab.Command.InductiveView.withTypeRef" = crate::mutual_inductive::inductive_view_with_type_ref {
+        fn l_Lean_Elab_Command_InductiveView_withTypeRef(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadRef<lean_obj::Obj>, x4: lean_types::lean::elab::mutual_inductive::InductiveView, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_InductiveView_withTypeRef___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.Elab.Command.withViewTypeRef" = crate::mutual_inductive::with_view_type_ref_generic {
+        fn l_Lean_Elab_Command_withViewTypeRef(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadRef<lean_obj::Obj>, x4: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_withViewTypeRef___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.Elab.Command.isMutualInductive" = crate::mutual_inductive::is_mutual_inductive {
+        fn l_Lean_Elab_Command_isMutualInductive(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: &lean_types::init::prelude::Syntax) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_isMutualInductive___boxed;
+        red_arg l_Lean_Elab_Command_isMutualInductive___redArg(x1, x2, x3 borrowed) boxed l_Lean_Elab_Command_isMutualInductive___redArg___boxed;
     }
 }
 

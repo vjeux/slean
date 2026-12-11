@@ -19,6 +19,8 @@ slean-rt = { path = "../slean-rt" }
 slean-core = { path = "../slean-core" }
 # The term elaborator's helpers (TermElabM plumbing).
 slean-elab = { path = "../slean-elab" }
+# Monad-generic code through the `Monad m` dictionary (`slean_data::monad::Dict`).
+slean-data = { path = "../slean-data" }
 # `Meta.transform` (its Rust port), for `elabCtors.checkParamOccs`.
 slean-meta = { path = "../slean-meta" }
 
