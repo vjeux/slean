@@ -182,3 +182,118 @@ pub fn throw_error_at<'a, H: TraceM<'a>, T>(h: &mut H, r: &Syntax, msg: MessageD
     let msg = h.add_message_context(msg)?;
     Err(lean_types::lean::exception::Exception::error(r, msg))
 }
+
+/// `mkUnknownIdentifierMessage msg declHint`: `msg` (with `mkUnknownIdentifierMessageCore`'s note
+/// when `declHint` exists but the module system hides it here) tagged
+/// `unknownIdentifierMessageTag`.
+pub fn mk_unknown_identifier_message<'a, H: TraceM<'a>>(
+    h: &mut H,
+    msg: MessageData,
+    decl_hint: &Name,
+) -> MessageData {
+    use lean_calls::lean::environment as env_calls;
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = h.trace_core().env().clone();
+    let mut msg = msg;
+    let private_env = || env_calls::set_exporting(env.clone(), false);
+    if decl_hint != &Name::anonymous()
+        && env.is_exporting()
+        && env_calls::contains(private_env(), decl_hint.clone(), true)
+    {
+        // `.withContext { env := env.setExporting false, opts := {}, mctx := {}, lctx := {} }`.
+        let ctx = lean_types::lean::message::MessageDataContext::mk(
+            private_env(),
+            // `Inhabited` is a one-field structure: the instance is the default (`{}`).
+            lean_types::lean::metavar_context::MetavarContext::from_obj(
+                lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            lean_calls::lean::local_context::EMPTY.get().clone(),
+            lean_types::lean::data::options::Options::from_obj(lean_obj::Obj::boxed(0)),
+        );
+        let c = MessageData::with_context(
+            ctx,
+            lean_calls::lean::message::of_const_name(decl_hint.clone(), false),
+        );
+        let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+        let note = match env_calls::get_module_idx_for_q(&env, decl_hint).get() {
+            None => compose_all(vec![
+                s("A private declaration `"),
+                c,
+                s("` (from the current module) exists but would need to be public to access here."),
+            ]),
+            Some(idx) => {
+                let header = env_calls::header(&env);
+                let names = header.module_names();
+                let module = idx
+                    .to_small()
+                    .and_then(|i| names.get(i).cloned())
+                    .unwrap_or_else(Name::anonymous);
+                let module = lean_calls::lean::message::of_name(module);
+                if lean_calls::lean::private_name::is_private_name(decl_hint) {
+                    compose_all(vec![
+                        s("A private declaration `"),
+                        c,
+                        s("` (from `"),
+                        module,
+                        s("`) exists but would need to be public to access here."),
+                    ])
+                } else {
+                    compose_all(vec![
+                        s("A public declaration `"),
+                        c,
+                        s("` exists but is imported privately; consider adding `public import "),
+                        module,
+                        s("`."),
+                    ])
+                }
+            }
+        };
+        msg = MessageData::compose(msg, lean_calls::lean::message::note(note));
+    }
+    MessageData::tagged(
+        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+            .get()
+            .clone(),
+        msg,
+    )
+}
+
+/// `m!` interpolation: the parts composed left to right.
+fn compose_all(parts: Vec<MessageData>) -> MessageData {
+    let mut it = parts.into_iter();
+    let first = it.next().expect("at least one part");
+    it.fold(first, MessageData::compose)
+}
+
+/// `getConstInfo constName`: the constant, else `throwUnknownConstant constName` (at the current
+/// reference: ``Unknown constant `c` `` as an unknown identifier).
+pub fn get_const_info<'a, H: TraceM<'a>>(
+    h: &mut H,
+    const_name: &Name,
+) -> Res<lean_types::lean::declaration::ConstantInfo> {
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = h.trace_core().env().clone();
+    if let Some(c) =
+        lean_calls::lean::environment::environment_find_q_(env, const_name.clone(), false).get()
+    {
+        return Ok(c.clone());
+    }
+    throw_unknown_constant(h, const_name)
+}
+
+/// `throwUnknownConstant constName`: `throwUnknownConstantAt (← getRef) constName`.
+pub fn throw_unknown_constant<'a, H: TraceM<'a>, T>(h: &mut H, const_name: &Name) -> Res<T> {
+    let r = h.trace_core().ctx().r#ref().clone();
+    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let msg = compose_all(vec![
+        s("Unknown constant `"),
+        lean_calls::lean::message::of_const_name(const_name.clone(), false),
+        s("`"),
+    ]);
+    let msg = mk_unknown_identifier_message(h, msg, const_name);
+    throw_error_at(h, &r, msg)
+}

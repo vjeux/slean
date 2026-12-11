@@ -755,7 +755,7 @@ pub fn doc_m_exec<T: Value>(
     without_modifying_env(t, |t| {
         let env = t.inner().inner().env();
         let consts = lean_calls::lean::environment::constants(env);
-        let ci = c::smap_find_q_at_exec(consts.as_obj(), &decl_name);
+        let ci = smap_find_const(consts.as_obj(), &decl_name);
         let Some(ci) = ci.get().cloned() else {
             let msg = m!(
                 "Unknown constant ",
@@ -890,7 +890,7 @@ pub fn doc_m_exec_build_context(
                 binder_info: bi,
             } => {
                 let (y, bty, body) = (y.clone(), bty.clone(), body.clone());
-                let fv = c::term_mk_fresh_fvar_id(t)?;
+                let fv = term_mk_fresh_fvar_id(t)?;
                 let cls = with_lctx(t, lctx.clone(), local_instances.clone(), |t| {
                     lean_calls::lean::meta::basic::is_class_q(t.inner_mut(), bty.clone())
                 })?;
@@ -1524,7 +1524,7 @@ pub fn throw_unknown_doc_elem<T>(
     )?;
     match resolved {
         Some(resolved) => {
-            let info = c::doc_get_const_info(m, resolved)?;
+            let info = crate::log::get_const_info(m, &resolved)?;
             let ty = lean_calls::lean::declaration::r_type(&info);
             let msg = m!(
                 "`",
@@ -1617,7 +1617,13 @@ fn block_empty() -> Blk {
 
 /// `doc.verso.suggestions.get opts`.
 fn suggestions_enabled(opts: &lean_types::lean::data::options::Options) -> bool {
-    c::option_get_bool_at_doc(opts, c::SUGGESTIONS.get())
+    use lean_types::lean::data::options::OptionApi as _;
+    let o = c::SUGGESTIONS.get();
+    lean_calls::lean::data::options::option_get_bool(
+        opts.clone(),
+        o.name().clone(),
+        o.def_value().get(),
+    )
 }
 
 /// Runs the expanders of an element in order: the first that does not throw the unsupported-syntax
@@ -2555,7 +2561,7 @@ pub fn register_doc_m_var(
         unreachable!("mkFreshExprMVar makes a metavariable");
     };
     let mvar_id = mvar_id.clone();
-    c::term_mvar_id_assign(t, mvar_id.clone(), e.clone())?;
+    term_mvar_id_assign(t, mvar_id.clone(), e.clone())?;
     let msg = m!(
         "unresolved metavariable in `",
         element_msg,
@@ -2663,9 +2669,7 @@ fn find_const(
     decl_name: &Name,
 ) -> Option<lean_types::lean::declaration::ConstantInfo> {
     let consts = lean_calls::lean::environment::constants(env);
-    c::smap_find_q_at_exec(consts.as_obj(), decl_name)
-        .get()
-        .cloned()
+    smap_find_const(consts.as_obj(), decl_name).get().cloned()
 }
 
 /// `checkContentParamType declName expected`: the declaration's last parameter has type
@@ -4168,7 +4172,7 @@ pub fn mk_md_renderer_wrapper(
         .clone(),
         List::nil(),
     );
-    let info = c::meta_get_const_info_md_renderer(m, decl.clone())?;
+    let info = crate::log::get_const_info(m, &decl)?;
     let t = lean_calls::lean::declaration::r_type(&info);
     if !lean_calls::lean::expr::is_app_of_arity(&t, &of_name, Nat::small(1)) {
         let msg = m!(
@@ -4629,4 +4633,41 @@ pub fn name_or_builtin_name_generic(
         inst_env.get_env().clone(),
         k.into_obj(),
     )
+}
+
+/// `mkFreshFVarId` in `TermElabM` (Core's name generator, lifted).
+pub(crate) fn term_mk_fresh_fvar_id(t: &mut TermM<'_>) -> R<lean_types::lean::expr::FVarId> {
+    use slean_meta::basic::MetaOps as _;
+    Ok(t.inner_mut().mk_fresh_fvar_id())
+}
+
+/// `mvarId.assign val` in `TermElabM` (`MetaM`'s, lifted).
+pub(crate) fn term_mvar_id_assign(
+    t: &mut TermM<'_>,
+    mvar_id: lean_types::lean::expr::MVarId,
+    val: lean_types::lean::expr::Expr,
+) -> R<()> {
+    slean_meta::imports::mvar_id_assign(t.inner_mut(), mvar_id, val)
+}
+
+/// `consts.find? n` of the environment's constant map (`SMap.find?`: `map₂` first in stage 2).
+pub(crate) fn smap_find_const(
+    consts: &Obj,
+    n: &Name,
+) -> LOption<lean_types::lean::declaration::ConstantInfo> {
+    use lean_containers::smap::SMapExt as _;
+    let m = lean_types::lean::data::s_map::SMap::<Name, lean_types::lean::declaration::ConstantInfo>::cast_ref(consts);
+    LOption::from_option(m.find(n).cloned())
+}
+
+/// `consts.toList` of the environment's constant map (`SMap.toList`: its `fold`, each entry
+/// consed onto the list).
+pub(crate) fn smap_const_list(
+    consts: &Obj,
+) -> lean_types::List<lean_types::Prod<Name, lean_types::lean::declaration::ConstantInfo>> {
+    use lean_containers::smap::SMapExt as _;
+    let m = lean_types::lean::data::s_map::SMap::<Name, lean_types::lean::declaration::ConstantInfo>::cast_ref(consts);
+    m.fold(lean_types::List::nil(), |l, k, v| {
+        lean_types::List::cons(lean_types::Prod::new(k.clone(), v.clone()), l)
+    })
 }

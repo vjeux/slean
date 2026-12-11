@@ -93,7 +93,7 @@ pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
     }
     let env = ds::get_env(m);
     let consts = lean_calls::lean::environment::constants(env);
-    let names = c::smap_to_list_get_qualified(&consts.into_obj());
+    let names = crate::elab::doc_string::smap_const_list(&consts.into_obj());
     let mut out = Vec::new();
     for p in names.iter() {
         let y = p.fst();
@@ -726,9 +726,7 @@ fn introduce_antiquotes_visit(m: &mut DocM<'_>, stx: &Syntax) -> R<()> {
         })?
     };
     let lctx = ds::get_state(m).lctx().clone();
-    let fv = ds::lift(m, |t| {
-        lean_calls::lean::elab::doc_string::term_mk_fresh_fvar_id(t)
-    })?;
+    let fv = ds::lift(m, |t| crate::elab::doc_string::term_mk_fresh_fvar_id(t))?;
     let lctx = lean_calls::lean::local_context::mk_local_decl(
         lctx,
         fv.clone(),
@@ -1028,9 +1026,8 @@ pub fn given_r(
                         let u = ds::lift(m, |t| {
                             lean_calls::lean::meta::basic::mk_fresh_level_m_var(t.inner_mut())
                         })?;
-                        let fv = ds::lift(m, |t| {
-                            lean_calls::lean::elab::doc_string::term_mk_fresh_fvar_id(t)
-                        })?;
+                        let fv =
+                            ds::lift(m, |t| crate::elab::doc_string::term_mk_fresh_fvar_id(t))?;
                         let uni = Expr::sort(u);
                         let tv = Expr::fvar(fv.clone());
                         let mv = fresh_expr_mvar(m, LOption::some(uni.clone()), xt_id.clone())?;
@@ -1102,9 +1099,7 @@ pub fn given_r(
                 Some(v)
             }
         };
-        let fv = ds::lift(m, |t| {
-            lean_calls::lean::elab::doc_string::term_mk_fresh_fvar_id(t)
-        })?;
+        let fv = ds::lift(m, |t| crate::elab::doc_string::term_mk_fresh_fvar_id(t))?;
         lctx = match val {
             Some(v) => lean_calls::lean::local_context::mk_let_decl(
                 lctx,
@@ -1219,9 +1214,7 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
         } else {
             (lean_calls::init::prelude::get_id(&name_colon_opt), true)
         };
-        let fv = ds::lift(m, |t| {
-            lean_calls::lean::elab::doc_string::term_mk_fresh_fvar_id(t)
-        })?;
+        let fv = ds::lift(m, |t| crate::elab::doc_string::term_mk_fresh_fvar_id(t))?;
         lctx = lean_calls::lean::local_context::mk_local_decl(
             lctx,
             fv.clone(),
@@ -1752,7 +1745,8 @@ pub fn set_option(
     );
     c::doc_validate_option_value(m, option_name.clone(), &decl, value.clone())?;
     let o = ds::get_options(m);
-    let o2 = c::options_set_doc(o, option_name, value);
+    // `o.set optionName value` at `DataValue` (`toDataValue` is the identity): `o.insert`.
+    let o2 = lean_calls::lean::data::options::insert(o, option_name, value);
     ds::modify_state(m, |st| st.with_options(o2));
     Ok(block_empty())
 }
@@ -1936,7 +1930,10 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
         let mut exns: Vec<Exception> = Vec::new();
         if found.is_empty() {
             let msg = m!("Tactic `", msg::of_str(as_string.as_str()), "` not found");
-            let msg = ds::lift(m, |t| c::meta_add_message_context_full(t.inner_mut(), msg))?;
+            let msg = ds::lift(m, |t| {
+                use slean_core::rt::trace::TraceM as _;
+                t.inner_mut().add_message_context(msg)
+            })?;
             exns.push(Exception::error(s.raw().clone(), msg));
         } else if found.len() > 1 {
             let names = found
@@ -1950,7 +1947,10 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
                 "` matches ",
                 list
             );
-            let msg = ds::lift(m, |t| c::meta_add_message_context_full(t.inner_mut(), msg))?;
+            let msg = ds::lift(m, |t| {
+                use slean_core::rt::trace::TraceM as _;
+                t.inner_mut().add_message_context(msg)
+            })?;
             exns.push(Exception::error(s.raw().clone(), msg));
         } else {
             let found = found[0].internal_name().clone();
@@ -3257,11 +3257,11 @@ pub fn lean(
                     ),
                 )?;
             } else {
-                lean_calls::lean::elab::doc_string::doc_log_at(
+                crate::log::log_at(
                     m,
                     msg_stx.raw(),
                     msg.data().clone(),
-                    0,
+                    lean_types::lean::message::MessageSeverity::Information,
                     true,
                 )?;
             }
