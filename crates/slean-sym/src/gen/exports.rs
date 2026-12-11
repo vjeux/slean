@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 97cf064e3368ea2d
+//! ports.txt fingerprint: 66cab28935f3fe71
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6122,6 +6122,14 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__5___boxed;
     }
     global l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass = crate::bv_decide::normalize::rewrite::rewrite_rules_pass;
+    port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0" = crate::bv_decide::normalize::rewrite::rewrite_rules_stats_header value_only {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_1" = crate::bv_decide::normalize::rewrite::rewrite_rules_pre value_only {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -6867,6 +6875,14 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_Cegar_checkUf(x0: lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CounterExample, x1: slot, x2: slot restored, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio bool via lean_types::monad::CegarM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Cegar_checkUf___boxed;
     }
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_0" = crate::bv_decide::prover::cegar::function::congr_tactic_proof_lam_0 {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__0___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_1" = crate::bv_decide::prover::cegar::function::congr_grind_proof_lam_1 {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__1___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -7437,30 +7453,6 @@ lean_obj::export! {
     pending lean_meta_tactic_bvdecide_attr_pending;
     port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1794396972._hygCtx._hyg.4" = crate::options_startup::init_fn_sat_solver {
         fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::LString>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_bvdecide_normalize_rewrite_pending;
-    port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0" = crate::bv_decide::normalize::rewrite::rewrite_rules_stats_header value_only {
-        fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
-        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0___boxed;
-    }
-    port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_1" = crate::bv_decide::normalize::rewrite::rewrite_rules_pre value_only {
-        fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
-        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_bvdecide_prover_cegar_function_pending;
-    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_0" = crate::bv_decide::prover::cegar::function::congr_tactic_proof_lam_0 {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__0___boxed;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_1" = crate::bv_decide::prover::cegar::function::congr_grind_proof_lam_1 {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_addFunctionCongruenceLemma___lam__1___boxed;
     }
 }
 

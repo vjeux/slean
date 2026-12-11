@@ -2072,8 +2072,15 @@ Lean.Elab.ConfigEval.declareCommandConfig = config_eval::commands::declare_comma
 # Lean.Elab.ConfigEval.Types' startup code (tactic-meta)
 _private.Lean.Elab.ConfigEval.Types.0.Lean.Elab.ConfigEval.initFn._@.Lean.Elab.ConfigEval.Types.3111895740._hygCtx._hyg.2 = config_eval::basic::types_startup::init_fn_unsupported_expr_exception_id
 # docstring batch 11: elabReduceConfig over the shared configuration engine
-# pending (docstring batch 11): Lean.Elab.Command.elabReduceConfig = builtin_command::entry_elab_reduce_config
+Lean.Elab.Command.elabReduceConfig = builtin_command::entry_elab_reduce_config
 # docstring batch 11: Language.Basic's compiled lambdas
+Lean.Language.SnapshotTask.bindIO._redArg._lam_0 = language::basic::bind_io_lam_0
+Lean.Language.mkIncrementalProcessor._redArg._lam_0 = language::basic::mk_incremental_processor_lam_0
+Lean.Language.SnapshotTask.transformWith._redArg._lam_0 = language::basic::transform_with_lam_0
+_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Language.SnapshotTree.transform.spec_0._lam_0 = language::basic::tree_transform_lam_0
+_private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go._lam_0 = language::basic::wait_all_go_lam_0
+Lean.Language.SnapshotTask.cancelRec._redArg._lam_0 = language::basic::cancel_rec_lam_0 (unchecked)
+Lean.Language.SnapshotTask.cancelRec._redArg._lam_1 = language::basic::cancel_rec_lam_1 (unchecked)
 # pending (docstring batch 11): Lean.Language.SnapshotTask.bindIO._redArg._lam_0 = language::basic::bind_io_lam_0
 # pending (docstring batch 11): Lean.Language.mkIncrementalProcessor._redArg._lam_0 = language::basic::mk_incremental_processor_lam_0
 # pending (docstring batch 11): Lean.Language.SnapshotTask.transformWith._redArg._lam_0 = language::basic::transform_with_lam_0

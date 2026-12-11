@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 053d39eb6e04a111
+//! ports.txt fingerprint: 92499e57623f1de1
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -724,8 +724,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Reduce, runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Elab_DeprecatedSyntax, runtime_initialize_Lean_Elab_Open, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas, runtime_initialize_Init_System_Platform, runtime_initialize_Lean_DeprecatedModule, runtime_initialize_Lean_Linter_Deprecated] meta [];
     forward [
-        l_Lean_Elab_Command_elabReduceConfig(O, O, u8, O, O) -> O; // Lean.Elab.Command.elabReduceConfig def (TObject, Object, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabReduceConfig___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Command.elabReduceConfig (boxed)
     ];
     aliases [];
     globals [l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_instEvalExprReduceConfig];
@@ -960,6 +958,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabOmit" = crate::builtin_command::elab_omit {
         fn l_Lean_Elab_Command_elabOmit(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabOmit___boxed;
+    }
+    port "Lean.Elab.Command.elabReduceConfig" = crate::builtin_command::entry_elab_reduce_config {
+        fn l_Lean_Elab_Command_elabReduceConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::meta_types::ReduceConfig, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::meta_types::ReduceConfig via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabReduceConfig___boxed;
     }
 }
 
@@ -8958,6 +8960,34 @@ lean_obj::export! {
     port "Lean.Language.SnapshotTree.foldM._redArg" = crate::language::basic::entry_snapshot_tree_fold_m unchecked {
         fn l_Lean_Language_SnapshotTree_foldM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Lean.Language.SnapshotTask.bindIO._redArg._lam_0" = crate::language::basic::bind_io_lam_0 {
+        fn l_Lean_Language_SnapshotTask_bindIO___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Language_SnapshotTask_bindIO___redArg___lam__0___boxed;
+    }
+    port "Lean.Language.mkIncrementalProcessor._redArg._lam_0" = crate::language::basic::mk_incremental_processor_lam_0 {
+        fn l_Lean_Language_mkIncrementalProcessor___redArg___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Language_mkIncrementalProcessor___redArg___lam__0___boxed;
+    }
+    port "Lean.Language.SnapshotTask.transformWith._redArg._lam_0" = crate::language::basic::transform_with_lam_0 {
+        fn l_Lean_Language_SnapshotTask_transformWith___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Language_SnapshotTask_transformWith___redArg___lam__0___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Language.SnapshotTree.transform.spec_0._lam_0" = crate::language::basic::tree_transform_lam_0 {
+        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Language_SnapshotTree_transform_spec__0___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Language_SnapshotTree_transform_spec__0___lam__0___boxed;
+    }
+    port "_private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go._lam_0" = crate::language::basic::wait_all_go_lam_0 {
+        fn l___private_Lean_Language_Basic_0__Lean_Language_SnapshotTree_waitAll_go___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Language_Basic_0__Lean_Language_SnapshotTree_waitAll_go___lam__0___boxed;
+    }
+    port "Lean.Language.SnapshotTask.cancelRec._redArg._lam_0" = crate::language::basic::cancel_rec_lam_0 unchecked {
+        fn l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__0___boxed;
+    }
+    port "Lean.Language.SnapshotTask.cancelRec._redArg._lam_1" = crate::language::basic::cancel_rec_lam_1 unchecked {
+        fn l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__1___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -9478,14 +9508,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_builtincommand_pending;
-    port "Lean.Elab.Command.elabReduceConfig" = crate::builtin_command::entry_elab_reduce_config {
-        fn l_Lean_Elab_Command_elabReduceConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::meta_types::ReduceConfig, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::meta_types::ReduceConfig via lean_types::monad::CommandM<'_>;
-        boxed l_Lean_Elab_Command_elabReduceConfig___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_elab_builtinevalcommand_pending;
     port "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.initFn._@.Lean.Elab.BuiltinEvalCommand.3274902150._hygCtx._hyg.4" = crate::options_startup::init_fn_eval_type {
         fn l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_BuiltinEvalCommand_3274902150____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -9650,34 +9672,6 @@ lean_obj::export! {
     }
     port "Lean.Language.SnapshotTree.foldM._redArg" = crate::language::basic::entry_snapshot_tree_fold_m unchecked {
         fn l_Lean_Language_SnapshotTree_foldM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Language.SnapshotTask.bindIO._redArg._lam_0" = crate::language::basic::bind_io_lam_0 {
-        fn l_Lean_Language_SnapshotTask_bindIO___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
-        boxed l_Lean_Language_SnapshotTask_bindIO___redArg___lam__0___boxed;
-    }
-    port "Lean.Language.mkIncrementalProcessor._redArg._lam_0" = crate::language::basic::mk_incremental_processor_lam_0 {
-        fn l_Lean_Language_mkIncrementalProcessor___redArg___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
-        boxed l_Lean_Language_mkIncrementalProcessor___redArg___lam__0___boxed;
-    }
-    port "Lean.Language.SnapshotTask.transformWith._redArg._lam_0" = crate::language::basic::transform_with_lam_0 {
-        fn l_Lean_Language_SnapshotTask_transformWith___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Language_SnapshotTask_transformWith___redArg___lam__0___boxed;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Language.SnapshotTree.transform.spec_0._lam_0" = crate::language::basic::tree_transform_lam_0 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Language_SnapshotTree_transform_spec__0___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Language_SnapshotTree_transform_spec__0___lam__0___boxed;
-    }
-    port "_private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go._lam_0" = crate::language::basic::wait_all_go_lam_0 {
-        fn l___private_Lean_Language_Basic_0__Lean_Language_SnapshotTree_waitAll_go___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
-        boxed l___private_Lean_Language_Basic_0__Lean_Language_SnapshotTree_waitAll_go___lam__0___boxed;
-    }
-    port "Lean.Language.SnapshotTask.cancelRec._redArg._lam_0" = crate::language::basic::cancel_rec_lam_0 unchecked {
-        fn l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
-        boxed l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__0___boxed;
-    }
-    port "Lean.Language.SnapshotTask.cancelRec._redArg._lam_1" = crate::language::basic::cancel_rec_lam_1 unchecked {
-        fn l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
-        boxed l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__1___boxed;
     }
 }
 
