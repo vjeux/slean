@@ -229,3 +229,56 @@ pub fn decl_push_proj(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let subst: HashMap<FVarId, Arg> = HashMapExt::empty();
     internalize::decl_internalize(m, IMPURE, decl, subst.into_obj(), false)
 }
+
+// C entry signatures of `PushProj`'s forwarded declarations.
+
+/// `Cases.pushProjs.go`'s C entry signature (Lean's `go` runs in `CompilerM` but calls none of
+/// it).
+pub fn entry_cases_push_projs_go(
+    _m: &mut CompilerM<'_>,
+    decls: LArray<CodeDecl>,
+    alts: LArray<Alt>,
+    alts_used: LArray<FVarIdHashSet>,
+    ctx: LArray<CodeDecl>,
+    ctx_used: FVarIdHashSet,
+) -> Res<lean_types::Prod<LArray<CodeDecl>, LArray<Alt>>> {
+    let (bs, alts) = push_projs_go(
+        decls.iter().cloned().collect(),
+        alts,
+        alts_used.iter().cloned().collect(),
+        ctx.iter().cloned().collect(),
+        ctx_used,
+    );
+    Ok(lean_types::Prod::new(LArray::from_vec(bs), alts))
+}
+
+/// `Code.pushProj.go`'s C entry signature.
+pub fn entry_code_push_proj_go(
+    m: &mut CompilerM<'_>,
+    c: Code,
+    decls: LArray<CodeDecl>,
+) -> Res<Code> {
+    push_proj_go(m, c, decls.iter().cloned().collect())
+}
+
+lean_obj::import! {
+    pap fn decl_push_proj_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_PushProj_0__Lean_Compiler_LCNF_Decl_pushProj___boxed" / 6;
+}
+
+/// `pushProj occurrence`: the per-declaration pass of the impure phase running `Decl.pushProj`.
+pub fn push_proj(
+    occurrence: lean_obj::Nat,
+) -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+        crate::closed!(
+            lean_types::init::prelude::Name,
+            lean_types::init::prelude::Name::str(
+                lean_types::init::prelude::Name::anonymous(),
+                lean_obj::LString::new("pushProj")
+            )
+        ),
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure as u8,
+        lean_obj::Value::into_obj(decl_push_proj_closure()),
+        occurrence,
+    )
+}

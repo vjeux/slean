@@ -1349,6 +1349,7 @@ dependencies = [
  "slean-coverage",
  "slean-frontend",
  "slean-ir",
+ "slean-lake",
  "slean-leanexport",
  "slean-leanobj",
  "slean-panic",
