@@ -240,6 +240,15 @@ pub fn checkpoint(
 pub mod driver_entries {
     use super::*;
 
+    /// `PassManager.run`.
+    pub fn pass_manager_run(
+        m: &mut lean_types::monad::CompilerM<'_>,
+        decl_names: &lean_obj::LArray<Name>,
+        base_opts: lean_types::lean::data::options::Options,
+    ) -> Res<()> {
+        super::pass_manager_run(m, decl_names, base_opts)
+    }
+
     /// `main`.
     pub fn main(
         m: &mut CoreM<'_>,
@@ -420,6 +429,7 @@ pub fn main(
                 m,
                 lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
                 |cm| {
+                    // the exported `PassManager.run` (this crate's port once switched on)
                     lean_calls::lean::compiler::lcnf::main::run(cm, &decl_names, base_opts)
                         .map(drop)
                 },
@@ -428,4 +438,551 @@ pub fn main(
         true,
         "",
     )
+}
+
+// ----- `PassManager.run` (src/Lean/Compiler/LCNF/Main.lean) -----
+
+lean_obj::import! {
+    fn ir_to_ir(m: &mut CoreM<'_>, decls: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>) -> Result<lean_obj::Obj, Exception> =
+        "l_Lean_IR_toIR"(decls, m..2);
+    fn ir_compile(m: &mut CoreM<'_>, decls: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> =
+        "l_Lean_IR_compile"(decls, m..2);
+}
+
+type CompilerM<'a> = lean_types::monad::CompilerM<'a>;
+type Purity = lean_types::lean::compiler::lcnf::basic::Purity;
+type Phase = lean_types::lean::compiler::lcnf::compiler_m::Phase;
+type Decl = lean_types::lean::compiler::lcnf::basic::Decl;
+
+fn phase_str(p: Phase) -> &'static str {
+    match p as u8 {
+        0 => "base",
+        1 => "mono",
+        _ => "impure",
+    }
+}
+
+fn purity_str(p: Purity) -> &'static str {
+    if p as u8 == 0 { "pure" } else { "impure" }
+}
+
+/// `Purity.withAssertPurity is should`'s check: a mismatch is a compiler bug, reported as Lean's
+/// `panic!` reports it.
+fn assert_purity(is: Purity, should: Purity) {
+    if is as u8 != should as u8 {
+        let msg = format!(
+            "PANIC at Lean.Compiler.LCNF.Purity.withAssertPurity Lean.Compiler.LCNF.Basic:61:4: Purity should be {} but is {}, this is a bug",
+            purity_str(should),
+            purity_str(is)
+        );
+        let unit = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
+        let _: Obj = lean_calls::init::prelude::panic_core(&unit, LString::new(&msg));
+    }
+}
+
+/// `withPhase phase x`: `x` with the context's phase replaced.
+fn with_phase<R>(
+    m: &mut CompilerM<'_>,
+    phase: Phase,
+    x: impl FnOnce(&mut CompilerM<'_>) -> R,
+) -> R {
+    use lean_types::lean::compiler::lcnf::compiler_m::ContextApi as _;
+    let ctx = m.ctx().clone().with_phase(phase);
+    m.with_ctx(&ctx, x)
+}
+
+/// `withAtLeastMaxRecDepth max x` from `CompilerM`: CoreM's `maxRecDepth` raised to `max`.
+fn with_at_least_max_rec_depth<R>(
+    m: &mut CompilerM<'_>,
+    max: usize,
+    x: impl FnOnce(&mut CompilerM<'_>) -> R,
+) -> R {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let ctx = m.inner().ctx().clone();
+    let cur = ctx
+        .to_cold()
+        .max_rec_depth()
+        .to_u64()
+        .map_or(usize::MAX, |n| n as usize);
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_max_rec_depth(lean_obj::Nat::from_u64(max.max(cur) as u64));
+    let ctx = ctx.with_to_cold(cold);
+    let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
+    x(&mut m2)
+}
+
+thread_local! {
+    /// The actions of this thread's `profileit_compiler` calls in progress, innermost last (as
+    /// slean-meta's `profileit_meta`): the closure `profileitIOUnsafe` applies takes its action
+    /// from here, so it captures no Lean value (spec 003 FR13).
+    static PROFILE_ACTIONS_COMPILER: std::cell::RefCell<
+        Vec<Box<dyn FnOnce(&mut CompilerM<'_>) -> Result<Obj, Obj>>>,
+    > = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `profileitM Exception category (← getOptions) x` in `CompilerM`: `x` timed under `category`
+/// when the profiler is on; with it off, `lean_profileit` only applies the action, so `x` runs
+/// directly.
+fn profileit_compiler<T: lean_obj::Value>(
+    m: &mut CompilerM<'_>,
+    category: &str,
+    x: impl FnOnce(&mut CompilerM<'_>) -> Res<T> + 'static,
+) -> Res<T> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::monad::CompilerFamily;
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    if !lean_calls::lean::util::profile::get_profiler(opts.clone()) {
+        return x(m);
+    }
+    let depth = PROFILE_ACTIONS_COMPILER.with(|s| {
+        let mut s = s.borrow_mut();
+        s.push(Box::new(move |m| match x(m) {
+            Ok(v) => Ok(lean_types::Option::some(v).into_obj()),
+            Err(e) => Err(e.into_obj()),
+        }));
+        s.len()
+    });
+    let action = Closure::from_monadic_fn::<CompilerFamily>(0, |m, _| {
+        let f = PROFILE_ACTIONS_COMPILER
+            .with(|s| s.borrow_mut().pop())
+            .expect("profileit_compiler: the action of this thread's profileitIOUnsafe call");
+        f(m)
+    });
+    // The action applied to the handle's context arguments: an `EIO Exception (Option T)`.
+    let n = <CompilerM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
+    });
+    let eio = bind
+        .call(m, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    let r: Res<lean_types::Option<T>> = lean_calls::lean::util::profile::profileit_io_unsafe(
+        &LString::new(category),
+        &opts,
+        eio,
+        Name::anonymous(),
+    );
+    PROFILE_ACTIONS_COMPILER.with(|s| s.borrow_mut().truncate(depth - 1));
+    r.map(|o| o.get().cloned().expect("the action's value"))
+}
+
+/// `PassManager.run.runPassManagerPart inPhase outPhase profilerName passes decls
+/// isCheckEnabled`: each pass under a `Compiler` trace node, in its phase, then its checkpoint
+/// in its output phase.
+fn run_pass_manager_part(
+    m: &mut CompilerM<'_>,
+    in_phase: Purity,
+    out_phase: Purity,
+    profiler_name: &str,
+    passes: lean_obj::LArray<lean_types::lean::compiler::lcnf::pass_manager::Pass>,
+    decls: lean_obj::LArray<Decl>,
+    is_check_enabled: bool,
+) -> Res<lean_obj::LArray<Decl>> {
+    profileit_compiler(m, profiler_name, move |m| {
+        use lean_obj::Value as _;
+        use lean_types::lean::compiler::lcnf::pass_manager::PassApi as _;
+        use slean_core::rt::core_m::CoreOps as _;
+        let to_purity = crate::lcnf::compiler_m_ports::phase_to_purity;
+        let mut pu = in_phase;
+        let mut state = decls;
+        for pass in passes.iter() {
+            m.inner_mut().check_system("LCNF compiler")?;
+            let cls = name(&["Compiler"]);
+            let phase = pass.phase();
+            let pass_name = pass.name().clone();
+            let run = pass.run().clone();
+            let input = state.clone();
+            let pu_in = pu;
+            let ds = slean_core::rt::trace::with_trace_node(
+                &mut crate::lcnf::compiler_m::CompilerTrace(m),
+                &cls,
+                slean_core::rt::trace::default_trace_result,
+                move |_, _| {
+                    Ok(slean_core::m!(
+                        "compiler phase: ",
+                        phase_str(phase),
+                        ", pass: ",
+                        pass_name
+                    ))
+                },
+                move |t| {
+                    with_phase(t.0, phase, |m| {
+                        assert_purity(pu_in, to_purity(phase));
+                        let r = lean_obj::closure::Closure::from_obj(run)
+                            .call(m, vec![input.into_obj()])
+                            .map_err(Exception::from_obj)?;
+                        Ok(lean_obj::LArray::<Decl>::from_obj(r))
+                    })
+                },
+                true,
+                "",
+            )?;
+            pu = to_purity(pass.phase_out());
+            state = ds;
+            let check = is_check_enabled || pass.should_always_run_check();
+            let step = pass.name().clone();
+            let st = state.clone();
+            with_phase(m, pass.phase_out(), |m| checkpoint(m, pu, step, &st, check))?;
+        }
+        assert_purity(pu, out_phase);
+        Ok(state)
+    })
+}
+
+/// The constants `let` values of `code` reference, in `Code.forM`'s pre-order.
+fn let_const_names(code: &lean_types::lean::compiler::lcnf::basic::Code, out: &mut Vec<Name>) {
+    use lean_types::lean::compiler::lcnf::basic::{
+        CasesApi as _, CodeView, FunDeclApi as _, LetDeclApi as _, LetValueView,
+    };
+    let mut c = code.clone();
+    loop {
+        let next = match c.view() {
+            CodeView::Let { decl, k } => {
+                if let LetValueView::Const { decl_name, .. } = decl.value().view() {
+                    out.push(decl_name.clone());
+                }
+                k.clone()
+            }
+            CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
+                let_const_names(decl.value(), out);
+                k.clone()
+            }
+            CodeView::Cases { cases } => {
+                for alt in cases.alts().iter() {
+                    let_const_names(crate::lcnf::basic::alt_code(alt), out);
+                }
+                return;
+            }
+            CodeView::Oset { k, .. }
+            | CodeView::Uset { k, .. }
+            | CodeView::Sset { k, .. }
+            | CodeView::SetTag { k, .. }
+            | CodeView::Inc { k, .. }
+            | CodeView::Dec { k, .. }
+            | CodeView::Del { k, .. } => k.clone(),
+            _ => return,
+        };
+        c = next;
+    }
+}
+
+/// `PassManager.run declNames baseOpts` (src/Lean/Compiler/LCNF/Main.lean), at a recursion
+/// depth of at least 8192: inductives compiled apart; `implemented_by` targets compiled first
+/// (and made public when they implement a public declaration); the declarations that get code
+/// checked, converted and possibly postponed; their postponed dependencies compiled; then the
+/// base, mono, per-SCC mono and impure passes and the IR.
+pub fn pass_manager_run(
+    m: &mut CompilerM<'_>,
+    decl_names: &lean_obj::LArray<Name>,
+    base_opts: lean_types::lean::data::options::Options,
+) -> Res<()> {
+    with_at_least_max_rec_depth(m, 8192, |m| run_body(m, decl_names, base_opts))
+}
+
+fn run_body(
+    m: &mut CompilerM<'_>,
+    decl_names: &lean_obj::LArray<Name>,
+    base_opts: lean_types::lean::data::options::Options,
+) -> Res<()> {
+    use crate::lcnf::compiler_m::CompilerTrace;
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::basic::{DeclApi as _, SignatureApi as _};
+    use lean_types::lean::compiler::lcnf::main::{
+        PostponedCompileDecls, PostponedCompileDeclsApi as _,
+    };
+    use lean_types::lean::compiler::lcnf::pass_manager::PassManagerApi as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    use slean_core::rt::trace::{add_trace, is_tracing_enabled_for};
+    let pe = || {
+        let ext = lean_calls::lean::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT
+            .get()
+            .clone();
+        lean_types::lean::environment::PersistentEnvExtension::<Obj, PostponedCompileDecls, Obj>::from_obj(ext)
+    };
+    let add_postponed = |m: &mut CompilerM<'_>, names: lean_obj::LArray<Name>| {
+        let entry = PostponedCompileDecls::mk(names, m.inner().options().clone());
+        let ext = pe();
+        let mode = ext.to_env_extension().async_mode().clone();
+        m.inner_mut().modify_env(move |env| {
+            lean_calls::lean::environment::add_entry(
+                ext,
+                env,
+                entry,
+                &mode,
+                Name::anonymous(),
+                lean_types::lean::environment::WriteLog::missing(),
+            )
+        });
+    };
+    let postpone_compile = |m: &CompilerM<'_>| {
+        slean_core::rt::options::get_bool(
+            m.inner().options(),
+            &name(&["compiler", "postponeCompile"]),
+            false,
+        )
+    };
+    let is_module = |m: &CompilerM<'_>| {
+        use lean_types::lean::environment::EnvironmentHeaderApi as _;
+        lean_calls::lean::environment::header(&m.inner().env()).is_module()
+    };
+    // `if (← declNames.anyM isInductive) then compileInductives declNames; return`
+    for n in decl_names.iter() {
+        if lean_calls::lean::monad_env::is_inductive_core(m.inner().env(), n.clone()) {
+            lean_calls::lean::compiler::lcnf::to_impure_type::compile_inductives(
+                m.inner_mut(),
+                decl_names,
+            )?;
+            return Ok(());
+        }
+    }
+    for decl_name in decl_names.iter() {
+        let Some(fn_name) = lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+            m.inner().env(),
+            decl_name.clone(),
+        )
+        .get()
+        .cloned() else {
+            continue;
+        };
+        if is_module(m) && postpone_compile(m) {
+            add_postponed(m, lean_obj::LArray::from_vec(vec![decl_name.clone()]));
+            continue;
+        }
+        resume_compilation(m.inner_mut(), fn_name.clone(), base_opts.clone())?;
+        if lean_calls::lean::compiler::lcnf::public_decls_ext::is_decl_public(
+            m.inner().env(),
+            &fn_name,
+        ) {
+            continue;
+        }
+        let at = |m: &mut CompilerM<'_>, phase: Phase| {
+            crate::lcnf::phase_ext::get_local_decl_at(m, &fn_name, phase).map(|o| o.get().cloned())
+        };
+        if let Some(decl) = at(m, Phase::Base)? {
+            let cls = name(&["Compiler", "inferVisibility"]);
+            if is_tracing_enabled_for(m.inner(), &cls) {
+                let msg = slean_core::m!(
+                    "Marking ",
+                    fn_name.clone(),
+                    " as opaque because it implements ",
+                    decl_name.clone()
+                );
+                add_trace(&mut CompilerTrace(m), &cls, msg)?;
+            }
+            crate::lcnf::visibility::mark_decl_public_rec(
+                m,
+                Purity::Pure,
+                Phase::Base as u8,
+                &decl,
+            )?;
+            if let Some(decl) = at(m, Phase::Mono)? {
+                crate::lcnf::visibility::mark_decl_public_rec(
+                    m,
+                    Purity::Pure,
+                    Phase::Mono as u8,
+                    &decl,
+                )?;
+                if let Some(decl) = at(m, Phase::Impure)? {
+                    crate::lcnf::visibility::mark_decl_public_rec(
+                        m,
+                        Purity::Impure,
+                        Phase::Impure as u8,
+                        &decl,
+                    )?;
+                }
+            }
+        }
+    }
+    // `declNames.filterM (shouldGenerateCode ·)`
+    let mut names = Vec::new();
+    for n in decl_names.iter() {
+        if should_generate_code(m.inner_mut(), n)? {
+            names.push(n.clone());
+        }
+    }
+    if names.is_empty() {
+        return Ok(());
+    }
+    let main_name = name(&["main"]);
+    for n in &names {
+        if *n == main_name {
+            if let Some(info) = crate::lcnf::to_decl::get_decl_info_q(m.inner(), n) {
+                if !is_valid_main_type(&lean_calls::lean::declaration::r_type(&info)) {
+                    return crate::lcnf::compiler_m::throw_error(
+                        m,
+                        "`main` function must have type `(List String →)? IO (UInt32 | Unit | PUnit)`",
+                    );
+                }
+            }
+        }
+    }
+    let mut decls = Vec::with_capacity(names.len());
+    for n in &names {
+        decls.push(crate::lcnf::to_decl::to_decl(m, n.clone())?);
+    }
+    for decl in &decls {
+        crate::lcnf::visibility::check_meta(m, Purity::Pure, decl)?;
+    }
+    if is_module(m) && postpone_compile(m) {
+        let names: Vec<Name> = decls
+            .iter()
+            .map(|d| d.to_signature().name().clone())
+            .collect();
+        add_postponed(m, lean_obj::LArray::from_vec(names.clone()));
+        let env = m.inner().env();
+        if names
+            .iter()
+            .any(|n| lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), n.clone()))
+        {
+            // `postponedCompileDeclsExt.modifyState · fun s => decls.foldl (·.erase ·.name) s`
+            let f = lean_obj::closure::Closure::from_fn_with(
+                vec![lean_obj::LArray::from_vec(names).into_obj()],
+                1,
+                |caps, a| {
+                    use lean_containers::tree_map::TreeMapExt as _;
+                    let names = lean_obj::LArray::<Name>::cast_ref(&caps[0]);
+                    let s =
+                        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::from_obj(
+                            a[0].clone(),
+                        );
+                    names
+                        .iter()
+                        .fold(s, |s, n| s.erase(lean_containers::name::quick_cmp, n))
+                        .into_obj()
+                },
+            );
+            let ext = pe().into_obj();
+            m.inner_mut().modify_env(move |env| {
+                lean_calls::lean::env_extension::modify_state(ext, env, f.into_obj())
+            });
+        } else {
+            let cls = name(&["Compiler"]);
+            if is_tracing_enabled_for(m.inner(), &cls) {
+                use slean_core::rt::message::ToMessageData as _;
+                let msgs: Vec<_> = names.iter().map(|n| n.to_message_data()).collect();
+                let msg = slean_core::m!(
+                    "postponing compilation of ",
+                    slean_core::rt::message::of_list(lean_types::List::from_vec(msgs))
+                );
+                add_trace(&mut CompilerTrace(m), &cls, msg)?;
+            }
+            return Ok(());
+        }
+    }
+    // Compile any postponed dependencies first.
+    for decl in &decls {
+        if let lean_types::lean::compiler::lcnf::basic::DeclValueView::Code { code } =
+            decl.value().view()
+        {
+            let mut cs = Vec::new();
+            let_const_names(code, &mut cs);
+            for c in cs {
+                let c = lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+                    m.inner().env(),
+                    c.clone(),
+                )
+                .get()
+                .cloned()
+                .unwrap_or(c);
+                resume_compilation(m.inner_mut(), c, base_opts.clone())?;
+            }
+        }
+    }
+    let decls = crate::lcnf::basic::mark_rec_decls(Purity::Pure, lean_obj::LArray::from_vec(decls));
+    let manager = crate::lcnf::passes::get_pass_manager(m.inner_mut())?;
+    let check = slean_core::rt::options::get_bool(
+        m.inner().options(),
+        &name(&["compiler", "check"]),
+        false,
+    );
+    let decls = run_pass_manager_part(
+        m,
+        Purity::Pure,
+        Purity::Pure,
+        "compilation (LCNF base)",
+        manager.base_passes().clone(),
+        decls,
+        check,
+    )?;
+    let decls = run_pass_manager_part(
+        m,
+        Purity::Pure,
+        Purity::Pure,
+        "compilation (LCNF mono)",
+        manager.mono_passes().clone(),
+        decls,
+        check,
+    )?;
+    let split = name(&["Compiler", "splitSCC"]);
+    let sccs = slean_core::rt::trace::with_trace_node(
+        &mut CompilerTrace(m),
+        &split,
+        slean_core::rt::trace::default_trace_result,
+        |_, _| Ok(slean_core::m!("Splitting up SCC")),
+        |t| {
+            let ds: Vec<Decl> = decls.iter().cloned().collect();
+            crate::lcnf::split_scc::split_scc(t.0, &ds)
+        },
+        true,
+        "",
+    )?;
+    for scc in sccs {
+        let decls = run_pass_manager_part(
+            m,
+            Purity::Pure,
+            Purity::Impure,
+            "compilation (LCNF mono)",
+            manager.mono_passes_no_lambda().clone(),
+            lean_obj::LArray::from_vec(scc),
+            check,
+        )?;
+        let impure = manager.impure_passes().clone();
+        with_phase(m, Phase::Impure, |m| -> Res<()> {
+            let decls = run_pass_manager_part(
+                m,
+                Purity::Impure,
+                Purity::Impure,
+                "compilation (LCNF impure)",
+                impure,
+                decls,
+                check,
+            )?;
+            let result = name(&["Compiler", "result"]);
+            if is_tracing_enabled_for(m.inner(), &result) {
+                for decl in decls.iter() {
+                    let decl = lean_calls::lean::compiler::lcnf::internalize::normalize_f_var_ids(
+                        m.inner_mut(),
+                        Purity::Impure as u8,
+                        decl.clone(),
+                    )?;
+                    let phase = crate::lcnf::compiler_m_ports::get_phase(m);
+                    let body = lean_calls::lean::compiler::lcnf::pretty_printer::pp_decl_prime(
+                        m.inner_mut(),
+                        Purity::Impure as u8,
+                        decl.clone(),
+                        phase as u8,
+                    )?;
+                    let msg = slean_core::m!(
+                        "size: ",
+                        decl_size(Purity::Impure, &decl),
+                        "\n",
+                        slean_core::rt::message::of_format(body)
+                    );
+                    add_trace(&mut CompilerTrace(m), &result, msg)?;
+                }
+            }
+            profileit_compiler(m, "compilation (IR)", move |m| {
+                let ir = ir_to_ir(m.inner_mut(), &decls)?;
+                ir_compile(m.inner_mut(), ir)?;
+                Ok(Obj::boxed(0))
+            })
+            .map(drop)
+        })?;
+    }
+    Ok(())
 }
