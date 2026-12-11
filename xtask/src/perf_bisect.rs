@@ -227,6 +227,188 @@ pub fn ports_off(args: &[String], work: &Path, modules: &[String]) -> Result<(),
     Ok(())
 }
 
+/// Instructions per item (`(id, mode)`) of a report: every item must be measured.
+fn per_item(
+    r: &slean_oracle::perf::PerfReport,
+) -> Result<std::collections::BTreeMap<(String, String), u64>, String> {
+    let mut out = std::collections::BTreeMap::new();
+    for i in &r.items {
+        let Some(n) = i.slean_instructions else {
+            return Err(format!(
+                "perf ports-off-each: {} was not measured ({})",
+                i.id,
+                i.notes.join("; ")
+            ));
+        };
+        out.insert((i.id.clone(), format!("{:?}", i.mode)), n);
+    }
+    Ok(out)
+}
+
+/// `--ports-off-each`'s switch value for one configuration: every port but the group's modules
+/// (`A+B` names a group).
+pub fn ports_off_each_switch(group: &str) -> String {
+    let mods: Vec<String> = group
+        .split('+')
+        .map(|m| m.trim().to_string())
+        .filter(|m| !m.is_empty())
+        .collect();
+    ports_off_switches(&mods).1
+}
+
+/// The configurations `--ports-off-each` measures with one binary: the control, then each
+/// group's switch, `parallel` at once after the control (whose oracle checks fill the cache the
+/// others read). Returns the per-item instructions of each, the control first.
+fn ports_off_each_measure(
+    xtask: &Path,
+    args: &[String],
+    dir: &Path,
+    groups: &[String],
+    parallel: usize,
+) -> Result<Vec<std::collections::BTreeMap<(String, String), u64>>, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let (control, _) = ports_off_switches(&[]);
+    let mut out = vec![per_item(&measure_report(
+        xtask,
+        args,
+        &control,
+        &dir.join("control.json"),
+    )?)?];
+    let idx: Vec<usize> = (0..groups.len()).collect();
+    for chunk in idx.chunks(parallel.max(1)) {
+        let got: Vec<Result<slean_oracle::perf::PerfReport, String>> = std::thread::scope(|s| {
+            let hs: Vec<_> = chunk
+                .iter()
+                .map(|&i| {
+                    let json = dir.join(format!("off-{i}.json"));
+                    let rust = ports_off_each_switch(&groups[i]);
+                    s.spawn(move || measure_report(xtask, args, &rust, &json))
+                })
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        for r in got {
+            out.push(per_item(&r?)?);
+        }
+    }
+    Ok(out)
+}
+
+/// `a − b` per item, and the worst item's share of `base` (percent).
+fn worst_share(
+    delta: &std::collections::BTreeMap<(String, String), i64>,
+    base: &std::collections::BTreeMap<(String, String), u64>,
+) -> (String, f64) {
+    let mut worst = (String::from("-"), f64::NEG_INFINITY);
+    for ((id, mode), d) in delta {
+        let b = base
+            .get(&(id.clone(), mode.clone()))
+            .copied()
+            .unwrap_or(1)
+            .max(1) as f64;
+        let pct = *d as f64 / b * 100.0;
+        if pct > worst.1 {
+            worst = (format!("{id} ({mode})"), pct);
+        }
+    }
+    worst
+}
+
+/// The 2% rule (spec 004): a change may cost at most this share of any item's instructions.
+pub const PORTS_OFF_EACH_LIMIT_PCT: f64 = 2.0;
+
+/// `cargo xtask perf --ports-off-each <groups> [--baseline-slean A]` (spec 040 FR35): each group
+/// of modules switched off alone against the control, in one switch form, `parallel` at once.
+/// With a baseline binary (the same sources without the entries under test), the same
+/// configurations are measured with it too, and each group's entries are costed by the
+/// leave-one-out difference `(B − A)` with every port on minus `(B − A)` with the group off: what
+/// the entries the binaries differ by in that group cost, per item, against the 2% rule.
+pub fn ports_off_each(
+    args: &[String],
+    baseline: Option<&[String]>,
+    work: &Path,
+    groups: &[String],
+    parallel: usize,
+) -> Result<(), String> {
+    use std::collections::BTreeMap;
+    let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
+    let root = work.join("perf-ports-off-each");
+    let b = ports_off_each_measure(&xtask, args, &root.join("b"), groups, parallel)?;
+    let pct = |d: i64, base: u64| d as f64 / base.max(1) as f64 * 100.0;
+    let sum = |m: &BTreeMap<(String, String), u64>| m.values().sum::<u64>();
+    let diff = |x: &BTreeMap<(String, String), u64>, y: &BTreeMap<(String, String), u64>| {
+        x.iter()
+            .filter_map(|(k, v)| y.get(k).map(|w| (k.clone(), *v as i64 - *w as i64)))
+            .collect::<BTreeMap<_, _>>()
+    };
+    println!(
+        "perf ports-off-each: control SLEAN_RUST={}; each group: SLEAN_RUST=all,-<its modules>",
+        ports_off_switches(&[]).0
+    );
+    println!("| ports off | ports on | ports off | cost of the ports | worst item |");
+    println!("|---|--:|--:|--:|--:|");
+    for (g, off) in groups.iter().zip(&b[1..]) {
+        let d = diff(&b[0], off);
+        let (worst, w) = worst_share(&d, off);
+        let (on_s, off_s) = (sum(&b[0]), sum(off));
+        println!(
+            "| {g} | {:.3} G | {:.3} G | {:+.3} G ({:+.2}%) | {worst} {w:+.2}% |",
+            on_s as f64 / 1e9,
+            off_s as f64 / 1e9,
+            (on_s as f64 - off_s as f64) / 1e9,
+            pct(on_s as i64 - off_s as i64, off_s)
+        );
+    }
+    let Some(base_args) = baseline else {
+        return Ok(());
+    };
+    let a = ports_off_each_measure(&xtask, base_args, &root.join("a"), groups, parallel)?;
+    // Every entry under test, every port on: B against A per item.
+    let all = diff(&b[0], &a[0]);
+    println!(
+        "perf ports-off-each: every entry under test (B against A, every port on): {:+.3} G ({:+.2}%)",
+        all.values().sum::<i64>() as f64 / 1e9,
+        pct(all.values().sum::<i64>(), sum(&a[0]))
+    );
+    println!("| item | A | B | B − A |");
+    println!("|---|--:|--:|--:|");
+    for ((id, mode), d) in &all {
+        let av = a[0][&(id.clone(), mode.clone())];
+        println!(
+            "| {id} ({mode}) | {:.3} G | {:.3} G | {:+.3} G ({:+.2}%) |",
+            av as f64 / 1e9,
+            (av as i64 + d) as f64 / 1e9,
+            *d as f64 / 1e9,
+            pct(*d, av)
+        );
+    }
+    println!(
+        "perf ports-off-each: each group's entries under test, leave-one-out: (B − A) every port on minus (B − A) with the group off; the 2% rule on the worst item"
+    );
+    println!("| group | its entries cost | worst item | within 2% |");
+    println!("|---|--:|--:|---|");
+    for (i, g) in groups.iter().enumerate() {
+        let off = diff(&b[i + 1], &a[i + 1]);
+        let marginal: BTreeMap<(String, String), i64> = all
+            .iter()
+            .filter_map(|(k, v)| off.get(k).map(|w| (k.clone(), v - w)))
+            .collect();
+        let total: i64 = marginal.values().sum();
+        let (worst, w) = worst_share(&marginal, &a[0]);
+        println!(
+            "| {g} | {:+.3} G ({:+.2}%) | {worst} {w:+.2}% | {} |",
+            total as f64 / 1e9,
+            pct(total, sum(&a[0])),
+            if w <= PORTS_OFF_EACH_LIMIT_PCT {
+                "yes"
+            } else {
+                "no"
+            }
+        );
+    }
+    Ok(())
+}
+
 /// `cargo xtask perf --rust-bisect`: `args` are the perf arguments that select the items and the
 /// binary (`--filter`, `--mode`, `--corpus`, `--slean`, `--work-dir`).
 pub fn main(
@@ -335,8 +517,6 @@ pub fn main(
 mod tests {
     use super::{Cost, search, split};
 
-    /// spec 040 FR24: the search names the ports whose cost is over the threshold, with that
-    /// cost, and reports the groups that save instructions.
     #[test]
     fn ports_off_sides_share_the_switch_form() {
         // spec 040 FR35: both sides of `perf --ports-off` are exclusion lists (the default pays
@@ -345,9 +525,17 @@ mod tests {
             super::ports_off_switches(&["Lean.A".to_string(), " Lean.B ".to_string()]);
         assert!(control.starts_with("all,-") && off.starts_with("all,-"));
         assert_eq!(off, "all,-Lean.A,-Lean.B");
+        // `--ports-off-each`: a group `A+B` is one configuration in the same switch form.
+        assert_eq!(
+            super::ports_off_each_switch("Lean.A+Lean.B"),
+            "all,-Lean.A,-Lean.B"
+        );
+        assert_eq!(super::ports_off_each_switch("Lean.A"), "all,-Lean.A");
         assert_eq!(control.matches(',').count(), 1);
     }
 
+    /// spec 040 FR24: the search names the ports whose cost is over the threshold, with that
+    /// cost, and reports the groups that save instructions.
     #[test]
     fn the_perf_bisect_names_the_costly_ports() {
         let modules: Vec<String> = (0..20).map(|i| format!("M{i}")).collect();

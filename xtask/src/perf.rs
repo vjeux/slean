@@ -96,6 +96,15 @@ struct PerfArgs {
     /// per-call lookup too.
     #[arg(long, value_delimiter = ',')]
     ports_off: Vec<String>,
+    /// Each of these groups of modules (comma-separated; `A+B` is one group) switched off alone
+    /// against the control, in one switch form (spec 040 FR35), `--bisect-parallel` at once.
+    #[arg(long, value_delimiter = ',')]
+    ports_off_each: Vec<String>,
+    /// `--ports-off-each`: also measure every configuration with this binary (the same sources
+    /// without the entries under test) and cost each group's entries leave-one-out, per item,
+    /// against the 2% rule.
+    #[arg(long)]
+    baseline_slean: Option<PathBuf>,
 }
 
 fn git(args: &[&str]) -> String {
@@ -123,7 +132,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "would include other jobs' noise",
         // --rust-bisect and --ports-off compare instruction counts only, which other jobs do not
         // change.
-        a.busy_ok || a.rust_bisect || !a.ports_off.is_empty(),
+        a.busy_ok || a.rust_bisect || !a.ports_off.is_empty() || !a.ports_off_each.is_empty(),
     )?;
     if let Some(l) = load {
         eprintln!("perf: 1-minute load at the start: {l:.2}");
@@ -143,7 +152,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let work = work_dir(a.work_dir);
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     let work = work.canonicalize().map_err(|e| e.to_string())?;
-    if a.rust_bisect || !a.ports_off.is_empty() {
+    if a.rust_bisect || !a.ports_off.is_empty() || !a.ports_off_each.is_empty() {
         let bin = match &a.slean {
             Some(p) => p.clone(),
             None => build_slean()?,
@@ -169,6 +178,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         args.push(work.display().to_string());
         if !a.ports_off.is_empty() {
             return crate::perf_bisect::ports_off(&args, &work, &a.ports_off);
+        }
+        if !a.ports_off_each.is_empty() {
+            // The baseline's arguments: the same items, the other binary.
+            let base_args: Option<Vec<String>> = a.baseline_slean.as_ref().map(|b| {
+                let mut v = args.clone();
+                if let Some(i) = v.iter().position(|x| x == "--slean") {
+                    v[i + 1] = b.display().to_string();
+                }
+                v
+            });
+            return crate::perf_bisect::ports_off_each(
+                &args,
+                base_args.as_deref(),
+                &work,
+                &a.ports_off_each,
+                a.bisect_parallel,
+            );
         }
         return crate::perf_bisect::main(
             &bin,
