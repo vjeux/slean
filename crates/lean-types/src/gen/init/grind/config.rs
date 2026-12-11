@@ -1676,13 +1676,29 @@ pub mod kinds {
     #[lean(arg = to_config, ty = crate::init::grind::config::Config)]
     #[lean(struct_ctor = "Lean.Grind.ConfigInteractive.mk")]
     pub struct ConfigInteractive;
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Grind.CutsatConfig", rust = crate::init::grind::config::CutsatConfig, trivial)]
+    #[lean(arg = to_noop_config, ty = crate::init::grind::config::NoopConfig)]
+    #[lean(struct_ctor = "Lean.Grind.CutsatConfig.mk")]
     pub struct CutsatConfig;
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Grind.GrobnerConfig", rust = crate::init::grind::config::GrobnerConfig, trivial)]
+    #[lean(arg = to_noop_config, ty = crate::init::grind::config::NoopConfig)]
+    #[lean(struct_ctor = "Lean.Grind.GrobnerConfig.mk")]
     pub struct GrobnerConfig;
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Grind.LinarithConfig", rust = crate::init::grind::config::LinarithConfig, trivial)]
+    #[lean(arg = to_noop_config, ty = crate::init::grind::config::NoopConfig)]
+    #[lean(struct_ctor = "Lean.Grind.LinarithConfig.mk")]
     pub struct LinarithConfig;
     #[derive(lean_derive::LeanConfig)]
     #[lean(name = "Lean.Grind.NoopConfig", rust = crate::init::grind::config::NoopConfig, trivial)]
     #[lean(arg = to_config, ty = crate::init::grind::config::Config)]
     #[lean(struct_ctor = "Lean.Grind.NoopConfig.mk")]
     pub struct NoopConfig;
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Grind.OrderConfig", rust = crate::init::grind::config::OrderConfig, trivial)]
+    #[lean(arg = to_noop_config, ty = crate::init::grind::config::NoopConfig)]
+    #[lean(struct_ctor = "Lean.Grind.OrderConfig.mk")]
     pub struct OrderConfig;
 }
