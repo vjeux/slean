@@ -21,6 +21,7 @@ mod images_aot_check;
 mod interfaces;
 mod ir;
 mod kbench;
+mod lander;
 mod layout_fields;
 mod lean_build;
 mod lean_patches;
@@ -166,6 +167,8 @@ fn main() {
         Some("push-stats") => push_stats::run(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("push-reserve") => push::reserve_cmd(args),
+        Some("submit") => lander::submit(args),
+        Some("lander") => lander::lander(args),
         Some("refscan") => refscan::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
