@@ -206,6 +206,8 @@ _private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.elabWithWeakNam
 _private.Lean.Elab.GenInjective.0.Lean.Elab.Command.elabGenInjectiveTheorems = gen_injective::elab_gen_injective_theorems
 Lean.Elab.Command.checkBinderPredicate = binder_predicates::check_binder_predicate
 Lean.Elab.Command.elabBinderPred = binder_predicates::elab_binder_pred
+Lean.Elab.Term.Doc.elabRecommendedSpelling = recommended_spelling::elab_recommended_spelling
+Lean.Elab.Term.Doc.allRecommendedSpellings = recommended_spelling::all_recommended_spellings
 Lean.Elab.Structural.IndGroupInfo.ofInductiveVal = pre_definition::structural::ind_group_info::of_inductive_val
 Lean.Elab.Structural.IndGroupInfo.numMotives = pre_definition::structural::ind_group_info::num_motives
 Lean.Elab.Structural.IndGroupInfo.brecOnName = pre_definition::structural::ind_group_info::brec_on_name

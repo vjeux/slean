@@ -7724,3 +7724,6 @@ lean_std::tactic::bv_decide::lrat::parser::parse_lrat_proof
 lean_std::time::format::date_time_format
 lean_std::time::format::plain_date_parse
 lean_std::time::format::to_lean_date_string
+lean::linter::missing_docs::lint
+lean::linter::missing_docs::lint_named
+lean::parser::term::doc::add_recommended_spelling
