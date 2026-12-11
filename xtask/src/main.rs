@@ -164,6 +164,7 @@ fn main() {
         Some("closure-audit") => closure_audit::run(args),
         Some("push-stats") => push_stats::run(args),
         Some("merge-lines") => merge_lines::run(args),
+        Some("push-reserve") => push::reserve_cmd(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
         Some("perf-ports") => perf_ports::run(args),

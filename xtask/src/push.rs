@@ -2836,3 +2836,47 @@ mod union_tests {
         );
     }
 }
+
+/// `cargo xtask push-reserve [--release]`: takes the lock reservation by hand for
+/// SLEAN_PUSH_HOLDER (waiting for another holder's to end), or releases one of ours, for a push
+/// already in flight whose binary predates the reservation or that the coordinator puts next
+/// (spec 004 FR13; Dec 10: the stack fixing the failing pushes had to land first).
+pub fn reserve_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let root = repo_root();
+    let auth = auth_options();
+    let who_am_i = std::env::var("SLEAN_PUSH_HOLDER")
+        .ok()
+        .filter(|h| !h.trim().is_empty())
+        .ok_or("push-reserve: set SLEAN_PUSH_HOLDER")?;
+    let holder = format!("{who_am_i} [{}]", machine_tag());
+    if args.iter().any(|a| a == "--release") {
+        if let Some((who, _, sha)) = read_reservation(&root, "origin", &auth, unix_now())?
+            && who == holder
+        {
+            unreserve(&root, "origin", &auth, &sha);
+            println!("push-reserve: released");
+        }
+        return Ok(());
+    }
+    loop {
+        match read_reservation(&root, "origin", &auth, unix_now())? {
+            Some((who, until, _)) if who != holder => {
+                eprintln!(
+                    "push-reserve: waiting for {who}'s reservation ({} s left)",
+                    until.saturating_sub(unix_now())
+                );
+                std::thread::sleep(std::time::Duration::from_secs(5));
+            }
+            _ => break,
+        }
+    }
+    let until = unix_now() + RESERVE_MAX_SECS;
+    match reserve(&root, "origin", &auth, &holder, until)? {
+        Some(_) => {
+            println!("push-reserve: {holder} reserved the lock until {until}");
+            Ok(())
+        }
+        None => Err("push-reserve: another push reserved it first".into()),
+    }
+}
