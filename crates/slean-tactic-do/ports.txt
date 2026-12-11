@@ -125,6 +125,7 @@ Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecTheoremFromSimpExpr? = do_::attr::exports:
 # Batch 2: Do.VCGen.Basic, Do.VCGen.SuggestInvariant, VCGen.{Reduce, WPApp, ExcessArgsFrame, SpecDB, Util,
 # BinderName, Context, Entails, Solve, RuleConstruction, Driver, Frontend, LatticeOp, FrameProc}.
 Lean.Elab.Tactic.Do.burnOne = do_::vc_gen::basic::exports::burn_one
+Lean.Elab.Tactic.Do.liftSimpM = do_::vc_gen::basic::exports::lift_simp_m
 Lean.Elab.Tactic.Do.addSubGoalAsVC = do_::vc_gen::basic::exports::add_sub_goal_as_vc
 Lean.Elab.Tactic.Do.emitVC = do_::vc_gen::basic::exports::emit_vc
 Lean.Elab.Tactic.Do.isDuplicable = do_::vc_gen::basic::exports::is_duplicable

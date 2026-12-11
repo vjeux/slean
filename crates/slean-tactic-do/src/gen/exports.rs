@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5a86ade73722ff78
+//! ports.txt fingerprint: fd1e397076566bbb
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -1432,10 +1432,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_ifOutOfFuel___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ifOutOfFuel._redArg (boxed)
         l_Lean_Elab_Tactic_Do_instDecidableEqFuel(O, O) -> u8; // Lean.Elab.Tactic.Do.instDecidableEqFuel def (@& TObject, @& TObject) : UInt8
         l_Lean_Elab_Tactic_Do_instDecidableEqFuel___boxed(O, O) -> O; // Lean.Elab.Tactic.Do.instDecidableEqFuel (boxed)
-        l_Lean_Elab_Tactic_Do_liftSimpM(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.liftSimpM def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_liftSimpM___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.liftSimpM (boxed)
-        l_Lean_Elab_Tactic_Do_liftSimpM___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.liftSimpM._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_liftSimpM___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.liftSimpM._redArg (boxed)
         l_Lean_Elab_Tactic_Do_withJP(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withJP def (Erased, TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_Do_withJP___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withJP (boxed)
         l_Lean_Elab_Tactic_Do_withJP___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withJP._redArg def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1458,6 +1454,11 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Do_burnOne(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::DoVCGenM<'_>;
         boxed l_Lean_Elab_Tactic_Do_burnOne___boxed;
         red_arg l_Lean_Elab_Tactic_Do_burnOne___redArg(x1 borrowed, void) boxed l_Lean_Elab_Tactic_Do_burnOne___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Do.liftSimpM" = crate::do_::vc_gen::basic::exports::lift_simp_m {
+        fn l_Lean_Elab_Tactic_Do_liftSimpM(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::DoVCGenM<'_>;
+        boxed l_Lean_Elab_Tactic_Do_liftSimpM___boxed;
+        red_arg l_Lean_Elab_Tactic_Do_liftSimpM___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Tactic_Do_liftSimpM___redArg___boxed;
     }
     port "Lean.Elab.Tactic.Do.addSubGoalAsVC" = crate::do_::vc_gen::basic::exports::add_sub_goal_as_vc {
         fn l_Lean_Elab_Tactic_Do_addSubGoalAsVC(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::DoVCGenM<'_>;

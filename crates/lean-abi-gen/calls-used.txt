@@ -3288,7 +3288,6 @@ lean::elab::tactic::r#do::attr::count_b_var_dependent_m_vars
 lean::elab::tactic::r#do::attr::is_spec_invariant_type
 lean::elab::tactic::r#do::attr::spec_attr_mk_spec_theorem_from_local_
 lean::elab::tactic::r#do::vc_gen::basic::elab_config
-lean::elab::tactic::r#do::vc_gen::basic::lift_simp_m
 lean::elab::tactic::r#do::vc_gen::basic::mk_spec_context
 lean::elab::tactic::r#do::vc_gen::basic::with_jp
 lean::elab::tactic::r#try::ONLY_USER_SUGGESTIONS
@@ -5664,6 +5663,7 @@ lean::meta::tactic::simp::rewrite::discharge_eqn_thm_hypothesis_q
 lean::meta::tactic::simp::rewrite::discharge_rfl
 lean::meta::tactic::simp::rewrite::in_erased_set
 lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis
+lean::meta::tactic::simp::rewrite::mk_default_methods_core
 lean::meta::tactic::simp::rewrite::mk_methods
 lean::meta::tactic::simp::rewrite::mk_s_eval_context
 lean::meta::tactic::simp::rewrite::mk_s_eval_methods

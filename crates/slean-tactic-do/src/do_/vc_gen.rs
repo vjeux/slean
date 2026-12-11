@@ -377,7 +377,7 @@ fn on_wp_app_body(
                 })
                 .into_obj();
                 let res: SimpResult =
-                    lean_calls::lean::elab::tactic::r#do::vc_gen::basic::lift_simp_m(v, simp)?;
+                    lean_obj::Value::from_obj(crate::do_::vc_gen::basic::lift_simp_m(v, simp)?);
                 if calls::expr_eqv(res.expr(), e) {
                     return Ok(SpecAttempt::Returned(on_fail(v, goal, name)?));
                 }
@@ -509,7 +509,7 @@ pub fn on_split(
     })
     .into_obj();
     let r: lean_types::Option<SimpResult> =
-        lean_calls::lean::elab::tactic::r#do::vc_gen::basic::lift_simp_m(v, discrs)?;
+        lean_obj::Value::from_obj(crate::do_::vc_gen::basic::lift_simp_m(v, discrs)?);
     if let Some(res) = r.get().cloned() {
         basic::burn_one(v);
         let prf = on_wp_app(v, &mgoal_with_new_prog(goal, res.expr()), name)?;

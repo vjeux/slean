@@ -646,6 +646,32 @@ pub fn elab_config(
 }
 
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// `liftSimpM x`: `x` run at `Simp.mkDefaultMethodsCore ctx.simprocs` and the context's simp
+/// context, from the state's simp state, which it then replaces (an exception propagates before
+/// the state is set, as `StateRefT.run` and `set` order it).
+pub fn lift_simp_m(
+    v: &mut DoVCGenM<'_>,
+    x: lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{ContextApi as _, StateApi as _};
+    let simp_ctx = v.ctx().simp_ctx().clone();
+    let simprocs = v.ctx().simprocs().clone();
+    let s0 = v.with_state(|s| s.simp_state().clone());
+    let methods = lean_calls::lean::meta::tactic::simp::rewrite::mk_default_methods_core(simprocs);
+    let m: &mut MetaM<'_> = v.inner_mut();
+    let (r, s1) = lean_obj::monad::Layer::run(&simp_ctx, s0, m.reborrow(), |layer| {
+        let mut sm = lean_obj::monad::ReaderLayer::new(&methods, layer.reborrow());
+        lean_obj::closure::Closure::cast_ref(&x)
+            .call(&mut sm, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    });
+    let a = r?;
+    v.state().update(|s| s.with_simp_state(s1));
+    Ok(a)
+}
+
 pub mod exports {
     pub fn elab_config(
         t: &mut lean_types::monad::TacticM<'_>,
@@ -682,6 +708,14 @@ pub mod exports {
         super::mk_spec_context(t, &opt_config, lemmas, ignore_star_arg)
     }
     use lean_types::Option as LOption;
+
+    pub fn lift_simp_m(
+        v: &mut DoVCGenM<'_>,
+        x: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        crate::util::init();
+        super::lift_simp_m(v, x)
+    }
 
     pub fn burn_one(v: &mut DoVCGenM<'_>) -> MetaResult<()> {
         super::burn_one(v);
