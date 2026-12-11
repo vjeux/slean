@@ -64,7 +64,7 @@ pub fn mk_unknown_identifier_message_core(
             private_env,
             super::imports::metavar_context_default(),
             super::imports::local_context_empty(),
-            lean_types::lean::data::options::Options::from_obj(lean_obj::Obj::boxed(0)),
+            lean_calls::lean::data::options::EMPTY.get().clone(),
         ),
         lean_calls::lean::message::of_const_name(hint.clone(), false),
     );
