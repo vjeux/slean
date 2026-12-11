@@ -792,6 +792,16 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     )?;
     stamp("FileEnv::open_modules", t1);
     let t1 = std::time::Instant::now();
+    // Each module's imports in emitInitFn's order (`lean_patches::import_order`), from one
+    // `module_infos`: that sorts every module's declarations, so calling it per swapped module
+    // cost a run most of its time.
+    let import_orders: std::collections::HashMap<String, Vec<(String, bool)>> = env
+        .module_infos()
+        .iter()
+        .map(|m| (m.name.to_string(), crate::lean_patches::import_order_of(m)))
+        .collect();
+    stamp("import orders", t1);
+    let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
     let referenced = crate::lean_patches::referenced_symbols(&obj, &lean_build)?;
     stamp("referenced_symbols", t1);
@@ -922,7 +932,10 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 &obj,
                 &referenced,
                 &skip,
-                &crate::lean_patches::import_order(&env, module),
+                &import_orders
+                    .get(module.as_str())
+                    .cloned()
+                    .unwrap_or_default(),
             )?;
             if !parts.todo.is_empty() {
                 return Err(format!(
