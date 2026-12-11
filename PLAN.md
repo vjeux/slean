@@ -84,27 +84,17 @@ Milestones:
 - **Week 6.** Every subsystem ported except stragglers (the exact compiler takes 3–4 weeks after the generator).
 - **About week 8.** Lean's compiled implementation leaves the binary; Mathlib builds identically on the all-Rust slean. The honest range is 7–10 weeks until the pilots measure it.
 
-Owners:
-- IR + frontend: the generator and module skeletons. IR: the compiler, exact.
-- elaborator core: the monad runtime, messages, traces; Meta, type classes, `simp` (critical path).
-- olean/db: core vocabulary, `Lean.Data` containers, environment, extensions, import path, .olean writer.
-- frontend: the elaborator, info trees, snapshots, command driver.
-- tactics (new agent): the tactic framework and built-in tactics, `bv_decide`'s frontend.
-- kernel + kernel performance: `grind`, `sym`.
-- runtime: the parser, the parser compiler, the pretty printer, linters.
-- build: Lake on `slean-build`, then the server.
-- oracle: test infrastructure and measurement.
-- Dec 9, twenty agents (spec 006 DEC-4), each taking a separable part of a large share:
-  - elab-do: `Lean.Elab.Do`, `Lean.Elab.BuiltinDo`.
-  - elab-decl: `Lean.Elab.Structure`, `Inductive`, `MutualInductive`, `ComputedFields`, `Match`, `PatternVar`.
-  - tactic-meta: `Lean.Meta.Tactic.FunInd`, `TryThis`, `Try`, `Cbv`, `IndependentOf`, `Lean.Elab.Tactic.Try`.
-  - tactic-do: `Lean.Elab.Tactic.Do`, `Lean.Elab.Tactic.VCGen` (mvcgen).
-  - server: `Lean.Server`, `Lean.Widget`.
-  - lake-config: the rest of `Lake.Config`, `Lake.Toml`, `Lake.Util`.
-  - meta-match: `Lean.Meta.Match`, `Lean.Meta.Constructions`, `IndPredBelow`, `SizeOf`.
-  - compiler-ir: `Lean.Compiler.IR` and the other non-LCNF `Lean.Compiler` modules.
-  - grind-elab: `Lean.Elab.Tactic.Grind` and part of `Grind.Arith.CommRing`.
-  - docstring: `Lean.Elab.DocString` and the rest of `Lean.DocString`.
+Owners (ten agents, spec 006 DEC-4):
+- oracle: test infrastructure and measurement, the lander, the hourly reports.
+- olean/db: core vocabulary, `Lean.Data` containers, environment, extensions, import path, .olean writer, lean-derive (every derived instance).
+- compiler-ir: `Lean.Compiler.IR` and the other non-LCNF `Lean.Compiler` modules, the builtin registry and startup code.
+- IR: the generator and module skeletons, the compiler (LCNF, exact), and Lake (`Lake.*`, `slean-lake`, `slean-build`).
+- elaborator core: the monad runtime, messages, traces; Meta, type classes, `simp`; `Lean.Meta.Match`, `Constructions`, `IndPredBelow`, `SizeOf`; the declaration elaborators (`Structure`, `Inductive`, `MutualInductive`, `ComputedFields`, `Match`, `PatternVar`, `MutualDef`), `Lean.Elab.Command` and the pretty printer; the all-Rust finish-line runs.
+- frontend: the elaborator (`App`, `TermElabM`, `Term`, `Util`), info trees, snapshots, command driver.
+- elab-do: `Lean.Elab.Do`, `Lean.Elab.BuiltinDo`, `Lean.Environment`, `CoreM`, `Lean.Exception`, `EnvExtension`.
+- tactics: the tactic framework and built-in tactics, `Lean.Meta.Tactic.*` (`FunInd`, `TryThis`, `Try`, `Cbv`), `Lean.Elab.Tactic.Do`/`VCGen`, `Lean.Elab.Tactic.Grind`, `bv_decide`'s frontend.
+- kernel performance: the kernels, `grind`, `sym`, import performance.
+- runtime: the parser, the parser compiler, linters, `Lean.Expr`/`LocalContext`, the shared core helpers (`slean_core::rt`), `Lean.Server`, `Lean.Widget`, `Lean.DocString` and `Lean.Elab.DocString`.
 
 ## Rough timeline
 
