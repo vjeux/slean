@@ -372,8 +372,15 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         );
         return set.len();
     }
+    // The composed tree itself is broken (a manifest a merge left invalid, xtask failing to build):
+    // the branches' fault, like a failed check (Dec 10: olean-db's Cargo.toml got a duplicate
+    // `slean-data` key and was retried every cycle).
+    let broken = out.contains("failed to load manifest")
+        || out.contains("duplicate key")
+        || out.contains("could not compile `xtask`");
+    let failed = out.contains("pre-push failed") || broken;
     if set.len() == 1 {
-        if !out.contains("pre-push failed") {
+        if !failed {
             // Not the branch's fault (the lock stayed reserved, main kept moving, a network
             // error): it stays ready for the next cycle.
             println!(
@@ -385,7 +392,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         bounce(dir, set[0], &out);
         return 0;
     }
-    if !out.contains("pre-push failed") {
+    if !failed {
         println!(
             "lander: the push did not land ({}); retrying next cycle",
             out.lines().last().unwrap_or("")
