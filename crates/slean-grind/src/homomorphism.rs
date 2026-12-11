@@ -660,17 +660,7 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
     use slean_core::rt::trace::TraceM;
     use slean_meta::basic::MetaOps;
     use slean_meta::expr_match::safe::app_args;
-    let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-            .get()
-            .cloned()
-    else {
-        let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
-        let msg =
-            m.add_message_context(slean_core::m!("Unknown constant `", decl_name.clone(), "`"))?;
-        return Err(lean_types::lean::exception::Exception::error(r, msg));
-    };
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ty = lean_calls::lean::declaration::r_type(&info);
     let dn = decl_name.clone();
     m.forall_telescope(ty, false, move |m, xs, concl| {
@@ -764,17 +754,7 @@ pub fn check_eq_injection_q(
     use slean_core::rt::trace::TraceM;
     use slean_meta::basic::MetaOps;
     use slean_meta::expr_match::safe::app_args;
-    let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-            .get()
-            .cloned()
-    else {
-        let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
-        let msg =
-            m.add_message_context(slean_core::m!("Unknown constant `", decl_name.clone(), "`"))?;
-        return Err(lean_types::lean::exception::Exception::error(r, msg));
-    };
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ty = lean_calls::lean::declaration::r_type(&info);
     let dn = decl_name.clone();
     m.forall_telescope(ty, false, move |m, _, concl| {
@@ -879,11 +859,7 @@ pub fn add_homo_pred_attr(
 ) -> Res<()> {
     use lean_obj::closure::Closure;
     use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
-    let info =
-        lean_calls::lean::meta::tactic::grind::homo::get_const_info_at_validate_homo_theorem(
-            m,
-            decl_name.clone(),
-        )?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ty = lean_calls::lean::declaration::r_type(&info);
     if !lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())? {
         return slean_meta::synth_instance::throw_error(

@@ -202,12 +202,7 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
         let ExprView::Const { decl_name, .. } = app_fn(&ty).view() else {
             return report(g);
         };
-        // `getConstInfo` (MetaM's compiled specialization, for Lean's own unknown-constant error).
-        let cinfo =
-            lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
-                meta(g),
-                decl_name.clone(),
-            )?;
+        let cinfo = slean_core::rt::monad_env::get_const_info(meta(g), decl_name.clone())?;
         let ConstantInfoView::InductInfo { val } = cinfo.view() else {
             return report(g);
         };

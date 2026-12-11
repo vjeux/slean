@@ -318,17 +318,8 @@ pub fn mk_ematch_eq_bwd_theorem_core(
 
 /// `getProofFor declName` (private): the theorem's constant at its universe parameters.
 fn get_proof_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false)
-            .get()
-            .cloned()
-    else {
-        return slean_meta::synth_instance::throw_error(
-            m,
-            m!("Unknown constant `", decl_name.clone(), "`"),
-        );
-    };
     if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
         let ty = lean_calls::lean::declaration::r_type(&info);
         if !lean_calls::lean::meta::infer_type::is_prop(m, ty)? {

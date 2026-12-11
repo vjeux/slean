@@ -5,10 +5,8 @@
 //! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
 //! lean-calls; entries from export!.
 
-use crate::handles::{Res, core, meta, report_issue, sym, throw_error};
-use lean_calls::lean::environment::{
-    contains as env_contains, contains_on_branch, environment_find_q_,
-};
+use crate::handles::{Res, core, meta, report_issue, sym};
+use lean_calls::lean::environment::{contains as env_contains, contains_on_branch};
 use lean_calls::lean::expr::get_forall_arity;
 use lean_calls::lean::meta::app_builder::{
     mk_app_opt_m, mk_eq, mk_expected_prop_hint, mk_expected_type_hint, mk_h_eq, mk_no_confusion,
@@ -108,17 +106,6 @@ fn app_spine(e: &Expr) -> (Expr, Vec<Expr>) {
     (f.clone(), args)
 }
 
-/// `getConstInfo n`: the declaration of `n`. Ctor's callers name only constants of the
-/// environment (a constructor applied in a term, a theorem checked by `contains`), so the
-/// unknown-constant error of Lean's `throwUnknownConstant` is never reached.
-pub(crate) fn get_const_info(g: &mut GoalM<'_>, n: &Name) -> Res<ConstantInfo> {
-    let env = slean_core::rt::core_m::CoreOps::env(core(g));
-    match environment_find_q_(env, n.clone(), false).get().cloned() {
-        Some(info) => Ok(info),
-        None => throw_error(g, m!("Unknown constant `", n.clone(), "`")),
-    }
-}
-
 /// `info.type`.
 pub(crate) fn const_type(info: &ConstantInfo) -> Expr {
     match info.view() {
@@ -156,7 +143,10 @@ fn propagate_ctor_homo(g: &mut GoalM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> R
         if !env_contains(env, inj_decl_name.clone(), true) {
             return Ok(());
         }
-        let info = get_const_info(g, &inj_decl_name)?;
+        let info = slean_core::rt::monad_env::get_const_info(
+            crate::handles::meta(g),
+            inj_decl_name.clone(),
+        )?;
         let n = get_forall_arity(const_type(&info)).to_small().unwrap_or(0);
         let mut mask: Vec<LOption<Expr>> = vec![LOption::none(); n];
         let h = mk_eq_proof(g, a.clone(), b.clone())?;
@@ -208,11 +198,11 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
     else {
         return Ok(());
     };
-    let info1 = get_const_info(g, n1)?;
+    let info1 = slean_core::rt::monad_env::get_const_info(crate::handles::meta(g), n1.clone())?;
     let ConstantInfoView::CtorInfo { val: v1 } = info1.view() else {
         return Ok(());
     };
-    let info2 = get_const_info(g, n2)?;
+    let info2 = slean_core::rt::monad_env::get_const_info(crate::handles::meta(g), n2.clone())?;
     let ConstantInfoView::CtorInfo { val: v2 } = info2.view() else {
         return Ok(());
     };

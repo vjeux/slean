@@ -1195,19 +1195,7 @@ pub fn use_fun_congr_at_decl(m: &mut GrindM<'_>, decl_name: Name) -> Res<bool> {
     }
     let meta = m.inner_mut().inner_mut().inner_mut();
     // `getConstInfo declName`: a projection function is a constant of the environment.
-    let info =
-        match lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-            .get()
-            .cloned()
-        {
-            Some(info) => info,
-            None => {
-                return slean_meta::synth_instance::throw_error(
-                    meta,
-                    m!("Unknown constant `", decl_name, "`"),
-                );
-            }
-        };
+    let info = slean_core::rt::monad_env::get_const_info(meta, decl_name.clone())?;
     let ty = crate::ctor::const_type(&info);
     let n = proj_info.num_params().to_u64().unwrap_or(0) as usize + 1;
     meta.forall_telescope_reducing_aux(ty, Some(n), false, false, |m, _, ty| {
@@ -1257,7 +1245,7 @@ fn match_const_non_rec_structure(
         return Ok(None);
     };
     // `getConstInfo ctor`: a constructor of an inductive type of the environment.
-    let cinfo = crate::ctor::get_const_info(g, ctor)?;
+    let cinfo = slean_core::rt::monad_env::get_const_info(crate::handles::meta(g), ctor.clone())?;
     match cinfo.view() {
         ConstantInfoView::CtorInfo { val: cval } => Ok(Some((val, us.clone(), cval.clone()))),
         _ => Ok(None),

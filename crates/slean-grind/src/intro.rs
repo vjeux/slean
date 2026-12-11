@@ -498,16 +498,7 @@ fn is_cheap_inductive(m: &mut GrindMH<'_>, ty: &Expr) -> Res<bool> {
         return Ok(false);
     };
     let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
-    let env = slean_core::rt::core_m::CoreOps::env(core);
-    let Some(info) = lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
-        .get()
-        .cloned()
-    else {
-        use slean_core::rt::trace::TraceM;
-        let r = slean_core::rt::core_m::CoreOps::ref_(core);
-        let msg = core.add_message_context(m!("Unknown constant `", n.clone(), "`"))?;
-        return Err(lean_types::lean::exception::Exception::error(r, msg));
-    };
+    let info = slean_core::rt::monad_env::get_const_info(core, n.clone())?;
     Ok(match info.view() {
         ConstantInfoView::InductInfo { val } => val.ctors().iter().count() <= 1,
         _ => false,
