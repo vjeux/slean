@@ -1121,3 +1121,43 @@ pub mod entries6 {
         super::register_alias(alias_name, v)
     }
 }
+
+/// Port entries of `ParenthesizerM.orElse`, its `OrElse` instance and `liftCoreM` (Lean source:
+/// src/Lean/PrettyPrinter/Parenthesizer.lean; elab-decl: the module whole).
+pub mod entries_or_else {
+    use super::*;
+
+    /// `ParenthesizerM.orElse p₁ p₂`: `p₂ ()` from `p₁`'s initial state when `p₁` backtracks.
+    pub fn parenthesizer_m_or_else(m: &mut ParenthesizerM<'_>, p1: Obj, p2: Obj) -> PResult<Obj> {
+        or_else(
+            m,
+            |m| run(m, &closure(&p1)),
+            |m| {
+                let p = Closure::cast_ref(&p2).apply1(Obj::boxed(0));
+                run(m, &closure(&p))
+            },
+        )
+    }
+
+    lean_obj::import! {
+        /// `ParenthesizerM.orElse` (its type argument given).
+        pap fn parenthesizer_m_or_else_pap(alpha: Obj) -> Closure =
+            "l_Lean_PrettyPrinter_ParenthesizerM_orElse___boxed" / 8;
+    }
+
+    static INST_OR_ELSE: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| parenthesizer_m_or_else_pap(Obj::boxed(0)).into_obj());
+
+    /// `instOrElseParenthesizerM`: `⟨ParenthesizerM.orElse⟩` (one closure for every result type,
+    /// built once, spec 002 FR16).
+    pub fn inst_or_else_parenthesizer_m() -> Obj {
+        INST_OR_ELSE.get().clone()
+    }
+
+    /// `liftCoreM x`: the `CoreM` action run on the parenthesizer's core context and state.
+    pub fn lift_core_m(m: &mut ParenthesizerM<'_>, x: Obj) -> PResult<Obj> {
+        Closure::cast_ref(&x)
+            .call(m.inner_mut().inner_mut(), Vec::new())
+            .map_err(Exception::from_obj)
+    }
+}

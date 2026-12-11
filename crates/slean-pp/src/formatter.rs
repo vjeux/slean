@@ -1510,3 +1510,44 @@ pub fn one_line_pretty(f: Format, width: &Nat) -> Format {
     let all: Vec<Obj> = tags.iter().cloned().collect();
     one_line_close_tags(line, &all)
 }
+
+/// Port entries of `FormatterM.orElse`, its `OrElse` instance and `OneLine.continuation`
+/// (Lean source: src/Lean/PrettyPrinter/Formatter.lean; elab-decl: the module whole).
+pub mod entries_or_else {
+    use super::*;
+
+    /// `FormatterM.orElse p₁ p₂`: `p₂ ()` from `p₁`'s initial state when `p₁` backtracks.
+    pub fn formatter_m_or_else(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Obj> {
+        or_else(
+            m,
+            |m| run(m, &closure(&p1)),
+            |m| {
+                let p = Closure::cast_ref(&p2).apply1(Obj::boxed(0));
+                run(m, &closure(&p))
+            },
+        )
+    }
+
+    lean_obj::import! {
+        /// `FormatterM.orElse` (its type argument given).
+        pap fn formatter_m_or_else_pap(alpha: Obj) -> Closure =
+            "l_Lean_PrettyPrinter_FormatterM_orElse___boxed" / 8;
+    }
+
+    static INST_OR_ELSE: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| formatter_m_or_else_pap(Obj::boxed(0)).into_obj());
+
+    /// `instOrElseFormatterM`: `⟨FormatterM.orElse⟩` (one closure for every result type, built
+    /// once, spec 002 FR16).
+    pub fn inst_or_else_formatter_m() -> Obj {
+        INST_OR_ELSE.get().clone()
+    }
+
+    static CONTINUATION: lean_obj::LeanLazy<LString> =
+        lean_obj::LeanLazy::new(|| LString::new(" [...]"));
+
+    /// `OneLine.continuation`: `" [...]"`.
+    pub fn one_line_continuation() -> LString {
+        CONTINUATION.get().clone()
+    }
+}

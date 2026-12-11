@@ -523,3 +523,83 @@ pub mod entries5 {
         super::signature(c)
     }
 }
+
+/// Port entry of `runForNodeKind` (Lean source: src/Lean/PrettyPrinter/Basic.lean; elab-decl: the
+/// module whole).
+pub mod entries_basic {
+    use super::*;
+    use lean_types::lean::exception::Exception;
+
+    lean_obj::import! {
+        /// `getConstInfo c` at `CoreM`, as compiled `runForNodeKind` specializes it.
+        fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
+            "l_Lean_getConstInfo___at___00Lean_PrettyPrinter_runForNodeKind_spec__0"(c, m..2);
+        /// `evalConst ParserDescr c` at `CoreM`, as compiled `runForNodeKind` specializes it.
+        fn eval_const(m: &mut CoreM<'_>, c: Name, check_meta: bool) -> Result<Obj, Exception> =
+            "l_Lean_evalConst___at___00Lean_PrettyPrinter_runForNodeKind_spec__1___redArg"(c, check_meta, m..2);
+        /// `throwError msg` at `CoreM`, as compiled `runForNodeKind` specializes it.
+        fn throw_error(m: &mut CoreM<'_>, msg: MessageData) -> Result<Obj, Exception> =
+            "l_Lean_throwError___at___00Lean_PrettyPrinter_runForNodeKind_spec__2___redArg"(msg, m..2);
+    }
+
+    /// `runForNodeKind attr k interp`: the attribute's first value for the kind, else the kind's
+    /// `ParserDescr`/`TrailingParserDescr` constant evaluated and interpreted (`interp`), else
+    /// "no declaration of attribute [...] found for `k`".
+    pub fn run_for_node_kind(
+        m: &mut CoreM<'_>,
+        attr: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<Obj>,
+        k: Name,
+        interp: Obj,
+    ) -> Result<Obj, Exception> {
+        use slean_core::rt::core_m::CoreOps;
+        let env = m.env();
+        let vals = lean_calls::lean::keyed_decls_attribute::get_values::<Obj>(&attr, env, &k);
+        if let Some(p) = vals.iter().next() {
+            return Ok(p.clone());
+        }
+        let info = get_const_info(m, k.clone())?;
+        let ty = lean_calls::lean::declaration::r_type(&info);
+        let lean_name = |s: &str| {
+            Name::str(
+                Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
+                lean_obj::LString::new(s),
+            )
+        };
+        if lean_calls::lean::expr::is_const_of(&ty, &lean_name("ParserDescr"))
+            || lean_calls::lean::expr::is_const_of(&ty, &lean_name("TrailingParserDescr"))
+        {
+            let d = eval_const(m, k, true)?;
+            return <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&interp)
+                .call(m, vec![d])
+                .map_err(Exception::from_obj);
+        }
+        // `attr.defn.name`
+        let defn = lean_obj::Value::as_obj(&attr)
+            .ctor()
+            .expect("KeyedDeclsAttribute")
+            .field(0)
+            .clone();
+        let attr_name = Name::from_obj(
+            defn.ctor()
+                .expect("KeyedDeclsAttribute.Def")
+                .field(1)
+                .clone(),
+        );
+        let s =
+            |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+        let msg = MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        s("no declaration of attribute ["),
+                        lean_calls::lean::message::of_name(attr_name),
+                    ),
+                    s("] found for `"),
+                ),
+                lean_calls::lean::message::of_name(k),
+            ),
+            s("`"),
+        );
+        throw_error(m, msg)
+    }
+}
