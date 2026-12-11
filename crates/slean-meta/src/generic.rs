@@ -1399,3 +1399,634 @@ pub fn map_lambda_let_telescope(
     let kk = rebuild_telescope_k(&monad, lift, k, used_let_only, mk_lambda_fvars_cap);
     lambda_let_telescope(ctl, monad, e, kk, cleanup, preserve_nondep_let)
 }
+
+/// `bind x f` through a `Monad` dictionary.
+fn monad_bind(monad: &Monad<Obj>, x: Obj, f: Closure) -> Obj {
+    Closure::from_obj(dict_field(monad.obj(), 1)).apply(vec![
+        Obj::boxed(0),
+        Obj::boxed(0),
+        x,
+        f.into_obj(),
+    ])
+}
+
+/// `pure a` through a `Monad` dictionary (`toApplicative.toPure`, a one-field class).
+fn monad_pure(monad: &Monad<Obj>, a: Obj) -> Obj {
+    Closure::from_obj(dict_field(&dict_field(monad.obj(), 0), 1)).apply(vec![Obj::boxed(0), a])
+}
+
+/// `monadLift x` through a `MonadLiftT MetaM n` dictionary.
+fn lift_meta(lift: &lean_types::init::prelude::MonadLiftT<Obj, Obj>, x: Obj) -> Obj {
+    Closure::cast_ref(lift.obj()).apply(vec![Obj::boxed(0), x])
+}
+
+/// `map1MetaM (fun k => imp k) k` where `imp` takes the `MetaM` continuation as a Lean value
+/// (`fun b => runInBase (k b)`).
+fn map1_meta_m_obj(
+    ctl: &MonadControlT<Obj, Obj>,
+    monad: &Monad<Obj>,
+    k: Obj,
+    caps: Vec<Obj>,
+    imp: fn(&mut MetaM<'_>, &[Obj], Obj) -> MetaResult<Obj>,
+) -> Obj {
+    let mut fixed = vec![k];
+    fixed.extend(caps);
+    let f = Closure::from_fn_with(fixed, 1, move |fcaps, args| {
+        let rib = args.into_iter().next().expect("runInBase");
+        let kk = Closure::from_fn_with(vec![rib, fcaps[0].clone()], 1, |caps, bs| {
+            let kb = Closure::cast_ref(&caps[1]).apply(bs);
+            Closure::cast_ref(&caps[0]).apply(vec![Obj::boxed(0), kb])
+        });
+        let mut acaps = vec![kk.into_obj()];
+        acaps.extend(fcaps[1..].iter().cloned());
+        Closure::from_monadic_fn_with::<MetaFamily>(acaps, 0, move |m, acaps, _| {
+            imp(m, &acaps[1..], acaps[0].clone()).map_err(Value::into_obj)
+        })
+        .into_obj()
+    });
+    control_at(ctl, monad, f)
+}
+
+/// `withAuxDecl shortDeclName type declName k`.
+pub fn with_aux_decl(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    short_decl_name: Name,
+    ty: Expr,
+    decl_name: Name,
+    k: Obj,
+) -> Obj {
+    map1_meta_m_obj(
+        &ctl,
+        &monad,
+        k,
+        vec![
+            short_decl_name.into_obj(),
+            ty.into_obj(),
+            decl_name.into_obj(),
+        ],
+        |m, caps, kk| {
+            crate::scoped::exports::with_aux_decl_imp(
+                m,
+                Name::cast_ref(&caps[0]).clone(),
+                Expr::cast_ref(&caps[1]).clone(),
+                Name::cast_ref(&caps[2]).clone(),
+                kk,
+            )
+        },
+    )
+}
+
+/// `withExistingLocalDecls decls x`.
+pub fn with_existing_local_decls(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    decls: lean_types::List<LocalDecl>,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        vec![decls.into_obj()],
+        Arc::new(|m, caps, k| {
+            let decls: Vec<LocalDecl> = lean_types::List::<LocalDecl>::cast_ref(&caps[0])
+                .iter()
+                .cloned()
+                .collect();
+            m.with_existing_local_decls(&decls, k)
+        }),
+    )
+}
+
+type BinderInfos = lean_obj::LArray<
+    lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::Boxed<BinderInfo>>,
+>;
+
+/// `withNewBinderInfos bs k`.
+pub fn with_new_binder_infos(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    bs: BinderInfos,
+    k: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        k,
+        vec![bs.into_obj()],
+        Arc::new(|m, caps, k| {
+            let bs: Vec<_> = BinderInfos::cast_ref(&caps[0])
+                .iter()
+                .map(|p| (p.fst().clone(), p.snd().get()))
+                .collect();
+            crate::scoped::with_new_binder_infos_imp(m, &bs, k)
+        }),
+    )
+}
+
+/// `withImplicitBinderInfos bs k`: `withNewBinderInfos` with each `bs[i].fvarId!` implicit.
+pub fn with_implicit_binder_infos(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    bs: lean_obj::LArray<Expr>,
+    k: Obj,
+) -> Obj {
+    let infos: Vec<_> = bs
+        .iter()
+        .map(|b| {
+            lean_types::Prod::new(
+                lean_calls::lean::expr::fvar_id_bang(b),
+                lean_types::Boxed::new(BinderInfo::Implicit),
+            )
+        })
+        .collect();
+    with_new_binder_infos(ctl, monad, lean_obj::LArray::from_vec(infos), k)
+}
+
+/// `withPrimedNames xs k`.
+pub fn with_primed_names(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    xs: lean_obj::LArray<Expr>,
+    k: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        k,
+        vec![xs.into_obj()],
+        Arc::new(|m, caps, k| {
+            crate::scoped::with_primed_names_imp(
+                m,
+                lean_obj::LArray::<Expr>::cast_ref(&caps[0]).clone(),
+                k,
+            )
+        }),
+    )
+}
+
+/// `withResetZetaDeltaFVarIds x` (private): an empty `zetaDeltaFVarIds`, the old set put back.
+fn with_reset_zeta_delta_fvar_ids(
+    m: &mut MetaM<'_>,
+    k: &dyn Fn(&mut MetaM<'_>) -> MetaResult<Obj>,
+) -> MetaResult<Obj> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let saved = m.with_state(|s| s.zeta_delta_f_var_ids().clone());
+    m.state()
+        .update(|s| s.with_zeta_delta_f_var_ids(lean_containers::TreeSetExt::empty()));
+    let r = k(m);
+    m.state().update(|s| s.with_zeta_delta_f_var_ids(saved));
+    r
+}
+
+type FVarIdSet =
+    lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+
+/// `withTrackingZetaDeltaSet s x`: with an empty `s`, tracking off; otherwise a fresh cache,
+/// `zetaDeltaSet := s` and tracking on; `zetaDeltaFVarIds` reset either way.
+pub fn with_tracking_zeta_delta_set(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    s: FVarIdSet,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        vec![s.into_obj()],
+        Arc::new(|m, caps, k| {
+            use lean_types::lean::meta::basic::ContextApi as _;
+            let s = FVarIdSet::cast_ref(&caps[0]).clone();
+            if lean_containers::TreeSetExt::is_empty(&s) {
+                with_ctx_mod(
+                    m,
+                    |ctx| ctx.with_track_zeta_delta(false),
+                    |m| with_reset_zeta_delta_fvar_ids(m, k),
+                )
+            } else {
+                keeping_cache(m, true, &|m| {
+                    let s = s.clone();
+                    with_ctx_mod(
+                        m,
+                        |ctx| ctx.with_zeta_delta_set(s).with_track_zeta_delta(true),
+                        |m| with_reset_zeta_delta_fvar_ids(m, k),
+                    )
+                })
+            }
+        }),
+    )
+}
+
+/// `withZetaDeltaSet s x`: `x` alone when `s` is empty, otherwise a fresh cache and
+/// `zetaDeltaSet := s`.
+pub fn with_zeta_delta_set(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    s: FVarIdSet,
+    x: Obj,
+) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        vec![s.into_obj()],
+        Arc::new(|m, caps, k| {
+            use lean_types::lean::meta::basic::ContextApi as _;
+            let s = FVarIdSet::cast_ref(&caps[0]).clone();
+            if lean_containers::TreeSetExt::is_empty(&s) {
+                k(m)
+            } else {
+                keeping_cache(m, true, &|m| {
+                    let s = s.clone();
+                    with_ctx_mod(m, |ctx| ctx.with_zeta_delta_set(s), k)
+                })
+            }
+        }),
+    )
+}
+
+/// `withoutModifyingMCtx x`: the metavariable context and the cache put back whatever happens.
+pub fn without_modifying_mctx(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
+    map_meta_m(
+        &ctl,
+        &monad,
+        x,
+        Vec::new(),
+        Arc::new(|m, _, k| {
+            use lean_types::lean::meta::basic::StateApi as _;
+            let mctx = m.mctx().clone();
+            let cache = m.with_state(|s| s.cache().clone());
+            let r = k(m);
+            m.state().update(|s| s.with_cache(cache).with_mctx(mctx));
+            r
+        }),
+    )
+}
+
+/// `withReplaceFVarId fvarId e x` (at `MetaM`): `fvarId` replaced by `e` in the local context
+/// and dropped from the local instances.
+pub fn with_replace_fvar_id(
+    m: &mut MetaM<'_>,
+    fvar_id: lean_types::lean::expr::FVarId,
+    e: Expr,
+    x: Obj,
+) -> MetaResult<Obj> {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let lctx = lean_calls::lean::local_context::local_context_replace_f_var_id(
+        fvar_id.clone(),
+        e,
+        m.lctx().clone(),
+    );
+    let insts = lean_calls::lean::metavar_context::erase(m.local_instances().clone(), fvar_id);
+    with_ctx_mod(
+        m,
+        |ctx| ctx.with_lctx(lctx).with_local_instances(insts),
+        |m| run(m, &x),
+    )
+}
+
+/// `isDefEqNoConstantApprox t s`: `isDefEq t s` under `approxDefEq`.
+pub fn is_def_eq_no_constant_approx(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
+    use lean_types::lean::meta::basic::ConfigApi as _;
+    with_config_mod(
+        m,
+        |c| {
+            c.with_fo_approx(true)
+                .with_ctx_approx(true)
+                .with_quasi_pattern_approx(true)
+        },
+        |m| m.is_def_eq(t, s),
+    )
+}
+
+/// `withErasedFVars fvarIds k`: `withLCtx` on the context without `fvarIds` (read with the
+/// `MonadLCtx` dictionary) and the local instances without them (`getLocalInstances`, lifted).
+#[allow(clippy::too_many_arguments)]
+pub fn with_erased_fvars(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    lctx_inst: lean_types::lean::local_context::MonadLCtx<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    fvar_ids: lean_obj::LArray<lean_types::lean::expr::FVarId>,
+    k: Obj,
+) -> Obj {
+    let get_lctx = lctx_inst.into_obj();
+    let cont1 = Closure::from_fn_with(
+        vec![
+            ctl.clone().into_obj(),
+            monad.clone().into_obj(),
+            lift.clone().into_obj(),
+            fvar_ids.into_obj(),
+            k,
+        ],
+        1,
+        |caps, args| {
+            let lctx = args.into_iter().next().expect("the local context");
+            let get_insts =
+                Closure::from_monadic_fn_with::<MetaFamily>(Vec::new(), 0, |m, _, _| {
+                    Ok(m.local_instances().clone().into_obj())
+                });
+            let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::cast_ref(&caps[2]);
+            let lifted = lift_meta(lift, get_insts.into_obj());
+            let cont2 = Closure::from_fn_with(
+                vec![
+                    caps[0].clone(),
+                    caps[1].clone(),
+                    caps[3].clone(),
+                    caps[4].clone(),
+                    lctx,
+                ],
+                1,
+                |caps, args| {
+                    let insts = lean_obj::LArray::<LocalInstance>::from_obj(
+                        args.into_iter().next().expect("the local instances"),
+                    );
+                    let ids =
+                        lean_obj::LArray::<lean_types::lean::expr::FVarId>::cast_ref(&caps[2]);
+                    let lctx = ids
+                        .iter()
+                        .fold(LocalContext::cast_ref(&caps[4]).clone(), |l, id| {
+                            lean_calls::lean::local_context::erase(l, id)
+                        });
+                    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+                    let kept: Vec<LocalInstance> = insts
+                        .iter()
+                        .filter(|li| {
+                            let id = lean_calls::lean::expr::fvar_id_bang(li.fvar());
+                            !ids.iter().any(|x| *x == id)
+                        })
+                        .cloned()
+                        .collect();
+                    with_lctx(
+                        MonadControlT::cast_ref(&caps[0]).clone(),
+                        Monad::cast_ref(&caps[1]).clone(),
+                        lctx,
+                        lean_obj::LArray::from_vec(kept),
+                        caps[3].clone(),
+                    )
+                },
+            );
+            monad_bind(Monad::cast_ref(&caps[1]), lifted, cont2)
+        },
+    );
+    monad_bind(&monad, get_lctx, cont1)
+}
+
+type DeclInfos =
+    lean_obj::LArray<lean_types::Prod<Name, lean_types::Prod<lean_types::Boxed<BinderInfo>, Obj>>>;
+
+/// `withLocalDecls.loop acc`: the next declaration's type built by its Lean constructor from
+/// the variables so far (in `n`), then `withLocalDecl`; `k acc` once all are declared.
+fn with_local_decls_loop(
+    ctl: &MonadControlT<Obj, Obj>,
+    monad: &Monad<Obj>,
+    infos: &DeclInfos,
+    k: &Obj,
+    kind: LocalDeclKind,
+    acc: lean_obj::LArray<Expr>,
+) -> Obj {
+    let i = acc.len();
+    let Some(info) = infos.get(i).cloned() else {
+        return Closure::cast_ref(k).apply(vec![acc.into_obj()]);
+    };
+    let ty_n = Closure::cast_ref(info.snd().snd()).apply(vec![acc.clone().into_obj()]);
+    let cont = Closure::from_fn_with(
+        vec![
+            ctl.clone().into_obj(),
+            monad.clone().into_obj(),
+            infos.clone().into_obj(),
+            k.clone(),
+            acc.into_obj(),
+            info.into_obj(),
+        ],
+        1,
+        move |caps, args| {
+            let ty = Expr::from_obj(args.into_iter().next().expect("the type"));
+            let info = lean_types::Prod::<Name, lean_types::Prod<lean_types::Boxed<BinderInfo>, Obj>>::cast_ref(&caps[5]);
+            let kk = Closure::from_fn_with(
+                vec![
+                    caps[0].clone(),
+                    caps[1].clone(),
+                    caps[2].clone(),
+                    caps[3].clone(),
+                    caps[4].clone(),
+                ],
+                1,
+                move |caps, args| {
+                    let x = Expr::from_obj(args.into_iter().next().expect("the new variable"));
+                    let acc = lean_obj::LArray::<Expr>::cast_ref(&caps[4]).clone().push(x);
+                    with_local_decls_loop(
+                        MonadControlT::cast_ref(&caps[0]),
+                        Monad::cast_ref(&caps[1]),
+                        DeclInfos::cast_ref(&caps[2]),
+                        &caps[3],
+                        kind,
+                        acc,
+                    )
+                },
+            );
+            with_local_decl(
+                MonadControlT::cast_ref(&caps[0]).clone(),
+                Monad::cast_ref(&caps[1]).clone(),
+                info.fst().clone(),
+                info.snd().fst().get(),
+                ty,
+                kk.into_obj(),
+                kind,
+            )
+        },
+    );
+    monad_bind(monad, ty_n, cont)
+}
+
+/// `withLocalDecls declInfos k kind`.
+#[allow(clippy::too_many_arguments)]
+pub fn with_local_decls(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    _inhabited: &lean_types::init::prelude::Inhabited<Obj>,
+    infos: DeclInfos,
+    k: Obj,
+    kind: LocalDeclKind,
+) -> Obj {
+    with_local_decls_loop(&ctl, &monad, &infos, &k, kind, lean_obj::LArray::new())
+}
+
+/// `withLocalDeclsD declInfos k kind`: `withLocalDecls` with default binders.
+#[allow(clippy::too_many_arguments)]
+pub fn with_local_decls_d(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    inhabited: &lean_types::init::prelude::Inhabited<Obj>,
+    infos: lean_obj::LArray<lean_types::Prod<Name, Obj>>,
+    k: Obj,
+    kind: LocalDeclKind,
+) -> Obj {
+    let infos: Vec<_> = infos
+        .iter()
+        .map(|p| {
+            lean_types::Prod::new(
+                p.fst().clone(),
+                lean_types::Prod::new(lean_types::Boxed::new(BinderInfo::Default), p.snd().clone()),
+            )
+        })
+        .collect();
+    with_local_decls(
+        ctl,
+        monad,
+        inhabited,
+        lean_obj::LArray::from_vec(infos),
+        k,
+        kind,
+    )
+}
+
+/// `withLocalDeclsDND declInfos k kind`: `withLocalDeclsD` with constant types (`pure`).
+#[allow(clippy::too_many_arguments)]
+pub fn with_local_decls_dnd(
+    ctl: MonadControlT<Obj, Obj>,
+    monad: Monad<Obj>,
+    inhabited: &lean_types::init::prelude::Inhabited<Obj>,
+    infos: lean_obj::LArray<lean_types::Prod<Name, Expr>>,
+    k: Obj,
+    kind: LocalDeclKind,
+) -> Obj {
+    let infos: Vec<_> = infos
+        .iter()
+        .map(|p| {
+            let ctor = Closure::from_fn_with(
+                vec![monad.clone().into_obj(), p.snd().clone().into_obj()],
+                1,
+                |caps, _| monad_pure(Monad::cast_ref(&caps[0]), caps[1].clone()),
+            );
+            lean_types::Prod::new(p.fst().clone(), ctor.into_obj())
+        })
+        .collect();
+    with_local_decls_d(
+        ctl,
+        monad,
+        inhabited,
+        lean_obj::LArray::from_vec(infos),
+        k,
+        kind,
+    )
+}
+
+/// `freshenUserNamesSinceIdx lctx idx` (private) in `MetaM`: each declaration from `idx` on
+/// whose user name has no macro scope gets `mkFreshUserName` of it.
+fn freshen_user_names_since_idx(
+    m: &mut MetaM<'_>,
+    lctx: LocalContext,
+    idx: usize,
+) -> MetaResult<LocalContext> {
+    use lean_containers::PersistentArrayExt as _;
+    use lean_types::lean::local_context::LocalContextApi as _;
+    let mut lctx = lctx;
+    let n = lean_calls::lean::local_context::num_indices(lctx.clone())
+        .to_small()
+        .unwrap_or(usize::MAX);
+    for i in idx..n {
+        let Some(decl) = lctx.decls().get(i).and_then(|d| d.get().cloned()) else {
+            continue;
+        };
+        let user_name = lean_calls::lean::local_context::user_name(&decl);
+        if !lean_calls::init::prelude::has_macro_scopes(&user_name) {
+            let fresh = lean_calls::lean::core_m::mk_fresh_user_name(m.core_mut(), user_name)?;
+            use crate::basic::LocalDeclExt as _;
+            lctx = lean_calls::lean::local_context::local_context_set_user_name(
+                lctx,
+                decl.fvar_id().clone(),
+                fresh,
+            );
+        }
+    }
+    Ok(lctx)
+}
+
+/// `mvarId.freshenLCtxUserNamesSinceIdx idx`, through the `Monad`, `MonadMCtx` and `MonadLiftT
+/// MetaM` dictionaries.
+pub fn freshen_lctx_user_names_since_idx(
+    monad: Monad<Obj>,
+    mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    mvar_id: lean_types::lean::expr::MVarId,
+    idx: Nat,
+) -> Obj {
+    let get_mctx = dict_field(mctx_inst.obj(), 0);
+    let cont = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            mctx_inst.into_obj(),
+            lift.into_obj(),
+            mvar_id.into_obj(),
+            idx.into_obj(),
+        ],
+        1,
+        |caps, args| {
+            use lean_types::lean::metavar_context::MetavarDeclApi as _;
+            let mctx = MetavarContext::from_obj(args.into_iter().next().expect("the mctx"));
+            let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::cast_ref(&caps[2]);
+            let mvar_id = lean_types::lean::expr::MVarId::cast_ref(&caps[3]).clone();
+            let decl = lean_calls::lean::metavar_context::find_decl_q(&mctx, &mvar_id);
+            let Some(decl) = decl.get().cloned() else {
+                let action = Closure::from_monadic_fn_with::<MetaFamily>(
+                    vec![mvar_id.into_obj()],
+                    0,
+                    |m, caps, _| {
+                        use lean_types::lean::expr::MVarIdApi as _;
+                        let id = lean_types::lean::expr::MVarId::cast_ref(&caps[0]);
+                        let msg = slean_core::m!("unknown metavariable ", id.name().clone());
+                        crate::imports::throw_error_meta::<Obj>(m, msg).map_err(Value::into_obj)
+                    },
+                );
+                return lift_meta(lift, action.into_obj());
+            };
+            let idx = Nat::cast_ref(&caps[4]).to_small().unwrap_or(usize::MAX);
+            let freshen = Closure::from_monadic_fn_with::<MetaFamily>(
+                vec![decl.lctx().clone().into_obj()],
+                0,
+                move |m, caps, _| {
+                    freshen_user_names_since_idx(m, LocalContext::cast_ref(&caps[0]).clone(), idx)
+                        .map(Value::into_obj)
+                        .map_err(Value::into_obj)
+                },
+            );
+            let lifted = lift_meta(lift, freshen.into_obj());
+            let cont2 = Closure::from_fn_with(
+                vec![caps[1].clone(), caps[3].clone(), decl.into_obj()],
+                1,
+                |caps, args| {
+                    let lctx = LocalContext::from_obj(args.into_iter().next().expect("the lctx"));
+                    let f = Closure::from_fn_with(
+                        vec![caps[1].clone(), caps[2].clone(), lctx.into_obj()],
+                        1,
+                        |caps, args| {
+                            use lean_containers::PersistentHashMapExt as _;
+                            use lean_types::lean::metavar_context::{
+                                MetavarContextApi as _, MetavarDeclApi as _,
+                            };
+                            let mctx = MetavarContext::from_obj(
+                                args.into_iter().next().expect("the mctx"),
+                            );
+                            let decl =
+                                lean_types::lean::metavar_context::MetavarDecl::cast_ref(&caps[1])
+                                    .clone()
+                                    .with_lctx(LocalContext::cast_ref(&caps[2]).clone());
+                            let decls = mctx.decls().clone().insert(
+                                lean_types::lean::expr::MVarId::cast_ref(&caps[0]).clone(),
+                                decl,
+                            );
+                            mctx.with_decls(decls).into_obj()
+                        },
+                    );
+                    let modify = dict_field(&caps[0], 1);
+                    Closure::from_obj(modify).apply(vec![f.into_obj()])
+                },
+            );
+            monad_bind(Monad::cast_ref(&caps[0]), lifted, cont2)
+        },
+    );
+    monad_bind(&monad, get_mctx, cont)
+}
