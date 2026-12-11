@@ -648,14 +648,7 @@ fn add_completion_info(m: &mut CommandM<'_>, info: Obj) -> Result<Obj, Exception
 
 /// `logWarningAt ref msg` in `CommandElabM`.
 fn log_warning_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Result<Obj, Exception> {
-    slean_elab::log_at::log_at_cmd(
-        m,
-        r,
-        msg,
-        lean_types::lean::message::MessageSeverity::Warning,
-        false,
-    )
-    .map(|()| Obj::boxed(0))
+    slean_core::rt::log::log_warning_at(m, r, msg).map(|()| Obj::boxed(0))
 }
 
 /// `Elab.Term.mkFreshIdent ref canonical` in `CommandElabM`: the generic declaration over

@@ -508,21 +508,7 @@ pub fn mk_simple_table(items: &LArray<Obj>) -> Obj {
 
 /// `logErrorAt ref msg` in `CoreM`.
 fn log_error_at(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResult<()> {
-    use lean_calls::lean::core_m as core;
-    let act = lean_calls::lean::log::log_at::<Obj>(
-        core::INST_MONAD_CORE_M.get().clone(),
-        core::INST_MONAD_LOG_CORE_M.get().clone(),
-        core::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-        core::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-        r,
-        msg,
-        2,
-        false,
-    );
-    lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
-        .map(drop)
-        .map_err(Exception::from_obj)
+    slean_core::rt::log::log_error_at(m, &r, msg)
 }
 
 /// `Lake.Toml.elabToml x`: the table of a TOML document. After an error the expressions up to the

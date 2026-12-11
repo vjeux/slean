@@ -277,14 +277,7 @@ fn log_info_at(
     r: &Syntax,
     msg: lean_types::lean::message::MessageData,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_elab::log_at::log_at(
-        m,
-        r,
-        msg,
-        lean_types::lean::message::MessageSeverity::Information,
-        false,
-    )
-    .map(|()| Obj::boxed(0))
+    slean_core::rt::log::log_info_at(m, r, msg).map(|()| Obj::boxed(0))
 }
 
 /// `throwAbortTerm` at `TermElabM`.

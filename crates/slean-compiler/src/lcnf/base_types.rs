@@ -17,8 +17,6 @@ lean_obj::global! {
 }
 
 lean_obj::import! {
-    fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_getOtherDeclBaseType_spec__0"(c, m..2);
     fn instantiate_level_params_no_cache(e: Expr, ps: lean_types::List<Name>, us: lean_types::List<Level>) -> Expr =
         "l_Lean_Expr_instantiateLevelParamsNoCache";
     fn get_other_decl_mono_type(m: &mut CoreM<'_>, n: Name) -> Result<Expr, Exception> =
@@ -188,4 +186,12 @@ pub fn init_fn() -> Result<
                 .clone(),
         ),
     )
+}
+
+/// `getConstInfo declName` (runtime's shared `Lean.MonadEnv` port).
+fn get_const_info(
+    m: &mut CoreM<'_>,
+    c: Name,
+) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
+    slean_core::rt::monad_env::get_const_info(m, c)
 }
