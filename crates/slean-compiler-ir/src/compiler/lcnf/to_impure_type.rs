@@ -402,3 +402,18 @@ lean_obj::import! {
     pap fn export_1487298532(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1487298532____hygCtx___hyg_2____boxed" / 3;
     pap fn export_1917064764(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1917064764____hygCtx___hyg_2____boxed" / 3;
 }
+
+/// `impureTypeExt`'s `initFn`'s default `exportEntriesFn` (`map_decl_ext_default_export`).
+pub fn impure_type_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
+    map_decl_ext_default_export(capacity, env, s)
+}
+
+/// `impureTrivialStructureInfoExt`'s `initFn`'s default `exportEntriesFn`.
+pub fn impure_trivial_structure_info_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
+    map_decl_ext_default_export(capacity, env, s)
+}
+
+/// `ctorLayoutExt`'s `initFn`'s default `exportEntriesFn`.
+pub fn ctor_layout_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
+    map_decl_ext_default_export(capacity, env, s)
+}
