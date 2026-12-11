@@ -437,8 +437,13 @@ pub mod inst_entries {
         pap fn expr_eqv_pap() -> Closure = "l_Lean_Expr_eqv___boxed" / 2;
         pap fn expr_hash_pap() -> Closure = "l_Lean_Expr_hash___boxed" / 1;
         pap fn singleton_fvar_id_set_lam_0_pap() -> Closure = "l_Lean_instSingletonFVarIdFVarIdSet___lam__0" / 1;
+        pap fn uint64_dec_eq_pap() -> Closure = "l_UInt64_decEq___boxed" / 2;
     }
 
+    /// `UInt64.decEq`'s closure (`instance : BEq Expr.Data`).
+    pub fn uint64_dec_eq_closure() -> lean_obj::Obj {
+        uint64_dec_eq_pap().into_obj()
+    }
     /// `instance : BEq ExprStructEq := ⟨ExprStructEq.beq⟩`.
     pub fn expr_struct_eq_inst_beq() -> lean_obj::Obj {
         expr_struct_eq_beq_pap().into_obj()
@@ -485,5 +490,17 @@ pub mod inst_entries {
             0,
         )
         .finish()
+    }
+}
+
+/// Port entries of `Expr.Data`'s instances (src/Lean/Expr.lean).
+pub mod data_inst_entries {
+    /// `instance : Inhabited Expr.Data := inferInstanceAs (Inhabited UInt64)` (and its `_aux_1`): 0.
+    pub fn inst_inhabited_data() -> u64 {
+        0
+    }
+    /// `instance : BEq Expr.Data where beq (a b : UInt64) := a == b`: `UInt64.decEq`'s closure.
+    pub fn inst_beq_data() -> lean_obj::Obj {
+        super::inst_entries::uint64_dec_eq_closure()
     }
 }

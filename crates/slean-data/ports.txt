@@ -2218,6 +2218,9 @@ Lean.instInhabitedFVarIdHashSet = vocab::expr_odb::inst_entries::empty_fvar_id_h
 Lean.instInhabitedFVarIdHashSet._aux_1 = vocab::expr_odb::inst_entries::empty_fvar_id_hash_set
 Lean.PersistentArray.instToStringStats = data::persistent_array::inst_to_string_stats
 _private.Lean.Data.Html.CharRef.0.Lean.Html.namedCharacterReferences = data::html::named_character_references
+# pending (runtime, reached batch 16): Lean.instInhabitedData_1 = vocab::expr_odb::data_inst_entries::inst_inhabited_data
+# pending (runtime, reached batch 16): Lean.instInhabitedData_1._aux_1 = vocab::expr_odb::data_inst_entries::inst_inhabited_data
+# pending (runtime, reached batch 16): Lean.instBEqData_1 = vocab::expr_odb::data_inst_entries::inst_beq_data
 # runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.ctorElim._redArg
