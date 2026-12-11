@@ -1869,3 +1869,18 @@ Lean.Elab.nestedExceptionToMessageData._redArg._lam_0 = util::nested_exception_w
 Lean.Elab.nestedExceptionToMessageData._redArg._lam_1 = util::nested_exception_at_pos
 Lean.Elab.nestedExceptionToMessageData._redArg = util::nested_exception_to_message_data_red_arg
 Lean.Elab.nestedExceptionToMessageData = util::nested_exception_to_message_data_entry
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.3175567406._hygCtx._hyg.4 = options_startup::init_fn_show_partial_syntax_errors
+# pending (startup, off until its landing gate): _private.Lean.Elab.DeclModifiers.0.Lean.initFn._@.Lean.Elab.DeclModifiers.1403674367._hygCtx._hyg.4 = options_startup::init_fn_linter_redundant_visibility
+# pending (startup, off until its landing gate): _private.Lean.Elab.Level.0.Lean.Elab.Level.initFn._@.Lean.Elab.Level.2963254870._hygCtx._hyg.4 = options_startup::init_fn_max_universe_offset
+# pending (startup, off until its landing gate): _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.3465893884._hygCtx._hyg.4 = options_startup::init_fn_debug_by_as_sorry
+# pending (startup, off until its landing gate): _private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.1710170986._hygCtx._hyg.4 = options_startup::init_fn_pp_macro_stack
+# pending (startup, off until its landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.initFn._@.Lean.Elab.BuiltinEvalCommand.3274902150._hygCtx._hyg.4 = options_startup::init_fn_eval_type
+# pending (startup, off until its landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.initFn._@.Lean.Elab.BuiltinEvalCommand.2572431917._hygCtx._hyg.4 = options_startup::init_fn_eval_pp
+# pending (startup, off until its landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.initFn._@.Lean.Elab.BuiltinEvalCommand.1345363047._hygCtx._hyg.4 = options_startup::init_fn_eval_derive_repr
+# pending (startup, off until its landing gate): _private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.initFn._@.Lean.Elab.BuiltinNotation.3712712094._hygCtx._hyg.4 = options_startup::init_fn_debug_assertions
+# pending (startup, off until its landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.initFn._@.Lean.Elab.SyntheticMVars.3625312754._hygCtx._hyg.4 = options_startup::init_fn_backward_proofs_in_public
+# pending (startup, off until its landing gate): _private.Lean.Elab.GuardMsgs.0.Lean.initFn._@.Lean.Elab.GuardMsgs.2868335979._hygCtx._hyg.4 = options_startup::init_fn_guard_msgs_diff
+# pending (startup, off until its landing gate): _private.Lean.Elab.Match.0.Lean.Elab.Term.initFn._@.Lean.Elab.Match.209675103._hygCtx._hyg.4 = options_startup::init_fn_match_ignore_unused_alts
+# pending (startup, off until its landing gate): _private.Lean.Elab.Quotation.Util.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Util.137815056._hygCtx._hyg.4 = options_startup::init_fn_hygiene

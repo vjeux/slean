@@ -29,3 +29,84 @@ slean_data::builtin_options! {
     init_fn_diagnostics_threshold_proof_size = "diagnostics.threshold.proofSize": Nat = 16384,
         "only display proof statistics when proof has at least this number of terms";
 }
+
+// src/Lean/Elab/Command.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Command";
+    init_fn_show_partial_syntax_errors = "showPartialSyntaxErrors": Bool = false,
+        "show elaboration errors from partial syntax trees (i.e. after parser recovery)";
+}
+
+// src/Lean/Elab/DeclModifiers.lean
+slean_data::builtin_options! {
+    namespace "Lean";
+    init_fn_linter_redundant_visibility = "linter.redundantVisibility": Bool = false,
+        "warn on redundant `private`/`public` visibility modifiers";
+}
+
+// src/Lean/Elab/Level.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Level";
+    init_fn_max_universe_offset = "maxUniverseOffset": Nat = 32,
+        "maximum universe level offset";
+}
+
+// src/Lean/Elab/Term/TermElabM.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Term";
+    init_fn_debug_by_as_sorry = "debug.byAsSorry": Bool = false,
+        "replace `by ..` blocks with `sorry` IF the expected type is a proposition";
+}
+
+// src/Lean/Elab/Util.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab";
+    init_fn_pp_macro_stack = "pp.macroStack": Bool = false,
+        "display macro expansion stack";
+}
+
+// src/Lean/Elab/BuiltinEvalCommand.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Command";
+    init_fn_eval_type = "eval.type": Bool = false,
+        "('#eval' command) enables pretty printing the type of the result";
+    init_fn_eval_pp = "eval.pp": Bool = true,
+        "('#eval' command) enables using 'ToExpr' instances to pretty print the result, otherwise uses 'Repr' or 'ToString' instances";
+    init_fn_eval_derive_repr = "eval.derive.repr": Bool = true,
+        "('#eval' command) enables auto-deriving 'Repr' instances as a fallback";
+}
+
+// src/Lean/Elab/BuiltinNotation.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Term";
+    init_fn_debug_assertions = "debugAssertions": Bool = false,
+        "enable `debug_assert!` statements\n\nDefaults to `false` unless the Lake `buildType` is `debug`.";
+}
+
+// src/Lean/Elab/SyntheticMVars.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Term";
+    init_fn_backward_proofs_in_public = "backward.proofsInPublic": Bool = false,
+        "(module system) Do not abstract proofs used in the public scope into auxiliary theorems. Enabling this option may lead to failures or, when `backward.privateInPublic` and its `warn` sub-option are enabled, additional warnings from private accesses.";
+}
+
+// src/Lean/Elab/GuardMsgs.lean
+slean_data::builtin_options! {
+    namespace "Lean";
+    init_fn_guard_msgs_diff = "guard_msgs.diff": Bool = true,
+        "When true, show a diff between expected and actual messages if they don't match. ";
+}
+
+// src/Lean/Elab/Match.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Term";
+    init_fn_match_ignore_unused_alts = "match.ignoreUnusedAlts": Bool = false,
+        "if true, do not generate error if an alternative is not used";
+}
+
+// src/Lean/Elab/Quotation/Util.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Term.Quotation";
+    init_fn_hygiene = "hygiene": Bool = true,
+        "Annotate identifiers in quotations such that they are resolved relative to the scope at their declaration, not that at their eventual use/expansion, to avoid accidental capturing. Note that quotations/notations already defined are unaffected.";
+}
