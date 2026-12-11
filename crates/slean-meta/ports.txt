@@ -1448,3 +1448,11 @@ _private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.784571591.
 _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.3137104340._hygCtx._hyg.2 = meta_startup::init_fn_eqns_reserved_name_action
 _private.Lean.Meta.Coe.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Coe.1863807188._hygCtx._hyg.2 = meta_startup::coe_decl_attr_validate (via Lean.Core.CoreM)
 _private.Lean.Meta.Coe.0.Lean.Meta.initFn._@.Lean.Meta.Coe.1863807188._hygCtx._hyg.2 = meta_startup::init_fn_coe_decl_attr
+_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.3890461423._hygCtx._hyg.2 = meta_startup::init_fn_unification_hint_extension
+_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2 = meta_startup::unification_hint_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2 = meta_startup::unification_hint_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2 = meta_startup::init_fn_unification_hint_attr
+_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._@.Lean.Meta.CoeAttr.477343235._hygCtx._hyg.2 = meta_startup::init_fn_coe_ext
+_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2 = meta_startup::coe_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2 = meta_startup::coe_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2 = meta_startup::init_fn_coe_attr
