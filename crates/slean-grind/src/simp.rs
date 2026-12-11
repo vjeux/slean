@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Simp.lean`, the preprocessing pipeline:
 //! `preprocessImpl` (Lean's `lean_grind_preprocess`), `preprocessLight`, `pushNewFact'` and
-//! `pushNewFact`, and the normalizer dispatch (`isLegacyNormalizer`, `simpCore`, `dsimpCore`). The
-//! normalizers themselves (`symNorm`, `symSimpCore`, `legacySimpCore` and their `dsimp`s, under
-//! `profileitM`) stay Lean's.
+//! `pushNewFact`, the normalizer dispatch (`isLegacyNormalizer`, `simpCore`, `dsimpCore`) and the
+//! legacy normalizers (`legacySimpCore`, `legacyDSimpCore`, under `profileitM`). The `Sym`
+//! normalizers (`symNorm`, `symSimpCore`, `symDSimpCore`) stay Lean's.
 //!
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
@@ -42,7 +42,7 @@ pub fn is_legacy_normalizer(m: &mut CoreM<'_>) -> Res<bool> {
 pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
     if legacy {
-        lean_simp::legacy_simp_core(m, e)
+        legacy_simp_core(m, e)
     } else {
         lean_simp::sym_simp_core(m, e)
     }
@@ -52,7 +52,7 @@ pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
 pub fn dsimp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
     if legacy {
-        lean_simp::legacy_d_simp_core(m, e)
+        legacy_d_simp_core(m, e)
     } else {
         lean_simp::sym_d_simp_core(m, e)
     }
@@ -144,4 +144,84 @@ pub fn norm_legacy(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
 
 slean_sym::name! {
     OPT_BACKWARD_GRIND_NORMALIZER = "backward.grind.normalizer",
+}
+
+/// `{ s with simp := {} }`'s `modifyGet`: the grind state's `Simp.State`, an empty one left in
+/// its place (so the state is not shared while `simp` runs).
+fn take_simp_state(m: &mut GrindM<'_>) -> lean_types::lean::meta::tactic::simp::types::State {
+    use lean_types::lean::meta::tactic::grind::types::GrindStateApi;
+    let simp = m.inner().with_state(|s| s.simp().clone());
+    m.inner_mut()
+        .state()
+        .update(|s| s.with_simp(empty_simp_state()));
+    simp
+}
+
+/// `Simp.State`'s `{}`: empty caches, no used theorems, no steps, no diagnostics.
+fn empty_simp_state() -> lean_types::lean::meta::tactic::simp::types::State {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_containers::smap::SMapExt;
+    use lean_types::lean::meta::tactic::simp::types::{State as SimpState, StateApi};
+    let cache: lean_types::lean::data::s_map::SMap<Expr, SimpResult> =
+        lean_types::lean::data::s_map::SMap::empty();
+    let congr_cache: lean_types::lean_std::data::hash_map::basic::HashMap<Expr, lean_obj::Obj> =
+        lean_types::lean_std::data::hash_map::basic::HashMap::empty();
+    let dsimp_cache: lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Expr> =
+        lean_types::lean_std::data::hash_map::basic::HashMap::empty();
+    SimpState::mk(
+        cache.into_obj(),
+        congr_cache.into_obj(),
+        dsimp_cache.into_obj(),
+        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_USED_SIMPS_DEFAULT
+            .get()
+            .clone(),
+        Nat::small(0),
+        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_DIAGNOSTICS_DEFAULT
+            .get()
+            .clone(),
+    )
+}
+
+/// `legacySimpCore e` (private): `Simp.mainCore` with the grind context's `simp` context and
+/// methods over the grind state's `Simp.State`, under the profiler's "grind simp".
+pub fn legacy_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
+    crate::handles::profileit_grind(m, "grind simp", move |m| {
+        use lean_types::lean::meta::tactic::grind::types::{ContextApi, GrindStateApi};
+        let simp = take_simp_state(m);
+        let ctx = m.inner().ctx().clone();
+        let (sctx, methods) = (ctx.simp().clone(), ctx.simp_methods().clone());
+        let meta_m: &mut lean_types::monad::MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
+        let r = lean_calls::lean::meta::tactic::simp::main::main_core(
+            meta_m,
+            e.clone(),
+            sctx,
+            simp,
+            methods,
+        )?;
+        let (res, simp) = (r.fst().clone(), r.snd().clone());
+        m.inner_mut().state().update(|s| s.with_simp(simp));
+        Ok(res)
+    })
+}
+
+/// `legacyDSimpCore e` (private): as [`legacy_simp_core`], with `Simp.dsimpMainCore` under
+/// "grind dsimp".
+pub fn legacy_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
+    crate::handles::profileit_grind(m, "grind dsimp", move |m| {
+        use lean_types::lean::meta::tactic::grind::types::{ContextApi, GrindStateApi};
+        let simp = take_simp_state(m);
+        let ctx = m.inner().ctx().clone();
+        let (sctx, methods) = (ctx.simp().clone(), ctx.simp_methods().clone());
+        let meta_m: &mut lean_types::monad::MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
+        let r = lean_calls::lean::meta::tactic::simp::main::dsimp_main_core(
+            meta_m,
+            e.clone(),
+            sctx,
+            simp,
+            methods,
+        )?;
+        let (res, simp) = (r.fst().clone(), r.snd().clone());
+        m.inner_mut().state().update(|s| s.with_simp(simp));
+        Ok(res)
+    })
 }

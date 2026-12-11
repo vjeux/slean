@@ -1090,3 +1090,42 @@ pub fn inst_to_string_anchor_ref() -> Obj {
         lean_obj::LeanLazy::new(|| inhabited_paps::anchor_ref_to_string().into_obj());
     V.get().clone()
 }
+
+/// `Action.checkTactic warnOnly goal _ kp`: a script that closes the goal is replayed from the
+/// saved state; one that fails is reported (a warning under `warnOnly`, else an error).
+pub fn check_tactic(
+    m: &mut GrindM<'_>,
+    warn_only: bool,
+    goal: Goal,
+    _kna: &Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    let saved = save_state_if_tracing(m)?;
+    let r = call_k(m, &kp, goal.clone())?;
+    if let ActionResultView::Closed { seq } = r.view() {
+        let seq = seq.clone();
+        if !check_seq_at(m, &saved, goal.clone(), seq.clone())? {
+            use lean_types::lean::meta::tactic::grind::types::GoalApi;
+            let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
+            let next = mk_grind_next(core, seq);
+            let msg = slean_core::m!(
+                "generated tactic cannot close the goal",
+                slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(
+                    &lean_types::init::prelude::Syntax::from_obj(next.into_obj())
+                )),
+                "\nInitial goal\n",
+                lean_types::lean::message::MessageData::of_goal(goal.mvar_id().clone())
+            );
+            let meta_m: &mut lean_types::monad::MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
+            if warn_only {
+                lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(meta_m, msg)?;
+            } else {
+                use slean_core::rt::trace::TraceM;
+                let r = slean_core::rt::core_m::CoreOps::ref_(meta_m.inner());
+                let msg = meta_m.add_message_context(msg)?;
+                return Err(lean_types::lean::exception::Exception::error(r, msg));
+            }
+        }
+    }
+    Ok(r)
+}

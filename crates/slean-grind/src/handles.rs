@@ -291,3 +291,71 @@ pub fn profileit_goal<T: lean_obj::Value>(
     PROFILE_BODIES.with(|s| s.borrow_mut().truncate(depth));
     r
 }
+
+thread_local! {
+    /// The bodies of the `profileit_grind` calls in progress on this thread (as
+    /// `PROFILE_BODIES`, for `GrindM` actions).
+    static PROFILE_BODIES_GRIND: std::cell::RefCell<Vec<ProfileBodyGrind>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+type ProfileBodyGrind =
+    Box<dyn for<'a> Fn(&mut lean_types::monad::GrindM<'a>) -> Result<lean_obj::Obj, lean_obj::Obj>>;
+
+/// `profileitM Exception category (← getOptions) x` in `GrindM` (as [`profileit_goal`]).
+pub fn profileit_grind<T: lean_obj::Value>(
+    m: &mut lean_types::monad::GrindM<'_>,
+    category: &str,
+    x: impl Fn(&mut lean_types::monad::GrindM<'_>) -> Res<T> + 'static,
+) -> Res<T> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::monad::GrindFamily;
+    let opts = m
+        .inner()
+        .inner()
+        .inner()
+        .inner()
+        .ctx()
+        .to_cold()
+        .options()
+        .clone();
+    let (name, default) =
+        slean_core::rt::imports::bool_option(lean_calls::lean::util::profile::PROFILER.get());
+    if !slean_core::rt::options::get_bool(&opts, &name, default) {
+        return x(m);
+    }
+    let depth = PROFILE_BODIES_GRIND.with(|s| {
+        let mut s = s.borrow_mut();
+        s.push(Box::new(move |m| match x(m) {
+            Ok(v) => Ok(v.into_obj()),
+            Err(e) => Err(e.into_obj()),
+        }));
+        s.len() - 1
+    });
+    let action = Closure::from_monadic_fn_with::<GrindFamily>(Vec::new(), 0, |m, _, _| {
+        let body = PROFILE_BODIES_GRIND
+            .with(|s| s.borrow_mut().pop())
+            .expect("profileit_grind's body is pushed before its action runs");
+        body(m)
+    });
+    let n = <lean_types::monad::GrindM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).apply(args)))
+    });
+    let eio = bind
+        .call(m, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    let r = lean_calls::lean::util::profile::profileit_io_unsafe::<
+        lean_types::lean::exception::Exception,
+        T,
+    >(
+        &lean_obj::LString::new(category),
+        &opts,
+        eio,
+        lean_types::init::prelude::Name::anonymous(),
+    );
+    PROFILE_BODIES_GRIND.with(|s| s.borrow_mut().truncate(depth));
+    r
+}
