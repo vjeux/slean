@@ -7003,3 +7003,20 @@ Lake.LakeConfig.instDecodeToml = gen_constants::c_l_lake_lakeconfig_instdecodeto
 Lake.LeanConfig.instDecodeToml = gen_constants::c_l_lake_leanconfig_instdecodetoml
 Lake.WorkspaceConfig.instDecodeToml = gen_constants::c_l_lake_workspaceconfig_instdecodetoml
 # ---- end of generated constants ----
+
+# ---- generated encoders: `cargo xtask abi-gen --exports --encoders` (spec 016 FR50); do not edit ----
+_private.Lake.CLI.Translate.Lean.0.Lake.LeanConfig.mkDeclFields = gen_encoders::lean_config_mk_decl_fields
+_private.Lake.CLI.Translate.Lean.0.Lake.LeanLibConfig.mkDeclFields = gen_encoders::lean_lib_config_mk_decl_fields
+_private.Lake.CLI.Translate.Lean.0.Lake.LeanExeConfig.mkDeclFields = gen_encoders::lean_exe_config_mk_decl_fields
+_private.Lake.CLI.Translate.Lean.0.Lake.InputFileConfig.mkDeclFields = gen_encoders::input_file_config_mk_decl_fields
+_private.Lake.CLI.Translate.Lean.0.Lake.InputDirConfig.mkDeclFields = gen_encoders::input_dir_config_mk_decl_fields
+_private.Lake.CLI.Translate.Lean.0.Lake.WorkspaceConfig.mkDeclFields = gen_encoders::workspace_config_mk_decl_fields
+_private.Lake.CLI.Translate.Lean.0.Lake.PackageConfig.mkDeclFields = gen_encoders::package_config_mk_decl_fields
+_private.Lake.CLI.Translate.Toml.0.Lake.LeanConfig.toToml = gen_encoders::lean_config_to_toml
+_private.Lake.CLI.Translate.Toml.0.Lake.LeanLibConfig.toToml = gen_encoders::lean_lib_config_to_toml
+_private.Lake.CLI.Translate.Toml.0.Lake.LeanExeConfig.toToml = gen_encoders::lean_exe_config_to_toml
+_private.Lake.CLI.Translate.Toml.0.Lake.InputFileConfig.toToml = gen_encoders::input_file_config_to_toml
+_private.Lake.CLI.Translate.Toml.0.Lake.InputDirConfig.toToml = gen_encoders::input_dir_config_to_toml
+_private.Lake.CLI.Translate.Toml.0.Lake.WorkspaceConfig.toToml = gen_encoders::workspace_config_to_toml
+_private.Lake.CLI.Translate.Toml.0.Lake.PackageConfig.toToml = gen_encoders::package_config_to_toml
+# ---- end of generated encoders ----

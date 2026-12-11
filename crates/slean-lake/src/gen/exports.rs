@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f31da8378559b5a3
+//! ports.txt fingerprint: 8e63e9b2925d9cea
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -4407,6 +4407,29 @@ lean_obj::export! {
     port "Lake.Package.mkLeanConfig" = crate::cli::translate_lean::package_mk_lean_config {
         fn l_Lake_Package_mkLeanConfig(x0: lean_obj::Obj) -> lean_types::init::prelude::TSyntax;
     }
+    port "_private.Lake.CLI.Translate.Lean.0.Lake.LeanConfig.mkDeclFields" = crate::gen_encoders::lean_config_mk_decl_fields {
+        fn l___private_Lake_CLI_Translate_Lean_0__Lake_LeanConfig_mkDeclFields(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lake.CLI.Translate.Lean.0.Lake.LeanLibConfig.mkDeclFields" = crate::gen_encoders::lean_lib_config_mk_decl_fields {
+        fn l___private_Lake_CLI_Translate_Lean_0__Lake_LeanLibConfig_mkDeclFields(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lake.CLI.Translate.Lean.0.Lake.LeanExeConfig.mkDeclFields" = crate::gen_encoders::lean_exe_config_mk_decl_fields {
+        fn l___private_Lake_CLI_Translate_Lean_0__Lake_LeanExeConfig_mkDeclFields(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lake.CLI.Translate.Lean.0.Lake.InputFileConfig.mkDeclFields" = crate::gen_encoders::input_file_config_mk_decl_fields {
+        fn l___private_Lake_CLI_Translate_Lean_0__Lake_InputFileConfig_mkDeclFields(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lake.CLI.Translate.Lean.0.Lake.InputDirConfig.mkDeclFields" = crate::gen_encoders::input_dir_config_mk_decl_fields {
+        fn l___private_Lake_CLI_Translate_Lean_0__Lake_InputDirConfig_mkDeclFields(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lake.CLI.Translate.Lean.0.Lake.WorkspaceConfig.mkDeclFields" = crate::gen_encoders::workspace_config_mk_decl_fields {
+        fn l___private_Lake_CLI_Translate_Lean_0__Lake_WorkspaceConfig_mkDeclFields(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lake.CLI.Translate.Lean.0.Lake.PackageConfig.mkDeclFields" = crate::gen_encoders::package_config_mk_decl_fields {
+        fn l___private_Lake_CLI_Translate_Lean_0__Lake_PackageConfig_mkDeclFields(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+        boxed l___private_Lake_CLI_Translate_Lean_0__Lake_PackageConfig_mkDeclFields___boxed;
+        red_arg l___private_Lake_CLI_Translate_Lean_0__Lake_PackageConfig_mkDeclFields___redArg(x2, x3);
+    }
 }
 
 lean_obj::export! {
@@ -4468,6 +4491,29 @@ lean_obj::export! {
     global l_Lake_instToTomlGlob = crate::gen_constants::c_l_lake_insttotomlglob;
     global l_Lake_instToTomlLeanOptionValue = crate::gen_constants::c_l_lake_insttotomlleanoptionvalue;
     global l_Lake_instToTomlLeanVer = crate::gen_constants::c_l_lake_insttotomlleanver;
+    port "_private.Lake.CLI.Translate.Toml.0.Lake.LeanConfig.toToml" = crate::gen_encoders::lean_config_to_toml {
+        fn l___private_Lake_CLI_Translate_Toml_0__Lake_LeanConfig_toToml(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lake.CLI.Translate.Toml.0.Lake.LeanLibConfig.toToml" = crate::gen_encoders::lean_lib_config_to_toml {
+        fn l___private_Lake_CLI_Translate_Toml_0__Lake_LeanLibConfig_toToml(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lake.CLI.Translate.Toml.0.Lake.LeanExeConfig.toToml" = crate::gen_encoders::lean_exe_config_to_toml {
+        fn l___private_Lake_CLI_Translate_Toml_0__Lake_LeanExeConfig_toToml(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lake.CLI.Translate.Toml.0.Lake.InputFileConfig.toToml" = crate::gen_encoders::input_file_config_to_toml {
+        fn l___private_Lake_CLI_Translate_Toml_0__Lake_InputFileConfig_toToml(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lake.CLI.Translate.Toml.0.Lake.InputDirConfig.toToml" = crate::gen_encoders::input_dir_config_to_toml {
+        fn l___private_Lake_CLI_Translate_Toml_0__Lake_InputDirConfig_toToml(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lake.CLI.Translate.Toml.0.Lake.WorkspaceConfig.toToml" = crate::gen_encoders::workspace_config_to_toml {
+        fn l___private_Lake_CLI_Translate_Toml_0__Lake_WorkspaceConfig_toToml(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lake.CLI.Translate.Toml.0.Lake.PackageConfig.toToml" = crate::gen_encoders::package_config_to_toml {
+        fn l___private_Lake_CLI_Translate_Toml_0__Lake_PackageConfig_toToml(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_CLI_Translate_Toml_0__Lake_PackageConfig_toToml___boxed;
+        red_arg l___private_Lake_CLI_Translate_Toml_0__Lake_PackageConfig_toToml___redArg(x1, x2, x3);
+    }
 }
 
 lean_obj::export! {
