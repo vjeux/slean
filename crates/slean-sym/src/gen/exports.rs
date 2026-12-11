@@ -6541,6 +6541,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Tactic_BVDecide_instToExprBVBinOp "Lean.Meta.Tactic.BVDecide.instToExprBVBinOp", constant l_Lean_Meta_Tactic_BVDecide_instToExprBVUnOp "Lean.Meta.Tactic.BVDecide.instToExprBVUnOp", constant l_Lean_Meta_Tactic_BVDecide_instToExprBVBinPred "Lean.Meta.Tactic.BVDecide.instToExprBVBinPred", constant l_Lean_Meta_Tactic_BVDecide_instToExprGate "Lean.Meta.Tactic.BVDecide.instToExprGate", constant l_Lean_Meta_Tactic_BVDecide_instToExprBVPred "Lean.Meta.Tactic.BVDecide.instToExprBVPred"] meta [];
     port "Lean.Meta.Tactic.BVDecide.instToExprBVExpr.go" = crate::bv_decide::reflect::basic::entry_bv_expr_go {
         fn l_Lean_Meta_Tactic_BVDecide_instToExprBVExpr_go(x0: lean_obj::Nat, x1: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr) -> lean_types::lean::expr::Expr;
     }
