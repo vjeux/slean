@@ -5,6 +5,7 @@ pub mod expr2;
 pub mod expr3;
 pub mod expr_consts;
 pub mod expr_odb;
+pub mod info_tree;
 pub mod level;
 pub mod level_mvar_to_param;
 pub mod level_pp;

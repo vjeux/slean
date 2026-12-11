@@ -3012,6 +3012,7 @@ Lean.MetavarContext.isWellFormed._redArg._lam_9 = vocab::metavar_context::is_wel
 _private.Lean.ToExpr.0.Lean.Name.toExprAux.isSimple = vocab::to_expr::aux_entries::is_simple_e
 _private.Lean.ToExpr.0.Lean.Name.toExprAux.go = vocab::to_expr::aux_entries::go_e
 _private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr = vocab::to_expr::aux_entries::mk_str_e
+# pending (runtime, elab-do handoff batch 18): Lean.Elab.setInfoState = vocab::info_tree::set_info_state
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.Message.0.Lean.MessageData.initFn._@.Lean.Message.1828196597._hygCtx._hyg.4 = options_startup::init_fn_max_trace_children

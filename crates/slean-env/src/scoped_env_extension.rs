@@ -795,3 +795,53 @@ pub fn inst_inhabited_descr(d: Obj) -> Descr {
 pub fn inst_inhabited_descr_inst(d: Inhabited<Obj>) -> Inhabited<Descr> {
     Inhabited::from_obj(inst_inhabited_descr(d.into_obj()).into_obj())
 }
+
+/// `ScopedEnvExtension.add ext b kind` (src/Lean/ScopedEnvExtension.lean; runtime's, from elab-do):
+/// `modifyEnv (ext.addCore · b kind (← getCurrNamespace))` (`MonadResolveName m`: its
+/// `getCurrNamespace` first; `MonadEnv m`: its `modifyEnv` second).
+pub fn add(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    resolve: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    ext: Ext,
+    b: Obj,
+    kind: AttributeKind,
+) -> Obj {
+    let d = slean_data::monad::Dict::new(&monad);
+    let get_ns = resolve
+        .as_obj()
+        .ctor()
+        .expect("a MonadResolveName instance")
+        .field(0)
+        .clone();
+    let caps = vec![
+        menv.into_obj(),
+        ext.into_obj(),
+        b,
+        Obj::boxed(kind as usize),
+    ];
+    d.bind_with(get_ns, caps, |c, ns| {
+        use lean_types::lean::environment::MonadEnvApi as _;
+        let menv = lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[0]);
+        let f = Closure::from_fn_with(
+            vec![c[1].clone(), c[2].clone(), c[3].clone(), ns],
+            1,
+            |c, a| {
+                let kind = match c[2].unbox() {
+                    Some(0) => AttributeKind::Global,
+                    Some(1) => AttributeKind::Local,
+                    _ => AttributeKind::Scoped,
+                };
+                add_core(
+                    LeanEnvironment::from_obj(a[0].clone()),
+                    Ext::from_obj(c[0].clone()),
+                    c[1].clone(),
+                    kind,
+                    Name::from_obj(c[3].clone()),
+                )
+                .into_obj()
+            },
+        );
+        Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
+    })
+}
