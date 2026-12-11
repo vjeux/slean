@@ -361,14 +361,13 @@ pub mod startup {
 
 /// The `refl` attribute (`builtin_initialize registerBuiltinAttribute { name := `refl, … }`).
 pub mod refl_attr {
-    use lean_obj::closure::Closure;
-    use lean_obj::{LString, Obj, Value};
+    use lean_obj::{LString, Obj};
     use lean_types::init::prelude::Name;
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::exception::Exception;
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    use lean_types::monad::{CoreFamily, CoreM, MetaM};
+    use lean_types::monad::{CoreM, MetaM};
     use lean_types::prelude::*;
     use slean_meta::basic::{MetaOps as _, TransparencyMode};
 
@@ -489,52 +488,49 @@ pub mod refl_attr {
         })
     }
 
-    /// The attribute's `initFn`.
+    /// The attribute's `add` (`_lam_3`; three hoisted values first: 0, the empty `NameMap`,
+    /// the anonymous name).
+    pub fn refl_attr_add(
+        c: &mut CoreM<'_>,
+        _x0: Obj,
+        _x1: Obj,
+        _x2: Obj,
+        decl: Obj,
+        _stx: &Obj,
+        kind: u8,
+    ) -> Result<Obj, Exception> {
+        add(c, Name::from_obj(decl), AttributeKind::from_repr(kind)).map(|()| Obj::boxed(0))
+    }
+
+    /// The attribute's `erase` (`_lam_4`; the attribute's name captured): its default,
+    /// ``throwError "Attribute `[{name}]` cannot be erased"``.
+    pub fn refl_attr_erase(c: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> Result<Obj, Exception> {
+        slean_meta::startup::attr_cannot_be_erased(c, &attr)
+    }
+
+    /// The attribute's `initFn`: its `add`/`erase` are paps of the initFn lambdas' exported
+    /// entries with the compiled closed term's values (spec 002 FR26: the environment keeps the
+    /// attribute implementation, so no Rust closure).
     pub fn init_fn_refl_attr() -> Result<Obj, lean_types::init::system::io_error::Error> {
-        use lean_types::lean::attributes::{
-            AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
-            AttributeImplCoreApi as _,
-        };
         let attr_name = name(&["refl"]);
-        let add = Closure::from_monadic_fn::<CoreFamily>(3, |c, mut args| {
-            let kind = AttributeKind::from_repr(
-                args.pop().expect("three arguments").unbox().unwrap_or(0) as u8,
-            );
-            let _stx = args.pop();
-            let decl = Name::from_obj(args.pop().expect("three arguments"));
-            add(c, decl, kind)
-                .map(|()| Obj::boxed(0))
-                .map_err(Value::into_obj)
-        });
-        // `erase` (its default): throwError "Attribute `[{name}]` cannot be erased"
-        let n = attr_name.clone();
-        let erase = Closure::from_monadic_fn::<CoreFamily>(1, move |c, _| {
-            use lean_types::lean::core_m::ContextApi as _;
-            use slean_core::rt::trace::TraceM as _;
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    str_msg("Attribute `["),
-                    lean_calls::lean::message::of_name(n.clone()),
-                ),
-                str_msg("]` cannot be erased"),
-            );
-            let r = c.ctx().r#ref().clone();
-            let msg = c.add_message_context(msg).map_err(Value::into_obj)?;
-            Err(Exception::error(r, msg).into_obj())
-        });
         let r#ref = slean_core::rt::names::hygienic_private_name(
             &["Lean", "Meta", "Tactic", "Rfl"],
             &["Lean", "Meta", "Rfl", "initFn"],
             914023288,
             2,
         );
-        let core = AttributeImplCore::mk(
+        slean_meta::startup::register_builtin_attribute(
             r#ref,
-            attr_name,
-            LString::new("reflexivity relation"),
-            AttributeApplicationTime::AfterTypeChecking,
-        );
-        let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
-        lean_calls::lean::attributes::register_builtin_attribute(attr)
+            attr_name.clone(),
+            "reflexivity relation",
+            lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+            refl_attr_add_pap(Obj::boxed(0), Obj::boxed(1), Obj::boxed(0)),
+            refl_attr_erase_pap(lean_obj::Shared::new(attr_name).into_inner().into_obj()),
+        )
+    }
+
+    lean_obj::import! {
+        pap fn refl_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__3_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2____boxed" / 9;
+        pap fn refl_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__4_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2____boxed" / 5;
     }
 }

@@ -953,15 +953,15 @@ Lean.Elab.Tactic.BVDecide.BVTrace.evalBvTrace = elab::tactic::bv_decide::exports
 Lean.Elab.Tactic.BVDecide.evalBvTraceTactic = elab::tactic::bv_decide::entry_eval_bv_trace_tactic
 
 # Meta.Tactic.Util's and Elab.Tactic.Simp's startup code (compiler-ir, for tactics and tactic-meta): option and trace-class initFns
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.2566314605._hygCtx._hyg.4 = tactic_util_startup::init_fn_debug_terminal_tactics_as_sorry
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.3824588779._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_skip_assigned_instances
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.1901113268._hygCtx._hyg.2 = tactic_util_startup::init_fn_meta_tactic_trace_class
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.271252928._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_bool
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2643535988._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_nat
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2800514583._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_int
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.3099127345._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_string
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.4244491504._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_trace
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2166378999._hygCtx._hyg.4 = tactic_util_startup::init_fn_linter_unused_simp_args
+_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.2566314605._hygCtx._hyg.4 = tactic_util_startup::init_fn_debug_terminal_tactics_as_sorry
+_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.3824588779._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_skip_assigned_instances
+_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.1901113268._hygCtx._hyg.2 = tactic_util_startup::init_fn_meta_tactic_trace_class
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.271252928._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_bool
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2643535988._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_nat
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2800514583._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_int
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.3099127345._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_string
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.4244491504._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_trace
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2166378999._hygCtx._hyg.4 = tactic_util_startup::init_fn_linter_unused_simp_args
 
 # Lean.Elab.Tactic.BoolToPropSimps:
 _private.Lean.Elab.Tactic.BoolToPropSimps.0.Lean.initFn._@.Lean.Elab.Tactic.BoolToPropSimps.428426324._hygCtx._hyg.2 = simp_attr_startup::init_fn_bool_to_prop
@@ -969,9 +969,9 @@ _private.Lean.Elab.Tactic.BoolToPropSimps.0.Lean.initFn._@.Lean.Elab.Tactic.Bool
 _private.Lean.Elab.Tactic.TreeTacAttr.0.Std.Internal.initFn._@.Lean.Elab.Tactic.TreeTacAttr.1721268732._hygCtx._hyg.2 = simp_attr_startup::init_fn_tree_tac_ext
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.28371769._hygCtx._hyg.4 = options_startup::init_fn_tactic_custom_eliminators
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3941137370._hygCtx._hyg.4 = options_startup::init_fn_tactic_fun_induction_unfolding
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.4163081528._hygCtx._hyg.4 = options_startup::init_fn_backward_split
+_private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.28371769._hygCtx._hyg.4 = options_startup::init_fn_tactic_custom_eliminators
+_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3941137370._hygCtx._hyg.4 = options_startup::init_fn_tactic_fun_induction_unfolding
+_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.4163081528._hygCtx._hyg.4 = options_startup::init_fn_backward_split
 
 # Lean.Meta.Tactic.Split's startup code (tactic-meta)
 _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.initFn._@.Lean.Meta.Tactic.Split.806046213._hygCtx._hyg.2 = meta::tactic::split::startup::init_fn_discr_gen_ex_id
@@ -982,11 +982,13 @@ _private.Lean.Elab.Deriving.Basic.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.Basic
 _private.Lean.Elab.Deriving.Basic.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.Basic.1443173927._hygCtx._hyg.2 = elab::deriving::basic::startup::init_fn_trace_class
 
 # SolveByElim's Coe instance (tactic-meta)
-# pending (batch off until the landing gate): Lean.Meta.SolveByElim.SolveByElimConfig.instCoeBacktrackConfig = meta::tactic::solve_by_elim::inst_coe_backtrack_config
+Lean.Meta.SolveByElim.SolveByElimConfig.instCoeBacktrackConfig = meta::tactic::solve_by_elim::inst_coe_backtrack_config
 
 # Lean.Meta.Tactic.Rfl's reflExt (tactic-meta)
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2 = meta::tactic::rfl::startup::init_fn_refl_ext
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2 = meta::tactic::rfl::refl_attr::init_fn_refl_attr
+_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2 = meta::tactic::rfl::startup::init_fn_refl_ext
+_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_3._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2 = meta::tactic::rfl::refl_attr::refl_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_4._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2 = meta::tactic::rfl::refl_attr::refl_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2 = meta::tactic::rfl::refl_attr::init_fn_refl_attr
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.Elab.Tactic.ElimApp.instInhabitedAlt = derived::lean_elab_tactic_elim_app_inst_inhabited_alt
 Lean.Elab.Tactic.ElimApp.instInhabitedAlt.default = derived::lean_elab_tactic_elim_app_inst_inhabited_alt_default

@@ -306,18 +306,18 @@ Lean.Meta.Try.Collector.visitApp = meta::tactic::r#try::collect::m_entries::visi
 Lean.Meta.Try.Collector.checkInductive = meta::tactic::r#try::collect::m_entries::check_inductive
 
 # AutoTry's startup code (compiler-ir, for tactic-meta): option and trace-class initFns
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3400009768._hygCtx._hyg.4 = auto_try_startup::init_fn_auto_try_on_empty_proof
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.419759358._hygCtx._hyg.4 = auto_try_startup::init_fn_auto_try_on_unsolved_goal
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3925664777._hygCtx._hyg.4 = auto_try_startup::init_fn_auto_try_on_sorry
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.1514339415._hygCtx._hyg.4 = auto_try_startup::init_fn_debug_auto_try_show_edits
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.938150806._hygCtx._hyg.2 = auto_try_startup::init_fn_auto_try_trace_class
+_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3400009768._hygCtx._hyg.4 = auto_try_startup::init_fn_auto_try_on_empty_proof
+_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.419759358._hygCtx._hyg.4 = auto_try_startup::init_fn_auto_try_on_unsolved_goal
+_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3925664777._hygCtx._hyg.4 = auto_try_startup::init_fn_auto_try_on_sorry
+_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.1514339415._hygCtx._hyg.4 = auto_try_startup::init_fn_debug_auto_try_show_edits
+_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.938150806._hygCtx._hyg.2 = auto_try_startup::init_fn_auto_try_trace_class
 _private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.mkConfigElaborator = elab::tactic::config_legacy::exports::mk_config_elaborator
 Lean.Elab.Tactic._aux_Lean_Elab_Tactic_Config___macroRules_Lean_Elab_Tactic_configElab_1 = elab::tactic::config_legacy::exports::config_elab_macro
 Lean.Elab.Tactic._aux_Lean_Elab_Tactic_Config___macroRules_Lean_Elab_Tactic_commandConfigElab_1 = elab::tactic::config_legacy::exports::command_config_elab_macro
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.1181904795._hygCtx._hyg.4 = auto_try_startup::init_fn_tactic_try_on_empty_by
+_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.1181904795._hygCtx._hyg.4 = auto_try_startup::init_fn_tactic_try_on_empty_by
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
-# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Try.1610017672._hygCtx._hyg.4 = options_startup::init_fn_debug_tactic_try_only_user_suggestions
+_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Try.1610017672._hygCtx._hyg.4 = options_startup::init_fn_debug_tactic_try_only_user_suggestions
 Lean.Meta.Try.Collector.OrdSet.insert = meta::tactic::r#try::collect::ord_set_entries::insert
 Lean.Meta.Try.Collector.OrdSet.isEmpty = meta::tactic::r#try::collect::ord_set_entries::is_empty
 
@@ -357,6 +357,16 @@ Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState = derived::lean_meta_ta
 Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState.default = derived::lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state_default
 # ---- end of derived instances ----
 
+
+# Lean.Parser.Tactic.Doc's attributes and parser attribute hook (tactic-meta)
+# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::attr_erase (via Lean.Core.CoreM)
+# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_3._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::tactic_alt_attr_add (via Lean.Core.CoreM)
+# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_1._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2 = tactic_doc_attrs::tactic_tag_attr_add (via Lean.Core.CoreM)
+# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2 = tactic_doc_attrs::tactic_name_attr_add (via Lean.Core.CoreM)
+# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_alt_attr
+# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_tag_attr
+# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_name_attr
+# pending (one crate per module: slean-parser holds Lean.Parser.Tactic.Doc's entries, so these wait for them to move here or for a cross-crate export block): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2735967850._hygCtx._hyg.2 = tactic_doc_attrs::init_fn_tactic_docs_on_tactics
 # startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
 _private.Lean.Meta.Tactic.FunInd.0.initFn._@.Lean.Meta.Tactic.FunInd.922168289._hygCtx._hyg.2 = meta_startup::init_fn_meta_fun_ind
 _private.Lean.Meta.Tactic.AuxLemma.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.AuxLemma.830486828._hygCtx._hyg.2 = meta_startup::init_fn_aux_lemmas_ext

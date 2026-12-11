@@ -241,3 +241,181 @@ pub fn init_fn_package_check_ext()
         descr,
     )
 }
+
+/// The `package_code_quality_check` attribute (`builtin_initialize registerBuiltinAttribute {
+/// name := `package_code_quality_check, … }`).
+pub mod package_code_quality_check_attr {
+    use crate::env_linter_frontend::builtin_env_linter_attr::{ci_type, run_meta, throw_core};
+
+    use lean_obj::{LString, Obj, Value};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::attributes::AttributeKind;
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::monad::CoreM;
+    use lean_types::prelude::*;
+
+    fn s(t: &str) -> MessageData {
+        lean_calls::lean::message::string_to_message_data(LString::new(t))
+    }
+
+    fn cat(parts: Vec<MessageData>) -> MessageData {
+        parts
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("a message")
+    }
+
+    fn name(parts: &[&str]) -> Name {
+        parts
+            .iter()
+            .fold(Name::anonymous(), |p, x| Name::str(p, LString::new(x)))
+    }
+
+    /// The attribute's `add decl _stx kind`.
+    fn add(c: &mut CoreM<'_>, decl: Name, kind: AttributeKind) -> Result<(), Exception> {
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::environment::{
+            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
+            WriteLogApi as _,
+        };
+        if kind != AttributeKind::Global {
+            return throw_core(
+                c,
+                s("invalid attribute `package_code_quality_check`, must be global"),
+            );
+        }
+        let env = c.with_state(|st| st.env().clone());
+        let is_public = !lean_calls::lean::private_name::is_private_name(&decl);
+        let is_meta = lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl.clone());
+        if !(is_public && is_meta) {
+            return throw_core(
+                c,
+                cat(vec![
+                    s("invalid attribute `package_code_quality_check`, declaration `"),
+                    lean_calls::lean::message::of_const_name(decl.clone(), false),
+                    s("` must be marked as `public` and `meta`"),
+                    s(if is_public {
+                        " but is only marked `public`"
+                    } else {
+                        ""
+                    }),
+                    s(if is_meta {
+                        " but is only marked `meta`"
+                    } else {
+                        ""
+                    }),
+                ]),
+            );
+        }
+        let ci = slean_core::rt::monad_env::get_const_info(c, decl.clone())?;
+        let ty = ci_type(&ci);
+        let package_check = name(&["Lean", "Linter", "CodeQuality", "PackageCheck"]);
+        let target =
+            lean_types::lean::expr::Expr::r#const(package_check.clone(), lean_types::List::nil());
+        let ty2 = ty.clone();
+        let ok = run_meta(c, |m| {
+            use slean_meta::basic::MetaOps as _;
+            m.is_def_eq(ty2, target)
+        })?;
+        if !ok {
+            return throw_core(
+                c,
+                cat(vec![
+                    s("`"),
+                    lean_calls::lean::message::of_const_name(decl.clone(), false),
+                    s("` must have type `"),
+                    lean_calls::lean::message::of_const_name(package_check, false),
+                    s("`, got `"),
+                    lean_calls::lean::message::of_expr(ty),
+                    s("`"),
+                ]),
+            );
+        }
+        // `modifyEnv fun env => packageCheckExt.addEntry env decl`
+        let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
+            super::PACKAGE_CHECK_EXT.get().clone(),
+        );
+        let mode = ext.to_env_extension().async_mode().clone();
+        use slean_core::rt::core_m::CoreOps as _;
+        c.modify_env(|env| {
+            slean_env::environment::add_entry(
+                ext,
+                env,
+                decl.into_obj(),
+                &mode,
+                Name::anonymous(),
+                WriteLog::missing(),
+            )
+        });
+        Ok(())
+    }
+
+    /// The attribute's `initFn`.
+    /// The attribute's `add` (`_lam_1`; six hoisted values first: the anonymous name, the
+    /// strings `Lean`, `Linter`, `CodeQuality`, 0, an empty `NameMap`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn package_code_quality_check_attr_add(
+        c: &mut CoreM<'_>,
+        _x0: Obj,
+        _x1: Obj,
+        _x2: Obj,
+        _x3: Obj,
+        _x4: Obj,
+        _x5: Obj,
+        decl: Obj,
+        _stx: &Obj,
+        kind: u8,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        add(c, Name::from_obj(decl), AttributeKind::from_repr(kind)).map(|()| Obj::boxed(0))
+    }
+
+    /// The attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
+    pub fn package_code_quality_check_attr_erase(
+        c: &mut CoreM<'_>,
+        attr: Obj,
+        _decl: &Obj,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        slean_meta::startup::attr_cannot_be_erased(c, &attr)
+    }
+
+    /// The attribute's `initFn`: `add`/`erase` are paps of the initFn lambdas' exported entries
+    /// with the compiled closed term's values (spec 002 FR26).
+    pub fn init_fn_package_code_quality_check_attr()
+    -> Result<Obj, lean_types::init::system::io_error::Error> {
+        let attr_name = name(&["package_code_quality_check"]);
+        let r#ref = slean_core::rt::names::hygienic_private_name(
+            &["Lean", "Linter", "CodeQuality", "Frontend"],
+            &["Lean", "Linter", "CodeQuality", "initFn"],
+            3402679419,
+            2,
+        );
+        let str_ = |s: &str| {
+            lean_obj::Shared::new(LString::new(s))
+                .into_inner()
+                .into_obj()
+        };
+        slean_meta::startup::register_builtin_attribute(
+            r#ref,
+            attr_name.clone(),
+            "Use this declaration as a check in the code quality metrics driver",
+            lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+            package_code_quality_check_attr_add_pap(
+                Obj::boxed(0),
+                str_("Lean"),
+                str_("Linter"),
+                str_("CodeQuality"),
+                Obj::boxed(0),
+                Obj::boxed(1),
+            ),
+            package_code_quality_check_attr_erase_pap(
+                lean_obj::Shared::new(attr_name).into_inner().into_obj(),
+            ),
+        )
+    }
+
+    lean_obj::import! {
+        pap fn package_code_quality_check_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn___lam__1_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2____boxed" / 12;
+        pap fn package_code_quality_check_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn___lam__2_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2____boxed" / 5;
+    }
+}
