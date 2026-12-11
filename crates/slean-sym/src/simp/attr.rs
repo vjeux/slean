@@ -2,7 +2,7 @@
 //! Inc. or its affiliates, Apache 2.0): adding declarations to a `Sym.simp` theorem set, and
 //! reading the default set.
 //!
-//! The attribute's and the set's registration stay Lean's (initialization). Safe code over
+//! The attribute's construction (its `AttrM` lambdas) is compiled. Safe code over
 //! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
@@ -95,4 +95,41 @@ pub fn entry_add_sym_simp_decl(
 ) -> Res<()> {
     let validate = lean_obj::closure::Closure::from_obj(validate);
     add_sym_simp_decl(m, &ext, &decl_name, attr_kind as u8, &validate)
+}
+
+// ----- `registerSymSimpAttr`: a theorem set's extension and attribute.
+
+/// `registerSymSimpAttr attrName attrDescr ref`: the set's extension (`mkSymSimpExt`), its
+/// attribute (`mkSymSimpAttr`), and the extension recorded under the attribute's name.
+pub fn register_sym_simp_attr(
+    attr_name: Name,
+    attr_descr: lean_obj::LString,
+    r: Name,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::HashMapExt as _;
+    let ext = crate::simp::theorems::mk_sym_simp_ext(r.clone())?;
+    lean_calls::lean::meta::sym::simp::attr::mk_sym_simp_attr(
+        attr_name.clone(),
+        attr_descr,
+        ext.clone(),
+        r,
+    )?;
+    let cell = lean_types::init::system::st::Ref::<
+        Obj,
+        lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>,
+    >::cast_ref(
+        lean_calls::lean::meta::sym::simp::theorems::SYM_SIMP_EXTENSION_MAP_REF.get()
+    );
+    let map = lean_calls::init::system::st::r_ref_take(cell);
+    let _ = lean_calls::init::system::st::r_ref_put_(cell, map.insert(attr_name, ext.clone()));
+    Ok(ext)
+}
+
+/// `registerSymSimpAttr attrName attrDescr ref`.
+pub fn entry_register_sym_simp_attr(
+    attr_name: Name,
+    attr_descr: lean_obj::LString,
+    r: Name,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    register_sym_simp_attr(attr_name, attr_descr, r)
 }

@@ -3,7 +3,7 @@
 //! and terms (`mkTheoremFromDecl`, `mkTheoremFromExpr`: the equation, its pattern, whether it
 //! is a permutation, the right-hand side's variables), and their discrimination-tree lookups.
 //!
-//! The extension's registration stays Lean's. Safe code over lean-types
+//! Safe code over lean-types
 //! handles, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
@@ -652,4 +652,71 @@ pub fn entry_get_sym_simp_extension_q(
     attr_name: &Name,
 ) -> Res<lean_types::Option<Obj>> {
     get_sym_simp_extension_q(m, attr_name).map(lean_types::Option::from_option)
+}
+
+// ----- `mkSymSimpExt`: a scoped extension of `Sym.simp` theorems (its descriptor built from
+// closures of exported functions).
+
+lean_obj::import! {
+    /// `Theorems.insert` as the extension's `addEntry`.
+    pap fn insert_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_insert" / 2;
+    /// `mkSymSimpExt._lam_0`, the extension's `exportEntry?`.
+    pap fn export_entry_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__0___boxed" / 2;
+    /// `mkSymSimpExt._lam_1`, the extension's `finalizeImport` (`id`).
+    pap fn finalize_import_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__1___boxed" / 1;
+}
+
+/// `mkSymSimpExt._lam_0 env thm`: a theorem about a private constant is exported only to the
+/// private part of the environment (`⟨none, none, some thm⟩`), any other one everywhere
+/// (`.uniform (some thm)`).
+pub fn entry_mk_sym_simp_ext_lam_0(_env: &Obj, thm: Obj) -> Obj {
+    use lean_obj::Value;
+    let e = Theorem::cast_ref(&thm).expr();
+    let private = matches!(e.view(), ExprView::Const { decl_name, .. } if lean_calls::lean::private_name::is_private_name(decl_name));
+    let some = || Obj::new_ctor(1, [thm.clone()], 0).finish();
+    if private {
+        Obj::new_ctor(0, [Obj::boxed(0), Obj::boxed(0), some()], 0).finish()
+    } else {
+        let s = some();
+        Obj::new_ctor(0, [s.clone(), s.clone(), s], 0).finish()
+    }
+}
+
+/// `mkSymSimpExt._lam_1 s`: `s` (`finalizeImport`'s `id`).
+pub fn entry_mk_sym_simp_ext_lam_1(s: &Obj) -> Obj {
+    s.clone()
+}
+
+/// `mkSymSimpExt name`: the simple scoped extension of `Sym.simp` theorems named `name`
+/// (`Theorems.insert` adding, `{}` initially, private theorems exported privately).
+pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value;
+    let initial = lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
+        .get()
+        .clone();
+    let descr = Obj::new_ctor(
+        0,
+        [
+            name.into_obj(),
+            insert_pap().into_obj(),
+            initial.into_obj(),
+            finalize_import_pap().into_obj(),
+            export_entry_pap().into_obj(),
+            // `entryDecl? := none`
+            Obj::boxed(0),
+        ],
+        2,
+    )
+    // `trackGen := false`, `logWrites := false`
+    .u8(0, 0)
+    .u8(1, 0)
+    .finish();
+    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension::<Obj, Obj>(
+        lean_obj::Value::from_obj(descr),
+    )
+}
+
+/// `mkSymSimpExt name`.
+pub fn entry_mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_sym_simp_ext(name)
 }
