@@ -1,13 +1,14 @@
 //! Port of Lean v4.36.0's `logAt` (`src/Lean/Log.lean`) and `CoreM`'s `MonadLog` instance
 //! (`src/Lean/CoreM.lean`, Copyright Microsoft Corporation, Apache 2.0), written at the monads
-//! slean-elab logs from (TermElabM, MetaM, CoreM, and CommandElabM below), so its ports reach no compiled specialization of these monad-generic
-//! helpers.
+//! the elaborator logs from (`CoreM` and every monad over `MetaM`, through `TraceM`), so the ports
+//! that log reach no compiled specialization of these monad-generic helpers, plus `CommandElabM`'s
+//! `MonadLog` (`src/Lean/Elab/Command.lean`) with its `logAt` and `logException`.
 //!
 //! Every monad here lifts `MonadLog` from `CoreM` (the reference, file map and name, and
 //! `logMessage` are `CoreM`'s) and `addMessageContext` from its `MetaM` layer, or `CoreM`'s.
 //!
-//! Copied from slean-grind-elab's log.rs (the same port of the same Lean source), with a
-//! `CommandElabM` variant of `logAt` and `logException` added.
+//! The one Rust implementation of these declarations: slean-grind-elab (written there first)
+//! re-exports it.
 
 #![forbid(unsafe_code)]
 
