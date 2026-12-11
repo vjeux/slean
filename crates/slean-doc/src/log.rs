@@ -297,3 +297,61 @@ pub fn throw_unknown_constant<'a, H: TraceM<'a>, T>(h: &mut H, const_name: &Name
     let msg = mk_unknown_identifier_message(h, msg, const_name);
     throw_error_at(h, &r, msg)
 }
+
+/// `nestedExceptionToMessageData ex`: the exception's message, prefixed with its `line:column`
+/// when it is at another position than the current reference.
+pub fn nested_exception_to_message_data<'a, H: TraceM<'a>>(
+    h: &mut H,
+    ex: &lean_types::lean::exception::Exception,
+) -> MessageData {
+    use lean_types::lean::data::position::PositionApi as _;
+    let ctx = h.trace_core().ctx();
+    // `getRefPos`: the reference's position, else 0.
+    let pos = lean_calls::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
+        .get()
+        .cloned()
+        .unwrap_or_else(|| {
+            lean_types::init::prelude::PosRaw::from_obj(lean_obj::Nat::small(0).into_obj())
+        });
+    let ex_ref = lean_calls::lean::exception::get_ref(ex);
+    let ex_msg = lean_calls::lean::exception::to_message_data(ex.clone());
+    match lean_calls::init::prelude::syntax_get_pos_q(&ex_ref, false).get() {
+        None => ex_msg,
+        Some(ex_pos)
+            if {
+                use lean_types::init::prelude::PosRawApi as _;
+                ex_pos.byte_idx() == pos.byte_idx()
+            } =>
+        {
+            ex_msg
+        }
+        Some(ex_pos) => {
+            let file_map = ctx.to_cold().file_map().clone();
+            let p = lean_calls::lean::data::position::to_position(file_map, ex_pos);
+            let s = |t: String| lean_calls::lean::message::string_to_message_data(LString::new(&t));
+            compose_all(vec![
+                s(p.line().to_string()),
+                s(":".to_string()),
+                s(p.column().to_string()),
+                s(" ".to_string()),
+                ex_msg,
+            ])
+        }
+    }
+}
+
+/// `throwErrorWithNestedErrors msg exs`: ``throwError "{msg}, errors {toMessageList …}"``, each
+/// exception's message nested (`nestedExceptionToMessageData`).
+pub fn throw_error_with_nested_errors<'a, H: TraceM<'a>, T>(
+    h: &mut H,
+    msg: MessageData,
+    exs: &lean_obj::LArray<lean_types::lean::exception::Exception>,
+) -> Res<T> {
+    let msgs: Vec<MessageData> = exs
+        .iter()
+        .map(|ex| nested_exception_to_message_data(h, ex))
+        .collect();
+    let list = lean_calls::lean::message::to_message_list(lean_obj::LArray::from_vec(msgs));
+    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    throw_error(h, compose_all(vec![msg, s(", errors "), list]))
+}

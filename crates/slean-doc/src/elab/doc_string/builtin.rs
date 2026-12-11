@@ -1761,7 +1761,7 @@ pub fn set_option(
             decl.decl_name().clone(),
         )),
     );
-    c::doc_validate_option_value(m, option_name.clone(), &decl, value.clone())?;
+    validate_option_value(m, option_name.clone(), &decl, value.clone())?;
     let o = ds::get_options(m);
     // `o.set optionName value` at `DataValue` (`toDataValue` is the identity): `o.insert`.
     let o2 = lean_calls::lean::data::options::insert(o, option_name, value);
@@ -2003,12 +2003,11 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
         if exns.len() == 1 {
             Err(exns.pop().unwrap())
         } else {
-            c::doc_throw_error_with_nested_errors(
+            crate::log::throw_error_with_nested_errors(
                 m,
                 msg::of_str("Couldn't resolve tactic"),
-                LArray::from_vec(exns),
+                &LArray::from_vec(exns),
             )
-            .map(Value::from_obj)
         }
     })
 }
@@ -2423,7 +2422,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                                 decl.decl_name().clone(),
                             )),
                         );
-                        c::doc_validate_option_value(m, option_name.clone(), &decl, val.clone())?;
+                        validate_option_value(m, option_name.clone(), &decl, val.clone())?;
                         let val_str = match val.view() {
                             DataValueView::OfString { v } => {
                                 lean_calls::init::data::repr::string_quote(v.clone())
@@ -3003,10 +3002,7 @@ pub fn throw_or_nest<T>(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Excepti
     if exns.len() == 1 {
         return Err(exns.iter().next().expect("one exception").clone());
     }
-    match c::doc_throw_error_with_nested_errors(m, msg, exns) {
-        Err(e) => Err(e),
-        Ok(_) => unreachable!("throwErrorWithNestedErrors throws"),
-    }
+    crate::log::throw_error_with_nested_errors(m, msg, &exns)
 }
 
 /// `throwOrNest`'s entry.
@@ -3435,4 +3431,87 @@ fn with_isolated_streams<T>(isolate_stderr: bool, x: impl FnOnce() -> T) -> (LSt
         .get();
     let out = lean_calls::init::data::string::basic::from_utf8_bang(buf.data().clone());
     (out, r)
+}
+
+/// `ctorType?` (Lean/Elab/SetOption.lean): the type of a `DataValue` that `set_option` can
+/// write (`String`, `Nat` or `Bool`).
+fn option_ctor_type(
+    v: &lean_types::lean::data::kv_map::DataValue,
+) -> Option<lean_types::lean::expr::Expr> {
+    let c = |n: &[&str]| {
+        lean_types::lean::expr::Expr::r#const(slean_elab::quot::name(n), lean_types::List::nil())
+    };
+    match v.as_obj().ctor().map(|o| o.tag()) {
+        // `ofString`, `ofBool`, `ofName`, `ofNat`, `ofInt`, `ofSyntax`.
+        Some(0) => Some(c(&["String"])),
+        Some(1) => Some(c(&["Bool"])),
+        Some(3) => Some(c(&["Nat"])),
+        _ => None,
+    }
+}
+
+/// `validateOptionValue optionName decl val` (Lean/Elab/SetOption.lean) at `DocM`: unless `val`
+/// has the default value's constructor, a type mismatch error (`throwMistypedOptionValue`), or
+/// `throwUnconfigurable` for an option `set_option` cannot write.
+fn validate_option_value(
+    m: &mut DocM<'_>,
+    option_name: Name,
+    decl: &lean_types::lean::data::options::OptionDecl,
+    val: lean_types::lean::data::kv_map::DataValue,
+) -> R<()> {
+    use lean_calls::lean::message::{
+        indent_d, indent_expr, of_expr, of_name, string_to_message_data,
+    };
+    use lean_types::lean::data::options::OptionDeclApi as _;
+    let def = decl.def_value().clone();
+    if lean_calls::lean::data::kv_map::same_ctor(&def, &val) {
+        return Ok(());
+    }
+    let s = |t: &str| string_to_message_data(LString::new(t));
+    let compose = |parts: Vec<MessageData>| {
+        let mut it = parts.into_iter();
+        let first = it.next().expect("parts");
+        it.fold(first, MessageData::compose)
+    };
+    let Some(def_ty) = option_ctor_type(&def) else {
+        return crate::log::throw_error(
+            m,
+            compose(vec![
+                s("Invalid `set_option` command: The option `"),
+                of_name(option_name),
+                s("` cannot be configured using `set_option`"),
+            ]),
+        );
+    };
+    // `ctorType? found |>.get!`.
+    let found_ty = option_ctor_type(&val).unwrap_or_else(|| {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &LString::new("Init.Data.Option.BasicAux"),
+            &LString::new("Option.get!"),
+            lean_obj::Nat::small(22),
+            lean_obj::Nat::small(14),
+            &LString::new("value is none"),
+        );
+        lean_calls::init::prelude::panic_core(
+            &lean_calls::lean::expr::INST_INHABITED_EXPR.get().clone(),
+            msg,
+        )
+    });
+    let found =
+        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+            lean_calls::lean::data::kv_map::str(val),
+        ));
+    crate::log::throw_error(
+        m,
+        compose(vec![
+            s("set_option value type mismatch: The value"),
+            indent_d(found),
+            s("\nhas type"),
+            indent_d(of_expr(found_ty)),
+            s("\nbut the option `"),
+            of_name(option_name),
+            s("` expects a value of type"),
+            indent_expr(def_ty),
+        ]),
+    )
 }
