@@ -2719,58 +2719,53 @@ pub fn elab_flat_inductive_views(
 /// `addTermInfoViews views`: the term info of the types and their constructors (after the
 /// docstrings, so hovers show them).
 pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R<()> {
-    let (x, _scope_x) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
-        0,
-        move |m, _| {
+    let (x, _scope_x) =
+        slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             (|| -> R<()> {
-            use lean_types::lean::elab::mutual_inductive::CtorViewApi;
-            for view in views.iter() {
-                let c = lean_calls::lean::elab::mutual_inductive::mk_const_with_level_params_at_add_term_info_views(
-                    m,
-                    view.decl_name().clone(),
-                )?;
-                lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
-                    m,
-                    view.decl_id().clone(),
-                    c,
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    Name::anonymous(),
-                    true,
-                    false,
-                )?;
-                for ctor in view.ctors().iter() {
-                    if lean_calls::init::prelude::syntax_get_pos_q(ctor.decl_id(), true)
-                        .get()
-                        .is_some()
-                    {
-                        let c = lean_calls::lean::elab::mutual_inductive::mk_const_with_level_params_at_add_term_info_views(
-                            m,
-                            ctor.decl_name().clone(),
-                        )?;
-                        lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
-                            m,
-                            ctor.decl_id().clone(),
-                            c,
-                            lean_types::Option::none(),
-                            lean_types::Option::none(),
-                            Name::anonymous(),
-                            true,
-                            false,
-                        )?;
-                        lean_calls::lean::core_m::enable_realizations_for_const(
-                            m.inner_mut().inner_mut(),
-                            ctor.decl_name().clone(),
-                        )?;
+                use lean_types::lean::elab::mutual_inductive::CtorViewApi;
+                for view in views.iter() {
+                    let c = mk_const_with_level_params(m.inner_mut(), view.decl_name().clone())?;
+                    lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                        m,
+                        view.decl_id().clone(),
+                        c,
+                        lean_types::Option::none(),
+                        lean_types::Option::none(),
+                        Name::anonymous(),
+                        true,
+                        false,
+                    )?;
+                    for ctor in view.ctors().iter() {
+                        if lean_calls::init::prelude::syntax_get_pos_q(ctor.decl_id(), true)
+                            .get()
+                            .is_some()
+                        {
+                            let c = mk_const_with_level_params(
+                                m.inner_mut(),
+                                ctor.decl_name().clone(),
+                            )?;
+                            lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                                m,
+                                ctor.decl_id().clone(),
+                                c,
+                                lean_types::Option::none(),
+                                lean_types::Option::none(),
+                                Name::anonymous(),
+                                true,
+                                false,
+                            )?;
+                            lean_calls::lean::core_m::enable_realizations_for_const(
+                                m.inner_mut().inner_mut(),
+                                ctor.decl_name().clone(),
+                            )?;
+                        }
                     }
                 }
-            }
-            Ok(())
-        })()
-        .map(|()| unit())
-        .map_err(|e| e.into_obj())
-        },
-    );
+                Ok(())
+            })()
+            .map(|()| unit())
+            .map_err(|e| e.into_obj())
+        });
     lean_calls::lean::elab::mutual_inductive::with_save_info_context_at_add_term_info_views(
         m,
         x.into_obj(),
@@ -3977,11 +3972,7 @@ fn command_trace(
     .expect("inheritedTraceOptions is an IO.Ref")
     .get();
     if lean_calls::lean::util::trace::check_trace_option(&inherited, &opts, cls.clone()) {
-        lean_calls::lean::elab::mutual_inductive::add_trace_at_check_no_inductive_name_conflicts(
-            m,
-            cls.clone(),
-            msg(),
-        )?;
+        slean_elab::syntax::add_trace_cmd(m, &cls, msg())?;
     }
     Ok(())
 }
@@ -3999,14 +3990,14 @@ pub fn check_no_inductive_name_conflicts(
                            cur: &Syntax,
                            msg: MessageData|
      -> R<()> {
-        lean_calls::lean::elab::mutual_inductive::log_error_at_check_no_inductive_name_conflicts(
+        slean_elab::log_at::log_at_cmd(
             m,
             init,
             msg.clone(),
+            lean_types::lean::message::MessageSeverity::Error,
+            false,
         )?;
-        lean_calls::lean::elab::mutual_inductive::throw_error_at_check_no_inductive_name_conflicts(
-            m, cur, msg,
-        )?;
+        slean_elab::syntax::throw_error_at_cmd::<()>(m, cur, msg)?;
         Ok(())
     };
     // `uniqueNames : Std.HashMap Name (Bool × Syntax)`, only looked up and inserted into.
@@ -4186,11 +4177,7 @@ pub fn elab_inductives(
                 let msg = text(
                     "`monotonicity_by` is only allowed on `coinductive` predicates, or on `inductive` predicates in a `mutual` block together with a `coinductive` predicate",
                 );
-                lean_calls::lean::elab::mutual_inductive::throw_error_at_check_no_inductive_name_conflicts(
-                    m,
-                    proof.raw(),
-                    msg,
-                )?;
+                slean_elab::syntax::throw_error_at_cmd::<()>(m, proof.raw(), msg)?;
             }
         }
         let e2 = elabs.clone();
@@ -4250,7 +4237,7 @@ pub fn elab_mutual_inductive(
         let msg = text(
             "A mix of `meta` and non-`meta` declarations in the same `mutual` block is not supported",
         );
-        lean_calls::lean::elab::mutual_inductive::throw_error_at_elab_mutual_inductive(m, msg)?;
+        slean_elab::syntax::throw_error_cmd::<()>(m, msg)?;
     }
     lean_calls::lean::elab::mutual_inductive::elab_inductives(m, LArray::from_vec(inductives))?;
     Ok(())
@@ -4681,8 +4668,12 @@ pub fn apply_computed_fields(
                     let msg = lean_calls::lean::message::of_format(Format::text(LString::new(
                         "Unsupported modifiers for computed field",
                     )));
-                    lean_calls::lean::elab::mutual_inductive::log_error_at_check_no_inductive_name_conflicts(
-                        m, &modifiers, msg,
+                    slean_elab::log_at::log_at_cmd(
+                        m,
+                        &modifiers,
+                        msg,
+                        lean_types::lean::message::MessageSeverity::Error,
+                        false,
                     )?;
                     let rf = m.ctx().r#ref().clone();
                     let info = lean_calls::init::prelude::from_ref(&rf, false);

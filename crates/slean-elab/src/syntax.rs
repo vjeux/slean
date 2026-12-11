@@ -214,6 +214,38 @@ pub fn throw_error_cmd<T>(
     Err(Exception::error(r, msg))
 }
 
+/// `addTrace cls msg` at `CommandElabM`: the message with its context at the current reference,
+/// pushed on the command state's traces (not collapsed, no result or times; Lean source:
+/// src/Lean/Util/Trace.lean). Added by elab-decl for MutualInductive's port.
+pub fn add_trace_cmd(
+    m: &mut CommandM<'_>,
+    cls: &Name,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<(), Exception> {
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::lean::message::{
+        MessageData, MessageDataApi as _, TraceData, TraceDataApi as _,
+    };
+    use lean_types::lean::util::trace::{TraceElem, TraceElemApi as _, TraceStateApi as _};
+    let r = crate::command::get_ref(m)?;
+    let msg = command_add_message_context(m, msg)?;
+    let data = TraceData::mk(
+        cls.clone(),
+        lean_types::Option::none(),
+        0.0,
+        0.0,
+        false,
+        lean_obj::LString::new(""),
+    );
+    let elem = TraceElem::mk(r, MessageData::trace(data, msg, lean_obj::LArray::new()));
+    m.state().update(|s| {
+        let ts = s.trace_state().clone();
+        let traces = slean_core::rt::imports::persistent_array_push(ts.traces().clone(), elem);
+        s.with_trace_state(ts.with_traces(traces))
+    });
+    Ok(())
+}
+
 /// `throwErrorAt ref msg` at `CommandElabM`: `withRef ref (throwError msg)`.
 pub fn throw_error_at_cmd<T>(
     m: &mut CommandM<'_>,

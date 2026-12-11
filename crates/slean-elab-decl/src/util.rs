@@ -343,3 +343,28 @@ pub(crate) fn get_const_info_defn<'a, M: TraceM<'a>>(
         _ => None,
     })
 }
+
+/// `mkConstWithLevelParams c` at `MetaM` (or the `MetaM` under `TermElabM`): `getConstVal c`
+/// (`Environment.findConstVal?`, else `throwUnknownConstant`), the constant at its level
+/// parameters (Lean source: src/Lean/MonadEnv.lean).
+pub(crate) fn mk_const_with_level_params(
+    m: &mut lean_types::monad::MetaM<'_>,
+    c: Name,
+) -> R<lean_types::lean::expr::Expr> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::level::{Level, LevelApi as _};
+    let env = m.inner().env();
+    let val = match lean_calls::lean::environment::find_const_val_q(env, c.clone(), false).get() {
+        Some(v) => v.clone(),
+        None => return slean_meta::imports::throw_unknown_constant(m, c),
+    };
+    let levels: Vec<Level> = val
+        .level_params()
+        .iter()
+        .map(|p| Level::param(p.clone()))
+        .collect();
+    Ok(lean_types::lean::expr::Expr::r#const(
+        c,
+        lean_types::List::from_vec(levels),
+    ))
+}
