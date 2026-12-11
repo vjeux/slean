@@ -69,6 +69,36 @@ fn nat_min(a: &Nat, b: &Nat) -> Nat {
 
 /// `collectVarInfo` (private): each variable's largest lower, upper and divisibility
 /// coefficients over the non-eliminated variables' constraints.
+/// `updateLower a x` (private): `x`'s largest lower-bound coefficient (out of range: nothing).
+fn update_lower(infos: &mut [Info], a: Nat, x: &Nat) {
+    if let Some(info) = x.to_small().and_then(|i| infos.get_mut(i)) {
+        info.lower = nat_max(a, &info.lower);
+    }
+}
+
+/// `updateUpper a x` (private): `x`'s largest upper-bound coefficient.
+fn update_upper(infos: &mut [Info], a: Nat, x: &Nat) {
+    if let Some(info) = x.to_small().and_then(|i| infos.get_mut(i)) {
+        info.upper = nat_max(a, &info.upper);
+    }
+}
+
+/// `updateVarCoeff a x` (private): a negative coefficient bounds `x` from below.
+fn update_var_coeff(infos: &mut [Info], a: &Int, x: &Nat) {
+    if *a < Int::from_i64(0) {
+        update_lower(infos, a.nat_abs(), x)
+    } else {
+        update_upper(infos, a.nat_abs(), x)
+    }
+}
+
+/// `updateDvd a x` (private): `x`'s largest divisibility coefficient.
+fn update_dvd(infos: &mut [Info], a: Nat, x: &Nat) {
+    if let Some(info) = x.to_small().and_then(|i| infos.get_mut(i)) {
+        info.dvd = nat_max(a, &info.dvd);
+    }
+}
+
 fn collect_var_info(g: &mut GoalM<'_>) -> Res<Vec<Info>> {
     let s = get(g)?;
     let n = PersistentArrayExt::size(vars(&s));
@@ -85,14 +115,7 @@ fn collect_var_info(g: &mut GoalM<'_>) -> Res<Vec<Info>> {
             p: rest,
         } = p.view()
         {
-            if let Some(info) = x.to_small().and_then(|i| infos.get_mut(i)) {
-                let abs = a.nat_abs();
-                if *a < Int::from_i64(0) {
-                    info.lower = nat_max(abs, &info.lower);
-                } else {
-                    info.upper = nat_max(abs, &info.upper);
-                }
-            }
+            update_var_coeff(infos, a, x);
             p = rest;
         }
     }
@@ -111,8 +134,7 @@ fn collect_var_info(g: &mut GoalM<'_>) -> Res<Vec<Info>> {
             }
         }
         if let Some(c) = at(&dvds, x).get() {
-            let d = c.d().nat_abs();
-            infos[x].dvd = nat_max(d, &infos[x].dvd);
+            update_dvd(&mut infos, c.d().nat_abs(), &xn);
         }
     }
     Ok(infos)

@@ -2027,3 +2027,4 @@ Lean.Meta.Grind.mkLetOfMap = arith::linear::proof::entry_mk_let_of_map
 # pending: Lean.Meta.Grind.NormSym.reduceCtorEq = norm_sym_procs::reduce_ctor_eq
 # pending: _private.Lean.Meta.Tactic.Grind.NormSymProcs.0.Lean.Meta.Grind.NormSym.isForallOrNot? = norm_sym_procs::is_forall_or_not_q
 # pending: Lean.Meta.Grind.NormSym.simpMatchDiscrsOnly = norm_sym_procs::simp_match_discrs_only
+# pending: _private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCnstrNorm0 = order::internalize::mk_cnstr_norm0

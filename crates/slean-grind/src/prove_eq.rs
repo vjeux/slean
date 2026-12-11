@@ -53,6 +53,11 @@ struct Abs {
     rhss: Vec<Expr>,
 }
 
+/// `inBinder` (private): under at least one binder.
+fn in_binder(offset: usize) -> bool {
+    offset > 0
+}
+
 /// `abstractGroundMismatches?.go lhs rhs` at binder depth `offset`; `None` is `failure`.
 fn go(g: &mut GoalM<'_>, s: &mut Abs, offset: usize, lhs: &Expr, rhs: &Expr) -> Res<Option<Expr>> {
     if lhs.ptr_eq(rhs) {
@@ -77,7 +82,7 @@ fn go_core(
     lhs: &Expr,
     rhs: &Expr,
 ) -> Res<Option<Expr>> {
-    if offset > 0 && lhs.loose_bvar_range() == 0 && rhs.loose_bvar_range() == 0 {
+    if in_binder(offset) && lhs.loose_bvar_range() == 0 && rhs.loose_bvar_range() == 0 {
         let l = ensure_internalized(g, lhs.clone())?;
         let r = ensure_internalized(g, rhs.clone())?;
         process_to_do(g)?;

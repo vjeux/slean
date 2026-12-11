@@ -574,3 +574,33 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
         Ok(())
     })
 }
+
+/// `mkCnstrNorm0 s ringInst kind lhs rhs` (pure): the `≤` or `<` normalization proof. A missing
+/// `<` instance is `Option.get!`'s panic and `default`, as in Lean.
+pub fn mk_cnstr_norm0(
+    s: Order,
+    ring_inst: Expr,
+    kind: lean_types::lean::meta::tactic::grind::order::types::CnstrKind,
+    lhs: Expr,
+    rhs: Expr,
+) -> Expr {
+    use lean_types::lean::meta::tactic::grind::order::types::CnstrKind;
+    match kind {
+        CnstrKind::Le => mk_le_norm0(&s, ring_inst, lhs, rhs),
+        CnstrKind::Lt => {
+            let lt = match s.lt_inst_q().get() {
+                Some(e) => e.clone(),
+                None => lean_calls::init::prelude::panic::<Expr>(
+                    lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                    lean_obj::LString::new(
+                        "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
+                    ),
+                ),
+            };
+            app_n(
+                konst(LT_NORM0.get(), vec![s.u().clone()]),
+                [s.r#type().clone(), ring_inst, lt, lhs, rhs],
+            )
+        }
+    }
+}

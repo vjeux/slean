@@ -278,6 +278,16 @@ fn mk_int_cast_inst(c: &Ctx) -> Expr {
     )
 }
 
+/// `isNatCastInst inst` (private).
+fn is_nat_cast_inst(m: &mut MetaM<'_>, c: &Ctx, inst: &Expr) -> Res<bool> {
+    is_def_eq_i(m, inst, mk_nat_cast_inst(c))
+}
+
+/// `isIntCastInst inst` (private).
+fn is_int_cast_inst(m: &mut MetaM<'_>, c: &Ctx, inst: &Expr) -> Res<bool> {
+    is_def_eq_i(m, inst, mk_int_cast_inst(c))
+}
+
 fn is_rethrown(ex: &lean_types::lean::exception::Exception) -> bool {
     lean_calls::lean::exception::is_interrupt(ex)
         || lean_calls::lean::core_m::is_runtime(ex.clone())
@@ -540,7 +550,7 @@ fn eval(m: &mut MetaM<'_>, c: &Ctx, e: &Expr) -> Res<Option<(Rat, Expr)>> {
         return Ok(Some((rat_of_nat(&v), h)));
     }
     if &head == NAT_CAST_NAT_CAST.get() && n == 3 {
-        guard!(is_def_eq_i(m, &args[1], mk_nat_cast_inst(c))?);
+        guard!(is_nat_cast_inst(m, c, &args[1])?);
         let v = tri!(
             lean_calls::lean::meta::lit_values::get_nat_value_q(m, &args[2])
                 .map(|o| o.get().cloned())
@@ -552,7 +562,7 @@ fn eval(m: &mut MetaM<'_>, c: &Ctx, e: &Expr) -> Res<Option<(Rat, Expr)>> {
         return Ok(Some((rat_of_nat(&v), h)));
     }
     if &head == INT_CAST_INT_CAST.get() && n == 3 {
-        guard!(is_def_eq_i(m, &args[1], mk_int_cast_inst(c))?);
+        guard!(is_int_cast_inst(m, c, &args[1])?);
         let v = tri!(
             lean_calls::lean::meta::lit_values::get_int_value_q(m, args[2].clone())
                 .map(|o| o.get().cloned())

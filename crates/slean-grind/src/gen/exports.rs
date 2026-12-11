@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b8928690c71ee1f0
+//! ports.txt fingerprint: 01bbf9756d3823e3
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10124,6 +10124,14 @@ lean_obj::export! {
     port "Lean.Meta.Grind.NormSym.simpMatchDiscrsOnly" = crate::norm_sym_procs::simp_match_discrs_only {
         fn l_Lean_Meta_Grind_NormSym_simpMatchDiscrsOnly(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Grind_NormSym_simpMatchDiscrsOnly___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_order_internalize_pending;
+    port "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCnstrNorm0" = crate::order::internalize::mk_cnstr_norm0 {
+        fn l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_mkCnstrNorm0(x0: lean_types::lean::meta::sym::arith::types::Order, x1: lean_types::lean::expr::Expr, x2: u8 as lean_types::lean::meta::tactic::grind::order::types::CnstrKind, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_mkCnstrNorm0___boxed;
     }
 }
 

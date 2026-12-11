@@ -178,7 +178,7 @@ pub fn set_proof(m: &mut OrderM<'_>, u: Nat, v: Nat, p: ProofInfo) -> Res<()> {
     Ok(())
 }
 
-/// The edges out of `u` (`(← getStruct).targets[u]!`), read once.
+/// `forEachTargetOf u f`'s edges: those out of `u` (`(← getStruct).targets[u]!`), read once.
 fn targets_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
     match u.to_small().and_then(|i| targets(&s).get(i).cloned()) {
@@ -189,7 +189,7 @@ fn targets_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     }
 }
 
-/// The edges into `u` (`(← getStruct).sources[u]!`), read once.
+/// `forEachSourceOf u f`'s edges: those into `u` (`(← getStruct).sources[u]!`), read once.
 fn sources_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
     match u.to_small().and_then(|i| sources(&s).get(i).cloned()) {
@@ -468,7 +468,8 @@ pub fn check_eq_false(
     Ok(())
 }
 
-/// The constraints on `(u, v)` (`(← getStruct).cnstrsOf.find? (u, v)`), read once.
+/// `forEachCnstrsOf u v f`'s constraints: those on `(u, v)` (`(← getStruct).cnstrsOf.find? (u, v)`),
+/// read once.
 fn cnstrs_of(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<Vec<(Cnstr<Nat>, Expr)>> {
     let s = get_struct(m)?;
     let map =
