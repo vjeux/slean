@@ -1978,3 +1978,8 @@ pub fn inst_monad_lift_lean_processing_m_lean_processing_t_io()
 -> lean_types::init::prelude::MonadLift<Obj> {
     Value::from_obj(lift_io_paps::lam_0().into_obj())
 }
+
+/// [`string_to_nat_q`] for the frontend's `LEAN_IMPORT_WORKERS` (`String.toNat?`).
+pub(crate) fn string_to_nat_q_pub(s: &str) -> Option<Nat> {
+    string_to_nat_q(s)
+}

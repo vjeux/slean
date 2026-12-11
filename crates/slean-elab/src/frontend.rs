@@ -18,7 +18,7 @@ use lean_types::lean::message::MessageLog;
 use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::lean::parser::types::InputContext;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
+use lean_types::{Option as LOption, Prod};
 
 /// A typed snapshot task's value (`t.get`), waiting for it.
 fn task_get<T: Value>(t: &SnapshotTask<T>) -> T {
@@ -220,5 +220,700 @@ pub fn set_main_module(snap: HeaderParsedSnapshot, m: Name) -> HeaderParsedSnaps
     ))
 }
 
-#[allow(dead_code)]
-fn _unused(_: &List<Obj>) {}
+type IoError = lean_types::init::system::io_error::Error;
+type FilePath = lean_types::init::system::file_path::FilePath;
+
+/// `ModuleArtifacts.oleanParts arts` (Lean/Setup.lean): the `.olean` and its `.server` and
+/// `.private` parts, each only after the previous one.
+fn olean_parts(arts: &lean_types::lean::setup::ModuleArtifacts) -> Vec<FilePath> {
+    let mut fnames = Vec::new();
+    if let Some(m) = arts.olean_q().get() {
+        fnames.push(m.clone());
+        if let Some(s) = arts.olean_server_q().get() {
+            fnames.push(s.clone());
+            if let Some(p) = arts.olean_private_q().get() {
+                fnames.push(p.clone());
+            }
+        }
+    }
+    fnames
+}
+
+/// `ModuleArtifacts.irParts arts` (Lean/Setup.lean): the `.ir.sig` and then the `.ir`.
+fn ir_parts(arts: &lean_types::lean::setup::ModuleArtifacts) -> Vec<FilePath> {
+    let mut fnames = Vec::new();
+    if let Some(s) = arts.ir_sig_q().get() {
+        fnames.push(s.clone());
+        if let Some(i) = arts.ir_q().get() {
+            fnames.push(i.clone());
+        }
+    }
+    fnames
+}
+
+/// `regionsToModuleArtifacts regions` (private): the regions grouped by module (by their base
+/// `.olean` path, in first-seen order) as the `--incr-save` helper file's `ModuleArtifacts`.
+pub fn regions_to_module_artifacts(
+    regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,
+) -> LArray<lean_types::lean::setup::ModuleArtifacts> {
+    use lean_calls::init::system::file_path::{extension, with_extension};
+    use lean_types::lean::setup::ModuleArtifacts;
+    let none = || LOption::<FilePath>::none();
+    let empty = || {
+        ModuleArtifacts::mk(
+            none(),
+            none(),
+            none(),
+            none(),
+            none(),
+            none(),
+            none(),
+            none(),
+            none(),
+        )
+    };
+    let mut order: Vec<String> = Vec::new();
+    let mut by_base: std::collections::HashMap<String, ModuleArtifacts> =
+        std::collections::HashMap::new();
+    for region in regions.iter() {
+        let p = region.file_path().clone();
+        let ext = extension(p.clone());
+        let ext = ext.get().map(|e| e.as_str().to_string());
+        let (base, upd): (
+            FilePath,
+            Box<dyn FnOnce(ModuleArtifacts) -> ModuleArtifacts>,
+        ) = match ext.as_deref() {
+            Some("server") => {
+                let q = p.clone();
+                (
+                    with_extension(p, &LString::new("")),
+                    Box::new(move |a| a.with_olean_server_q(LOption::some(q))),
+                )
+            }
+            Some("private") => {
+                let q = p.clone();
+                (
+                    with_extension(p, &LString::new("")),
+                    Box::new(move |a| a.with_olean_private_q(LOption::some(q))),
+                )
+            }
+            Some("ir") => {
+                let q = p.clone();
+                (
+                    with_extension(p, &LString::new("olean")),
+                    Box::new(move |a| a.with_ir_q(LOption::some(q))),
+                )
+            }
+            Some("sig") => {
+                let q = p.clone();
+                let b =
+                    with_extension(with_extension(p, &LString::new("")), &LString::new("olean"));
+                (b, Box::new(move |a| a.with_ir_sig_q(LOption::some(q))))
+            }
+            _ => {
+                let q = p.clone();
+                (p, Box::new(move |a| a.with_olean_q(LOption::some(q))))
+            }
+        };
+        let base = base.to_string().as_str().to_string();
+        if !by_base.contains_key(&base) {
+            order.push(base.clone());
+        }
+        let cur = by_base.remove(&base).unwrap_or_else(empty);
+        by_base.insert(base, upd(cur));
+    }
+    LArray::from_vec(order.iter().map(|b| by_base[b].clone()).collect())
+}
+
+mod region_imports {
+    lean_obj::import! {
+        /// `CompactedRegion.read fname depRegions` (unsafe in Lean: the root's type is the caller's).
+        pub fn compacted_region_read(fname: &lean_types::init::system::file_path::FilePath, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "lean_compacted_region_read";
+        /// `CompactedRegion.save fname key data depRegions prev allowClosures`.
+        pub fn compacted_region_save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_obj::Obj, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, prev: lean_obj::Obj, allow_closures: u8) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_save";
+    }
+}
+
+/// `readModuleArtifactRegions arts` (private, unsafe in Lean): a module's `.olean` parts read in
+/// order (each with the previous ones as dependencies), then its `.ir` parts likewise.
+pub fn read_module_artifact_regions(
+    arts: lean_types::lean::setup::ModuleArtifacts,
+) -> Result<LArray<lean_types::lean::compacted_region::CompactedRegion>, IoError> {
+    let mut olean_regions = LArray::new();
+    for part in olean_parts(&arts) {
+        let r = region_imports::compacted_region_read(&part, &olean_regions)?;
+        olean_regions = olean_regions.push(r.snd().clone());
+    }
+    let mut ir_regions = LArray::new();
+    for part in ir_parts(&arts) {
+        // accumulate so `.ir` is read with `.ir.sig` as a dep (its cross-part pointers)
+        let r = region_imports::compacted_region_read(&part, &ir_regions)?;
+        ir_regions = ir_regions.push(r.snd().clone());
+    }
+    let mut all: Vec<_> = olean_regions.iter().cloned().collect();
+    all.extend(ir_regions.iter().cloned());
+    Ok(LArray::from_vec(all))
+}
+
+/// `loadIncrSnapshot fname` (private, unsafe in Lean): a snapshot saved by `--incr-save` (or
+/// `--incr-header-save`) mapped back in, after the dependency regions its `.deps` file names
+/// (read by striped worker tasks).
+pub fn load_incr_snapshot(
+    fname: FilePath,
+) -> Result<lean_types::lean::elab::frontend::IncrSnapshot, IoError> {
+    let deps_file =
+        lean_calls::init::system::file_path::add_extension(fname.clone(), &LString::new("deps"));
+    let text = lean_calls::init::system::io::read_file(&deps_file)?;
+    let parsed = match lean_calls::lean::data::json::parser::parse(text).view() {
+        lean_types::init::prelude::ExceptView::Ok { a0 } => {
+            lean_calls::lean::data::json::from_to_json::basic::array_from_json_q(
+                lean_calls::lean::setup::INST_FROM_JSON_MODULE_ARTIFACTS
+                    .get()
+                    .clone(),
+                a0.clone(),
+            )
+        }
+        lean_types::init::prelude::ExceptView::Error { a0 } => {
+            lean_types::init::prelude::Except::error(a0.clone())
+        }
+        lean_types::init::prelude::ExceptView::_Phantom(n, _) => match n {},
+    };
+    let module_arts: LArray<lean_types::lean::setup::ModuleArtifacts> = match parsed.view() {
+        lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
+        lean_types::init::prelude::ExceptView::Error { a0 } => {
+            return Err(IoError::user_error(LString::new(&format!(
+                "failed to parse snapshot deps file {}: {}",
+                deps_file.to_string().as_str(),
+                a0.as_str()
+            ))));
+        }
+        lean_types::init::prelude::ExceptView::_Phantom(n, _) => match n {},
+    };
+    let default_num_workers = std::cmp::min(
+        lean_calls::init::system::platform::get_hardware_concurrency(Obj::boxed(0)) as usize,
+        4,
+    );
+    let env_workers = lean_calls::init::system::io::get_env(&LString::new("LEAN_IMPORT_WORKERS"))
+        .get()
+        .and_then(|s| crate::language::lean::main::string_to_nat_q_pub(s.as_str()))
+        .and_then(|n| n.to_u64());
+    let num_workers = std::cmp::max(1, env_workers.map_or(default_num_workers, |n| n as usize));
+    let mut chunk_tasks = Vec::with_capacity(num_workers);
+    for w in 0..num_workers {
+        let act = lean_obj::closure::Closure::from_fn_with(
+            vec![
+                module_arts.clone().into_obj(),
+                Obj::boxed(w),
+                Obj::boxed(num_workers),
+            ],
+            1,
+            |caps, _| {
+                let arts = LArray::<lean_types::lean::setup::ModuleArtifacts>::cast_ref(&caps[0]);
+                let (w, n) = (caps[1].unbox().unwrap_or(0), caps[2].unbox().unwrap_or(1));
+                let r: Result<
+                    LArray<lean_types::lean::compacted_region::CompactedRegion>,
+                    IoError,
+                > = (|| {
+                    let mut regions: Vec<lean_types::lean::compacted_region::CompactedRegion> =
+                        Vec::new();
+                    let mut i = w;
+                    while i < arts.len() {
+                        regions.extend(
+                            read_module_artifact_regions(
+                                arts.iter().nth(i).cloned().expect("in bounds"),
+                            )?
+                            .iter()
+                            .cloned(),
+                        );
+                        i += n;
+                    }
+                    Ok(LArray::from_vec(regions))
+                })();
+                lean_obj::closure::est_out(r.map(|a| a.into_obj()).map_err(|e| e.into_obj()))
+            },
+        );
+        chunk_tasks.push(lean_calls::init::system::io::io_as_task::<
+            LArray<lean_types::lean::compacted_region::CompactedRegion>,
+        >(act.into_obj(), Nat::small(0)));
+    }
+    let mut dep_regions = Vec::with_capacity(module_arts.len() * 4);
+    for t in chunk_tasks {
+        match t.get().view() {
+            lean_types::init::prelude::ExceptView::Ok { a0 } => {
+                dep_regions.extend(a0.iter().cloned())
+            }
+            lean_types::init::prelude::ExceptView::Error { a0 } => return Err(a0.clone()),
+            lean_types::init::prelude::ExceptView::_Phantom(n, _) => match n {},
+        }
+    }
+    // The snapshot region itself references every loaded dep region.
+    let r = region_imports::compacted_region_read(&fname, &LArray::from_vec(dep_regions))?;
+    Ok(Value::from_obj(r.fst().clone()))
+}
+
+/// `runFrontend`'s `unsafe loadIncrSnapshot incrFile` (its `_unsafe_1`).
+pub fn run_frontend_unsafe_1(
+    incr_file: FilePath,
+) -> Result<lean_types::lean::elab::frontend::IncrSnapshot, IoError> {
+    load_incr_snapshot(incr_file)
+}
+
+/// `runFrontend`'s `unsafe Lean.runInitAttrsForModules res.cmdState.env incr.initModIdxs opts`
+/// (its `_unsafe_4`).
+pub fn run_frontend_unsafe_4(
+    opts: &lean_types::lean::data::options::Options,
+    incr: &lean_types::lean::elab::frontend::IncrSnapshot,
+    res: lean_types::lean::language::lean::types::HeaderProcessedState,
+) -> Result<(), IoError> {
+    lean_calls::lean::compiler::init_attr::run_init_attrs_for_modules(
+        res.cmd_state().env().clone(),
+        incr.init_mod_idxs(),
+        opts,
+    )?;
+    Ok(())
+}
+
+/// `runFrontend`'s `unsafe enableInitializersExecution` (its `_unsafe_7`).
+pub fn run_frontend_unsafe_7() -> Obj {
+    lean_calls::lean::importing_flag::enable_initializers_execution()
+}
+
+/// `runFrontend`'s `unsafe CompactedRegion.save incrFile `_snap toSave env.header.regions none
+/// (allowClosures := true)` (its `_unsafe_12`).
+pub fn run_frontend_unsafe_12(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    incr_file: &FilePath,
+    to_save: &lean_types::lean::elab::frontend::IncrSnapshot,
+) -> Result<Obj, IoError> {
+    let key = Name::str(Name::anonymous(), LString::new("_snap"));
+    let regions = lean_calls::lean::environment::header(env).regions().clone();
+    region_imports::compacted_region_save(
+        incr_file,
+        &key,
+        to_save.as_obj(),
+        &regions,
+        LOption::<Obj>::none().into_obj(),
+        1,
+    )
+}
+
+/// `opt.get opts` for a `Bool` option.
+fn bool_option(
+    opts: &lean_types::lean::data::options::Options,
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+) -> bool {
+    lean_calls::lean::data::options::options_get_bool(opts, opt.name(), opt.def_value().get())
+}
+
+/// `runFrontend`'s `setup stx`: the setup of the imports from `setup?` (its dynlibs loaded, its
+/// options over the command line's) or from the header itself.
+fn run_frontend_setup(
+    caps: &[Obj],
+    stx: &lean_types::init::prelude::TSyntax,
+) -> Result<Obj, IoError> {
+    use lean_types::lean::language::lean::SetupImportsResult;
+    let setup_q = LOption::<lean_types::lean::setup::ModuleSetup>::cast_ref(&caps[0]);
+    let trust_level = caps[1].unbox().unwrap_or(0) as u32;
+    let plugins = LArray::<lean_types::lean::setup::Plugin>::cast_ref(&caps[2]).clone();
+    let opts = lean_types::lean::data::options::Options::cast_ref(&caps[3]).clone();
+    let main_module_name = Name::cast_ref(&caps[4]).clone();
+    let result = match setup_q.get() {
+        Some(setup) => {
+            for dynlib in setup.dynlibs().iter() {
+                lean_calls::lean::load_dynlib::load_dynlib(dynlib.clone())?;
+            }
+            let mut all_plugins: Vec<_> = plugins.iter().cloned().collect();
+            all_plugins.extend(setup.plugins().iter().cloned());
+            // override cmdline options with setup options
+            let keep_second =
+                lean_obj::closure::Closure::from_fn_with(Vec::new(), 3, |_, args| args[2].clone());
+            let opts = lean_calls::lean::data::options::merge_by(
+                keep_second.into_obj(),
+                opts,
+                lean_calls::lean::util::lean_options::lean_options_to_options(
+                    setup.options().clone(),
+                ),
+            );
+            let stx_is_module = lean_calls::lean::elab::import::is_module(stx);
+            SetupImportsResult::mk(
+                setup.name().clone(),
+                setup.package_q().clone(),
+                setup.is_module() || stx_is_module,
+                match setup.imports_q().get() {
+                    Some(i) => i.clone(),
+                    None => lean_calls::lean::elab::import::imports(stx.clone(), true),
+                },
+                opts,
+                trust_level,
+                setup.import_arts().clone(),
+                LArray::from_vec(all_plugins),
+            )
+        }
+        None => SetupImportsResult::mk(
+            main_module_name,
+            LOption::none(),
+            lean_calls::lean::elab::import::is_module(stx),
+            lean_calls::lean::elab::import::imports(stx.clone(), true),
+            opts,
+            trust_level,
+            lean_calls::lean::data::name_map::basic::mk_name_map(),
+            plugins,
+        ),
+    };
+    Ok(
+        lean_types::init::prelude::Except::<HeaderProcessedSnapshot, SetupImportsResult>::ok(
+            result,
+        )
+        .into_obj(),
+    )
+}
+
+/// `runFrontend input opts fileName mainModuleName …`: the `lean` executable's driver — the
+/// file processed by the Lean language processor (from a loaded incremental snapshot when
+/// given), its messages reported, the snapshots saved when asked, and the `.olean`, `.ilean`
+/// and profile written. The final environment unless there were errors.
+#[allow(clippy::too_many_arguments)]
+pub fn run_frontend(
+    input: LString,
+    opts: lean_types::lean::data::options::Options,
+    file_name: LString,
+    main_module_name: Name,
+    trust_level: u32,
+    olean_file_name_q: LOption<FilePath>,
+    ilean_file_name_q: &LOption<FilePath>,
+    json_output: bool,
+    error_on_kinds: &LArray<Name>,
+    plugins: LArray<lean_types::lean::setup::Plugin>,
+    print_stats: bool,
+    setup_q: LOption<lean_types::lean::setup::ModuleSetup>,
+    incr_save_file_name_q: LOption<FilePath>,
+    incr_load_file_name_q: LOption<FilePath>,
+    incr_header_save_file_name_q: LOption<FilePath>,
+) -> Result<LOption<lean_types::lean::environment::LeanEnvironment>, IoError> {
+    use lean_containers::TreeMapExt;
+    let start_time = {
+        let n = lean_calls::init::system::io::mono_nanos_now();
+        n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0
+    };
+    let end_pos = PosRaw::mk(Nat::small(input.as_str().len()));
+    let input_ctx =
+        lean_calls::lean::parser::extension::mk_input_context(input, file_name, true, end_pos);
+    let bool_value = || {
+        lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+            .get()
+            .clone()
+    };
+    // default `cmdlineSnapshots` to true (not done as default value for API back-compat reasons)
+    // except when full-snapshotting so that enough information for resumption is available
+    let opts = lean_calls::lean::data::options::set_if_not_set(
+        bool_value(),
+        opts,
+        lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get().clone(),
+        lean_types::Boxed::new(incr_save_file_name_q.get().is_none()),
+    );
+    // default to async elaboration; see also `Elab.async` docs
+    let opts = lean_calls::lean::data::options::set_if_not_set(
+        bool_value(),
+        opts,
+        lean_calls::lean::core_m::R_ASYNC.get().clone(),
+        lean_types::Boxed::new(true),
+    );
+    let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx.clone());
+    let setup = lean_obj::closure::Closure::from_fn_with(
+        vec![
+            setup_q.into_obj(),
+            Obj::boxed(trust_level as usize),
+            plugins.into_obj(),
+            opts.clone().into_obj(),
+            main_module_name.clone().into_obj(),
+        ],
+        3,
+        |caps, args| {
+            let stx = lean_types::init::prelude::TSyntax::cast_ref(&args[0]);
+            lean_obj::closure::est_out(run_frontend_setup(caps, stx).map_err(|e| e.into_obj()))
+        },
+    );
+    let old_q = match incr_load_file_name_q.get() {
+        Some(incr_file) => {
+            let incr = run_frontend_unsafe_1(incr_file.clone())?;
+            // A loaded snapshot may have been saved from a different file and so bake in a
+            // different `mainModule`; patch it to match this invocation.
+            let snap = set_main_module(incr.snap().clone(), main_module_name.clone());
+            let res =
+                crate::language::lean::types::header_parsed_snapshot_processed_result(snap.clone());
+            if let Some(res) = task_get(&res).get() {
+                let act = lean_obj::closure::Closure::from_fn_with(
+                    vec![
+                        opts.clone().into_obj(),
+                        incr.clone().into_obj(),
+                        res.clone().into_obj(),
+                    ],
+                    1,
+                    |caps, _| {
+                        let r = run_frontend_unsafe_4(
+                            lean_types::lean::data::options::Options::cast_ref(&caps[0]),
+                            lean_types::lean::elab::frontend::IncrSnapshot::cast_ref(&caps[1]),
+                            lean_types::lean::language::lean::types::HeaderProcessedState::cast_ref(&caps[2]).clone(),
+                        );
+                        lean_obj::closure::est_out(
+                            r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj()),
+                        )
+                    },
+                );
+                lean_calls::lean::importing_flag::with_importing::<Obj>(act.into_obj())?;
+                // `withImporting` resets the initializer-execution flag; the slow path of
+                // `Language.Lean.process` needs it set. Restore it.
+                run_frontend_unsafe_7();
+            }
+            LOption::some(snap)
+        }
+        None => LOption::none(),
+    };
+    let snap = crate::language::lean::main::process(setup.into_obj(), old_q, &ctx);
+    let snaps = crate::language::basic::to_snapshot_tree(
+        Value::from_obj(
+            crate::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
+        ),
+        snap.clone().into_obj(),
+    );
+    let severity_overrides = error_on_kinds.iter().fold(
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty(),
+        // `MessageSeverity.error`
+        |m, k| m.insert(lean_containers::name::quick_cmp, k.clone(), Obj::boxed(2)),
+    );
+    // reporting should be done before any early exit from the function
+    let has_errors = lean_calls::lean::language::basic::run_and_report(
+        snaps.clone(),
+        &opts,
+        json_output,
+        severity_overrides.as_obj(),
+    )?;
+    let Some(cmd_state) = crate::language::lean::main::wait_for_final_cmd_state_q(snap.clone())
+        .get()
+        .cloned()
+    else {
+        return Ok(LOption::none());
+    };
+    let mut env = cmd_state.env().clone();
+    let final_opts = lean_calls::init::data::list::basic_aux::head_bang(
+        lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+        cmd_state.scopes(),
+    )
+    .opts()
+    .clone();
+    // the fold cannot fail as `waitForFinalCmdState?` succeeded, so the header was processed
+    let collect = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
+        let acc = LArray::<Obj>::cast_ref(&args[0]).clone();
+        let s = CommandParsedSnapshot::cast_ref(&args[1]);
+        let r: CommandResultSnapshot = task_get(s.elab_snap().result_snap());
+        let mut all: Vec<Obj> = acc.iter().cloned().collect();
+        all.extend(
+            r.code_quality_entry_tasks()
+                .iter()
+                .map(|t| t.clone().into_obj()),
+        );
+        LArray::from_vec(all).into_obj()
+    });
+    let tasks = crate::language::lean::main::fold_cmd_snaps_q(
+        snap.clone(),
+        LArray::<Obj>::new().into_obj(),
+        collect.into_obj(),
+    );
+    let tasks = tasks
+        .get()
+        .map_or_else(LArray::<Obj>::new, |t| LArray::cast_ref(t).clone());
+    for task in tasks.iter() {
+        let f = lean_obj::closure::Closure::from_fn_with(vec![task.clone()], 1, |caps, args| {
+            let entries = LArray::<Obj>::cast_ref(&args[0]).clone();
+            let more = lean_types::Task::<LArray<Obj>>::cast_ref(&caps[0])
+                .get()
+                .clone();
+            let mut all: Vec<Obj> = entries.iter().cloned().collect();
+            all.extend(more.iter().cloned());
+            LArray::from_vec(all).into_obj()
+        });
+        let ext: lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> =
+            Value::from_obj(code_quality::CODE_QUALITY_LOG_EXT.get().clone());
+        let async_mode = ext.to_env_extension().async_mode().clone();
+        env = lean_calls::lean::environment::persistent_env_extension_modify_state(
+            ext,
+            env,
+            f.into_obj(),
+            &async_mode,
+            Name::anonymous(),
+            true,
+            lean_types::lean::environment::WriteLog::missing(),
+        );
+    }
+    // Saves `snapToSave` wrapped with the init-mod indices used on load, and the `.deps` helper.
+    let save_snap =
+        |incr_file: &FilePath, snap_to_save: HeaderParsedSnapshot| -> Result<(), IoError> {
+            let to_save = lean_types::lean::elab::frontend::IncrSnapshot::mk(
+                snap_to_save,
+                lean_calls::lean::compiler::init_attr::get_regular_init_attr_mod_idxs(&env),
+            );
+            let compactor = run_frontend_unsafe_12(&env, incr_file, &to_save)?;
+            let module_arts =
+                regions_to_module_artifacts(lean_calls::lean::environment::header(&env).regions());
+            let json = lean_calls::lean::data::json::from_to_json::basic::array_to_json(
+                lean_calls::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
+                    .get()
+                    .clone(),
+                module_arts,
+            );
+            lean_calls::init::system::io::write_file(
+                &lean_calls::init::system::file_path::add_extension(
+                    incr_file.clone(),
+                    &LString::new("deps"),
+                ),
+                &lean_calls::lean::data::json::printer::compress(json),
+            )?;
+            lean_calls::init::system::io::forget(compactor);
+            Ok(())
+        };
+    // save full incremental snapshot for next invocation
+    if let Some(incr_file) = incr_save_file_name_q.get() {
+        // Per-command `CancelToken`s are left unresolved on success; fire them all before save.
+        resolve_cancel_tokens_for_save(&crate::language::basic::to_snapshot_tree(
+            Value::from_obj(
+                crate::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
+            ),
+            snap.clone().into_obj(),
+        ));
+        save_snap(incr_file, snap.clone())?;
+    }
+    // save header-only snapshot (skips elaborated command bodies)
+    if let Some(incr_file) = incr_header_save_file_name_q.get() {
+        save_snap(
+            incr_file,
+            crate::language::lean::main::truncate_to_header(snap.clone()),
+        )?;
+    }
+    // stats should be displayed even if there are (non-import) errors
+    if print_stats {
+        lean_calls::lean::environment::display_stats(env.clone())?;
+    }
+    if has_errors {
+        return Ok(LOption::none());
+    }
+    if let Some(olean_file_name) = olean_file_name_q.get() {
+        let act = lean_obj::closure::Closure::from_fn_with(
+            vec![
+                snaps.clone().into_obj(),
+                input_ctx.file_map().clone().into_obj(),
+                env.clone().into_obj(),
+                final_opts.clone().into_obj(),
+                olean_file_name.clone().into_obj(),
+            ],
+            1,
+            |caps, _| {
+                let command_lints = collect_command_lints(
+                    SnapshotTree::cast_ref(&caps[0]).clone(),
+                    LOption::none(),
+                    LArray::new(),
+                );
+                let env = lean_calls::lean::linter::persistent_lint_log::record_lints(
+                    lean_types::lean::data::position::FileMap::cast_ref(&caps[1]),
+                    Value::from_obj(caps[2].clone()),
+                    &command_lints,
+                );
+                let write_ir = !bool_option(
+                    lean_types::lean::data::options::Options::cast_ref(&caps[3]),
+                    lean_calls::lean::compiler::options::POSTPONE_COMPILE.get(),
+                );
+                let r = lean_calls::lean::environment::write_module(
+                    env,
+                    FilePath::cast_ref(&caps[4]).clone(),
+                    write_ir,
+                );
+                lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
+            },
+        );
+        lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, Obj>(
+            &LString::new(".olean serialization"),
+            &final_opts,
+            act.into_obj(),
+            Name::anonymous(),
+        )?;
+    }
+    if let Some(ilean_file_name) = ilean_file_name_q.get() {
+        let trees: Vec<lean_types::lean::elab::info_tree::types::InfoTree> =
+            crate::language::basic::get_all(snaps.clone())
+                .iter()
+                .filter_map(|s| s.info_tree_q().get().cloned())
+                .collect();
+        let references = lean_calls::lean::server::references::find_module_refs(
+            input_ctx.file_map().clone(),
+            &LArray::from_vec(trees),
+            false,
+            false,
+        );
+        let refs = lean_calls::lean::server::references::module_refs_to_lsp_module_refs(
+            references.into_obj(),
+        );
+        let ilean = lean_types::lean::server::references::Ilean::mk(
+            Nat::small(5),
+            main_module_name.clone(),
+            lean_calls::lean::server::references::collect_imports(
+                lean_types::init::prelude::TSyntax::mk(snap.stx().clone()),
+            ),
+            Value::from_obj(refs.fst().clone()),
+            Value::from_obj(refs.snd().clone()),
+        );
+        let inst = lean_calls::lean::server::references::INST_TO_JSON_ILEAN.get();
+        use lean_types::lean::data::json::from_to_json::basic::ToJsonApi as _;
+        let json = lean_obj::closure::Closure::cast_ref(inst.to_json()).apply1(ilean.into_obj());
+        lean_calls::init::system::io::write_file(
+            ilean_file_name,
+            &lean_calls::lean::data::json::printer::compress(Value::from_obj(json)),
+        )?;
+    }
+    let profiler_output = lean_calls::lean::util::trace::OUTPUT.get();
+    let out = match lean_calls::lean::data::options::find_q(&opts, profiler_output.name()).get() {
+        Some(v) => match v.view() {
+            lean_types::lean::data::kv_map::DataValueView::OfString { v } => Some(v.clone()),
+            _ => None,
+        },
+        None => None,
+    };
+    let export =
+        |snaps: &SnapshotTree| -> Result<lean_types::lean::util::profiler::Profile, IoError> {
+            let trace_states: Vec<lean_types::lean::util::trace::TraceState> =
+                crate::language::basic::get_all(snaps.clone())
+                    .iter()
+                    .map(|s| s.traces().clone())
+                    .collect();
+            lean_calls::lean::util::profiler::firefox_profile_export(
+                lean_calls::init::data::to_string::name::to_string(main_module_name.clone(), true),
+                start_time,
+                &LArray::from_vec(trace_states),
+                &opts,
+            )
+        };
+    if let Some(out) = out {
+        let profile = export(&snaps)?;
+        lean_calls::init::system::io::write_file(
+            &FilePath::mk(out),
+            &lean_calls::lean::data::json::printer::compress(
+                lean_calls::lean::util::profiler::firefox_profile_to_json(profile),
+            ),
+        )?;
+    } else if bool_option(&final_opts, lean_calls::lean::util::trace::SERVE.get()) {
+        let profile = export(&snaps)?;
+        lean_calls::lean::util::profiler_server::firefox_profile_serve(
+            lean_calls::lean::data::json::printer::compress(
+                lean_calls::lean::util::profiler::firefox_profile_to_json(profile),
+            ),
+        )?;
+    }
+    // no point in freeing the snapshot graph and all referenced data this close to process exit
+    lean_calls::init::system::io::forget(snaps);
+    Ok(LOption::some(env))
+}
+
+mod code_quality {
+    lean_obj::global! {
+        /// `Lean.Linter.codeQualityLogExt`.
+        pub static CODE_QUALITY_LOG_EXT: lean_obj::Obj = "l_Lean_Linter_codeQualityLogExt";
+    }
+}

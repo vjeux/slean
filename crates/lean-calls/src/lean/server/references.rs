@@ -168,3 +168,8 @@ lean_obj::global! {
     /// `Lean.Server.instToJsonIlean`
     pub static INST_TO_JSON_ILEAN: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::references::Ilean> = "l_Lean_Server_instToJsonIlean";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Server.ModuleRefs.toLspModuleRefs` (calls-aux.txt)
+    pub fn module_refs_to_lsp_module_refs(refs: lean_obj::Obj) -> lean_types::Prod<lean_obj::Obj, lean_obj::Obj> = "l_Lean_Server_ModuleRefs_toLspModuleRefs"(refs);
+}

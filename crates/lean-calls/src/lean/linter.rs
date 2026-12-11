@@ -3,4 +3,5 @@ pub mod basic;
 pub mod deprecated;
 pub mod env_linter;
 pub mod init;
+pub mod persistent_lint_log;
 pub mod unused_variables;
