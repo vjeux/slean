@@ -1,0 +1,15 @@
+[package]
+name = "lean-derive"
+description = "Derive macros for the instances Lean's deriving handlers generate (spec 002 FR17): invoked on generated lean-types, never written by hand"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "3", features = ["full"] }

@@ -1,0 +1,49 @@
+//! Port of `Lean.Compiler.IR` (`src/Lean/Compiler/IR.lean`): the IR pipeline's entry point. The
+//! trace classes' registrations stay Lean's.
+
+use crate::compiler::ir::checker::check_decls;
+use crate::compiler::ir::compiler_m::{add_decls, log_decls};
+use crate::compiler::ir::meta::infer_meta;
+use crate::compiler::ir::sorry::update_sorry_dep;
+use lean_obj::LArray;
+use lean_types::lean::compiler::ir::basic::Decl;
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CoreM;
+
+slean_core::static_name! {
+    INIT = "init";
+    RESULT = "result";
+}
+
+/// `Lean.IR.compile`: checks the IR of `decls`, records their `sorry` dependencies, adds them to
+/// the environment and infers their `meta` closure.
+pub fn compile(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Result<LArray<Decl>, Exception> {
+    log_decls(m, INIT.get().clone(), decls.clone())?;
+    check_decls(m, decls.clone())?;
+    let decls = update_sorry_dep(m, decls)?;
+    log_decls(m, RESULT.get().clone(), decls.clone())?;
+    add_decls(m, &decls)?;
+    infer_meta(m, &decls)?;
+    Ok(decls)
+}
+
+slean_core::static_name! {
+    COMPILER_IR = "compiler.ir";
+    COMPILER_IR_INIT = "compiler.ir.init";
+    COMPILER_IR_RESULT = "compiler.ir.result";
+}
+
+/// `builtin_initialize registerTraceClass `compiler.ir; …`: its `initFn` (`ref := decl_name%`, the
+/// `initFn`'s own name).
+pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_calls::lean::util::trace::register_trace_class;
+    let r = crate::hygienic_private_name(
+        &["Lean", "Compiler", "IR"],
+        &["Lean", "IR", "initFn"],
+        640659120,
+        2,
+    );
+    register_trace_class(COMPILER_IR.get().clone(), false, r.clone())?;
+    register_trace_class(COMPILER_IR_INIT.get().clone(), true, r.clone())?;
+    register_trace_class(COMPILER_IR_RESULT.get().clone(), true, r)
+}

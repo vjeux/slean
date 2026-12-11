@@ -1,0 +1,11 @@
+{"module": "Lean.Server.Completion.CompletionCollectors", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.CompletionCollectors","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_Completion_CompletionCollectors"},
+{"boxed":"l_Lean_Server_Completion_dotCompletion___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.dotCompletion","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_dotCompletion"},
+{"boxed":"l_Lean_Server_Completion_dotIdCompletion___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.dotIdCompletion","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_dotIdCompletion"},
+{"boxed":"l_Lean_Server_Completion_endSectionCompletion___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.endSectionCompletion","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_endSectionCompletion"},
+{"boxed":"l_Lean_Server_Completion_errorNameCompletion___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.errorNameCompletion","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_errorNameCompletion"},
+{"boxed":"l_Lean_Server_Completion_fieldIdCompletion___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.fieldIdCompletion","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_fieldIdCompletion"},
+{"boxed":"l_Lean_Server_Completion_idCompletion___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.idCompletion","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_idCompletion"},
+{"boxed":"l_Lean_Server_Completion_optionCompletion___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.optionCompletion","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_optionCompletion"},
+{"boxed":"l_Lean_Server_Completion_tacticCompletion___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.tacticCompletion","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_tacticCompletion"}
+]}

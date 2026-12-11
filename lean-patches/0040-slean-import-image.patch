@@ -1,0 +1,151 @@
+diff --git a/src/Lean/Elab/Import.lean b/src/Lean/Elab/Import.lean
+index 1335a89..c3dc134 100644
+--- a/src/Lean/Elab/Import.lean
++++ b/src/Lean/Elab/Import.lean
+@@ -9,6 +9,7 @@ prelude
+ public import Lean.Parser.Module
+ meta import Lean.Parser.Module
+ import Lean.Compiler.ModPkgExt
++import Lean.Compiler.InitAttr
+ public import Lean.DeprecatedModule
+ import Init.Data.String.Modify
+ 
+@@ -138,6 +139,50 @@ where
+       go parent messages
+     | .num parent _, messages => go parent messages
+ 
++/--
++slean: whether shared libraries that can hold compiled modules were loaded (an ahead-of-time
++library, `loadDynlib`, a plugin). A hit then runs every module's native initializer, as
++`finalizeImport` does; otherwise only the modules with `[init]` work run theirs.
++-/
++@[extern "slean_import_image_native_inits"]
++private opaque importImageNativeInits : IO Bool
++
++/--
++slean (lean-patches/0040): `importModules (loadExts := true)`, mapping the environment back from
++slean's heap image cache when an identical import was saved earlier (`Lean.importImageLoad`) and
++offering it otherwise (`Lean.importImageSave`). As with `--incr-load`, the imported modules'
++initializers still run on a hit. Only persistent environments (`leakEnv`) are cached: an image's
++objects are persistent.
++-/
++private def importModulesWithImage (imports : Array Import) (opts : Options) (trustLevel : UInt32)
++    (plugins : Array Plugin) (leakEnv : Bool) (level : OLeanLevel) (arts : NameMap ImportArtifacts) :
++    IO Environment := do
++  if !leakEnv || !(← isInitializerExecutionEnabled) then
++    return ← importModules (leakEnv := leakEnv) (loadExts := true) (level := level)
++      imports opts trustLevel plugins arts
++  profileitIO "import" opts do
++    for imp in imports do
++      if imp.module matches .anonymous then
++        throw <| IO.userError "import failed, trying to import module with anonymous name"
++    withImporting do
++      plugins.forM fun {path, initFn?} => Lean.loadPlugin path initFn?
++      let (_, s) ← importModulesCore (globalLevel := level) imports arts |>.run
++      let (moduleNames, regions) := s.imageKey
++      -- the import level; `leakEnv` and `loadExts` are set
++      let flags : UInt32 := 0x300 ||| match level with
++        | .exported => 0
++        | .server => 1
++        | .private => 2
++      if let some env ← importImageLoad imports opts trustLevel flags moduleNames regions then
++        let mods := if (← importImageNativeInits) then Array.range env.header.modules.size
++          else getRegularInitAttrModIdxs env
++        unsafe Lean.runInitAttrsForModules env mods opts
++        return env
++      let env ← finalizeImport (leakEnv := true) (loadExts := true) (level := level)
++        s imports opts trustLevel
++      discard <| importImageSave imports opts trustLevel flags moduleNames regions env
++      return env
++
+ def processHeaderCore
+     (startPos : String.Pos.Raw) (imports : Array Import) (isModule : Bool)
+     (opts : Options) (messages : MessageLog) (inputCtx : Parser.InputContext)
+@@ -155,9 +200,7 @@ def processHeaderCore
+   else
+     .private
+   let (env, messages) ← try
+-    let env ←
+-      importModules (leakEnv := leakEnv) (loadExts := true) (level := level)
+-        imports opts trustLevel plugins arts
++    let env ← importModulesWithImage imports opts trustLevel plugins leakEnv level arts
+     pure (env, messages)
+   catch e =>
+     let env ← mkEmptyEnvironment
+diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
+index aa408bd..fe480d8 100644
+--- a/src/Lean/Environment.lean
++++ b/src/Lean/Environment.lean
+@@ -2832,6 +2832,33 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
+     realizeMapRef := (← IO.mkRef {})
+   } }
+ 
++/--
++slean (lean-patches/0040): the environment `finalizeImport` built for an earlier identical import,
++mapped back from slean's heap image cache; `none` (the C default) when there is none. `flags`
++packs the other arguments `finalizeImport`'s result depends on.
++-/
++@[extern "slean_import_image_load"]
++opaque importImageLoad (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
++    (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion) :
++    IO (Option Environment)
++
++/--
++slean (lean-patches/0040): offers `finalizeImport`'s result to slean's heap image cache, under the
++same key as `importImageLoad`; `false` (the C default) when nothing was saved.
++-/
++@[extern "slean_import_image_save"]
++opaque importImageSave (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
++    (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion)
++    (env : @& Environment) : IO Bool
++
++/--
++slean (lean-patches/0040): the module closure of an import and its regions, as `finalizeImport`
++computes them: the key of an import image.
++-/
++def ImportState.imageKey (s : ImportState) : Array Name × Array CompactedRegion :=
++  let modules := s.moduleNames.filterMap (s.moduleNameMap[·]?)
++  (s.moduleNames, modules.flatMap (·.parts.map (·.2)) ++ modules.flatMap (·.irParts.map (·.2)))
++
+ /--
+ Creates environment object from given imports.
+ 
+diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
+index 32e46ee..3b3b46e 100644
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -3007,5 +3007,20 @@ extern "C" LEAN_EXPORT obj_res slean_import_const_maps(b_obj_arg, b_obj_arg, b_o
+     return lean_box(0);
+ }
+ 
++// slean's lean-patches/0040 (`Lean.importImageLoad`, `Lean.importImageSave` in `Lean/Environment.lean`):
++// no heap image cache, so `processHeaderCore` always imports. slean's own link replaces these.
++extern "C" LEAN_EXPORT obj_res slean_import_image_load(b_obj_arg, b_obj_arg, uint32, uint32, b_obj_arg, b_obj_arg) {
++    return lean_io_result_mk_ok(lean_box(0));
++}
++
++extern "C" LEAN_EXPORT obj_res slean_import_image_save(b_obj_arg, b_obj_arg, uint32, uint32, b_obj_arg, b_obj_arg, b_obj_arg) {
++    return lean_io_result_mk_ok(lean_box(0));
++}
++
++// `importImageNativeInits` in `Lean/Elab/Import.lean`: unused without an image.
++extern "C" LEAN_EXPORT obj_res slean_import_image_native_inits() {
++    return lean_io_result_mk_ok(lean_box(0));
++}
++
+ 
+ }
+diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
+index da400df..11cd3d8 100644
+--- a/stage0/src/runtime/object.cpp
++++ b/stage0/src/runtime/object.cpp
+@@ -3007,6 +3007,9 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
+ // slean's lean-patches/0002: boxed entry point of `Lean.importConstMaps`, for the stage0
+ // interpreter running stage1 code: `none` (Lean builds the maps itself).
+ extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_arg extra, obj_arg pub, obj_arg) { lean_dec(md); lean_dec(extra); lean_dec(pub); return lean_box(0); }
++// lean-patches/0040: `Lean.importImageLoad` (`none`) and `Lean.importImageSave` (`false`).
++extern "C" LEAN_EXPORT obj_res l_Lean_importImageLoad___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); return lean_io_result_mk_ok(lean_box(0)); }
++extern "C" LEAN_EXPORT obj_res l_Lean_importImageSave___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions, obj_arg env) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); lean_dec(env); return lean_io_result_mk_ok(lean_box(0)); }
+ 
+ 
+ }
