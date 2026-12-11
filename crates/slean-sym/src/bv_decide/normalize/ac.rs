@@ -422,3 +422,54 @@ pub fn entry_canonicalize_with_sharing(d: &mut SimpM<'_>, p: Expr, lhs: Expr, rh
 pub fn entry_bv_ac_nfpost(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
     bv_ac_nfpost(d, &e)
 }
+
+// ----- `Op`'s entries (its runtime form is the width: a one-field constructor)
+
+type AcOp = lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op;
+
+/// The width an `Op` holds (`.mul w`: a one-field constructor, the width itself at run time).
+fn op_of(op: AcOp) -> Op {
+    Op {
+        w: <Expr as lean_obj::Value>::from_obj(op.into_obj()),
+    }
+}
+
+lean_obj::import! {
+    /// `Op.instToMessageData._lam_0`, as the instance holds it.
+    pap fn op_to_message_data_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_Op_instToMessageData___lam__0" / 1;
+}
+
+/// `Op.toExpr op`.
+pub fn entry_op_to_expr(op: AcOp) -> Expr {
+    op_of(op).to_expr()
+}
+
+/// `Op.neutralElement op`.
+pub fn entry_op_neutral_element(op: AcOp) -> Expr {
+    op_of(op).neutral_element()
+}
+
+/// `Op.isSameKind op op'`.
+pub fn entry_op_is_same_kind(op: &AcOp, e: Expr) -> bool {
+    op_of(op.clone()).is_same_kind(&e)
+}
+
+/// `Op.isSameKind op op'` (the operator unused).
+pub fn entry_op_is_same_kind_red_arg(e: lean_obj::Obj) -> u8 {
+    Op::of_expr_q(&<Expr as lean_obj::Value>::from_obj(e)).is_some() as u8
+}
+
+/// `Op.instToMessageData._lam_0 op`: `m!"{toExpr op}"`.
+pub fn entry_op_to_message_data(op: lean_obj::Obj) -> MessageData {
+    Op {
+        w: <Expr as lean_obj::Value>::from_obj(op),
+    }
+    .msg()
+}
+
+/// `instance : ToMessageData Op`.
+pub fn inst_to_message_data_op() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    op_to_message_data_pap().into_obj()
+}
