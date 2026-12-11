@@ -274,3 +274,12 @@ pub fn is_inaccessible_private_name<'a, H: TraceM<'a>>(h: &mut H, n: &Name) -> C
         }
     }
 }
+
+/// `throwError msg` (src/Lean/Exception.lean) at a monad whose `AddErrorMessageContext` is its
+/// `addMessageContext` (`CoreM`, `MetaM` and the layers between): the error at the current
+/// reference.
+pub fn throw_error<'a, H: TraceM<'a>, T>(h: &mut H, msg: MessageData) -> CoreResult<T> {
+    let r = h.trace_core().ctx().r#ref().clone();
+    let msg = h.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}

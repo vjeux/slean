@@ -667,13 +667,19 @@ fn visit_app(m: &mut MetaM<'_>, f: Expr, args: Vec<Expr>) -> R<Expr> {
     Ok(result)
 }
 
-lean_obj::import! {
-    /// `getConstInfo c` at `MetaM`, as compiled `toLCNFType.visitApp` specializes it.
-    pub(crate) fn get_const_info(m: &mut MetaM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00__private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_toLCNFType_visitApp_spec__4"(c, m..4);
-    /// `throwError msg` at `MetaM`, as compiled `toLCNFType.visitApp` specializes it.
-    fn throw_error_meta(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00__private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_toLCNFType_visitApp_spec__5___redArg"(msg, m..4);
+/// `getConstInfo c` at `MetaM`: slean_core's.
+pub(crate) fn get_const_info(
+    m: &mut MetaM<'_>,
+    c: Name,
+) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
+    slean_core::rt::monad_env::get_const_info(m, c)
+}
+/// `throwError msg` at `MetaM`: slean_core's.
+fn throw_error_meta(
+    m: &mut MetaM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, Exception> {
+    slean_core::rt::monad_env::throw_error(m, msg)
 }
 
 fn throw_meta_error(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Exception {

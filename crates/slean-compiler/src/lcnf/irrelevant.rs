@@ -82,10 +82,12 @@ pub mod entries {
     }
 }
 
-lean_obj::import! {
-    /// `getConstInfo declName` (CoreM), as this module's compiled code specializes it.
-    fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00__private_Lean_Compiler_LCNF_Irrelevant_0__Lean_Compiler_LCNF_getRelevantCtorFields_x3f_spec__0"(c, m..2);
+/// `getConstInfo declName` (CoreM): slean_core's.
+fn get_const_info(
+    m: &mut CoreM<'_>,
+    c: Name,
+) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
+    slean_core::rt::monad_env::get_const_info(m, c)
 }
 
 lean_obj::import! {
