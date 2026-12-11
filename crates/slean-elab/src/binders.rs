@@ -1373,12 +1373,7 @@ pub fn check_match_alt_pattern_counts(
                     indent_d(sep_pats(first.patterns())),
                 ])
             };
-            lean_calls::lean::elab::binders::throw_error_at_check_match_alt_pattern_counts(
-                m,
-                first.lhs(),
-                msg,
-            )?;
-            return Ok(());
+            return core_meta_throw_error_at(m, first.lhs(), msg);
         }
     }
     for view in &views {
@@ -1396,12 +1391,7 @@ pub fn check_match_alt_pattern_counts(
                 text(":"),
                 indent_d(sep_pats(first.patterns())),
             ]);
-            lean_calls::lean::elab::binders::throw_error_at_check_match_alt_pattern_counts(
-                m,
-                view.lhs(),
-                msg,
-            )?;
-            return Ok(());
+            return core_meta_throw_error_at(m, view.lhs(), msg);
         }
     }
     Ok(())
@@ -2576,7 +2566,11 @@ pub fn quote_auto_tactic(
             val, preresolved, ..
         } => {
             let s = lean_calls::init::data::to_string::name::to_string(val.clone(), true);
-            let pre = lean_calls::lean::elab::binders::list_to_expr_aux_at_quote_auto_tactic(
+            // `toExpr preresolved` (`instToExprList`: `List.toExprAux` over `instToExprPreresolved`).
+            let pre = lean_calls::lean::to_expr::list_to_expr_aux(
+                lean_calls::lean::to_expr::INST_TO_EXPR_PRERESOLVED
+                    .get()
+                    .clone(),
                 &k[7],
                 k[8].clone(),
                 preresolved.clone(),
@@ -2591,21 +2585,13 @@ pub fn quote_auto_tactic(
         }
         SyntaxView::Node { kind, args, .. } => {
             if lean_calls::lean::syntax::is_antiquot(&stx) {
-                lean_calls::lean::elab::binders::throw_error_at_quote_auto_tactic(
+                return core_meta_throw_error_at(
                     m,
                     &stx,
                     text("invalid auto tactic, antiquotation is not allowed"),
-                )?;
-                unreachable!("throwErrorAt returns no value")
+                );
             }
-            let quoted = lean_calls::lean::elab::binders::quote_auto_tactic_args_loop(
-                m,
-                kind,
-                args,
-                args.len(),
-                0,
-                k[3].clone(),
-            )?;
+            let quoted = quote_auto_tactic_args(m, kind, args, k[3].clone(), &k[4])?;
             Ok(mk_app3(
                 k[5].clone(),
                 k[1].clone(),
@@ -2614,13 +2600,7 @@ pub fn quote_auto_tactic(
             ))
         }
         SyntaxView::Atom { val, .. } => Ok(mk_app(k[6].clone(), mk_str_lit(val.clone()))),
-        _ => {
-            lean_calls::lean::elab::binders::throw_error_at_quote_auto_tactic_missing(
-                m,
-                text("invalid auto tactic, tactic is missing"),
-            )?;
-            unreachable!("throwError returns no value")
-        }
+        _ => core_meta_throw_error(m, text("invalid auto tactic, tactic is missing")),
     }
 }
 
@@ -2638,10 +2618,7 @@ pub fn declare_tactic_syntax(
     crate::term::term_elab_m::with_fresh_macro_scope_r(m, move |m| {
         let name = match name_q.get().cloned() {
             Some(n) => n,
-            None => lean_calls::lean::elab::binders::mk_aux_decl_name_at_declare_tactic_syntax(
-                m,
-                crate::quot::name(&["_auto"]),
-            )?,
+            None => term_mk_aux_decl_name(m, crate::quot::name(&["_auto"])),
         };
         let ty = lean_calls::lean::expr::mk_const(
             crate::quot::name(&["Lean", "Syntax"]),
@@ -2796,4 +2773,77 @@ pub fn with_let_decl_spec(
                 .map_err(Exception::from_obj)
         },
     )
+}
+
+/// `throwErrorAt ref msg` at `CoreM` or `MetaM` (their `AddErrorMessageContext`: the message
+/// context only, partial or full): `ref` when it has a position, else the current reference.
+fn core_meta_throw_error_at<'a, H: slean_core::rt::trace::TraceM<'a>, T>(
+    h: &mut H,
+    r: &Syntax,
+    msg: MessageData,
+) -> TermResult<T> {
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    let current = h.trace_core().ctx().r#ref().clone();
+    let r = lean_calls::init::prelude::replace_ref(r, &current);
+    let msg = h.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `throwError msg` at `CoreM` or `MetaM`.
+fn core_meta_throw_error<'a, H: slean_core::rt::trace::TraceM<'a>, T>(
+    h: &mut H,
+    msg: MessageData,
+) -> TermResult<T> {
+    use lean_types::lean::core_m::ContextApi as _;
+    let current = h.trace_core().ctx().r#ref().clone();
+    core_meta_throw_error_at(h, &current, msg)
+}
+
+/// `quoteAutoTactic`'s loop over a node's arguments: each quoted and pushed (`Array.push`) onto
+/// the array expression, an antiquotation splice in a `null` node refused.
+fn quote_auto_tactic_args(
+    m: &mut lean_types::monad::CoreM<'_>,
+    kind: &Name,
+    args: &LArray<Syntax>,
+    init: Expr,
+    push: &Expr,
+) -> TermResult<Expr> {
+    let ty = lean_calls::lean::expr::mk_const(
+        crate::quot::name(&["Lean", "Syntax"]),
+        lean_types::List::nil(),
+    );
+    let null_kind = lean_calls::init::prelude::NULL_KIND.get();
+    let mut acc = init;
+    for arg in args.iter() {
+        if name_beq(kind, null_kind)
+            && (lean_calls::lean::syntax::is_antiquot_suffix_splice(arg)
+                || lean_calls::lean::syntax::is_antiquot_splice(arg))
+        {
+            return core_meta_throw_error_at(
+                m,
+                arg,
+                text("invalid auto tactic, antiquotation is not allowed"),
+            );
+        }
+        let quoted = quote_auto_tactic(m, arg.clone())?;
+        acc = lean_calls::lean::expr::mk_app3(push.clone(), ty.clone(), acc, quoted);
+    }
+    Ok(acc)
+}
+
+/// `mkAuxDeclName kind` at `TermElabM` (`CoreM`'s declaration name generator): a name unique in
+/// the environment, the generator advanced.
+fn term_mk_aux_decl_name(m: &mut TermM<'_>, kind: Name) -> Name {
+    use lean_types::lean::core_m::StateApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = m.inner().inner().env().clone();
+    let ngen = m.inner().inner().with_state(|s| s.aux_decl_n_gen().clone());
+    let p = lean_calls::lean::core_m::mk_unique_name(env, ngen, kind);
+    let (n, ngen) = (p.fst().clone(), p.snd().clone());
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_aux_decl_n_gen(ngen));
+    n
 }
