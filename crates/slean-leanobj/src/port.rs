@@ -121,10 +121,38 @@ pub enum Plan {
 /// the originals throughout, so each comparison is between the whole Rust path and the whole
 /// Lean path, and a call nested d deep costs two runs, not 2^d (parser combinators nest dozens
 /// deep).
+///
+/// The side is per thread, so a task one run starts (or a thread it wakes) runs outside it. While
+/// any thread's comparison runs, such a call runs the original alone, its nested calls included
+/// ([`Plan::Skip`]): compared, it would run both sides of the tasks it starts again, and work that
+/// starts tasks recursively (a snapshot tree's `cancelRec`, `forM`, `foldM`) would double at
+/// every level.
 pub fn plan() -> Plan {
     match SIDE.with(|s| s.get()) {
         Some(side) => Plan::Only(side),
+        None if COMPARING.load(Ordering::SeqCst) > 0 => Plan::Skip,
         None => Plan::Compare,
+    }
+}
+
+/// Compared calls running now, on any thread (see [`plan`]).
+static COMPARING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A compared call running, for its lifetime (unwinding included): calls outside any side wait
+/// their turn ([`plan`]).
+pub struct Comparing(());
+
+impl Comparing {
+    /// Marks a compared call running until the value drops.
+    pub fn begin() -> Comparing {
+        COMPARING.fetch_add(1, Ordering::SeqCst);
+        Comparing(())
+    }
+}
+
+impl Drop for Comparing {
+    fn drop(&mut self) {
+        COMPARING.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -652,6 +680,7 @@ pub fn object(
         Plan::Skip => return as_side(Side::Lean, lean),
         Plan::Compare => {}
     }
+    let _comparing = Comparing::begin();
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let h0 = heartbeats();
     take_refs(owned);
@@ -723,6 +752,7 @@ pub fn scalar<T: PartialEq + std::fmt::Debug>(
         Plan::Skip => return as_side(Side::Lean, lean),
         Plan::Compare => {}
     }
+    let _comparing = Comparing::begin();
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let h0 = heartbeats();
     take_refs(owned);
@@ -1409,7 +1439,54 @@ mod log_cap_tests {
 
 #[cfg(test)]
 mod plan_tests {
-    use super::{Plan, Side, as_side, plan};
+    use super::{Comparing, Plan, Side, as_side, plan};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    /// Held by the tests that read the plan: a comparison another test runs would make theirs a
+    /// skip.
+    static PLAN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// Two checked entry points structured as `object` is, calling each other `d` deep: each run
+    /// starts a task (a thread here) that calls the other entry point and waits for it. Returns
+    /// through `calls` the calls made.
+    fn tasked(d: u32, calls: &AtomicU64) {
+        calls.fetch_add(1, Ordering::SeqCst);
+        if d == 0 {
+            return;
+        }
+        let run = || std::thread::scope(|s| drop(s.spawn(|| tasked_other(d - 1, calls))));
+        match plan() {
+            Plan::Only(_) => run(),
+            Plan::Skip => as_side(Side::Lean, run),
+            Plan::Compare => {
+                let _comparing = Comparing::begin();
+                as_side(Side::Port, run);
+                as_side(Side::Lean, run);
+            }
+        }
+    }
+
+    fn tasked_other(d: u32, calls: &AtomicU64) {
+        tasked(d, calls)
+    }
+
+    /// spec 002 FR10: a task one run of a compared call starts runs outside that run's side; it
+    /// runs the original alone, so mutually recursive entry points that start tasks cost two runs
+    /// of the outermost call, not 2^depth.
+    #[test]
+    fn calls_in_tasks_of_a_compared_call_run_one_side() {
+        let _plan = PLAN.lock().unwrap_or_else(|e| e.into_inner());
+        let calls = AtomicU64::new(0);
+        tasked(12, &calls);
+        assert_eq!(calls.load(Ordering::SeqCst), 1 + 2 * 12);
+        assert_eq!(plan(), Plan::Compare, "nothing is compared any more");
+        let skipped = {
+            let _comparing = Comparing::begin();
+            std::thread::spawn(plan).join().unwrap()
+        };
+        assert_eq!(skipped, Plan::Skip);
+        assert_eq!(std::thread::spawn(plan).join().unwrap(), Plan::Compare);
+    }
 
     /// A checked entry point nested `d` deep, structured as `object` is: compare at the outermost
     /// level (one run of each side), run one side when nested. Returns the calls made.
@@ -1442,6 +1519,7 @@ mod plan_tests {
     /// count is per function, and the others run the original alone.
     #[test]
     fn check_mode_samples_calls_per_function() {
+        let _plan = PLAN.lock().unwrap_or_else(|e| e.into_inner());
         assert!((0..100).all(|n| super::sampled(n, 100, 100)));
         assert!(!(101..200).any(|n| super::sampled(n, 100, 100)));
         assert!(super::sampled(100, 100, 100) && super::sampled(200, 100, 100));
@@ -1465,6 +1543,7 @@ mod plan_tests {
 
     #[test]
     fn nested_checked_calls_run_one_side() {
+        let _plan = PLAN.lock().unwrap_or_else(|e| e.into_inner());
         let mut calls = 0;
         nested(20, &mut calls);
         assert_eq!(calls, 1 + 2 * 20);

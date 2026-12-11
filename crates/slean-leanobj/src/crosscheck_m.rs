@@ -346,6 +346,7 @@ pub unsafe fn monadic_unless(
         port::Plan::Skip => return port::as_side(port::Side::Lean, lean),
         port::Plan::Compare => {}
     }
+    let _comparing = port::Comparing::begin();
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let c = unsafe { compare(refs, owned, port, lean) };
     if skip(c.result) {
@@ -414,6 +415,7 @@ pub unsafe fn monadic_cells(
         port::Plan::Skip => return port::as_side(port::Side::Lean, lean),
         port::Plan::Compare => {}
     }
+    let _comparing = port::Comparing::begin();
     // SAFETY: `restored` are live references (the caller's contract) or placeholders, which
     // `live_refs` drops. Each restored cell is held by a reference of ours until its final state is
     // stored back: an owned slot's cell would otherwise be freed when `compare` releases the
