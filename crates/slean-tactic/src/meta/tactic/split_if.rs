@@ -262,8 +262,8 @@ pub fn find_split(
     find_split_go(m, &e, kind, exception_set)
 }
 
-/// `findSplit?.go e`.
-fn find_split_go(
+/// `findSplit?.find? e`: the first candidate `FindSplitImpl.visit` finds (from a fresh visited set).
+fn find_split_find(
     m: &mut MetaM<'_>,
     e: &Expr,
     kind: SplitKind,
@@ -280,6 +280,19 @@ fn find_split_go(
     trace(m, TRACE_SPLIT_DEBUG.get(), || {
         m!("candidate:", indent_expr(&target))
     })?;
+    Ok(Some(target))
+}
+
+/// `findSplit?.go e`.
+fn find_split_go(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    kind: SplitKind,
+    exception_set: &[Expr],
+) -> MetaResult<Option<Expr>> {
+    let Some(target) = find_split_find(m, e, kind, exception_set)? else {
+        return Ok(None);
+    };
     if is_ite(&target) || is_dite(&target) {
         let cond = get_arg_bang(&target, 1, 5);
         Ok(Some(
@@ -677,6 +690,66 @@ pub fn mk_discharge_q(m: &mut MetaM<'_>, use_decide: bool) -> MetaResult<lean_ob
 
 pub mod exports {
     use super::*;
+
+    fn exception_vec(s: &lean_types::lean_std::data::hash_set::basic::HashSet<Expr>) -> Vec<Expr> {
+        use lean_containers::HashSetExt;
+        let mut ex = Vec::new();
+        s.fold((), |(), x: &Expr| ex.push(x.clone()));
+        ex
+    }
+
+    fn opt(e: Option<Expr>) -> lean_types::Option<Expr> {
+        match e {
+            Some(x) => lean_types::Option::some(x),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    /// `findSplit?.find? kind exceptionSet e` (private).
+    pub fn find_split_find_q(
+        m: &mut MetaM<'_>,
+        kind: lean_types::lean::meta::tactic::split_if::SplitKind,
+        exception_set: lean_types::lean_std::data::hash_set::basic::HashSet<Expr>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        crate::init_ports();
+        let ex = exception_vec(&exception_set);
+        Ok(opt(super::find_split_find(
+            m,
+            &e,
+            SplitKind::from_u8(kind as u8),
+            &ex,
+        )?))
+    }
+
+    /// `findSplit?.go kind exceptionSet e` (private).
+    pub fn find_split_go(
+        m: &mut MetaM<'_>,
+        kind: lean_types::lean::meta::tactic::split_if::SplitKind,
+        exception_set: lean_types::lean_std::data::hash_set::basic::HashSet<Expr>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        crate::init_ports();
+        let ex = exception_vec(&exception_set);
+        Ok(opt(super::find_split_go(
+            m,
+            &e,
+            SplitKind::from_u8(kind as u8),
+            &ex,
+        )?))
+    }
+
+    /// `findIfToSplit? e` (private).
+    pub fn find_if_to_split_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<lean_types::Prod<Expr, Expr>>> {
+        crate::init_ports();
+        Ok(match super::find_if_to_split(m, e)? {
+            Some((c, d)) => lean_types::Option::some(lean_types::Prod::new(c, d)),
+            None => lean_types::Option::none(),
+        })
+    }
 
     /// `getNumIndices mvarId` (private; tactic-meta).
     pub fn get_num_indices(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<lean_obj::Nat> {
