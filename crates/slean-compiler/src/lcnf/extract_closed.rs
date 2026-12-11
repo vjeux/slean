@@ -59,8 +59,13 @@ fn value_fvars(v: &LetValue) -> Vec<FVarId> {
 /// `extractLetValue v |>.run {}`: the `let` declarations `v` depends on, each pushed before its
 /// own dependencies (a pre-order walk, without a visited set).
 fn extract_let_value(m: &mut CompilerM<'_>, v: &LetValue) -> Res<Vec<CodeDecl>> {
+    extract_from(m, value_fvars(v))
+}
+
+/// The pre-order walk from `fvars` (each one `extractFVar`'s).
+fn extract_from(m: &mut CompilerM<'_>, fvars: Vec<FVarId>) -> Res<Vec<CodeDecl>> {
     let mut out = Vec::new();
-    let mut stack: Vec<FVarId> = value_fvars(v).into_iter().rev().collect();
+    let mut stack: Vec<FVarId> = fvars.into_iter().rev().collect();
     while let Some(f) = stack.pop() {
         if let Some(ld) = compiler_m::find_let_decl_q(m, PURE, &f)?.get().cloned() {
             stack.extend(value_fvars(ld.value()).into_iter().rev());
@@ -68,6 +73,54 @@ fn extract_let_value(m: &mut CompilerM<'_>, v: &LetValue) -> Res<Vec<CodeDecl>> 
         }
     }
     Ok(out)
+}
+
+/// Port entries of the `ExtractM` functions, which push onto Lean's array state, and of
+/// `isIrrelevantArg`.
+pub mod entries {
+    use super::*;
+    use lean_types::monad::ExtractM;
+
+    /// The walk's declarations pushed onto the state, in order.
+    fn push_all(m: &mut ExtractM<'_>, decls: Vec<CodeDecl>) {
+        if decls.is_empty() {
+            return;
+        }
+        m.state().update(|s| {
+            let mut s = s;
+            for d in decls {
+                s = s.push(d);
+            }
+            s
+        });
+    }
+
+    /// `ExtractClosed.extractLetValue v`.
+    pub fn extract_let_value_entry(m: &mut ExtractM<'_>, v: &LetValue) -> Res<()> {
+        let decls = extract_let_value(m.inner_mut(), v)?;
+        push_all(m, decls);
+        Ok(())
+    }
+
+    /// `ExtractClosed.extractArg arg`.
+    pub fn extract_arg(m: &mut ExtractM<'_>, arg: &Arg) -> Res<()> {
+        if let ArgView::Fvar { fvar_id } = arg.view() {
+            extract_fvar(m, fvar_id)?;
+        }
+        Ok(())
+    }
+
+    /// `ExtractClosed.extractFVar fvarId`.
+    pub fn extract_fvar(m: &mut ExtractM<'_>, fvar_id: &FVarId) -> Res<()> {
+        let decls = extract_from(m.inner_mut(), vec![fvar_id.clone()])?;
+        push_all(m, decls);
+        Ok(())
+    }
+
+    /// `ExtractClosed.isIrrelevantArg arg`.
+    pub fn is_irrelevant_arg_entry(arg: &Arg) -> bool {
+        is_irrelevant_arg(arg)
+    }
 }
 
 /// `isIrrelevantArg`.
