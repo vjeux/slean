@@ -5,7 +5,7 @@
 //!
 //! The two monads of the file, `UnifyM` and `DefEqM`, are private to it and never escape a
 //! port: their contexts and states are plain Rust here (PORT-DESIGN: data that never
-//! escapes). Building patterns (`mkPatternFrom*`) stays Lean's for now. Safe code over
+//! escapes), patterns built from declarations and proofs (`mkPatternFrom*`). Safe code over
 //! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 

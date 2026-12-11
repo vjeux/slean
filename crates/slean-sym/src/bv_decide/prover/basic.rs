@@ -1,6 +1,6 @@
 //! Port of `reflectBV` from Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Basic.lean`
 //! (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0): the hypotheses reflected into one
-//! `BVLogicalExpr`. `closeWithBVReflection` and `UnsatProver.map` stay compiled.
+//! `BVLogicalExpr`, the goal closed by a prover over it, and the provers' `map`.
 
 use lean_containers::HashSetExt;
 use lean_obj::{LArray, Value};

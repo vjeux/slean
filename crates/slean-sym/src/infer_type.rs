@@ -1,7 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/InferType.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `inferType` and `getLevel` cached by address in `Sym.State`, with
-//! maximally shared types, and `mkEqRefl`. `inferTypeWithoutCache` and `getLevelWithoutCache`
-//! stay Lean's (forwarded); their bodies are inlined here.
+//! maximally shared types, and `mkEqRefl`, over the uncached `inferTypeWithoutCache` and `getLevelWithoutCache`.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
@@ -39,7 +38,7 @@ pub fn infer_type(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if let Some(t) = s.with_state(|st| Cache::cast_ref(st.infer_type()).find(&key).cloned()) {
         return Ok(t);
     }
-    let t = without_cache(s.inner_mut(), |m| meta_infer_type(m, e))?;
+    let t = infer_type_without_cache(s.inner_mut(), e)?;
     let t = share_common_inc(s, t)?;
     let mut st = s.state();
     st.update(|st| {
@@ -56,7 +55,7 @@ pub fn get_level(s: &mut SymM<'_>, ty: Expr) -> Res<Level> {
     if let Some(u) = s.with_state(|st| Cache::cast_ref(st.get_level()).find(&key).cloned()) {
         return Ok(u);
     }
-    let u = without_cache(s.inner_mut(), |m| meta_get_level(m, ty))?;
+    let u = get_level_without_cache(s.inner_mut(), ty)?;
     let mut st = s.state();
     st.update(|st| {
         let cache = Cache::from_obj(st.get_level().clone()).insert(key, u.clone());
@@ -74,4 +73,14 @@ pub fn mk_eq_refl(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
         lean_types::List::cons(u, lean_types::List::nil()),
     );
     Ok(Expr::app(Expr::app(refl, ty), e))
+}
+
+/// `inferTypeWithoutCache e`: `Meta.inferType e` without `MetaM`'s type cache.
+pub fn infer_type_without_cache(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    without_cache(m, |m| meta_infer_type(m, e))
+}
+
+/// `getLevelWithoutCache type`: `Meta.getLevel type` without `MetaM`'s type cache.
+pub fn get_level_without_cache(m: &mut MetaM<'_>, ty: Expr) -> Res<Level> {
+    without_cache(m, |m| meta_get_level(m, ty))
 }

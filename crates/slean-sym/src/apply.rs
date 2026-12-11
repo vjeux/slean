@@ -2,7 +2,7 @@
 //! affiliates, Apache 2.0): backward rules (`BackwardRule.apply`: a theorem unified with the
 //! goal by its pattern, the uncovered arguments becoming new goals).
 //!
-//! Building rules (`mkBackwardRuleFrom*`) builds patterns and stays Lean's. Safe code over
+//! Rules are built from a declaration or a proof (`mkBackwardRuleFrom*`). Safe code over
 //! lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::pattern::pattern_unify_q;
