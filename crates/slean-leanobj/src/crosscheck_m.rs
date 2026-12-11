@@ -877,8 +877,9 @@ mod tests {
             };
             let (c, d) = (with_task(1), with_task(2));
             let q = digest_diff_path!(c, d, 8);
+            // ... and located inside the task's value.
             assert!(
-                q.starts_with("0 (a task's value; opaque digests equal) "),
+                q.starts_with("0 (a task's value; opaque digests equal).task.(box(1) vs box(2))"),
                 "{q}"
             );
             for o in [a, b, c, d] {

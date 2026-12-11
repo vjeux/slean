@@ -717,7 +717,19 @@ unsafe fn contents_digest(
         None if allowed < CONTENTS_BUDGET => None,
         None => {
             *budget -= allowed.min(*budget);
-            Some(mix(LARGE_CONTENTS, v as u64))
+            // A large value by address only when it is persistent (imported data both runs share);
+            // otherwise by value, unbounded: each run can build its own (the environment after the
+            // call's declaration, captured by an attribute's closure), and the persistent parts
+            // inside are digested once per process (spec 002 FR14).
+            if unsafe { lean_is_persistent(v) } {
+                Some(mix(LARGE_CONTENTS, v as u64))
+            } else {
+                let mut unbounded = usize::MAX;
+                match unsafe { digest(v, std::ptr::null_mut(), memo, &mut unbounded) } {
+                    Some(h) => Some(mix(LARGE_CONTENTS, h)),
+                    None => Some(mix(LARGE_CONTENTS, v as u64)),
+                }
+            }
         }
     }
 }
@@ -1315,6 +1327,24 @@ mod structural_tests {
             pair_closure_mode(PairClosures::End);
             assert_ne!(d(lam5), d(lam6), "contents again after the pair");
             for o in [rust, lam5, lam6] {
+                lean_dec(o);
+            }
+            // spec 002 FR14: a large value a closure captures (past the contents budget) digests
+            // by value unless it is persistent: each run can build its own, and equal ones,
+            // built separately, digest equal.
+            let big_lam = |leaf: usize| {
+                let c = lean_alloc_closure(never as *mut core::ffi::c_void, 2, 1);
+                lean_closure_set(c, 0, tree(17, leaf));
+                ctor(0, &[c])
+            };
+            let (big1, big1_again, big2) = (big_lam(1), big_lam(1), big_lam(2));
+            assert_eq!(
+                d(big1),
+                d(big1_again),
+                "equal large captures, built separately"
+            );
+            assert_ne!(d(big1), d(big2), "different large captures");
+            for o in [big1, big1_again, big2] {
                 lean_dec(o);
             }
             // spec 002 FR11: promises (an `IO.CancelToken`'s: each run makes its own) digest as
