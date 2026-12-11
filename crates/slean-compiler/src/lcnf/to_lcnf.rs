@@ -408,6 +408,63 @@ pub fn apply_to_any_entry(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<Expr> {
     Ok(apply_to_any(m, ty.clone()))
 }
 
+/// A Lean `M α` action run on the handle.
+fn run_action(m: &mut ToLcnfM<'_>, x: &Obj) -> Res<Obj> {
+    Closure::cast_ref(x)
+        .call(m, Vec::new())
+        .map_err(Exception::from_obj)
+}
+
+/// `withNewScope x` (ToLCNF.lean): `x` with an empty `seq`; afterwards the state is the one
+/// before `x` (also when `x` fails), except `typeCache` and `isTypeFormerTypeCache`, which are
+/// not backtracked.
+fn with_new_scope<T>(m: &mut ToLcnfM<'_>, x: impl FnOnce(&mut ToLcnfM<'_>) -> Res<T>) -> Res<T> {
+    let saved = m.with_state(|s| s.clone());
+    m.state().update(|s| s.with_seq(LArray::new()));
+    let r = x(m);
+    let (type_cache, tft_cache) = m.with_state(|s| {
+        (
+            s.type_cache().clone(),
+            s.is_type_former_type_cache().clone(),
+        )
+    });
+    m.state().update(|_| {
+        saved
+            .with_type_cache(type_cache)
+            .with_is_type_former_type_cache(tft_cache)
+    });
+    r
+}
+
+/// `withNewScope x`, exported.
+pub fn with_new_scope_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
+    with_new_scope(m, |m| run_action(m, &x))
+}
+
+/// `withExpectedType e x`, exported.
+pub fn with_expected_type_entry(
+    m: &mut ToLcnfM<'_>,
+    e: lean_types::Option<Expr>,
+    x: Obj,
+) -> Res<Obj> {
+    with_expected_type(m, e, |m| run_action(m, &x))
+}
+
+/// `withoutExpectedType x`, exported.
+pub fn without_expected_type_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
+    without_expected_type(m, |m| run_action(m, &x))
+}
+
+/// `liftMetaM x`: the MetaM action `x` from Lean's default Meta context with the state's local
+/// context, exported.
+pub fn lift_meta_m_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
+    lift_meta(m, move |meta| {
+        Closure::cast_ref(&x)
+            .call(meta, Vec::new())
+            .map_err(Exception::from_obj)
+    })
+}
+
 lean_obj::import! {
     /// `Lean.Compiler.isUnsafeRecName?` (Lean/Compiler/Old.lean).
     fn is_unsafe_rec_name_q(n: &Name) -> lean_types::Option<Name> = "l_Lean_Compiler_isUnsafeRecName_x3f";
