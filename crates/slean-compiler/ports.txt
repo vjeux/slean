@@ -694,3 +694,4 @@ Lean.Compiler.LCNF.UnreachableBranches.inferStep = lcnf::elim_dead_branches::int
 Lean.Compiler.LCNF.UnreachableBranches.inferMain = lcnf::elim_dead_branches::interp_entries::infer_main
 # pending (runtime, reached batch 10): Lean.Compiler.LCNF.Pass.mkPerDeclaration = lcnf::pass_manager::pass_entries::mk_per_declaration
 # pending (runtime, reached batch 10): Lean.Compiler.LCNF.Phase.withPurityCheck = lcnf::pass_manager::pass_entries::with_purity_check
+# pending (runtime, reached batch 10): Lean.Compiler.LCNF.checkpoint = lcnf::main_decls::driver_entries::checkpoint

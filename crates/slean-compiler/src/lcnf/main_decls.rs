@@ -150,3 +150,104 @@ pub mod entries {
         super::is_valid_main_type(ty)
     }
 }
+
+/// `Decl.size`: its code's size, `0` for an extern.
+fn decl_size(
+    pu: lean_types::lean::compiler::lcnf::basic::Purity,
+    decl: &lean_types::lean::compiler::lcnf::basic::Decl,
+) -> usize {
+    use lean_types::lean::compiler::lcnf::basic::{DeclApi as _, DeclValueView};
+    match decl.value().view() {
+        DeclValueView::Code { code } => {
+            let n = crate::lcnf::basic::code_size(pu, code);
+            n.to_u64().map_or(usize::MAX, |n| n as usize)
+        }
+        _ => 0,
+    }
+}
+
+/// `checkpoint stepName decls shouldCheck` (src/Lean/Compiler/LCNF/Main.lean): each
+/// declaration's `Compiler.stat` trace, its `Compiler ++ stepName` trace (normalized unless
+/// `compiler.traceUnnormalized`), and its check, under `pp.motives.pi false` when tracing or
+/// checking.
+pub fn checkpoint(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    pu: lean_types::lean::compiler::lcnf::basic::Purity,
+    step_name: Name,
+    decls: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>,
+    should_check: bool,
+) -> Res<()> {
+    use crate::lcnf::compiler_m::CompilerTrace;
+    use lean_types::lean::compiler::lcnf::basic::DeclApi as _;
+    use slean_core::rt::trace::{add_trace, is_tracing_enabled_for};
+    let cls = lean_calls::init::prelude::name_append(name(&["Compiler"]), step_name);
+    let should_trace = is_tracing_enabled_for(m.inner(), &cls);
+    let go = |m: &mut lean_types::monad::CompilerM<'_>| -> Res<()> {
+        let stat = name(&["Compiler", "stat"]);
+        for decl in decls.iter() {
+            if is_tracing_enabled_for(m.inner(), &stat) {
+                let msg = slean_core::m!(
+                    decl.to_signature().name().clone(),
+                    " : ",
+                    decl_size(pu, decl)
+                );
+                add_trace(&mut CompilerTrace(m), &stat, msg)?;
+            }
+            if should_trace {
+                let unnormalized = slean_core::rt::options::get_bool(
+                    m.inner().options(),
+                    &name(&["compiler", "traceUnnormalized"]),
+                    false,
+                );
+                let body = if unnormalized {
+                    crate::lcnf::pretty_printer::pp_decl(m, pu, decl)?
+                } else {
+                    let phase = crate::lcnf::compiler_m_ports::get_phase(m);
+                    lean_calls::lean::compiler::lcnf::pretty_printer::pp_decl_prime(
+                        m.inner_mut(),
+                        pu as u8,
+                        decl.clone(),
+                        phase as u8,
+                    )?
+                };
+                let msg = slean_core::m!(
+                    "size: ",
+                    decl_size(pu, decl),
+                    "\n",
+                    slean_core::rt::message::of_format(body)
+                );
+                add_trace(&mut CompilerTrace(m), &cls, msg)?;
+            }
+            if should_check {
+                crate::lcnf::check::decl_check(m, pu, decl)?;
+            }
+        }
+        Ok(())
+    };
+    if should_trace || should_check {
+        let motives = name(&["pp", "motives", "pi"]);
+        crate::lcnf::types::with_options_compiler(
+            m,
+            |opts| lean_calls::lean::data::options::set_bool(opts, motives.clone(), false),
+            go,
+        )
+    } else {
+        go(m)
+    }
+}
+
+/// Port entries of src/Lean/Compiler/LCNF/Main.lean's driver.
+pub mod driver_entries {
+    use super::*;
+
+    /// `checkpoint`.
+    pub fn checkpoint(
+        m: &mut lean_types::monad::CompilerM<'_>,
+        pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        step_name: Name,
+        decls: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>,
+        should_check: bool,
+    ) -> Res<()> {
+        super::checkpoint(m, pu, step_name, decls, should_check)
+    }
+}
