@@ -1,11 +1,7 @@
 //! Lake/Version.lean: Lake's version (5.0.0, its special description from Lean's release status
 //! and githash) and the strings `lake --version` prints.
 
-use lean_obj::{LString, Nat, Obj};
-
-lean_obj::import! {
-    fn version_get_is_release(u: Obj) -> u8 = "lean_version_get_is_release";
-}
+use lean_obj::{LString, Nat};
 
 /// `version.major`.
 pub fn major() -> Nat {
@@ -22,9 +18,10 @@ pub fn patch() -> Nat {
     Nat::from_u64(0)
 }
 
-/// `version.isRelease`: `Lean.version.isRelease` (a `Bool` constant, its byte).
+/// `version.isRelease`: `Lean.version.isRelease`, `lean_version_get_is_release ()` (inline in
+/// lean.h: the runtime's `LEAN_VERSION_IS_RELEASE`).
 pub fn is_release() -> u8 {
-    version_get_is_release(Obj::boxed(0))
+    slean_rt::lean::LEAN_VERSION_IS_RELEASE
 }
 
 /// `version.specialDesc`: `src+<githash's first 7 characters>` for a release built from a known
