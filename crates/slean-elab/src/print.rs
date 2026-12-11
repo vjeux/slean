@@ -323,9 +323,6 @@ pub fn print_induct(
 }
 
 lean_obj::import! {
-    /// `printStructure id levelParams numParams type ctor isUnsafe` (compiled until its port).
-    fn print_structure_compiled(m: &mut CommandM<'_>, id: Name, level_params: List<Name>, num_params: Nat, ty: Expr, ctor: Name, is_unsafe: bool) -> Result<Obj, Exception> =
-        "l___private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure"(id, level_params, num_params, ty, ctor, is_unsafe, m..2);
     /// `addCompletionInfo info` in `CommandElabM` (as `printId` specializes it).
     fn add_completion_info(m: &mut CommandM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> Result<Obj, Exception> =
         "l_Lean_Elab_addCompletionInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printId_spec__0"(info, m..2);
@@ -453,28 +450,6 @@ pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: &Name) -> R<()> {
         }
         _ => unreachable!("ConstantInfo has eight constructors"),
     }
-}
-
-/// `printStructure id levelParams numParams type ctor isUnsafe` (private).
-pub fn print_structure(
-    m: &mut CommandM<'_>,
-    id: &Name,
-    level_params: &List<Name>,
-    num_params: &Nat,
-    ty: &Expr,
-    ctor: &Name,
-    is_unsafe: bool,
-) -> R<()> {
-    print_structure_compiled(
-        m,
-        id.clone(),
-        level_params.clone(),
-        num_params.clone(),
-        ty.clone(),
-        ctor.clone(),
-        is_unsafe,
-    )
-    .map(|_| ())
 }
 
 /// `liftCoreM <| realizeGlobalConstWithInfos id`.
@@ -1043,10 +1018,363 @@ pub mod entries {
     pub fn elab_print_axioms(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_print_axioms(m, &stx)
     }
+    #[allow(clippy::too_many_arguments)]
+    pub fn print_structure(
+        m: &mut CommandM<'_>,
+        id: Name,
+        level_params: List<Name>,
+        num_params: Nat,
+        ty: Expr,
+        ctor: Name,
+        is_unsafe: bool,
+    ) -> R<()> {
+        super::print_structure(m, &id, &level_params, &num_params, &ty, &ctor, is_unsafe)
+    }
     pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: Name) -> R<()> {
         super::print_eqns_of(m, &const_name)
     }
     pub fn elab_print_eqns(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::elab_print_eqns(m, stx)
     }
+}
+
+lean_obj::import! {
+    /// `getConstInfo n` in `TermElabM` (as `printStructure` specializes it).
+    fn get_const_info_term(m: &mut lean_types::monad::TermM<'_>, n: Name) -> Result<ConstantInfo, Exception> =
+        "l_Lean_getConstInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__5"(n, m..6);
+    /// `ofExcept x` in `TermElabM` (an error string thrown).
+    fn of_except_syntax(m: &mut lean_types::monad::TermM<'_>, x: Obj) -> Result<Syntax, Exception> =
+        "l_Lean_ofExcept___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__0___redArg"(x, m..6);
+    /// `instantiateStructDefaultValueFn? defaultFn levels? params fieldVal?` in `TermElabM`.
+    fn instantiate_struct_default_value_fn_q(m: &mut lean_types::monad::TermM<'_>, default_fn: Name, levels_q: lean_types::Option<List<lean_types::lean::level::Level>>, params: LArray<Expr>, field_val_q: Obj) -> Result<lean_types::Option<lean_types::Prod<Obj, Expr>>, Exception> =
+        "l_Lean_Meta_instantiateStructDefaultValueFn_x3f___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__8"(default_fn, levels_q, params, field_val_q, m..6);
+    /// `getStructureResolutionOrder structName` in `TermElabM`.
+    fn get_structure_resolution_order(m: &mut lean_types::monad::TermM<'_>, struct_name: Name) -> Result<LArray<Name>, Exception> =
+        "l_Lean_getStructureResolutionOrder___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__3"(struct_name, m..6);
+    /// `logInfo msg` in `TermElabM` (as `printStructure` specializes it).
+    fn log_info_term(m: &mut lean_types::monad::TermM<'_>, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_logInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__2"(msg, m..6);
+    /// `printStructure._lam_1 s optionsPerPos delab`: the structure's signature, delaborated (the
+    /// lazy part of the message).
+    pap fn print_structure_signature(s: Expr, options_per_pos: Obj, delab: Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure___lam__1___boxed" / 8;
+    /// `delabConstWithSignature (universes := u)` as a delaborator.
+    pap fn delab_const_with_signature(universes: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_PrettyPrinter_Delaborator_delabConstWithSignature___boxed" / 8;
+}
+
+/// `printStructure id levelParams numParams type ctor isUnsafe` (private): the structure's
+/// signature, parents, fields (their origins, auto-params and defaults), constructor and field
+/// resolution order.
+pub fn print_structure(
+    m: &mut CommandM<'_>,
+    id: &Name,
+    level_params: &List<Name>,
+    num_params: &Nat,
+    ty: &Expr,
+    ctor: &Name,
+    is_unsafe: bool,
+) -> R<()> {
+    use lean_types::lean::level::{Level, LevelApi as _};
+    let e = env(m);
+    let kind = if lean_calls::lean::class::is_class(e.clone(), id) {
+        "class"
+    } else {
+        "structure"
+    };
+    let header = mk_header(m, kind, id, level_params, ty, safety_of(is_unsafe), false)?;
+    let levels = List::from_vec(
+        level_params
+            .iter()
+            .map(|u| Level::param(u.clone()))
+            .collect(),
+    );
+    let cinfo = get_const_info(m, id.clone())?;
+    let cty = lean_calls::lean::declaration::r_type(&cinfo);
+    let (id, ctor, num_params) = (id.clone(), ctor.clone(), num_params.clone());
+    let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+        0,
+        move |tm, _| {
+            print_structure_body(
+                tm,
+                &e,
+                &id,
+                &levels,
+                &num_params,
+                &cty,
+                &ctor,
+                header.clone(),
+            )
+            .map(|()| Obj::boxed(0))
+            .map_err(Value::into_obj)
+        },
+    );
+    let _: Obj = lean_calls::lean::elab::command::lift_term_elab_m(m, x.into_obj())?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn print_structure_body(
+    m: &mut lean_types::monad::TermM<'_>,
+    env: &LeanEnvironment,
+    id: &Name,
+    levels: &List<lean_types::lean::level::Level>,
+    num_params: &Nat,
+    cty: &Expr,
+    ctor: &Name,
+    header: MessageData,
+) -> R<()> {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean::structure::{StructureFieldInfoApi as _, StructureParentInfoApi as _};
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use slean_meta::basic::MetaOps as _;
+    let (ctx, params, _) =
+        crate::port_util::forall_telescope_ctx(m.inner_mut(), cty.clone(), false)?;
+    let s_e = Expr::r#const(id.clone(), levels.clone());
+    let self_ty = lean_calls::lean::expr::mk_app_n(s_e.clone(), &params);
+    let (ctx2, self_) = m.with_inner(
+        |meta| meta.rebind(&ctx),
+        |m| crate::port_util::local_decl_ctx(m.inner_mut(), name(&["self"]), 0, self_ty.clone(), 0),
+    )?;
+    m.with_inner(
+        |meta| meta.rebind(&ctx2),
+        |m| {
+            let mut msg = header;
+            let delab = delab_const_with_signature(Obj::boxed(1));
+            let sig = print_structure_signature(s_e.clone(), Obj::boxed(1), delab.into_obj());
+            msg = cat(vec![
+                msg,
+                s(" "),
+                lean_calls::lean::pretty_printer::of_format_with_infos_m(sig.into_obj()),
+            ]);
+            msg = cat(vec![
+                msg,
+                line(),
+                MessageData::compose(s("number of parameters: "), nat_msg(num_params)),
+            ]);
+            // Parents
+            let parents =
+                lean_calls::lean::structure::get_structure_parent_info(env.clone(), id.clone());
+            if !parents.is_empty() {
+                msg = cat(vec![msg, line(), s("parents:")]);
+                for parent in parents.iter() {
+                    let f = lean_calls::lean::expr::mk_app_n(
+                        Expr::r#const(parent.proj_fn().clone(), levels.clone()),
+                        &params,
+                    );
+                    let ptype = m.inner_mut().infer_type(Expr::app(f, self_.clone()))?;
+                    msg = MessageData::compose(
+                        msg,
+                        indent_d(cat(vec![
+                            lean_calls::lean::message::of_const_name(
+                                parent.proj_fn().clone(),
+                                true,
+                            ),
+                            s(" : "),
+                            of_expr(&ptype),
+                        ])),
+                    );
+                }
+            }
+            // Fields: the auto-param tactics, which are all on the flat constructor.
+            let flat_ctor_name =
+                lean_calls::lean::structure::mk_flat_ctor_of_struct_ctor_name(ctor.clone());
+            let flat_ctor_info = get_const_info_term(m, flat_ctor_name)?;
+            let (ctx3, args, _) = crate::port_util::forall_telescope_ctx(
+                m.inner_mut(),
+                lean_calls::lean::declaration::r_type(&flat_ctor_info),
+                false,
+            )?;
+            let n_params = num_params.to_u64().map_or(usize::MAX, |n| n as usize);
+            let auto_params: TreeMap<Name, Syntax> = m.with_inner(
+                |meta| meta.rebind(&ctx3),
+                |m| -> R<_> {
+                    let mut set: TreeMap<Name, Syntax> = TreeMap::empty();
+                    for arg in args.iter().skip(n_params) {
+                        let decl = m
+                            .inner_mut()
+                            .get_fvar_decl(&lean_calls::lean::expr::fvar_id_bang(arg))?;
+                        let dty = lean_calls::lean::local_context::r_type(&decl);
+                        if let Some(t) = lean_calls::lean::expr::get_auto_param_tactic_q(&dty).get()
+                            && let lean_types::lean::expr::ExprView::Const { decl_name, .. } =
+                                t.view()
+                        {
+                            use slean_core::rt::CoreOps as _;
+                            let env_now = m.inner().inner().env().clone();
+                            let opts =
+                                lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+                            let ex = crate::util::eval_syntax_constant_unsafe(
+                                env_now,
+                                &opts,
+                                decl_name.clone(),
+                            );
+                            let tactic = of_except_syntax(m, ex)?;
+                            set = set.insert(
+                                lean_containers::name::quick_cmp,
+                                lean_calls::lean::local_context::user_name(&decl),
+                                tactic,
+                            );
+                        }
+                    }
+                    Ok(set)
+                },
+            )?;
+            let fields = lean_calls::lean::structure::get_structure_fields_flattened(
+                env.clone(),
+                id.clone(),
+                false,
+            );
+            if fields.is_empty() {
+                msg = cat(vec![msg, line(), s("fields: (none)")]);
+            } else {
+                msg = cat(vec![msg, line(), s("fields:")]);
+                let mut field_map: TreeMap<Name, Expr> = TreeMap::empty();
+                for field in fields.iter() {
+                    let p = lean_calls::lean::meta::app_builder::mk_projection(
+                        m.inner_mut(),
+                        self_.clone(),
+                        field.clone(),
+                    )?;
+                    field_map =
+                        field_map.insert(lean_containers::name::quick_cmp, field.clone(), p);
+                }
+                for field in fields.iter() {
+                    let Some(source) =
+                        lean_calls::lean::structure::find_field_q(env.clone(), id.clone(), field)
+                            .get()
+                            .cloned()
+                    else {
+                        return Err(lean_calls::init::prelude::panic_core(
+                            &lean_types::init::prelude::Inhabited::mk(Exception::error(
+                                Syntax::missing(),
+                                s("missing structure field info"),
+                            )),
+                            lean_calls::init::util::mk_panic_message_with_decl(
+                                &LString::new("Lean.Elab.Print"),
+                                &LString::new(
+                                    "_private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure",
+                                ),
+                                Nat::small(222),
+                                Nat::small(54),
+                                &LString::new("missing structure field info"),
+                            ),
+                        ));
+                    };
+                    let fi = get_field_origin(m.inner_mut(), &source, field)?;
+                    let proj = fi.proj_fn().clone();
+                    let modifier = if lean_calls::lean::private_name::is_private_name(&proj) {
+                        "private "
+                    } else {
+                        ""
+                    };
+                    let fexpr = field_map
+                        .get(lean_containers::name::quick_cmp, field)
+                        .cloned()
+                        .expect("every field has its projection");
+                    let ftype = m.inner_mut().infer_type(fexpr)?;
+                    let value = if let Some(stx) =
+                        auto_params.get(lean_containers::name::quick_cmp, field)
+                    {
+                        MessageData::compose(
+                            s(" := by"),
+                            indent_d(lean_calls::lean::message::of_syntax(stx.clone())),
+                        )
+                    } else if let Some(def_fn) =
+                        lean_calls::lean::structure::get_effective_default_fn_for_field_q(
+                            env.clone(),
+                            id.clone(),
+                            field.clone(),
+                        )
+                        .get()
+                        .cloned()
+                    {
+                        let fm = field_map.clone();
+                        let field_val = lean_obj::closure::Closure::from_monadic_fn_local::<
+                            lean_types::monad::TermFamily,
+                        >(1, move |_tm, a| {
+                            let n = Name::from_obj(a[0].clone());
+                            Ok(lean_types::Option::from_option(
+                                fm.get(lean_containers::name::quick_cmp, &n).cloned(),
+                            )
+                            .into_obj())
+                        });
+                        match instantiate_struct_default_value_fn_q(
+                            m,
+                            def_fn,
+                            lean_types::Option::some(levels.clone()),
+                            params.clone(),
+                            field_val.into_obj(),
+                        )?
+                        .get()
+                        {
+                            Some(p) => MessageData::compose(
+                                s(" :="),
+                                lean_calls::lean::message::indent_expr(p.snd().clone()),
+                            ),
+                            None => s(" := <error>"),
+                        }
+                    } else {
+                        s("")
+                    };
+                    msg = MessageData::compose(
+                        msg,
+                        indent_d(cat(vec![
+                            s(modifier),
+                            lean_calls::lean::message::of_const_name(proj, true),
+                            s(" : "),
+                            MessageData::nest(Nat::small(2), of_expr(&ftype)),
+                            value,
+                        ])),
+                    );
+                }
+            }
+            // Constructor
+            let env_now = {
+                use slean_core::rt::CoreOps as _;
+                m.inner().inner().env().clone()
+            };
+            let cinfo = lean_calls::lean::structure::get_structure_ctor(env_now, id.clone());
+            let cname = {
+                use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
+                cinfo.to_constant_val().name().clone()
+            };
+            let ctor_modifier = if lean_calls::lean::private_name::is_private_name(&cname) {
+                "private "
+            } else {
+                ""
+            };
+            msg = cat(vec![
+                msg,
+                line(),
+                s("constructor:"),
+                indent_d(MessageData::compose(
+                    s(ctor_modifier),
+                    lean_calls::lean::pretty_printer::signature(cname),
+                )),
+            ]);
+            // Resolution order
+            let res_order = get_structure_resolution_order(m, id.clone())?;
+            if res_order.len() > 1 {
+                let names: Vec<MessageData> = res_order
+                    .iter()
+                    .map(|n| lean_calls::lean::message::of_const_name(n.clone(), true))
+                    .collect();
+                msg = cat(vec![
+                    msg,
+                    line(),
+                    s("field notation resolution order:"),
+                    indent_d(lean_calls::lean::message::join_sep(
+                        List::from_vec(names),
+                        s(", "),
+                    )),
+                ]);
+            }
+            let pp_proofs = name(&["pp", "proofs"]);
+            crate::port_util::with_options_t(
+                m,
+                |opts| lean_calls::lean::data::options::set_bool(opts, pp_proofs, false),
+                |m| log_info_term(m, msg).map(|_| ()),
+            )
+        },
+    )
 }

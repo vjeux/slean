@@ -1750,3 +1750,4 @@ Lean.Elab.Term.Quotation.stxQuot.expand = quotation::elab::quote_entries::stx_qu
 # pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.deduplicate = quotation::match_syntax::entries::deduplicate
 # pending: _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.compileStxMatch = quotation::match_syntax::entries::compile_stx_match
 # pending: Lean.Elab.Term.Quotation.match_syntax.expand = quotation::match_syntax::entries::match_syntax_expand
+# pending: _private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure = print::entries::print_structure
