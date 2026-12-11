@@ -1089,10 +1089,10 @@ Lean.Meta.withLocalDeclsDND = generic::with_local_decls_dnd
 Lean.MVarId.freshenLCtxUserNamesSinceIdx = generic::freshen_lctx_user_names_since_idx
 Lean.Meta.MetaM.toIO = basic_misc::exports::meta_m_to_io
 Lean.Meta.withLocalDeclNoLocalInstanceUpdate = basic_misc::exports::with_local_decl_no_local_instance_update
-# pending (batch off until the landing gate): Lean.Meta.AbstractMVars.abstractExprMVars = abstract_mvars::exports::abstract_expr_mvars_e
-# pending (batch off until the landing gate): Lean.Meta.AbstractMVars.mkFreshId = abstract_mvars::exports::mk_fresh_id_e
-# pending (batch off until the landing gate): Lean.Meta.AbstractMVars.mkFreshFVarId = abstract_mvars::exports::mk_fresh_fvar_id_e
-# pending (batch off until the landing gate): Lean.Expr.instantiateLevelParamsCore = level_params::exports::instantiate_level_params_core
+Lean.Meta.AbstractMVars.abstractExprMVars = abstract_mvars::exports::abstract_expr_mvars_e
+Lean.Meta.AbstractMVars.mkFreshId = abstract_mvars::exports::mk_fresh_id_e
+Lean.Meta.AbstractMVars.mkFreshFVarId = abstract_mvars::exports::mk_fresh_fvar_id_e
+Lean.Expr.instantiateLevelParamsCore = level_params::exports::instantiate_level_params_core
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Expr.getMVarDependencies
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Expr.instantiateLevelParamsLean
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractNestedProofs.getLambdaBody
@@ -1142,20 +1142,20 @@ Lean.Meta.withLocalDeclNoLocalInstanceUpdate = basic_misc::exports::with_local_d
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.synth
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.tryAnswer
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.Waiter.isRoot
-# pending (batch off until the landing gate): Lean.Meta.DiscrTree.insert = discr_tree::main::exports::insert_e
-# pending (batch off until the landing gate): Lean.Meta.DiscrTree.instInhabitedTrie = discr_tree::basic::exports::inst_inhabited_trie
-# pending (batch off until the landing gate): Lean.Meta.DiscrTree.format = discr_tree::basic::exports::format_e
-# pending (batch off until the landing gate): Lean.Meta.withInstancesTypeCheckNote = generic::with_instances_type_check_note
-# pending (batch off until the landing gate): Lean.Meta.getDefaultInstancesPriorities = generic::get_default_instances_priorities
-# pending (batch off until the landing gate): Lean.Meta.getDefaultInstances = generic::get_default_instances
-# pending (batch off until the landing gate): Lean.Meta.Instances.erase = generic::instances_erase
-# pending (batch off until the landing gate): Lean.Meta.forEachSorryM = generic::for_each_sorry_m
-# pending (batch off until the landing gate): Lean.Declaration.forEachSorryM = generic::declaration_for_each_sorry_m
-# pending (batch off until the landing gate): Lean.Meta.getHaveTelescopeInfo = have_telescope::exports::get_have_telescope_info_e
-# pending (batch off until the landing gate): Lean.Meta.HaveTelescopeInfo.computeFixedUsed = have_telescope::exports::compute_fixed_used_e
-# pending (batch off until the landing gate): _private.Lean.Meta.HaveTelescope.0.Lean.Meta.SimpHaveResult.toResult = have_telescope::exports::simp_have_result_to_result
-# pending (batch off until the landing gate): Lean.Meta.abstractProof = generic::abstract_proof
-# pending (batch off until the landing gate): Lean.Meta.instantiateStructDefaultValueFn? = generic::instantiate_struct_default_value_fn_q
+Lean.Meta.DiscrTree.insert = discr_tree::main::exports::insert_e
+Lean.Meta.DiscrTree.instInhabitedTrie = discr_tree::basic::exports::inst_inhabited_trie
+Lean.Meta.DiscrTree.format = discr_tree::basic::exports::format_e
+Lean.Meta.withInstancesTypeCheckNote = generic::with_instances_type_check_note
+Lean.Meta.getDefaultInstancesPriorities = generic::get_default_instances_priorities
+Lean.Meta.getDefaultInstances = generic::get_default_instances
+Lean.Meta.Instances.erase = generic::instances_erase
+Lean.Meta.forEachSorryM = generic::for_each_sorry_m
+Lean.Declaration.forEachSorryM = generic::declaration_for_each_sorry_m
+Lean.Meta.getHaveTelescopeInfo = have_telescope::exports::get_have_telescope_info_e
+Lean.Meta.HaveTelescopeInfo.computeFixedUsed = have_telescope::exports::compute_fixed_used_e
+_private.Lean.Meta.HaveTelescope.0.Lean.Meta.SimpHaveResult.toResult = have_telescope::exports::simp_have_result_to_result
+Lean.Meta.abstractProof = generic::abstract_proof
+Lean.Meta.instantiateStructDefaultValueFn? = generic::instantiate_struct_default_value_fn_q
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Canonicalizer.CanonM.run
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.check
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.checkFVar

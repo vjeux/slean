@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: aa2d39e8c685ee99
+//! ports.txt fingerprint: b69ae911b8e817bc
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -2974,8 +2974,6 @@ lean_obj::export! {
         l_Lean_Meta_SimpTheorems_addDeclToUnfoldCore(O, O) -> O; // Lean.Meta.SimpTheorems.addDeclToUnfoldCore def (Object, TObject) : Object
         l_Lean_Meta_SimpTheorems_addSimpEntry(O, O) -> O; // Lean.Meta.SimpTheorems.addSimpEntry def (Object, Object) : Object
         l_Lean_Meta_SimpTheorems_addSimpTheorem(O, O) -> O; // Lean.Meta.SimpTheorems.addSimpTheorem def (Object, Object) : Object
-        l_Lean_Meta_SimpTheorems_erase(O, O, O, O, O, O, O) -> O; // Lean.Meta.SimpTheorems.erase def (Erased, Object, Object, TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_SimpTheorems_erase___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.SimpTheorems.erase._redArg def (Object, Object, TObject, Object, Object, Object) : TObject
         l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms(O, O, O) -> O; // Lean.Meta.SimpTheorems.registerDeclToUnfoldThms def (Object, TObject, Object) : Object
         l_Lean_Meta_instDecidableLtOrigin(O, O) -> u8; // Lean.Meta.instDecidableLtOrigin def (@& Object, @& Object) : UInt8
         l_Lean_Meta_instDecidableLtOrigin___boxed(O, O) -> O; // Lean.Meta.instDecidableLtOrigin (boxed)
@@ -2983,12 +2981,6 @@ lean_obj::export! {
         l_Lean_Meta_instReprOrigin_repr___boxed(O, O) -> O; // Lean.Meta.instReprOrigin.repr (boxed)
         l_Lean_Meta_mkSimpExt(O) -> O; // Lean.Meta.mkSimpExt def (TObject, Void) : Object
         l_Lean_Meta_mkSimpExt___boxed(O, O) -> O; // Lean.Meta.mkSimpExt (boxed)
-        l_Lean_Meta_ppOrigin(O, O, O, O, O) -> O; // Lean.Meta.ppOrigin def (Erased, Object, @& Object, @& Object, Object) : TObject
-        l_Lean_Meta_ppOrigin___boxed(O, O, O, O, O) -> O; // Lean.Meta.ppOrigin (boxed)
-        l_Lean_Meta_ppOrigin___redArg(O, O) -> O; // Lean.Meta.ppOrigin._redArg def (Object, Object) : TObject
-        l_Lean_Meta_ppSimpTheorem(O, O, O, O, O) -> O; // Lean.Meta.ppSimpTheorem def (Erased, Object, @& Object, @& Object, Object) : TObject
-        l_Lean_Meta_ppSimpTheorem___boxed(O, O, O, O, O) -> O; // Lean.Meta.ppSimpTheorem (boxed)
-        l_Lean_Meta_ppSimpTheorem___redArg(O, O) -> O; // Lean.Meta.ppSimpTheorem._redArg def (Object, Object) : TObject
     ];
     aliases [l_Lean_Meta_instBEqOrigin, l_Lean_Meta_instBEqSimpTheorem, l_Lean_Meta_instHashableOrigin, l_Lean_Meta_instInhabitedOrigin, l_Lean_Meta_instInhabitedOrigin_default, l_Lean_Meta_instReprOrigin];
     globals [l_Lean_Meta_backward_dsimp_useDefEqAttr, l_Lean_Meta_debug_tactic_simp_checkDefEqAttr, l_Lean_Meta_instInhabitedSimpEntry, l_Lean_Meta_instInhabitedSimpEntry_default, l_Lean_Meta_instInhabitedSimpTheorem, l_Lean_Meta_instInhabitedSimpTheorem_default, l_Lean_Meta_instInhabitedSimpTheorems, l_Lean_Meta_instInhabitedSimpTheorems_default, l_Lean_Meta_simpExtensionMapRef, l_Lean_Meta_simpGlobalConfig, l_Lean_Meta_simp_rfl_checkTransparency, l_Lean_Meta_warning_simp_otherHead, l_Lean_Meta_warning_simp_varHead, l_Lean_Meta_mkSimpExt___auto__1];
@@ -3156,6 +3148,20 @@ lean_obj::export! {
         fn l_Lean_Meta_withSimpGlobalConfig(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_withSimpGlobalConfig___boxed;
         red_arg l_Lean_Meta_withSimpGlobalConfig___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_withSimpGlobalConfig___redArg___boxed;
+    }
+    port "Lean.Meta.ppOrigin" = crate::simp_theorems::exports::pp_origin_e {
+        fn l_Lean_Meta_ppOrigin(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: &lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: &lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_obj::Obj;
+        boxed l_Lean_Meta_ppOrigin___boxed;
+        red_arg l_Lean_Meta_ppOrigin___redArg(x1, x4);
+    }
+    port "Lean.Meta.ppSimpTheorem" = crate::simp_theorems::exports::pp_simp_theorem_e {
+        fn l_Lean_Meta_ppSimpTheorem(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: &lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: &lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_obj::Obj;
+        boxed l_Lean_Meta_ppSimpTheorem___boxed;
+        red_arg l_Lean_Meta_ppSimpTheorem___redArg(x1, x4);
+    }
+    port "Lean.Meta.SimpTheorems.erase" = crate::simp_theorems::exports::simp_theorems_erase_e {
+        fn l_Lean_Meta_SimpTheorems_erase(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x6: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_SimpTheorems_erase___redArg(x1, x2, x3, x4, x5, x6);
     }
 }
 
@@ -3762,20 +3768,6 @@ lean_obj::export! {
     }
     port "Lean.Meta.SimpTheorems.addSimpEntry" = crate::simp_theorems::exports::add_simp_entry {
         fn l_Lean_Meta_SimpTheorems_addSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
-    }
-    port "Lean.Meta.ppOrigin" = crate::simp_theorems::exports::pp_origin_e {
-        fn l_Lean_Meta_ppOrigin(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: &lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: &lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_obj::Obj;
-        boxed l_Lean_Meta_ppOrigin___boxed;
-        red_arg l_Lean_Meta_ppOrigin___redArg(x1, x4);
-    }
-    port "Lean.Meta.ppSimpTheorem" = crate::simp_theorems::exports::pp_simp_theorem_e {
-        fn l_Lean_Meta_ppSimpTheorem(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: &lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: &lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_obj::Obj;
-        boxed l_Lean_Meta_ppSimpTheorem___boxed;
-        red_arg l_Lean_Meta_ppSimpTheorem___redArg(x1, x4);
-    }
-    port "Lean.Meta.SimpTheorems.erase" = crate::simp_theorems::exports::simp_theorems_erase_e {
-        fn l_Lean_Meta_SimpTheorems_erase(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x6: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_SimpTheorems_erase___redArg(x1, x2, x3, x4, x5, x6);
     }
 }
 
