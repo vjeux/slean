@@ -395,20 +395,33 @@ pub fn pre_modify_at(
     k: Key,
     f: &dyn Fn(LArray<Obj>) -> LArray<Obj>,
 ) -> PreDiscrTree<Obj> {
-    let roots = d.roots().clone();
-    let mut tries: Vec<LArray<Obj>> = d.tries().iter().cloned().collect();
+    // `let { roots, tries } := d`: the fields moved out of the tree, so that an exclusive tree is
+    // updated in place as compiled Lean does (a copy of the arrays per entry made building a
+    // tree quadratic).
+    let mut o = d.into_obj();
+    let (roots, mut tries) = {
+        let mut c = o.make_mut().expect("PreDiscrTree: a constructor");
+        (
+            Roots::from_obj(c.take(0)),
+            LArray::<LArray<Obj>>::from_obj(c.take(1)),
+        )
+    };
+    drop(o);
     match roots_get(&roots, &k) {
         None => {
-            let roots = roots_insert(roots, k, tries.len());
-            tries.push(f(LArray::new()));
-            PreDiscrTree::mk(roots, LArray::from_vec(tries))
+            let n = tries.len();
+            let roots = roots_insert(roots, k, n);
+            tries.make_mut().push(f(LArray::new()));
+            PreDiscrTree::mk(roots, tries)
         }
         Some(i) => {
+            // `tries.modify i f`: the element taken out first, so `f` may update it in place.
             if i < tries.len() {
-                let t = std::mem::replace(&mut tries[i], LArray::new());
-                tries[i] = f(t);
+                let mut a = tries.make_mut();
+                let t = a.take(i);
+                a.set(i, f(t));
             }
-            PreDiscrTree::mk(roots, LArray::from_vec(tries))
+            PreDiscrTree::mk(roots, tries)
         }
     }
 }
@@ -547,8 +560,10 @@ type Entry = lean_types::Prod<
     lean_types::Prod<lean_types::Prod<LocalContext, LArray<LocalInstance>>, Obj>,
 >;
 
+/// The tries, written copy-on-write as `Array.set!` does: a read-only match copies nothing, and
+/// the first write to a shared array copies it once.
 struct Tries {
-    tries: Vec<Trie<Obj>>,
+    tries: LArray<Trie<Obj>>,
 }
 
 fn empty_children() -> Children {
@@ -570,13 +585,15 @@ impl Tries {
     }
     fn set(&mut self, c: usize, v: Trie<Obj>) {
         if c < self.tries.len() {
-            self.tries[c] = v;
+            let a = std::mem::replace(&mut self.tries, LArray::new());
+            self.tries = a.set(c, v);
         }
     }
     /// `newTrie e`.
     fn new_trie(&mut self, e: Obj) -> usize {
         let sz = self.tries.len();
-        self.tries.push(Trie::mk(
+        let a = std::mem::replace(&mut self.tries, LArray::new());
+        self.tries = a.push(Trie::mk(
             LArray::new(),
             Nat::small(0),
             empty_children(),
@@ -586,14 +603,16 @@ impl Tries {
     }
     /// `addLazyEntryToTrie i e`.
     fn add_lazy_entry(&mut self, i: usize, e: Obj) {
-        if i < self.tries.len() {
-            let t = self.tries[i].clone();
+        if let Some(t) = self.tries.get(i).cloned() {
             let pending = t.pending().clone().push(e);
-            self.tries[i] = Trie::mk(
-                t.values().clone(),
-                t.star().clone(),
-                t.children().clone(),
-                pending,
+            self.set(
+                i,
+                Trie::mk(
+                    t.values().clone(),
+                    t.star().clone(),
+                    t.children().clone(),
+                    pending,
+                ),
             );
         }
     }
@@ -680,16 +699,13 @@ fn run_match<T>(
     f: impl FnOnce(&mut MetaM<'_>, &mut Tries) -> R<T>,
 ) -> R<(T, LazyDiscrTree<Obj>)> {
     let mut st = Tries {
-        tries: d.tries().iter().cloned().collect(),
+        tries: d.tries().clone(),
     };
     let r = m.with_transparency(
         lean_types::init::meta_types::TransparencyMode::Reducible,
         |m| f(m, &mut st),
     )?;
-    Ok((
-        r,
-        LazyDiscrTree::mk(LArray::from_vec(st.tries), d.roots().clone()),
-    ))
+    Ok((r, LazyDiscrTree::mk(st.tries, d.roots().clone())))
 }
 
 /// `dropKeyAux next rest`.
@@ -912,6 +928,676 @@ pub fn init_results_append(
     InitResults::mk(tree, LArray::from_vec(errs))
 }
 
+// ---------------------------------------------------------------------------------------------
+// The trees' construction (the imported modules in tasks, the current module's declarations)
+// and the entry points `findMatches`, `findMatchesExt`, `createModuleTreeRef`
+
+use lean_obj::closure::Closure;
+use lean_obj::monad::LeanRef;
+use lean_types::init::meta_types::NameGenerator;
+use lean_types::lean::core_m::{
+    Cache as CoreCache, Cold, Context as CoreContext, DeclNameGenerator, RecordedDeps,
+    State as CoreState,
+};
+use lean_types::lean::environment::{AsyncConstantInfo, ModuleData};
+use lean_types::lean::meta::lazy_discr_tree::{
+    Cache, ImportData, ImportFailure, InitResults, ModuleDiscrTreeRef,
+};
+
+type ImportFailures = LArray<ImportFailure>;
+
+/// `{}`: an empty `PreDiscrTree`.
+fn pre_empty() -> PreDiscrTree<Obj> {
+    PreDiscrTree::mk(empty_children(), LArray::new())
+}
+
+/// `Cache.empty ngen`: `{ ngen, core := {}, meta := {} }`.
+pub fn cache_empty(ngen: NameGenerator) -> Cache {
+    use lean_containers::PersistentHashMapExt as _;
+    let empty = || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
+    Cache::mk(
+        ngen,
+        CoreCache::mk(empty(), empty()),
+        lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone(),
+    )
+}
+
+/// `ImportData.new`: `{ errors := ← IO.mkRef #[] }`.
+pub fn import_data_new() -> ImportData {
+    ImportData::mk(LeanRef::alloc(ImportFailures::new()).as_obj().clone())
+}
+
+fn errors_ref(d: &ImportData) -> LeanRef<ImportFailures> {
+    LeanRef::new(d.errors().clone()).expect("ImportData.errors: an IO.Ref")
+}
+
+/// `toFlat d tree`: the tree and the errors collected so far, the error list emptied.
+pub fn to_flat(d: &ImportData, tree: PreDiscrTree<Obj>) -> InitResults<Obj> {
+    let r = errors_ref(d);
+    let de = r.get();
+    r.set(ImportFailures::new());
+    InitResults::mk(tree, de)
+}
+
+/// `{ env, cache, ngen : Core.State }`, every other field its declared default (Lean/CoreM.lean):
+/// those, as Lean's closed terms, are built once.
+fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreState {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
+    static NEXT_MACRO_SCOPE: lean_obj::LeanLazy<Nat> = lean_obj::LeanLazy::new(|| {
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .add(&Nat::small(1))
+    });
+    static AUX_DECL_NGEN: lean_obj::LeanLazy<DeclNameGenerator> = lean_obj::LeanLazy::new(|| {
+        DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), List::nil())
+    });
+    static TRACE_STATE: lean_obj::LeanLazy<TraceState> = lean_obj::LeanLazy::new(|| {
+        TraceState::mk(
+            0,
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        )
+    });
+    static RECORDED_DEPS: lean_obj::LeanLazy<RecordedDeps> = lean_obj::LeanLazy::new(|| {
+        RecordedDeps::mk(
+            LArray::new(),
+            lean_calls::lean::data::options::EMPTY.get().clone(),
+            LArray::new(),
+            Nat::small(0),
+            Nat::small(0),
+            Nat::small(0),
+        )
+    });
+    static INFO_STATE: lean_obj::LeanLazy<InfoState> = lean_obj::LeanLazy::new(|| {
+        InfoState::mk(
+            true,
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        )
+    });
+    CoreState::mk(
+        env,
+        NEXT_MACRO_SCOPE.get().clone(),
+        ngen,
+        AUX_DECL_NGEN.get().clone(),
+        TRACE_STATE.get().clone(),
+        cache,
+        RECORDED_DEPS.get().clone(),
+        lean_calls::lean::message::EMPTY.get().clone(),
+        INFO_STATE.get().clone(),
+        LArray::new(),
+    )
+}
+
+/// `addConstImportData cctx env modName d cacheRef tree act c`: the entries `act c.name c` makes
+/// (run in `MetaM` on a fresh state over `cctx`, the shared caches and name generator threaded
+/// through `cacheRef`) pushed onto `tree`; an exception is recorded in `d` instead.
+#[allow(clippy::too_many_arguments)]
+pub fn add_const_import_data(
+    cctx: &CoreContext,
+    env: &Environment,
+    mod_name: &Name,
+    d: &ImportData,
+    cache_ref: &LeanRef<Cache>,
+    tree: PreDiscrTree<Obj>,
+    act: &Obj,
+    c: AsyncConstantInfo,
+) -> PreDiscrTree<Obj> {
+    if lc::environment::is_unsafe(c.clone()) {
+        return tree;
+    }
+    let name = c.name().clone();
+    if blacklist_insertion(env, &name) {
+        return tree;
+    }
+    let cache = cache_ref.get();
+    let (ngen, core_cache, meta_cache) = (
+        cache.ngen().clone(),
+        cache.core().clone(),
+        cache.meta().clone(),
+    );
+    let mstate = lc::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone()
+        .with_cache(meta_cache);
+    cache_ref.set(cache_empty(ngen.clone()));
+    // `{ keyedConfig := Config.toConfigWithKey { transparency := .reducible } }`, a closed term.
+    static MCTX: lean_obj::LeanLazy<lean_types::lean::meta::basic::Context> =
+        lean_obj::LeanLazy::new(|| {
+            let cfg = lc::meta::basic::INST_INHABITED_CONFIG_DEFAULT
+                .get()
+                .clone()
+                .with_transparency(lean_types::init::meta_types::TransparencyMode::Reducible);
+            lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+                .get()
+                .clone()
+                .with_keyed_config(lc::meta::basic::to_config_with_key(cfg))
+        });
+    let mctx = MCTX.get().clone();
+    let cstate = core_state(env.clone(), core_cache, ngen);
+    // `((act c.name c).run ctx mstate).run cctx cstate |>.toBaseIO`
+    let mref = LeanRef::alloc(mstate);
+    let cref = LeanRef::alloc(cstate);
+    let r = lean_obj::closure::decode_est_out(Closure::cast_ref(act).apply(vec![
+        name.clone().into_obj(),
+        c.into_obj(),
+        mctx.into_obj(),
+        mref.as_obj().clone(),
+        cctx.clone().into_obj(),
+        cref.as_obj().clone(),
+        Obj::boxed(0),
+    ]));
+    match r {
+        Ok(a) => {
+            let (ms, cs) = (mref.get(), cref.get());
+            cache_ref.set(Cache::mk(
+                cs.ngen().clone(),
+                cs.cache().clone(),
+                ms.cache().clone(),
+            ));
+            let entries: LArray<InitEntry<Obj>> = Value::from_obj(a);
+            let mut tree = tree;
+            for e in entries.iter() {
+                tree = pre_push(tree, e.key().clone(), e.entry().clone());
+            }
+            tree
+        }
+        Err(e) => {
+            let i = ImportFailure::mk(
+                mod_name.clone(),
+                name,
+                lean_types::lean::exception::Exception::from_obj(e),
+            );
+            errors_ref(d).modify(|es| es.push(i));
+            tree
+        }
+    }
+}
+
+/// `loadImportedModule cctx env act d cacheRef tree mname mdata i`: the entries of `mdata`'s
+/// constants from the `i`-th on.
+#[allow(clippy::too_many_arguments)]
+fn load_imported_module(
+    cctx: &CoreContext,
+    env: &Environment,
+    act: &Obj,
+    d: &ImportData,
+    cache_ref: &LeanRef<Cache>,
+    tree: PreDiscrTree<Obj>,
+    mname: &Name,
+    mdata: &ModuleData,
+    i: usize,
+) -> PreDiscrTree<Obj> {
+    let mut tree = tree;
+    for c in mdata.constants().iter().skip(i) {
+        let c = lc::environment::async_constant_info_of_constant_info(c.clone());
+        tree = add_const_import_data(cctx, env, mname, d, cache_ref, tree, act, c);
+    }
+    tree
+}
+
+/// `createImportedEnvironmentSeq cctx ngen env act start stop`: the entries of the imported
+/// modules `start ≤ i < stop`, and the failures met.
+pub fn create_imported_environment_seq(
+    cctx: &CoreContext,
+    ngen: NameGenerator,
+    env: &Environment,
+    act: &Obj,
+    start: usize,
+    stop: usize,
+) -> InitResults<Obj> {
+    let cache_ref = LeanRef::alloc(cache_empty(ngen));
+    let d = import_data_new();
+    create_imported_environment_seq_go(cctx, env, act, &d, &cache_ref, pre_empty(), start, stop)
+}
+
+/// `createImportedEnvironmentSeq.go d cacheRef tree start stop`.
+#[allow(clippy::too_many_arguments)]
+fn create_imported_environment_seq_go(
+    cctx: &CoreContext,
+    env: &Environment,
+    act: &Obj,
+    d: &ImportData,
+    cache_ref: &LeanRef<Cache>,
+    tree: PreDiscrTree<Obj>,
+    start: usize,
+    stop: usize,
+) -> InitResults<Obj> {
+    let header = lc::environment::header(env);
+    let mut tree = tree;
+    for i in start..stop {
+        // `env.header.moduleNames[start]!` and `moduleData[start]!`: in range for the imports.
+        let mname = header
+            .module_names()
+            .get(i)
+            .cloned()
+            .unwrap_or_else(Name::anonymous);
+        let Some(mdata) = header.module_data().get(i).cloned() else {
+            index_oob()
+        };
+        tree = load_imported_module(cctx, env, act, d, cache_ref, tree, &mname, &mdata, 0);
+    }
+    to_flat(d, tree)
+}
+
+/// `createImportedEnvironmentSeq cctx ngen env act start stop |>.asTask`: a task over a Rust
+/// closure that captures only Lean values (as its fixed arguments), so it may run on any thread.
+fn spawn_imported_environment_seq(
+    cctx: &CoreContext,
+    ngen: NameGenerator,
+    env: &Environment,
+    act: &Obj,
+    start: usize,
+    stop: usize,
+) -> lean_obj::LTask<InitResults<Obj>> {
+    let body = Closure::from_fn_with(
+        vec![
+            cctx.clone().into_obj(),
+            ngen.into_obj(),
+            env.clone().into_obj(),
+            act.clone(),
+            Nat::small(start).into_obj(),
+            Nat::small(stop).into_obj(),
+        ],
+        1,
+        |caps, _world| {
+            let r = create_imported_environment_seq(
+                CoreContext::cast_ref(&caps[0]),
+                NameGenerator::cast_ref(&caps[1]).clone(),
+                Environment::cast_ref(&caps[2]),
+                &caps[3],
+                nat_usize(Nat::cast_ref(&caps[4])),
+                nat_usize(Nat::cast_ref(&caps[5])),
+            );
+            // A `BaseIO` action returns its value itself (no `EST.Out`).
+            r.into_obj()
+        },
+    );
+    let t: lean_types::Task<InitResults<Obj>> =
+        lean_calls::init::system::io::base_io_as_task(body.into_obj(), Nat::small(0));
+    lean_obj::LTask::from_obj(t.into_obj())
+}
+
+/// `combineGet default tasks` for `InitResults`: the tasks' results appended in order.
+fn combine_get(tasks: &[lean_obj::LTask<InitResults<Obj>>]) -> InitResults<Obj> {
+    let mut acc = InitResults::mk(pre_empty(), LArray::new());
+    for t in tasks {
+        acc = init_results_append(acc, t.get().clone());
+    }
+    acc
+}
+
+/// `getChildNgen` in `CoreM`: a child of the name generator, which moves on.
+fn get_child_ngen(core: &mut slean_core::rt::core_m::CoreM<'_>) -> NameGenerator {
+    let ngen = core.get_state().ngen().clone();
+    let p = lean_calls::init::meta::defs::mk_child(ngen);
+    let next = p.snd().clone();
+    core.state().update(|s| s.with_ngen(next));
+    p.fst().clone()
+}
+
+lean_obj::import! {
+    /// `logImportFailure f` in `MetaM` (the compiled specialization; `logError` there).
+    fn log_import_failure_meta(m: &mut MetaM<'_>, f: ImportFailure) -> Result<Obj, Exception> =
+        "l_Lean_Meta_LazyDiscrTree_logImportFailure___at___00Lean_Meta_LazyDiscrTree_createImportedDiscrTree___at___00Lean_Meta_LazyDiscrTree_findImportMatches_spec__0_spec__0"(f, m..4);
+    /// `logImportFailure f` in `CoreM` (the compiled specialization).
+    fn log_import_failure_core(m: &mut slean_core::rt::core_m::CoreM<'_>, f: ImportFailure) -> Result<Obj, Exception> =
+        "l_Lean_Meta_LazyDiscrTree_logImportFailure___at___00Lean_Meta_LazyDiscrTree_createModuleDiscrTree_spec__0"(f, m..2);
+}
+
+/// `createImportedDiscrTree cctx ngen env act constantsPerTask` in `MetaM`: the imported modules
+/// split into tasks of more than `constantsPerTask` constants each (the last one smaller), their
+/// trees merged, and the failures logged.
+pub fn create_imported_discr_tree(
+    m: &mut MetaM<'_>,
+    cctx: &CoreContext,
+    ngen: NameGenerator,
+    env: &Environment,
+    act: &Obj,
+    constants_per_task: &Nat,
+) -> R<LazyDiscrTree<Obj>> {
+    let header = lc::environment::header(env);
+    let module_data = header.module_data();
+    let n = module_data.len();
+    let cpt = nat_usize(constants_per_task);
+    let mut tasks = Vec::new();
+    let mut ngen = ngen;
+    let (mut start, mut cnt) = (0usize, 0usize);
+    for idx in 0..n {
+        let Some(mdata) = module_data.get(idx) else {
+            index_oob()
+        };
+        cnt += mdata.constants().len();
+        if cnt > cpt {
+            let p = lean_calls::init::meta::defs::mk_child(ngen);
+            ngen = p.snd().clone();
+            tasks.push(spawn_imported_environment_seq(
+                cctx,
+                p.fst().clone(),
+                env,
+                act,
+                start,
+                idx + 1,
+            ));
+            start = idx + 1;
+            cnt = 0;
+        }
+    }
+    if start < n {
+        let p = lean_calls::init::meta::defs::mk_child(ngen);
+        tasks.push(spawn_imported_environment_seq(
+            cctx,
+            p.fst().clone(),
+            env,
+            act,
+            start,
+            n,
+        ));
+    }
+    let r = combine_get(&tasks);
+    for f in r.errors().iter() {
+        log_import_failure_meta(m, f.clone())?;
+    }
+    Ok(pre_to_lazy(r.tree()))
+}
+
+/// `createTreeCtx ctx`: the file, options, recursion limit and reference of `ctx`, no heartbeat
+/// limit, every other field its declared default.
+pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
+    let cold = ctx.to_cold();
+    let options = cold.options().clone();
+    let cold = Cold::mk(
+        cold.file_name().clone(),
+        cold.file_map().clone(),
+        options.clone(),
+        cold.max_rec_depth().clone(),
+        Name::anonymous(),
+        List::nil(),
+        Nat::small(0),
+        Nat::small(0),
+        Name::anonymous(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        lean_types::Option::none(),
+        slean_data::data::name_map::basic::name_hash_set_empty(),
+    );
+    CoreContext::mk(
+        cold,
+        Nat::small(0),
+        ctx.r#ref().clone(),
+        lean_calls::lean::core_m::of_options(&options),
+        false,
+        false,
+    )
+}
+
+/// `(← getOptions)` in `MetaM`.
+fn meta_options(m: &MetaM<'_>) -> lean_types::lean::data::options::Options {
+    lean_calls::lean::core_m::checked_options(m.inner().ctx())
+}
+
+/// The dropped keys' entries taken out of `t` and appended to `droppedRef`'s, or (without a
+/// reference) dropped (`findImportMatches` and `createModuleTreeRef`).
+fn drop_or_extract(
+    m: &mut MetaM<'_>,
+    t: LazyDiscrTree<Obj>,
+    dropped_keys: &List<List<Key>>,
+    dropped_entries_ref: &lean_types::Option<Obj>,
+) -> R<LazyDiscrTree<Obj>> {
+    let paths: Vec<Vec<Key>> = dropped_keys
+        .iter()
+        .map(|p| p.iter().cloned().collect())
+        .collect();
+    match dropped_entries_ref.get() {
+        Some(r) => {
+            let mut extracted = Vec::new();
+            let mut tree = t;
+            for path in &paths {
+                let (v, t) = extract_key(m, tree, path)?;
+                extracted.extend(v);
+                tree = t;
+            }
+            let r: LeanRef<lean_types::Option<LArray<Obj>>> =
+                LeanRef::new(r.clone()).expect("droppedEntriesRef: an IO.Ref");
+            let mut all: Vec<Obj> = match r.get().get() {
+                Some(a) => a.iter().cloned().collect(),
+                None => Vec::new(),
+            };
+            all.extend(extracted);
+            r.set(lean_types::Option::some(LArray::from_vec(all)));
+            Ok(tree)
+        }
+        None => {
+            let mut tree = t;
+            for path in &paths {
+                tree = drop_key(m, tree, path)?;
+            }
+            Ok(tree)
+        }
+    }
+}
+
+/// `findImportMatches ref addEntry droppedKeys constantsPerTask droppedEntriesRef ty`: the import
+/// tree's candidates for `ty`, the tree built (in tasks) on first use and cached in `ref`.
+pub fn find_import_matches(
+    m: &mut MetaM<'_>,
+    r: &Obj,
+    add_entry: &Obj,
+    dropped_keys: &List<List<Key>>,
+    constants_per_task: &Nat,
+    dropped_entries_ref: &lean_types::Option<Obj>,
+    ty: &Expr,
+) -> R<MatchResult<Obj>> {
+    let cctx = m.inner().ctx().clone();
+    let c_ngen = get_child_ngen(m.inner_mut());
+    let r: LeanRef<lean_types::Option<LazyDiscrTree<Obj>>> =
+        LeanRef::new(r.clone()).expect("findImportMatches: an IO.Ref");
+    let import_tree = match r.get().get().cloned() {
+        Some(t) => t,
+        None => {
+            let opts = meta_options(m);
+            let add_entry = add_entry.clone();
+            let dropped_keys = dropped_keys.clone();
+            let dropped_entries_ref = dropped_entries_ref.clone();
+            let cpt = constants_per_task.clone();
+            crate::imports::profileit_meta(
+                m,
+                "lazy discriminator import initialization",
+                &opts,
+                Name::anonymous(),
+                move |m| {
+                    let env = m.env();
+                    let t = create_imported_discr_tree(
+                        m,
+                        &create_tree_ctx(&cctx),
+                        c_ngen.clone(),
+                        &env,
+                        &add_entry,
+                        &cpt,
+                    )?;
+                    drop_or_extract(m, t, &dropped_keys, &dropped_entries_ref).map(Some)
+                },
+            )?
+            .expect("profileitM: the action's result")
+        }
+    };
+    let (cands, import_tree) = get_match(m, &import_tree, ty)?;
+    r.set(lean_types::Option::some(import_tree));
+    Ok(cands)
+}
+
+/// `createLocalPreDiscrTree cctx ngen env d act`: the entries of the current module's
+/// declarations (their signatures, without waiting for theorem bodies).
+pub fn create_local_pre_discr_tree(
+    cctx: &CoreContext,
+    ngen: NameGenerator,
+    env: &Environment,
+    d: &ImportData,
+    act: &Obj,
+) -> PreDiscrTree<Obj> {
+    let mod_name = lc::environment::header(env).main_module().clone();
+    let cache_ref = LeanRef::alloc(cache_empty(ngen));
+    let mut tree = pre_empty();
+    for c in lc::environment::get_local_constant_infos(env, true).iter() {
+        tree = add_const_import_data(cctx, env, &mod_name, d, &cache_ref, tree, act, c.clone());
+    }
+    tree
+}
+
+/// `createModuleDiscrTree entriesForConst` in `CoreM`: the current module's tree, its failures
+/// logged.
+pub fn create_module_discr_tree(
+    core: &mut slean_core::rt::core_m::CoreM<'_>,
+    entries_for_const: &Obj,
+) -> slean_core::rt::core_m::CoreResult<LazyDiscrTree<Obj>> {
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = core.env();
+    let ngen = get_child_ngen(core);
+    let d = import_data_new();
+    let ctx = core.ctx().clone();
+    let t = create_local_pre_discr_tree(&ctx, ngen, &env, &d, entries_for_const);
+    for f in errors_ref(&d).get().iter() {
+        log_import_failure_core(core, f.clone())?;
+    }
+    Ok(pre_to_lazy(&t))
+}
+
+/// `createModuleTreeRef entriesForConst droppedKeys droppedEntriesRef`: a reference to the
+/// current module's tree, the dropped keys' entries dropped or moved to `droppedEntriesRef`.
+pub fn create_module_tree_ref(
+    m: &mut MetaM<'_>,
+    entries_for_const: &Obj,
+    dropped_keys: &List<List<Key>>,
+    dropped_entries_ref: &lean_types::Option<Obj>,
+) -> R<ModuleDiscrTreeRef<Obj>> {
+    let opts = meta_options(m);
+    let entries_for_const = entries_for_const.clone();
+    let dropped_keys = dropped_keys.clone();
+    let dropped_entries_ref = dropped_entries_ref.clone();
+    let r = crate::imports::profileit_meta(
+        m,
+        "build module discriminator tree",
+        &opts,
+        Name::anonymous(),
+        move |m| {
+            let t = create_module_discr_tree(m.inner_mut(), &entries_for_const)?;
+            let t = drop_or_extract(m, t, &dropped_keys, &dropped_entries_ref)?;
+            Ok(Some(ModuleDiscrTreeRef::mk(
+                LeanRef::alloc(t).as_obj().clone(),
+            )))
+        },
+    )?;
+    Ok(r.expect("profileitM: the action's result"))
+}
+
+/// `findModuleMatches moduleRef ty`: the current module tree's candidates for `ty`.
+pub fn find_module_matches(
+    m: &mut MetaM<'_>,
+    module_ref: &ModuleDiscrTreeRef<Obj>,
+    ty: &Expr,
+) -> R<MatchResult<Obj>> {
+    let opts = meta_options(m);
+    let r = module_ref.r#ref().clone();
+    let ty = ty.clone();
+    let res = crate::imports::profileit_meta(
+        m,
+        "lazy discriminator local search",
+        &opts,
+        Name::anonymous(),
+        move |m| {
+            let r: LeanRef<LazyDiscrTree<Obj>> =
+                LeanRef::new(r.clone()).expect("ModuleDiscrTreeRef.ref: an IO.Ref");
+            let tree = r.get();
+            let (cands, tree) = get_match(m, &tree, &ty)?;
+            r.set(tree);
+            Ok(Some(cands))
+        },
+    )?;
+    Ok(res.expect("profileitM: the action's result"))
+}
+
+/// `findMatchesExt moduleTreeRef ref addEntry droppedKeys constantsPerTask droppedEntriesRef
+/// adjustResult ty`: the module's candidates, then the imports', through `adjustResult`.
+#[allow(clippy::too_many_arguments)]
+pub fn find_matches_ext(
+    m: &mut MetaM<'_>,
+    module_tree_ref: &ModuleDiscrTreeRef<Obj>,
+    r: &Obj,
+    add_entry: &Obj,
+    dropped_keys: &List<List<Key>>,
+    constants_per_task: &Nat,
+    dropped_entries_ref: &lean_types::Option<Obj>,
+    adjust_result: &dyn Fn(usize, &Obj) -> Obj,
+    ty: &Expr,
+) -> R<LArray<Obj>> {
+    let module_matches = find_module_matches(m, module_tree_ref, ty)?;
+    let import_matches = find_import_matches(
+        m,
+        r,
+        add_entry,
+        dropped_keys,
+        constants_per_task,
+        dropped_entries_ref,
+        ty,
+    )?;
+    // `Array.mkEmpty (moduleMatches.size + importMatches.size)`: the capacity is only a hint.
+    let a = LArray::new();
+    let a = append_results_aux(&module_matches, a, adjust_result);
+    Ok(append_results_aux(&import_matches, a, adjust_result))
+}
+
+/// `findMatches ref addEntry droppedKeys constantsPerTask droppedEntriesRef ty`.
+pub fn find_matches(
+    m: &mut MetaM<'_>,
+    r: &Obj,
+    add_entry: &Obj,
+    dropped_keys: &List<List<Key>>,
+    constants_per_task: &Nat,
+    dropped_entries_ref: &lean_types::Option<Obj>,
+    ty: &Expr,
+) -> R<LArray<Obj>> {
+    let module_tree_ref = create_module_tree_ref(m, add_entry, dropped_keys, dropped_entries_ref)?;
+    find_matches_ext(
+        m,
+        &module_tree_ref,
+        r,
+        add_entry,
+        dropped_keys,
+        constants_per_task,
+        dropped_entries_ref,
+        &|_, v| v.clone(),
+        ty,
+    )
+}
+
+/// `Trie.pushPending t e`.
+pub fn trie_push_pending(t: Trie<Obj>, e: Obj) -> Trie<Obj> {
+    Trie::mk(
+        t.values().clone(),
+        t.star().clone(),
+        t.children().clone(),
+        t.pending().clone().push(e),
+    )
+}
+
+/// `pushRootCase r k args cases`.
+pub fn push_root_case(
+    r: &Roots,
+    k: &Key,
+    args: LArray<Expr>,
+    cases: LArray<lean_types::lean::meta::lazy_discr_tree::PartialMatch>,
+) -> LArray<lean_types::lean::meta::lazy_discr_tree::PartialMatch> {
+    use lean_types::lean::meta::lazy_discr_tree::{PartialMatch as PM, PartialMatchApi as _};
+    match roots_get(r, k) {
+        None => cases,
+        Some(c) => cases.push(PM::mk(args, Nat::small(1), Nat::small(c))),
+    }
+}
+
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -1116,5 +1802,233 @@ pub mod exports {
             tree = t;
         }
         Ok(Prod::new(LArray::from_vec(all), tree))
+    }
+    pub fn trie_push_pending(t: Trie<Obj>, e: Obj) -> Trie<Obj> {
+        super::trie_push_pending(t, e)
+    }
+    pub fn push_root_case(
+        r: &Roots,
+        k: &Key,
+        args: LArray<Expr>,
+        cases: LArray<lean_types::lean::meta::lazy_discr_tree::PartialMatch>,
+    ) -> LArray<lean_types::lean::meta::lazy_discr_tree::PartialMatch> {
+        super::push_root_case(r, k, args, cases)
+    }
+    pub fn import_data_new() -> ImportData {
+        super::import_data_new()
+    }
+    pub fn cache_empty(ngen: NameGenerator) -> Cache {
+        super::cache_empty(ngen)
+    }
+    pub fn to_flat(d: &ImportData, tree: PreDiscrTree<Obj>) -> InitResults<Obj> {
+        super::to_flat(d, tree)
+    }
+    fn cache_ref(r: &Obj) -> LeanRef<Cache> {
+        LeanRef::new(r.clone()).expect("cacheRef: an IO.Ref")
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_const_import_data(
+        cctx: CoreContext,
+        env: Environment,
+        mod_name: Name,
+        d: &ImportData,
+        cache_ref_: &Obj,
+        tree: PreDiscrTree<Obj>,
+        act: Obj,
+        c: AsyncConstantInfo,
+    ) -> PreDiscrTree<Obj> {
+        super::add_const_import_data(
+            &cctx,
+            &env,
+            &mod_name,
+            d,
+            &cache_ref(cache_ref_),
+            tree,
+            &act,
+            c,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn load_imported_module(
+        cctx: CoreContext,
+        env: Environment,
+        act: Obj,
+        d: &ImportData,
+        cache_ref_: &Obj,
+        tree: PreDiscrTree<Obj>,
+        mname: Name,
+        mdata: &ModuleData,
+        i: Nat,
+    ) -> PreDiscrTree<Obj> {
+        super::load_imported_module(
+            &cctx,
+            &env,
+            &act,
+            d,
+            &cache_ref(cache_ref_),
+            tree,
+            &mname,
+            mdata,
+            nat_usize(&i),
+        )
+    }
+    pub fn create_imported_environment_seq(
+        cctx: CoreContext,
+        ngen: NameGenerator,
+        env: Environment,
+        act: Obj,
+        start: Nat,
+        stop: &Nat,
+    ) -> InitResults<Obj> {
+        super::create_imported_environment_seq(
+            &cctx,
+            ngen,
+            &env,
+            &act,
+            nat_usize(&start),
+            nat_usize(stop),
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_imported_environment_seq_go(
+        cctx: CoreContext,
+        env: Environment,
+        act: Obj,
+        d: &ImportData,
+        cache_ref_: &Obj,
+        tree: PreDiscrTree<Obj>,
+        start: Nat,
+        stop: &Nat,
+    ) -> InitResults<Obj> {
+        super::create_imported_environment_seq_go(
+            &cctx,
+            &env,
+            &act,
+            d,
+            &cache_ref(cache_ref_),
+            tree,
+            nat_usize(&start),
+            nat_usize(stop),
+        )
+    }
+    pub fn create_local_pre_discr_tree(
+        cctx: CoreContext,
+        ngen: NameGenerator,
+        env: Environment,
+        d: &ImportData,
+        act: Obj,
+    ) -> PreDiscrTree<Obj> {
+        super::create_local_pre_discr_tree(&cctx, ngen, &env, d, &act)
+    }
+    pub fn create_tree_ctx(ctx: CoreContext) -> CoreContext {
+        super::create_tree_ctx(&ctx)
+    }
+    pub fn find_import_matches(
+        m: &mut MetaM<'_>,
+        r: &Obj,
+        add_entry: Obj,
+        dropped_keys: List<List<Key>>,
+        constants_per_task: Nat,
+        dropped_entries_ref: lean_types::Option<Obj>,
+        ty: Expr,
+    ) -> R<MatchResult<Obj>> {
+        super::find_import_matches(
+            m,
+            r,
+            &add_entry,
+            &dropped_keys,
+            &constants_per_task,
+            &dropped_entries_ref,
+            &ty,
+        )
+    }
+    pub fn create_module_discr_tree(
+        core: &mut slean_core::rt::core_m::CoreM<'_>,
+        entries_for_const: Obj,
+    ) -> slean_core::rt::core_m::CoreResult<LazyDiscrTree<Obj>> {
+        super::create_module_discr_tree(core, &entries_for_const)
+    }
+    pub fn create_module_tree_ref(
+        m: &mut MetaM<'_>,
+        entries_for_const: Obj,
+        dropped_keys: List<List<Key>>,
+        dropped_entries_ref: lean_types::Option<Obj>,
+    ) -> R<ModuleDiscrTreeRef<Obj>> {
+        super::create_module_tree_ref(m, &entries_for_const, &dropped_keys, &dropped_entries_ref)
+    }
+    pub fn find_module_matches(
+        m: &mut MetaM<'_>,
+        module_ref: ModuleDiscrTreeRef<Obj>,
+        ty: Expr,
+    ) -> R<MatchResult<Obj>> {
+        super::find_module_matches(m, &module_ref, &ty)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn find_matches_ext(
+        m: &mut MetaM<'_>,
+        module_tree_ref: ModuleDiscrTreeRef<Obj>,
+        r: &Obj,
+        add_entry: Obj,
+        dropped_keys: List<List<Key>>,
+        constants_per_task: Nat,
+        dropped_entries_ref: lean_types::Option<Obj>,
+        adjust_result: Obj,
+        ty: Expr,
+    ) -> R<LArray<Obj>> {
+        super::find_matches_ext(
+            m,
+            &module_tree_ref,
+            r,
+            &add_entry,
+            &dropped_keys,
+            &constants_per_task,
+            &dropped_entries_ref,
+            &|j, v| Closure::cast_ref(&adjust_result).apply2(Nat::small(j).into_obj(), v.clone()),
+            &ty,
+        )
+    }
+    pub fn find_matches(
+        m: &mut MetaM<'_>,
+        r: &Obj,
+        add_entry: Obj,
+        dropped_keys: List<List<Key>>,
+        constants_per_task: Nat,
+        dropped_entries_ref: lean_types::Option<Obj>,
+        ty: Expr,
+    ) -> R<LArray<Obj>> {
+        super::find_matches(
+            m,
+            r,
+            &add_entry,
+            &dropped_keys,
+            &constants_per_task,
+            &dropped_entries_ref,
+            &ty,
+        )
+    }
+    lean_obj::import! {
+        /// `PreDiscrTree.append` and `InitResults.append` over their erased type argument: the
+        /// instances' closures.
+        pap fn pre_append_pap(alpha: Obj) -> Closure = "l_Lean_Meta_LazyDiscrTree_PreDiscrTree_append" / 3;
+        pap fn init_results_append_pap(alpha: Obj) -> Closure =
+            "l_Lean_Meta_LazyDiscrTree_InitResults_append" / 3;
+    }
+    /// `PreDiscrTree.instAppend`: `⟨PreDiscrTree.append⟩`.
+    pub fn pre_inst_append() -> lean_types::init::prelude::Append<PreDiscrTree<Obj>> {
+        Value::from_obj(pre_append_pap(Obj::boxed(0)).into_obj())
+    }
+    /// `InitResults.instAppend`: `⟨InitResults.append⟩`.
+    pub fn init_results_inst_append() -> lean_types::init::prelude::Append<InitResults<Obj>> {
+        Value::from_obj(init_results_append_pap(Obj::boxed(0)).into_obj())
+    }
+    /// `instEmptyCollectionTrie`: `⟨.node #[] 0 {} #[]⟩`.
+    pub fn inst_empty_collection_trie() -> lean_types::init::core::EmptyCollection<Trie<Obj>> {
+        let t: Trie<Obj> = Trie::mk(
+            LArray::new(),
+            Nat::small(0),
+            empty_children(),
+            LArray::new(),
+        );
+        Value::from_obj(t.into_obj())
     }
 }

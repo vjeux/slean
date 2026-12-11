@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c7144b1095d4163a
+//! ports.txt fingerprint: 979639c7ab097512
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -4026,12 +4026,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Meta_DiscrTree, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Meta_LazyDiscrTree_Cache_empty(O) -> O; // Lean.Meta.LazyDiscrTree.Cache.empty def (Object) : Object
-        l_Lean_Meta_LazyDiscrTree_ImportData_new() -> O; // Lean.Meta.LazyDiscrTree.ImportData.new def (Void) : TObject
-        l_Lean_Meta_LazyDiscrTree_ImportData_new___boxed(O) -> O; // Lean.Meta.LazyDiscrTree.ImportData.new (boxed)
-        l_Lean_Meta_LazyDiscrTree_InitResults_instAppend(O) -> O; // Lean.Meta.LazyDiscrTree.InitResults.instAppend def (Erased) : Object
-        l_Lean_Meta_LazyDiscrTree_InitResults_instAppend___redArg() -> O; // Lean.Meta.LazyDiscrTree.InitResults.instAppend._redArg def (Void) : Object
-        l_Lean_Meta_LazyDiscrTree_InitResults_instAppend___redArg___boxed(O) -> O; // Lean.Meta.LazyDiscrTree.InitResults.instAppend._redArg (boxed)
         l_Lean_Meta_LazyDiscrTree_Key_arrow_elim(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.Key.arrow.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_LazyDiscrTree_Key_arrow_elim___redArg(O, O) -> O; // Lean.Meta.LazyDiscrTree.Key.arrow.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Meta_LazyDiscrTree_Key_const_elim(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.Key.const.elim def (Erased, TObject, Erased, TObject) : TObject
@@ -4049,15 +4043,6 @@ lean_obj::export! {
         l_Lean_Meta_LazyDiscrTree_Key_proj_elim___redArg(O, O) -> O; // Lean.Meta.LazyDiscrTree.Key.proj.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Meta_LazyDiscrTree_Key_star_elim(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.Key.star.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_LazyDiscrTree_Key_star_elim___redArg(O, O) -> O; // Lean.Meta.LazyDiscrTree.Key.star.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_LazyDiscrTree_PreDiscrTree_instAppend(O) -> O; // Lean.Meta.LazyDiscrTree.PreDiscrTree.instAppend def (Erased) : Object
-        l_Lean_Meta_LazyDiscrTree_PreDiscrTree_instAppend___redArg() -> O; // Lean.Meta.LazyDiscrTree.PreDiscrTree.instAppend._redArg def (Void) : Object
-        l_Lean_Meta_LazyDiscrTree_PreDiscrTree_instAppend___redArg___boxed(O) -> O; // Lean.Meta.LazyDiscrTree.PreDiscrTree.instAppend._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_Trie_pushPending(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.Trie.pushPending def (Erased, Object, Object) : Object
-        l_Lean_Meta_LazyDiscrTree_Trie_pushPending___redArg(O, O) -> O; // Lean.Meta.LazyDiscrTree.Trie.pushPending._redArg def (Object, Object) : Object
-        l_Lean_Meta_LazyDiscrTree_addConstImportData(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.addConstImportData def (Erased, Object, Object, TObject, @& TObject, @& TObject, Object, Object, Object, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_addConstImportData___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.addConstImportData (boxed)
-        l_Lean_Meta_LazyDiscrTree_addConstImportData___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.addConstImportData._redArg def (Object, Object, TObject, @& TObject, @& TObject, Object, Object, Object, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_addConstImportData___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.addConstImportData._redArg (boxed)
         l_Lean_Meta_LazyDiscrTree_addLazyEntryToTrie(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.addLazyEntryToTrie def (Erased, @& TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_LazyDiscrTree_addLazyEntryToTrie___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.addLazyEntryToTrie (boxed)
         l_Lean_Meta_LazyDiscrTree_addLazyEntryToTrie___redArg(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.addLazyEntryToTrie._redArg def (@& TObject, Object, @& TObject, Void) : Object
@@ -4072,23 +4057,6 @@ lean_obj::export! {
         l_Lean_Meta_LazyDiscrTree_combineGet___redArg(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.combineGet._redArg def (TObject, TObject, Object) : TObject
         l_Lean_Meta_LazyDiscrTree_createImportedDiscrTree(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createImportedDiscrTree def (Erased, Erased, Object, Object, TObject, Object, TObject, Object, Object, Object, Object, TObject) : TObject
         l_Lean_Meta_LazyDiscrTree_createImportedDiscrTree___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createImportedDiscrTree._redArg def (Object, Object, TObject, Object, TObject, Object, Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq(O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq def (Erased, Object, Object, Object, Object, TObject, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq (boxed)
-        l_Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq._redArg def (Object, Object, Object, Object, TObject, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_createLocalPreDiscrTree(O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createLocalPreDiscrTree def (Erased, Object, Object, Object, @& TObject, Object, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_createLocalPreDiscrTree___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createLocalPreDiscrTree (boxed)
-        l_Lean_Meta_LazyDiscrTree_createLocalPreDiscrTree___redArg(O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createLocalPreDiscrTree._redArg def (Object, Object, Object, @& TObject, Object, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_createLocalPreDiscrTree___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createLocalPreDiscrTree._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_createModuleDiscrTree(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createModuleDiscrTree def (Erased, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_createModuleDiscrTree___boxed(O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createModuleDiscrTree (boxed)
-        l_Lean_Meta_LazyDiscrTree_createModuleDiscrTree___redArg(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createModuleDiscrTree._redArg def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_createModuleDiscrTree___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createModuleDiscrTree._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_createModuleTreeRef(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createModuleTreeRef def (Erased, Object, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_createModuleTreeRef___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createModuleTreeRef (boxed)
-        l_Lean_Meta_LazyDiscrTree_createModuleTreeRef___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createModuleTreeRef._redArg def (Object, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_createModuleTreeRef___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.createModuleTreeRef._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_createTreeCtx(O) -> O; // Lean.Meta.LazyDiscrTree.createTreeCtx def (Object) : Object
         l_Lean_Meta_LazyDiscrTree_dropKeyAux(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.dropKeyAux def (Erased, TObject, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_LazyDiscrTree_dropKeyAux___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.dropKeyAux (boxed)
         l_Lean_Meta_LazyDiscrTree_dropKeyAux___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.dropKeyAux._redArg def (TObject, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -4109,22 +4077,6 @@ lean_obj::export! {
         l_Lean_Meta_LazyDiscrTree_extractKeyAux___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.extractKeyAux (boxed)
         l_Lean_Meta_LazyDiscrTree_extractKeyAux___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.extractKeyAux._redArg def (TObject, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_LazyDiscrTree_extractKeyAux___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.extractKeyAux._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_findImportMatches(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findImportMatches def (Erased, @& TObject, Object, TObject, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_findImportMatches___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findImportMatches (boxed)
-        l_Lean_Meta_LazyDiscrTree_findImportMatches___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findImportMatches._redArg def (@& TObject, Object, TObject, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_findImportMatches___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findImportMatches._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_findMatches(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findMatches def (Erased, @& TObject, Object, TObject, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_findMatchesExt(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findMatchesExt def (Erased, Erased, TObject, @& TObject, Object, TObject, TObject, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_findMatchesExt___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findMatchesExt (boxed)
-        l_Lean_Meta_LazyDiscrTree_findMatchesExt___redArg(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findMatchesExt._redArg def (TObject, @& TObject, Object, TObject, TObject, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_findMatchesExt___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findMatchesExt._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_findMatches___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findMatches (boxed)
-        l_Lean_Meta_LazyDiscrTree_findMatches___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findMatches._redArg def (@& TObject, Object, TObject, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_findMatches___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findMatches._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_findModuleMatches(O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findModuleMatches def (Erased, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_findModuleMatches___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findModuleMatches (boxed)
-        l_Lean_Meta_LazyDiscrTree_findModuleMatches___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findModuleMatches._redArg def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_findModuleMatches___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.findModuleMatches._redArg (boxed)
         l_Lean_Meta_LazyDiscrTree_getChildNgen(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.getChildNgen def (Erased, Object, Object) : TObject
         l_Lean_Meta_LazyDiscrTree_getChildNgen___redArg(O, O) -> O; // Lean.Meta.LazyDiscrTree.getChildNgen._redArg def (Object, Object) : TObject
         l_Lean_Meta_LazyDiscrTree_getMatchCore(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.getMatchCore def (Erased, @& Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -4141,9 +4093,6 @@ lean_obj::export! {
         l_Lean_Meta_LazyDiscrTree_getStarResult___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.getStarResult._redArg (boxed)
         l_Lean_Meta_LazyDiscrTree_instBEqKey_beq(O, O) -> u8; // Lean.Meta.LazyDiscrTree.instBEqKey.beq def (@& TObject, @& TObject) : UInt8
         l_Lean_Meta_LazyDiscrTree_instBEqKey_beq___boxed(O, O) -> O; // Lean.Meta.LazyDiscrTree.instBEqKey.beq (boxed)
-        l_Lean_Meta_LazyDiscrTree_instEmptyCollectionTrie(O) -> O; // Lean.Meta.LazyDiscrTree.instEmptyCollectionTrie def (Erased) : Object
-        l_Lean_Meta_LazyDiscrTree_instEmptyCollectionTrie___redArg() -> O; // Lean.Meta.LazyDiscrTree.instEmptyCollectionTrie._redArg def (Void) : Object
-        l_Lean_Meta_LazyDiscrTree_instEmptyCollectionTrie___redArg___boxed(O) -> O; // Lean.Meta.LazyDiscrTree.instEmptyCollectionTrie._redArg (boxed)
         l_Lean_Meta_LazyDiscrTree_instInhabited(O) -> O; // Lean.Meta.LazyDiscrTree.instInhabited def (Erased) : Object
         l_Lean_Meta_LazyDiscrTree_instInhabitedInitResults(O) -> O; // Lean.Meta.LazyDiscrTree.instInhabitedInitResults def (Erased) : Object
         l_Lean_Meta_LazyDiscrTree_instInhabitedInitResults___redArg() -> O; // Lean.Meta.LazyDiscrTree.instInhabitedInitResults._redArg def (Void) : Object
@@ -4164,17 +4113,11 @@ lean_obj::export! {
         l_Lean_Meta_LazyDiscrTree_instInhabited___redArg___boxed(O) -> O; // Lean.Meta.LazyDiscrTree.instInhabited._redArg (boxed)
         l_Lean_Meta_LazyDiscrTree_instReprKey_repr(O, O) -> O; // Lean.Meta.LazyDiscrTree.instReprKey.repr def (TObject, @& TObject) : TObject
         l_Lean_Meta_LazyDiscrTree_instReprKey_repr___boxed(O, O) -> O; // Lean.Meta.LazyDiscrTree.instReprKey.repr (boxed)
-        l_Lean_Meta_LazyDiscrTree_loadImportedModule(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.loadImportedModule def (Erased, Object, Object, Object, @& TObject, @& TObject, Object, TObject, @& Object, TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_loadImportedModule___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.loadImportedModule (boxed)
-        l_Lean_Meta_LazyDiscrTree_loadImportedModule___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.loadImportedModule._redArg def (Object, Object, Object, @& TObject, @& TObject, Object, TObject, @& Object, TObject, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_loadImportedModule___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.loadImportedModule._redArg (boxed)
         l_Lean_Meta_LazyDiscrTree_logImportFailure(O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.logImportFailure def (Erased, Object, Object, TObject, Object, Object) : TObject
         l_Lean_Meta_LazyDiscrTree_logImportFailure___redArg(O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.logImportFailure._redArg def (Object, Object, TObject, Object, Object) : TObject
         l_Lean_Meta_LazyDiscrTree_newTrie(O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.newTrie def (Erased, Erased, @& Object, Object, Object) : TObject
         l_Lean_Meta_LazyDiscrTree_newTrie___boxed(O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.newTrie (boxed)
         l_Lean_Meta_LazyDiscrTree_newTrie___redArg(O, O) -> O; // Lean.Meta.LazyDiscrTree.newTrie._redArg def (Object, Object) : TObject
-        l_Lean_Meta_LazyDiscrTree_pushRootCase(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.pushRootCase def (@& Object, @& TObject, Object, Object) : Object
-        l_Lean_Meta_LazyDiscrTree_pushRootCase___boxed(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.pushRootCase (boxed)
         l_Lean_Meta_LazyDiscrTree_runMatch(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.runMatch def (Erased, Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_LazyDiscrTree_runMatch___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.runMatch (boxed)
         l_Lean_Meta_LazyDiscrTree_runMatch___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.runMatch._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -4183,10 +4126,6 @@ lean_obj::export! {
         l_Lean_Meta_LazyDiscrTree_setTrie___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.setTrie (boxed)
         l_Lean_Meta_LazyDiscrTree_setTrie___redArg(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.setTrie._redArg def (@& TObject, Object, @& TObject, Void) : Object
         l_Lean_Meta_LazyDiscrTree_setTrie___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.setTrie._redArg (boxed)
-        l_Lean_Meta_LazyDiscrTree_toFlat(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.toFlat def (Erased, @& TObject, Object, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_toFlat___boxed(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.toFlat (boxed)
-        l_Lean_Meta_LazyDiscrTree_toFlat___redArg(O, O) -> O; // Lean.Meta.LazyDiscrTree.toFlat._redArg def (@& TObject, Object, Void) : Object
-        l_Lean_Meta_LazyDiscrTree_toFlat___redArg___boxed(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.toFlat._redArg (boxed)
     ];
     aliases [l_Lean_Meta_LazyDiscrTree_Key_instHashable, l_Lean_Meta_LazyDiscrTree_instBEqKey, l_Lean_Meta_LazyDiscrTree_instInhabitedKey, l_Lean_Meta_LazyDiscrTree_instInhabitedKey_default, l_Lean_Meta_LazyDiscrTree_instInhabitedPartialMatch, l_Lean_Meta_LazyDiscrTree_instInhabitedPartialMatch_default, l_Lean_Meta_LazyDiscrTree_instReprKey];
     globals [];
@@ -4331,6 +4270,96 @@ lean_obj::export! {
     port "Lean.Meta.LazyDiscrTree.InitResults.append" = crate::lazy_discr_tree::exports::init_results_append {
         fn l_Lean_Meta_LazyDiscrTree_InitResults_append(x0: _ O, x1: lean_types::lean::meta::lazy_discr_tree::InitResults<lean_obj::Obj>, x2: lean_types::lean::meta::lazy_discr_tree::InitResults<lean_obj::Obj>) -> lean_types::lean::meta::lazy_discr_tree::InitResults<lean_obj::Obj>;
         red_arg l_Lean_Meta_LazyDiscrTree_InitResults_append___redArg(x1, x2);
+    }
+    port "Lean.Meta.LazyDiscrTree.Trie.pushPending" = crate::lazy_discr_tree::exports::trie_push_pending {
+        fn l_Lean_Meta_LazyDiscrTree_Trie_pushPending(x0: _ O, x1: lean_types::lean::meta::lazy_discr_tree::Trie<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_types::lean::meta::lazy_discr_tree::Trie<lean_obj::Obj>;
+        red_arg l_Lean_Meta_LazyDiscrTree_Trie_pushPending___redArg(x1, x2);
+    }
+    port "Lean.Meta.LazyDiscrTree.pushRootCase" = crate::lazy_discr_tree::exports::push_root_case {
+        fn l_Lean_Meta_LazyDiscrTree_pushRootCase(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::lazy_discr_tree::Key, lean_obj::Nat>, x1: &lean_types::lean::meta::lazy_discr_tree::Key, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::meta::lazy_discr_tree::PartialMatch>) -> lean_obj::LArray<lean_types::lean::meta::lazy_discr_tree::PartialMatch>;
+        boxed l_Lean_Meta_LazyDiscrTree_pushRootCase___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.ImportData.new" = crate::lazy_discr_tree::exports::import_data_new {
+        fn l_Lean_Meta_LazyDiscrTree_ImportData_new(x0: void) -> lean_types::lean::meta::lazy_discr_tree::ImportData;
+        boxed l_Lean_Meta_LazyDiscrTree_ImportData_new___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.Cache.empty" = crate::lazy_discr_tree::exports::cache_empty {
+        fn l_Lean_Meta_LazyDiscrTree_Cache_empty(x0: lean_types::init::meta_types::NameGenerator) -> lean_types::lean::meta::lazy_discr_tree::Cache;
+    }
+    port "Lean.Meta.LazyDiscrTree.toFlat" = crate::lazy_discr_tree::exports::to_flat {
+        fn l_Lean_Meta_LazyDiscrTree_toFlat(x0: _ O, x1: &lean_types::lean::meta::lazy_discr_tree::ImportData, x2: lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>, x3: void) -> lean_types::lean::meta::lazy_discr_tree::InitResults<lean_obj::Obj>;
+        boxed l_Lean_Meta_LazyDiscrTree_toFlat___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_toFlat___redArg(x1 borrowed, x2, void) boxed l_Lean_Meta_LazyDiscrTree_toFlat___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.addConstImportData" = crate::lazy_discr_tree::exports::add_const_import_data {
+        fn l_Lean_Meta_LazyDiscrTree_addConstImportData(x0: _ O, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_types::init::prelude::Name, x4: &lean_types::lean::meta::lazy_discr_tree::ImportData, x5: &lean_obj::Obj, x6: lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>, x7: lean_obj::Obj, x8: lean_types::lean::environment::AsyncConstantInfo, x9: void) -> lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>;
+        boxed l_Lean_Meta_LazyDiscrTree_addConstImportData___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_addConstImportData___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6, x7, x8, void) boxed l_Lean_Meta_LazyDiscrTree_addConstImportData___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.loadImportedModule" = crate::lazy_discr_tree::exports::load_imported_module {
+        fn l_Lean_Meta_LazyDiscrTree_loadImportedModule(x0: _ O, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_obj::Obj, x4: &lean_types::lean::meta::lazy_discr_tree::ImportData, x5: &lean_obj::Obj, x6: lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>, x7: lean_types::init::prelude::Name, x8: &lean_types::lean::environment::ModuleData, x9: lean_obj::Nat, x10: void) -> lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>;
+        boxed l_Lean_Meta_LazyDiscrTree_loadImportedModule___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_loadImportedModule___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6, x7, x8 borrowed, x9, void) boxed l_Lean_Meta_LazyDiscrTree_loadImportedModule___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq" = crate::lazy_discr_tree::exports::create_imported_environment_seq {
+        fn l_Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq(x0: _ O, x1: lean_types::lean::core_m::Context, x2: lean_types::init::meta_types::NameGenerator, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_obj::Obj, x5: lean_obj::Nat, x6: &lean_obj::Nat, x7: void) -> lean_types::lean::meta::lazy_discr_tree::InitResults<lean_obj::Obj>;
+        boxed l_Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq___redArg(x1, x2, x3, x4, x5, x6 borrowed, void) boxed l_Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq___redArg___boxed;
+    }
+    port "_private.Lean.Meta.LazyDiscrTree.0.Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq.go" = crate::lazy_discr_tree::exports::create_imported_environment_seq_go {
+        fn l___private_Lean_Meta_LazyDiscrTree_0__Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq_go(x0: _ O, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_obj::Obj, x4: &lean_types::lean::meta::lazy_discr_tree::ImportData, x5: &lean_obj::Obj, x6: lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>, x7: lean_obj::Nat, x8: &lean_obj::Nat, x9: void) -> lean_types::lean::meta::lazy_discr_tree::InitResults<lean_obj::Obj>;
+        boxed l___private_Lean_Meta_LazyDiscrTree_0__Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq_go___boxed;
+        red_arg l___private_Lean_Meta_LazyDiscrTree_0__Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq_go___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6, x7, x8 borrowed, void) boxed l___private_Lean_Meta_LazyDiscrTree_0__Lean_Meta_LazyDiscrTree_createImportedEnvironmentSeq_go___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.createLocalPreDiscrTree" = crate::lazy_discr_tree::exports::create_local_pre_discr_tree {
+        fn l_Lean_Meta_LazyDiscrTree_createLocalPreDiscrTree(x0: _ O, x1: lean_types::lean::core_m::Context, x2: lean_types::init::meta_types::NameGenerator, x3: lean_types::lean::environment::LeanEnvironment, x4: &lean_types::lean::meta::lazy_discr_tree::ImportData, x5: lean_obj::Obj, x6: void) -> lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>;
+        boxed l_Lean_Meta_LazyDiscrTree_createLocalPreDiscrTree___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_createLocalPreDiscrTree___redArg(x1, x2, x3, x4 borrowed, x5, void) boxed l_Lean_Meta_LazyDiscrTree_createLocalPreDiscrTree___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.createTreeCtx" = crate::lazy_discr_tree::exports::create_tree_ctx {
+        fn l_Lean_Meta_LazyDiscrTree_createTreeCtx(x0: lean_types::lean::core_m::Context) -> lean_types::lean::core_m::Context;
+    }
+    port "Lean.Meta.LazyDiscrTree.findImportMatches" = crate::lazy_discr_tree::exports::find_import_matches {
+        fn l_Lean_Meta_LazyDiscrTree_findImportMatches(x0: _ O, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::List<lean_types::List<lean_types::lean::meta::lazy_discr_tree::Key>>, x4: lean_obj::Nat, x5: lean_types::Option<lean_obj::Obj>, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::lazy_discr_tree::MatchResult<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_LazyDiscrTree_findImportMatches___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_findImportMatches___redArg(x1 borrowed, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_LazyDiscrTree_findImportMatches___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.createModuleDiscrTree" = crate::lazy_discr_tree::exports::create_module_discr_tree {
+        fn l_Lean_Meta_LazyDiscrTree_createModuleDiscrTree(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::lazy_discr_tree::LazyDiscrTree<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_LazyDiscrTree_createModuleDiscrTree___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_createModuleDiscrTree___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Meta_LazyDiscrTree_createModuleDiscrTree___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.createModuleTreeRef" = crate::lazy_discr_tree::exports::create_module_tree_ref {
+        fn l_Lean_Meta_LazyDiscrTree_createModuleTreeRef(x0: _ O, x1: lean_obj::Obj, x2: lean_types::List<lean_types::List<lean_types::lean::meta::lazy_discr_tree::Key>>, x3: lean_types::Option<lean_obj::Obj>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_LazyDiscrTree_createModuleTreeRef___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_createModuleTreeRef___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_LazyDiscrTree_createModuleTreeRef___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.findModuleMatches" = crate::lazy_discr_tree::exports::find_module_matches {
+        fn l_Lean_Meta_LazyDiscrTree_findModuleMatches(x0: _ O, x1: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_obj::Obj>, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::lazy_discr_tree::MatchResult<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_LazyDiscrTree_findModuleMatches___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_findModuleMatches___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_LazyDiscrTree_findModuleMatches___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.findMatchesExt" = crate::lazy_discr_tree::exports::find_matches_ext {
+        fn l_Lean_Meta_LazyDiscrTree_findMatchesExt(x0: _ O, x1: _ O, x2: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_obj::Obj>, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: lean_types::List<lean_types::List<lean_types::lean::meta::lazy_discr_tree::Key>>, x6: lean_obj::Nat, x7: lean_types::Option<lean_obj::Obj>, x8: lean_obj::Obj, x9: lean_types::lean::expr::Expr, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_LazyDiscrTree_findMatchesExt___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_findMatchesExt___redArg(x2, x3 borrowed, x4, x5, x6, x7, x8, x9, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l_Lean_Meta_LazyDiscrTree_findMatchesExt___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.findMatches" = crate::lazy_discr_tree::exports::find_matches {
+        fn l_Lean_Meta_LazyDiscrTree_findMatches(x0: _ O, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::List<lean_types::List<lean_types::lean::meta::lazy_discr_tree::Key>>, x4: lean_obj::Nat, x5: lean_types::Option<lean_obj::Obj>, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_LazyDiscrTree_findMatches___boxed;
+        red_arg l_Lean_Meta_LazyDiscrTree_findMatches___redArg(x1 borrowed, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_LazyDiscrTree_findMatches___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.PreDiscrTree.instAppend" = crate::lazy_discr_tree::exports::pre_inst_append {
+        fn l_Lean_Meta_LazyDiscrTree_PreDiscrTree_instAppend(x0: _ O) -> lean_types::init::prelude::Append<lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_LazyDiscrTree_PreDiscrTree_instAppend___redArg(void) boxed l_Lean_Meta_LazyDiscrTree_PreDiscrTree_instAppend___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.InitResults.instAppend" = crate::lazy_discr_tree::exports::init_results_inst_append {
+        fn l_Lean_Meta_LazyDiscrTree_InitResults_instAppend(x0: _ O) -> lean_types::init::prelude::Append<lean_types::lean::meta::lazy_discr_tree::InitResults<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_LazyDiscrTree_InitResults_instAppend___redArg(void) boxed l_Lean_Meta_LazyDiscrTree_InitResults_instAppend___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.instEmptyCollectionTrie" = crate::lazy_discr_tree::exports::inst_empty_collection_trie {
+        fn l_Lean_Meta_LazyDiscrTree_instEmptyCollectionTrie(x0: _ O) -> lean_types::init::core::EmptyCollection<lean_types::lean::meta::lazy_discr_tree::Trie<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_LazyDiscrTree_instEmptyCollectionTrie___redArg(void) boxed l_Lean_Meta_LazyDiscrTree_instEmptyCollectionTrie___redArg___boxed;
     }
     global l_Lean_Meta_LazyDiscrTree_MatchClone_tmpMVarId = crate::closed_terms::lazy_discr_tree_tmp_mvar_id;
     global l_Lean_Meta_LazyDiscrTree_MatchClone_tmpStar = crate::closed_terms::lazy_discr_tree_tmp_star;
