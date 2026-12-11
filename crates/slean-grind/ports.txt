@@ -1738,3 +1738,7 @@ Lean.Parser.Command.grindPatternCnstrs = parser::command_grind_pattern_cnstrs
 Lean.Parser.Command.grindPattern = parser::command_grind_pattern
 Lean.Parser.Command.initGrindNorm = parser::command_init_grind_norm
 Lean.Meta.Grind.normalizeImp = normalizer::normalize_imp
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.3079947196._hygCtx._hyg.4 = options_startup::init_fn_backward_grind_check_infer_pattern_discrepancy
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.1561772625._hygCtx._hyg.4 = options_startup::init_fn_grind_param_code_action
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.3641107727._hygCtx._hyg.4 = options_startup::init_fn_backward_grind_infer_pattern
