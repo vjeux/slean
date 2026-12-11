@@ -561,15 +561,15 @@ fn fold_and_collect_core(
             let on_remaining = meta_closure(1, move |_, _| {
                 Ok(LArray::from_vec(vec![Expr::fvar(new_ih3.clone())]).into_obj())
             });
-            let ih_matcher_app = lm::tactic::fun_ind::matcher_app_transform_at_fold_and_collect(
+            let ih_matcher_app = matcher_app_transform_meta(
                 m,
-                matcher_app.clone(),
+                &matcher_app,
                 false,
                 false,
-                fold_params_closure(old_ih, new_ih, is_rec_call),
-                on_motive,
-                on_alt,
-                on_remaining,
+                &fold_params_closure(old_ih, new_ih, is_rec_call),
+                &on_motive,
+                &on_alt,
+                &on_remaining,
             )?;
             let ih_matcher_app =
                 lm::r#match::matcher_app::transform::infer_match_type(m, ih_matcher_app)?;
@@ -605,15 +605,15 @@ fn fold_and_collect_core(
                 .map(Value::into_obj)
             });
             let on_remaining = meta_closure(1, |_, _| Ok(LArray::<Expr>::new().into_obj()));
-            let matcher_app2 = lm::tactic::fun_ind::matcher_app_transform_at_fold_and_collect(
+            let matcher_app2 = matcher_app_transform_meta(
                 m,
-                matcher_app,
+                &matcher_app,
                 false,
                 false,
-                fold_params_closure(old_ih, new_ih, is_rec_call),
-                on_motive,
-                on_alt,
-                on_remaining,
+                &fold_params_closure(old_ih, new_ih, is_rec_call),
+                &on_motive,
+                &on_alt,
+                &on_remaining,
             )?;
             return Ok(lm::r#match::matcher_app::basic::to_expr(matcher_app2));
         }
@@ -1448,24 +1448,18 @@ fn build_induction_body_core(
             let on_remaining = m2_closure(1, move |_, _, _| {
                 Ok(LArray::from_vec(vec![Expr::fvar(n.clone())]).into_obj())
             });
-            let r = lm::tactic::fun_ind::matcher_app_transform_at_build_induction_body(
+            let r = matcher_app_transform_m2(
                 m,
-                matcher_app,
+                st,
+                &matcher_app,
                 true,
                 true,
-                m2_fold_params_closure(old_ih, new_ih, is_rec_call),
-                m2_motive_closure(mask, abs_motive_body),
-                on_alt,
-                on_remaining,
-                LArray::from_vec(std::mem::take(&mut st.cases)),
-                LArray::from_vec(std::mem::take(&mut st.ihs)),
+                &m2_fold_params_closure(old_ih, new_ih, is_rec_call),
+                &m2_motive_closure(mask, abs_motive_body),
+                &on_alt,
+                &on_remaining,
             )?;
-            let (inner, ihs) = (r.fst().clone(), r.snd().clone());
-            st.cases = inner.snd().iter().cloned().collect();
-            st.ihs = ihs.iter().cloned().collect();
-            return Ok(lm::r#match::matcher_app::basic::to_expr(
-                inner.fst().clone(),
-            ));
+            return Ok(lm::r#match::matcher_app::basic::to_expr(r));
         }
 
         // A match not refining the parameter, still split into separate cases.
@@ -1493,24 +1487,18 @@ fn build_induction_body_core(
             });
             let on_remaining =
                 m2_closure(1, |_, _, mut args| Ok(args.pop().expect("one argument")));
-            let r = lm::tactic::fun_ind::matcher_app_transform_at_build_induction_body(
+            let r = matcher_app_transform_m2(
                 m,
-                matcher_app,
+                st,
+                &matcher_app,
                 true,
                 true,
-                m2_fold_params_closure(old_ih, new_ih, is_rec_call),
-                m2_motive_closure(mask, abs_motive_body),
-                on_alt,
-                on_remaining,
-                LArray::from_vec(std::mem::take(&mut st.cases)),
-                LArray::from_vec(std::mem::take(&mut st.ihs)),
+                &m2_fold_params_closure(old_ih, new_ih, is_rec_call),
+                &m2_motive_closure(mask, abs_motive_body),
+                &on_alt,
+                &on_remaining,
             )?;
-            let (inner, ihs) = (r.fst().clone(), r.snd().clone());
-            st.cases = inner.snd().iter().cloned().collect();
-            st.ihs = ihs.iter().cloned().collect();
-            return Ok(lm::r#match::matcher_app::basic::to_expr(
-                inner.fst().clone(),
-            ));
+            return Ok(lm::r#match::matcher_app::basic::to_expr(r));
         }
     }
 
@@ -3964,4 +3952,191 @@ pub mod exports {
         super::set_nary_fun_ind_info(m, unfolding, fixed_param_perms, &fun_name, &unary_induct)
             .map(|()| Obj::boxed(0))
     }
+}
+
+/// `matcherApp.transform useSplitter addEqualities onParams onMotive onAlt onRemaining` at
+/// `MetaM`, the callbacks Lean closures (`MetaM` actions), through slean-meta-match's Rust port.
+#[allow(clippy::too_many_arguments)]
+fn matcher_app_transform_meta(
+    m: &mut MetaM<'_>,
+    ma: &MatcherApp,
+    use_splitter: bool,
+    add_equalities: bool,
+    on_params: &Obj,
+    on_motive: &Obj,
+    on_alt: &Obj,
+    on_remaining: &Obj,
+) -> MetaResult<MatcherApp> {
+    use lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars;
+    use slean_meta_match::match_::matcher_app::transform::{TransformCallbacks, transform};
+    fn call(m: &mut MetaM<'_>, f: &Obj, args: Vec<Obj>) -> MetaResult<Obj> {
+        Closure::from_obj(f.clone())
+            .call(m, args)
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+    let p = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Expr> {
+        call(m, on_params, vec![e.clone().into_obj()]).map(Expr::from_obj)
+    };
+    let mo = |m: &mut MetaM<'_>, xs: &[Expr], body: &Expr| -> MetaResult<Expr> {
+        call(
+            m,
+            on_motive,
+            vec![
+                LArray::from_vec(xs.to_vec()).into_obj(),
+                body.clone().into_obj(),
+            ],
+        )
+        .map(Expr::from_obj)
+    };
+    let al = |m: &mut MetaM<'_>,
+              idx: usize,
+              ty: &Expr,
+              fvars: &TransformAltFVars,
+              alt: &Expr|
+     -> MetaResult<Expr> {
+        call(
+            m,
+            on_alt,
+            vec![
+                lean_obj::Nat::from_u64(idx as u64).into_obj(),
+                ty.clone().into_obj(),
+                fvars.clone().into_obj(),
+                alt.clone().into_obj(),
+            ],
+        )
+        .map(Expr::from_obj)
+    };
+    let re = |m: &mut MetaM<'_>, xs: &[Expr]| -> MetaResult<Vec<Expr>> {
+        call(
+            m,
+            on_remaining,
+            vec![LArray::from_vec(xs.to_vec()).into_obj()],
+        )
+        .map(|o| LArray::<Expr>::from_obj(o).iter().cloned().collect())
+    };
+    transform(
+        m,
+        ma,
+        use_splitter,
+        add_equalities,
+        &TransformCallbacks {
+            on_params: Some(&p),
+            on_motive: Some(&mo),
+            on_alt: Some(&al),
+            on_remaining: Some(&re),
+        },
+    )
+}
+
+/// One `M2` closure call from Rust: `f args cases ihs`, the state threaded through `st`
+/// (`((a, cases'), ihs')`).
+fn call_m2(
+    m: &mut MetaM<'_>,
+    st: &std::cell::RefCell<St>,
+    f: &Obj,
+    mut args: Vec<Obj>,
+) -> MetaResult<Obj> {
+    let (cases, ihs) = {
+        let s = st.borrow();
+        (
+            LArray::from_vec(s.cases.clone()),
+            LArray::from_vec(s.ihs.clone()),
+        )
+    };
+    args.push(cases.into_obj());
+    args.push(ihs.into_obj());
+    let r = Closure::from_obj(f.clone())
+        .call(m, args)
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    let r = Prod::<Obj, Obj>::from_obj(r);
+    let inner = Prod::<Obj, Obj>::from_obj(r.fst().clone());
+    let mut s = st.borrow_mut();
+    s.cases = LArray::<MVarId>::from_obj(inner.snd().clone())
+        .iter()
+        .cloned()
+        .collect();
+    s.ihs = LArray::<Expr>::from_obj(r.snd().clone())
+        .iter()
+        .cloned()
+        .collect();
+    Ok(inner.fst().clone())
+}
+
+/// `matcherApp.transform …` at `M2` (`buildInductionBody`'s state of cases and hypotheses), the
+/// callbacks `M2` closures, through slean-meta-match's `MetaM` port with the state threaded through
+/// the callbacks in the order they run.
+#[allow(clippy::too_many_arguments)]
+fn matcher_app_transform_m2(
+    m: &mut MetaM<'_>,
+    st: &mut St,
+    ma: &MatcherApp,
+    use_splitter: bool,
+    add_equalities: bool,
+    on_params: &Obj,
+    on_motive: &Obj,
+    on_alt: &Obj,
+    on_remaining: &Obj,
+) -> MetaResult<MatcherApp> {
+    use lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars;
+    use slean_meta_match::match_::matcher_app::transform::{TransformCallbacks, transform};
+    let cell = std::cell::RefCell::new(std::mem::take(st));
+    let r = {
+        let p = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Expr> {
+            call_m2(m, &cell, on_params, vec![e.clone().into_obj()]).map(Expr::from_obj)
+        };
+        let mo = |m: &mut MetaM<'_>, xs: &[Expr], body: &Expr| -> MetaResult<Expr> {
+            call_m2(
+                m,
+                &cell,
+                on_motive,
+                vec![
+                    LArray::from_vec(xs.to_vec()).into_obj(),
+                    body.clone().into_obj(),
+                ],
+            )
+            .map(Expr::from_obj)
+        };
+        let al = |m: &mut MetaM<'_>,
+                  idx: usize,
+                  ty: &Expr,
+                  fvars: &TransformAltFVars,
+                  alt: &Expr|
+         -> MetaResult<Expr> {
+            call_m2(
+                m,
+                &cell,
+                on_alt,
+                vec![
+                    lean_obj::Nat::from_u64(idx as u64).into_obj(),
+                    ty.clone().into_obj(),
+                    fvars.clone().into_obj(),
+                    alt.clone().into_obj(),
+                ],
+            )
+            .map(Expr::from_obj)
+        };
+        let re = |m: &mut MetaM<'_>, xs: &[Expr]| -> MetaResult<Vec<Expr>> {
+            call_m2(
+                m,
+                &cell,
+                on_remaining,
+                vec![LArray::from_vec(xs.to_vec()).into_obj()],
+            )
+            .map(|o| LArray::<Expr>::from_obj(o).iter().cloned().collect())
+        };
+        transform(
+            m,
+            ma,
+            use_splitter,
+            add_equalities,
+            &TransformCallbacks {
+                on_params: Some(&p),
+                on_motive: Some(&mo),
+                on_alt: Some(&al),
+                on_remaining: Some(&re),
+            },
+        )
+    };
+    *st = cell.into_inner();
+    r
 }
