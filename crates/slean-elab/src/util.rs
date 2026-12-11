@@ -175,7 +175,7 @@ pub fn check_syntax_node_kind_at_current_namespaces(
 ) -> core::result::Result<Name, lean_types::lean::exception::Exception> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let ns = m.ctx().to_cold().curr_namespace().clone();
-    lean_calls::lean::elab::util::check_syntax_node_kind_at_namespaces_at_current(m, k, ns)
+    core_check_syntax_node_kind_at_namespaces(m, k, ns)
 }
 
 /// `syntaxNodeKindOfAttrParam defaultParserNamespace stx`: the syntax node kind an attribute
@@ -195,7 +195,7 @@ pub fn syntax_node_kind_of_attr_param(
         r => return r,
     }
     let full = lean_calls::init::prelude::name_append(default_parser_namespace, k.clone());
-    match lean_calls::lean::elab::util::check_syntax_node_kind_at_current(m, full) {
+    match core_check_syntax_node_kind(m, full) {
         Err(e) if recoverable(&e) => {}
         r => return r,
     }
@@ -209,8 +209,7 @@ pub fn syntax_node_kind_of_attr_param(
         ),
         text("`"),
     );
-    lean_calls::lean::elab::util::throw_error_at_syntax_node_kind(m, msg)?;
-    unreachable!("throwError returns no value")
+    core_throw_error(m, msg)
 }
 
 /// `expandMacroImpl? env stx`: the first macro registered for `stx`'s kind that does not throw
@@ -1480,5 +1479,72 @@ pub fn lift_macro_m<H: MacroLiftM>(
         }
         #[allow(unreachable_patterns)]
         _ => unreachable!("EStateM.Result has two constructors"),
+    }
+}
+
+/// `throwError msg` in `CoreM` (`Lean.throwError` through CoreM's `addMessageContextPartial`).
+fn core_throw_error<T>(
+    m: &mut lean_types::monad::CoreM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> core::result::Result<T, lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    let r = m.ctx().r#ref().clone();
+    let msg = slean_core::rt::trace::TraceM::add_message_context(m, msg)?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+/// `checkSyntaxNodeKind k` in `CoreM`: `k` when it is a syntax node kind, else its private
+/// version when that is one (outside an exporting environment, `k` not private), else
+/// `throwError "failed"`.
+fn core_check_syntax_node_kind(
+    m: &mut lean_types::monad::CoreM<'_>,
+    k: Name,
+) -> core::result::Result<Name, lean_types::lean::exception::Exception> {
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = m.env();
+    if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env.clone(), k.clone()) {
+        return Ok(k);
+    }
+    if !env.is_exporting() && !lean_calls::lean::private_name::is_private_name(&k) {
+        let k = lean_calls::lean::modifiers::mk_private_name(&env, k);
+        if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env, k.clone()) {
+            return Ok(k);
+        }
+    }
+    core_throw_error(
+        m,
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("failed")),
+    )
+}
+
+/// `checkSyntaxNodeKindAtNamespaces k ns` in `CoreM`: `k` under `ns` and each of its parents
+/// (`<|>`: an exception other than an interrupt or a runtime one tries the parent), then at the
+/// root.
+fn core_check_syntax_node_kind_at_namespaces(
+    m: &mut lean_types::monad::CoreM<'_>,
+    k: Name,
+    ns: Name,
+) -> core::result::Result<Name, lean_types::lean::exception::Exception> {
+    use lean_types::init::prelude::NameView;
+    match ns.view() {
+        NameView::Str { pre, .. } => {
+            let full = lean_calls::init::prelude::name_append(ns.clone(), k.clone());
+            match core_check_syntax_node_kind(m, full) {
+                Err(e)
+                    if !lean_calls::lean::exception::is_interrupt(&e)
+                        && !lean_calls::lean::core_m::is_runtime(e.clone()) =>
+                {
+                    core_check_syntax_node_kind_at_namespaces(m, k, pre.clone())
+                }
+                r => r,
+            }
+        }
+        NameView::Anonymous => core_check_syntax_node_kind(m, k),
+        _ => core_throw_error(
+            m,
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("failed")),
+        ),
     }
 }
