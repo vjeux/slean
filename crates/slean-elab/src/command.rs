@@ -1582,3 +1582,145 @@ pub fn lift_term_elab_m_red_arg(m: &mut CommandM<'_>, x: Obj) -> CommandResult<O
         ExceptView::Error { a0 } => Err(a0.clone()),
     }
 }
+
+static SHOW_PARTIAL_SYNTAX_ERRORS: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["showPartialSyntaxErrors"]));
+static GUARD_MSGS_CMD: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Lean", "guardMsgsCmd"]));
+
+/// `(stx.find? (·.isOfKind kind)).isSome`.
+fn contains_kind(stx: &Syntax, kind: &Name) -> bool {
+    use lean_types::init::prelude::SyntaxView;
+    if crate::quot::is_of_kind(stx, kind) {
+        return true;
+    }
+    match stx.view() {
+        SyntaxView::Node { args, .. } => args.iter().any(|a| contains_kind(a, kind)),
+        _ => false,
+    }
+}
+
+/// `elabCommandTopLevel`'s quotation-context hint: `hash` of the command's source text without
+/// its leading and trailing whitespace (`Char.isWhitespace`).
+fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64>> {
+    use lean_types::init::prelude::{PosRawApi as _, SubstringRawApi as _};
+    use lean_types::{BoxedApi as _, OptionApi as _};
+    let Some(ss) = lean_calls::init::meta::defs::get_substring_q(stx, false, false)
+        .get()
+        .cloned()
+    else {
+        return lean_types::Option::none();
+    };
+    let s = ss.str().as_str();
+    let (start, stop) = (
+        ss.start_pos().byte_idx().to_u64().unwrap_or(0) as usize,
+        ss.stop_pos().byte_idx().to_u64().unwrap_or(0) as usize,
+    );
+    let text = s.get(start..stop).unwrap_or("");
+    let trimmed = text.trim_matches(|c| c == ' ' || c == '\t' || c == '\r' || c == '\n');
+    let h = lean_calls::init::prelude::hash(&lean_obj::LString::new(trimmed));
+    lean_types::Option::some(lean_types::Boxed::new(h))
+}
+
+/// `elabCommandTopLevel stx`: `elabCommand stx` as the initial invocation, under `withRef stx` and
+/// the `elaboration` profiler, with elaboration errors suppressed on partial syntax (unless
+/// `showPartialSyntaxErrors`), the quotation context initialized from the source text's hash,
+/// the per-command messages and info trees reset, the syntax kinds recorded and the snapshot
+/// promise resolved after it (also when it throws), then the linters (not for `#guard_msgs`).
+pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
+    use lean_types::monad::CommandFamily;
+    let ctx = m.ctx().clone();
+    let r = lean_calls::init::prelude::replace_ref(&stx, ctx.r#ref());
+    let ctx = ctx.with_ref(r);
+    m.with_ctx(&ctx, |m| {
+        let opts = get_scope(m)?.opts().clone();
+        let stx2 = stx.clone();
+        let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
+            elab_command_top_level_profiled(m, &stx2)
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
+        lean_calls::lean::elab::command::profileit_m_at_run_linters(
+            m,
+            &lean_obj::LString::new("elaboration"),
+            &opts,
+            act.into_obj(),
+            Name::anonymous(),
+        )?;
+        Ok(())
+    })
+}
+
+/// `elabCommandTopLevel`'s profiled part (its `_lam_4`).
+fn elab_command_top_level_profiled(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
+    use lean_types::monad::CommandFamily;
+    let opts = get_scope(m)?.opts().clone();
+    let suppress = lean_calls::lean::syntax::has_missing(stx)
+        && !slean_core::rt::options::get_bool(&opts, SHOW_PARTIAL_SYNTAX_ERRORS.get(), false);
+    let ctx = m.ctx().clone().with_suppress_elab_errors(suppress);
+    m.with_ctx(&ctx, |m| {
+        let hint = top_level_quot_hint(stx);
+        let stx2 = stx.clone();
+        let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
+            elab_command_top_level_body(m, &stx2)
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
+        with_init_quot_context(m, hint, act.into_obj())
+    })
+}
+
+/// `elabCommandTopLevel`'s body under the quotation context (its `_lam_3`).
+fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    use lean_types::lean::language::basic::SnapshotBundleApi as _;
+    // `{ st with messages := {}, infoState := { enabled := st.infoState.enabled } }`
+    m.state().update(|s| {
+        let enabled = s.info_state().enabled();
+        s.with_messages(lean_calls::lean::message::EMPTY.get().clone())
+            .with_info_state(InfoState::mk(
+                enabled,
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                lean_types::lean::data::persistent_array::PersistentArray::empty(),
+            ))
+    });
+    // `try elabCommand stx finally …`: the finalizer's exception replaces `elabCommand`'s.
+    let r = elab_command(m, stx.clone());
+    record_used_syntax_kinds(m, stx.clone())?;
+    if let Some(snap) = m.ctx().snap_q().get().cloned() {
+        use lean_types::init::prelude::InhabitedApi as _;
+        let default = lean_calls::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT
+            .get()
+            .default()
+            .clone();
+        lean_calls::init::system::promise::resolve(default, snap.new());
+    }
+    r?;
+    if contains_kind(stx, GUARD_MSGS_CMD.get()) {
+        return Ok(());
+    }
+    // `withLogging do unless suppressElabErrors do runLintersAsync stx; runStatefulLintersAsync stx`
+    // (`Command.tryCatch`: interrupts are not caught).
+    let linters = (|| {
+        if !m.ctx().suppress_elab_errors() {
+            lean_calls::lean::elab::command::run_linters_async(m, stx.clone())?;
+        }
+        lean_calls::lean::elab::command::run_stateful_linters_async(m, stx.clone())?;
+        Ok(())
+    })();
+    if let Err(ex) = linters {
+        if lean_calls::lean::exception::is_interrupt(&ex) {
+            return Err(ex);
+        }
+        lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex)?;
+    }
+    Ok(())
+}

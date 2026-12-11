@@ -343,4 +343,6 @@ lean_obj::import! {
     pub fn add_trace_as_messages_at_wrap_async_as_snapshot(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_addTraceAsMessages___at___00Lean_Elab_Command_wrapAsyncAsSnapshot_spec__0"(m..2);
     /// `Lean.Option.get._at_.Lean.Elab.Command.mkState.spec_0` (calls-aux.txt)
     pub fn nat_option_get_at_mk_state(opts: &lean_types::lean::data::options::Options, opt: &lean_obj::Obj) -> lean_obj::Nat = "l_Lean_Option_get___at___00Lean_Elab_Command_mkState_spec__0"(opts, opt);
+    /// `Lean.profileitM._at_.Lean.Elab.Command.runLinters.spec_7._redArg` (calls-aux.txt)
+    pub fn profileit_m_at_run_linters(m: &mut lean_types::monad::CommandM<'_>, category: &lean_obj::LString, opts: &lean_types::lean::data::options::Options, act: lean_obj::Obj, decl: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_profileitM___at___00Lean_Elab_Command_runLinters_spec__7___redArg"(category, opts, act, decl, m..2);
 }
