@@ -1464,5 +1464,11 @@ fn record_landing_gate(
         if verdict.is_ok() { "PASS" } else { "FAIL" }
     );
     let path = crate::util::repo_root().join("target/landing-gate.txt");
-    let _ = std::fs::write(path, line);
+    let _ = std::fs::write(path, &line);
+    // Per machine, by source key: agents gate in one worktree and submit from another.
+    if let Some(home) = std::env::var_os("HOME") {
+        let dir = std::path::PathBuf::from(home).join(".cache/slean/landing-gates");
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join(format!("{source}.txt")), &line);
+    }
 }

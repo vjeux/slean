@@ -82,8 +82,18 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 FR16: the tree's last landing gate (target/landing-gate.txt, when it tested these
     // sources) rides to the lander's summary as `gate/<holder>`: a commit (HEAD's tree) whose
     // message is the verdict line and the tip it was submitted with. No gate is enforced.
-    let gate = std::fs::read_to_string(dir.join("target/landing-gate.txt")).unwrap_or_default();
     let key = crate::util::source_key(&dir).unwrap_or_default();
+    // The gate of these sources from any worktree on this machine (by source key), else this
+    // tree's last.
+    let gate = std::env::var_os("HOME")
+        .and_then(|h| {
+            std::fs::read_to_string(
+                std::path::PathBuf::from(h).join(format!(".cache/slean/landing-gates/{key}.txt")),
+            )
+            .ok()
+        })
+        .or_else(|| std::fs::read_to_string(dir.join("target/landing-gate.txt")).ok())
+        .unwrap_or_default();
     let gate = if !gate.is_empty() && gate.contains(&format!("source={key} ")) {
         gate.trim().to_string()
     } else {
