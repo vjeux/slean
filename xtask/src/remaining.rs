@@ -240,6 +240,18 @@ pub fn no_code(c: &crate::port_context::Chunk) -> bool {
         && last.starts_with(|ch: char| ch.is_ascii_uppercase()))
         || (c.kind == "opaque" && implemented_by(c).is_none() && type_valued(c))
         || (c.kind == "instance" && prop_instance(c))
+        || noncomputable(c)
+}
+
+/// Whether a declaration is `noncomputable` (no IR, nothing compiled: the coordinator, Dec 10,
+/// Lake.Workspace.ofSize): the modifier before its keyword.
+fn noncomputable(c: &crate::port_context::Chunk) -> bool {
+    let Some(at) = c.text.find(c.kind) else {
+        return false;
+    };
+    c.text[..at]
+        .split_whitespace()
+        .any(|w| w == "noncomputable")
 }
 
 /// Whether an instance is of a Prop-valued class (`instance : Nonempty (RpcEncodable α)`): erased,
@@ -1172,6 +1184,21 @@ mod tests {
         );
         assert!(no_code(&t));
         assert!(!no_code(&chunk("Lean.x", "opaque x : Nat")));
+        // spec 040 FR26: a noncomputable declaration has no compiled code (positive control: the
+        // same def without the modifier counts).
+        let def = |text: &str| crate::port_context::Chunk {
+            name: "Lake.Workspace.ofSize".to_string(),
+            start: 1,
+            end: 2,
+            text: text.to_string(),
+            kind: "def",
+        };
+        assert!(no_code(&def(
+            "noncomputable def Workspace.ofSize (n : Nat) (h : 0 < n) : Workspace := {}"
+        )));
+        assert!(!no_code(&def(
+            "def Workspace.ofSize (n : Nat) (h : 0 < n) : Workspace := {}"
+        )));
     }
 
     /// with the status of the declarations its line starts in the .ilean (`instToJsonX`), not as
