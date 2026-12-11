@@ -25,21 +25,67 @@ slean_data::builtin_trace_classes! {
 }
 
 slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "IndPredBelow"];
-    namespace ["Lean", "Meta", "IndPredBelow"];
-    init_fn_meta_ind_pred_below_match = 3441964792: "Meta.IndPredBelow.match", false;
-}
-
-slean_data::builtin_trace_classes! {
     module ["Lean", "Meta", "Match", "MatchEqs"];
     namespace ["Lean", "Meta", "Match"];
     init_fn_meta_match_match_eqs = 3248161880: "Meta.Match.matchEqs", false;
 }
 
-slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "SizeOf"];
-    namespace ["Lean", "Meta"];
-    init_fn_meta_size_of_loop = 726572898: "Meta.sizeOf.loop", false;
+/// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.IndPredBelow): its `initFn`.
+pub fn init_fn_meta_ind_pred_below()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "IndPredBelow"],
+        &["Lean", "Meta", "IndPredBelow", "initFn"],
+        3441964792,
+        2,
+    );
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.IndPredBelow")).into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.IndPredBelow.match"))
+            .into_inner(),
+        false,
+        r.clone(),
+    )
+}
+
+/// `builtin_initialize` of 5 `registerTraceClass`es (Lean.Meta.SizeOf): its `initFn`.
+pub fn init_fn_meta_size_of() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "SizeOf"],
+        &["Lean", "Meta", "initFn"],
+        726572898,
+        2,
+    );
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.sizeOf")).into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.sizeOf.minor")).into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.sizeOf.minor.step"))
+            .into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.sizeOf.aux")).into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.sizeOf.loop")).into_inner(),
+        false,
+        r.clone(),
+    )
 }
 
 // ---- Extensions (their descriptors and initial states are global, so built `Shared`) ----

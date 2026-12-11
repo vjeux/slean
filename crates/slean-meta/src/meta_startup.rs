@@ -8,24 +8,6 @@
 //! Lean.Meta.MkIffOfInductiveProp Lean.Meta.UnificationHint Lean.Meta.WrapInstance
 
 slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "AppBuilder"];
-    namespace ["Lean", "Meta"];
-    init_fn_meta_app_builder_error = 902289040: "Meta.appBuilder.error", true;
-}
-
-slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "Basic"];
-    namespace ["Lean"];
-    init_fn_meta_realize_const = 2682336532: "Meta.realizeConst", false;
-}
-
-slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "Basic"];
-    namespace ["Lean", "Meta"];
-    init_fn_meta_debug = 4196696338: "Meta.debug", false;
-}
-
-slean_data::builtin_trace_classes! {
     module ["Lean", "Meta", "Check"];
     namespace ["Lean", "Meta"];
     init_fn_meta_check = 395883478: "Meta.check", false;
@@ -50,33 +32,9 @@ slean_data::builtin_trace_classes! {
 }
 
 slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "Eqns"];
-    namespace ["Lean", "Meta"];
-    init_fn_elab_definition_eqns = 3137104340: "Elab.definition.eqns", false;
-}
-
-slean_data::builtin_trace_classes! {
     module ["Lean", "Meta", "Injective"];
     namespace ["Lean", "Meta"];
     init_fn_meta_injective = 4172903888: "Meta.injective", false;
-}
-
-slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "Instances"];
-    namespace ["Lean", "Meta"];
-    init_fn_meta_synth_order = 397728026: "Meta.synthOrder", false;
-}
-
-slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "LetToHave"];
-    namespace ["Lean", "Meta"];
-    init_fn_meta_let_to_have_debug = 1606831773: "Meta.letToHave.debug", false;
-}
-
-slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "LevelDefEq"];
-    namespace ["Lean", "Meta"];
-    init_fn_meta_is_level_def_eq_stuck = 1935786688: "Meta.isLevelDefEq.stuck", true;
 }
 
 slean_data::builtin_trace_classes! {
@@ -103,6 +61,58 @@ slean_data::builtin_trace_classes! {
     init_fn_meta_wrap_instance = 3246864463: "Meta.wrapInstance", false;
 }
 
+/// `builtin_initialize` of 3 `registerTraceClass`es (Lean.Meta.AppBuilder): its `initFn`.
+pub fn init_fn_meta_app_builder() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
+{
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "AppBuilder"],
+        &["Lean", "Meta", "initFn"],
+        902289040,
+        2,
+    );
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.appBuilder")).into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.appBuilder.result"))
+            .into_inner(),
+        true,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.appBuilder.error"))
+            .into_inner(),
+        true,
+        r.clone(),
+    )
+}
+
+/// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.Basic): its `initFn`.
+pub fn init_fn_meta_is_level_def_eq_postponed()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Basic"],
+        &["Lean", "initFn"],
+        2682336532,
+        2,
+    );
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name(
+            "Meta.isLevelDefEq.postponed",
+        ))
+        .into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.realizeConst")).into_inner(),
+        false,
+        r.clone(),
+    )
+}
+
 /// `builtin_initialize … ← registerInternalExceptionId `isDefEqStuck` (Lean.Meta.Basic): its `initFn`.
 pub fn init_fn_is_def_eq_stuck_exception_id() -> Result<
     lean_types::lean::internal_exception_id::InternalExceptionId,
@@ -113,13 +123,88 @@ pub fn init_fn_is_def_eq_stuck_exception_id() -> Result<
     )
 }
 
+/// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.Basic): its `initFn`.
+pub fn init_fn_meta() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Basic"],
+        &["Lean", "Meta", "initFn"],
+        4196696338,
+        2,
+    );
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta")).into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.debug")).into_inner(),
+        false,
+        r.clone(),
+    )
+}
+
+/// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.LetToHave): its `initFn`.
+pub fn init_fn_meta_let_to_have() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
+{
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "LetToHave"],
+        &["Lean", "Meta", "initFn"],
+        1606831773,
+        2,
+    );
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.letToHave")).into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.letToHave.debug")).into_inner(),
+        false,
+        r.clone(),
+    )
+}
+
+/// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.LevelDefEq): its `initFn`.
+pub fn init_fn_meta_is_level_def_eq()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "LevelDefEq"],
+        &["Lean", "Meta", "initFn"],
+        1935786688,
+        2,
+    );
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.isLevelDefEq")).into_inner(),
+        false,
+        r.clone(),
+    )?;
+    slean_data::util::trace::register_trace_class(
+        lean_obj::Shared::new(slean_data::data::options::name("Meta.isLevelDefEq.stuck"))
+            .into_inner(),
+        true,
+        r.clone(),
+    )
+}
+
 /// `builtin_initialize … ← registerSimpAttr `method_specs_simp` (Lean.Meta.MethodSpecs): its `initFn`.
 pub fn init_fn_method_specs_simp_simp_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
         lean_obj::Shared::new(slean_core::rt::names::name(&["method_specs_simp"])).into_inner(),
-        lean_obj::Shared::new(lean_obj::LString::new("simp lemma used to post-process the theorem created by `@[method_specs]`.\", Lean.Name.str._override(Lean.Name.str._override(Lean.Name.num._override(Lean.Name.str._override(Lean.Name.str._override(Lean.Name.str._override(Lean.Name.str._override(ctor_0[Lean.Name.anonymous._impl](), \"_private\"), \"Lean\"), \"Meta\"), \"MethodSpecs\"), 0), \"Lean\"), \"methodSpecsSimpExtension\"))")).into_inner(),
-        lean_obj::Shared::new(slean_core::rt::names::name(&[""])).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new(
+            "simp lemma used to post-process the theorem created by `@[method_specs]`.",
+        ))
+        .into_inner(),
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "_private",
+            "Lean",
+            "Meta",
+            "MethodSpecs",
+            "0",
+            "Lean",
+            "methodSpecsSimpExtension",
+        ]))
+        .into_inner(),
     )
     .map(lean_obj::Value::into_obj)
 }
