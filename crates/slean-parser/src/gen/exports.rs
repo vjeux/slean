@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 241c95696c74fb15
+//! ports.txt fingerprint: 33aeb2d657967034
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -185,8 +185,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Lean_DocString_View] meta [runtime_initialize_Init_Data_Range_Polymorphic_GetElemTactic];
     forward [
-        l_Lean_Doc_Parser_document_formatter(O, O, O, O) -> O; // Lean.Doc.Parser.document.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_Parser_document_formatter___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.document.formatter (boxed)
     ];
     aliases [];
     globals [l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__0___boxed__const__1, l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__1___boxed__const__1];
@@ -321,6 +319,10 @@ lean_obj::export! {
     port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoSyntaxToString'" = crate::safe::doc_printer::entries3::verso_syntax_to_string_prime {
         fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoSyntaxToString_x27(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::prelude::Syntax>, x2: bool, x3: bool, x4: &lean_obj::Nat, x5: lean_obj::LString) -> lean_obj::Obj;
         boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoSyntaxToString_x27___boxed;
+    }
+    port "Lean.Doc.Parser.document.formatter" = crate::safe::doc_printer::document_formatter::document_formatter {
+        fn l_Lean_Doc_Parser_document_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Doc_Parser_document_formatter___boxed;
     }
 }
 
