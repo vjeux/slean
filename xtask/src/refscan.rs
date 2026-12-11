@@ -1400,14 +1400,32 @@ pub fn owners_of(lean_c: &Path, file: &Path) -> Result<(), String> {
 pub fn pap_arities(root: &Path, lean_c: &Path) -> Result<(), String> {
     use std::collections::HashMap;
     let mut arity: HashMap<String, usize> = HashMap::new();
-    let mut boxed_args: Vec<String> = vec![];
     let mut cfiles = vec![];
     c_files(lean_c, &mut cfiles);
     for f in &cfiles {
         let Ok(t) = std::fs::read_to_string(f) else {
             continue;
         };
+        // The `_args` boxed form whose body is being read: its highest `_args[i]`.
+        let mut in_args: Option<(String, usize)> = None;
         for l in t.lines() {
+            if let Some((s, max)) = in_args.as_mut() {
+                if l.starts_with('}') {
+                    arity.insert(s.clone(), *max + 1);
+                    in_args = None;
+                } else {
+                    let mut rest = l;
+                    while let Some(p) = rest.find("_args[") {
+                        rest = &rest[p + 6..];
+                        let digits: String =
+                            rest.chars().take_while(char::is_ascii_digit).collect();
+                        if let Ok(i) = digits.parse::<usize>() {
+                            *max = (*max).max(i);
+                        }
+                    }
+                }
+                continue;
+            }
             if l.starts_with([' ', '\t', '#']) || !l.trim_end().ends_with('{') {
                 continue;
             }
@@ -1428,10 +1446,11 @@ pub fn pap_arities(root: &Path, lean_c: &Path) -> Result<(), String> {
                 continue;
             };
             let params = l[open + 1..close].trim();
-            // Over 16 parameters a boxed form takes `lean_object** _args` (Lean's closure ABI):
-            // its arity is the unboxed form's, resolved below.
+            // Over 16 parameters a boxed form takes `lean_object** _args` (Lean's closure ABI): its
+            // arity is one past the highest `_args[i]` its body reads, the trailing world included
+            // (kernel, Dec 11: the unboxed form erases it).
             if params.contains("**") {
-                boxed_args.push(sym.to_string());
+                in_args = Some((sym.to_string(), 0));
                 continue;
             }
             let n = if params.is_empty() || params == "void" {
@@ -1440,11 +1459,6 @@ pub fn pap_arities(root: &Path, lean_c: &Path) -> Result<(), String> {
                 params.split(',').count()
             };
             arity.entry(sym.to_string()).or_insert(n);
-        }
-    }
-    for b in boxed_args {
-        if let Some(&n) = b.strip_suffix("___boxed").and_then(|u| arity.get(u)) {
-            arity.insert(b, n);
         }
     }
     let mut rs = vec![];
@@ -1478,10 +1492,26 @@ pub fn pap_arities(root: &Path, lean_c: &Path) -> Result<(), String> {
                 continue;
             };
             checked += 1;
-            if a != n {
+            // A plain monadic form erases the world argument its `___boxed` twin takes, while
+            // callers apply IO closures with the world (lake-config, Dec 11): a pap of the plain
+            // form is right only when no boxed twin takes more.
+            let boxed = (!sym.ends_with("___boxed"))
+                .then(|| arity.get(&format!("{sym}___boxed")).copied())
+                .flatten();
+            let problem = match boxed {
+                Some(b) if b != a => Some(format!(
+                    "its plain form takes {a} (an erased argument) where {sym}___boxed takes {b}: pap the ___boxed form at {b}"
+                )),
+                _ if a != n && n == a + 1 && !sym.ends_with("___boxed") => Some(format!(
+                    "its compiled definition takes {a}; one more is the erased world: pap the ___boxed form compiled code closes over (lean_alloc_closure sites), at {n}"
+                )),
+                _ if a != n => Some(format!("its compiled definition takes {a}")),
+                _ => None,
+            };
+            if let Some(p) = problem {
                 bad += 1;
                 println!(
-                    "{}:{}: pap of {sym} at {n}, but its compiled definition takes {a}",
+                    "{}:{}: pap of {sym} at {n}: {p}",
                     f.strip_prefix(root).unwrap_or(f).display(),
                     i + 1
                 );
@@ -1510,7 +1540,7 @@ mod pap_tests {
         std::fs::create_dir_all(root.join("crates/x/src")).unwrap();
         std::fs::write(
             c.join("M.c"),
-            "LEAN_EXPORT lean_object* l_M_f(lean_object* x_1, lean_object* x_2){\n}\nLEAN_EXPORT lean_object* l_M_g(lean_object* a1, lean_object* a2, lean_object* a3){\n}\nLEAN_EXPORT lean_object* l_M_g___boxed(lean_object** _args){\n}\n",
+            "LEAN_EXPORT lean_object* l_M_f(lean_object* x_1, lean_object* x_2){\n}\nLEAN_EXPORT lean_object* l_M_g(lean_object* a1, lean_object* a2, lean_object* a3){\n}\nLEAN_EXPORT lean_object* l_M_g___boxed(lean_object** _args){\nlean_object* x_1 = _args[0];\nlean_object* x_2 = _args[1];\nlean_object* x_3 = _args[2];\n}\n",
         )
         .unwrap();
         let rs = root.join("crates/x/src/lib.rs");

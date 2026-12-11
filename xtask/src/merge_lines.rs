@@ -362,7 +362,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Err("usage: merge-lines BASE OURS THEIRS PATH".into());
     };
     let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
-    let (merged, conflicts) = merge(path, &read(base)?, &read(ours)?, &read(theirs)?);
+    let (merged, conflicts) = if path.ends_with("/src/lib.rs") {
+        merge_module_lists(&read(base)?, &read(ours)?, &read(theirs)?)?
+    } else {
+        merge(path, &read(base)?, &read(ours)?, &read(theirs)?)
+    };
     std::fs::write(ours, merged).map_err(|e| format!("{ours}: {e}"))?;
     if conflicts > 0 {
         return Err(format!(
@@ -450,5 +454,123 @@ mod tests {
         assert_eq!((r.exact, r.stale_pending), (1, 1));
         assert_eq!(r.undone_switch_offs, vec!["Lean.A.h".to_string()]);
         assert_eq!(r.differing, vec!["Lean.A.k".to_string()]);
+    }
+}
+
+/// Whether a line declares a module (`mod x;`, `pub mod x;`, `pub(crate) mod x;`, with an
+/// optional attribute line before it) or is blank: what a crate's lib.rs module list holds.
+fn module_line(l: &str) -> bool {
+    let t = l.trim();
+    if t.is_empty() || (t.starts_with("#[") && t.ends_with(']')) {
+        return true;
+    }
+    let rest = t
+        .strip_prefix("pub(crate) ")
+        .or_else(|| t.strip_prefix("pub "))
+        .unwrap_or(t);
+    rest.strip_prefix("mod ").is_some_and(|m| {
+        m.ends_with(';')
+            && m[..m.len() - 1]
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    })
+}
+
+/// A crate's `src/lib.rs`: git's own three-way merge, then each conflict whose two sides only
+/// declare modules (both added a `pub mod …;` at one spot: tactics' and tactic-meta's startup
+/// modules, Dec 11) resolved as ours then theirs' new lines; any other conflict stays, with
+/// its markers. The merged text and the number of conflicts left (spec 004 FR13).
+pub fn merge_module_lists(base: &str, ours: &str, theirs: &str) -> Result<(String, usize), String> {
+    let dir = std::env::temp_dir().join(format!("slean-merge-mods-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let (b, o, t) = (dir.join("base"), dir.join("ours"), dir.join("theirs"));
+    for (p, s) in [(&b, base), (&o, ours), (&t, theirs)] {
+        std::fs::write(p, s).map_err(|e| e.to_string())?;
+    }
+    let out = std::process::Command::new("git")
+        .args(["merge-file", "-p", "--diff3"])
+        .args([&o, &b, &t])
+        .output()
+        .map_err(|e| format!("git merge-file: {e}"))?;
+    let _ = std::fs::remove_dir_all(&dir);
+    let merged = String::from_utf8_lossy(&out.stdout).to_string();
+    let mut res = String::with_capacity(merged.len());
+    let mut left = 0;
+    let lines: Vec<&str> = merged.split_inclusive('\n').collect();
+    let mut i = 0;
+    while i < lines.len() {
+        if !lines[i].starts_with("<<<<<<< ") {
+            res.push_str(lines[i]);
+            i += 1;
+            continue;
+        }
+        // <<<<<<< ours | ||||||| base | ======= theirs | >>>>>>>
+        let start = i;
+        let (mut mine, mut base_part, mut other) = (vec![], vec![], vec![]);
+        let mut part = 0;
+        i += 1;
+        while i < lines.len() && !lines[i].starts_with(">>>>>>> ") {
+            if lines[i].starts_with("||||||| ") {
+                part = 1;
+            } else if lines[i].starts_with("=======") {
+                part = 2;
+            } else {
+                match part {
+                    0 => mine.push(lines[i]),
+                    1 => base_part.push(lines[i]),
+                    _ => other.push(lines[i]),
+                }
+            }
+            i += 1;
+        }
+        let end = i.min(lines.len().saturating_sub(1));
+        i += 1;
+        if mine
+            .iter()
+            .chain(&other)
+            .chain(&base_part)
+            .all(|l| module_line(l))
+        {
+            // Ours, then theirs' lines ours lacks; a line base had that one side dropped stays
+            // dropped.
+            for l in &mine {
+                res.push_str(l);
+            }
+            for l in &other {
+                if !mine.contains(l) && !base_part.contains(l) {
+                    res.push_str(l);
+                }
+            }
+        } else {
+            left += 1;
+            for l in &lines[start..=end] {
+                res.push_str(l);
+            }
+        }
+    }
+    Ok((res, left))
+}
+
+#[cfg(test)]
+mod module_list_tests {
+    /// spec 004 FR13: two sides adding different `pub mod …;` lines at one spot of a crate's lib.rs
+    /// merge into both; a conflict in code stays a conflict (positive control).
+    #[test]
+    fn lib_rs_module_lines_from_both_sides_merge() {
+        let base = "//! crate\npub mod a;\npub mod z;\n\nfn f() -> u8 {\n    1\n}\n";
+        let ours = "//! crate\npub mod a;\npub mod cbv_try_startup;\npub mod z;\n\nfn f() -> u8 {\n    1\n}\n";
+        let theirs = "//! crate\npub mod a;\npub mod deriving_type_name;\npub mod z;\n\nfn f() -> u8 {\n    1\n}\n";
+        let (out, left) = super::merge_module_lists(base, ours, theirs).unwrap();
+        assert_eq!(left, 0, "{out}");
+        assert!(
+            out.contains("pub mod cbv_try_startup;\npub mod deriving_type_name;\n"),
+            "{out}"
+        );
+        assert!(!out.contains("<<<<<<<"));
+        let ours2 = ours.replace("    1\n", "    2\n");
+        let theirs2 = theirs.replace("    1\n", "    3\n");
+        let (out2, left2) = super::merge_module_lists(base, &ours2, &theirs2).unwrap();
+        assert_eq!(left2, 1, "{out2}");
+        assert!(out2.contains("<<<<<<<"));
     }
 }
