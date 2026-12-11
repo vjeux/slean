@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 80b60e4d8632378d
+//! ports.txt fingerprint: 741c7fb28d6ee4e2
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13201,6 +13201,17 @@ lean_obj::export! {
     }
     port "Lean.Expr.proj._override" = crate::vocab::expr::proj_override {
         fn l_Lean_Expr_proj___override(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.updateConst!Impl" = crate::vocab::expr_odb::more_entries::update_const_bang_impl {
+        fn l___private_Lean_Expr_0__Lean_Expr_updateConst_x21Impl(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.updateSort!Impl" = crate::vocab::expr_odb::more_entries::update_sort_bang_impl {
+        fn l___private_Lean_Expr_0__Lean_Expr_updateSort_x21Impl(x0: &lean_types::lean::expr::Expr, x1: lean_types::lean::level::Level) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Expr_0__Lean_Expr_updateSort_x21Impl___boxed;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.updateForall!Impl" = crate::vocab::expr_odb::more_entries::update_forall_bang_impl {
+        fn l___private_Lean_Expr_0__Lean_Expr_updateForall_x21Impl(x0: lean_types::lean::expr::Expr, x1: u8 as lean_types::lean::expr::BinderInfo, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Expr_0__Lean_Expr_updateForall_x21Impl___boxed;
     }
 }
 

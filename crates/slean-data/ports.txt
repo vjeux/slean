@@ -2362,9 +2362,9 @@ Lean.ConstantInfo.getUsedConstantsAsSet = util::fold_consts::constant_info_get_u
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.mkAppRevRangeAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.etaExpandedBody
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.etaExpandedAux
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.updateConst!Impl
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.updateSort!Impl
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.updateForall!Impl
+# pending (runtime, all-Rust batch 20): _private.Lean.Expr.0.Lean.Expr.updateConst!Impl = vocab::expr_odb::more_entries::update_const_bang_impl
+# pending (runtime, all-Rust batch 20): _private.Lean.Expr.0.Lean.Expr.updateSort!Impl = vocab::expr_odb::more_entries::update_sort_bang_impl
+# pending (runtime, all-Rust batch 20): _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries::update_forall_bang_impl
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.updateLambda!Impl
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.updateLet!Impl
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.ctorElim

@@ -254,6 +254,93 @@ pub fn get_arg_bang(e: &Expr, i: &Nat, n: &Nat) -> Expr {
 pub mod more_entries {
     use super::*;
 
+    /// `ptrEqList as bs`: the same objects, pairwise.
+    fn ptr_eq_list(
+        a: &lean_types::List<lean_types::lean::level::Level>,
+        b: &lean_types::List<lean_types::lean::level::Level>,
+    ) -> bool {
+        let (mut x, mut y) = (a.iter(), b.iter());
+        loop {
+            match (x.next(), y.next()) {
+                (None, None) => return true,
+                (Some(p), Some(q)) if p.ptr_eq(q) => {}
+                _ => return false,
+            }
+        }
+    }
+
+    /// `Lean.Expr.updateConst!Impl` (private): `e` when the levels are the same objects.
+    pub fn update_const_bang_impl(
+        e: Expr,
+        new_levels: lean_types::List<lean_types::lean::level::Level>,
+    ) -> Expr {
+        match e.view() {
+            ExprView::Const { decl_name, us } => {
+                if ptr_eq_list(us, &new_levels) {
+                    e.clone()
+                } else {
+                    Expr::r#const(decl_name.clone(), new_levels)
+                }
+            }
+            _ => super::expr_panic(
+                "_private.Lean.Expr.0.Lean.Expr.updateConst!Impl",
+                1880,
+                18,
+                "constant expected",
+            ),
+        }
+    }
+    /// `Lean.Expr.updateSort!Impl` (private): `e` when the level is the same object.
+    pub fn update_sort_bang_impl(e: &Expr, new_level: lean_types::lean::level::Level) -> Expr {
+        match e.view() {
+            ExprView::Sort { u } => {
+                if u.ptr_eq(&new_level) {
+                    e.clone()
+                } else {
+                    Expr::sort(new_level)
+                }
+            }
+            _ => super::expr_panic(
+                "_private.Lean.Expr.0.Lean.Expr.updateSort!Impl",
+                1891,
+                14,
+                "level expected",
+            ),
+        }
+    }
+    /// `Lean.Expr.updateForall!Impl` (private): `e` when the domain and body are the same objects
+    /// and the binder info is unchanged.
+    pub fn update_forall_bang_impl(
+        e: Expr,
+        new_binfo: lean_types::lean::expr::BinderInfo,
+        new_domain: Expr,
+        new_body: Expr,
+    ) -> Expr {
+        match e.view() {
+            ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                if binder_type.ptr_eq(&new_domain)
+                    && body.ptr_eq(&new_body)
+                    && binder_info == new_binfo
+                {
+                    e.clone()
+                } else {
+                    Expr::forall_e(binder_name.clone(), new_domain, new_body, new_binfo)
+                }
+            }
+            _ => super::expr_panic(
+                "_private.Lean.Expr.0.Lean.Expr.updateForall!Impl",
+                1928,
+                23,
+                "forall expected",
+            ),
+        }
+    }
+
     /// `Lean.Expr.updateMData!Impl` (private).
     pub fn update_mdata_bang_impl(e: Expr, new_expr: Expr) -> Expr {
         super::update_mdata_bang_impl(e, new_expr)
