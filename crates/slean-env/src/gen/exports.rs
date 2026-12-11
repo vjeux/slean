@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2f0a69aa08df3ccc
+//! ports.txt fingerprint: 0d7d6d41762ab442
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1447,10 +1447,6 @@ lean_obj::export! {
         l_Lean_instMonadEnvOfMonadLift___redArg___lam__0(O, O, O) -> O; // Lean.instMonadEnvOfMonadLift._redArg._lam_0 def (TObject, TObject, Object) : TObject
         l_Lean_instOrdOLeanLevel_ord(u8, u8) -> u8; // Lean.instOrdOLeanLevel.ord def (UInt8, UInt8) : UInt8
         l_Lean_instOrdOLeanLevel_ord___boxed(O, O) -> O; // Lean.instOrdOLeanLevel.ord (boxed)
-        l_Lean_throwAlreadyImported(O, O, O, O, O) -> O; // Lean.throwAlreadyImported def (Erased, @& Object, @& Object, @& TObject, TObject, Void) : Object
-        l_Lean_throwAlreadyImported___boxed(O, O, O, O, O, O) -> O; // Lean.throwAlreadyImported (boxed)
-        l_Lean_throwAlreadyImported___redArg(O, O, O, O) -> O; // Lean.throwAlreadyImported._redArg def (@& Object, @& Object, @& TObject, TObject, Void) : Object
-        l_Lean_throwAlreadyImported___redArg___boxed(O, O, O, O, O) -> O; // Lean.throwAlreadyImported._redArg (boxed)
         l_List_toString___at___00Lean_Environment_AddConstAsyncResult_commitConst_spec__1(O) -> O; // List.toString._at_.Lean.Environment.AddConstAsyncResult.commitConst.spec_1 def (TObject) : Object
         lake_environment_add(O, O) -> O; // _private.Lean.Environment.0.Lean.Environment.lakeAdd def (Object, Object) : Object
         lean_elab_environment_to_kernel_env(O) -> O; // Lean.Environment.toKernelEnv def (Object) : Object
@@ -2054,6 +2050,11 @@ lean_obj::export! {
     port "Lean.getMainModule" = crate::environment::get_main_module {
         fn l_Lean_getMainModule(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_getMainModule___redArg(x1, x2);
+    }
+    port "Lean.throwAlreadyImported" = crate::module_data::throw_already_imported {
+        fn l_Lean_throwAlreadyImported(x0: _ O, x1: &lean_types::lean::environment::ImportState, x2: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_obj::Nat>, x3: &lean_obj::Nat, x4: lean_types::init::prelude::Name, x5: void) -> eio lean_obj::Obj;
+        boxed l_Lean_throwAlreadyImported___boxed;
+        red_arg l_Lean_throwAlreadyImported___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4, void) boxed l_Lean_throwAlreadyImported___redArg___boxed;
     }
     port "Lean.withExporting" = crate::environment::with_exporting {
         fn l_Lean_withExporting(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x5: &lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x6: lean_obj::Obj, x7: bool) -> lean_obj::Obj;

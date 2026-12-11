@@ -484,6 +484,7 @@ _private.Lean.Environment.0.Lean.VisibilityMap.const = environment::visibility_m
 Lean.useDefaultIfOtherFieldGiven = environment::use_default_if_other_field_given
 _private.Lean.Environment.0.Lean.Environment.setCheckedSync = environment::set_checked_sync
 Lean.getMainModule = environment::get_main_module
+Lean.throwAlreadyImported = module_data::throw_already_imported
 Lean.withExporting = environment::with_exporting
 Lean.withoutExporting = environment::without_exporting
 Lean.Kernel.isDefEqGuarded = environment::kernel_is_def_eq_guarded
