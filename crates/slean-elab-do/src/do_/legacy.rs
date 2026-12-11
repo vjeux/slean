@@ -637,10 +637,10 @@ fn tcb_run(m: &mut ToCodeBlockM<'_>, x: &lean_obj::Obj) -> R<lean_obj::Obj> {
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
-/// `throwError msg` in `ToCodeBlock.M`.
+/// `throwError msg` in `ToCodeBlock.M`: slean-core's (its `AddErrorMessageContext` is the default
+/// one: `MetaM`'s `addMessageContextFull`, lifted).
 fn tcb_throw_error<T>(m: &mut ToCodeBlockM<'_>, msg: MessageData) -> R<T> {
-    lean_calls::lean::elab::r#do::legacy::throw_error_tcb(m, msg)?;
-    unreachable!("throwError returns no value")
+    slean_core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `withRef ref x` in `ToCodeBlock.M`.

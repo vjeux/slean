@@ -175,22 +175,22 @@ pub(crate) fn add_local_var_info<S: Value>(m: &mut DoElabM<'_>, stx: S, fvar: Ex
     Ok(())
 }
 
-/// `throwErrorAt ref msg` in `DoElabM`.
+/// `throwErrorAt ref msg` in `DoElabM`: slean-core's (`DoElabM`'s `AddErrorMessageContext` is the
+/// default one, its `addMessageContext`: `MetaM`'s `addMessageContextFull`, lifted; no macro
+/// stack, unlike `TermElabM`'s).
 pub(crate) fn throw_error_at<T, S: Value>(m: &mut DoElabM<'_>, r: &S, msg: MessageData) -> R<T> {
-    orig::throw_error_at_do(m, Syntax::cast_ref(r.as_obj()), msg)?;
-    unreachable!("throwErrorAt returns no value")
+    slean_core::rt::monad_env::throw_error_at(m, Syntax::cast_ref(r.as_obj()), msg)
 }
 
-/// `throwError msg` in `DoElabM` (at the current reference).
+/// `throwError msg` in `DoElabM` (at the current reference): slean-core's.
 pub(crate) fn throw_error<T>(m: &mut DoElabM<'_>, msg: MessageData) -> R<T> {
-    let r = dm::get_ref(m);
-    throw_error_at(m, &r, msg)
+    slean_core::rt::monad_env::throw_error(m, msg)
 }
 
-/// `throwError msg` in `TermElabM`.
+/// `throwError msg` in `TermElabM` (its `AddErrorMessageContext`: the better reference and the
+/// macro stack): slean-elab's.
 pub(crate) fn term_throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
-    unreachable!("throwError returns no value")
+    slean_elab::log::term_throw_error(m, msg)
 }
 
 /// The `DoOps` of the context (`(← read).ops.toDoOps`).
@@ -2242,12 +2242,9 @@ pub fn elab_nested_action(m: &mut TermM<'_>, stx: Syntax, _ty_q: &LOption<Expr>)
     term_throw_error_at(m, &stx, msg)
 }
 
-/// `throwErrorAt ref msg` in `TermElabM`.
+/// `throwErrorAt ref msg` in `TermElabM`: slean-elab's.
 pub(crate) fn term_throw_error_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
-    let r = lean_calls::init::prelude::replace_ref(r, m.inner().inner().ctx().r#ref());
-    let ctx = slean_core::rt::core_m::copy_of(m.inner().inner().ctx()).with_ref(r);
-    let mut t = m.map_inner(|meta| meta.map_inner(|core| core.rebind(&ctx)));
-    term_throw_error(&mut t, msg)
+    slean_elab::log::term_throw_error_at(m, r, msg)
 }
 
 /// `elabDoWith ops doSeq expectedType?`: the `do` sequence elaborated with `ops`' `pure` and
