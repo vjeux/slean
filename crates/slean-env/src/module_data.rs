@@ -1139,3 +1139,31 @@ pub fn import_modules(
     run_init.set(Obj::boxed(0));
     r
 }
+
+/// `withImportModules imports opts act trustLevel` (unsafe): `act` on the imported environment
+/// (no plugins, extensions not loaded, `private` level, no artifacts), its regions freed after,
+/// whatever `act` did.
+pub fn with_import_modules(
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    act: Obj,
+    trust_level: u32,
+) -> Result<Obj, IoError> {
+    let env = import_modules(
+        imports,
+        opts,
+        trust_level,
+        LArray::new(),
+        false,
+        false,
+        OLeanLevel::Private,
+        // `{}`: an empty `NameMap`
+        Obj::boxed(1),
+    )?;
+    let r = lean_obj::closure::decode_est_out(
+        Closure::cast_ref(&act).apply2(env.clone().into_obj(), Obj::boxed(0)),
+    );
+    // `finally env.freeRegions`: its error wins
+    lean_calls::lean::environment::free_regions(env)?;
+    r.map_err(IoError::from_obj)
+}

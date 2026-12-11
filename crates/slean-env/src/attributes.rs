@@ -1550,3 +1550,46 @@ pub fn ensure_attr_decl_is_meta(
     }
     ensure_attr_decl_is_public(m, attr_name, decl_name, kind)
 }
+
+/// `registerAttributeOfBuilder env builderId ref args` (Lean source: src/Lean/Attributes.lean):
+/// the attribute built from its builder entry, added to `attributeExtension` unless its name is
+/// taken.
+pub fn register_attribute_of_builder(
+    env: LeanEnvironment,
+    builder_id: Name,
+    r#ref: Name,
+    args: lean_types::List<lean_types::lean::data::kv_map::DataValue>,
+) -> Result<LeanEnvironment, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::attributes::{
+        AttributeExtensionOLeanEntry, AttributeExtensionOLeanEntryApi, AttributeImplApi,
+        AttributeImplCoreApi,
+    };
+    use lean_types::lean::environment::{
+        EnvExtensionApi, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
+    };
+    let entry = AttributeExtensionOLeanEntry::mk(builder_id, r#ref, args);
+    let attr = mk_attribute_impl_of_entry(entry.clone())?;
+    let name = attr.to_attribute_impl_core().name().clone();
+    if is_attribute(env.clone(), &name) {
+        return Err(lean_calls::init::system::io_error::user_error(
+            lean_obj::LString::new(&format!(
+                "Invalid builtin attribute declaration: `{}` has already been used",
+                lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+            )),
+        ));
+    }
+    let ext = lean_calls::lean::attributes::ATTRIBUTE_EXTENSION.get();
+    let pext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        ext.as_obj(),
+    )
+    .clone();
+    let mode = pext.to_env_extension().async_mode().clone();
+    Ok(crate::environment::add_entry(
+        pext,
+        env,
+        lean_types::Prod::<Obj, Obj>::new(entry.into_obj(), attr.into_obj()).into_obj(),
+        &mode,
+        Name::anonymous(),
+        WriteLog::missing(),
+    ))
+}

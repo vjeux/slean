@@ -726,3 +726,72 @@ pub fn register_simple_scoped_env_extension(
     );
     register_scoped_env_extension_unsafe(d).map(|e| e.into_obj())
 }
+
+// ----- `Descr`'s hand-written `Inhabited` instance (Lean source: src/Lean/ScopedEnvExtension.lean),
+// every closure a pap of its exported lambda (or of the compiled `instInhabitedEIO`/`id`) -----
+
+lean_obj::import! {
+    pap fn ied_eio_default_pap(e1: Obj, e2: Obj, inst: Obj) -> Closure =
+        "l_instInhabitedEIO___aux__1___boxed" / 4;
+    pap fn ied_id_pap(e: Obj) -> Closure = "l_id___boxed" / 2;
+    pap fn ied_lam_0_pap() -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__0___boxed" / 4;
+    pap fn ied_lam_1_pap(d: Obj) -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__1___boxed" / 2;
+    pap fn ied_lam_2_pap() -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__2___boxed" / 2;
+    pap fn ied_lam_3_pap() -> Closure =
+        "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__3___boxed" / 2;
+}
+
+/// The `EST.Out` of `throw default` (`IO.Error`'s default: a user error).
+fn inhabited_default_throw() -> Obj {
+    lean_obj::closure::est_out(Err(lean_calls::init::system::io_error::user_error(
+        lean_obj::LString::new("(`Inhabited.default` for `IO.Error`)"),
+    )
+    .into_obj()))
+}
+
+/// `instInhabitedDescr`'s `ofOLeanEntry` (`_lam_0`, an `ImportM` action): `throw default`.
+pub fn ied_lam_0(_s: &Obj, _e: &Obj, _ctx: &Obj) -> Obj {
+    inhabited_default_throw()
+}
+/// Its `toOLeanEntry` (`_lam_1`, the entry's default fixed): `fun _ => default`.
+pub fn ied_lam_1(d: &Obj, _e: &Obj) -> Obj {
+    d.clone()
+}
+/// Its `addEntry` (`_lam_2`): `fun s _ => s`.
+pub fn ied_lam_2(s: &Obj, _e: &Obj) -> Obj {
+    s.clone()
+}
+/// Its `exportEntry?` (`_lam_3`): every level gets the entry.
+pub fn ied_lam_3(_env: &Obj, e: Obj) -> Obj {
+    use lean_types::lean::environment::OLeanEntriesApi;
+    let some = LOption::<Obj>::some(e).into_obj();
+    OLeanEntries::<Obj>::mk(some.clone(), some.clone(), some).into_obj()
+}
+/// `ScopedEnvExtension.instInhabitedDescr` (given the entry's default, `Inhabited α`): the default
+/// name, initial state and imported entry, `addEntry := fun s _ => s`, and the fields' defaults.
+pub fn inst_inhabited_descr(d: Obj) -> Descr {
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescrApi;
+    let err = lean_calls::init::system::io_error::INST_INHABITED_ERROR
+        .get()
+        .clone();
+    Descr::mk(
+        Name::anonymous(),
+        ied_eio_default_pap(Obj::boxed(0), Obj::boxed(0), err.into_obj()).into_obj(),
+        ied_lam_0_pap().into_obj(),
+        ied_lam_1_pap(d).into_obj(),
+        ied_lam_2_pap().into_obj(),
+        ied_id_pap(Obj::boxed(0)).into_obj(),
+        ied_lam_3_pap().into_obj(),
+        false,
+        false,
+        LOption::none(),
+    )
+}
+/// `ScopedEnvExtension.instInhabitedDescr` as exported (`Inhabited (Descr α β σ)`, given
+/// `Inhabited α`).
+pub fn inst_inhabited_descr_inst(d: Inhabited<Obj>) -> Inhabited<Descr> {
+    Inhabited::from_obj(inst_inhabited_descr(d.into_obj()).into_obj())
+}
