@@ -1489,6 +1489,7 @@ Lean.instInhabitedMethodSpecsAttrData.default = derived::lean_inst_inhabited_met
 Lean.instInhabitedTransformStep = derived::lean_inst_inhabited_transform_step
 Lean.instInhabitedTransformStep.default = derived::lean_inst_inhabited_transform_step_default
 # ---- end of derived instances ----
+
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
 Lean.Meta = module
 Lean.Meta.DiscrTree = module

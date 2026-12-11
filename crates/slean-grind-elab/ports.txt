@@ -292,5 +292,6 @@ Lean.Elab.Tactic.Grind.instBEqSimpCacheKey.beq = derived::lean_elab_tactic_grind
 Lean.Elab.Tactic.Grind.instHashableSimpCacheKey.hash = derived::lean_elab_tactic_grind_inst_hashable_simp_cache_key_hash
 # pending (init! would interpret): Lean.Elab.Tactic.Grind.instHashableSimpCacheKey = derived::lean_elab_tactic_grind_inst_hashable_simp_cache_key
 # ---- end of derived instances ----
+
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
 Lean.Elab.Tactic.Grind = module
