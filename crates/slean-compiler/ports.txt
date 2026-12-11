@@ -613,8 +613,8 @@ _private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.updateParamBorrowImp 
 _private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.updateLetDeclImp = lcnf::compiler_m_ports::entries::update_let_decl_imp
 _private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.updateFunDeclImp = lcnf::compiler_m_ports::entries::update_fun_decl_imp
 Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance = lcnf::constant_fold::mk_uint_instance
-# pending (batch off until the landing gate): Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance._redArg._lam_0 = lcnf::constant_fold::uint_lam_entries::get_lit (via Lean.Compiler.LCNF.CompilerM)
-# pending (batch off until the landing gate): Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance._redArg._lam_1 = lcnf::constant_fold::uint_lam_entries::mk_lit (via Lean.Compiler.LCNF.Simp.ConstantFold.FolderM)
+Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance._redArg._lam_0 = lcnf::constant_fold::uint_lam_entries::get_lit (via Lean.Compiler.LCNF.CompilerM)
+Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance._redArg._lam_1 = lcnf::constant_fold::uint_lam_entries::mk_lit (via Lean.Compiler.LCNF.Simp.ConstantFold.FolderM)
 Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat = lcnf::constant_fold::inst_literal_nat
 Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralString = lcnf::constant_fold::inst_literal_string
 Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralBool = lcnf::constant_fold::inst_literal_bool
