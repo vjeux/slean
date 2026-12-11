@@ -1297,3 +1297,16 @@ _private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr = structure
 # pending (batch off until the landing gate): Lean.Meta.instHashableInfoCacheKey = basic_misc::exports::inst_hashable_info_cache_key
 # pending (batch off until the landing gate): Lean.Meta.instHashableDefEqCacheKey._private_1 = basic_misc::exports::hash_def_eq_cache_key
 # pending (batch off until the landing gate): Lean.Meta.instHashableDefEqCacheKey = basic_misc::exports::inst_hashable_def_eq_cache_key
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractMVars.instMonadMCtxM
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instDecidableEqProjReductionKind
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instInhabitedConfigWithKey
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.Canonicalizer.instInhabitedState
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.instDecidableLtKey
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instBEqInstanceEntry
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.RecursorInfo.instToString
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalBitVec
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalFinOfNeZeroNat
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalList
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalOption
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instToFormatUnificationHints

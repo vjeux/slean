@@ -713,3 +713,6 @@ Lean.Meta.SimpTheorems.erase = simp_theorems::exports::simp_theorems_erase_e
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.updateUsedSimpsWithZetaDelta
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Simp.SimpAll.0.Lean.Meta.SimpAll.getSimpTheorems
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.Simp.instMonadSimpSimpM
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instDecidableLtOrigin
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instBEqSimpTheorem
