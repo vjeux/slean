@@ -434,3 +434,134 @@ pub fn init_fn_norm_cast_ext() -> Result<lean_obj::Obj, lean_types::init::system
             .into_obj(),
     )
 }
+
+/// `unreachable!` at the `norm_cast` attribute's `add` (Lean/Meta/Tactic/NormCast.lean, line
+/// `line`, column `col`): the panic message, then `MetaM`'s default (the default exception).
+fn norm_cast_unreachable<T>(line: usize, col: usize) -> CoreR<T> {
+    use lean_types::init::prelude::InhabitedApi as _;
+    let text = format!(
+        "PANIC at _private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn Lean.Meta.Tactic.NormCast:{line}:{col}: unreachable code has been reached"
+    );
+    let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
+        lean_obj::LString::new(&text),
+    );
+    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+        .get()
+        .default()
+        .clone())
+}
+
+/// NormCast's `norm_cast` attribute's `add` (`_lam_1`; five hoisted constants first), at
+/// ``MetaM.run'``: `` let `(attr| norm_cast $[$label:normCastLabel]? $[$prio]?) := stx |
+/// unreachable! ``, the priority from the numeral (default 1000), then the label's string literal
+/// (`isStrLit?`) picks `addElim`, `addMove` or `addSquash`, and none `addInfer`.
+pub fn norm_cast_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    _x2: lean_obj::Obj,
+    _x3: lean_obj::Obj,
+    _x4: &lean_obj::Obj,
+    decl: lean_obj::Obj,
+    stx: lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::Syntax;
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    let stx = Syntax::from_obj(stx);
+    let get_arg =
+        |s: &Syntax, i: usize| lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::small(i));
+    let is_none = |s: &Syntax| crate::syntax::is_none(s);
+    let one = lean_obj::Nat::small(1);
+    run_meta(c, |m| {
+        let attr_kind = |s: &str| slean_core::rt::names::name(&["Lean", "Parser", "Attr", s]);
+        if !lean_calls::init::prelude::is_of_kind(stx.clone(), &attr_kind("norm_cast")) {
+            return norm_cast_unreachable(158, 71);
+        }
+        let l = get_arg(&stx, 1);
+        let label = if is_none(&l) {
+            None
+        } else {
+            if !lean_calls::init::prelude::matches_null(l.clone(), &one) {
+                return norm_cast_unreachable(158, 71);
+            }
+            let lab = get_arg(&l, 0);
+            if !lean_calls::init::prelude::is_of_kind(lab.clone(), &attr_kind("normCastLabel")) {
+                return norm_cast_unreachable(158, 71);
+            }
+            Some(lab)
+        };
+        let p = get_arg(&stx, 2);
+        let prio = if is_none(&p) {
+            lean_obj::Nat::small(1000)
+        } else {
+            if !lean_calls::init::prelude::matches_null(p.clone(), &one) {
+                return norm_cast_unreachable(158, 71);
+            }
+            lean_calls::init::meta::defs::is_nat_lit_q(&get_arg(&p, 0))
+                .get()
+                .cloned()
+                .unwrap_or_else(|| lean_obj::Nat::small(1000))
+        };
+        let label = label.and_then(|l| {
+            lean_calls::init::meta::defs::is_str_lit_q(&l)
+                .get()
+                .cloned()
+        });
+        use crate::meta::tactic::norm_cast as nc;
+        match label.as_ref().map(|s| s.as_str()) {
+            None => nc::add_infer(m, &decl, kind, &prio),
+            Some("elim") => nc::add_elim(m, &decl, kind, &prio),
+            Some("move") => nc::add_move(m, &decl, kind, &prio),
+            Some("squash") => nc::add_squash(m, &decl, kind, &prio),
+            Some(_) => norm_cast_unreachable(165, 11),
+        }
+    })?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// NormCast's `norm_cast` attribute's `erase` (`_lam_2`; the attribute's name captured): the
+/// default.
+pub fn norm_cast_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: lean_obj::Obj,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    attr_cannot_be_erased(c, &attr)
+}
+
+/// NormCast's `builtin_initialize registerBuiltinAttribute { name := `norm_cast, … }`: its
+/// `initFn`.
+pub fn init_fn_norm_cast_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
+{
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Tactic", "NormCast"],
+        &["Lean", "Meta", "NormCast", "initFn"],
+        1115639401,
+        2,
+    );
+    let name = slean_core::rt::names::name(&["norm_cast"]);
+    register_builtin_attribute(
+        r,
+        name.clone(),
+        "attribute for norm_cast",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        norm_cast_attr_add_pap(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ),
+        norm_cast_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(name).into_inner(),
+        )),
+    )
+}
+
+lean_obj::import! {
+    pap fn norm_cast_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__1_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed" / 11;
+    pap fn norm_cast_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__2_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed" / 5;
+}

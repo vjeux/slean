@@ -1,8 +1,8 @@
 //! `Lean.Meta.Tactic.NormCast` (`Lean/Meta/Tactic/NormCast.lean`): counting coercions and
 //! classifying `norm_cast` lemmas.
 //!
-//! Not ported (the compiled originals run): the `push_cast` / `norm_cast` extensions and the
-//! attribute (`addElim`, `addMove`, `addSquash`, `addInfer`).
+//! The `push_cast` / `norm_cast` extensions and the attribute's registration are startup code
+//! (`crate::meta_startup`).
 
 use crate::calls;
 use crate::meta::tactic::util::throw_error;
@@ -202,8 +202,108 @@ pub fn classify_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Label> {
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `addSimpTheorem ext decl (post := true) inv kind prio`.
+fn add_simp_thm(
+    m: &mut MetaM<'_>,
+    ext: &lean_obj::Obj,
+    decl: &Name,
+    inv: bool,
+    kind: u8,
+    prio: &Nat,
+) -> MetaResult<()> {
+    slean_simp::simp_theorems::meta_add_simp_theorem(m, ext, decl, true, inv, kind, prio.clone())
+}
+
+/// `addElim decl kind prio`: `decl` as an `elim` lemma (`normCastExt.up`).
+pub fn add_elim(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaResult<()> {
+    use lean_types::lean::meta::tactic::norm_cast::NormCastExtensionApi as _;
+    let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+    add_simp_thm(m, ext.up(), decl, false, kind, prio)
+}
+
+/// `addMove decl kind prio`: `decl` as a `move` lemma (`pushCastExt`, then inverted in
+/// `normCastExt.up`, then `normCastExt.down`).
+pub fn add_move(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaResult<()> {
+    use lean_types::lean::meta::tactic::norm_cast::NormCastExtensionApi as _;
+    let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+    let push = lean_calls::lean::meta::tactic::norm_cast::PUSH_CAST_EXT.get();
+    add_simp_thm(m, push, decl, false, kind, prio)?;
+    add_simp_thm(m, ext.up(), decl, true, kind, prio)?;
+    add_simp_thm(m, ext.down(), decl, false, kind, prio)
+}
+
+/// `addSquash decl kind prio`: `decl` as a `squash` lemma (`pushCastExt`, `normCastExt.squash`,
+/// `normCastExt.down`).
+pub fn add_squash(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaResult<()> {
+    use lean_types::lean::meta::tactic::norm_cast::NormCastExtensionApi as _;
+    let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+    let push = lean_calls::lean::meta::tactic::norm_cast::PUSH_CAST_EXT.get();
+    add_simp_thm(m, push, decl, false, kind, prio)?;
+    add_simp_thm(m, ext.squash(), decl, false, kind, prio)?;
+    add_simp_thm(m, ext.down(), decl, false, kind, prio)
+}
+
+/// `addInfer decl kind prio`: the label `classifyType` gives the declaration's type decides.
+pub fn add_infer(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaResult<()> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::declaration::ConstantValApi as _;
+    // `(← getConstVal decl).type` (`findConstVal?`; when missing, `getConstInfo` throws the same
+    // unknown-constant error).
+    let found = lean_calls::lean::environment::find_const_val_q(m.env(), decl.clone(), false);
+    let ty = match found.get() {
+        Some(v) => v.r#type().clone(),
+        None => {
+            let info = slean_core::rt::monad_env::get_const_info(m, decl.clone())?;
+            lean_calls::lean::declaration::to_constant_val(&info)
+                .r#type()
+                .clone()
+        }
+    };
+    match classify_type(m, &ty)? {
+        Label::Elim => add_elim(m, decl, kind, prio),
+        Label::Squash => add_squash(m, decl, kind, prio),
+        Label::Move => add_move(m, decl, kind, prio),
+    }
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn add_elim(
+        m: &mut MetaM<'_>,
+        decl: Name,
+        kind: lean_types::lean::attributes::AttributeKind,
+        prio: Nat,
+    ) -> MetaResult<()> {
+        super::add_elim(m, &decl, kind as u8, &prio)
+    }
+
+    pub fn add_move(
+        m: &mut MetaM<'_>,
+        decl: Name,
+        kind: lean_types::lean::attributes::AttributeKind,
+        prio: Nat,
+    ) -> MetaResult<()> {
+        super::add_move(m, &decl, kind as u8, &prio)
+    }
+
+    pub fn add_squash(
+        m: &mut MetaM<'_>,
+        decl: Name,
+        kind: lean_types::lean::attributes::AttributeKind,
+        prio: Nat,
+    ) -> MetaResult<()> {
+        super::add_squash(m, &decl, kind as u8, &prio)
+    }
+
+    pub fn add_infer(
+        m: &mut MetaM<'_>,
+        decl: Name,
+        kind: lean_types::lean::attributes::AttributeKind,
+        prio: Nat,
+    ) -> MetaResult<()> {
+        super::add_infer(m, &decl, kind as u8, &prio)
+    }
 
     pub fn get_simp_args(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_obj::LArray<Expr>> {
         crate::init_ports();

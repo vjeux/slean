@@ -240,6 +240,10 @@ Lean.Meta.NormCast.countHeadCoes = meta::tactic::norm_cast::exports::count_head_
 Lean.Meta.NormCast.countCoes = meta::tactic::norm_cast::exports::count_coes
 Lean.Meta.NormCast.countInternalCoes = meta::tactic::norm_cast::exports::count_internal_coes
 Lean.Meta.NormCast.classifyType = meta::tactic::norm_cast::exports::classify_type
+Lean.Meta.NormCast.addElim = meta::tactic::norm_cast::exports::add_elim
+Lean.Meta.NormCast.addMove = meta::tactic::norm_cast::exports::add_move
+Lean.Meta.NormCast.addSquash = meta::tactic::norm_cast::exports::add_squash
+Lean.Meta.NormCast.addInfer = meta::tactic::norm_cast::exports::add_infer
 Lean.Elab.Tactic.NormCast.mkCoe = elab::tactic::norm_cast::exports::mk_coe
 Lean.Elab.Tactic.NormCast.isCoeOf? = elab::tactic::norm_cast::exports::is_coe_of_q
 Lean.Elab.Tactic.NormCast.splittingProcedure = elab::tactic::norm_cast::exports::splitting_procedure
@@ -1057,3 +1061,6 @@ _private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic
 _private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2 = meta_startup::init_fn_induction_eliminator_attr
 _private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2 = meta_startup::init_fn_cases_eliminator_attr
 _private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1076155456._hygCtx._hyg.2 = meta_startup::init_fn_norm_cast_ext
+_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_1._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2 = meta_startup::norm_cast_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_2._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2 = meta_startup::norm_cast_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2 = meta_startup::init_fn_norm_cast_attr
