@@ -351,5 +351,5 @@ Lean.Elab.Do.instInhabitedMutVar.default = derived::lean_elab_do_inst_inhabited_
 Lean.Elab.Term.Do.instInhabitedCode = derived::lean_elab_term_do_inst_inhabited_code
 Lean.Elab.Term.Do.instInhabitedCode.default = derived::lean_elab_term_do_inst_inhabited_code_default
 # ---- end of derived instances ----
-# pending (runtime, elab-do handoff batch 20): Lean.Elab.Do.warnIntrinsicExperimental = do_::basic::warn_intrinsic_experimental
+
 Lean.Elab.Do.warnIntrinsicExperimental = do_::basic::warn_intrinsic_experimental

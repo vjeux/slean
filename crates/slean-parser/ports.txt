@@ -1251,10 +1251,7 @@ Lean.VersoModuleDocs.instInhabitedSnippet.default = derived::lean_verso_module_d
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind.beq = derived::_private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind_beq
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind = derived::_private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind
 # ---- end of derived instances ----
-# pending (runtime, all-Rust batch 22): Lean.Parser.registerBuiltinParserAttribute._lam_0 = safe::extension::attr_lams::erase_lam_0 (via Lean.Core.CoreM)
-# pending (runtime, all-Rust batch 22): Lean.Parser.registerBuiltinParserAttribute._lam_1 = safe::extension::attr_lams::builtin_add_lam_1 (via Lean.Core.CoreM)
-# pending (runtime, all-Rust batch 22): Lean.Parser.mkParserAttributeImpl._lam_0 = safe::extension::attr_lams::add_lam_0 (via Lean.Core.CoreM)
-# pending (runtime, all-Rust batch 22): Lean.Parser.evalInsideQuot._lam_1 = safe::extension::eval_inside_quot_lam_1
+
 Lean.Parser.registerBuiltinParserAttribute._lam_0 = safe::extension::attr_lams::erase_lam_0 (via Lean.Core.CoreM)
 Lean.Parser.registerBuiltinParserAttribute._lam_1 = safe::extension::attr_lams::builtin_add_lam_1 (via Lean.Core.CoreM)
 Lean.Parser.mkParserAttributeImpl._lam_0 = safe::extension::attr_lams::add_lam_0 (via Lean.Core.CoreM)
