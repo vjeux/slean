@@ -307,3 +307,72 @@ pub fn init_fn_sparse_cases_on_eq_reserved_name_action()
         Ok(true)
     })
 }
+
+/// MatchPatternAttr's `match_pattern` tag attribute's `validate` (`_lam_0`): at the export
+/// level a public declaration has, the declaration must be a definition.
+pub fn match_pattern_attr_validate(
+    c: &mut lean_types::monad::CoreM<'_>,
+    decl: lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    use lean_types::lean::exception::ExceptionApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    use slean_core::rt::trace::TraceM as _;
+    let name = lean_types::init::prelude::Name::from_obj(decl);
+    let is_exporting = !lean_calls::lean::private_name::is_private_name(&name);
+    let env = c.env();
+    let old = {
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        env.is_exporting()
+    };
+    let switch = {
+        use lean_types::lean::environment::EnvironmentHeaderApi as _;
+        lean_calls::lean::environment::header(&env).is_module()
+    } && old != is_exporting;
+    if switch {
+        c.modify_env(|env| lean_calls::lean::environment::set_exporting(env, is_exporting));
+    }
+    let r = (|| -> CoreR<lean_obj::Obj> {
+        let info = slean_core::rt::monad_env::get_const_info(c, name.clone())?;
+        if !lean_calls::lean::declaration::is_definition(&info) {
+            let msg = slean_core::m!(
+                "invalid `@[match_pattern]` attribute, `",
+                lean_calls::lean::message::of_const_name(name.clone(), false),
+                "` is not an exposed definition"
+            );
+            let r = c.ref_();
+            let msg = c.add_message_context(msg)?;
+            return Err(lean_types::lean::exception::Exception::error(r, msg));
+        }
+        Ok(lean_obj::Obj::boxed(0))
+    })();
+    if switch {
+        c.modify_env(|env| lean_calls::lean::environment::set_exporting(env, old));
+    }
+    r
+}
+
+/// MatchPatternAttr's `builtin_initialize matchPatternAttr : TagAttribute ← registerTagAttribute
+/// (logWrites := true) `match_pattern … (validate := …)`: its `initFn`.
+pub fn init_fn_match_pattern_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::attributes::register_tag_attribute(
+        lean_obj::Shared::new(slean_core::rt::names::name(&["match_pattern"])).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new(
+            "mark that a definition can be used in a pattern (remark: the dependent pattern matching compiler will unfold the definition)",
+        ))
+        .into_inner(),
+        lean_obj::Shared::new(lean_obj::Value::into_obj(match_pattern_attr_validate_pap()))
+            .into_inner(),
+        lean_obj::Shared::new(slean_core::rt::names::name(&["Lean", "matchPatternAttr"]))
+            .into_inner(),
+        0,
+        AsyncMode::main_only(),
+        true,
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+lean_obj::import! {
+    pap fn match_pattern_attr_validate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_initFn___lam__0_00___x40_Lean_Meta_Match_MatchPatternAttr_2799799417____hygCtx___hyg_2____boxed" / 4;
+}

@@ -537,3 +537,39 @@ pub fn init_fn_eqns_reserved_name_action()
 lean_obj::import! {
     pap fn method_specs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_784571591____hygCtx___hyg_2____boxed" / 2;
 }
+
+/// Coe's `coe_decl` tag attribute's `validate` (`_lam_0`, the default `fun _ => pure ()`).
+pub fn coe_decl_attr_validate(
+    _c: &mut lean_types::monad::CoreM<'_>,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// Coe's `builtin_initialize coeDeclAttr : TagAttribute ← registerTagAttribute `coe_decl …`: its
+/// `initFn`.
+pub fn init_fn_coe_decl_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::attributes::register_tag_attribute(
+        lean_obj::Shared::new(slean_core::rt::names::name(&["coe_decl"])).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new(
+            "auxiliary definition used to implement coercion (unfolded during elaboration)",
+        ))
+        .into_inner(),
+        lean_obj::Shared::new(lean_obj::Value::into_obj(coe_decl_attr_validate_pap())).into_inner(),
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Meta",
+            "coeDeclAttr",
+        ]))
+        .into_inner(),
+        0,
+        AsyncMode::main_only(),
+        false,
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+lean_obj::import! {
+    pap fn coe_decl_attr_validate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Coe_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Coe_1863807188____hygCtx___hyg_2____boxed" / 4;
+}
