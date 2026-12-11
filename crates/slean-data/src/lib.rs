@@ -20,3 +20,4 @@ pub mod exports;
 #[path = "gen/derived.rs"]
 pub mod derived;
 pub mod options_startup;
+pub mod rec_depth_profile_startup;
