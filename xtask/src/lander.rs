@@ -346,6 +346,51 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         return 0;
     }
     let half = set.len() / 2;
+    // A formatting failure names its files ("Diff in <file>:<line>"): bounce the branches that
+    // changed them instead of bisecting (each bisection step is a full check; Dec 10: one
+    // unformatted porting.rs held up a union of 12).
+    let fmt_files: Vec<String> = out
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("Diff in "))
+        .filter_map(|r| r.rsplit_once(':').map(|(f, _)| f.trim().to_string()))
+        .map(|f| {
+            f.strip_prefix(&format!("{}/", dir.display()))
+                .unwrap_or(&f)
+                .to_string()
+        })
+        .collect();
+    if out.contains("cargo fmt --all --check` failed") && !fmt_files.is_empty() {
+        let culprits: Vec<&Branch> = set
+            .iter()
+            .copied()
+            .filter(|b| {
+                git(
+                    dir,
+                    &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
+                )
+                .map(|(_, d)| d.lines().any(|f| fmt_files.iter().any(|x| x == f)))
+                .unwrap_or(false)
+            })
+            .collect();
+        if !culprits.is_empty() && culprits.len() < set.len() {
+            for c in &culprits {
+                bounce(
+                    dir,
+                    c,
+                    &format!(
+                        "`cargo fmt --all --check` fails in your files: {}\n{out}",
+                        fmt_files.join(", ")
+                    ),
+                );
+            }
+            let rest: Vec<&Branch> = set
+                .iter()
+                .copied()
+                .filter(|b| !culprits.iter().any(|c| c.holder == b.holder))
+                .collect();
+            return attempt(dir, rest);
+        }
+    }
     let (a, b) = (set[..half].to_vec(), set[half..].to_vec());
     attempt(dir, a) + attempt(dir, b)
 }
