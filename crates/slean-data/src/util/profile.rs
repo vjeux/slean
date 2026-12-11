@@ -38,3 +38,26 @@ pub fn profileit_io_unsafe(
         _ => unreachable!("Except: not an Except"),
     }
 }
+
+static N_PROFILER: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::data::options::name("profiler"));
+static N_PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::data::options::name("profiler.threshold"));
+
+/// `get_profiler o` (private, `@[export lean_get_profiler]`): the `profiler` option (default
+/// `false`), which the runtime's timing of `profileit` reads.
+pub fn get_profiler(o: Options) -> bool {
+    crate::data::options::get_bool(&o, N_PROFILER.get(), false)
+}
+
+/// `profiler.threshold.getSecs o` (`@[export lean_get_profiler_threshold]`): the
+/// `profiler.threshold` option (default 100 ms), `Nat.toFloat` of it over 1000.
+pub fn profiler_threshold_get_secs(o: Options) -> f64 {
+    let n = crate::data::options::get_nat(&o, N_PROFILER_THRESHOLD.get(), 100);
+    // `Nat.toFloat`: exact below 2^53, else the nearest float (a decimal parse rounds to nearest).
+    let f = match n.to_u64() {
+        Some(x) => x as f64,
+        None => n.to_string().parse::<f64>().unwrap_or(f64::INFINITY),
+    };
+    f / 1000.0
+}
