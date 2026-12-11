@@ -115,16 +115,12 @@ Lean.Meta.Sym.LiftLet
 Lean.Meta.Sym.Grind
 Lean.Meta.Sym.Apply
 Lean.Elab.Tactic.Grind.Basic
-Lean.Elab.Tactic.Grind.Anchor
 Lean.Elab.Tactic.Grind.Filter
-Lean.Elab.Tactic.Grind.ShowState
-Lean.Elab.Tactic.Grind.BuiltinTactic
 Lean.Elab.Tactic.Grind.Param
 Lean.Elab.Tactic.Grind.Main
 Lean.Elab.Tactic.Grind.Config
 Lean.Elab.Tactic.Grind.Lint
 Lean.Elab.Tactic.Grind.Annotated
-Lean.Elab.Tactic.Grind.Trace
 Lean.Meta.Tactic.Grind.Simp
 Lean.Meta.Tactic.Grind.VarRename
 Lean.Meta.Tactic.Grind.Arith.Util
@@ -202,7 +198,6 @@ Lean.Meta.DiscrTree.Util
 Lean.Meta.SplitSparseCasesOn
 Lean.Meta.MethodSpecs
 Lean.Meta.Tactic.Simp.RegisterCommand
-Lean.Meta.Tactic.Simp.BuiltinSimprocs.MethodSpecs
 Lean.Meta.Tactic.NormCast
 Lean.Elab.Tactic.NormCast
 Lean.Elab.Tactic.Conv.Pattern
@@ -551,7 +546,6 @@ Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule
 Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM
 Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM
 Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM
-Lean.Meta.Tactic.Grind.Arith.CommRing.Proof
 Lean.Meta.Tactic.Grind.AC.Util
 Lean.Meta.Tactic.Grind.AC.Proof
 Lean.Meta.Tactic.Grind.Order.OrderM
@@ -615,12 +609,8 @@ Init.Grind.Module.NatModuleNorm
 Lean.Meta.Sym.Arith.Insts
 Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly
 Lean.Meta.Tactic.Grind.Arith.CommRing.Power
-Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr
 Lean.Meta.Tactic.Grind.Arith.CommRing.Types
-Lean.Meta.Tactic.Grind.Arith.CommRing.Inv
 Lean.Meta.Tactic.Grind.Arith.CommRing.PP
-Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr
-Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize
 Lean.Elab.BuiltinCommand
 Lean.Elab.PreDefinition.FixedParams
 Lean.Elab.PreDefinition.Structural.IndGroupInfo
