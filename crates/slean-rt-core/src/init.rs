@@ -250,3 +250,40 @@ pub fn inc_heartbeat() {
 pub fn get_max_heartbeat() -> usize {
     MAX_HEARTBEAT.load(Ordering::Relaxed)
 }
+
+// lean.h's version and platform constants (`static inline` there, so compiled Lean inlines them):
+// exported under their names too, so Rust ports can import them like any extern (`Lean.version.*`,
+// `System.Platform.target`, `Lean.Internal.isStage0`, `Lean.manualRoot`).
+
+#[abi]
+pub extern "C-unwind" fn lean_version_get_major(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_version_get_major(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_version_get_minor(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_version_get_minor(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_version_get_patch(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_version_get_patch(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_version_get_is_release(u: lean_obj_arg) -> u8 {
+    crate::lean::lean_version_get_is_release(u)
+}
+#[abi]
+pub unsafe extern "C-unwind" fn lean_version_get_special_desc(u: lean_obj_arg) -> lean_obj_res {
+    unsafe { crate::lean::lean_version_get_special_desc(u) }
+}
+#[abi]
+pub unsafe extern "C-unwind" fn lean_system_platform_target(u: lean_obj_arg) -> lean_obj_res {
+    unsafe { crate::lean::lean_system_platform_target(u) }
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_is_stage0(u: lean_obj_arg) -> u8 {
+    crate::lean::lean_internal_is_stage0(u)
+}
+#[abi]
+pub unsafe extern "C-unwind" fn lean_manual_get_root(u: lean_obj_arg) -> lean_obj_res {
+    unsafe { crate::lean::lean_manual_get_root(u) }
+}
