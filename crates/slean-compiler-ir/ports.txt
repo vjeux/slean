@@ -406,6 +406,8 @@ _private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandRes
 Lean.Compiler.LCNF.expandResetReuse = compiler::lcnf::expand_reset_reuse::expand_reset_reuse_pass
 _private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExpandResetReuse.2743268278._hygCtx._hyg.2 = compiler::lcnf::expand_reset_reuse::init_fn
 # Lean.Compiler.LCNF.InferBorrow:
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.insert = compiler::lcnf::infer_borrow::param_map_insert
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.erase = compiler::lcnf::infer_borrow::param_map_erase
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply = compiler::lcnf::infer_borrow::apply
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.InferBorrow.419080822._hygCtx._hyg.2 = compiler::lcnf::infer_borrow::init_fn

@@ -62,14 +62,46 @@ struct PMap {
 impl PMap {
     fn insert(&mut self, k: RKey, ps: LArray<Param>) {
         let pm = std::mem::replace(&mut self.lean, ParamMap::from_obj(Obj::boxed(0)));
-        self.lean = ib::insert(pm, k.to_lean(), ps.clone());
+        self.lean = param_map_insert(pm, k.to_lean(), ps.clone());
         self.index.insert(k, ps);
     }
     fn erase(&mut self, k: &RKey) {
         let pm = std::mem::replace(&mut self.lean, ParamMap::from_obj(Obj::boxed(0)));
-        self.lean = ib::erase(pm, k.to_lean());
+        self.lean = param_map_erase(pm, k.to_lean());
         self.index.remove(k);
     }
+}
+
+/// `Key`'s derived `BEq` and `Hashable` instances, as `Std.HashMap`'s operations receive them.
+fn with_key_ops<T>(f: impl FnOnce(&lean_containers::key::Instances<'_>) -> T) -> T {
+    let beq = ib::INST_B_EQ_KEY.get().as_obj().clone();
+    let hash = ib::INST_HASHABLE_KEY.get().as_obj().clone();
+    f(&lean_containers::key::Instances {
+        beq: &beq,
+        hash: &hash,
+    })
+}
+
+/// `ParamMap.insert pm k ps` (private, `@[inline]`): `{ pm with map := pm.map.insert k ps }`.
+pub fn param_map_insert(pm: ParamMap, k: Key, ps: LArray<Param>) -> ParamMap {
+    let map = with_key_ops(|ops| {
+        lean_containers::hash_map::raw::insert(
+            ops,
+            pm.map().as_obj().clone(),
+            k.into_obj(),
+            ps.into_obj(),
+            true,
+        )
+    });
+    pm.with_map(lean_obj::Lean::from_obj(map))
+}
+
+/// `ParamMap.erase pm k` (private, `@[inline]`): `{ pm with map := pm.map.erase k }`.
+pub fn param_map_erase(pm: ParamMap, k: Key) -> ParamMap {
+    let map = with_key_ops(|ops| {
+        lean_containers::hash_map::raw::erase(ops, pm.map().as_obj().clone(), k.as_obj())
+    });
+    pm.with_map(lean_obj::Lean::from_obj(map))
 }
 
 /// `mkInitParamMap.initParams`.
