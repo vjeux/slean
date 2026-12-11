@@ -666,4 +666,40 @@ pub mod entries {
         let target = index(&target_param_idx, params.len());
         mk_jmp_args_at_jp(&params, target, &fields, depends_on_target)
     }
+
+    type LInfo = lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo;
+    type InfoMap = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, LInfo>;
+
+    /// `JpCasesInfoMap.isCandidate info`: some join point has a constructor jump.
+    pub fn jp_cases_info_map_is_candidate(info: &lean_obj::Obj) -> bool {
+        use lean_containers::tree_map::TreeMapExt;
+        use lean_containers::tree_set::TreeSetExt;
+        use lean_obj::Value;
+        InfoMap::cast_ref(info).foldl(false, |any, _, i| any || !i.ctor_names().is_empty())
+    }
+
+    /// `Simp.collectJpCasesInfo code`: the native collection from a fresh state, as Lean's
+    /// `FVarIdMap JpCasesInfo` (keys by `Name.quickCmp` of their names, constructor names in a
+    /// `NameSet`).
+    pub fn collect_jp_cases_info_entry(m: &mut CompilerM<'_>, code: Code) -> Res<lean_obj::Obj> {
+        use lean_containers::tree_map::TreeMapExt;
+        use lean_containers::tree_set::TreeSetExt;
+        let mut c = Collect {
+            discr: Discr::default(),
+            map: FxHashMap::default(),
+        };
+        c.go(m, &code)?;
+        let fvar_cmp =
+            |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name());
+        let mut out = InfoMap::empty();
+        for (k, info) in c.map {
+            let names = info.ctor_names.into_iter().fold(
+                lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty(),
+                |s, n| s.insert(lean_containers::name::quick_cmp, n),
+            );
+            let linfo = LInfo::mk(Nat::from_u64(info.param_idx as u64), names);
+            out = out.insert(fvar_cmp, k.0, linfo);
+        }
+        Ok(out.into_obj())
+    }
 }
