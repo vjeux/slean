@@ -42,8 +42,9 @@ fn str_msg(s: &str) -> MessageData {
 }
 
 /// `mkUnknownIdentifierMessageCore msg declHint`: `msg` with a note when `declHint` is a
-/// declaration hidden by the exporting view (private, or imported privately).
-fn mk_unknown_identifier_message_core(
+/// declaration hidden by the exporting view (private, or imported privately). Pure over the
+/// environment (its only effect is `getEnv`).
+pub fn mk_unknown_identifier_message_core(
     env: &LeanEnvironment,
     msg: MessageData,
     hint: &Name,
@@ -115,6 +116,21 @@ fn mk_unknown_identifier_message_core(
     comp(msg, lean_calls::lean::message::note(note))
 }
 
+/// `mkUnknownIdentifierMessage msg declHint` at the environment `env`: the core message, tagged
+/// as an unknown identifier (`unknownIdentifierMessageTag`).
+pub fn mk_unknown_identifier_message(
+    env: &LeanEnvironment,
+    msg: MessageData,
+    hint: &Name,
+) -> MessageData {
+    MessageData::tagged(
+        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+            .get()
+            .clone(),
+        mk_unknown_identifier_message_core(env, msg, hint),
+    )
+}
+
 /// `throwUnknownConstant constName`, `AddErrorMessageContext.add` given: `Unknown constant
 /// `{.ofConstName constName}``, tagged as an unknown identifier, at the current reference.
 pub fn throw_unknown_constant_with<'a, H: TraceM<'a>, T>(
@@ -130,13 +146,7 @@ pub fn throw_unknown_constant_with<'a, H: TraceM<'a>, T>(
         ),
         str_msg("`"),
     );
-    let msg = mk_unknown_identifier_message_core(&env_of(h), msg, &n);
-    let msg = MessageData::tagged(
-        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
-            .get()
-            .clone(),
-        msg,
-    );
+    let msg = mk_unknown_identifier_message(&env_of(h), msg, &n);
     // `throwErrorAt ref msg` = `withRef ref (throwError msg)`: `replaceRef ref ref` is `ref`
     let (r, msg) = add(h, r, msg)?;
     Err(Exception::error(r, msg))
