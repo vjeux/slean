@@ -12,9 +12,6 @@ lean_obj::import! {
     pap fn registry_src_from_json_q_pap() -> Closure = "l_Lake_RegistrySrc_fromJson_x3f" / 1;
     pap fn registry_pkg_from_json_q_pap() -> Closure = "l_Lake_RegistryPkg_fromJson_x3f" / 1;
     pap fn registry_ver_from_json_q_pap() -> Closure = "l_Lake_RegistryVer_fromJson_x3f" / 1;
-    fn reservoir_resp_from_json_q_pkg(json: Obj) -> Obj = "l_Lake_ReservoirResp_fromJson_x3f___at___00Lake_Reservoir_fetchPkg_x3f_spec__0";
-    fn reservoir_resp_from_json_q_vers(json: Obj) -> Obj =
-        "l_Lake_ReservoirResp_fromJson_x3f___at___00Lake_Reservoir_fetchPkgVersions_spec__0";
 }
 
 /// `instance : ToJson RegistrySrc := ⟨RegistrySrc.toJson⟩`.
@@ -198,4 +195,33 @@ pub fn fetch_pkg_versions(lake_env: Obj, owner: LString, pkg: &LString, log: Obj
         )))
     })();
     log.finish(r)
+}
+
+/// `ReservoirResp.fromJson? json` at `ReservoirResp RegistryPkg` (the decoder of `fetchPkg?`).
+fn reservoir_resp_from_json_q_pkg(json: Obj) -> Obj {
+    use lean_types::lean::data::json::basic::Json;
+    crate::util::reservoir::reservoir_resp_from_json_q(
+        lean_obj::Value::from_obj(registry_pkg_inst_from_json()),
+        Json::from_obj(json),
+    )
+    .into_obj()
+}
+
+/// `ReservoirResp.fromJson? json` at `ReservoirResp (Array RegistryVer)` (the decoder of
+/// `fetchPkgVersions`): the data an array of versions (`Array.fromJson?` over
+/// `RegistryVer.fromJson?`).
+fn reservoir_resp_from_json_q_vers(json: Obj) -> Obj {
+    use lean_types::lean::data::json::basic::Json;
+    let vers = Closure::from_fn_with(vec![], 1, |_, mut args| {
+        lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<Obj>(
+            lean_obj::Value::from_obj(inst_from_json_registry_ver()),
+            Json::from_obj(args.remove(0)),
+        )
+        .into_obj()
+    });
+    crate::util::reservoir::reservoir_resp_from_json_q(
+        lean_obj::Value::from_obj(vers.into_obj()),
+        Json::from_obj(json),
+    )
+    .into_obj()
 }

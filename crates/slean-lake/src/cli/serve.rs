@@ -281,8 +281,35 @@ pub fn setup_file_eprint(msg: LString) {
 }
 
 lean_obj::import! {
-    pap fn setup_server_module_pap(lean_file: Obj, path: Obj, header: Obj) -> Closure =
-        "l_Lake_setupServerModule___boxed" / 10;
+    fn setup_server_module_c(
+        file: Obj,
+        path: Obj,
+        header: Obj,
+        fetch: Obj,
+        pkg: &Obj,
+        stack: &Obj,
+        store: &Obj,
+        ctx: &Obj,
+        log: Obj,
+    ) -> Obj = "l_Lake_setupServerModule";
+}
+
+/// `setupServerModule leanFile.toString path header?`, a `FetchM` action: a function of the fetch
+/// function, the package, the build stack, the store, the context, the log and the world.
+fn setup_server_module_action(file: Obj, path: Obj, header: Obj) -> Closure {
+    Closure::from_fn_with(vec![file, path, header], 7, |c, a| {
+        setup_server_module_c(
+            c[0].clone(),
+            c[1].clone(),
+            c[2].clone(),
+            a[0].clone(),
+            &a[1],
+            &a[2],
+            &a[3],
+            &a[4],
+            a[5].clone(),
+        )
+    })
 }
 
 /// `Lake.setupFile loadConfig leanFile header? buildConfig sleanDescribe?`: builds the Lean
@@ -364,7 +391,7 @@ pub fn setup_file(
     if let Some(dir) = slean_describe_q.get() {
         let _ = slean_describe(ws.clone(), dir.clone(), header_q.clone());
     }
-    let build = setup_server_module_pap(
+    let build = setup_server_module_action(
         lean_file.to_string().clone().into_obj(),
         path.into_obj(),
         header_q.into_obj(),
