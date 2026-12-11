@@ -488,9 +488,9 @@ _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Dela
 _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeProj = delab_analyze::analyze_m_entries::analyze_proj
 _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeSort = delab_analyze::analyze_m_entries::analyze_sort
 _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.maybeAddBlockImplicit = delab_analyze::analyze_m_entries::maybe_add_block_implicit
-# pending (runtime, reached batch 14): Lean.PrettyPrinter.OneLine.pretty = formatter::one_line_pretty
-# pending (runtime, reached batch 14): Lean.PrettyPrinter.Delaborator.SubExpr.getExpr = delab_consts::sub_expr_get_expr
-# pending (runtime, reached batch 14): Lean.PrettyPrinter.Delaborator.SubExpr.getPos = delab_consts::sub_expr_get_pos
+Lean.PrettyPrinter.OneLine.pretty = formatter::one_line_pretty
+Lean.PrettyPrinter.Delaborator.SubExpr.getExpr = delab_consts::sub_expr_get_expr
+Lean.PrettyPrinter.Delaborator.SubExpr.getPos = delab_consts::sub_expr_get_pos
 # runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim._redArg
