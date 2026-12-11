@@ -429,10 +429,7 @@ Lean.rewriteManualLinksCore = safe::links::entries::rewrite_manual_links_core
 Lean.manualLink = safe::links::entries::manual_link
 Lean.rewriteManualLinks = safe::links::entries::rewrite_manual_links
 _private.Lean.DocString.Links.0.Lean.rw = safe::links::entries::rw
-# pending (batch off until the landing gate): _private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar = safe::links::entries::url_char
 _private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar = safe::links::entries::url_char
-_private.Lean.DocString.Links.0.Lean.fallbackManualRoot = safe::links::entries::fallback_manual_root
-Lean.errorExplanationManualDomain = safe::links::entries::error_explanation_manual_domain
 Lean.validateBuiltinDocString = safe::links::entries::validate_builtin_doc_string
 # Lean.DocString.Markdown (string helpers):
 Lean.Doc.prefixLines = safe::markdown::entries::prefix_lines
@@ -1017,7 +1014,6 @@ Lean.Doc.Parser.instOrdUnorderedListType._lam_0 = safe::doc_parser_rest::ord_uno
 _private.Lean.DocString.Links.0.Lean.fallbackManualRoot = safe::links::fallback_manual_root
 Lean.errorExplanationManualDomain = safe::links::error_explanation_manual_domain
 Lean.manualDomains = safe::links::manual_domains
-Lean.validateBuiltinDocString = safe::links::entries::validate_builtin_doc_string
 # docstring batch 9: the hand-written Repr instances of Lean.DocString.Extension
 Lean.instReprElabInline = safe::doc_extension_repr::inst_repr_elab_inline
 Lean.instReprElabBlock = safe::doc_extension_repr::inst_repr_elab_block
