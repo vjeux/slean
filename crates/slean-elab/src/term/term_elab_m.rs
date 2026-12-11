@@ -5909,3 +5909,99 @@ pub fn forall_bounded_telescope(
     }
     r
 }
+
+/// Runs `k` (a `TermElabM` continuation, an object, applied to `args`) under a term layer with
+/// `tctx` and the state `st0` from inside a `MetaM` scope; the state it leaves goes to `out`.
+fn run_term_cont(
+    meta: &mut lean_types::monad::MetaM<'_>,
+    tctx: &lean_types::lean::elab::term::term_elab_m::Context,
+    st0: lean_types::lean::elab::term::term_elab_m::TermState,
+    k: &Obj,
+    args: Vec<Obj>,
+    out: &mut Option<lean_types::lean::elab::term::term_elab_m::TermState>,
+) -> TermResult<Obj> {
+    use lean_obj::monad::MonadHandle as _;
+    let (r, s) = lean_obj::monad::Layer::run(tctx, st0, meta.reborrow(), |term| {
+        Closure::cast_ref(k)
+            .call(term, args)
+            .map_err(Exception::from_obj)
+    });
+    *out = Some(s);
+    r
+}
+
+/// `forallTelescopeReducing type k whnfType cleanupAnnotations` in `TermElabM` (`map2MetaM`):
+/// `k` (a `TermElabM` continuation, an object) applied to the telescope.
+pub fn forall_telescope_reducing(
+    m: &mut TermM<'_>,
+    ty: Expr,
+    k: Obj,
+    whnf_type: bool,
+    cleanup: bool,
+) -> TermResult<Obj> {
+    use slean_meta::basic::MetaOps as _;
+    let tctx = m.ctx().clone();
+    let st0 = m.with_state(|s| s.clone());
+    let mut out = None;
+    let r = m
+        .inner_mut()
+        .forall_telescope_reducing(ty, cleanup, whnf_type, |meta, xs, body| {
+            run_term_cont(
+                meta,
+                &tctx,
+                st0,
+                &k,
+                vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
+                &mut out,
+            )
+        });
+    if let Some(s) = out {
+        m.state().set(s);
+    }
+    r
+}
+
+/// `forallTelescope type k cleanupAnnotations` in `TermElabM` (`map2MetaM`): `k` (a `TermElabM`
+/// continuation, an object) applied to the telescope.
+pub fn forall_telescope(m: &mut TermM<'_>, ty: Expr, k: Obj, cleanup: bool) -> TermResult<Obj> {
+    use slean_meta::basic::MetaOps as _;
+    let tctx = m.ctx().clone();
+    let st0 = m.with_state(|s| s.clone());
+    let mut out = None;
+    let r = m
+        .inner_mut()
+        .forall_telescope(ty, cleanup, |meta, xs, body| {
+            run_term_cont(
+                meta,
+                &tctx,
+                st0,
+                &k,
+                vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
+                &mut out,
+            )
+        });
+    if let Some(s) = out {
+        m.state().set(s);
+    }
+    r
+}
+
+/// `forallTelescopeReducing type k whnfType cleanupAnnotations` in `MetaM`: `k` (a `MetaM`
+/// continuation, an object) applied to the telescope.
+pub fn meta_forall_telescope_reducing(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ty: Expr,
+    k: Obj,
+    whnf_type: bool,
+    cleanup: bool,
+) -> TermResult<Obj> {
+    use slean_meta::basic::MetaOps as _;
+    m.forall_telescope_reducing(ty, cleanup, whnf_type, |meta, xs, body| {
+        Closure::cast_ref(&k)
+            .call(
+                meta,
+                vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
+            )
+            .map_err(Exception::from_obj)
+    })
+}

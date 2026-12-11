@@ -172,7 +172,7 @@ pub fn has_opt_auto_params(m: &mut MetaM<'_>, r#type: Expr) -> Result<bool> {
         })()
         .map_err(|e| e.into_obj())
     });
-    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_has_opt_auto_params(
+    let r = crate::term::term_elab_m::meta_forall_telescope_reducing(
         m,
         r#type,
         k.into_obj(),
@@ -241,7 +241,7 @@ pub fn find_named_arg_depends_on_q(
         })()
         .map_err(|e| e.into_obj())
     });
-    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_has_opt_auto_params(
+    let r = crate::term::term_elab_m::meta_forall_telescope_reducing(
         m,
         f_type,
         k.into_obj(),
@@ -2009,13 +2009,8 @@ fn elab_as_elim_q(
         })()
         .map_err(|e| e.into_obj())
     });
-    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim_q(
-        m,
-        f_type,
-        k.into_obj(),
-        false,
-        false,
-    )?;
+    let r =
+        crate::term::term_elab_m::forall_telescope_reducing(m, f_type, k.into_obj(), false, false)?;
     Ok(LOption::from_obj(r))
 }
 
@@ -3351,7 +3346,7 @@ pub fn get_elab_elim_expr_info(
             .map(Value::into_obj)
             .map_err(|e| e.into_obj())
     });
-    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_has_opt_auto_params(
+    let r = crate::term::term_elab_m::meta_forall_telescope_reducing(
         m,
         elim_type,
         k.into_obj(),
@@ -3407,7 +3402,7 @@ fn elab_elim_expr_info_body(
         }
         Ok(Obj::boxed(0))
     });
-    lean_calls::lean::elab::app::forall_telescope_reducing_at_has_opt_auto_params(
+    crate::term::term_elab_m::meta_forall_telescope_reducing(
         m,
         motive_type,
         check.into_obj(),
@@ -3975,13 +3970,8 @@ pub fn elab_app_args_elab_as_elim_q(
         })();
         r.map(Value::into_obj).map_err(|e| e.into_obj())
     });
-    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim_q(
-        m,
-        fty,
-        k.into_obj(),
-        false,
-        false,
-    )?;
+    let r =
+        crate::term::term_elab_m::forall_telescope_reducing(m, fty, k.into_obj(), false, false)?;
     Ok(LOption::from_obj(r))
 }
 
@@ -4751,12 +4741,7 @@ pub fn resolve_dotted_ident_fn_with_forall_body(
         resolve_dotted_ident_fn_with_forall_body(m, Expr::from_obj(a[1].clone()), k.clone())
             .map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::app::forall_telescope_at_with_forall_body(
-        m,
-        ty,
-        body_k.into_obj(),
-        false,
-    )
+    crate::term::term_elab_m::forall_telescope(m, ty, body_k.into_obj(), false)
 }
 
 /// `throwInvalidNamedArg namedArg fn? validNames`: the invalid-argument-name error, with the valid
