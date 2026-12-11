@@ -1258,3 +1258,4 @@ _private.Lean.Compiler.LCNF.BaseTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compil
 
 # Lean.Compiler.LCNF.Specialize's trace classes (tactic-meta)
 _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Specialize.4224660852._hygCtx._hyg.2 = lcnf::specialize::startup::init_fn_trace_classes
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@.Lean.Compiler.LCNF.Specialize.2768337261._hygCtx._hyg.2 = lcnf::specialize::spec_cache_ext_startup::init_fn_spec_cache_ext

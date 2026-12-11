@@ -1087,3 +1087,112 @@ pub mod startup {
         Ok(())
     }
 }
+
+/// `builtin_initialize specCacheExt : SimplePersistentEnvExtension CacheEntry Cache`: its
+/// `initFn`, every descriptor function a Rust closure over [`cache_entries::add_entry`].
+pub mod spec_cache_ext_startup {
+    use super::*;
+    use lean_containers::smap::SMapExt as _;
+    use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
+    use lean_types::lean::data::s_map::SMap;
+
+    type Cache = SMap<lean_types::lean::expr::Expr, Name>;
+
+    fn add_entry(s: Cache, e: &lean_obj::Obj) -> Cache {
+        cache_entries::add_entry(s, CacheEntry::from_obj(e.clone()))
+    }
+
+    /// The extension's `initFn`.
+    pub fn init_fn_spec_cache_ext()
+    -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+        use lean_obj::Obj;
+        use lean_obj::closure::Closure;
+        use lean_types::lean::compiler::lcnf::specialize::CacheEntryApi as _;
+        use lean_types::lean::env_extension::{
+            SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+        };
+        use lean_types::lean::environment::{
+            AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
+        };
+        // `addEntryFn := addEntry`
+        let add_entry_fn = Closure::from_fn(2, |mut args| {
+            let e = args.pop().expect("two arguments");
+            let s = Cache::from_obj(args.pop().expect("two arguments"));
+            add_entry(s, &e).into_obj()
+        });
+        // `addImportedFn := fun es => (mkStateFromImportedEntries addEntry {} es).switch`
+        let add_imported_fn = Closure::from_fn(1, |mut args| {
+            let es = LArray::<LArray<Obj>>::from_obj(args.pop().expect("one argument"));
+            let mut s = Cache::empty();
+            for arr in es.iter() {
+                for e in arr.iter() {
+                    s = add_entry(s, e);
+                }
+            }
+            s.switch().into_obj()
+        });
+        // `toArrayFn := fun es => es.toArray`
+        let to_array_fn = Closure::from_fn(1, |mut args| {
+            let es = List::<Obj>::from_obj(args.pop().expect("one argument"));
+            LArray::from_vec(es.iter().cloned().collect()).into_obj()
+        });
+        // `exportEntriesFnEx? := some fun _ _ entries => { exported := #[], server := #[],
+        // «private» := entries.toArray }`
+        let export_ex = Closure::from_fn(3, |mut args| {
+            let es = List::<Obj>::from_obj(args.pop().expect("three arguments"));
+            let private = LArray::from_vec(es.iter().cloned().collect()).into_obj();
+            OLeanEntries::<Obj>::mk(
+                LArray::<Obj>::new().into_obj(),
+                LArray::<Obj>::new().into_obj(),
+                private,
+            )
+            .into_obj()
+        });
+        // `replay? := some <| SimplePersistentEnvExtension.replayOfFilter (!·.contains ·.key) addEntry`:
+        // the new entries not already in the state, and the state with them added.
+        let replay = Closure::from_fn(3, |mut args| {
+            let s = Cache::from_obj(args.pop().expect("three arguments"));
+            let _new_state = args.pop();
+            let new_entries = List::<Obj>::from_obj(args.pop().expect("three arguments"));
+            let kept: Vec<Obj> = new_entries
+                .iter()
+                .filter(|e| {
+                    let key = CacheEntry::cast_ref(e).key().clone();
+                    s.find(&key).is_none()
+                })
+                .cloned()
+                .collect();
+            let mut s2 = s;
+            for e in &kept {
+                s2 = add_entry(s2, e);
+            }
+            lean_types::Prod::<Obj, Obj>::new(List::from_vec(kept).into_obj(), s2.into_obj())
+                .into_obj()
+        });
+        let name = {
+            let m = ["_private", "Lean", "Compiler", "LCNF", "Specialize"]
+                .iter()
+                .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+            ["Lean", "Compiler", "LCNF", "Specialize", "specCacheExt"]
+                .iter()
+                .fold(Name::num(m, Nat::small(0)), |p, s| {
+                    Name::str(p, LString::new(s))
+                })
+        };
+        let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+            name,
+            add_entry_fn.into_obj(),
+            add_imported_fn.into_obj(),
+            to_array_fn.into_obj(),
+            lean_types::Option::some(export_ex.into_obj()),
+            AsyncMode::sync(),
+            lean_types::Option::some(replay.into_obj()),
+            false,
+        );
+        // `Inhabited Cache`: `{}`.
+        lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+            &lean_types::init::prelude::Inhabited::<Obj>::from_obj(Cache::empty().into_obj()),
+            descr,
+        )
+    }
+}
