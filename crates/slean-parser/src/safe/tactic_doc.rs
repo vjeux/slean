@@ -353,6 +353,24 @@ pub fn custom_tactic_name_in(env: LeanEnvironment, tac: &Name) -> Option<lean_ob
     name_map_ext_find(TACTIC_NAME_EXT.get(), env, tac).map(lean_obj::LString::from_obj)
 }
 
+/// `tagInfo tag` on an environment (the generic entry's pure core): the tag's user-facing name and
+/// docstring.
+pub fn tag_info_in(env: LeanEnvironment, tag: &Name) -> Option<lean_obj::Obj> {
+    name_map_ext_find(KNOWN_TACTIC_TAG_EXT.get(), env, tag)
+}
+
+/// `(ext.getState env).find? key` for a persistent extension whose state is a `NameMap` (the
+/// current module's entries only).
+pub fn name_map_state_find(
+    ext: &lean_obj::Obj,
+    env: LeanEnvironment,
+    key: &Name,
+) -> Option<lean_obj::Obj> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    let (_, st) = name_map_ext_state(ext, env);
+    st.get(lean_containers::name::quick_cmp, key).cloned()
+}
+
 /// Entries of `tagInfo` and `customTacticName`.
 pub mod lookup_entries {
     use super::*;
@@ -456,21 +474,28 @@ pub mod enumerate_entries {
         inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
     ) -> lean_obj::Obj {
         with_env_pure(inst_monad, inst_env, vec![], |_, env| {
-            let mut found = empty_name_set();
-            for (tag, _) in ext_entries(KNOWN_TACTIC_TAG_EXT.get(), env) {
-                found = lean_calls::lean::data::name_map::basic::name_set_insert(found, tag);
-            }
-            // `found.toArray` (in order), `qsort (·.toString < ·.toString)`
-            let set = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, lean_obj::Obj>::from_obj(
+            lean_types::List::from_vec(all_tags_in(env)).into_obj()
+        })
+    }
+
+    /// `allTags` on an environment (the generic entry's pure core): the known tags, sorted by
+    /// their strings.
+    pub fn all_tags_in(env: LeanEnvironment) -> Vec<Name> {
+        let mut found = empty_name_set();
+        for (tag, _) in ext_entries(KNOWN_TACTIC_TAG_EXT.get(), env) {
+            found = lean_calls::lean::data::name_map::basic::name_set_insert(found, tag);
+        }
+        // `found.toArray` (in order), `qsort (·.toString < ·.toString)`
+        let set =
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, lean_obj::Obj>::from_obj(
                 found.into_obj(),
             );
-            let mut names = set.foldl(Vec::new(), |mut v, k, _| {
-                v.push(k.clone());
-                v
-            });
-            names.sort_by_cached_key(name_string);
-            lean_types::List::from_vec(names).into_obj()
-        })
+        let mut names = set.foldl(Vec::new(), |mut v, k, _| {
+            v.push(k.clone());
+            v
+        });
+        names.sort_by_cached_key(name_string);
+        names
     }
 
     /// `allTagsWithInfo`: the known tactic tags with their names and docstrings, sorted by the

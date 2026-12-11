@@ -19,6 +19,7 @@ pub mod helpers;
 pub mod meta;
 pub mod meta_startup;
 pub mod quote;
+pub mod tactic_doc_attrs;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
