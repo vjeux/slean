@@ -3647,6 +3647,7 @@ lean::environment::is_unsafe
 lean::environment::kernel_enable_diag
 lean::environment::kernel_get_diagnostics
 lean::environment::kernel_is_diagnostics_enabled
+lean::environment::kernel_reset_diag
 lean::environment::kernel_set_diagnostics
 lean::environment::lean_ensure_extensions_array_size
 lean::environment::load_data
