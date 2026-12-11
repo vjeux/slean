@@ -157,3 +157,21 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
 pub fn to_mono_type_entry(m: &mut CoreM<'_>, ty: Expr) -> Res<Expr> {
     to_mono_type(m, &ty)
 }
+
+/// `Lean.Compiler.LCNF.getParamTypes type`: the binder types of `type`'s leading `forallE`s.
+pub fn get_param_types_entry(ty: Expr) -> LArray<Expr> {
+    LArray::from_vec(get_param_types(&ty))
+}
+
+/// `getParamTypes.go type r`: `r` with the binder types of `type`'s leading `forallE`s pushed.
+pub fn get_param_types_go(ty: Expr, r: LArray<Expr>) -> LArray<Expr> {
+    let mut v: Vec<Expr> = r.iter().cloned().collect();
+    v.extend(get_param_types(&ty));
+    LArray::from_vec(v)
+}
+
+/// `toMonoType.visitApp f args`.
+pub fn to_mono_type_visit_app(m: &mut CoreM<'_>, f: Expr, args: LArray<Expr>) -> Res<Expr> {
+    let args: Vec<Expr> = args.iter().cloned().collect();
+    visit_app(m, &f, &args)
+}
