@@ -122,6 +122,7 @@ pub mod quotation {
     pub mod util;
 }
 pub mod attributes;
+pub mod binder_predicates;
 pub mod deprecated_arg;
 pub mod gen_injective;
 pub mod rec_app_syntax;
