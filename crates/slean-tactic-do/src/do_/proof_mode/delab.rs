@@ -32,9 +32,9 @@ fn failure<T>() -> R<T> {
     ))
 }
 
-/// `SPred.Notation.unpack t` at `DelabM` (Std's syntax rewriting, as this module specializes it).
+/// `SPred.Notation.unpack t` at `DelabM` (Std's syntax rewriting).
 fn unpack(m: &mut DelabM<'_>, t: TSyntax) -> R<TSyntax> {
-    lean_calls::lean::elab::tactic::r#do::proof_mode::delab::unpack_at_delab_hypotheses(m, t)
+    Ok(crate::do_::syntax::spred_unpack(m, t))
 }
 
 /// `SourceInfo.fromRef (← getRef)` of the quotations below.

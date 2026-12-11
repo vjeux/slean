@@ -188,10 +188,7 @@ fn unexpand_post_cond(
                 .iter()
                 .cloned()
                 .collect();
-            let e = lean_calls::lean::elab::tactic::r#do::syntax::unpack_at_unexpand_post_cond(
-                m,
-                TSyntax::mk(e),
-            )?;
+            let e = spred_unpack(m, TSyntax::mk(e));
             let node = |k: &lean_types::init::prelude::Name, args: Vec<Syntax>| {
                 Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
             };
@@ -258,4 +255,176 @@ pub mod exports {
         crate::util::init();
         super::elab_triple(m, &stx, expected_type_q.get())
     }
+}
+
+// ---- `SPred.Notation.unpack` (Std/Do/SPred/Notation/Basic.lean) ----
+
+name! {
+    UNPACK_SPRED = "Std.Do.termSpred(_)",
+    UNPACK_PAREN = "Lean.Parser.Term.paren",
+    UNPACK_ITE = "termIfThenElse",
+    UNPACK_FUN = "Lean.Parser.Term.fun",
+    UNPACK_BASIC_FUN = "Lean.Parser.Term.basicFun",
+    UNPACK_TYPE_ASCRIPTION = "Lean.Parser.Term.typeAscription",
+    UNPACK_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen",
+    UNPACK_HYGIENE_INFO = "hygieneInfo",
+    UNPACK_NULL = "null",
+    UNPACK_NS_NOTATION = "Std.Do.SPred.Notation",
+    UNPACK_NS_PRETTY_PRINTER = "Lean.PrettyPrinter",
+    UNPACK_NS_PARSER = "Lean.Parser",
+    UNPACK_NS_MACRO = "Lean.Macro",
+    UNPACK_NS_LEAN = "Lean",
+}
+
+/// The quotation context of `unpack`'s results: `SourceInfo.fromRef ref` and the monad's main
+/// module and macro scope (the hygiene of `(`'s `hygieneInfo`).
+struct UnpackQuot {
+    info: lean_types::init::prelude::SourceInfo,
+    main_module: lean_types::init::prelude::Name,
+    scope: lean_obj::Nat,
+}
+
+impl UnpackQuot {
+    fn atom(&self, v: &str) -> Syntax {
+        Syntax::atom(self.info.clone(), LString::new(v))
+    }
+    fn node(&self, k: &lean_types::init::prelude::Name, args: Vec<Syntax>) -> Syntax {
+        Syntax::node(
+            self.info.clone(),
+            k.clone(),
+            lean_obj::LArray::from_vec(args),
+        )
+    }
+    /// The quotation's `(` (`hygienicLParen`): its `hygieneInfo` identifier carries the
+    /// namespaces open at the quotation (`namespace Std.Do`, `open Lean Macro Parser
+    /// PrettyPrinter`).
+    fn lparen(&self) -> Syntax {
+        use lean_types::init::prelude::Preresolved;
+        let opens = [
+            UNPACK_NS_NOTATION.get(),
+            UNPACK_NS_PRETTY_PRINTER.get(),
+            UNPACK_NS_PARSER.get(),
+            UNPACK_NS_MACRO.get(),
+            UNPACK_NS_LEAN.get(),
+        ]
+        .iter()
+        .map(|ns| Preresolved::namespace((*ns).clone()))
+        .collect();
+        let ident = Syntax::ident(
+            self.info.clone(),
+            lean_calls::init::prelude::to_raw_substring_prime(LString::new("")),
+            lean_calls::init::prelude::lean_add_macro_scope(
+                self.main_module.clone(),
+                lean_types::init::prelude::Name::anonymous(),
+                self.scope.clone(),
+            ),
+            List::from_vec(opens),
+        );
+        let hyg = self.node(UNPACK_HYGIENE_INFO.get(), vec![ident]);
+        self.node(UNPACK_HYGIENIC_LPAREN.get(), vec![self.atom("("), hyg])
+    }
+}
+
+/// `stx[0]` is the quotation pattern's `(`: a `hygienicLParen` whose `hygieneInfo` is an
+/// anonymous identifier.
+fn is_hygienic_lparen(stx: &Syntax) -> bool {
+    use lean_calls::init::prelude::is_of_kind;
+    let lp = arg(stx, 0);
+    if !is_of_kind(lp.clone(), UNPACK_HYGIENIC_LPAREN.get()) {
+        return false;
+    }
+    let hyg = arg(&lp, 1);
+    is_of_kind(hyg.clone(), UNPACK_HYGIENE_INFO.get())
+        && lean_calls::init::prelude::matches_ident(
+            &arg(&hyg, 0),
+            &lean_types::init::prelude::Name::anonymous(),
+        )
+}
+
+fn unpack_go(q: &UnpackQuot, stx: Syntax) -> Syntax {
+    use lean_calls::init::prelude::{get_args, is_of_kind, matches_null};
+    if is_of_kind(stx.clone(), UNPACK_SPRED.get()) {
+        // `spred($P) => $P`
+        return arg(&stx, 1);
+    }
+    if is_of_kind(stx.clone(), UNPACK_PAREN.get()) {
+        // `(($P)) => (($(← unpack P)))`
+        if !is_hygienic_lparen(&stx) {
+            return stx;
+        }
+        let p = unpack_go(q, arg(&stx, 1));
+        return q.node(UNPACK_PAREN.get(), vec![q.lparen(), p, q.atom(")")]);
+    }
+    if is_of_kind(stx.clone(), UNPACK_ITE.get()) {
+        // `(if $c then $t else $e) => (if $c then $(← unpack t) else $(← unpack e))`
+        let c = arg(&stx, 1);
+        let t = unpack_go(q, arg(&stx, 3));
+        let e = unpack_go(q, arg(&stx, 5));
+        return q.node(
+            UNPACK_ITE.get(),
+            vec![q.atom("if"), c, q.atom("then"), t, q.atom("else"), e],
+        );
+    }
+    if is_of_kind(stx.clone(), UNPACK_FUN.get()) {
+        // `(fun $xs* => $b) => (fun $xs* => $(← unpack b))`
+        let b = arg(&stx, 1);
+        if !is_of_kind(b.clone(), UNPACK_BASIC_FUN.get())
+            || !matches_null(arg(&b, 1), &lean_obj::Nat::small(0))
+        {
+            return stx;
+        }
+        let xs: Vec<Syntax> = get_args(&arg(&b, 0)).iter().cloned().collect();
+        let body = unpack_go(q, arg(&b, 3));
+        let basic = q.node(
+            UNPACK_BASIC_FUN.get(),
+            vec![
+                q.node(UNPACK_NULL.get(), xs),
+                q.node(UNPACK_NULL.get(), Vec::new()),
+                q.atom("=>"),
+                body,
+            ],
+        );
+        return q.node(UNPACK_FUN.get(), vec![q.atom("fun"), basic]);
+    }
+    if is_of_kind(stx.clone(), UNPACK_TYPE_ASCRIPTION.get()) {
+        // `(($P : $t)) => ``(($(← unpack P) : $t))`
+        if !is_hygienic_lparen(&stx) {
+            return stx;
+        }
+        let ty = arg(&stx, 3);
+        if !matches_null(ty.clone(), &lean_obj::Nat::small(1)) {
+            return stx;
+        }
+        let t = arg(&ty, 0);
+        let p = unpack_go(q, arg(&stx, 1));
+        return q.node(
+            UNPACK_TYPE_ASCRIPTION.get(),
+            vec![
+                q.lparen(),
+                p,
+                q.atom(":"),
+                q.node(UNPACK_NULL.get(), vec![t]),
+                q.atom(")"),
+            ],
+        );
+    }
+    stx
+}
+
+/// `SPred.Notation.unpack t` at `DelabM`: removes an `spred` layer, inverting the macro rules
+/// that push `spred` inside parentheses, `fun`, `if` and type ascriptions.
+pub fn spred_unpack(
+    m: &lean_types::monad::DelabM<'_>,
+    t: lean_types::init::prelude::TSyntax,
+) -> lean_types::init::prelude::TSyntax {
+    use lean_types::init::prelude::TSyntaxApi;
+    use lean_types::lean::core_m::ColdApi;
+    let ctx = m.inner().inner().ctx();
+    let cold = ctx.to_cold();
+    let q = UnpackQuot {
+        info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+        main_module: cold.quot_context().clone(),
+        scope: cold.curr_macro_scope().clone(),
+    };
+    lean_types::init::prelude::TSyntax::mk(unpack_go(&q, t.raw().clone()))
 }
