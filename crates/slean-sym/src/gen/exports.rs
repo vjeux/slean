@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 57e8011271c7c45d
+//! ports.txt fingerprint: c734e9e17d29bf28
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6487,6 +6487,34 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl" = crate::bv_decide::prover::bitblast::entry_mk_aux_decl {
         fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Bitblast_0__Lean_Meta_Tactic_BVDecide_LratCert_toReflectionProof_mkAuxDecl(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Bitblast_0__Lean_Meta_Tactic_BVDecide_LratCert_toReflectionProof_mkAuxDecl___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_prover_cegar_basic_pending;
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new" = crate::bv_decide::prover::cegar::basic::entry_theory_state_new {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic_0__Lean_Meta_Tactic_BVDecide_CegarM_TheoryState_new(x0: void) -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::TheoryState;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic_0__Lean_Meta_Tactic_BVDecide_CegarM_TheoryState_new___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.modifyTheoryState" = crate::bv_decide::prover::cegar::basic::entry_modify_theory_state {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_modifyTheoryState(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio () via lean_types::monad::CegarM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_modifyTheoryState___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_CegarM_modifyTheoryState___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_CegarM_modifyTheoryState___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.clearCaches" = crate::bv_decide::prover::cegar::basic::entry_clear_caches {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_clearCaches(x0: slot, x1: slot restored, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio () via lean_types::monad::CegarM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_clearCaches___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_CegarM_clearCaches___redArg(x1 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_CegarM_clearCaches___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.takePreProcessCaches" = crate::bv_decide::prover::cegar::basic::entry_take_pre_process_caches {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_takePreProcessCaches(x0: slot, x1: slot restored, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::meta::tactic::grind::bv_decide::types::Caches via lean_types::monad::CegarM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_takePreProcessCaches___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_CegarM_takePreProcessCaches___redArg(x1 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_CegarM_takePreProcessCaches___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.CegarM.run" = crate::bv_decide::prover::cegar::basic::entry_cegar_m_run {
+        fn l_Lean_Meta_Tactic_BVDecide_CegarM_run(x0: _ O, x1: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x2: lean_obj::Obj, x3: lean_types::lean::expr::MVarId, x4: &lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot, x10: slot restored, x11: slot, x12: slot restored, x13: slot, x14: slot cell, x15: slot, x16: slot cell, x17: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_obj::Obj> via lean_types::monad::LemmaM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_CegarM_run___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_CegarM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_CegarM_run___redArg___boxed;
     }
 }
 
