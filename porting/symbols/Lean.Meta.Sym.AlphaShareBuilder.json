@@ -1,0 +1,19 @@
+{"module": "Lean.Meta.Sym.AlphaShareBuilder", "symbols": [
+{"boxed":null,"by_library":{"Lean":25},"decl":"Lean.Meta.Sym.AlphaShareBuilder","form":"init","modules":25,"references":25,"symbol":"initialize_Lean_Meta_Sym_AlphaShareBuilder"},
+{"boxed":"l_Lean_Meta_Sym_Internal_Builder_assertShared___boxed","by_library":{"Lean":68},"decl":"Lean.Meta.Sym.Internal.Builder.assertShared","form":"call","modules":6,"references":68,"symbol":"l_Lean_Meta_Sym_Internal_Builder_assertShared"},
+{"boxed":null,"by_library":{"Lean":43},"decl":"Lean.Meta.Sym.Internal.Builder.share1._redArg","form":"call","modules":6,"references":43,"symbol":"l_Lean_Meta_Sym_Internal_Builder_share1___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Internal_Sym_assertShared___boxed","by_library":{"Lean":75},"decl":"Lean.Meta.Sym.Internal.Sym.assertShared","form":"call","modules":21,"references":75,"symbol":"l_Lean_Meta_Sym_Internal_Sym_assertShared"},
+{"boxed":"l_Lean_Meta_Sym_Internal_Sym_share1___redArg___boxed","by_library":{"Lean":55},"decl":"Lean.Meta.Sym.Internal.Sym.share1._redArg","form":"call","modules":26,"references":55,"symbol":"l_Lean_Meta_Sym_Internal_Sym_share1___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM","form":"global","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Internal_instMonadShareCommonAlphaShareBuilderM"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_0","form":"closure","modules":2,"references":3,"symbol":"l_Lean_Meta_Sym_Internal_instMonadShareCommonOfMonadLift___redArg___lam__0"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_1","form":"closure","modules":2,"references":3,"symbol":"l_Lean_Meta_Sym_Internal_instMonadShareCommonOfMonadLift___redArg___lam__1"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Internal.instMonadShareCommonSymM","form":"global","modules":2,"references":3,"symbol":"l_Lean_Meta_Sym_Internal_instMonadShareCommonSymM"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Internal.mkAppS._redArg","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_Sym_Internal_mkAppS___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Internal.mkBVarS._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Internal_mkBVarS___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Internal.mkFVarS._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Internal_mkFVarS___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Internal_mkForallS___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Internal.mkForallS._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_Internal_mkForallS___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Internal.mkLambdaS._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_Internal_mkLambdaS___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Internal_mkLetS___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Internal.mkLetS._redArg","form":"call","modules":1,"references":3,"symbol":"l_Lean_Meta_Sym_Internal_mkLetS___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Internal.mkMDataS._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Internal_mkMDataS___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Internal.mkProjS._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Internal_mkProjS___redArg"}
+]}

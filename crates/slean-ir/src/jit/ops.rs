@@ -1,0 +1,536 @@
+//! Inline code for `extern` functions that `lean.h` defines as static inline functions (Lean
+//! v4.36.0's `src/include/lean/lean.h`): the fixed-width integers, `Nat` with its small-number
+//! fast paths, and array access, which compiled code runs in its inner loops. Every other extern
+//! is called through its C symbol or its boxed wrapper.
+
+use cranelift_codegen::ir::{self, InstBuilder, condcodes::IntCC, types};
+
+use super::{NOTRAP, Translator};
+
+/// The fixed-width integer families (`lean_uint8_add`, ...): prefix and Cranelift type.
+const UINTS: &[(&str, ir::Type)] = &[
+    ("lean_uint8_", types::I8),
+    ("lean_uint16_", types::I16),
+    ("lean_uint32_", types::I32),
+    ("lean_uint64_", types::I64),
+    ("lean_usize_", types::I64),
+];
+
+/// `LEAN_MAX_SMALL_NAT`.
+const MAX_SMALL_NAT: i64 = i64::MAX;
+
+/// Whether the C function `name` has an inline lowering.
+pub(super) fn has_inline(name: &str) -> bool {
+    uint_op(name).is_some() || NAT_AND_ARRAY.contains(&name)
+}
+
+const NAT_AND_ARRAY: &[&str] = &[
+    "lean_nat_add",
+    "lean_nat_sub",
+    "lean_nat_mul",
+    "lean_nat_div",
+    "lean_nat_mod",
+    "lean_nat_dec_eq",
+    "lean_nat_dec_lt",
+    "lean_nat_dec_le",
+    "lean_array_get_size",
+    "lean_array_size",
+    "lean_array_uget",
+    "lean_array_fget",
+    "lean_array_get",
+    "lean_array_uget_borrowed",
+    "lean_array_fget_borrowed",
+    "lean_array_get_borrowed",
+    "lean_array_uset",
+    "lean_array_fset",
+    "lean_array_set",
+    "lean_array_uswap",
+    "lean_array_fswap",
+    "lean_array_swap",
+];
+
+/// An operation of a fixed-width integer family.
+#[derive(Clone, Copy)]
+enum UOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Mod,
+    Land,
+    Lor,
+    Xor,
+    Shl,
+    Shr,
+    Complement,
+    Neg,
+    DecEq,
+    DecLt,
+    DecLe,
+    /// `lean_uint32_to_uint8`, ...: to the type of the family at this index of [`UINTS`].
+    To(usize),
+    ToNat,
+    OfNat,
+}
+
+fn uint_op(name: &str) -> Option<(ir::Type, UOp)> {
+    let (ty, rest) = UINTS
+        .iter()
+        .find_map(|(p, t)| name.strip_prefix(p).map(|r| (*t, r)))?;
+    let op = match rest {
+        "add" => UOp::Add,
+        "sub" => UOp::Sub,
+        "mul" => UOp::Mul,
+        "div" => UOp::Div,
+        "mod" => UOp::Mod,
+        "land" => UOp::Land,
+        "lor" => UOp::Lor,
+        "xor" => UOp::Xor,
+        "shift_left" => UOp::Shl,
+        "shift_right" => UOp::Shr,
+        "complement" => UOp::Complement,
+        "neg" => UOp::Neg,
+        "dec_eq" => UOp::DecEq,
+        "dec_lt" => UOp::DecLt,
+        "dec_le" => UOp::DecLe,
+        "to_nat" => UOp::ToNat,
+        "of_nat" => UOp::OfNat,
+        _ => {
+            let target = rest.strip_prefix("to_")?;
+            let i = UINTS.iter().position(|(p, _)| {
+                p.strip_prefix("lean_").and_then(|p| p.strip_suffix('_')) == Some(target)
+            })?;
+            UOp::To(i)
+        }
+    };
+    Some((ty, op))
+}
+
+impl Translator<'_, '_> {
+    /// The value of the `extern` C function `name` applied to `args` (its C arguments: no erased
+    /// or `void` ones), or `None` when it has no inline lowering.
+    pub(super) fn inline_extern(&mut self, name: &str, args: &[ir::Value]) -> Option<ir::Value> {
+        if let Some((ty, op)) = uint_op(name) {
+            return Some(self.uint(ty, op, args));
+        }
+        Some(match name {
+            "lean_nat_add" => self.nat_add(args[0], args[1]),
+            "lean_nat_sub" => self.nat_sub(args[0], args[1]),
+            "lean_nat_mul" => self.nat_mul(args[0], args[1]),
+            "lean_nat_div" => self.nat_div_mod(args[0], args[1], true),
+            "lean_nat_mod" => self.nat_div_mod(args[0], args[1], false),
+            "lean_nat_dec_eq" => self.nat_cmp(args[0], args[1], IntCC::Equal, "lean_nat_big_eq"),
+            "lean_nat_dec_lt" => {
+                self.nat_cmp(args[0], args[1], IntCC::UnsignedLessThan, "lean_nat_big_lt")
+            }
+            "lean_nat_dec_le" => self.nat_cmp(
+                args[0],
+                args[1],
+                IntCC::UnsignedLessThanOrEqual,
+                "lean_nat_big_le",
+            ),
+            "lean_array_get_size" => {
+                let n = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
+                self.box_usize_small(n)
+            }
+            "lean_array_size" => self.b.ins().load(types::I64, NOTRAP, args[0], 8),
+            "lean_array_uget" => self.array_elem(args[0], args[1], true),
+            "lean_array_uget_borrowed" => self.array_elem(args[0], args[1], false),
+            "lean_array_fget" => {
+                let i = self.b.ins().ushr_imm_u(args[1], 1);
+                self.array_elem(args[0], i, true)
+            }
+            "lean_array_fget_borrowed" => {
+                let i = self.b.ins().ushr_imm_u(args[1], 1);
+                self.array_elem(args[0], i, false)
+            }
+            "lean_array_get" => self.array_get(args[0], args[1], args[2], true),
+            "lean_array_get_borrowed" => self.array_get(args[0], args[1], args[2], false),
+            "lean_array_uset" => self.array_uset(args[0], args[1], args[2]),
+            "lean_array_fset" => {
+                let i = self.b.ins().ushr_imm_u(args[1], 1);
+                self.array_uset(args[0], i, args[2])
+            }
+            "lean_array_set" => self.array_set(args[0], args[1], args[2]),
+            "lean_array_uswap" => self.array_uswap(args[0], args[1], args[2]),
+            "lean_array_fswap" => {
+                let i = self.b.ins().ushr_imm_u(args[1], 1);
+                let j = self.b.ins().ushr_imm_u(args[2], 1);
+                self.array_uswap(args[0], i, j)
+            }
+            "lean_array_swap" => self.array_swap(args[0], args[1], args[2]),
+            _ => return None,
+        })
+    }
+
+    fn uint(&mut self, ty: ir::Type, op: UOp, a: &[ir::Value]) -> ir::Value {
+        match op {
+            UOp::Add => self.b.ins().iadd(a[0], a[1]),
+            UOp::Sub => self.b.ins().isub(a[0], a[1]),
+            UOp::Mul => self.b.ins().imul(a[0], a[1]),
+            UOp::Div | UOp::Mod => {
+                // `a2 == 0 ? 0 : a1/a2` and `a2 == 0 ? a1 : a1%a2`, without trapping.
+                let zero = self.b.ins().icmp_imm_s(IntCC::Equal, a[1], 0);
+                let one = self.b.ins().iconst(ty, 1);
+                let d = self.b.ins().select(zero, one, a[1]);
+                if matches!(op, UOp::Div) {
+                    let q = self.b.ins().udiv(a[0], d);
+                    let z = self.b.ins().iconst(ty, 0);
+                    self.b.ins().select(zero, z, q)
+                } else {
+                    let r = self.b.ins().urem(a[0], d);
+                    self.b.ins().select(zero, a[0], r)
+                }
+            }
+            UOp::Land => self.b.ins().band(a[0], a[1]),
+            UOp::Lor => self.b.ins().bor(a[0], a[1]),
+            UOp::Xor => self.b.ins().bxor(a[0], a[1]),
+            // The shift amount modulo the width, as Cranelift's shifts do.
+            UOp::Shl => self.b.ins().ishl(a[0], a[1]),
+            UOp::Shr => self.b.ins().ushr(a[0], a[1]),
+            UOp::Complement => self.b.ins().bnot(a[0]),
+            UOp::Neg => self.b.ins().ineg(a[0]),
+            UOp::DecEq => self.b.ins().icmp(IntCC::Equal, a[0], a[1]),
+            UOp::DecLt => self.b.ins().icmp(IntCC::UnsignedLessThan, a[0], a[1]),
+            UOp::DecLe => self
+                .b
+                .ins()
+                .icmp(IntCC::UnsignedLessThanOrEqual, a[0], a[1]),
+            UOp::To(i) => {
+                let to = UINTS[i].1;
+                match to.bits().cmp(&ty.bits()) {
+                    std::cmp::Ordering::Less => self.b.ins().ireduce(to, a[0]),
+                    std::cmp::Ordering::Greater => self.b.ins().uextend(to, a[0]),
+                    std::cmp::Ordering::Equal => a[0],
+                }
+            }
+            UOp::ToNat => {
+                let w = if ty == types::I64 {
+                    a[0]
+                } else {
+                    self.b.ins().uextend(types::I64, a[0])
+                };
+                if ty == types::I64 {
+                    self.usize_to_nat(w)
+                } else {
+                    self.box_usize_small(w)
+                }
+            }
+            UOp::OfNat => {
+                // `lean_is_scalar(a) ? (uintN_t)lean_unbox(a) : lean_uintN_of_big_nat(a)`.
+                let slow_name = match ty.bits() {
+                    8 => "lean_uint8_of_big_nat",
+                    16 => "lean_uint16_of_big_nat",
+                    32 => "lean_uint32_of_big_nat",
+                    _ => "lean_uint64_of_big_nat",
+                };
+                let scalar = self.b.ins().band_imm_u(a[0], 1);
+                let fast = self.b.create_block();
+                let slow = self.b.create_block();
+                let join = self.b.create_block();
+                let r = self.b.append_block_param(join, ty);
+                self.b.set_cold_block(slow);
+                self.b.ins().brif(scalar, fast, &[], slow, &[]);
+                self.b.switch_to_block(fast);
+                let u = self.b.ins().ushr_imm_u(a[0], 1);
+                let v = if ty == types::I64 {
+                    u
+                } else {
+                    self.b.ins().ireduce(ty, u)
+                };
+                self.b.ins().jump(join, &[v.into()]);
+                self.b.switch_to_block(slow);
+                let v = self.call_c(slow_name, &[a[0]], &[types::I64], ty);
+                self.b.ins().jump(join, &[v.into()]);
+                self.b.switch_to_block(join);
+                r
+            }
+        }
+    }
+
+    /// `lean_box(n)` for `n <= LEAN_MAX_SMALL_NAT`.
+    fn box_usize_small(&mut self, n: ir::Value) -> ir::Value {
+        let s = self.b.ins().ishl_imm_u(n, 1);
+        self.b.ins().bor_imm_u(s, 1)
+    }
+
+    /// `lean_usize_to_nat`.
+    fn usize_to_nat(&mut self, n: ir::Value) -> ir::Value {
+        let small = self
+            .b
+            .ins()
+            .icmp_imm_u(IntCC::UnsignedLessThanOrEqual, n, MAX_SMALL_NAT);
+        let fast = self.b.create_block();
+        let slow = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(slow);
+        self.b.ins().brif(small, fast, &[], slow, &[]);
+        self.b.switch_to_block(fast);
+        let v = self.box_usize_small(n);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(slow);
+        let v = self.call_c("lean_big_usize_to_nat", &[n], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// Calls the C function `name` of the running process.
+    fn call_c(
+        &mut self,
+        name: &str,
+        args: &[ir::Value],
+        params: &[ir::Type],
+        ret: ir::Type,
+    ) -> ir::Value {
+        let f = self.c_func(name, params, ret);
+        let c = self.b.ins().call(f, args);
+        self.b.inst_results(c)[0]
+    }
+
+    /// Emits `if both scalar { fast } else { name(a, b) }` and returns the result, of type `ty`.
+    fn nat_binop(
+        &mut self,
+        a: ir::Value,
+        b: ir::Value,
+        ty: ir::Type,
+        slow_name: &str,
+        fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
+    ) -> ir::Value {
+        let both = self.b.ins().band(a, b);
+        let scalar = self.b.ins().band_imm_u(both, 1);
+        let fast_blk = self.b.create_block();
+        let slow = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, ty);
+        self.b.set_cold_block(slow);
+        self.b.ins().brif(scalar, fast_blk, &[], slow, &[]);
+        self.b.switch_to_block(fast_blk);
+        let v = fast(self, a, b);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(slow);
+        let v = self.call_c(slow_name, &[a, b], &[types::I64, types::I64], ty);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    fn nat_add(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
+        self.nat_binop(a, b, types::I64, "lean_nat_big_add", |t, a, b| {
+            let x = t.b.ins().ushr_imm_u(a, 1);
+            let y = t.b.ins().ushr_imm_u(b, 1);
+            let n = t.b.ins().iadd(x, y);
+            t.usize_to_nat(n)
+        })
+    }
+
+    fn nat_sub(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
+        self.nat_binop(a, b, types::I64, "lean_nat_big_sub", |t, a, b| {
+            // Boxing preserves order; `box(x - y) == a - b + 1`.
+            let lt = t.b.ins().icmp(IntCC::UnsignedLessThan, a, b);
+            let d = t.b.ins().isub(a, b);
+            let r = t.b.ins().iadd_imm_s(d, 1);
+            let zero = t.b.ins().iconst(types::I64, 1);
+            t.b.ins().select(lt, zero, r)
+        })
+    }
+
+    fn nat_mul(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
+        self.nat_binop(a, b, types::I64, "lean_nat_big_mul", |t, a, b| {
+            let x = t.b.ins().ushr_imm_u(a, 1);
+            let y = t.b.ins().ushr_imm_u(b, 1);
+            let r = t.b.ins().imul(x, y);
+            let hi = t.b.ins().umulhi(x, y);
+            // Small when the high half is zero and the product fits in 63 bits.
+            let top = t.b.ins().ushr_imm_u(r, 63);
+            let over = t.b.ins().bor(hi, top);
+            let ok_blk = t.b.create_block();
+            let over_blk = t.b.create_block();
+            let join = t.b.create_block();
+            let res = t.b.append_block_param(join, types::I64);
+            t.b.set_cold_block(over_blk);
+            t.b.ins().brif(over, over_blk, &[], ok_blk, &[]);
+            t.b.switch_to_block(ok_blk);
+            let v = t.box_usize_small(r);
+            t.b.ins().jump(join, &[v.into()]);
+            t.b.switch_to_block(over_blk);
+            let v = t.call_c(
+                "lean_nat_overflow_mul",
+                &[x, y],
+                &[types::I64, types::I64],
+                types::I64,
+            );
+            t.b.ins().jump(join, &[v.into()]);
+            t.b.switch_to_block(join);
+            res
+        })
+    }
+
+    fn nat_div_mod(&mut self, a: ir::Value, b: ir::Value, div: bool) -> ir::Value {
+        let slow = if div {
+            "lean_nat_big_div"
+        } else {
+            "lean_nat_big_mod"
+        };
+        self.nat_binop(a, b, types::I64, slow, |t, a, b| {
+            let x = t.b.ins().ushr_imm_u(a, 1);
+            let y = t.b.ins().ushr_imm_u(b, 1);
+            let zero = t.b.ins().icmp_imm_s(IntCC::Equal, y, 0);
+            let one = t.b.ins().iconst(types::I64, 1);
+            let d = t.b.ins().select(zero, one, y);
+            if div {
+                let q = t.b.ins().udiv(x, d);
+                let bq = t.box_usize_small(q);
+                let z = t.b.ins().iconst(types::I64, 1);
+                t.b.ins().select(zero, z, bq)
+            } else {
+                let r = t.b.ins().urem(x, d);
+                let br = t.box_usize_small(r);
+                t.b.ins().select(zero, a, br)
+            }
+        })
+    }
+
+    fn nat_cmp(&mut self, a: ir::Value, b: ir::Value, cc: IntCC, slow: &str) -> ir::Value {
+        // Boxed small numbers compare like the numbers.
+        self.nat_binop(a, b, types::I8, slow, |t, a, b| t.b.ins().icmp(cc, a, b))
+    }
+
+    /// Element `i` of array `a`, with a new reference when `owned`.
+    fn array_elem(&mut self, a: ir::Value, i: ir::Value, owned: bool) -> ir::Value {
+        let off = self.b.ins().ishl_imm_u(i, 3);
+        let p = self.b.ins().iadd(a, off);
+        let v = self.b.ins().load(types::I64, NOTRAP, p, 24);
+        if owned {
+            self.inc(v, 1, true);
+        }
+        v
+    }
+
+    /// `lean_array_get` / `lean_array_get_borrowed`.
+    fn array_get(&mut self, def: ir::Value, a: ir::Value, i: ir::Value, owned: bool) -> ir::Value {
+        let scalar = self.b.ins().band_imm_u(i, 1);
+        let check = self.b.create_block();
+        let ok = self.b.create_block();
+        let panic = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(panic);
+        self.b.ins().brif(scalar, check, &[], panic, &[]);
+        self.b.switch_to_block(check);
+        let idx = self.b.ins().ushr_imm_u(i, 1);
+        let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
+        let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
+        self.b.ins().brif(inb, ok, &[], panic, &[]);
+        self.b.switch_to_block(ok);
+        let v = self.array_elem(a, idx, owned);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(panic);
+        self.inc(def, 1, true);
+        let v = self.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// `lean_ensure_exclusive_array`.
+    fn ensure_exclusive_array(&mut self, a: ir::Value) -> ir::Value {
+        let excl = self.is_exclusive(a);
+        let copy = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(copy);
+        self.b.ins().brif(excl, join, &[a.into()], copy, &[]);
+        self.b.switch_to_block(copy);
+        let f = self.b.ins().iconst(types::I8, 0);
+        let v = self.call_c(
+            "lean_copy_expand_array_nonlinear",
+            &[a, f],
+            &[types::I64, types::I8],
+            types::I64,
+        );
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// `lean_array_uset`.
+    fn array_uset(&mut self, a: ir::Value, i: ir::Value, v: ir::Value) -> ir::Value {
+        let r = self.ensure_exclusive_array(a);
+        let off = self.b.ins().ishl_imm_u(i, 3);
+        let p = self.b.ins().iadd(r, off);
+        let old = self.b.ins().load(types::I64, NOTRAP, p, 24);
+        self.dec(old, true);
+        self.b.ins().store(NOTRAP, v, p, 24);
+        r
+    }
+
+    /// `lean_array_set`.
+    fn array_set(&mut self, a: ir::Value, i: ir::Value, v: ir::Value) -> ir::Value {
+        let scalar = self.b.ins().band_imm_u(i, 1);
+        let check = self.b.create_block();
+        let ok = self.b.create_block();
+        let panic = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(panic);
+        self.b.ins().brif(scalar, check, &[], panic, &[]);
+        self.b.switch_to_block(check);
+        let idx = self.b.ins().ushr_imm_u(i, 1);
+        let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
+        let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
+        self.b.ins().brif(inb, ok, &[], panic, &[]);
+        self.b.switch_to_block(ok);
+        let res = self.array_uset(a, idx, v);
+        self.b.ins().jump(join, &[res.into()]);
+        self.b.switch_to_block(panic);
+        let res = self.call_c(
+            "lean_array_set_panic",
+            &[a, v],
+            &[types::I64, types::I64],
+            types::I64,
+        );
+        self.b.ins().jump(join, &[res.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// `lean_array_uswap`.
+    fn array_uswap(&mut self, a: ir::Value, i: ir::Value, j: ir::Value) -> ir::Value {
+        let r = self.ensure_exclusive_array(a);
+        let oi = self.b.ins().ishl_imm_u(i, 3);
+        let oj = self.b.ins().ishl_imm_u(j, 3);
+        let pi = self.b.ins().iadd(r, oi);
+        let pj = self.b.ins().iadd(r, oj);
+        let vi = self.b.ins().load(types::I64, NOTRAP, pi, 24);
+        let vj = self.b.ins().load(types::I64, NOTRAP, pj, 24);
+        self.b.ins().store(NOTRAP, vj, pi, 24);
+        self.b.ins().store(NOTRAP, vi, pj, 24);
+        r
+    }
+
+    /// `lean_array_swap`.
+    fn array_swap(&mut self, a: ir::Value, i: ir::Value, j: ir::Value) -> ir::Value {
+        let both = self.b.ins().band(i, j);
+        let scalar = self.b.ins().band_imm_u(both, 1);
+        let check = self.b.create_block();
+        let ok = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.ins().brif(scalar, check, &[], join, &[a.into()]);
+        self.b.switch_to_block(check);
+        let ui = self.b.ins().ushr_imm_u(i, 1);
+        let uj = self.b.ins().ushr_imm_u(j, 1);
+        let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
+        let ini = self.b.ins().icmp(IntCC::UnsignedLessThan, ui, size);
+        let inj = self.b.ins().icmp(IntCC::UnsignedLessThan, uj, size);
+        let inb = self.b.ins().band(ini, inj);
+        self.b.ins().brif(inb, ok, &[], join, &[a.into()]);
+        self.b.switch_to_block(ok);
+        let res = self.array_uswap(a, ui, uj);
+        self.b.ins().jump(join, &[res.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+}

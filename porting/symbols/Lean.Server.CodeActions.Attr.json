@@ -1,0 +1,7 @@
+{"module": "Lean.Server.CodeActions.Attr", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":3},"decl":"Lean.Server.CodeActions.Attr","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Server_CodeActions_Attr"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.CodeAction.cmdCodeActionExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_CodeAction_cmdCodeActionExt"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.CodeAction.holeCodeActionExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_CodeAction_holeCodeActionExt"},
+{"boxed":"l_Lean_CodeAction_insertBuiltin___boxed","by_library":{"Lean":1},"decl":"Lean.CodeAction.insertBuiltin","form":"call","modules":1,"references":1,"symbol":"l_Lean_CodeAction_insertBuiltin"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.CodeAction.instInhabitedCommandCodeActions.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_CodeAction_instInhabitedCommandCodeActions_default"}
+]}

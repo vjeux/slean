@@ -1,0 +1,17 @@
+{"module": "Lake.Util.Log", "symbols": [
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.Util.Log","form":"init","modules":7,"references":7,"symbol":"initialize_Lake_Util_Log"},
+{"boxed":"l_Lake_AnsiMode_isEnabled___boxed","by_library":{"Lake":7},"decl":"Lake.AnsiMode.isEnabled","form":"call","modules":2,"references":7,"symbol":"l_Lake_AnsiMode_isEnabled"},
+{"boxed":"l_Lake_Ansi_chalk___boxed","by_library":{"Lake":1},"decl":"Lake.Ansi.chalk","form":"call","modules":1,"references":1,"symbol":"l_Lake_Ansi_chalk"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.LogEntry.ofSerialMessage","form":"call","modules":1,"references":1,"symbol":"l_Lake_LogEntry_ofSerialMessage"},
+{"boxed":"l_Lake_LogLevel_ansiColor___boxed","by_library":{"Lake":1},"decl":"Lake.LogLevel.ansiColor","form":"call","modules":1,"references":1,"symbol":"l_Lake_LogLevel_ansiColor"},
+{"boxed":"l_Lake_LogLevel_icon___boxed","by_library":{"Lake":1},"decl":"Lake.LogLevel.icon","form":"call","modules":1,"references":1,"symbol":"l_Lake_LogLevel_icon"},
+{"boxed":"l_Lake_Log_maxLv___boxed","by_library":{"Lake":4},"decl":"Lake.Log.maxLv","form":"call","modules":2,"references":4,"symbol":"l_Lake_Log_maxLv"},
+{"boxed":"l_Lake_OutStream_get___boxed","by_library":{"Lake":7},"decl":"Lake.OutStream.get","form":"call","modules":2,"references":7,"symbol":"l_Lake_OutStream_get"},
+{"boxed":"l_Lake_OutStream_logEntry___boxed","by_library":{"Lake":5},"decl":"Lake.OutStream.logEntry","form":"call","modules":1,"references":5,"symbol":"l_Lake_OutStream_logEntry"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instAlternativeELogTOfMonad._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_instAlternativeELogTOfMonad___redArg"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instFromJsonLogEntry.fromJson","form":"call","modules":1,"references":1,"symbol":"l_Lake_instFromJsonLogEntry_fromJson"},
+{"boxed":"l_Lake_instOrdLogLevel_ord___boxed","by_library":{"Lake":5},"decl":"Lake.instOrdLogLevel.ord","form":"call","modules":2,"references":5,"symbol":"l_Lake_instOrdLogLevel_ord"},
+{"boxed":"l_Lake_instToJsonLogEntry_toJson___boxed","by_library":{"Lake":1},"decl":"Lake.instToJsonLogEntry.toJson","form":"call","modules":1,"references":1,"symbol":"l_Lake_instToJsonLogEntry_toJson"},
+{"boxed":"l_Lake_logToStream___boxed","by_library":{"Lake":8},"decl":"Lake.logToStream","form":"call","modules":2,"references":8,"symbol":"l_Lake_logToStream"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.pushLogEntry","form":"closure","modules":1,"references":1,"symbol":"l_Lake_pushLogEntry"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.CollectParams", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.CollectParams","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_CollectParams"},
+{"boxed":"l_Lean_Meta_Grind_mkFinishTactic___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.mkFinishTactic","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_mkFinishTactic"},
+{"boxed":"l_Lean_Meta_Grind_mkGrindOnlyTactics___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.mkGrindOnlyTactics","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_mkGrindOnlyTactics"}
+]}

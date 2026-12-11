@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Sym.Arith.SafePoly", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Sym.Arith.Norm":3,"Lean.Meta.Sym.Simp.Arith":2,"Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly":9},"ctor":"Lean.Meta.Sym.Arith.PolyConfig.mk","field_reads":{"char?":{"Lean.Meta.Sym.Arith.SafePoly":4},"commutative":{"Lean.Meta.Sym.Arith.Norm":3,"Lean.Meta.Sym.Arith.SafePoly":2,"Lean.Meta.Sym.Simp.Arith":3},"maxDegree?":{"Lean.Meta.Sym.Arith.SafePoly":2},"maxTerms?":{"Lean.Meta.Sym.Arith.SafePoly":1},"semiring":{"Lean.Meta.Sym.Arith.SafePoly":3}},"fields":["char?","semiring","commutative","maxTerms?","maxDegree?"],"matched_by":{"Lean.Meta.Sym.Arith.Norm":3,"Lean.Meta.Sym.Arith.SafePoly":10,"Lean.Meta.Sym.Simp.Arith":3}}],"type":"Lean.Meta.Sym.Arith.PolyConfig"}
+]}

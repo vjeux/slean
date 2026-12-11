@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.MatchExpr", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.MatchExpr":4},"ctor":"Lean.Elab.Term.MatchExpr.Alt.mk","field_reads":{"actuals":{"Lean.Elab.MatchExpr":3},"funName":{"Lean.Elab.MatchExpr":5},"k":{"Lean.Elab.MatchExpr":3},"pvars":{"Lean.Elab.MatchExpr":6},"rhs":{"Lean.Elab.MatchExpr":3},"var?":{"Lean.Elab.MatchExpr":4}},"fields":["var?","funName","pvars","rhs","k","actuals"],"matched_by":{"Lean.Elab.MatchExpr":10}}],"type":"Lean.Elab.Term.MatchExpr.Alt"}
+]}

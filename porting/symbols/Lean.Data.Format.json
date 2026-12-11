@@ -1,0 +1,8 @@
+{"module": "Lean.Data.Format", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Data.Format","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Data_Format"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Std.Format.format.width","form":"global","modules":1,"references":1,"symbol":"l_Lean_Std_Format_format_width"},
+{"boxed":"l_Lean_Std_Format_getIndent___boxed","by_library":{"Lean":5},"decl":"Lean.Std.Format.getIndent","form":"call","modules":2,"references":5,"symbol":"l_Lean_Std_Format_getIndent"},
+{"boxed":"l_Lean_Std_Format_getUnicode___boxed","by_library":{"Lean":1},"decl":"Lean.Std.Format.getUnicode","form":"call","modules":1,"references":1,"symbol":"l_Lean_Std_Format_getUnicode"},
+{"boxed":"l_Lean_Std_Format_getWidth___boxed","by_library":{"ImportGraph":1},"decl":"Lean.Std.Format.getWidth","form":"call","modules":1,"references":1,"symbol":"l_Lean_Std_Format_getWidth"},
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.instToFormatName_lean._lam_0","form":"closure","modules":2,"references":2,"symbol":"l_Lean_instToFormatName__lean___lam__0"}
+]}

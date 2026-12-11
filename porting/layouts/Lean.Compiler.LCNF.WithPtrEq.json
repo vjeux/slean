@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.WithPtrEq", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.WithPtrEq":2},"ctor":"_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.Context.mk","field_reads":{"field?":{"Lean.Compiler.LCNF.WithPtrEq":1},"rootType":{"Lean.Compiler.LCNF.WithPtrEq":2}},"fields":["rootType","field?"],"matched_by":{"Lean.Compiler.LCNF.WithPtrEq":2}}],"type":"_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.Context"}
+]}

@@ -1,0 +1,16 @@
+{"module": "Lean.Util.Path", "symbols": [
+{"boxed":null,"by_library":{"Lake":1,"Lean":3,"Mathlib":1},"decl":"Lean.Util.Path","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Util_Path"},
+{"boxed":"l_Lean_SearchPath_findAllWithExt___boxed","by_library":{"Lean":1},"decl":"Lean.SearchPath.findAllWithExt","form":"call","modules":1,"references":1,"symbol":"l_Lean_SearchPath_findAllWithExt"},
+{"boxed":"l_Lean_SearchPath_findModuleWithExt___boxed","by_library":{"Lean":1},"decl":"Lean.SearchPath.findModuleWithExt","form":"call","modules":1,"references":1,"symbol":"l_Lean_SearchPath_findModuleWithExt"},
+{"boxed":"l_Lean_SearchPath_findWithExt___boxed","by_library":{"Batteries":1,"ImportGraph":1,"Lean":1},"decl":"Lean.SearchPath.findWithExt","form":"call","modules":3,"references":3,"symbol":"l_Lean_SearchPath_findWithExt"},
+{"boxed":"l_Lean_findLean___boxed","by_library":{"Lean":1},"decl":"Lean.findLean","form":"call","modules":1,"references":1,"symbol":"l_Lean_findLean"},
+{"boxed":"l_Lean_findOLean___boxed","by_library":{"Lean":3},"decl":"Lean.findOLean","form":"call","modules":2,"references":3,"symbol":"l_Lean_findOLean"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lean.forEachModuleInDir._redArg","form":"call","modules":1,"references":3,"symbol":"l_Lean_forEachModuleInDir___redArg"},
+{"boxed":"l_Lean_getBuildDir___boxed","by_library":{"Lean":3},"decl":"Lean.getBuildDir","form":"call","modules":2,"references":3,"symbol":"l_Lean_getBuildDir"},
+{"boxed":"l_Lean_getLibDir___boxed","by_library":{"Lean":2},"decl":"Lean.getLibDir","form":"call","modules":2,"references":2,"symbol":"l_Lean_getLibDir"},
+{"boxed":"l_Lean_getSrcSearchPath___boxed","by_library":{"Batteries":1,"Lean":5,"Mathlib":1},"decl":"Lean.getSrcSearchPath","form":"call","modules":6,"references":7,"symbol":"l_Lean_getSrcSearchPath"},
+{"boxed":"l_Lean_modToFilePath___boxed","by_library":{"Batteries":1,"ImportGraph":13,"Lake":150,"Lean":1},"decl":"Lean.modToFilePath","form":"call","modules":9,"references":165,"symbol":"l_Lean_modToFilePath"},
+{"boxed":"l_Lean_moduleNameOfFileName___boxed","by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.moduleNameOfFileName","form":"call","modules":2,"references":2,"symbol":"l_Lean_moduleNameOfFileName"},
+{"boxed":"l_Lean_searchModuleNameOfFileName___boxed","by_library":{"Lean":2},"decl":"Lean.searchModuleNameOfFileName","form":"call","modules":2,"references":2,"symbol":"l_Lean_searchModuleNameOfFileName"},
+{"boxed":null,"by_library":{"ImportGraph":1,"Lean":2,"Mathlib":3},"decl":"Lean.searchPathRef","form":"global","modules":3,"references":6,"symbol":"l_Lean_searchPathRef"}
+]}

@@ -1,0 +1,240 @@
+//! The calls the monad runtime makes into compiled Lean, over lean-types and lean-obj's handles:
+//! thin forwarders to IR's generated `import!` glue (`lean-calls`, SAFETY.md tier 2), with the
+//! conversions ported code wants (`()` for `PUnit`, `usize` for small `Nat`s). A call whose glue
+//! has not landed yet stops with `todo!` naming the Lean declaration.
+
+use super::core_m::{CoreM, CoreResult};
+use super::views::*;
+use lean_calls::lean as lc;
+
+/// `Lean.Core.checkSystem moduleName`. The hot module names are persistent strings, as the
+/// literals compiled Lean passes (a fresh string per call was a measurable allocation).
+pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
+    static SIMP: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("simp"));
+    static IS_DEF_EQ: lean_obj::LeanLazy<LString> =
+        lean_obj::LeanLazy::new(|| LString::new("isDefEq"));
+    static WHNF: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("whnf"));
+    static AC_LT: lean_obj::LeanLazy<LString> =
+        lean_obj::LeanLazy::new(|| LString::new("Lean.Meta.acLt"));
+    static TRANSFORM: lean_obj::LeanLazy<LString> =
+        lean_obj::LeanLazy::new(|| LString::new("transform"));
+    let s = match module {
+        "simp" => SIMP.get().clone(),
+        "isDefEq" => IS_DEF_EQ.get().clone(),
+        "whnf" => WHNF.get().clone(),
+        "Lean.Meta.acLt" => AC_LT.get().clone(),
+        "transform" => TRANSFORM.get().clone(),
+        _ => LString::new(module),
+    };
+    lc::core_m::check_system(m, s).map(drop)
+}
+
+/// `Lean.Core.checkInterrupted`.
+pub fn core_check_interrupted(m: &mut CoreM<'_>) -> CoreResult<()> {
+    lc::core_m::check_interrupted(m).map(drop)
+}
+
+/// `Lean.Core.checkMaxHeartbeatsCore moduleName optionName max`.
+pub fn core_check_max_heartbeats_core(
+    m: &mut CoreM<'_>,
+    module: &str,
+    option_name: &Name,
+    max: &Nat,
+) -> CoreResult<()> {
+    lc::core_m::check_max_heartbeats_core(m, LString::new(module), option_name.clone(), max)
+        .map(drop)
+}
+
+/// `Lean.replaceRef ref oldRef`: `ref` when it has a position, else `oldRef`.
+pub fn replace_ref(r: &Syntax, old: &Syntax) -> Syntax {
+    lean_calls::init::prelude::replace_ref(r, old)
+}
+
+/// `IO.getNumHeartbeats`.
+pub fn get_num_heartbeats() -> Nat {
+    lean_calls::init::system::io::get_num_heartbeats()
+}
+
+/// `IO.setHeartbeats n`.
+pub fn set_num_heartbeats(n: Nat) {
+    lean_calls::init::system::io::set_num_heartbeats(n);
+}
+
+/// `IO.monoNanosNow`.
+pub fn mono_nanos_now() -> u64 {
+    let n = lean_calls::init::system::io::mono_nanos_now();
+    n.to_small().map_or(u64::MAX, |v| v as u64)
+}
+
+/// `Lean.maxRecDepthErrorMessage`.
+pub fn max_rec_depth_error_message() -> LString {
+    lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+        .get()
+        .clone()
+}
+
+/// `Lean.maxRecDepth`'s name and default.
+pub fn max_rec_depth_option() -> (Name, usize) {
+    nat_option(lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get())
+}
+
+/// A `Lean.Option Nat`'s name and default.
+pub fn nat_option(o: &lean_types::lean::data::options::Option<Nat>) -> (Name, usize) {
+    (
+        o.name().clone(),
+        o.def_value().to_small().unwrap_or(usize::MAX),
+    )
+}
+
+/// A `Lean.Option Bool`'s name and default (`defValue` is boxed: `Lean.Option` is polymorphic).
+pub fn bool_option(o: &lean_types::lean::data::options::Option<Boxed<bool>>) -> (Name, bool) {
+    (o.name().clone(), o.def_value().get())
+}
+
+/// `Lean.Options.getBool opts name default`.
+pub fn options_get_bool(opts: &Options, name: &Name, default: bool) -> bool {
+    lc::data::options::options_get_bool(opts, name, default)
+}
+
+/// `Lean.Options.find? opts name`.
+pub fn options_find(opts: &Options, name: &Name) -> lean_types::Option<DataValue> {
+    lc::data::options::find_q(opts, name)
+}
+
+/// `Lean.Options.setBool opts name v`.
+pub fn options_set_bool(opts: Options, name: Name, v: bool) -> Options {
+    lc::data::options::set_bool(opts, name, v)
+}
+
+/// `isTracingEnabledFor cls` in `CoreM`: `checkTraceOption` with the context's inherited trace
+/// options and the unrestricted options.
+pub fn is_trace_class_enabled(ctx: &CoreContext, cls: Name) -> bool {
+    let cold = ctx.to_cold();
+    lc::util::trace::check_trace_option(cold.inherited_trace_options(), cold.options(), cls)
+}
+
+/// `Lean.OptionFlags.ofOptions opts`.
+pub fn option_flags_of_options(opts: &Options) -> u16 {
+    lc::core_m::of_options(opts)
+}
+
+/// `Lean.Kernel.isDiagnosticsEnabled env`.
+pub fn kernel_is_diagnostics_enabled(env: &Environment) -> bool {
+    lc::environment::kernel_is_diagnostics_enabled(env)
+}
+
+/// `Lean.Kernel.enableDiag env flag`.
+pub fn kernel_enable_diag(env: Environment, flag: bool) -> Environment {
+    lc::environment::kernel_enable_diag(env, flag)
+}
+
+/// `(default : Core.Cache)`.
+pub fn core_cache_default() -> CoreCache {
+    lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .clone()
+}
+
+/// `(default : MetavarContext)`.
+pub fn metavar_context_default() -> MetavarContext {
+    // `Inhabited` has one field, so the instance is represented by its `default`.
+    let inst = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT.get();
+    MetavarContext::cast_ref(inst.as_obj()).clone()
+}
+
+/// `Lean.LocalContext.empty`.
+pub fn local_context_empty() -> LocalContext {
+    lean_calls::lean::local_context::EMPTY.get().clone()
+}
+
+/// `Lean.stringToMessageData s`.
+pub fn string_to_message_data(s: LString) -> MessageData {
+    lc::message::string_to_message_data(s)
+}
+
+/// `Lean.MessageData.ofExpr e`.
+pub fn message_data_of_expr(e: Expr) -> MessageData {
+    lc::message::of_expr(e)
+}
+
+/// `Lean.MessageData.ofName n`.
+pub fn message_data_of_name(n: Name) -> MessageData {
+    lc::message::of_name(n)
+}
+
+/// `Lean.MessageData.ofLevel l`.
+pub fn message_data_of_level(l: Level) -> MessageData {
+    lc::message::of_level(l)
+}
+
+/// `Lean.MessageData.ofSyntax s`.
+pub fn message_data_of_syntax(s: Syntax) -> MessageData {
+    lc::message::of_syntax(s)
+}
+
+/// `Lean.MessageData.ofList msgs`.
+pub fn message_data_of_list(l: List<MessageData>) -> MessageData {
+    lc::message::of_list(l)
+}
+
+/// `Lean.indentExpr e`.
+pub fn indent_expr(e: Expr) -> MessageData {
+    lc::message::indent_expr(e)
+}
+
+/// `Lean.indentD msg`.
+pub fn indent_d(m: MessageData) -> MessageData {
+    lc::message::indent_d(m)
+}
+
+/// `Lean.MessageData.arrayExpr.toMessageData es i acc`.
+pub fn message_data_array_expr_to_message_data(
+    es: &LArray<Expr>,
+    i: Nat,
+    acc: MessageData,
+) -> MessageData {
+    lc::message::array_expr_to_message_data(es, i, acc)
+}
+
+/// `Lean.MessageData.toString msg` (an `IO String` that cannot fail).
+pub fn message_data_to_string(m: MessageData) -> LString {
+    lc::message::message_data_to_string(m)
+}
+
+/// `Lean.Exception.toMessageData e`.
+pub fn exception_to_message_data(e: Exception) -> MessageData {
+    lc::exception::to_message_data(e)
+}
+
+/// `Lean.PersistentArray.push a v`.
+pub fn persistent_array_push<T: Value>(a: PersistentArray<T>, v: T) -> PersistentArray<T> {
+    lc::data::persistent_array::push(a, v)
+}
+
+/// `Lean.PersistentArray.append a b`.
+pub fn persistent_array_append<T: Value>(
+    a: PersistentArray<T>,
+    b: &PersistentArray<T>,
+) -> PersistentArray<T> {
+    lc::data::persistent_array::append(a, b)
+}
+
+/// `Lean.PersistentArray.toArray a`.
+pub fn persistent_array_to_array<T: Value>(a: &PersistentArray<T>) -> LArray<T> {
+    lc::data::persistent_array::to_array(a)
+}
+
+/// `Lean.PersistentArray.empty`.
+pub fn persistent_array_empty<T: Value>() -> PersistentArray<T> {
+    lc::data::persistent_array::empty()
+}
+
+/// `Lean.MessageData.ofFormat f`.
+pub fn message_data_of_format(f: Format) -> MessageData {
+    lc::message::of_format(f)
+}
+
+/// `Lean.Environment.setRecordingDeps env recording`.
+pub fn environment_set_recording_deps(env: Environment, recording: bool) -> Environment {
+    lc::environment::set_recording_deps(env, recording)
+}

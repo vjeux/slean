@@ -1,0 +1,532 @@
+//! `Std.Internal.UV.UDP`: UDP sockets whose operations resolve promises. Ported from
+//! `src/runtime/uv/udp.cpp` (Lean 4, Apache 2.0).
+
+use super::event_loop::Guard;
+use super::net_addr::{ip_addr_to_bytes, sockaddr_to_socket_address, socket_address_to_sockaddr};
+use super::tcp::{fit_read_buffer, recv_size_error};
+use super::udp_ev::{self, UV_EMSGSIZE, UV_UDP_PARTIAL, Udp, UdpSend};
+use super::{
+    io_result_mk_uv_error, mk_except_err, mk_except_ok, mk_mt_promise, mk_option_some,
+    promise_resolve, resolve_with_code,
+};
+use crate::abi;
+use crate::lean::*;
+use core::ffi::{c_int, c_void};
+use core::ptr::null_mut;
+use std::sync::OnceLock;
+
+#[repr(C)]
+struct UdpObj {
+    uv: Udp,
+    promise_read: *mut lean_object,
+    byte_array: *mut lean_object,
+}
+
+static CLASS: OnceLock<usize> = OnceLock::new();
+
+unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
+    unsafe {
+        let s = p as *mut UdpObj;
+        let g = Guard::new();
+        (*s).uv.handle.data = s as *mut c_void;
+        g.lp()
+            .close(s as *mut super::ev::Handle, Some(free_on_close), |lp| {
+                udp_ev::close(lp, s as *mut Udp)
+            });
+    }
+}
+
+unsafe fn free_on_close(h: *mut super::ev::Handle) {
+    unsafe { drop(Box::from_raw((*h).data as *mut UdpObj)) }
+}
+
+unsafe extern "C-unwind" fn foreach(p: *mut c_void, f: b_lean_obj_arg) {
+    unsafe {
+        let s = p as *mut UdpObj;
+        for o in [(*s).promise_read, (*s).byte_array] {
+            if !o.is_null() {
+                lean_inc(f);
+                lean_inc(o);
+                lean_dec(lean_apply_1(f, o));
+            }
+        }
+    }
+}
+
+fn class() -> *mut lean_external_class {
+    *CLASS.get_or_init(|| lean_register_external_class(Some(finalize), Some(foreach)) as usize)
+        as *mut lean_external_class
+}
+
+#[inline]
+unsafe fn obj_of(o: b_lean_obj_arg) -> *mut UdpObj {
+    unsafe { lean_get_external_data(o) as *mut UdpObj }
+}
+
+/// `Std.Internal.UV.UDP.Socket.new : IO Socket`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_new() -> lean_obj_res {
+    unsafe {
+        let s = Box::into_raw(Box::new(UdpObj {
+            uv: Udp::new(),
+            promise_read: null_mut(),
+            byte_array: null_mut(),
+        }));
+        let obj = lean_alloc_external(class(), s as *mut c_void);
+        lean_mark_mt(obj);
+        (*s).uv.handle.data = obj as *mut c_void;
+        lean_io_result_mk_ok(obj)
+    }
+}
+
+unsafe fn unit_result(r: c_int) -> lean_obj_res {
+    unsafe {
+        if r < 0 {
+            return io_result_mk_uv_error(r);
+        }
+        lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.bind (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_bind(
+    socket: b_lean_obj_arg,
+    addr: b_lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let (ss, len) = socket_address_to_sockaddr(addr);
+        let r = {
+            let _g = Guard::new();
+            udp_ev::bind(
+                obj_of(socket) as *mut Udp,
+                &ss as *const _ as *const libc::sockaddr,
+                len,
+                true,
+            )
+        };
+        unit_result(r)
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.connect (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_connect(
+    socket: b_lean_obj_arg,
+    addr: b_lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let (ss, _) = socket_address_to_sockaddr(addr);
+        let r = {
+            let _g = Guard::new();
+            udp_ev::connect(
+                obj_of(socket) as *mut Udp,
+                &ss as *const _ as *const libc::sockaddr,
+            )
+        };
+        unit_result(r)
+    }
+}
+
+struct SendData {
+    promise: *mut lean_object,
+    data: *mut lean_object,
+    socket: *mut lean_object,
+}
+
+unsafe fn on_send(req: *mut UdpSend, status: c_int) {
+    unsafe {
+        let req = Box::from_raw(req);
+        let d = Box::from_raw(req.data as *mut SendData);
+        resolve_with_code(status, d.promise);
+        lean_dec(d.promise);
+        lean_dec(d.socket);
+        lean_dec(d.data);
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.send (socket : @& Socket) (data : Array ByteArray) (addr : @& Option SocketAddress) : IO (IO.Promise (Except IO.Error Unit))`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_send(
+    socket: b_lean_obj_arg,
+    data: lean_obj_arg,
+    opt_addr: b_lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let s = obj_of(socket);
+        let n = lean_array_size(data);
+        if n == 0 {
+            lean_dec(data);
+            let promise = mk_mt_promise();
+            resolve_with_code(0, promise);
+            return lean_io_result_mk_ok(promise);
+        }
+        let bufs: Vec<(*const u8, usize)> = (0..n)
+            .map(|i| {
+                let b = lean_array_get_core(data, i);
+                (lean_sarray_cptr(b) as *const u8, lean_sarray_size(b))
+            })
+            .collect();
+        let promise = mk_mt_promise();
+        // the loop thread releases `data`, so its refcounts have to be atomic
+        lean_mark_mt(data);
+        let sd = Box::into_raw(Box::new(SendData {
+            promise,
+            data,
+            socket,
+        }));
+        let req = Box::into_raw(Box::new(UdpSend::new(on_send, sd as *mut c_void)));
+        lean_inc(promise);
+        lean_inc(socket);
+        let addr = if lean_obj_tag(opt_addr) == 1 {
+            Some(socket_address_to_sockaddr(lean_ctor_get(opt_addr, 0)))
+        } else {
+            None
+        };
+        let r = {
+            let _g = Guard::new();
+            udp_ev::send(
+                req,
+                s as *mut Udp,
+                bufs,
+                addr.as_ref()
+                    .map(|(ss, _)| ss as *const _ as *const libc::sockaddr),
+            )
+        };
+        if r < 0 {
+            lean_dec(promise);
+            lean_dec(promise);
+            lean_dec(socket);
+            lean_dec(data);
+            drop(Box::from_raw(sd));
+            drop(Box::from_raw(req));
+            return io_result_mk_uv_error(r);
+        }
+        lean_io_result_mk_ok(promise)
+    }
+}
+
+unsafe fn recv_alloc(u: *mut Udp, _suggested: usize) -> (*mut u8, usize) {
+    unsafe {
+        let s = obj_of((*u).handle.data as *mut lean_object);
+        (
+            lean_sarray_cptr((*s).byte_array),
+            lean_sarray_capacity((*s).byte_array),
+        )
+    }
+}
+
+unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const libc::sockaddr, flags: u32) {
+    unsafe {
+        if nread == 0 && addr.is_null() {
+            return;
+        }
+        udp_ev::recv_stop(u);
+        let obj = (*u).handle.data as *mut lean_object;
+        let s = obj_of(obj);
+        let promise = (*s).promise_read;
+        let arr = (*s).byte_array;
+        (*s).promise_read = null_mut();
+        (*s).byte_array = null_mut();
+        if nread >= 0 && flags & UV_UDP_PARTIAL != 0 {
+            lean_dec(arr);
+            promise_resolve(
+                mk_except_err(crate::io::lean_decode_uv_error(UV_EMSGSIZE, null_mut())),
+                promise,
+            );
+        } else if nread >= 0 {
+            let arr = fit_read_buffer(arr, nread as usize);
+            let addr_obj = if addr.is_null() {
+                lean_box(0)
+            } else {
+                match sockaddr_to_socket_address(addr) {
+                    Some(a) => mk_option_some(a),
+                    None => lean_box(0),
+                }
+            };
+            // (Lean builds this pair with constructor tag 1)
+            let prod = lean_alloc_ctor(1, 2, 0);
+            lean_ctor_set(prod, 0, arr);
+            lean_ctor_set(prod, 1, addr_obj);
+            promise_resolve(mk_except_ok(prod), promise);
+        } else {
+            lean_dec(arr);
+            promise_resolve(
+                mk_except_err(crate::io::lean_decode_uv_error(nread as c_int, null_mut())),
+                promise,
+            );
+        }
+        lean_dec(promise);
+        // the event loop does not own the object anymore
+        lean_dec(obj);
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.recv (socket : @& Socket) (size : UInt64) : IO (IO.Promise (Except IO.Error (ByteArray × Option SocketAddress)))`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_recv(
+    socket: b_lean_obj_arg,
+    size: u64,
+) -> lean_obj_res {
+    unsafe {
+        let s = obj_of(socket);
+        let (arr, promise, r);
+        {
+            let _g = Guard::new();
+            if !(*s).promise_read.is_null() {
+                return io_result_mk_uv_error(super::stream::UV_EALREADY);
+            }
+            if let Some(e) = recv_size_error(size) {
+                return e;
+            }
+            arr = lean_alloc_sarray(1, 0, size as usize);
+            promise = mk_mt_promise();
+            (*s).byte_array = arr;
+            (*s).promise_read = promise;
+            lean_inc(promise);
+            lean_inc(socket);
+            r = udp_ev::recv_start(s as *mut Udp, recv_alloc, recv_cb);
+            if r < 0 {
+                (*s).byte_array = null_mut();
+                (*s).promise_read = null_mut();
+            }
+        }
+        if r < 0 {
+            lean_dec(arr);
+            lean_dec(promise);
+            lean_dec(promise);
+            lean_dec(socket);
+            return io_result_mk_uv_error(r);
+        }
+        lean_io_result_mk_ok(promise)
+    }
+}
+
+unsafe fn readable_alloc(_u: *mut Udp, _suggested: usize) -> (*mut u8, usize) {
+    (null_mut(), 0)
+}
+
+unsafe fn readable_cb(u: *mut Udp, nread: isize, addr: *const libc::sockaddr, _flags: u32) {
+    unsafe {
+        if nread == 0 && addr.is_null() {
+            return;
+        }
+        udp_ev::recv_stop(u);
+        let obj = (*u).handle.data as *mut lean_object;
+        let s = obj_of(obj);
+        let promise = (*s).promise_read;
+        (*s).promise_read = null_mut();
+        if nread < 0 && nread != super::stream::UV_ENOBUFS {
+            promise_resolve(
+                mk_except_err(crate::io::lean_decode_uv_error(nread as c_int, null_mut())),
+                promise,
+            );
+        } else {
+            promise_resolve(mk_except_ok(lean_box(0)), promise);
+        }
+        lean_dec(promise);
+        lean_dec(obj);
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.waitReadable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_wait_readable(socket: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let s = obj_of(socket);
+        let (promise, r);
+        {
+            let _g = Guard::new();
+            if !(*s).promise_read.is_null() {
+                return io_result_mk_uv_error(super::stream::UV_EALREADY);
+            }
+            promise = mk_mt_promise();
+            (*s).promise_read = promise;
+            lean_inc(promise);
+            lean_inc(socket);
+            r = udp_ev::recv_start(s as *mut Udp, readable_alloc, readable_cb);
+            if r < 0 {
+                (*s).promise_read = null_mut();
+            }
+        }
+        if r < 0 {
+            lean_dec(promise);
+            lean_dec(promise);
+            lean_dec(socket);
+            return io_result_mk_uv_error(r);
+        }
+        lean_io_result_mk_ok(promise)
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.cancelRecv (socket : @& Socket) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_cancel_recv(socket: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let s = obj_of(socket);
+        let (mut promise, mut arr) = (null_mut(), null_mut());
+        {
+            let _g = Guard::new();
+            if !(*s).promise_read.is_null() {
+                udp_ev::recv_stop(s as *mut Udp);
+                promise = (*s).promise_read;
+                arr = (*s).byte_array;
+                (*s).promise_read = null_mut();
+                (*s).byte_array = null_mut();
+            }
+        }
+        if !promise.is_null() {
+            lean_dec(promise);
+            if !arr.is_null() {
+                lean_dec(arr);
+            }
+            lean_dec(socket);
+        }
+        lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+unsafe fn addr_result(r: Result<libc::sockaddr_storage, c_int>) -> lean_obj_res {
+    unsafe {
+        match r {
+            Ok(ss) => match sockaddr_to_socket_address(&ss as *const _ as *const libc::sockaddr) {
+                Some(a) => lean_io_result_mk_ok(a),
+                None => io_result_mk_uv_error(-libc::EAFNOSUPPORT),
+            },
+            Err(e) => io_result_mk_uv_error(e),
+        }
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.getPeerName (socket : @& Socket) : IO SocketAddress`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_getpeername(socket: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let r = {
+            let _g = Guard::new();
+            udp_ev::getpeername(obj_of(socket) as *mut Udp)
+        };
+        addr_result(r)
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.getSockName (socket : @& Socket) : IO SocketAddress`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_getsockname(socket: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let r = {
+            let _g = Guard::new();
+            udp_ev::getsockname(obj_of(socket) as *mut Udp)
+        };
+        addr_result(r)
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.setBroadcast (socket : @& Socket) (on : Bool) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_set_broadcast(
+    socket: b_lean_obj_arg,
+    enable: u8,
+) -> lean_obj_res {
+    unsafe {
+        let r = {
+            let _g = Guard::new();
+            udp_ev::set_broadcast(obj_of(socket) as *mut Udp, enable != 0)
+        };
+        unit_result(r)
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.setMulticastLoop (socket : @& Socket) (on : Bool) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_loop(
+    socket: b_lean_obj_arg,
+    enable: u8,
+) -> lean_obj_res {
+    unsafe {
+        let r = {
+            let _g = Guard::new();
+            udp_ev::set_multicast_loop(obj_of(socket) as *mut Udp, enable as c_int)
+        };
+        unit_result(r)
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.setMulticastTTL (socket : @& Socket) (ttl : UInt32) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_ttl(
+    socket: b_lean_obj_arg,
+    ttl: u32,
+) -> lean_obj_res {
+    unsafe {
+        let r = {
+            let _g = Guard::new();
+            udp_ev::set_multicast_ttl(obj_of(socket) as *mut Udp, ttl as c_int)
+        };
+        unit_result(r)
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.setTTL (socket : @& Socket) (ttl : UInt32) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_set_ttl(
+    socket: b_lean_obj_arg,
+    ttl: u32,
+) -> lean_obj_res {
+    unsafe {
+        let r = {
+            let _g = Guard::new();
+            udp_ev::set_ttl(obj_of(socket) as *mut Udp, ttl as c_int)
+        };
+        unit_result(r)
+    }
+}
+
+/// The text form of an `IPAddr`, as `lean_ip_addr_ntop`.
+unsafe fn ip_text(ip: b_lean_obj_arg) -> Vec<u8> {
+    unsafe {
+        let (family, bytes) = ip_addr_to_bytes(ip);
+        super::inet::uv_inet_ntop(family, &bytes, 46)
+            .unwrap_or_default()
+            .into_bytes()
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.setMembership (socket : @& Socket) (multicastAddr : @& IPAddr) (interfaceAddr : @& Option IPAddr) (membership : UInt8) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_set_membership(
+    socket: b_lean_obj_arg,
+    multicast: b_lean_obj_arg,
+    interface: b_lean_obj_arg,
+    membership: u8,
+) -> lean_obj_res {
+    unsafe {
+        let m = ip_text(multicast);
+        let i = if lean_is_scalar(interface) {
+            None
+        } else {
+            Some(ip_text(lean_ctor_get(interface, 0)))
+        };
+        let r = {
+            let _g = Guard::new();
+            udp_ev::set_membership(obj_of(socket) as *mut Udp, &m, i.as_deref(), membership)
+        };
+        unit_result(r)
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.setMulticastInterface (socket : @& Socket) (interfaceAddr : @& IPAddr) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_interface(
+    socket: b_lean_obj_arg,
+    interface: b_lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let i = ip_text(interface);
+        let r = {
+            let _g = Guard::new();
+            udp_ev::set_multicast_interface(obj_of(socket) as *mut Udp, &i)
+        };
+        unit_result(r)
+    }
+}

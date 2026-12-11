@@ -1,0 +1,1059 @@
+//! Lean/Data/Json/Basic.lean: JSON numbers (a mantissa and a decimal exponent) and the accessors
+//! of `Json` values (objects are `Std.TreeMap.Raw String Json` by `compare`).
+
+use lean_containers::TreeMapExt;
+use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Except, ExceptApi};
+use lean_types::lean::data::json::basic::{Json, JsonApi, JsonNumber, JsonNumberApi, JsonView};
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use lean_types::lean_std::data::tree_map::raw::basic::Raw;
+use lean_types::prelude::*;
+use lean_types::{Boxed, BoxedApi, List, Prod, ProdApi};
+use std::cmp::Ordering;
+
+type Obj_ = Raw<LString, Json>;
+type Map = TreeMap<LString, Json>;
+
+fn nat(n: u64) -> Nat {
+    Nat::from_u64(n)
+}
+fn int(n: i64) -> Int {
+    Int::from_i64(n)
+}
+fn pow10(k: &Nat) -> Nat {
+    let mut r = nat(1);
+    let mut i = nat(0);
+    let ten = nat(10);
+    while &i < k {
+        r = r.mul(&ten);
+        i = i.add(&nat(1));
+    }
+    r
+}
+/// `String`'s `compare` (by code points, the order of their UTF-8 bytes).
+fn cmp(a: &LString, b: &LString) -> Ordering {
+    a.as_str().cmp(b.as_str())
+}
+fn map(kvs: &Obj_) -> &Map {
+    Map::cast_ref(kvs.as_obj())
+}
+fn err<T: Value>(msg: &str) -> Except<LString, T> {
+    Except::error(LString::new(msg))
+}
+
+/// `JsonNumber.fromNat n`.
+pub fn from_nat(n: Nat) -> JsonNumber {
+    JsonNumber::mk(n.to_int(), nat(0))
+}
+/// `JsonNumber.fromInt n`.
+pub fn from_int(n: Int) -> JsonNumber {
+    JsonNumber::mk(n, nat(0))
+}
+/// `JsonNumber.shiftl ⟨m, e⟩ s`: `⟨m * 10^(s - e), e - s⟩`.
+pub fn shiftl(n: JsonNumber, s: &Nat) -> JsonNumber {
+    let (m, e) = (n.mantissa(), n.exponent());
+    JsonNumber::mk(m.mul(&pow10(&s.sub(e)).to_int()), e.sub(s))
+}
+/// `JsonNumber.shiftr ⟨m, e⟩ s`: `⟨m, e + s⟩`.
+pub fn shiftr(n: JsonNumber, s: &Nat) -> JsonNumber {
+    let m = n.mantissa().clone();
+    let e = n.exponent().add(s);
+    JsonNumber::mk(m, e)
+}
+/// `countDigits n`: decimal digits of `n` (1 for 0).
+fn count_digits(n: &Nat) -> Nat {
+    let (nine, ten) = (nat(9), nat(10));
+    let mut n = n.clone();
+    let mut digits = nat(1);
+    while n > nine {
+        n = n.div(&ten);
+        digits = digits.add(&nat(1));
+    }
+    digits
+}
+fn normalize_parts(n: &JsonNumber) -> (Int, Nat, Int) {
+    let (m, e) = (n.mantissa(), n.exponent());
+    if *m == int(0) {
+        return (int(0), nat(0), int(0));
+    }
+    let sign = if *m > int(0) { int(1) } else { int(-1) };
+    let mut m_abs = m.nat_abs();
+    let n_digits = count_digits(&m_abs);
+    let (ten, zero) = (nat(10), nat(0));
+    let mut i = nat(0);
+    while i < n_digits {
+        if m_abs.modulo(&ten) == zero {
+            m_abs = m_abs.div(&ten);
+        } else {
+            break;
+        }
+        i = i.add(&nat(1));
+    }
+    (sign, m_abs, e.to_int().neg().add(&n_digits.to_int()))
+}
+/// `JsonNumber.normalize n`: `(sign, mantissa without trailing zeros, exponent)`.
+pub fn normalize(n: JsonNumber) -> Prod<Int, Prod<Nat, Int>> {
+    let (s, m, e) = normalize_parts(&n);
+    Prod::new(s, Prod::new(m, e))
+}
+/// `JsonNumber.lt a b`.
+pub fn lt(a: JsonNumber, b: JsonNumber) -> bool {
+    let (as_, am, ae) = normalize_parts(&a);
+    let (bs, bm, be) = normalize_parts(&b);
+    if as_ != bs {
+        return as_ < bs;
+    }
+    if as_ == int(0) {
+        return false;
+    }
+    let ((am, ae), (bm, be)) = if as_ == int(-1) {
+        ((bm, be), (am, ae))
+    } else {
+        ((am, ae), (bm, be))
+    };
+    if ae < be {
+        return true;
+    }
+    if ae > be {
+        return false;
+    }
+    let (ad, bd) = (count_digits(&am), count_digits(&bm));
+    let (am, bm) = if ad < bd {
+        (am.mul(&pow10(&bd.sub(&ad))), bm)
+    } else {
+        (am, bm.mul(&pow10(&ad.sub(&bd))))
+    };
+    am < bm
+}
+/// `JsonNumber.toString n`: an integer as is; otherwise a decimal, with an exponent when it would
+/// have more than nine zeros after the point.
+pub fn to_string(n: JsonNumber) -> LString {
+    let (m, e) = (n.mantissa(), n.exponent());
+    if *e == nat(0) {
+        return LString::new(&m.to_string());
+    }
+    let sign = if *m >= int(0) { "" } else { "-" };
+    let m = m.nat_abs();
+    let exp = int(9).add(&count_digits(&m).to_int()).sub(&e.to_int());
+    let exp = if exp < int(0) { exp } else { int(0) };
+    let e2 = pow10(&e.sub(&exp.nat_abs()));
+    let left = m.div(&e2).to_string();
+    let rem = m.modulo(&e2);
+    if rem == nat(0) && exp == int(0) {
+        return LString::new(&format!("{sign}{left}"));
+    }
+    let r = e2.add(&rem).to_string();
+    let right = r[1..].trim_end_matches('0');
+    let exp = if exp == int(0) {
+        String::new()
+    } else {
+        format!("e{exp}")
+    };
+    LString::new(&format!("{sign}{left}.{right}{exp}"))
+}
+
+/// `strLt a b`.
+pub fn str_lt(a: &LString, b: &LString) -> bool {
+    a.as_str() < b.as_str()
+}
+/// `Json.isNull j`.
+pub fn is_null(j: &Json) -> bool {
+    matches!(j.view(), JsonView::Null)
+}
+/// `Json.getObj? j`.
+pub fn get_obj_q(j: Json) -> Except<LString, Obj_> {
+    match j.view() {
+        JsonView::Obj { kv_pairs } => Except::ok(kv_pairs.clone()),
+        _ => err("object expected"),
+    }
+}
+/// `Json.getArr? j`.
+pub fn get_arr_q(j: Json) -> Except<LString, LArray<Json>> {
+    match j.view() {
+        JsonView::Arr { elems } => Except::ok(elems.clone()),
+        _ => err("array expected"),
+    }
+}
+/// `Json.getStr? j`.
+pub fn get_str_q(j: Json) -> Except<LString, LString> {
+    match j.view() {
+        JsonView::Str { s } => Except::ok(s.clone()),
+        _ => err("String expected"),
+    }
+}
+/// `Json.getNat? j`: a number `⟨n, 0⟩` with `n ≥ 0`.
+pub fn get_nat_q(j: Json) -> Except<LString, Nat> {
+    match j.view() {
+        JsonView::Num { n } if *n.exponent() == nat(0) && *n.mantissa() >= int(0) => {
+            Except::ok(n.mantissa().nat_abs())
+        }
+        _ => err("Natural number expected"),
+    }
+}
+/// `Json.getInt? j`: a number `⟨i, 0⟩`.
+pub fn get_int_q(j: Json) -> Except<LString, Int> {
+    match j.view() {
+        JsonView::Num { n } if *n.exponent() == nat(0) => Except::ok(n.mantissa().clone()),
+        _ => err("Integer expected"),
+    }
+}
+/// `Json.getBool? j`.
+pub fn get_bool_q(j: &Json) -> Except<LString, Boxed<bool>> {
+    match j.view() {
+        JsonView::Bool { b } => Except::ok(Boxed::new(b)),
+        _ => err("Bool expected"),
+    }
+}
+/// `Json.getNum? j`.
+pub fn get_num_q(j: Json) -> Except<LString, JsonNumber> {
+    match j.view() {
+        JsonView::Num { n } => Except::ok(n.clone()),
+        _ => err("number expected"),
+    }
+}
+/// `Json.getObjVal? j k`.
+pub fn get_obj_val_q(j: Json, k: &LString) -> Except<LString, Json> {
+    match j.view() {
+        JsonView::Obj { kv_pairs } => match map(kv_pairs).get(cmp, k) {
+            Some(v) => Except::ok(v.clone()),
+            None => err(&format!("property not found: {}", k.as_str())),
+        },
+        _ => err("object expected"),
+    }
+}
+/// `Json.getArrVal? j i`.
+pub fn get_arr_val_q(j: Json, i: Nat) -> Except<LString, Json> {
+    match j.view() {
+        JsonView::Arr { elems } => match i.to_u64().and_then(|i| elems.get(i as usize)) {
+            Some(v) => Except::ok(v.clone()),
+            None => err(&format!("index out of bounds: {i}")),
+        },
+        _ => err("array expected"),
+    }
+}
+/// `Json.getObjValD j k`: the value, else `null`.
+pub fn get_obj_val_d(j: Json, k: &LString) -> Json {
+    match j.view() {
+        JsonView::Obj { kv_pairs } => map(kv_pairs)
+            .get(cmp, k)
+            .cloned()
+            .unwrap_or_else(Json::null),
+        _ => Json::null(),
+    }
+}
+/// `Json.setObjVal! j k v`; not an object panics as the original does.
+pub fn set_obj_val_bang(j: Json, k: LString, v: Json) -> Json {
+    match j.view() {
+        JsonView::Obj { kv_pairs } => {
+            let m = map(kv_pairs).clone().insert(cmp, k, v);
+            Json::obj_(Obj_::from_obj(m.into_obj()))
+        }
+        _ => crate::exports::lean_data_json_basic::originals::set_obj_val_bang(j, k, v),
+    }
+}
+/// `Json.mergeObj o₁ o₂`: `o₂`'s fields inserted into `o₁`, else `o₂`.
+pub fn merge_obj(a: Json, b: Json) -> Json {
+    match (a.view(), b.view()) {
+        (JsonView::Obj { kv_pairs: k1 }, JsonView::Obj { kv_pairs: k2 }) => {
+            let m = map(k2).foldl(map(k1).clone(), |m, k, v| {
+                m.insert(cmp, k.clone(), v.clone())
+            });
+            Json::obj_(Obj_::from_obj(m.into_obj()))
+        }
+        _ => b,
+    }
+}
+/// `Json.mkObj o`: the fields inserted in order.
+pub fn mk_obj(o: &List<Prod<LString, Json>>) -> Json {
+    let m = o.iter().fold(Map::empty(), |m, p| {
+        m.insert(cmp, p.fst().clone(), p.snd().clone())
+    });
+    Json::obj_(Obj_::from_obj(m.into_obj()))
+}
+
+// The rest of Lean/Data/Json/Basic.lean: the instances, floats, `Json`'s `BEq` and `Hashable`.
+
+lean_obj::import! {
+    /// `Float.ofScientific m s e`.
+    fn float_of_scientific(m: Nat, s: bool, e: Nat) -> f64 = "l_Float_ofScientific";
+    /// `Float.toString x`.
+    fn float_to_string(x: f64) -> LString = "lean_float_to_string";
+    pap fn json_number_from_nat_pap() -> lean_obj::closure::Closure = "l_Lean_JsonNumber_fromNat" / 1;
+    pap fn json_number_from_int_pap() -> lean_obj::closure::Closure = "l_Lean_JsonNumber_fromInt" / 1;
+    pap fn json_number_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_JsonNumber_toString" / 1;
+    pap fn json_number_hash_pap() -> lean_obj::closure::Closure = "l_Lean_instHashableJsonNumber_hash___boxed" / 1;
+    pap fn inst_ord_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_JsonNumber_instOrd___lam__0___boxed" / 2;
+    pap fn inst_repr_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_JsonNumber_instRepr___lam__0___boxed" / 2;
+    pap fn inst_of_scientific_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_JsonNumber_instOfScientific___lam__0___boxed" / 3;
+    pap fn inst_neg_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_JsonNumber_instNeg___lam__0" / 1;
+    pap fn inst_beq_private_1_pap() -> lean_obj::closure::Closure = "l_Lean_Json_instBEq___private__1___boxed" / 2;
+    pap fn inst_hashable_private_1_pap() -> lean_obj::closure::Closure = "l_Lean_Json_instHashable___private__1___boxed" / 1;
+    pap fn inst_coe_bool_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Json_instCoeBool___lam__0___boxed" / 1;
+    pap fn inst_coe_nat_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Json_instCoeNat___lam__0" / 1;
+    pap fn inst_coe_int_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Json_instCoeInt___lam__0" / 1;
+    pap fn inst_coe_string_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Json_instCoeString___lam__0" / 1;
+    pap fn inst_coe_array_structured_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Json_instCoeArrayStructured___lam__0" / 1;
+    pap fn inst_coe_raw_string_structured_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Json_instCoeRawStringStructured___lam__0" / 1;
+}
+
+/// An instance compiled as a closed closure: built once.
+macro_rules! closed_inst {
+    ($(#[$doc:meta])* $name:ident, $pap:ident) => {
+        $(#[$doc])*
+        pub fn $name() -> Obj {
+            static INST: lean_obj::LeanLazy<Obj> =
+                lean_obj::LeanLazy::new(|| Value::into_obj($pap()));
+            INST.get().clone()
+        }
+    };
+}
+
+/// `countDigits n` (the private entry).
+pub fn entry_count_digits(n: Nat) -> Nat {
+    count_digits(&n)
+}
+/// `countDigits.loop n digits`.
+pub fn count_digits_loop(n: Nat, digits: Nat) -> Nat {
+    let (nine, ten) = (nat(9), nat(10));
+    let (mut n, mut digits) = (n, digits);
+    while n > nine {
+        n = n.div(&ten);
+        digits = digits.add(&nat(1));
+    }
+    digits
+}
+
+/// `instDecidableEqJsonNumber.decEq a b` (derived: the mantissas, then the exponents).
+pub fn dec_eq_json_number(a: &JsonNumber, b: &JsonNumber) -> bool {
+    a.mantissa() == b.mantissa() && a.exponent() == b.exponent()
+}
+/// `instDecidableEqJsonNumber a b`.
+pub fn inst_dec_eq_json_number(a: &JsonNumber, b: &JsonNumber) -> bool {
+    dec_eq_json_number(a, b)
+}
+closed_inst!(
+    /// `instHashableJsonNumber`: `⟨instHashableJsonNumber.hash⟩`.
+    inst_hashable_json_number,
+    json_number_hash_pap
+);
+closed_inst!(
+    /// `JsonNumber.instCoeNat`: `⟨JsonNumber.fromNat⟩`.
+    inst_coe_nat_json_number,
+    json_number_from_nat_pap
+);
+closed_inst!(
+    /// `JsonNumber.instCoeInt`: `⟨JsonNumber.fromInt⟩`.
+    inst_coe_int_json_number,
+    json_number_from_int_pap
+);
+/// `JsonNumber.instOfNat n`: `⟨JsonNumber.fromNat n⟩`.
+pub fn inst_of_nat_json_number(n: Nat) -> JsonNumber {
+    from_nat(n)
+}
+/// `JsonNumber.ltProp` (a proposition's instance: erased).
+pub fn lt_prop() -> Obj {
+    Obj::boxed(0)
+}
+/// `JsonNumber.instDecidableLt a b`: `lt a b`.
+pub fn inst_decidable_lt(a: JsonNumber, b: JsonNumber) -> bool {
+    lt(a, b)
+}
+/// `JsonNumber.instOrd`'s `compare x y`: by `<` both ways (`Ordering` as its tag).
+pub fn inst_ord_lam_0(x: Obj, y: Obj) -> u8 {
+    let (x, y) = (JsonNumber::from_obj(x), JsonNumber::from_obj(y));
+    if lt(x.clone(), y.clone()) {
+        0
+    } else if lt(y, x) {
+        2
+    } else {
+        1
+    }
+}
+closed_inst!(
+    /// `JsonNumber.instOrd`.
+    inst_ord,
+    inst_ord_lam_0_pap
+);
+closed_inst!(
+    /// `JsonNumber.instToString`: `⟨JsonNumber.toString⟩`.
+    inst_to_string,
+    json_number_to_string_pap
+);
+/// `JsonNumber.instRepr`'s `reprPrec ⟨m, e⟩ _`: `Format.bracket "⟨" (repr m ++ "," ++ repr e) "⟩"`.
+pub fn inst_repr_lam_0(n: Obj, _prec: &Obj) -> Obj {
+    let n = JsonNumber::from_obj(n);
+    let m = text(&n.mantissa().to_string());
+    let e = text(&n.exponent().to_string());
+    bracket("⟨", app(app(m, text(",")), e), "⟩").into_obj()
+}
+closed_inst!(
+    /// `JsonNumber.instRepr`.
+    inst_repr,
+    inst_repr_lam_0_pap
+);
+/// `JsonNumber.instOfScientific`'s `ofScientific mantissa exponentSign decimalExponent`.
+pub fn inst_of_scientific_lam_0(mantissa: Obj, exponent_sign: u8, decimal_exponent: Obj) -> Obj {
+    of_scientific(
+        Nat::from_obj(mantissa),
+        exponent_sign != 0,
+        Nat::from_obj(decimal_exponent),
+    )
+    .into_obj()
+}
+fn of_scientific(mantissa: Nat, exponent_sign: bool, decimal_exponent: Nat) -> JsonNumber {
+    if exponent_sign {
+        JsonNumber::mk(mantissa.to_int(), decimal_exponent)
+    } else {
+        JsonNumber::mk(mantissa.mul(&pow10(&decimal_exponent)).to_int(), nat(0))
+    }
+}
+closed_inst!(
+    /// `JsonNumber.instOfScientific`.
+    inst_of_scientific,
+    inst_of_scientific_lam_0_pap
+);
+/// `JsonNumber.instNeg`'s `neg jn`: `⟨-jn.mantissa, jn.exponent⟩`.
+pub fn inst_neg_lam_0(jn: Obj) -> Obj {
+    neg(JsonNumber::from_obj(jn)).into_obj()
+}
+fn neg(jn: JsonNumber) -> JsonNumber {
+    JsonNumber::mk(jn.mantissa().neg(), jn.exponent().clone())
+}
+closed_inst!(
+    /// `JsonNumber.instNeg`.
+    inst_neg,
+    inst_neg_lam_0_pap
+);
+/// `JsonNumber.instInhabited`: `⟨0⟩`.
+pub fn inst_inhabited_json_number() -> JsonNumber {
+    from_nat(nat(0))
+}
+/// `JsonNumber.toFloat ⟨m, e⟩`: `(if m ≥ 0 then 1.0 else -1.0) * ofScientific m.natAbs true e`.
+pub fn to_float(n: JsonNumber) -> f64 {
+    let (m, e) = (n.mantissa(), n.exponent());
+    let sign = if *m >= int(0) { 1.0 } else { -1.0 };
+    sign * float_of_scientific(m.nat_abs(), true, e.clone())
+}
+/// `fromPositiveFloat! x`: through `x`'s string and `decodeScientificLitVal?`; a string that does
+/// not decode panics (the default `0`).
+pub fn from_positive_float_bang(x: f64) -> JsonNumber {
+    let s = float_to_string(x);
+    match lean_calls::init::meta::defs::decode_scientific_lit_val_q(&s)
+        .get()
+        .cloned()
+    {
+        Some(p) => {
+            let (m, rest) = (p.fst().clone(), p.snd().clone());
+            of_scientific(m, rest.fst().get(), rest.snd().clone())
+        }
+        None => {
+            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                &LString::new("Lean.Data.Json.Basic"),
+                &LString::new("_private.Lean.Data.Json.Basic.0.Lean.JsonNumber.fromPositiveFloat!"),
+                nat(164),
+                nat(12),
+                &LString::new(&format!("Failed to parse {}", s.as_str())),
+            );
+            let d = lean_types::init::prelude::Inhabited::mk(inst_inhabited_json_number());
+            lean_calls::init::prelude::panic::<JsonNumber>(&d, msg)
+        }
+    }
+}
+/// `JsonNumber.fromFloat? x`: `"NaN"`, `"Infinity"` or `"-Infinity"` for the non-finite floats;
+/// `0` for both zeros.
+pub fn from_float_q(x: f64) -> lean_types::init::core::Sum<LString, JsonNumber> {
+    if x.is_nan() {
+        lean_types::init::core::Sum::inl(LString::new("NaN"))
+    } else if x.is_infinite() {
+        lean_types::init::core::Sum::inl(LString::new(if x > 0.0 {
+            "Infinity"
+        } else {
+            "-Infinity"
+        }))
+    } else if x == 0.0 {
+        lean_types::init::core::Sum::inr(inst_inhabited_json_number())
+    } else if x < 0.0 {
+        lean_types::init::core::Sum::inr(neg(from_positive_float_bang(-x)))
+    } else {
+        lean_types::init::core::Sum::inr(from_positive_float_bang(x))
+    }
+}
+
+/// `Json.beq' a b`: structural, objects by size and each field's value.
+pub fn beq_prime(a: &Json, b: &Json) -> bool {
+    match (a.view(), b.view()) {
+        (JsonView::Null, JsonView::Null) => true,
+        (JsonView::Bool { b: x }, JsonView::Bool { b: y }) => x == y,
+        (JsonView::Num { n: x }, JsonView::Num { n: y }) => dec_eq_json_number(x, y),
+        (JsonView::Str { s: x }, JsonView::Str { s: y }) => x.as_str() == y.as_str(),
+        (JsonView::Arr { elems: x }, JsonView::Arr { elems: y }) => {
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(x, y)| beq_prime(x, y))
+        }
+        (JsonView::Obj { kv_pairs: x }, JsonView::Obj { kv_pairs: y }) => {
+            let (x, y) = (map(x), map(y));
+            let size = |m: &Map| m.foldl(0usize, |n, _, _| n + 1);
+            size(x) == size(y)
+                && x.foldl(true, |ok, k, fa| {
+                    ok && match y.get(cmp, k) {
+                        None => false,
+                        Some(fb) => beq_prime(fa, fb),
+                    }
+                })
+        }
+        _ => false,
+    }
+}
+/// `Json.instBEq`'s `beq`: `beq'`.
+pub fn inst_beq_private_1(a: &Json, b: &Json) -> bool {
+    beq_prime(a, b)
+}
+closed_inst!(
+    /// `Json.instBEq`.
+    inst_beq,
+    inst_beq_private_1_pap
+);
+/// `Json.hash' j`.
+pub fn hash_prime(j: &Json) -> u64 {
+    use lean_types::derive::Hashable;
+    let mix = slean_leanobj::statics::mix_hash;
+    match j.view() {
+        JsonView::Null => 11,
+        JsonView::Bool { b } => mix(13, b.hash()),
+        JsonView::Num { n } => mix(17, n.hash()),
+        JsonView::Str { s } => mix(19, s.hash()),
+        JsonView::Arr { elems } => mix(23, elems.iter().fold(7, |r, a| mix(r, hash_prime(a)))),
+        JsonView::Obj { kv_pairs } => mix(
+            29,
+            map(kv_pairs).foldl(7u64, |r, k, v| mix(r, mix(k.hash(), hash_prime(v)))),
+        ),
+        _ => unreachable!("Json has six constructors"),
+    }
+}
+/// `Json.instHashable`'s `hash`: `hash'`.
+pub fn inst_hashable_private_1(j: &Json) -> u64 {
+    hash_prime(j)
+}
+closed_inst!(
+    /// `Json.instHashable`.
+    inst_hashable,
+    inst_hashable_private_1_pap
+);
+/// `Json.instCoeNat`'s `fun n => Json.num n`.
+pub fn inst_coe_nat_lam_0(n: Obj) -> Obj {
+    Json::num(from_nat(Nat::from_obj(n))).into_obj()
+}
+/// `Json.instCoeInt`'s `fun n => Json.num n`.
+pub fn inst_coe_int_lam_0(n: Obj) -> Obj {
+    Json::num(from_int(Int::from_obj(n))).into_obj()
+}
+/// `Json.instCoeString`'s `Json.str`.
+pub fn inst_coe_string_lam_0(s: Obj) -> Obj {
+    Json::str(LString::from_obj(s)).into_obj()
+}
+/// `Json.instCoeBool`'s `Json.bool`.
+pub fn inst_coe_bool_lam_0(b: u8) -> Obj {
+    Json::bool(b != 0).into_obj()
+}
+closed_inst!(
+    /// `Json.instCoeNat`.
+    inst_coe_nat,
+    inst_coe_nat_lam_0_pap
+);
+closed_inst!(
+    /// `Json.instCoeInt`.
+    inst_coe_int,
+    inst_coe_int_lam_0_pap
+);
+closed_inst!(
+    /// `Json.instCoeString`.
+    inst_coe_string,
+    inst_coe_string_lam_0_pap
+);
+closed_inst!(
+    /// `Json.instCoeBool`.
+    inst_coe_bool,
+    inst_coe_bool_lam_0_pap
+);
+/// `Json.instOfNat n`: `⟨Json.num n⟩`.
+pub fn inst_of_nat(n: Nat) -> Json {
+    Json::num(from_nat(n))
+}
+/// `instInhabitedJson`: `Json.null`.
+pub fn inst_inhabited_json() -> Json {
+    Json::null()
+}
+/// `Json.instCoeArrayStructured`'s `Structured.arr`.
+pub fn inst_coe_array_structured_lam_0(a: Obj) -> Obj {
+    lean_types::lean::data::json::basic::Structured::arr(LArray::from_obj(a)).into_obj()
+}
+/// `Json.instCoeRawStringStructured`'s `Structured.obj`.
+pub fn inst_coe_raw_string_structured_lam_0(o: Obj) -> Obj {
+    lean_types::lean::data::json::basic::Structured::obj_(Obj_::from_obj(o)).into_obj()
+}
+closed_inst!(
+    /// `Json.instCoeArrayStructured`.
+    inst_coe_array_structured,
+    inst_coe_array_structured_lam_0_pap
+);
+closed_inst!(
+    /// `Json.instCoeRawStringStructured`.
+    inst_coe_raw_string_structured,
+    inst_coe_raw_string_structured_lam_0_pap
+);
+
+// Lean/Data/Json/Printer.lean.
+
+/// `escape s acc` into `out`: when a byte needs it (a control byte, `"`, `\`, any non-ASCII byte),
+/// `escapeAux` on each character (non-ASCII characters are kept as they are).
+fn escape_into(out: &mut String, s: &str) {
+    let need = s
+        .bytes()
+        .any(|b| b < 0x20 || b == b'"' || b == b'\\' || b >= 0x80);
+    if !need {
+        out.push_str(s);
+        return;
+    }
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            c if (c as u32) >= 0x20 => out.push(c),
+            c => {
+                let n = c as u32;
+                out.push_str("\\u");
+                for d in [n / 4096, (n % 4096) / 256, (n % 256) / 16, n % 16] {
+                    out.push(std::char::from_digit(d, 16).unwrap());
+                }
+            }
+        }
+    }
+}
+/// `Json.escape s acc`.
+pub fn escape(s: LString, acc: LString) -> LString {
+    if !need_escape(&s) {
+        return acc.append(s.as_str());
+    }
+    let mut piece = String::with_capacity(s.as_str().len() + 8);
+    escape_into(&mut piece, s.as_str());
+    acc.append(&piece)
+}
+/// `Json.renderString s acc`: `acc`, then `s` quoted and escaped.
+pub fn render_string(s: LString, acc: LString) -> LString {
+    let mut piece = String::with_capacity(s.as_str().len() + 10);
+    piece.push('"');
+    escape_into(&mut piece, s.as_str());
+    piece.push('"');
+    acc.append(&piece)
+}
+/// `Json.compress j`: compact JSON, objects' fields in key order (an explicit stack, as Lean's
+/// work queue, so deep values do not recurse).
+pub fn compress(j: Json) -> LString {
+    enum Item {
+        Json(Json),
+        Str(&'static str),
+        Key(LString),
+    }
+    let mut out = String::new();
+    let mut stack = vec![Item::Json(j)];
+    while let Some(item) = stack.pop() {
+        match item {
+            Item::Str(s) => out.push_str(s),
+            Item::Key(k) => {
+                out.push('"');
+                escape_into(&mut out, k.as_str());
+                out.push_str("\":");
+            }
+            Item::Json(j) => match j.view() {
+                JsonView::Null => out.push_str("null"),
+                JsonView::Bool { b } => out.push_str(if b { "true" } else { "false" }),
+                JsonView::Num { n } => out.push_str(to_string(n.clone()).as_str()),
+                JsonView::Str { s } => {
+                    out.push('"');
+                    escape_into(&mut out, s.as_str());
+                    out.push('"');
+                }
+                JsonView::Arr { elems } => {
+                    out.push('[');
+                    stack.push(Item::Str("]"));
+                    let elems: Vec<Json> = elems.iter().cloned().collect();
+                    let n = elems.len();
+                    for (i, e) in elems.into_iter().enumerate().rev() {
+                        if i + 1 < n {
+                            stack.push(Item::Str(","));
+                        }
+                        stack.push(Item::Json(e));
+                    }
+                }
+                JsonView::Obj { kv_pairs } => {
+                    out.push('{');
+                    stack.push(Item::Str("}"));
+                    let kvs: Vec<(LString, Json)> =
+                        map(kv_pairs).foldl(Vec::new(), |mut v, k, x| {
+                            v.push((k.clone(), x.clone()));
+                            v
+                        });
+                    let n = kvs.len();
+                    for (i, (k, v)) in kvs.into_iter().enumerate().rev() {
+                        if i + 1 < n {
+                            stack.push(Item::Str(","));
+                        }
+                        stack.push(Item::Json(v));
+                        stack.push(Item::Key(k));
+                    }
+                }
+            },
+        }
+    }
+    LString::new(&out)
+}
+
+// `Json.render` and `Json.pretty` (Lean/Data/Json/Printer.lean).
+
+use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
+
+fn text(s: &str) -> Format {
+    Format::text(LString::new(s))
+}
+fn app(a: Format, b: Format) -> Format {
+    Format::append(a, b)
+}
+/// `Format.joinSep fs sep`: `((f₀ ++ sep) ++ f₁) ++ …`.
+fn join_sep(fs: Vec<Format>, sep: &Format) -> Format {
+    let mut it = fs.into_iter();
+    match it.next() {
+        None => Format::nil(),
+        Some(first) => it.fold(first, |acc, f| app(app(acc, sep.clone()), f)),
+    }
+}
+/// `Format.bracket l f r`: `group (nest l.length (l ++ f ++ r))`.
+fn bracket(l: &str, f: Format, r: &str) -> Format {
+    let inner = app(app(text(l), f), text(r));
+    Format::group(
+        Format::nest(Int::from_i64(l.chars().count() as i64), inner),
+        FlattenBehavior::AllOrNone,
+    )
+}
+fn comma_line() -> Format {
+    app(text(","), Format::line())
+}
+fn quoted(s: &LString) -> String {
+    let mut out = String::from("\"");
+    escape_into(&mut out, s.as_str());
+    out.push('"');
+    out
+}
+fn render_u(j: &Json) -> Format {
+    match j.view() {
+        JsonView::Null => text("null"),
+        JsonView::Bool { b: true } => text("true"),
+        JsonView::Bool { b: false } => text("false"),
+        JsonView::Num { n } => Format::text(to_string(n.clone())),
+        JsonView::Str { s } => text(&quoted(s)),
+        JsonView::Arr { elems } => {
+            let fs: Vec<Format> = elems.iter().map(render_u).collect();
+            bracket("[", join_sep(fs, &comma_line()), "]")
+        }
+        JsonView::Obj { kv_pairs } => {
+            // `kvs.foldl (fun acc k j => renderKV k j :: acc) []`: the keys in reverse order.
+            let mut fs = map(kv_pairs).foldl(Vec::new(), |mut acc, k, v| {
+                // `renderString k ++ ":" ++ Format.line ++ render v`, all `Format` appends
+                let kv = app(
+                    app(app(text(&quoted(k)), text(":")), Format::line()),
+                    render_u(v),
+                );
+                acc.push(Format::group(kv, FlattenBehavior::AllOrNone));
+                acc
+            });
+            fs.reverse();
+            bracket("{", join_sep(fs, &comma_line()), "}")
+        }
+        _ => unreachable!("Json has six constructors"),
+    }
+}
+/// `Json.render j`.
+pub fn render(j: Json) -> Format {
+    render_u(&j)
+}
+/// `Json.pretty j lineWidth`.
+pub fn pretty(j: Json, line_width: &Nat) -> LString {
+    lean_calls::init::data::format::basic::pretty(
+        render_u(&j),
+        line_width,
+        Nat::small(0),
+        Nat::small(0),
+    )
+}
+
+// The rest of Lean/Data/Json/Printer.lean: the escape table, the work-queue helpers of
+// `compress`, and the instances.
+
+use lean_types::lean::data::json::printer::{
+    CompressWorkItemKind, CompressWorkItemQueue, CompressWorkItemQueueApi,
+};
+
+lean_obj::import! {
+    pap fn json_render_pap() -> lean_obj::closure::Closure = "l_Lean_Json_render" / 1;
+    pap fn inst_to_string_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Json_instToString___lam__0" / 1;
+}
+
+/// `escapeTable`: for each UTF-8 byte, whether a string containing it needs escaping (the
+/// control bytes, `"`, `\` and every non-ASCII byte).
+const ESCAPE_TABLE: [u8; 256] = {
+    let mut t = [0u8; 256];
+    let mut i = 0;
+    while i < 256 {
+        t[i] = (i < 0x20 || i == 0x22 || i == 0x5c || i >= 0x80) as u8;
+        i += 1;
+    }
+    t
+};
+/// `escapeTable` (its subtype's value, the byte array).
+pub fn escape_table() -> lean_obj::LByteArray {
+    static TABLE: lean_obj::LeanLazy<lean_obj::LByteArray> =
+        lean_obj::LeanLazy::new(|| lean_obj::LByteArray::from_slice(&ESCAPE_TABLE));
+    TABLE.get().clone()
+}
+/// `escapeAux acc c`: `"`, `\`, newline and carriage return escaped, the characters below
+/// `0x20` as `\u00XX`, the rest kept.
+pub fn escape_aux(acc: LString, c: char) -> LString {
+    let n = c as u32;
+    match c {
+        '"' => acc.append("\\\""),
+        '\\' => acc.append("\\\\"),
+        '\n' => acc.append("\\n"),
+        '\r' => acc.append("\\r"),
+        c if (0x20..=0x10ffff).contains(&n) => acc.push(c),
+        _ => {
+            let mut acc = acc.append("\\u");
+            for d in [n / 4096, (n % 4096) / 256, (n % 256) / 16, n % 16] {
+                acc = acc.push(nat_digit_char(d));
+            }
+            acc
+        }
+    }
+}
+/// `Nat.digitChar d` for a digit below 16 (`*` past it, as Lean's).
+fn nat_digit_char(d: u32) -> char {
+    std::char::from_digit(d, 16).unwrap_or('*')
+}
+/// `needEscape s`.
+pub fn need_escape(s: &LString) -> bool {
+    need_escape_go(s, nat(0))
+}
+/// `needEscape.go s i`: a byte at or after `i` that needs escaping.
+pub fn need_escape_go(s: &LString, i: Nat) -> bool {
+    let bytes = s.as_str().as_bytes();
+    let start = i
+        .to_u64()
+        .map_or(bytes.len(), |i| (i as usize).min(bytes.len()));
+    bytes[start..]
+        .iter()
+        .any(|b| ESCAPE_TABLE[*b as usize] != 0)
+}
+/// `Json.escape`'s fold step (`WellFounded.opaqueFix₃`'s functional): the character at `pos`
+/// escaped onto `acc`, then the recursion `rec` from the next position.
+pub fn escape_lam_0(end_pos: &Obj, s: &Obj, pos: &Obj, acc: Obj, rec: Obj) -> Obj {
+    let s = LString::cast_ref(s);
+    let (end_pos, pos) = (Nat::cast_ref(end_pos), Nat::cast_ref(pos));
+    if pos == end_pos {
+        return acc;
+    }
+    let i = pos.to_u64().unwrap_or(u64::MAX) as usize;
+    let c = s.as_str().get(i..).and_then(|t| t.chars().next());
+    let (c, len) = match c {
+        Some(c) => (c, c.len_utf8()),
+        // `String.decodeChar` off a character boundary: Lean's default character
+        None => ('A', 1),
+    };
+    let acc = escape_aux(LString::from_obj(acc), c);
+    let next = Nat::from_u64((i + len) as u64);
+    lean_obj::closure::Closure::from_obj(rec).apply4(
+        next.into_obj(),
+        acc.into_obj(),
+        Obj::boxed(0),
+        Obj::boxed(0),
+    )
+}
+
+/// `CompressWorkItemQueue.pushKind q kind`.
+pub fn queue_push_kind(
+    q: CompressWorkItemQueue,
+    kind: CompressWorkItemKind,
+) -> CompressWorkItemQueue {
+    let kinds = q.kinds().clone().push(lean_types::Boxed::new(kind));
+    q.with_kinds(kinds)
+}
+/// `CompressWorkItemQueue.pushValue q value`.
+pub fn queue_push_value(q: CompressWorkItemQueue, value: Json) -> CompressWorkItemQueue {
+    let values = q.values().clone();
+    let q = q.with_values(LArray::new());
+    q.with_values(values.push(value))
+}
+/// `CompressWorkItemQueue.pushObjectFieldKey q key`.
+pub fn queue_push_object_field_key(
+    q: CompressWorkItemQueue,
+    key: LString,
+) -> CompressWorkItemQueue {
+    let keys = q.object_field_keys().clone();
+    let q = q.with_object_field_keys(LArray::new());
+    q.with_object_field_keys(keys.push(key))
+}
+/// `CompressWorkItemQueue.popKind q h`: the last kind and the rest (`h`: the kinds are not empty).
+pub fn queue_pop_kind(
+    q: CompressWorkItemQueue,
+) -> Prod<lean_types::Boxed<CompressWorkItemKind>, CompressWorkItemQueue> {
+    let kinds = q.kinds().clone();
+    let q = q.with_kinds(LArray::new());
+    let kind = kinds
+        .get(kinds.len().wrapping_sub(1))
+        .cloned()
+        .expect("popKind: the kinds are not empty");
+    Prod::new(kind, q.with_kinds(pop_arr(kinds)))
+}
+/// `xs[xs.size - 1]!`.
+fn last_bang<T: Value + Clone>(xs: &LArray<T>, d: T) -> T {
+    match xs.len().checked_sub(1).and_then(|i| xs.get(i)) {
+        Some(x) => x.clone(),
+        None => {
+            let inh = lean_types::init::prelude::Inhabited::mk(d);
+            lean_calls::init::prelude::panic::<T>(&inh, LString::new("index out of bounds"))
+        }
+    }
+}
+/// `CompressWorkItemQueue.popValue! q`.
+pub fn queue_pop_value_bang(q: CompressWorkItemQueue) -> Prod<Json, CompressWorkItemQueue> {
+    let values = q.values().clone();
+    let q = q.with_values(LArray::new());
+    let v = last_bang(&values, Json::null());
+    Prod::new(v, q.with_values(pop_arr(values)))
+}
+/// `CompressWorkItemQueue.popObjectFieldKey! q`.
+pub fn queue_pop_object_field_key_bang(
+    q: CompressWorkItemQueue,
+) -> Prod<LString, CompressWorkItemQueue> {
+    let keys = q.object_field_keys().clone();
+    let q = q.with_object_field_keys(LArray::new());
+    let k = last_bang(&keys, LString::new(""));
+    Prod::new(k, q.with_object_field_keys(pop_arr(keys)))
+}
+/// `compress.go acc q`: the work queue run to the end.
+pub fn compress_go(acc: LString, q: CompressWorkItemQueue) -> LString {
+    use CompressWorkItemKind as K;
+    let mut acc = acc.as_str().to_string();
+    let mut q = q;
+    let fresh = |j: Json| {
+        CompressWorkItemQueue::mk(
+            LArray::from_vec(vec![
+                lean_types::Boxed::new(K::Comma),
+                lean_types::Boxed::new(K::Json),
+            ]),
+            LArray::from_vec(vec![j]),
+            LArray::new(),
+        )
+    };
+    let last_kind = |q: &CompressWorkItemQueue| q.kinds().iter().last().map(|k| k.get());
+    while !q.kinds().is_empty() {
+        let p = queue_pop_kind(q);
+        let (kind, rest) = (p.fst().get(), p.snd().clone());
+        q = rest;
+        match kind {
+            K::Json => {
+                let p = queue_pop_value_bang(q);
+                let (j, rest) = (p.fst().clone(), p.snd().clone());
+                q = rest;
+                match j.view() {
+                    JsonView::Null => acc.push_str("null"),
+                    JsonView::Bool { b } => acc.push_str(if b { "true" } else { "false" }),
+                    JsonView::Num { n } => acc.push_str(to_string(n.clone()).as_str()),
+                    JsonView::Str { s } => {
+                        acc.push('"');
+                        escape_into(&mut acc, s.as_str());
+                        acc.push('"');
+                    }
+                    JsonView::Arr { elems } => {
+                        q = queue_push_kind(q, K::ArrayEnd);
+                        let elems: Vec<Json> = elems.iter().cloned().collect();
+                        for e in elems.into_iter().rev() {
+                            q = queue_push_value(queue_push_kind(q, K::ArrayElem), e);
+                        }
+                        acc.push('[');
+                    }
+                    JsonView::Obj { kv_pairs } => {
+                        q = queue_push_kind(q, K::ObjectEnd);
+                        let kvs: Vec<(LString, Json)> =
+                            map(kv_pairs).foldl(Vec::new(), |mut v, k, x| {
+                                v.push((k.clone(), x.clone()));
+                                v
+                            });
+                        for (k, v) in kvs.into_iter().rev() {
+                            q = queue_push_value(
+                                queue_push_object_field_key(queue_push_kind(q, K::ObjectField), k),
+                                v,
+                            );
+                        }
+                        acc.push('{');
+                    }
+                    _ => unreachable!("Json has six constructors"),
+                }
+            }
+            K::ArrayElem => {
+                let p = queue_pop_value_bang(q);
+                let (j, rest) = (p.fst().clone(), p.snd().clone());
+                q = match last_kind(&rest) {
+                    None => fresh(j),
+                    Some(K::ArrayEnd) => queue_push_value(queue_push_kind(rest, K::Json), j),
+                    Some(_) => queue_push_value(
+                        queue_push_kind(queue_push_kind(rest, K::Comma), K::Json),
+                        j,
+                    ),
+                };
+            }
+            K::ArrayEnd => acc.push(']'),
+            K::ObjectField => {
+                let p = queue_pop_object_field_key_bang(q);
+                let (k, rest) = (p.fst().clone(), p.snd().clone());
+                let p = queue_pop_value_bang(rest);
+                let (j, rest) = (p.fst().clone(), p.snd().clone());
+                acc.push('"');
+                escape_into(&mut acc, k.as_str());
+                acc.push_str("\":");
+                q = match last_kind(&rest) {
+                    None => fresh(j),
+                    Some(K::ObjectEnd) => queue_push_value(queue_push_kind(rest, K::Json), j),
+                    Some(_) => queue_push_value(
+                        queue_push_kind(queue_push_kind(rest, K::Comma), K::Json),
+                        j,
+                    ),
+                };
+            }
+            K::ObjectEnd => acc.push('}'),
+            K::Comma => acc.push(','),
+        }
+    }
+    LString::new(&acc)
+}
+closed_inst!(
+    /// `Json.instToFormat`: `⟨render⟩`.
+    inst_to_format,
+    json_render_pap
+);
+/// `Json.instToString`'s `fun j => pretty j` (line width 80).
+pub fn inst_to_string_lam_0(j: Obj) -> Obj {
+    pretty(Json::from_obj(j), &nat(80)).into_obj()
+}
+closed_inst!(
+    /// `Json.instToString`: `⟨pretty⟩`.
+    inst_to_string_json,
+    inst_to_string_lam_0_pap
+);
+/// `xs.pop` (in place when `xs` is exclusive).
+fn pop_arr<T: Value>(mut xs: LArray<T>) -> LArray<T> {
+    xs.make_mut().pop();
+    xs
+}
+/// `instInhabitedJson.default`: `Json.null`.
+pub fn inst_inhabited_json_default() -> Json {
+    Json::null()
+}

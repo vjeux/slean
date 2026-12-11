@@ -1,0 +1,8 @@
+{"module": "Lake.Util.NativeLib", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Util.NativeLib","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Util_NativeLib"},
+{"boxed":"l_Lake_getSearchPath___boxed","by_library":{"Lake":4},"decl":"Lake.getSearchPath","form":"call","modules":1,"references":4,"symbol":"l_Lake_getSearchPath"},
+{"boxed":"l_Lake_nameToSharedLib___boxed","by_library":{"Lake":4},"decl":"Lake.nameToSharedLib","form":"call","modules":3,"references":4,"symbol":"l_Lake_nameToSharedLib"},
+{"boxed":"l_Lake_nameToStaticLib___boxed","by_library":{"Lake":7},"decl":"Lake.nameToStaticLib","form":"call","modules":2,"references":7,"symbol":"l_Lake_nameToStaticLib"},
+{"boxed":null,"by_library":{"Lake":14},"decl":"Lake.sharedLibExt","form":"global","modules":5,"references":14,"symbol":"l_Lake_sharedLibExt"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.sharedLibPathEnvVar","form":"global","modules":2,"references":3,"symbol":"l_Lake_sharedLibPathEnvVar"}
+]}

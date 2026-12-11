@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.Tactic.Do.ProofMode.Basic", "symbols": [
+{"boxed":null,"by_library":{"Lean":9},"decl":"Lean.Elab.Tactic.Do.ProofMode.Basic","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Elab_Tactic_Do_ProofMode_Basic"},
+{"boxed":"l_Lean_Elab_Tactic_Do_ProofMode_mStart___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.Do.ProofMode.mStart","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Do_ProofMode_mStart"},
+{"boxed":"l_Lean_Elab_Tactic_Do_ProofMode_mStartMVar___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.Do.ProofMode.mStartMVar","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Do_ProofMode_mStartMVar"},
+{"boxed":"l_Lean_Elab_Tactic_Do_ProofMode_mStartMainGoal___redArg___boxed","by_library":{"Lean":11},"decl":"Lean.Elab.Tactic.Do.ProofMode.mStartMainGoal._redArg","form":"call","modules":8,"references":11,"symbol":"l_Lean_Elab_Tactic_Do_ProofMode_mStartMainGoal___redArg"}
+]}

@@ -1,0 +1,7 @@
+{"module": "Lean.ParserCompiler.Attribute", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.ParserCompiler.Attribute","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_ParserCompiler_Attribute"},
+{"boxed":"l_Lean_ParserCompiler_CombinatorAttribute_getDeclFor_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.ParserCompiler.CombinatorAttribute.getDeclFor?","form":"call","modules":1,"references":1,"symbol":"l_Lean_ParserCompiler_CombinatorAttribute_getDeclFor_x3f"},
+{"boxed":"l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.ParserCompiler.CombinatorAttribute.runDeclFor._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.ParserCompiler.CombinatorAttribute.setDeclFor","form":"call","modules":1,"references":1,"symbol":"l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor"},
+{"boxed":"l_Lean_ParserCompiler_registerCombinatorAttribute___boxed","by_library":{"Lean":2},"decl":"Lean.ParserCompiler.registerCombinatorAttribute","form":"call","modules":2,"references":2,"symbol":"l_Lean_ParserCompiler_registerCombinatorAttribute"}
+]}

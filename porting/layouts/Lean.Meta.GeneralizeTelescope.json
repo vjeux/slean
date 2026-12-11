@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.GeneralizeTelescope", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.GeneralizeTelescope":2},"ctor":"Lean.Meta.GeneralizeTelescope.Entry.mk","field_reads":{"expr":{"Lean.Meta.GeneralizeTelescope":3},"modified":{"Lean.Meta.GeneralizeTelescope":1},"type":{"Lean.Meta.GeneralizeTelescope":2}},"fields":["expr","type","modified"],"matched_by":{"Lean.Meta.GeneralizeTelescope":3}}],"type":"Lean.Meta.GeneralizeTelescope.Entry"}
+]}

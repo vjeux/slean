@@ -1,0 +1,694 @@
+//! Port of Lean v4.36.0's `src/Lean/Parser/Types.lean` (Copyright Microsoft Corporation, Apache
+//! 2.0) on lean-obj's safe API and lean-types' views (SAFETY.md tier 3): the parser state and its
+//! operations, syntax stacks, errors, first-token sets and the parser cache. It replaces the
+//! unsafe port in `crate::parser::types` when its batch is switched on (spec 004 FR3); its
+//! declarations wait in ports.pending.txt until then.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LArray, LString, Nat};
+use lean_types::init::prelude::{
+    Name, PosRaw, PosRawApi, SourceInfo, SourceInfoApi, Syntax, SyntaxApi,
+};
+use lean_types::lean::parser::types::*;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+
+// ---------------------------------------------------------------------------------------------
+// Positions
+
+/// A byte position of an input in memory (always a scalar).
+pub fn pos_usize(p: &PosRaw) -> usize {
+    p.byte_idx()
+        .to_small()
+        .expect("a position inside an input fits a scalar")
+}
+
+/// The position `n`.
+pub fn pos(n: usize) -> PosRaw {
+    PosRaw::mk(Nat::small(n))
+}
+
+/// `maxPrec`.
+pub const MAX_PREC: usize = 1024;
+/// `argPrec`.
+pub const ARG_PREC: usize = 1023;
+/// `leadPrec`.
+pub const LEAD_PREC: usize = 1022;
+/// `minPrec`.
+pub const MIN_PREC: usize = 10;
+
+// ---------------------------------------------------------------------------------------------
+// InputContext
+
+/// `c.atEnd p`.
+pub fn input_at_end(c: &InputContext, p: usize) -> bool {
+    p >= pos_usize(c.end_pos())
+}
+
+/// `c.get p`: the character at `p`, `'A'` at an invalid position.
+pub fn input_get(c: &InputContext, p: usize) -> u32 {
+    slean_rt_std::string::utf8_get(c.input_string(), &Nat::small(p))
+}
+
+/// `c.next p`.
+pub fn input_next(c: &InputContext, p: usize) -> usize {
+    let s = c.input_string().as_bytes();
+    if p >= s.len() {
+        return p + 1;
+    }
+    p + slean_rt_std::string::utf8_width(s[p]).max(1)
+}
+
+/// `c.prev p`.
+pub fn input_prev(c: &InputContext, p: usize) -> usize {
+    pos_usize_of(&slean_rt_std::string::utf8_prev(
+        c.input_string(),
+        &Nat::small(p),
+    ))
+}
+
+fn pos_usize_of(n: &Nat) -> usize {
+    n.to_small()
+        .expect("a position inside an input fits a scalar")
+}
+
+/// `c.extract b e`.
+pub fn input_extract(c: &InputContext, b: usize, e: usize) -> LString {
+    slean_rt_std::string::utf8_extract(c.input_string(), &Nat::small(b), &Nat::small(e))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Error
+
+/// `expectedToString`.
+fn expected_to_string(es: &[LString]) -> String {
+    match es {
+        [] => String::new(),
+        [e] => e.as_str().to_string(),
+        [e1, e2] => format!("{} or {}", e1.as_str(), e2.as_str()),
+        [e, rest @ ..] => format!("{}, {}", e.as_str(), expected_to_string(rest)),
+    }
+}
+
+/// `Error.toString e`.
+pub fn error_to_string(e: &Error) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if !e.unexpected().as_str().is_empty() {
+        parts.push(e.unexpected().as_str().to_string());
+    }
+    let mut expected: Vec<LString> = e.expected().iter().cloned().collect();
+    if !expected.is_empty() {
+        // `qsort (· < ·)` then `eraseReps`: byte order, adjacent duplicates removed
+        expected.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+        expected.dedup_by(|a, b| a.as_bytes() == b.as_bytes());
+        parts.push(format!("expected {}", expected_to_string(&expected)));
+    }
+    parts.join("; ")
+}
+
+/// `Error.merge e₁ e₂`.
+pub fn error_merge(e1: &Error, e2: &Error) -> Error {
+    let unexpected = if e2.unexpected().as_str().is_empty() {
+        e1.unexpected().clone()
+    } else {
+        e2.unexpected().clone()
+    };
+    let expected = List::from_vec(
+        e1.expected()
+            .iter()
+            .chain(e2.expected().iter())
+            .cloned()
+            .collect(),
+    );
+    Error::mk(e2.unexpected_tk().clone(), unexpected, expected)
+}
+
+/// `{ expected := es }`.
+pub fn error_expected(es: List<LString>) -> Error {
+    Error::mk(Syntax::missing(), LString::new(""), es)
+}
+
+/// `{ unexpected := msg, expected := es }`.
+pub fn error_unexpected(msg: LString, es: List<LString>) -> Error {
+    Error::mk(Syntax::missing(), msg, es)
+}
+
+// ---------------------------------------------------------------------------------------------
+// SyntaxStack
+
+/// The accessible size of a stack (`size`).
+pub fn stack_size(st: &SyntaxStack) -> usize {
+    st.raw().len() - drop_of(st)
+}
+
+fn drop_of(st: &SyntaxStack) -> usize {
+    st.drop().to_small().expect("a stack depth fits a scalar")
+}
+
+/// `SyntaxStack.empty`.
+pub fn stack_empty() -> SyntaxStack {
+    SyntaxStack::mk(LArray::new(), Nat::small(0))
+}
+
+/// `stack.shrink n`: keeps the first `drop + n` elements.
+pub fn stack_shrink(st: SyntaxStack, n: usize) -> SyntaxStack {
+    let keep = drop_of(&st) + n;
+    if st.raw().len() <= keep {
+        return st;
+    }
+    let mut raw = st.raw().clone();
+    let st = st.with_raw(LArray::new());
+    {
+        let mut m = raw.make_mut();
+        while m.len() > keep {
+            m.pop();
+        }
+    }
+    st.with_raw(raw)
+}
+
+/// `stack.push a`.
+pub fn stack_push(st: SyntaxStack, a: Syntax) -> SyntaxStack {
+    let raw = st.raw().clone();
+    let st = st.with_raw(LArray::new());
+    st.with_raw(raw.push(a))
+}
+
+/// `stack.pop`: the last accessible element removed, if any.
+pub fn stack_pop(st: SyntaxStack) -> SyntaxStack {
+    if stack_size(&st) == 0 {
+        return st;
+    }
+    let mut raw = st.raw().clone();
+    let st = st.with_raw(LArray::new());
+    raw.make_mut().pop();
+    st.with_raw(raw)
+}
+
+/// `stack.back`: the last accessible element (Lean panics on an empty stack; this returns
+/// `missing`, Lean's `default`).
+pub fn stack_back(st: &SyntaxStack) -> Syntax {
+    if stack_size(st) > 0 {
+        st.raw()
+            .get(st.raw().len() - 1)
+            .cloned()
+            .unwrap_or_else(Syntax::missing)
+    } else {
+        Syntax::missing()
+    }
+}
+
+/// `stack.get! i`.
+pub fn stack_get(st: &SyntaxStack, i: usize) -> Syntax {
+    if i < stack_size(st) {
+        st.raw()
+            .get(drop_of(st) + i)
+            .cloned()
+            .unwrap_or_else(Syntax::missing)
+    } else {
+        Syntax::missing()
+    }
+}
+
+/// `stack.extract start stop`.
+pub fn stack_extract(st: &SyntaxStack, start: usize, stop: usize) -> LArray<Syntax> {
+    let d = drop_of(st);
+    let (b, e) = (
+        (d + start).min(st.raw().len()),
+        (d + stop).min(st.raw().len()),
+    );
+    let mut a = LArray::new();
+    for i in b..e.max(b) {
+        a = a.push(st.raw().get(i).cloned().expect("in bounds"));
+    }
+    a
+}
+
+// ---------------------------------------------------------------------------------------------
+// ParserState
+
+/// `s.hasError`.
+pub fn has_error(s: &ParserState) -> bool {
+    s.error_msg().get().is_some()
+}
+
+/// `s.stackSize`.
+pub fn state_stack_size(s: &ParserState) -> usize {
+    stack_size(s.stx_stack())
+}
+
+/// `s.pos` as a byte index.
+pub fn state_pos(s: &ParserState) -> usize {
+    pos_usize(s.pos())
+}
+
+/// Takes the stack out of `s` (leaving an empty one), so updating it does not copy it.
+fn take_stack(s: ParserState) -> (ParserState, SyntaxStack) {
+    let st = s.stx_stack().clone();
+    (s.with_stx_stack(stack_empty()), st)
+}
+
+/// `s.restore iniStackSz iniPos`.
+pub fn restore(s: ParserState, ini_stack_sz: usize, ini_pos: usize) -> ParserState {
+    let (s, st) = take_stack(s);
+    s.with_stx_stack(stack_shrink(st, ini_stack_sz))
+        .with_error_msg(LOption::none())
+        .with_pos(pos(ini_pos))
+}
+
+/// `s.setPos p`.
+pub fn set_pos(s: ParserState, p: usize) -> ParserState {
+    s.with_pos(pos(p))
+}
+
+/// `s.pushSyntax n`.
+pub fn push_syntax(s: ParserState, n: Syntax) -> ParserState {
+    let (s, st) = take_stack(s);
+    s.with_stx_stack(stack_push(st, n))
+}
+
+/// `s.popSyntax`.
+pub fn pop_syntax(s: ParserState) -> ParserState {
+    let (s, st) = take_stack(s);
+    s.with_stx_stack(stack_pop(st))
+}
+
+/// `s.shrinkStack iniStackSz`.
+pub fn shrink_stack(s: ParserState, ini_stack_sz: usize) -> ParserState {
+    let (s, st) = take_stack(s);
+    s.with_stx_stack(stack_shrink(st, ini_stack_sz))
+}
+
+/// `s.next c p`.
+pub fn next(s: ParserState, c: &InputContext, p: usize) -> ParserState {
+    set_pos(s, input_next(c, p))
+}
+
+/// `s.mkNode k iniStackSz`.
+pub fn mk_node(s: ParserState, k: Name, ini_stack_sz: usize) -> ParserState {
+    let size = state_stack_size(&s);
+    if has_error(&s) && size == ini_stack_sz {
+        return push_syntax(s, Syntax::missing());
+    }
+    let args = stack_extract(s.stx_stack(), ini_stack_sz, size);
+    let node = Syntax::node(SourceInfo::none(), k, args);
+    let s = shrink_stack(s, ini_stack_sz);
+    push_syntax(s, node)
+}
+
+/// `s.mkTrailingNode k iniStackSz`.
+pub fn mk_trailing_node(s: ParserState, k: Name, ini_stack_sz: usize) -> ParserState {
+    let size = state_stack_size(&s);
+    let args = stack_extract(s.stx_stack(), ini_stack_sz - 1, size);
+    let node = Syntax::node(SourceInfo::none(), k, args);
+    let s = shrink_stack(s, ini_stack_sz - 1);
+    push_syntax(s, node)
+}
+
+/// `s.setError e`.
+pub fn set_error(s: ParserState, e: Error) -> ParserState {
+    s.with_error_msg(LOption::some(e))
+}
+
+/// `s.mkError msg`.
+pub fn mk_error(s: ParserState, msg: &str) -> ParserState {
+    let s = set_error(s, error_expected(List::from_vec(vec![LString::new(msg)])));
+    push_syntax(s, Syntax::missing())
+}
+
+/// `s.mkUnexpectedError msg expected pushMissing`.
+pub fn mk_unexpected_error(
+    s: ParserState,
+    msg: LString,
+    expected: List<LString>,
+    push_missing: bool,
+) -> ParserState {
+    let s = set_error(s, error_unexpected(msg, expected));
+    if push_missing {
+        push_syntax(s, Syntax::missing())
+    } else {
+        s
+    }
+}
+
+/// `s.mkEOIError expected`.
+pub fn mk_eoi_error(s: ParserState, expected: List<LString>) -> ParserState {
+    mk_unexpected_error(s, LString::new("unexpected end of input"), expected, true)
+}
+
+/// `s.mkErrorsAt ex pos initStackSz?`.
+pub fn mk_errors_at(
+    s: ParserState,
+    ex: List<LString>,
+    p: usize,
+    init_stack_sz: Option<usize>,
+) -> ParserState {
+    let mut s = set_pos(s, p);
+    if let Some(sz) = init_stack_sz {
+        s = shrink_stack(s, sz);
+    }
+    let s = set_error(s, error_expected(ex));
+    push_syntax(s, Syntax::missing())
+}
+
+/// `s.mkErrorAt msg pos initStackSz?`.
+pub fn mk_error_at(
+    s: ParserState,
+    msg: &str,
+    p: usize,
+    init_stack_sz: Option<usize>,
+) -> ParserState {
+    mk_errors_at(s, List::from_vec(vec![LString::new(msg)]), p, init_stack_sz)
+}
+
+/// The position of a syntax tree's first token (`Syntax.getPos?`, original or synthetic info).
+fn syntax_pos(stx: &Syntax) -> Option<usize> {
+    use lean_types::init::prelude::{SourceInfoView, SyntaxView};
+    fn info_pos(i: &SourceInfo) -> Option<usize> {
+        match i.view() {
+            SourceInfoView::Original { pos: p, .. } => Some(pos_usize(p)),
+            SourceInfoView::Synthetic { pos: p, .. } => Some(pos_usize(p)),
+            _ => None,
+        }
+    }
+    match stx.view() {
+        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => info_pos(info),
+        SyntaxView::Node { info, args, .. } => {
+            info_pos(info).or_else(|| args.iter().find_map(syntax_pos))
+        }
+        SyntaxView::Missing => None,
+    }
+}
+
+/// `s.mkUnexpectedTokenErrors ex iniPos`.
+pub fn mk_unexpected_token_errors(
+    s: ParserState,
+    ex: List<LString>,
+    ini_pos: usize,
+) -> ParserState {
+    let tk = stack_back(s.stx_stack());
+    let p = if ini_pos > 0 {
+        ini_pos
+    } else {
+        syntax_pos(&tk).expect("a token with a position")
+    };
+    let s = set_pos(s, p);
+    let s = set_error(s, Error::mk(tk, LString::new(""), ex));
+    push_syntax(pop_syntax(s), Syntax::missing())
+}
+
+/// `s.mkUnexpectedTokenError msg iniPos`.
+pub fn mk_unexpected_token_error(s: ParserState, msg: &str, ini_pos: usize) -> ParserState {
+    mk_unexpected_token_errors(s, List::from_vec(vec![LString::new(msg)]), ini_pos)
+}
+
+/// `s.mkUnexpectedErrorAt msg pos`.
+pub fn mk_unexpected_error_at(s: ParserState, msg: &str, p: usize) -> ParserState {
+    mk_unexpected_error(set_pos(s, p), LString::new(msg), List::nil(), true)
+}
+
+/// The recovered errors then the current one, as `(position, error)` (`allErrors`, without the
+/// stacks the message does not use).
+pub fn all_errors(s: &ParserState) -> Vec<(usize, Error)> {
+    let mut v: Vec<(usize, Error)> = s
+        .recovered_errors()
+        .iter()
+        .map(|e: &Prod<PosRaw, Prod<SyntaxStack, Error>>| {
+            (pos_usize(e.fst()), e.snd().snd().clone())
+        })
+        .collect();
+    if let Some(e) = s.error_msg().get() {
+        v.push((state_pos(s), e.clone()));
+    }
+    v
+}
+
+// ---------------------------------------------------------------------------------------------
+// FirstTokens
+
+fn tokens_of(t: &FirstTokens) -> Vec<LString> {
+    match t.view() {
+        FirstTokensView::Tokens { a0 } | FirstTokensView::OptTokens { a0 } => {
+            a0.iter().cloned().collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn concat(a: &FirstTokens, b: &FirstTokens) -> List<LString> {
+    let mut v = tokens_of(a);
+    v.extend(tokens_of(b));
+    List::from_vec(v)
+}
+
+/// `FirstTokens.seq`.
+pub fn first_tokens_seq(a: &FirstTokens, b: &FirstTokens) -> FirstTokens {
+    use FirstTokensView as V;
+    match (a.view(), b.view()) {
+        (V::Epsilon, _) => b.clone(),
+        (V::OptTokens { .. }, V::OptTokens { .. }) => FirstTokens::opt_tokens(concat(a, b)),
+        (V::OptTokens { .. }, V::Tokens { .. }) => FirstTokens::tokens(concat(a, b)),
+        (V::OptTokens { .. }, V::Unknown) => FirstTokens::unknown(),
+        _ => a.clone(),
+    }
+}
+
+/// `FirstTokens.toOptional`.
+pub fn first_tokens_to_optional(a: &FirstTokens) -> FirstTokens {
+    match a.view() {
+        FirstTokensView::Tokens { a0 } => FirstTokens::opt_tokens(a0.clone()),
+        _ => a.clone(),
+    }
+}
+
+/// `FirstTokens.merge`.
+pub fn first_tokens_merge(a: &FirstTokens, b: &FirstTokens) -> FirstTokens {
+    use FirstTokensView as V;
+    match (a.view(), b.view()) {
+        (V::Epsilon, _) => first_tokens_to_optional(b),
+        (_, V::Epsilon) => first_tokens_to_optional(a),
+        (V::Tokens { .. }, V::Tokens { .. }) => FirstTokens::tokens(concat(a, b)),
+        (V::OptTokens { .. } | V::Tokens { .. }, V::OptTokens { .. } | V::Tokens { .. }) => {
+            FirstTokens::opt_tokens(concat(a, b))
+        }
+        _ => FirstTokens::unknown(),
+    }
+}
+
+/// `FirstTokens.toStr`.
+pub fn first_tokens_to_str(a: &FirstTokens) -> String {
+    let list = |l: &List<LString>| {
+        let v: Vec<&str> = l.iter().map(|s| s.as_str()).collect();
+        format!("[{}]", v.join(", "))
+    };
+    match a.view() {
+        FirstTokensView::Epsilon => "epsilon".into(),
+        FirstTokensView::Unknown => "unknown".into(),
+        FirstTokensView::Tokens { a0 } => list(a0),
+        FirstTokensView::OptTokens { a0 } => format!("?{}", list(a0)),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The parser cache
+
+/// `hash (k.pos, k.parserName)`: String.Pos.Raw's Hashable is derived, `mixHash 0 (hash byteIdx)`.
+pub fn cache_key_hash(k: &ParserCacheKey) -> u64 {
+    let byte_idx = match k.pos().byte_idx().to_small() {
+        Some(n) => n as u64,
+        None => slean_rt_std::nat::uint64_of_big_nat(k.pos().byte_idx()),
+    };
+    let hpos = slean_rt::hash::lean_uint64_mix_hash(0, byte_idx);
+    slean_rt::hash::lean_uint64_mix_hash(hpos, k.parser_name().hash())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Running parser functions
+
+/// The input context of a parser context.
+pub fn input_of(c: &ParserContext) -> &InputContext {
+    c.to_parser_context_core().to_input_context()
+}
+
+/// The cacheable part of a parser context.
+pub fn cacheable_of(c: &ParserContext) -> &CacheableParserContext {
+    c.to_parser_context_core().to_cacheable_parser_context()
+}
+
+/// `p c s` for a `ParserFn` closure.
+pub fn run(p: &lean_obj::closure::Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    ParserState::from_obj(p.apply2(c.clone().into_obj(), s.into_obj()))
+}
+
+/// `{ c with toCacheableParserContext := cc }`.
+pub fn with_cacheable(c: &ParserContext, cc: CacheableParserContext) -> ParserContext {
+    let core = c.to_parser_context_core().clone();
+    ParserContext::mk(core.with_to_cacheable_parser_context(cc))
+}
+
+/// `adaptCacheableContextFn f p c s`.
+pub fn adapt_cacheable_context_fn(
+    f: &lean_obj::closure::Closure,
+    p: &lean_obj::closure::Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let cc = CacheableParserContext::from_obj(f.apply1(cacheable_of(c).clone().into_obj()));
+    run(p, &with_cacheable(c, cc), s)
+}
+
+/// `{ s with stxStack.drop := d }`.
+fn with_drop(s: ParserState, d: usize) -> ParserState {
+    let (s, st) = take_stack(s);
+    s.with_stx_stack(st.with_drop(Nat::small(d)))
+}
+
+/// `withStackDrop drop p c s`.
+pub fn with_stack_drop(
+    drop: usize,
+    p: impl FnOnce(&ParserContext, ParserState) -> ParserState,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let init_drop = drop_of(s.stx_stack());
+    let s = p(c, with_drop(s, drop));
+    with_drop(s, init_drop)
+}
+
+/// `withResetCacheFn p c s`.
+pub fn with_reset_cache_fn(
+    p: impl FnOnce(&ParserContext, ParserState) -> ParserState,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    use lean_containers::hash_map::HashMapExt;
+    with_stack_drop(
+        0,
+        |c, s| {
+            let parser_cache = s.cache().parser_cache().clone();
+            let cache = s.cache().clone().with_parser_cache(HashMapExt::empty());
+            let s = p(c, s.with_cache(cache));
+            let cache = s.cache().clone().with_parser_cache(parser_cache);
+            s.with_cache(cache)
+        },
+        c,
+        s,
+    )
+}
+
+/// `adaptUncacheableContextFn f p c s`.
+pub fn adapt_uncacheable_context_fn(
+    f: &lean_obj::closure::Closure,
+    p: &lean_obj::closure::Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    with_reset_cache_fn(
+        |c, s| {
+            // The adapted context's environment belongs to the parser (e.g. withNamespaces' scoped
+            // entries for `open … in` inside a term): its changes are no command's writes, so they
+            // are not recorded (spec 030 FR9).
+            let core = slean_record::unrecorded(|| {
+                ParserContextCore::from_obj(f.apply1(c.to_parser_context_core().clone().into_obj()))
+            });
+            run(p, &ParserContext::mk(core), s)
+        },
+        c,
+        s,
+    )
+}
+
+/// `withCacheFn parserName p c s`.
+pub fn with_cache_fn(
+    parser_name: Name,
+    p: impl FnOnce(&ParserContext, ParserState) -> ParserState,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    use lean_containers::hash_map::HashMapExt;
+    let key = ParserCacheKey::mk(cacheable_of(c).clone(), parser_name, s.pos().clone());
+    if let Some(r) = s.cache().parser_cache().get(&key) {
+        let r = r.clone();
+        let s = push_syntax(s, r.stx().clone());
+        return s
+            .with_lhs_prec(r.lhs_prec().clone())
+            .with_pos(r.new_pos().clone())
+            .with_error_msg(r.error_msg().clone());
+    }
+    let init_stack_sz = s.stx_stack().raw().len();
+    let s = s
+        .with_lhs_prec(Nat::small(0))
+        .with_error_msg(LOption::none());
+    let s = with_stack_drop(init_stack_sz, p, c, s);
+    assert_eq!(
+        s.stx_stack().raw().len(),
+        init_stack_sz + 1,
+        "withCacheFn: unexpected stack growth"
+    );
+    let entry = ParserCacheEntry::mk(
+        stack_back(s.stx_stack()),
+        s.lhs_prec().clone(),
+        s.pos().clone(),
+        s.error_msg().clone(),
+    );
+    let pc = s.cache().parser_cache().clone();
+    let cache = s.cache().clone().with_parser_cache(HashMapExt::empty());
+    let s = s.with_cache(cache);
+    let cache = s.cache().clone().with_parser_cache(pc.insert(key, entry));
+    s.with_cache(cache)
+}
+
+/// `s.toErrorMsg ctx`.
+pub fn to_error_msg(ctx: &InputContext, s: &ParserState) -> LString {
+    let mut out = String::new();
+    for (p, err) in all_errors(s) {
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        let position =
+            lean_calls::lean::data::position::to_position(ctx.file_map().clone(), &pos(p));
+        let msg = lean_calls::lean::message::mk_error_string_with_pos(
+            ctx.file_name().clone(),
+            position,
+            &LString::new(&error_to_string(&err)),
+            LOption::none(),
+            &LOption::none(),
+            LOption::none(),
+        );
+        out.push_str(msg.as_str());
+    }
+    LString::new(&out)
+}
+
+/// `initCacheForInput input`.
+pub fn init_cache_for_input(input: &LString) -> ParserCache {
+    use lean_containers::hash_map::HashMapExt;
+    let size = input.as_bytes().len();
+    ParserCache::mk(
+        TokenCacheEntry::mk(pos(size + 1), pos(0), Syntax::missing()),
+        HashMapExt::empty(),
+    )
+}
+
+/// `c.substring b e`: `{ str := c.inputString, startPos := b, stopPos := min e c.endPos }`.
+pub fn input_substring(
+    c: &InputContext,
+    b: usize,
+    e: usize,
+) -> lean_types::init::prelude::SubstringRaw {
+    use lean_types::init::prelude::{SubstringRaw, SubstringRawApi};
+    SubstringRaw::mk(
+        c.input_string().clone(),
+        pos(b),
+        pos(e.min(pos_usize(c.end_pos()))),
+    )
+}
+
+/// `c.mkEmptySubstringAt p`.
+pub fn mk_empty_substring_at(
+    c: &InputContext,
+    p: usize,
+) -> lean_types::init::prelude::SubstringRaw {
+    input_substring(c, p, p)
+}

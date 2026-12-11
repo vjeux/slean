@@ -1,0 +1,3 @@
+{"module": "Lean.Server.Completion.CompletionCollectors", "types": [
+{"ctors":[{"built_by":{"Lean.Server.Completion.CompletionCollectors":1},"ctor":"_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.Context.mk","field_reads":{"completionInfoPos":{"Lean.Server.Completion.CompletionCollectors":1},"pos":{"Lean.Server.Completion.CompletionCollectors":1},"uri":{"Lean.Server.Completion.CompletionCollectors":1}},"fields":["uri","pos","completionInfoPos"],"matched_by":{"Lean.Server.Completion.CompletionCollectors":1}}],"type":"_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.Context"}
+]}

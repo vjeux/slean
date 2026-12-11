@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.Frontend", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Frontend":6},"ctor":"Lean.Elab.Frontend.State.mk","field_reads":{"cmdPos":{"Lean.Elab.Frontend":7},"commandState":{"Lean.Elab.Frontend":9},"commands":{"Lean.Elab.Frontend":5},"parserState":{"Lean.Elab.Frontend":5}},"fields":["commandState","parserState","cmdPos","commands"],"matched_by":{"Lean.Elab.Frontend":11}}],"type":"Lean.Elab.Frontend.State"},
+{"ctors":[{"built_by":{"Lean.Elab.Frontend":1},"ctor":"Lean.Elab.IncrementalState.mk","field_reads":{"initialSnap":{"Lean.Elab.Frontend":1},"inputCtx":{"Lean.Elab.Frontend":1},"toState":{"Lean.Elab.Frontend":1}},"fields":["toState","inputCtx","initialSnap"],"matched_by":{"Lean.Elab.Frontend":2}}],"type":"Lean.Elab.IncrementalState"},
+{"ctors":[{"built_by":{"Lean.Elab.Frontend":1},"ctor":"_private.Lean.Elab.Frontend.0.Lean.Elab.IncrSnapshot.mk","field_reads":{"initModIdxs":{"Lean.Elab.Frontend":2},"snap":{"Lean.Elab.Frontend":1}},"fields":["snap","initModIdxs"],"matched_by":{"Lean.Elab.Frontend":2}}],"type":"_private.Lean.Elab.Frontend.0.Lean.Elab.IncrSnapshot"}
+]}

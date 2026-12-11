@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.Proj", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.Proj","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_Proj"},
+{"boxed":"l_Lean_Meta_Grind_propagateProjEq___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.propagateProjEq","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_propagateProjEq"}
+]}

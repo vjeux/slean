@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.Do.Legacy", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Qq":1},"decl":"Lean.Elab.Do.Legacy","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Do_Legacy"},
+{"boxed":"l_Lean_Elab_Term_Do_elabDo___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Term.Do.elabDo","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Term_Do_elabDo"},
+{"boxed":"l_Lean_Elab_Term_Do_getLetDeclVars___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Term.Do.getLetDeclVars","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Term_Do_getLetDeclVars"},
+{"boxed":"l_Lean_Elab_Term_elabNestedAction___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Term.elabNestedAction._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Term_elabNestedAction___redArg"}
+]}

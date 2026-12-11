@@ -1,0 +1,162 @@
+{
+  "suite": "lean-bench",
+  "format": 1,
+  "toolchain": {
+    "spec": "~/slean-work/tc/slean-a92",
+    "dir": "~/slean-work/tc/slean-a92",
+    "version": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+    "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  },
+  "machine": {
+    "id": "epyc-genoa-40c",
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "started_utc": "2026-12-08T18:57:37Z",
+  "runs": 3,
+  "mathlib_dir": "mathlib-v4.36.0",
+  "elapsed_s": 535.597047015,
+  "total_wall_s": 81.271450114,
+  "benchmarks": [
+    {
+      "name": "mathlib/startup",
+      "category": "build",
+      "kind": "mathlib",
+      "ok": true,
+      "wall_s": 3.959593547,
+      "user_s": 2.199674,
+      "sys_s": 1.778524,
+      "max_rss_mib": 6840.1,
+      "samples": [
+        {
+          "wall_s": 5.526130934,
+          "user_s": 2.218521,
+          "sys_s": 1.885076,
+          "max_rss_mib": 6845.8,
+          "major_faults": 12
+        },
+        {
+          "wall_s": 4.02035325,
+          "user_s": 2.266233,
+          "sys_s": 1.774681,
+          "max_rss_mib": 6846.4,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 3.959593547,
+          "user_s": 2.199674,
+          "sys_s": 1.778524,
+          "max_rss_mib": 6840.1,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "mathlib/typeclass-grh",
+      "category": "elaboration",
+      "kind": "mathlib",
+      "ok": true,
+      "wall_s": 50.853440683,
+      "user_s": 50.987175,
+      "sys_s": 1.795904,
+      "max_rss_mib": 7154.6,
+      "samples": [
+        {
+          "wall_s": 51.613167724,
+          "user_s": 51.607211,
+          "sys_s": 1.85418,
+          "max_rss_mib": 7156.6,
+          "major_faults": 2
+        },
+        {
+          "wall_s": 50.853440683,
+          "user_s": 50.987175,
+          "sys_s": 1.795904,
+          "max_rss_mib": 7154.6,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 50.86737052,
+          "user_s": 50.75335,
+          "sys_s": 1.864282,
+          "max_rss_mib": 7153.5,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "mathlib/aesop",
+      "category": "tactics",
+      "kind": "mathlib",
+      "ok": true,
+      "wall_s": 17.411305439,
+      "user_s": 15.516981,
+      "sys_s": 1.812992,
+      "max_rss_mib": 7063.1,
+      "samples": [
+        {
+          "wall_s": 17.411305439,
+          "user_s": 15.516981,
+          "sys_s": 1.812992,
+          "max_rss_mib": 7063.1,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 17.495544922,
+          "user_s": 15.603674,
+          "sys_s": 1.816154,
+          "max_rss_mib": 7065.5,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 17.414805386,
+          "user_s": 15.536116,
+          "sys_s": 1.806792,
+          "max_rss_mib": 7062.9,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "mathlib/tactics",
+      "category": "tactics",
+      "kind": "mathlib",
+      "ok": true,
+      "wall_s": 9.047110445,
+      "user_s": 7.228532,
+      "sys_s": 1.7588819999999998,
+      "max_rss_mib": 7172.0,
+      "samples": [
+        {
+          "wall_s": 9.23604194,
+          "user_s": 7.372684,
+          "sys_s": 1.79656,
+          "max_rss_mib": 7174.6,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 9.409955592,
+          "user_s": 7.523426,
+          "sys_s": 1.8269790000000001,
+          "max_rss_mib": 7173.6,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 9.047110445,
+          "user_s": 7.228532,
+          "sys_s": 1.7588819999999998,
+          "max_rss_mib": 7172.0,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+{"module": "Lake.Util.Reservoir", "types": [
+{"ctors":[{"built_by":{"Lake.Config.Cache":3,"Lake.Reservoir":6,"Lake.Util.Reservoir":3},"ctor":"Lake.ReservoirResp.data","field_reads":{"a":{"Lake.Config.Cache":2,"Lake.Reservoir":2,"Lake.Util.Reservoir":1}},"fields":["a"],"matched_by":{"Lake.Config.Cache":2,"Lake.Reservoir":2,"Lake.Util.Reservoir":1}},{"built_by":{"Lake.Config.Cache":1,"Lake.Reservoir":2,"Lake.Util.Reservoir":1},"ctor":"Lake.ReservoirResp.error","field_reads":{"message":{"Lake.Config.Cache":2,"Lake.Reservoir":2,"Lake.Util.Reservoir":1},"status":{"Lake.Config.Cache":2,"Lake.Reservoir":2,"Lake.Util.Reservoir":1}},"fields":["status","message"],"matched_by":{"Lake.Config.Cache":2,"Lake.Reservoir":2,"Lake.Util.Reservoir":1}}],"type":"Lake.ReservoirResp"}
+]}

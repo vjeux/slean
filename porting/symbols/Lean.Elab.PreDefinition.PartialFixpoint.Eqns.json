@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.PreDefinition.PartialFixpoint.Eqns", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.PreDefinition.PartialFixpoint.Eqns","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_PreDefinition_PartialFixpoint_Eqns"},
+{"boxed":null,"by_library":{"Lean":10},"decl":"Lean.Elab.PartialFixpoint.eqnInfoExt","form":"global","modules":1,"references":10,"symbol":"l_Lean_Elab_PartialFixpoint_eqnInfoExt"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Elab.PartialFixpoint.instInhabitedEqnInfo.default","form":"global","modules":1,"references":6,"symbol":"l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default"},
+{"boxed":"l_Lean_Elab_PartialFixpoint_registerEqnsInfo___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.PartialFixpoint.registerEqnsInfo","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_PartialFixpoint_registerEqnsInfo"}
+]}

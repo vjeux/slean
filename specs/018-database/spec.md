@@ -1,0 +1,50 @@
+**ID**: `018-database` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: olean/db · **Builds on**: spec 001, spec 017
+
+# The knowledge database (slean-db)
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+slean-db replaces Lean's per-process import (mapping every `.olean` part and rebuilding the constant table and the extension indexes) with one memory-mapped, content-addressed file per dependency closure, built once and read lazily (DATABASE.md). It is only a faster way to get the same environment: whatever a file sees through the database, it would have seen through Lean's `importModules`. Its fingerprints are what slean's incremental build keys its reuse on (INCREMENTAL.md §6, §11), so they have to depend on content alone.
+
+## Terms
+
+- **Closure**: the modules a set of roots imports, transitively; one database per closure.
+- **Environment**: what a file's import list resolves to: module order, constants, extension entries and indexes.
+- **Fingerprint**: a 128-bit hash, serialization version 1 (`fp::FP_VERSION`, the tables of DATABASE.md "Fingerprints").
+- **Interface**: a constant's name, kind, universe parameters, type and, for exposed definitions, value and hints; a theorem's proof is never part of it.
+
+## Requirements
+
+- **FR1 — Lean's environments.** For an import list, the database MUST resolve the environment Lean's `importModules` builds: module order is the depth-first post-order of the imports (Init.Prelude first, the roots last), and every constant lookup gives the constant Lean finds.
+- **FR2 — Lean's indexes.** An index built from the database (instances, simp sets) MUST hold exactly the entries, in the same order, that Lean's `addImportedFn` builds for the same environment, node for node.
+- **FR3 — Content-addressed constant fingerprints.** A constant's interface and body fingerprints MUST be the fingerprints computed from the `.olean` files directly, in an unrelated term store, proofs included in the body.
+- **FR4 — Content-addressed extension entry fingerprints.** An extension entry's fingerprint MUST depend on the entry alone: the same module's entries get the same fingerprints in databases of different closures, and distinct entries get distinct ones.
+- **FR5 — Content-addressed index fingerprints.** An index's Merkle fingerprints MUST depend on the environment's content alone: the same environment in databases of different closures has the same roots node for node, and a larger environment changes them.
+- **FR6 — Store independence.** A name, level or expression MUST get the same fingerprint whatever term store and ids hold it.
+- **FR7 — One serialization.** The fingerprint tables a database stores MUST equal what the fingerprinter computes for the same terms.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `build_open_and_look_up` | integration |
+| FR2 | `instance_tree_is_leans`; `simp_trees_are_leans` | integration |
+| FR3 | `database_constant_fingerprints_are_content_hashes` | integration |
+| FR4 | `extension_entry_fingerprints_are_content_hashes` | integration |
+| FR5 | `index_merkle_fingerprints_are_content_hashes` | integration |
+| FR6 | `fingerprints_are_store_independent` | integration |
+| FR7 | `table_builder_matches_fingerprinter` | integration |
+
+The tests read the toolchain's `.olean` files (`LEAN_SYSROOT`, or `lean --print-prefix`).
+
+## Decision log
+
+### DEC-1 — One database per closure, environments resolved at query time
+
+A database stores each module's data once and resolves an environment when asked (a graph walk over the closure's modules, then filtering and ordering every lookup by that environment), so one file serves every file of the closure; nothing is precomputed per import list. Rejected: a database per import list (thousands of near-identical files for Mathlib). Dec 7, 2026.
+
+### DEC-2 — Fingerprints are content hashes, not ids
+
+The build track reuses results across processes and across closures, so a fingerprint can only depend on what it hashes: term-store ids and module indexes differ between closures. BLAKE3 over a fixed serialization (version 1), with binder names, binder infos and metadata included because they change elaboration. Dec 7, 2026.

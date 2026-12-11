@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Contradiction", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.PreDefinition.EqnsUtils":2,"Lean.Elab.Tactic.BuiltinTactic":2,"Lean.Meta.Match.Match":4,"Lean.Meta.Match.MatchEqs":2,"Lean.Meta.Match.SimpH":2,"Lean.Meta.Match.SolveOverlap":1},"ctor":"Lean.Meta.Contradiction.Config.mk","field_reads":{"emptyType":{"Lean.Meta.Tactic.Contradiction":4},"genDiseq":{"Lean.Meta.Tactic.Contradiction":4},"searchFuel":{"Lean.Meta.Tactic.Contradiction":4},"useDecide":{"Lean.Meta.Tactic.Contradiction":4}},"fields":["useDecide","emptyType","searchFuel","genDiseq"],"matched_by":{"Lean.Meta.Tactic.Contradiction":12}}],"type":"Lean.Meta.Contradiction.Config"}
+]}

@@ -1,0 +1,6 @@
+{"module": "Lean.Util.PtrSet", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Util.PtrSet","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Util_PtrSet"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.instBEqPtr._redArg._lam_0._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_instBEqPtr___redArg___lam__0___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.instHashablePtr._redArg._lam_0._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_instHashablePtr___redArg___lam__0___boxed"},
+{"boxed":"l_Lean_mkPtrSet___redArg___boxed","by_library":{"Aesop":1,"Batteries":1,"ImportGraph":1,"Lean":12,"Mathlib":2},"decl":"Lean.mkPtrSet._redArg","form":"call","modules":17,"references":17,"symbol":"l_Lean_mkPtrSet___redArg"}
+]}

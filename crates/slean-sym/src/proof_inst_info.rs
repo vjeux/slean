@@ -1,0 +1,209 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/ProofInstInfo.lean` (Copyright Amazon.com, Inc. or
+//! its affiliates, Apache 2.0): which arguments of a function are proofs or instances
+//! (`ProofInstInfo`), for constants and local declarations, cached in `Sym.State`, and the
+//! preprocessing of types for pattern matching (`preprocessType`).
+//!
+//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
+//! lean-calls and slean-meta's telescopes; its C entries are generated (`ports.txt`,
+//! `gen/exports.rs`).
+
+use crate::eta::eta_reduce_all;
+use crate::is_class::is_class;
+use crate::name;
+use lean_calls::lean::declaration::r_type as constant_info_type;
+use lean_calls::lean::environment::environment_find_q_;
+use lean_calls::lean::meta::basic::{get_type as fvar_id_get_type, mk_forall_f_vars};
+use lean_calls::lean::meta::infer_type::is_prop;
+use lean_calls::lean::meta::sym::sym_m::unfold_reducible;
+use lean_calls::lean::meta::transform::{beta_reduce, zeta_reduce};
+use lean_containers::PersistentHashMapExt;
+use lean_obj::{LArray, Value};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::declaration::ConstantInfo;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
+use lean_types::monad::{MetaM, SymM};
+use lean_types::prelude::*;
+use slean_core::rt::core_m::CoreOps;
+use slean_core::rt::views::ExprExt;
+use slean_meta::basic::MetaOps;
+
+type Res<T> = Result<T, Exception>;
+
+name! {
+    EQ = "Eq",
+    IFF = "Iff",
+}
+
+/// `e.cleanupAnnotations`'s head and arguments when it is `c` applied to `n` arguments.
+fn app_of_arity<'e>(e: &'e Expr, c: &Name, n: usize) -> Option<(&'e Expr, Vec<Expr>)> {
+    let f = e.get_app_fn();
+    match f.view() {
+        ExprView::Const { decl_name, .. } if decl_name == c && e.get_app_num_args() == n => {
+            Some((f, e.get_app_args()))
+        }
+        _ => None,
+    }
+}
+
+/// `preprocessType type zetaReduceLHSOnly zetaDelta`: the type with reducible constants
+/// unfolded, beta-reduced, zeta-reduced (only the left-hand side of an equation or `Iff`
+/// under the binders, when `zetaReduceLHSOnly`) and eta-reduced.
+pub fn preprocess_type(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+    zeta_reduce_lhs_only: bool,
+    zeta_delta: bool,
+) -> Res<Expr> {
+    let ty = unfold_reducible(m, ty)?;
+    let ty = beta_reduce(m.inner_mut(), ty)?;
+    let ty = if zeta_reduce_lhs_only {
+        let outer = ty.clone();
+        m.forall_telescope(ty, false, move |m, xs, body| {
+            let body = cleanup_annotations(&body);
+            let xs = LArray::from_vec(xs.to_vec());
+            if let Some((f, args)) = app_of_arity(&body, EQ.get(), 3) {
+                let lhs = zeta_reduce(m, args[1].clone(), zeta_delta, true, true)?;
+                let e = Expr::app(
+                    Expr::app(Expr::app(f.clone(), args[0].clone()), lhs),
+                    args[2].clone(),
+                );
+                // `mkForallFVars xs e` (usedOnly false; usedLetOnly and generalizeNondepLet true;
+                // binderInfoForMVars `.implicit`).
+                return mk_forall_f_vars(m, &xs, e, false, true, true, 1);
+            }
+            if let Some((f, args)) = app_of_arity(&body, IFF.get(), 2) {
+                let lhs = zeta_reduce(m, args[0].clone(), zeta_delta, true, true)?;
+                let e = Expr::app(Expr::app(f.clone(), lhs), args[1].clone());
+                return mk_forall_f_vars(m, &xs, e, false, true, true, 1);
+            }
+            zeta_reduce(m, outer, zeta_delta, true, true)
+        })?
+    } else {
+        zeta_reduce(m, ty, zeta_delta, true, true)?
+    };
+    eta_reduce_all(m.inner_mut(), ty)
+}
+
+/// `e.cleanupAnnotations` (`match_expr`'s discriminant): `mdata` and `optParam`-like
+/// annotations removed from the head.
+fn cleanup_annotations(e: &Expr) -> Expr {
+    lean_calls::lean::expr::cleanup_annotations(e.clone())
+}
+
+/// `mkProofInstArgInfo? xs`: for each argument, whether it is a proof or an instance; `none`
+/// when none is.
+pub fn mk_proof_inst_arg_info_q(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<LOption<ProofInstInfo>> {
+    let env = m.inner().env();
+    let mut args_info = Vec::new();
+    let mut found = false;
+    for x in xs {
+        let ty = m.infer_type(x.clone())?;
+        let is_instance = is_class(env.clone(), &ty).get().is_some();
+        let is_proof = is_prop(m, ty)?;
+        if is_instance || is_proof {
+            found = true;
+        }
+        args_info.push(ProofInstArgInfo::mk(is_proof, is_instance));
+    }
+    if found {
+        Ok(LOption::some(ProofInstInfo::mk(LArray::from_vec(
+            args_info,
+        ))))
+    } else {
+        Ok(LOption::none())
+    }
+}
+
+/// `getConstInfo declName` in `MetaM`.
+fn get_const_info(m: &mut MetaM<'_>, decl_name: &Name) -> Res<ConstantInfo> {
+    let env = m.inner().env();
+    match environment_find_q_(env, decl_name.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(info) => Ok(info),
+        None => slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
+    }
+}
+
+/// `mkProofInstInfo? declName`: [`mk_proof_inst_arg_info_q`] on the arguments of the
+/// preprocessed type of `declName`.
+pub fn mk_proof_inst_info_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<LOption<ProofInstInfo>> {
+    let info = get_const_info(m, &decl_name)?;
+    let ty = preprocess_type(m, constant_info_type(&info), false, false)?;
+    m.forall_telescope_reducing(ty, false, false, |m, xs, _| mk_proof_inst_arg_info_q(m, xs))
+}
+
+/// `getProofInstInfo? declName`, cached in `Sym.State.proofInstInfo`.
+pub fn get_proof_inst_info_q(s: &mut SymM<'_>, decl_name: Name) -> Res<LOption<ProofInstInfo>> {
+    type Cache = PersistentHashMap<Name, LOption<ProofInstInfo>>;
+    if let Some(r) = s.with_state(|st| {
+        Cache::cast_ref(st.proof_inst_info())
+            .find(&decl_name)
+            .cloned()
+    }) {
+        return Ok(r);
+    }
+    let r = mk_proof_inst_info_q(s.inner_mut(), decl_name.clone())?;
+    s.state().update(|st| {
+        let c = Cache::from_obj(st.proof_inst_info().clone()).insert(decl_name, r.clone());
+        st.with_proof_inst_info(c.into_obj())
+    });
+    Ok(r)
+}
+
+/// `getProofInstInfoOfFVar? fvarId`, cached in `Sym.State.proofInstInfoFVar`.
+pub fn get_proof_inst_info_of_fvar_q(
+    s: &mut SymM<'_>,
+    fvar_id: FVarId,
+) -> Res<LOption<ProofInstInfo>> {
+    type Cache = PersistentHashMap<FVarId, LOption<ProofInstInfo>>;
+    if let Some(r) = s.with_state(|st| {
+        Cache::cast_ref(st.proof_inst_info_f_var())
+            .find(&fvar_id)
+            .cloned()
+    }) {
+        return Ok(r);
+    }
+    let ty = fvar_id_get_type(s.inner_mut(), fvar_id.clone())?;
+    let r = s
+        .inner_mut()
+        .forall_telescope_reducing(ty, false, false, |m, xs, _| mk_proof_inst_arg_info_q(m, xs))?;
+    s.state().update(|st| {
+        let c = Cache::from_obj(st.proof_inst_info_f_var().clone()).insert(fvar_id, r.clone());
+        st.with_proof_inst_info_f_var(c.into_obj())
+    });
+    Ok(r)
+}
+
+/// `getProofInstInfoOfExpr? e`: for a constant or a free variable; `none` otherwise.
+pub fn get_proof_inst_info_of_expr_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<ProofInstInfo>> {
+    match e.view() {
+        ExprView::Const { decl_name, .. } => get_proof_inst_info_q(s, decl_name.clone()),
+        ExprView::Fvar { fvar_id } => get_proof_inst_info_of_fvar_q(s, fvar_id.clone()),
+        _ => Ok(LOption::none()),
+    }
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `mkProofInstArgInfo? xs`.
+pub fn entry_mk_proof_inst_arg_info_q(
+    m: &mut MetaM<'_>,
+    xs: &LArray<Expr>,
+) -> Res<LOption<ProofInstInfo>> {
+    let xs: Vec<Expr> = xs.iter().cloned().collect();
+    mk_proof_inst_arg_info_q(m, &xs)
+}
+
+/// `getProofInstInfoOfExpr? e`.
+pub fn entry_get_proof_inst_info_of_expr_q(
+    s: &mut SymM<'_>,
+    e: Expr,
+) -> Res<LOption<ProofInstInfo>> {
+    get_proof_inst_info_of_expr_q(s, &e)
+}

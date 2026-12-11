@@ -1,0 +1,10 @@
+{"module": "Lean.Server.Completion.EligibleHeaderDecls", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.EligibleHeaderDecls","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_Completion_EligibleHeaderDecls"},
+{"boxed":"l_Lean_Server_Completion_allowCompletion___boxed","by_library":{"Lean":3},"decl":"Lean.Server.Completion.allowCompletion","form":"call","modules":1,"references":3,"symbol":"l_Lean_Server_Completion_allowCompletion"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.forEligibleDeclsM._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_forEligibleDeclsM___redArg"},
+{"boxed":"l_Lean_Server_Completion_getCompletionKindForDecl___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.getCompletionKindForDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_getCompletionKindForDecl"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.getCompletionKindForDecl._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_getCompletionKindForDecl___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.getCompletionTagsForDecl._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_getCompletionTagsForDecl___boxed"},
+{"boxed":"l_Lean_Server_Completion_getCompletionTagsForDecl___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.getCompletionTagsForDecl._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_getCompletionTagsForDecl___redArg"},
+{"boxed":"l_Lean_Server_Completion_getEligibleHeaderDecls___boxed","by_library":{"Lean":2},"decl":"Lean.Server.Completion.getEligibleHeaderDecls","form":"call","modules":1,"references":2,"symbol":"l_Lean_Server_Completion_getEligibleHeaderDecls"}
+]}

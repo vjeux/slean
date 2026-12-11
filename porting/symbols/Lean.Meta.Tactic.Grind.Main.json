@@ -1,0 +1,21 @@
+{"module": "Lean.Meta.Tactic.Grind.Main", "symbols": [
+{"boxed":null,"by_library":{"Lean":9},"decl":"Lean.Meta.Tactic.Grind.Main","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Meta_Tactic_Grind_Main"},
+{"boxed":"l_Lean_Meta_Grind_GrindM_runAtGoal___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.GrindM.runAtGoal._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_GrindM_runAtGoal___redArg"},
+{"boxed":"l_Lean_Meta_Grind_GrindM_run___redArg___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Grind.GrindM.run._redArg","form":"call","modules":3,"references":6,"symbol":"l_Lean_Meta_Grind_GrindM_run___redArg"},
+{"boxed":"l_Lean_Meta_Grind_Result_hasFailed___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.Result.hasFailed","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_Grind_Result_hasFailed"},
+{"boxed":"l_Lean_Meta_Grind_Result_toMessageData___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.Grind.Result.toMessageData","form":"call","modules":5,"references":7,"symbol":"l_Lean_Meta_Grind_Result_toMessageData"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.assertExtra._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_assertExtra___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.checkUnusedActivations._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_checkUnusedActivations___boxed"},
+{"boxed":"l_Lean_Meta_Grind_getDefaultExtensionState___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.getDefaultExtensionState._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_getDefaultExtensionState___redArg"},
+{"boxed":"l_Lean_Meta_Grind_getLiaExtensions___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.getLiaExtensions._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_getLiaExtensions___redArg"},
+{"boxed":"l_Lean_Meta_Grind_main___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.main","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Grind_main"},
+{"boxed":"l_Lean_Meta_Grind_mkDefaultParams___boxed","by_library":{"Lean":10},"decl":"Lean.Meta.Grind.mkDefaultParams","form":"call","modules":7,"references":10,"symbol":"l_Lean_Meta_Grind_mkDefaultParams"},
+{"boxed":"l_Lean_Meta_Grind_mkGoalCore___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.mkGoalCore","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_mkGoalCore"},
+{"boxed":"l_Lean_Meta_Grind_mkOnlyParams___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.mkOnlyParams","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_mkOnlyParams"},
+{"boxed":"l_Lean_Meta_Grind_mkParams___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.mkParams","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_mkParams"},
+{"boxed":"l_Lean_Meta_Grind_mkResult___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.mkResult","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Grind_mkResult"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Grind.mkResult._boxed","form":"closure","modules":3,"references":4,"symbol":"l_Lean_Meta_Grind_mkResult___boxed"},
+{"boxed":"l_Lean_Meta_Grind_processHypotheses___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.processHypotheses","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_Grind_processHypotheses"},
+{"boxed":"l___private_Lean_Meta_Tactic_Grind_Main_0__Lean_Meta_Grind_resolveDelayedMVarAssignments___boxed","by_library":{"Lean":1},"decl":"_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignments","form":"call","modules":1,"references":1,"symbol":"l___private_Lean_Meta_Tactic_Grind_Main_0__Lean_Meta_Grind_resolveDelayedMVarAssignments"},
+{"boxed":"l___private_Lean_Meta_Tactic_Grind_Main_0__Lean_Meta_Grind_withProtectedMCtx_finalize___boxed","by_library":{"Lean":1},"decl":"_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.withProtectedMCtx.finalize","form":"call","modules":1,"references":1,"symbol":"l___private_Lean_Meta_Tactic_Grind_Main_0__Lean_Meta_Grind_withProtectedMCtx_finalize"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.ExplicitBoxing", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.ExplicitBoxing":1},"ctor":"_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Ctx.mk","field_reads":{"currDecl":{"Lean.Compiler.LCNF.ExplicitBoxing":1},"currDeclResultType":{"Lean.Compiler.LCNF.ExplicitBoxing":6}},"fields":["currDecl","currDeclResultType"],"matched_by":{"Lean.Compiler.LCNF.ExplicitBoxing":7}}],"type":"_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Ctx"},
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.ExplicitBoxing":3},"ctor":"_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.State.mk","field_reads":{"auxDecls":{"Lean.Compiler.LCNF.ExplicitBoxing":2},"nextAuxIdx":{"Lean.Compiler.LCNF.ExplicitBoxing":2}},"fields":["auxDecls","nextAuxIdx"],"matched_by":{"Lean.Compiler.LCNF.ExplicitBoxing":3}}],"type":"_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.State"}
+]}

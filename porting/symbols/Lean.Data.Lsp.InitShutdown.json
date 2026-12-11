@@ -1,0 +1,8 @@
+{"module": "Lean.Data.Lsp.InitShutdown", "symbols": [
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Data.Lsp.InitShutdown","form":"init","modules":2,"references":2,"symbol":"initialize_Lean_Data_Lsp_InitShutdown"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Lsp.instFromJsonClientInfo.fromJson","form":"call","modules":2,"references":2,"symbol":"l_Lean_Lsp_instFromJsonClientInfo_fromJson"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Lsp.instFromJsonInitializationOptions.fromJson","form":"call","modules":2,"references":2,"symbol":"l_Lean_Lsp_instFromJsonInitializationOptions_fromJson"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.instFromJsonInitializeResult.fromJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_instFromJsonInitializeResult_fromJson"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Lsp.instToJsonInitializeParams.toJson","form":"call","modules":2,"references":2,"symbol":"l_Lean_Lsp_instToJsonInitializeParams_toJson"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.instToJsonInitializeResult.toJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_instToJsonInitializeResult_toJson"}
+]}

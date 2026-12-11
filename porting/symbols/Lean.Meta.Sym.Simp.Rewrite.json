@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Sym.Simp.Rewrite", "symbols": [
+{"boxed":null,"by_library":{"Lean":15},"decl":"Lean.Meta.Sym.Simp.Rewrite","form":"init","modules":15,"references":15,"symbol":"initialize_Lean_Meta_Sym_Simp_Rewrite"},
+{"boxed":"l_Lean_Meta_Sym_Simp_Theorem_rewrite___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.Theorem.rewrite","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_Theorem_rewrite"},
+{"boxed":"l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed","by_library":{"Lean":17},"decl":"Lean.Meta.Sym.Simp.Theorems.rewrite","form":"call","modules":11,"references":17,"symbol":"l_Lean_Meta_Sym_Simp_Theorems_rewrite"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Simp.Theorems.rewrite._boxed","form":"closure","modules":3,"references":4,"symbol":"l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed"}
+]}

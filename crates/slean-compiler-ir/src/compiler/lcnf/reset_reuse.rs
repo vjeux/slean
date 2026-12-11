@@ -1,0 +1,421 @@
+//! Port of `Lean.Compiler.LCNF.ResetReuse` (`src/Lean/Compiler/LCNF/ResetReuse.lean`): `reset`/
+//! `reuse` pairs where a constructor cell dies before a compatible allocation (the `R`, `D` and
+//! `S` functions of "Counting Immutable Beans"). The context's sets are Rust data (spec 019 FR3);
+//! the pass structure stays Lean's.
+
+use crate::compiler::lcnf::propagate_borrow::{
+    decl_analyze_propagated_borrows, decl_apply_ownedness,
+};
+use crate::lcnf_m::{
+    code_update_alts, code_update_cont, code_update_jp, fun_decl_update, let_decl_update,
+    map_alts_code,
+};
+use lean_calls::lean::compiler::lcnf::{
+    basic as lb, compiler_m as lc, depends_on, live_vars, phase_ext,
+};
+use lean_containers::TreeSetExt;
+use lean_containers::hash_map::HashMapExt;
+use lean_containers::name::quick_cmp;
+use lean_obj::{LArray, Nat, Value};
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::compiler::lcnf::basic::{
+    AltView, ArgView, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl, DeclApi, DeclValue,
+    DeclValueView, FunDeclApi, LetDecl, LetValue, LetValueView, ParamApi, Purity, SignatureApi,
+};
+use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi;
+use lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, FVarId};
+use lean_types::lean_std::data::hash_map::basic::HashMap as LHashMap;
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use lean_types::{Boxed, BoxedApi, List, ListApi, OptionApi};
+use std::collections::HashSet;
+
+type Res<T> = Result<T, Exception>;
+const IMPURE: u8 = Purity::Impure as u8;
+
+slean_core::static_name! {
+    TOBJ_N = "tobj";
+}
+
+/// `ReuseM`'s `Context`.
+struct Ctx<'o> {
+    already_found: HashSet<FVarId>,
+    relaxed_reuse: bool,
+    ownedness: &'o LHashMap<FVarId, Boxed<Ownedness>>,
+}
+
+fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    quick_cmp(a.name(), b.name())
+}
+
+/// `{ x }` as an `FVarIdSet`.
+fn singleton(x: &FVarId) -> TreeSet<FVarId> {
+    TreeSet::<FVarId>::empty().insert(fvar_cmp, x.clone())
+}
+
+/// `Name.getPrefix`.
+fn get_prefix(n: &Name) -> Name {
+    match n.view() {
+        NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
+        _ => Name::anonymous(),
+    }
+}
+
+/// `Lean.Compiler.LCNF.mayReuse`.
+fn may_reuse(ctx: &Ctx<'_>, c1: &CtorInfo, c2: &CtorInfo) -> bool {
+    let (a, b) = (c1.view(), c2.view());
+    a.size == b.size
+        && a.usize == b.usize
+        && a.ssize == b.ssize
+        && (ctx.relaxed_reuse || get_prefix(a.name) == get_prefix(b.name))
+}
+
+/// `Lean.Compiler.LCNF.S`: `reset`/`reuse` of `x`'s cell in `c` (where `x` is dead).
+fn s(m: &mut CompilerM<'_>, ctx: &Ctx<'_>, x: &FVarId, info: &CtorInfo, c: &Code) -> Res<Code> {
+    let w = crate::lcnf_m::mk_fresh_fvar_id(m);
+    let (c, changed) = s_go(m, ctx, &w, info, c)?;
+    if changed {
+        let binder = lc::mk_fresh_binder_name(
+            m,
+            Name::str(Name::anonymous(), lean_obj::LString::new("_x")),
+        )?;
+        let decl = LetDecl::mk(
+            w,
+            binder,
+            Expr::r#const(TOBJ_N.get().clone(), List::nil()),
+            LetValue::reset(info.view().size.clone(), x.clone()),
+        );
+        crate::lcnf_m::modify_lctx(m, |l| {
+            lean_calls::lean::compiler::lcnf::l_ctx::add_let_decl(IMPURE, l, decl.clone())
+        });
+        Ok(Code::r#let(decl, c))
+    } else {
+        Ok(c)
+    }
+}
+
+/// `S.go`.
+fn s_go(
+    m: &mut CompilerM<'_>,
+    ctx: &Ctx<'_>,
+    w: &FVarId,
+    info: &CtorInfo,
+    c: &Code,
+) -> Res<(Code, bool)> {
+    match c.view() {
+        CodeView::Let { decl, k } => {
+            if let LetValueView::Ctor { i: info2, args } = decl.value().view() {
+                if may_reuse(ctx, info, info2) {
+                    let update = info.view().cidx != info2.view().cidx;
+                    let d = let_decl_update(
+                        m,
+                        decl,
+                        decl.r#type().clone(),
+                        LetValue::reuse(w.clone(), info2.clone(), update, args.clone()),
+                    );
+                    return Ok((Code::r#let(d, k.clone()), true));
+                }
+            }
+            let (k, changed) = s_go(m, ctx, w, info, k)?;
+            Ok((code_update_cont(c, k), changed))
+        }
+        CodeView::Jp { decl, k } => {
+            let (value, changed) = s_go(m, ctx, w, info, decl.value())?;
+            if changed {
+                let d =
+                    fun_decl_update(m, decl, decl.r#type().clone(), decl.params().clone(), value);
+                Ok((code_update_jp(c, d, k.clone()), true))
+            } else {
+                let (k, changed) = s_go(m, ctx, w, info, k)?;
+                Ok((code_update_cont(c, k), changed))
+            }
+        }
+        CodeView::Cases { cases } => {
+            let mut any = false;
+            let alts = map_alts_code(m, cases.view().alts, |m, code| {
+                let (code, changed) = s_go(m, ctx, w, info, code)?;
+                any |= changed;
+                Ok(code)
+            })?;
+            Ok((code_update_alts(c, alts), any))
+        }
+        CodeView::Sset { k, .. } | CodeView::Uset { k, .. } => {
+            let (k, changed) = s_go(m, ctx, w, info, k)?;
+            Ok((code_update_cont(c, k), changed))
+        }
+        _ => Ok((c.clone(), false)),
+    }
+}
+
+/// `Lean.Compiler.LCNF.isCtorUsing`.
+fn is_ctor_using(instr: &CodeDecl, x: &FVarId) -> bool {
+    match instr.view() {
+        CodeDeclView::Let { decl } => match decl.value().view() {
+            LetValueView::Ctor { args, .. } => {
+                let set = singleton(x);
+                args.iter()
+                    .any(|a| depends_on::arg_depends_on(IMPURE, a, &set))
+            }
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// `Lean.Compiler.LCNF.UseClassification`.
+#[derive(Clone, Copy, PartialEq)]
+enum Use {
+    OwnedArg,
+    Other,
+    None,
+}
+
+/// `Lean.Compiler.LCNF.classifyUse`.
+fn classify_use(m: &mut CompilerM<'_>, instr: &CodeDecl, x: &FVarId) -> Res<Use> {
+    let set = singleton(x);
+    if let CodeDeclView::Let { decl } = instr.view() {
+        match decl.value().view() {
+            LetValueView::Fap { r#fn, args } => {
+                if let Some(sig) = phase_ext::get_impure_signature_q(m.inner_mut(), r#fn.clone())?
+                    .get()
+                    .cloned()
+                {
+                    let mut result = Use::None;
+                    for (a, p) in args.iter().zip(sig.params().iter()) {
+                        if let ArgView::Fvar { fvar_id } = a.view() {
+                            if fvar_id == x {
+                                result = match (result, p.borrow()) {
+                                    (Use::OwnedArg, true) => Use::Other,
+                                    (Use::OwnedArg, false) => Use::OwnedArg,
+                                    (Use::Other, _) => Use::Other,
+                                    (Use::None, true) => Use::Other,
+                                    (Use::None, false) => Use::OwnedArg,
+                                };
+                            }
+                        }
+                    }
+                    return Ok(result);
+                }
+                return Ok(
+                    if depends_on::let_value_depends_on(IMPURE, decl.value(), &set) {
+                        Use::OwnedArg
+                    } else {
+                        Use::None
+                    },
+                );
+            }
+            LetValueView::Pap { .. } | LetValueView::Fvar { .. } => {
+                return Ok(
+                    if depends_on::let_value_depends_on(IMPURE, decl.value(), &set) {
+                        Use::OwnedArg
+                    } else {
+                        Use::None
+                    },
+                );
+            }
+            _ => {}
+        }
+    }
+    Ok(if depends_on::code_decl_depends_on(IMPURE, instr, &set) {
+        Use::Other
+    } else {
+        Use::None
+    })
+}
+
+/// `Lean.Compiler.LCNF.D`: `S` after the points where `x` dies in `c`.
+fn d(m: &mut CompilerM<'_>, ctx: &Ctx<'_>, x: &FVarId, info: &CtorInfo, c: &Code) -> Res<Code> {
+    let (c, alive) = d_go(m, ctx, x, info, c)?;
+    if alive { Ok(c) } else { s(m, ctx, x, info, &c) }
+}
+
+/// `D.go`: the new code, and whether `x` is live anywhere in `c`.
+fn d_go(
+    m: &mut CompilerM<'_>,
+    ctx: &Ctx<'_>,
+    x: &FVarId,
+    info: &CtorInfo,
+    c: &Code,
+) -> Res<(Code, bool)> {
+    match c.view() {
+        CodeView::Cases { cases } => {
+            if live_vars::is_f_var_live_in(m, c.clone(), x.clone())? {
+                let alts = map_alts_code(m, cases.view().alts, |m, code| d(m, ctx, x, info, code))?;
+                Ok((code_update_alts(c, alts), true))
+            } else {
+                Ok((c.clone(), false))
+            }
+        }
+        CodeView::Jp { decl, k } => {
+            let (k, found) = d_go(m, ctx, x, info, k)?;
+            let (value, _) = d_go(m, ctx, x, info, decl.value())?;
+            let dcl = fun_decl_update(m, decl, decl.r#type().clone(), decl.params().clone(), value);
+            Ok((code_update_jp(c, dcl, k), found))
+        }
+        CodeView::Let { k, .. } | CodeView::Sset { k, .. } | CodeView::Uset { k, .. } => {
+            let instr = lb::to_code_decl_bang(IMPURE, c);
+            if is_ctor_using(&instr, x) {
+                return Ok((c.clone(), true));
+            }
+            let (k, found) = d_go(m, ctx, x, info, k)?;
+            if found {
+                return Ok((code_update_cont(c, k), true));
+            }
+            match classify_use(m, &instr, x)? {
+                Use::OwnedArg => Ok((code_update_cont(c, k), true)),
+                Use::Other => {
+                    let k = s(m, ctx, x, info, &k)?;
+                    Ok((code_update_cont(c, k), true))
+                }
+                Use::None => Ok((code_update_cont(c, k), false)),
+            }
+        }
+        _ => {
+            let live = live_vars::is_f_var_live_in(m, c.clone(), x.clone())?;
+            Ok((c.clone(), live))
+        }
+    }
+}
+
+/// `Lean.Compiler.LCNF.Code.insertResetReuse` (`R`).
+fn insert_reset_reuse(m: &mut CompilerM<'_>, ctx: &mut Ctx<'_>, c: &Code) -> Res<Code> {
+    match c.view() {
+        CodeView::Cases { cases } => {
+            let cv = cases.view();
+            let already_found = ctx.already_found.contains(cv.discr);
+            let borrowed = ctx
+                .ownedness
+                .get(cv.discr)
+                .map(|o| o.get())
+                .unwrap_or(Ownedness::Bot)
+                == Ownedness::Borrow;
+            let inserted = ctx.already_found.insert(cv.discr.clone());
+            let mut out = Vec::with_capacity(cv.alts.len());
+            let mut r = Ok(());
+            for alt in cv.alts.iter() {
+                let step = (|| -> Res<lean_types::lean::compiler::lcnf::basic::Alt> {
+                    let alts1 =
+                        map_alts_code(m, &LArray::from_vec(vec![alt.clone()]), |m, code| {
+                            insert_reset_reuse(m, ctx, code)
+                        })?;
+                    let alt = alts1.get(0).cloned().expect("one alternative");
+                    match alt.view() {
+                        AltView::CtorAlt { info, code } => {
+                            let iv = info.view();
+                            let scalar =
+                                iv.size.is_zero() && iv.usize.is_zero() && iv.ssize.is_zero();
+                            if scalar || already_found || borrowed {
+                                Ok(alt.clone())
+                            } else {
+                                let k = d(m, ctx, cv.discr, info, code)?;
+                                Ok(if k.as_obj().ptr_eq(code.as_obj()) {
+                                    alt.clone()
+                                } else {
+                                    lean_types::lean::compiler::lcnf::basic::Alt::ctor_alt(
+                                        info.clone(),
+                                        k,
+                                    )
+                                })
+                            }
+                        }
+                        _ => Ok(alt.clone()),
+                    }
+                })();
+                match step {
+                    Ok(a) => out.push(a),
+                    Err(e) => {
+                        r = Err(e);
+                        break;
+                    }
+                }
+            }
+            if inserted {
+                ctx.already_found.remove(cv.discr);
+            }
+            r?;
+            // `cs.alts.mapM`: a new array (no `ptrEq` check), so `updateAlts!` rebuilds.
+            Ok(code_update_alts(c, LArray::from_vec(out)))
+        }
+        CodeView::Jp { decl, k } => {
+            let value = insert_reset_reuse(m, ctx, decl.value())?;
+            let dcl = fun_decl_update(m, decl, decl.r#type().clone(), decl.params().clone(), value);
+            let k = insert_reset_reuse(m, ctx, k)?;
+            Ok(code_update_jp(c, dcl, k))
+        }
+        CodeView::Let { k, .. } | CodeView::Uset { k, .. } | CodeView::Sset { k, .. } => {
+            let k = insert_reset_reuse(m, ctx, k)?;
+            Ok(code_update_cont(c, k))
+        }
+        _ => Ok(c.clone()),
+    }
+}
+
+/// `Decl.insertResetReuseCore.collectResets`: the variables already `reset` in `c`.
+fn collect_resets(c: &Code, s: &mut HashSet<FVarId>) {
+    let mut c = c;
+    loop {
+        match c.view() {
+            CodeView::Let { decl, k } => {
+                if let LetValueView::Reset { var, .. } = decl.value().view() {
+                    s.insert(var.clone());
+                }
+                c = k;
+            }
+            CodeView::Uset { k, .. } | CodeView::Sset { k, .. } => c = k,
+            CodeView::Jp { decl, k } => {
+                collect_resets(decl.value(), s);
+                c = k;
+            }
+            CodeView::Cases { cases } => {
+                for alt in cases.view().alts.iter() {
+                    collect_resets(crate::compiler::lcnf::emit_util::alt_code(alt), s);
+                }
+                return;
+            }
+            _ => return,
+        }
+    }
+}
+
+/// `Lean.Compiler.LCNF.Decl.insertResetReuseCore`.
+fn insert_reset_reuse_core(
+    m: &mut CompilerM<'_>,
+    relaxed: bool,
+    ownedness: &LHashMap<FVarId, Boxed<Ownedness>>,
+    decl: Decl,
+) -> Res<Decl> {
+    let value = match decl.value().view() {
+        DeclValueView::Code { code } => {
+            let mut already_found = HashSet::new();
+            if relaxed {
+                collect_resets(code, &mut already_found);
+            }
+            let mut ctx = Ctx {
+                already_found,
+                relaxed_reuse: relaxed,
+                ownedness,
+            };
+            DeclValue::code(insert_reset_reuse(m, &mut ctx, code)?)
+        }
+        _ => decl.value().clone(),
+    };
+    Ok(decl.with_value(value))
+}
+
+/// `Lean.Compiler.LCNF.Decl.insertResetReuse`: twice, first between cells of the same
+/// constructor, then between compatible layouts.
+pub fn decl_insert_reset_reuse(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+    if !m.ctx().config().reset_reuse() {
+        return Ok(decl);
+    }
+    let ownedness = decl_analyze_propagated_borrows(m, &decl)?;
+    let decl = decl_apply_ownedness(m, decl, ownedness.clone())?;
+    let decl = insert_reset_reuse_core(m, false, &ownedness, decl)?;
+    insert_reset_reuse_core(m, true, &ownedness, decl)
+}
+
+#[allow(dead_code)]
+fn _unused(_: Nat) {}

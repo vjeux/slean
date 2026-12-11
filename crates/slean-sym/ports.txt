@@ -1,0 +1,1236 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lean.Meta.Sym.isClass? = is_class::is_class
+Lean.Grind.CommRing.Mon.sharesVar = arith::poly::mon_shares_var
+Lean.Grind.CommRing.Mon.lcm = arith::poly::entry_mon_lcm
+Lean.Grind.CommRing.Mon.divides = arith::poly::mon_divides
+Lean.Grind.CommRing.Mon.div = arith::poly::entry_mon_div
+Lean.Grind.CommRing.Mon.coprime = arith::poly::mon_coprime
+Lean.Grind.CommRing.Poly.mulConst' = arith::poly::entry_poly_mul_const_c
+Lean.Grind.CommRing.Poly.mulMon' = arith::poly::entry_poly_mul_mon_c
+Lean.Grind.CommRing.Poly.combine' = arith::poly::entry_poly_combine_c
+Lean.Grind.CommRing.Poly.spol = arith::poly::entry_poly_spol
+Lean.Grind.CommRing.Poly.degree = arith::poly::poly_degree
+Lean.Grind.CommRing.Poly.numTerms = arith::poly::poly_num_terms
+Lean.Grind.CommRing.Poly.divides = arith::poly::poly_divides
+Lean.Grind.CommRing.Poly.lc = arith::poly::poly_lc
+Lean.Grind.CommRing.Poly.lm = arith::poly::poly_lm
+Lean.Grind.CommRing.Poly.isZero = arith::poly::poly_is_zero
+Lean.Grind.CommRing.Poly.getConst = arith::poly::poly_get_const
+Lean.Grind.CommRing.Poly.checkCoeffs = arith::poly::poly_check_coeffs
+Lean.Grind.CommRing.Poly.checkNoUnitMon = arith::poly::poly_check_no_unit_mon
+Lean.Grind.CommRing.Mon.size = arith::poly::mon_size
+Lean.Grind.CommRing.Poly.size = arith::poly::poly_size
+Lean.Grind.CommRing.Poly.length = arith::poly::poly_length
+Lean.Grind.CommRing.Power.toExpr = arith::poly::entry_power_to_expr
+Lean.Grind.CommRing.Mon.toExpr = arith::poly::entry_mon_to_expr
+Lean.Grind.CommRing.Poly.toExpr = arith::poly::entry_poly_to_expr
+Lean.Grind.CommRing.Power.renameVars = arith::var_rename::entry_power_rename_vars
+Lean.Grind.CommRing.Mon.renameVars = arith::var_rename::entry_mon_rename_vars
+Lean.Grind.CommRing.Poly.renameVars = arith::var_rename::entry_poly_rename_vars
+Lean.Grind.CommRing.Expr.renameVars = arith::var_rename::entry_expr_rename_vars
+Lean.Grind.CommRing.Power.collectVars = arith::var_rename::entry_power_collect_vars
+Lean.Grind.CommRing.Mon.collectVars = arith::var_rename::entry_mon_collect_vars
+Lean.Grind.CommRing.Poly.collectVars = arith::var_rename::entry_poly_collect_vars
+Lean.Grind.CommRing.Expr.collectVars = arith::var_rename::entry_expr_collect_vars
+Lean.Meta.Sym.etaReduce = eta::eta_reduce
+Lean.Meta.Sym.isEtaReducible = eta::is_eta_reducible
+Lean.Meta.Sym.getNatValue? = lit_values::entry_get_nat_value
+Lean.Meta.Sym.getIntValue? = lit_values::entry_get_int_value
+Lean.Meta.Sym.getRatValue? = lit_values::entry_get_rat_value
+Lean.Meta.Sym.getBitVecValue? = lit_values::entry_get_bitvec_value
+Lean.Meta.Sym.getUInt8Value? = lit_values::entry_get_uint8_value
+Lean.Meta.Sym.getUInt16Value? = lit_values::entry_get_uint16_value
+Lean.Meta.Sym.getUInt32Value? = lit_values::entry_get_uint32_value
+Lean.Meta.Sym.getUInt64Value? = lit_values::entry_get_uint64_value
+Lean.Meta.Sym.getInt8Value? = lit_values::entry_get_int8_value
+Lean.Meta.Sym.getInt16Value? = lit_values::entry_get_int16_value
+Lean.Meta.Sym.getInt32Value? = lit_values::entry_get_int32_value
+Lean.Meta.Sym.getInt64Value? = lit_values::entry_get_int64_value
+Lean.Meta.Sym.getFinValue? = lit_values::entry_get_fin_value
+Lean.Meta.Sym.getCharValue? = lit_values::entry_get_char_value
+Lean.Meta.Sym.getStringValue? = lit_values::entry_get_string_value
+Lean.Meta.Sym.getBoolValue? = lit_values::entry_get_bool_value
+Lean.Meta.Sym.Offset.inc = offset::entry_inc
+Lean.Meta.Sym.isOffset? = offset::entry_is_offset_opt
+Lean.Meta.Sym.isOffset?' = offset::entry_is_offset_opt2
+Lean.Meta.Sym.isOffset = offset::entry_is_offset
+Lean.Meta.Sym.isQuasiOffset = offset::entry_is_quasi_offset
+Lean.Meta.Sym.isOffset' = offset::entry_is_offset2
+Lean.Meta.Sym.toOffset = offset::entry_to_offset
+Lean.Meta.Sym.isNatValue? = offset::entry_is_nat_value
+Lean.Meta.Sym.getMaxFVar? = max_fvar::entry_get_max_fvar
+Lean.Meta.Sym.inferType = infer_type::infer_type
+Lean.Meta.Sym.getLevel = infer_type::get_level
+Lean.Meta.Sym.mkEqRefl = infer_type::mk_eq_refl
+Lean.Meta.Sym.instantiateMVarsS = instantiate_mvars_s::instantiate_mvars_s
+Lean.Meta.Sym.instantiateMVarsIfMVarAppS = instantiate_mvars_s::instantiate_mvars_if_mvar_app_s
+Lean.Meta.Sym.isSameExpr = expr_ptr::is_same_expr
+Lean.Meta.Sym.Arith.ofPower = arith::to_expr::of_power
+Lean.Meta.Sym.Arith.ofMon = arith::to_expr::of_mon
+Lean.Meta.Sym.Arith.ofPoly = arith::to_expr::of_poly
+Lean.Meta.Sym.Arith.ofRingExpr = arith::to_expr::of_ring_expr
+Lean.Meta.Sym.Arith.instToExprPower = arith::to_expr::inst_to_expr_power
+Lean.Meta.Sym.Arith.instToExprMon = arith::to_expr::inst_to_expr_mon
+Lean.Meta.Sym.Arith.instToExprPoly = arith::to_expr::inst_to_expr_poly
+Lean.Meta.Sym.Arith.instToExprExpr = arith::to_expr::inst_to_expr_expr
+Lean.Meta.Sym.Pattern.mkDiscrTreeKeys = simp::discr_tree::mk_discr_tree_keys
+Lean.Meta.Sym.insertPattern = simp::discr_tree::insert_pattern
+Lean.Meta.Sym.getMatch = simp::discr_tree::get_match
+Lean.Meta.Sym.getMatchWithExtra = simp::discr_tree::get_match_with_extra
+Lean.Meta.Sym.hashPtrExpr = expr_ptr::hash_ptr_expr
+Lean.Meta.Sym.isGrindGadget = alpha_share_common_safe::is_grind_gadget
+Lean.Meta.Sym.isUnfoldReducibleCandidate = alpha_share_common_safe::is_unfold_reducible_candidate
+Lean.Meta.Sym.shareCommonAlpha = alpha_share_common_safe::share_common_alpha (value-only)
+Lean.Meta.Sym.shareCommonAlphaInc = alpha_share_common_safe::share_common_alpha_inc (value-only)
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.shareCommonAlphaInc.go = alpha_share_common_safe::share_common_alpha_inc_go (value-only)
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.alphaHash = alpha_share_common_safe::alpha_hash
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.alphaEq = alpha_share_common_safe::alpha_eq
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.hashChild = alpha_share_common_safe::hash_child
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.go = alpha_share_common_safe::go (value-only)
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.save = alpha_share_common_safe::save (value-only)
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.saveInc = alpha_share_common_safe::save_inc (value-only)
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.isReducible = alpha_share_common_safe::is_reducible
+Lean.Meta.Sym.unfoldReducibleStep = sym_m::unfold_reducible_step
+Lean.Meta.Sym.isUnfoldReducibleTarget = sym_m::is_unfold_reducible_target
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.mkSharedExprs = sym_m::mk_shared_exprs (value-only)
+Lean.Meta.Sym.getSharedExprs = sym_m::get_shared_exprs
+Lean.Meta.Sym.getTrueExpr = sym_m::get_true_expr
+Lean.Meta.Sym.isTrueExpr = sym_m::is_true_expr
+Lean.Meta.Sym.getFalseExpr = sym_m::get_false_expr
+Lean.Meta.Sym.isFalseExpr = sym_m::is_false_expr
+Lean.Meta.Sym.getBoolTrueExpr = sym_m::get_bool_true_expr
+Lean.Meta.Sym.isBoolTrueExpr = sym_m::is_bool_true_expr
+Lean.Meta.Sym.getBoolFalseExpr = sym_m::get_bool_false_expr
+Lean.Meta.Sym.isBoolFalseExpr = sym_m::is_bool_false_expr
+Lean.Meta.Sym.getNatZeroExpr = sym_m::get_nat_zero_expr
+Lean.Meta.Sym.getOrderingEqExpr = sym_m::get_ordering_eq_expr
+Lean.Meta.Sym.getIntExpr = sym_m::get_int_expr
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.checkedShareCtx = sym_m::checked_share_ctx
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairShareViolation = sym_m::repair_share_violation
+Lean.Meta.Sym.shareCommonWithoutChecks = sym_m::share_common_without_checks (value-only)
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairAndShare = sym_m::repair_and_share (value-only)
+Lean.Meta.Sym.shareCommon = sym_m::share_common (value-only)
+Lean.Meta.Sym.shareCommonInc = sym_m::share_common_inc (value-only)
+Lean.Meta.Sym.share = sym_m::share (value-only)
+Lean.Meta.Sym.isDebugEnabled = sym_m::is_debug_enabled
+Lean.Meta.Sym.getConfig = sym_m::get_config
+Lean.Meta.Sym.reportIssue = sym_m::report_issue
+Lean.Meta.Sym.reportIssueIfVerbose = sym_m::report_issue_if_verbose
+Lean.Meta.Sym.reportDbgIssue = sym_m::report_dbg_issue
+Lean.Meta.Sym.getIssues = sym_m::get_issues
+Lean.Meta.Sym.isDefEqI = sym_m::is_def_eq_i (value-only)
+Lean.Meta.Sym.Internal.Sym.share1 = alpha_share_builder::sym_share1 (value-only)
+Lean.Meta.Sym.Internal.Sym.assertShared = alpha_share_builder::sym_assert_shared
+Lean.Meta.Sym.Internal.Builder.share1 = alpha_share_builder::builder_share1 (value-only)
+Lean.Meta.Sym.Internal.Builder.assertShared = alpha_share_builder::builder_assert_shared
+Lean.Meta.Sym.lowerLooseBVarsS' = loose_bvars_s::entry_lower_loose_bvars_s_prime (value-only)
+Lean.Meta.Sym.lowerLooseBVarsS = loose_bvars_s::entry_lower_loose_bvars_s (value-only)
+Lean.Meta.Sym.liftLooseBVarsS' = loose_bvars_s::entry_lift_loose_bvars_s_prime (value-only)
+Lean.Meta.Sym.liftLooseBVarsS = loose_bvars_s::entry_lift_loose_bvars_s (value-only)
+Lean.Meta.Sym.instantiateRevRangeS = instantiate_s::entry_instantiate_rev_range_s (value-only)
+Lean.Meta.Sym.instantiateRevS = instantiate_s::entry_instantiate_rev_s (value-only)
+_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRangeS' = instantiate_s::entry_instantiate_range_s_prime (value-only)
+_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateS' = instantiate_s::entry_instantiate_s_prime (value-only)
+Lean.Meta.Sym.instantiateS = instantiate_s::entry_instantiate_s (value-only)
+_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.betaRevS' = instantiate_s::entry_beta_rev_s_prime (value-only)
+_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRevBetaS' = instantiate_s::entry_instantiate_rev_beta_s_prime (value-only)
+Lean.Meta.Sym.instantiateRevBetaS = instantiate_s::entry_instantiate_rev_beta_s (value-only)
+Lean.Meta.Sym.betaRevS = instantiate_s::entry_beta_rev_s (value-only)
+Lean.Meta.Sym.betaS = instantiate_s::entry_beta_s (value-only)
+Lean.Meta.Sym.abstractFVarsRange = abstract_s::entry_abstract_fvars_range (value-only)
+Lean.Meta.Sym.abstractFVarsPrefix = abstract_s::entry_abstract_fvars_prefix (value-only)
+Lean.Meta.Sym.abstractFVars = abstract_s::entry_abstract_fvars (value-only)
+Lean.Meta.Sym.mkLambdaFVarsS = abstract_s::entry_mk_lambda_fvars_s (value-only)
+Lean.Meta.Sym.mkForallFVarsS = abstract_s::entry_mk_forall_fvars_s (value-only)
+Lean.Meta.Sym.preprocessExpr = util::preprocess_expr (value-only)
+_private.Lean.Meta.Sym.Util.0.Lean.Meta.Sym.preprocessLCtx = util::entry_preprocess_lctx (value-only)
+Lean.Meta.Sym.preprocessMVar = util::preprocess_mvar (value-only)
+Lean.Expr.checkMaxShared = util::entry_expr_check_max_shared
+Lean.MVarId.checkMaxShared = util::entry_mvar_id_check_max_shared
+_private.Lean.Meta.Sym.Util.0.Lean.Meta.Sym.levelsAlreadyNormalized = util::levels_already_normalized
+Lean.Meta.Sym.getBuiltinInstance? = synth_instance::get_builtin_instance_q
+Lean.Meta.Sym.synthInstanceMeta? = synth_instance::synth_instance_meta_q
+Lean.Meta.Sym.registerInstance = synth_instance::register_instance
+Lean.Meta.Sym.synthInstance? = synth_instance::synth_instance_q
+Lean.Meta.Sym.synthInstance = synth_instance::synth_instance
+Lean.Meta.Sym.synthInstanceAndAssign = synth_instance::synth_instance_and_assign
+Lean.Meta.Sym.etaReduceWithCache = eta::eta_reduce_with_cache (value-only)
+Lean.Meta.Sym.etaReduceAll = eta::eta_reduce_all (value-only)
+Lean.Meta.Sym.preprocessType = proof_inst_info::preprocess_type (value-only)
+Lean.Meta.Sym.mkProofInstArgInfo? = proof_inst_info::entry_mk_proof_inst_arg_info_q
+Lean.Meta.Sym.mkProofInstInfo? = proof_inst_info::mk_proof_inst_info_q
+Lean.Meta.Sym.getProofInstInfo? = proof_inst_info::get_proof_inst_info_q
+Lean.Meta.Sym.getProofInstInfoOfFVar? = proof_inst_info::get_proof_inst_info_of_fvar_q
+Lean.Meta.Sym.getProofInstInfoOfExpr? = proof_inst_info::entry_get_proof_inst_info_of_expr_q
+Lean.Meta.Sym.reduceBeta? = reduce::entry_reduce_beta_q (value-only)
+Lean.Meta.Sym.reduceZeta? = reduce::entry_reduce_zeta_q (value-only)
+Lean.Meta.Sym.reduceZetaDelta? = reduce::entry_reduce_zeta_delta_q (value-only)
+Lean.Meta.Sym.reduceProjApp? = reduce::entry_reduce_proj_app_q (value-only)
+Lean.Meta.Sym.reduceMatcherApp? = reduce::reduce_matcher_app_q (value-only)
+_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.introCore = intro::entry_intro_core (value-only)
+Lean.Meta.Sym.intros = intro::entry_intros (value-only)
+Lean.Meta.Sym.introN = intro::entry_intro_n (value-only)
+Lean.Meta.Sym.liftLets = lift_let::lift_lets (value-only)
+_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.isFixedPrefix? = simp::congr_info::entry_is_fixed_prefix_q
+_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.mkCongrInfo = simp::congr_info::entry_mk_congr_info (value-only)
+Lean.Meta.Sym.getCongrInfo = simp::congr_info::get_congr_info (value-only)
+Lean.Meta.Sym.Arith.getArithState = arith::types::get_arith_state
+Lean.Meta.Sym.Arith.getExpThreshold = arith::types::get_exp_threshold
+Lean.Meta.Sym.Arith.setExpThreshold = arith::types::set_exp_threshold
+Lean.Meta.Sym.Arith.modifyArithState = arith::types::entry_modify_arith_state
+Lean.Meta.Sym.Arith.withExpThreshold = arith::types::entry_with_exp_threshold
+Lean.Meta.Sym.Arith.checkExp = arith::eval_num::entry_check_exp
+Lean.Meta.Sym.Arith.evalNat? = arith::eval_num::entry_eval_nat_q
+Lean.Meta.Sym.Arith.evalInt? = arith::eval_num::entry_eval_int_q
+Lean.Meta.Sym.Arith.isOffset? = arith::eval_num::entry_is_offset_q
+Lean.Meta.Sym.DSimp.getMethods = d_simp::d_simp_m::get_methods
+Lean.Meta.Sym.DSimp.getConfig = d_simp::d_simp_m::get_config
+Lean.Meta.Sym.DSimp.pre = d_simp::d_simp_m::pre (value-only)
+Lean.Meta.Sym.DSimp.post = d_simp::d_simp_m::post (value-only)
+Lean.Meta.Sym.DSimp.Result.markAsDone = d_simp::result::result_mark_as_done
+Lean.Meta.Sym.DSimp.Result.getResultExpr = d_simp::result::result_get_result_expr
+_private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpStep = d_simp::main::dsimp_step (value-only)
+_private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpImpl = d_simp::main::dsimp_impl (value-only)
+Lean.Meta.Sym.DSimp.dsimpAppArgs = d_simp::app::dsimp_app_args (value-only)
+Lean.Meta.Sym.DSimp.dsimpLambda = d_simp::lambda::dsimp_lambda (value-only)
+Lean.Meta.Sym.DSimp.dsimpForall = d_simp::forall::dsimp_forall (value-only)
+Lean.Meta.Sym.DSimp.dsimpLet = d_simp::r#let::dsimp_let (value-only)
+Lean.Meta.Sym.DSimp.beta = d_simp::reduce::beta (value-only)
+Lean.Meta.Sym.DSimp.zetaDelta = d_simp::reduce::zeta_delta (value-only)
+Lean.Meta.Sym.DSimp.zetaDeltaAll = d_simp::reduce::zeta_delta_all (value-only)
+Lean.Meta.Sym.DSimp.zeta = d_simp::reduce::zeta (value-only)
+Lean.Meta.Sym.DSimp.dsimpProj = d_simp::reduce::dsimp_proj (value-only)
+Lean.Meta.Sym.DSimp.dsimpMatch = d_simp::reduce::dsimp_match (value-only)
+Lean.Meta.Sym.DSimp.unfold = d_simp::reduce::unfold (value-only)
+_private.Lean.Meta.Sym.DSimp.Reduce.0.Lean.Meta.Sym.DSimp.ofReduce? = d_simp::reduce::of_reduce_q
+Lean.Meta.Sym.Simp.mkRflResult = simp::simp_m::mk_rfl_result
+Lean.Meta.Sym.Simp.mkRflResultCD = simp::simp_m::mk_rfl_result_cd
+Lean.Meta.Sym.Simp.Result.isContextDependent = simp::simp_m::result_is_context_dependent
+Lean.Meta.Sym.Simp.Result.withContextDependent = simp::simp_m::result_with_context_dependent
+Lean.Meta.Sym.Simp.getMethods = simp::simp_m::get_methods
+Lean.Meta.Sym.Simp.getConfig = simp::simp_m::get_config
+Lean.Meta.Sym.Simp.pre = simp::simp_m::pre (value-only)
+Lean.Meta.Sym.Simp.post = simp::simp_m::post (value-only)
+Lean.Meta.Sym.Simp.cacheResult = simp::simp_m::entry_cache_result (value-only)
+Lean.Meta.Sym.Simp.Result.isRfl = simp::result::result_is_rfl
+Lean.Meta.Sym.Simp.mkEqTrans = simp::result::mk_eq_trans (value-only)
+Lean.Meta.Sym.Simp.mkEqTransResult = simp::result::entry_mk_eq_trans_result (value-only)
+Lean.Meta.Sym.Simp.Result.markAsDone = simp::result::result_mark_as_done
+Lean.Meta.Sym.Simp.Result.markAsNotDone = simp::result::result_mark_as_not_done
+Lean.Meta.Sym.Simp.Result.getResultExpr = simp::result::result_get_result_expr
+_private.Lean.Meta.Sym.Simp.Reduce.0.Lean.Meta.Sym.Simp.ofReduce? = simp::reduce::of_reduce_q (value-only)
+Lean.Meta.Sym.Simp.beta = simp::reduce::beta (value-only)
+Lean.Meta.Sym.Simp.zeta = simp::reduce::zeta (value-only)
+Lean.Meta.Sym.Simp.zetaDelta = simp::reduce::zeta_delta (value-only)
+Lean.Meta.Sym.Simp.zetaDeltaAll = simp::reduce::zeta_delta_all (value-only)
+Lean.Meta.Sym.Simp.reduceProj = simp::reduce::reduce_proj (value-only)
+Lean.Meta.Sym.Simp.reduceMatcher = simp::reduce::reduce_matcher (value-only)
+Lean.Meta.Sym.Simp.mkCongr = simp::app::entry_mk_congr (value-only)
+Lean.Meta.Sym.Simp.mkCongrArg = simp::app::entry_mk_congr_arg (value-only)
+_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.mkCongrFun = simp::app::entry_mk_congr_fun (value-only)
+_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.whnfToForall = simp::app::entry_whnf_to_forall (value-only)
+_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.getFnType = simp::app::entry_get_fn_type (value-only)
+Lean.Meta.Sym.Simp.simpFixedPrefix = simp::app::entry_simp_fixed_prefix (value-only)
+Lean.Meta.Sym.Simp.simpInterlaced = simp::app::entry_simp_interlaced (value-only)
+_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.simpUsingCongrThm = simp::app::entry_simp_using_congr_thm (value-only)
+Lean.Meta.Sym.Simp.simpAppArgs = simp::app::entry_simp_app_args (value-only)
+Lean.Meta.Sym.Simp.simpAppArgRange = simp::app::entry_simp_app_arg_range (value-only)
+_private.Lean.Meta.Sym.Simp.Lambda.0.Lean.Meta.Sym.Simp.mkFunextFor = simp::lambda::entry_mk_funext_for (value-only)
+Lean.Meta.Sym.Simp.simpLambda = simp::lambda::simp_lambda (value-only)
+_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.mkForallCongrFor = simp::forall::entry_mk_forall_congr_for (value-only)
+Lean.Meta.Sym.Simp.simpArrow = simp::forall::simp_arrow (value-only)
+_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.mkPropDomainCastS = simp::forall::mk_prop_domain_cast_s (value-only)
+Lean.Meta.Sym.Simp.simpExistsPropDomain = simp::forall::simp_exists_prop_domain (value-only)
+Lean.Meta.Sym.Simp.simpForall = simp::forall::simp_forall (value-only)
+Lean.Meta.Sym.Pattern.match? = pattern::entry_pattern_match_q
+Lean.Meta.Sym.Pattern.unify? = pattern::entry_pattern_unify_q
+Lean.Meta.Sym.isDefEqS = pattern::entry_is_def_eq_s
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqTypes = pattern::entry_is_def_eq_types
+Lean.Meta.Sym.Simp.simpLet = simp::have::simp_let (value-only)
+_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.isLitApp = simp::main::is_lit_app
+_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpStep = simp::main::simp_step (value-only)
+_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpImpl = simp::main::simp_impl (value-only)
+Lean.Meta.Sym.Simp.simpTelescope = simp::telescope::simp_telescope (value-only)
+Lean.Meta.Sym.canon = canon::sym_canon (value-only)
+Lean.Meta.Sym.Canon.isSupport = canon::entry_is_support
+Lean.Meta.Sym.Canon.normNumLit? = canon::entry_norm_num_lit_q
+_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.normOfNatArgs? = canon::entry_norm_of_nat_args_q
+_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isTrueCond = canon::entry_is_true_cond
+_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isFalseCond = canon::entry_is_false_cond
+_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpIte = simp::control_flow::simp_ite (value-only)
+_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpDIte = simp::control_flow::simp_dite (value-only)
+Lean.Meta.Sym.Simp.simpCond = simp::control_flow::simp_cond (value-only)
+_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpMatch = simp::control_flow::entry_simp_match (value-only)
+Lean.Meta.Sym.Simp.simpControl = simp::control_flow::simp_control (value-only)
+Lean.Meta.Sym.Simp.reduceControl = simp::control_flow::reduce_control (value-only)
+_private.Lean.Meta.Sym.Simp.Discharger.0.Lean.Meta.Sym.Simp.resultToDischargeResult = simp::discharger::entry_result_to_discharge_result
+Lean.Meta.Sym.Simp.dischargeSimpSelf = simp::discharger::discharge_simp_self (value-only)
+Lean.Meta.Sym.Simp.dischargeNone = simp::discharger::discharge_none (value-only)
+Lean.Meta.Sym.Simp.dischargeAssumption = simp::discharger::discharge_assumption (value-only)
+_private.Lean.Meta.Sym.Apply.0.Lean.Meta.Sym.mkResultPos = apply::entry_mk_result_pos
+Lean.Meta.Sym.BackwardRule.apply = apply::entry_backward_rule_apply (value-only)
+Lean.Meta.Sym.BackwardRule.apply' = apply::entry_backward_rule_apply_prime (value-only)
+Lean.Meta.Sym.DSimp.rewriteWith = d_simp::rewrite::entry_rewrite_with (value-only)
+Lean.Meta.Sym.DSimp.rewrite = d_simp::rewrite::rewrite (value-only)
+Lean.Meta.Sym.Simp.simpNatRel = simp::arith::simp_nat_rel (value-only)
+Lean.Meta.Sym.Simp.simpArith = simp::arith::entry_simp_arith (value-only)
+Lean.Meta.Sym.Simp.simpArith._lam_0 = simp::arith::lams::simp_arith_discharge (via Lean.Meta.Sym.Simp.SimpM) (value-only)
+_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isRelation = simp::arith::entry_is_relation
+_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.cacheNormal = simp::arith::entry_cache_normal (value-only)
+_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.postRelation = simp::arith::entry_post_relation (value-only)
+_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatAddSucc? = simp::arith::entry_is_nat_add_succ_q
+_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatZero = simp::arith::entry_is_nat_zero
+Lean.Meta.Sym.SimpGoalResult.toOption = simp::goal::entry_simp_goal_result_to_option
+Lean.Meta.Sym.SimpGoalResult.ignoreNoProgress = simp::goal::simp_goal_result_ignore_no_progress
+Lean.Meta.Sym.Simp.Result.toSimpGoalResult = simp::goal::entry_result_to_simp_goal_result (value-only)
+Lean.Meta.Sym.letToHave = let_to_have::let_to_have (value-only)
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.preprocessDeclPattern = pattern::entry_preprocess_decl_pattern
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.preprocessExprPattern = pattern::entry_preprocess_expr_pattern
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkCheckTypeMask = pattern::entry_mk_check_type_mask
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternCore = pattern::entry_mk_pattern_core
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkProofInstInfoMapFor = pattern::entry_mk_proof_inst_info_map_for
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromType = pattern::entry_mk_pattern_from_type
+Lean.Meta.Sym.mkPatternFromDecl = pattern::entry_mk_pattern_from_decl
+Lean.Meta.Sym.mkPatternFromExpr = pattern::entry_mk_pattern_from_expr
+Lean.Meta.Sym.mkEqPatternFromDecl = pattern::entry_mk_eq_pattern_from_decl
+Lean.Meta.Sym.Simp.Theorems.isEmpty = simp::theorems::theorems_is_empty
+Lean.Meta.Sym.Simp.Theorems.getMatch = simp::theorems::theorems_get_match
+Lean.Meta.Sym.Simp.Theorems.getMatchWithExtra = simp::theorems::theorems_get_match_with_extra
+Lean.Meta.Sym.Simp.Theorems.getFallbackMatchWithExtra = simp::theorems::theorems_get_fallback_match_with_extra
+Lean.Meta.Sym.Simp.isPerm = simp::theorems::entry_is_perm
+Lean.Meta.Sym.Simp.mkTheoremFromDecl = simp::theorems::entry_mk_theorem_from_decl
+Lean.Meta.Sym.Simp.mkTheoremFromExpr = simp::theorems::entry_mk_theorem_from_expr
+Lean.Meta.Grind.Goal.introN = grind::entry_goal_intro_n (value-only)
+Lean.Meta.Grind.Goal.intros = grind::entry_goal_intros (value-only)
+Lean.Meta.Grind.Goal.apply = grind::entry_goal_apply (value-only)
+Lean.Meta.Grind.mkGoal = grind::entry_mk_goal (value-only)
+Lean.Meta.Grind.Goal.simp = grind::entry_goal_simp (value-only)
+Lean.Meta.Grind.Goal.simpIgnoringNoProgress = grind::entry_goal_simp_ignoring_no_progress (value-only)
+Lean.Meta.Grind.Goal.internalize = grind::entry_goal_internalize (value-only)
+Lean.Meta.Grind.Goal.internalizeAll = grind::entry_goal_internalize_all (value-only)
+Lean.Meta.Grind.Goal.grind = grind::entry_goal_grind (value-only)
+Lean.Meta.Grind.Goal.assumption = grind::entry_goal_assumption
+_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.Goal.dischargeSymSimp = grind::entry_goal_discharge_sym_simp (value-only)
+_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.mkSymSimpDischarger = grind::entry_mk_sym_simp_discharger (value-only)
+Lean.Meta.Grind.Goal.mkSymSimpDischarger = grind::entry_goal_mk_sym_simp_discharger (value-only)
+Lean.Meta.Sym.Arith.getIsCharInst? = arith::insts::entry_get_is_char_inst_q (value-only)
+Lean.Meta.Sym.Arith.getPowIdentityInst? = arith::insts::entry_get_pow_identity_inst_q (value-only)
+Lean.Meta.Sym.Arith.getNoZeroDivInst? = arith::insts::entry_get_no_zero_div_inst_q (value-only)
+Lean.Meta.Sym.Arith.mkLawfulOrderLTInst? = arith::insts::entry_mk_lawful_order_lt_inst_q (value-only)
+Lean.Meta.Sym.Arith.mkIsPreorderInst? = arith::insts::entry_mk_is_preorder_inst_q (value-only)
+Lean.Meta.Sym.Arith.mkIsPartialOrderInst? = arith::insts::entry_mk_is_partial_order_inst_q (value-only)
+Lean.Meta.Sym.Arith.mkIsLinearOrderInst? = arith::insts::entry_mk_is_linear_order_inst_q (value-only)
+Lean.Meta.Sym.Arith.mkIsLinearPreorderInst? = arith::insts::entry_mk_is_linear_preorder_inst_q (value-only)
+Lean.Meta.Sym.Arith.classify? = arith::classify::entry_classify_q (value-only)
+Lean.Meta.Sym.Arith.classifyOrder? = arith::classify::entry_classify_order_q (value-only)
+Lean.Meta.Sym.Arith.PolyM.run = arith::safe_poly::entry_poly_m_run (value-only)
+Lean.Meta.Sym.Arith.SafePoly.addConst = arith::safe_poly::entry_add_const (value-only)
+Lean.Meta.Sym.Arith.SafePoly.mulConst = arith::safe_poly::entry_mul_const (value-only)
+Lean.Meta.Sym.Arith.SafePoly.mulMon = arith::safe_poly::entry_mul_mon (value-only)
+Lean.Meta.Sym.Arith.SafePoly.combine = arith::safe_poly::entry_combine (value-only)
+Lean.Meta.Sym.Arith.SafePoly.mul = arith::safe_poly::entry_mul (value-only)
+Lean.Meta.Sym.Arith.SafePoly.pow = arith::safe_poly::entry_pow (value-only)
+Lean.Meta.Sym.Arith.SafePoly.numNode = arith::safe_poly::entry_num_node (value-only)
+Lean.Meta.Sym.Arith.SafePoly.powNode = arith::safe_poly::entry_pow_node (value-only)
+Lean.Meta.Sym.Arith.toPoly? = arith::safe_poly::entry_to_poly_q (value-only)
+Lean.Meta.Sym.DSimp.evalGround = d_simp::eval_ground::entry_eval_ground (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.skipIfUnchanged = d_simp::eval_ground::entry_skip_if_unchanged
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalAdd = d_simp::eval_ground::entry_eval_add (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalSub = d_simp::eval_ground::entry_eval_sub (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalMul = d_simp::eval_ground::entry_eval_mul (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalDiv = d_simp::eval_ground::entry_eval_div (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalMod = d_simp::eval_ground::entry_eval_mod (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalNeg = d_simp::eval_ground::entry_eval_neg (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalComplement = d_simp::eval_ground::entry_eval_complement (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInv = d_simp::eval_ground::entry_eval_inv (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalAnd = d_simp::eval_ground::entry_eval_and (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalOr = d_simp::eval_ground::entry_eval_or (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalXOr = d_simp::eval_ground::entry_eval_xor (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalPow = d_simp::eval_ground::entry_eval_pow (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalShift = d_simp::eval_ground::entry_eval_shift (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntGcd = d_simp::eval_ground::entry_eval_int_gcd (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntBMod = d_simp::eval_ground::entry_eval_int_bmod (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntBDiv = d_simp::eval_ground::entry_eval_int_bdiv (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBEq = d_simp::eval_ground::entry_eval_beq (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBNe = d_simp::eval_ground::entry_eval_bne (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalLog2 = d_simp::eval_ground::entry_eval_log2 (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAppend = d_simp::eval_ground::entry_eval_bitvec_append (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecCast = d_simp::eval_ground::entry_eval_bitvec_cast (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecShiftLeftZeroExtend = d_simp::eval_ground::entry_eval_bitvec_shift_left_zero_extend (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecExtractLsb' = d_simp::eval_ground::entry_eval_bitvec_extract_lsb_prime (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecReplicate = d_simp::eval_ground::entry_eval_bitvec_replicate (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAllOnes = d_simp::eval_ground::entry_eval_bitvec_all_ones (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToNat = d_simp::eval_ground::entry_eval_bitvec_to_nat (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToInt = d_simp::eval_ground::entry_eval_bitvec_to_int (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfInt = d_simp::eval_ground::entry_eval_bitvec_of_int (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToFin = d_simp::eval_ground::entry_eval_bitvec_to_fin (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfFin = d_simp::eval_ground::entry_eval_bitvec_of_fin (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNat = d_simp::eval_ground::entry_eval_bitvec_of_nat (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNatClamp = d_simp::eval_ground::entry_eval_bitvec_of_nat_clamp (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt8ToBitVec = d_simp::eval_ground::entry_eval_int8_to_bitvec (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt16ToBitVec = d_simp::eval_ground::entry_eval_int16_to_bitvec (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt32ToBitVec = d_simp::eval_ground::entry_eval_int32_to_bitvec (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt64ToBitVec = d_simp::eval_ground::entry_eval_int64_to_bitvec (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt8ToBitVec = d_simp::eval_ground::entry_eval_uint8_to_bitvec (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt16ToBitVec = d_simp::eval_ground::entry_eval_uint16_to_bitvec (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt32ToBitVec = d_simp::eval_ground::entry_eval_uint32_to_bitvec (value-only)
+_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt64ToBitVec = d_simp::eval_ground::entry_eval_uint64_to_bitvec (value-only)
+Lean.Meta.Sym.Simp.evalGround = simp::eval_ground::entry_eval_ground (value-only)
+Lean.Meta.Sym.Arith.Kind.isRing = arith::norm::entry_kind_is_ring
+Lean.Meta.Sym.Arith.Kind.isComm = arith::norm::entry_kind_is_comm
+Lean.Meta.Sym.Arith.getKind = arith::norm::entry_get_kind (value-only)
+Lean.Meta.Sym.Arith.getArithType? = arith::norm::entry_get_arith_type_q
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isFieldKind = arith::norm::entry_is_field_kind (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkSMulStep = arith::norm::entry_mk_smul_step (value-only)
+# Norm's startup code (compiler-ir, for grind-elab): its option initFns
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.3918386688._hygCtx._hyg.4 = arith::norm_startup::init_fn_sym_arith_max_terms
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.1646479203._hygCtx._hyg.4 = arith::norm_startup::init_fn_sym_arith_max_degree
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkCastLitStep? = arith::norm::entry_mk_cast_lit_step_q (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkFieldStep = arith::norm::entry_mk_field_step (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkDivStep = arith::norm::entry_mk_div_step (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkInvStep? = arith::norm::entry_mk_inv_step_q (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.fieldChar0? = arith::norm::entry_field_char0_q (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.getInvVars = arith::norm::entry_get_inv_vars (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.sharesMonomial = arith::norm::entry_shares_monomial (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.invAtomPairs = arith::norm::entry_inv_atom_pairs (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkInvVarsOk = arith::norm::entry_mk_inv_vars_ok (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkContext = arith::norm::entry_mk_context (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.polyConfig = arith::norm::entry_poly_config (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkDefEqStep = arith::norm::entry_mk_def_eq_step (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.chainResults = arith::norm::entry_chain_results (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isMonomial = arith::norm::entry_is_monomial
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.allInvVars = arith::norm::entry_all_inv_vars
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isInterpreted = arith::norm::entry_is_interpreted
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.splitPoly = arith::norm::entry_split_poly (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.commonPart = arith::norm::entry_common_part (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkIffSymm = arith::norm::entry_mk_iff_symm (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkPropExt = arith::norm::entry_mk_prop_ext (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.polyConst = arith::norm::entry_poly_const (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.gcdMonCoeffs = arith::norm::entry_gcd_mon_coeffs (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.divMonCoeffs = arith::norm::entry_div_mon_coeffs (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.modInv? = arith::norm::entry_mod_inv_q (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.solvableCoeff? = arith::norm::entry_solvable_coeff_q (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.relThmName = arith::norm::entry_rel_thm_name (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeDvdCore = arith::norm::entry_normalize_dvd_core (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.invAtomsList = arith::norm::entry_inv_atoms_list (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkInvAtomsOk = arith::norm::entry_mk_inv_atoms_ok (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.renameMon = arith::norm::entry_rename_mon (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.renamePoly = arith::norm::entry_rename_poly (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.compactVars = arith::norm::entry_compact_vars (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkPolyQExpr = arith::norm::entry_mk_poly_q_expr (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkCertificate = arith::norm::entry_mk_certificate (value-only)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeRelCore = arith::norm::entry_normalize_rel_core (value-only)
+Lean.Meta.Tactic.BVDecide.LRAT.trim = bv_decide::lrat::trim::entry_trim
+Lean.Cadical.State.toString = cadical::basic::entry_state_to_string
+Lean.Cadical.State.isReady = cadical::basic::entry_state_is_ready
+Lean.Cadical.State.isValid = cadical::basic::entry_state_is_valid
+Lean.Cadical.State.isInvalid = cadical::basic::entry_state_is_invalid
+Lean.Cadical.Status.toInt32 = cadical::basic::entry_status_to_int32
+Lean.Cadical.Status.toString = cadical::basic::entry_status_to_string
+Lean.Cadical.Solver.new = cadical::basic::entry_solver_new
+Lean.Cadical.Solver.state = cadical::basic::entry_solver_state
+Lean.Cadical.Solver.clause = cadical::basic::entry_solver_clause
+Lean.Cadical.Solver.inconsistent = cadical::basic::entry_solver_inconsistent
+Lean.Cadical.Solver.assume = cadical::basic::entry_solver_assume
+Lean.Cadical.Solver.solve = cadical::basic::entry_solver_solve
+Lean.Cadical.Solver.val = cadical::basic::entry_solver_val
+Lean.Cadical.Solver.resetAssumptions = cadical::basic::entry_solver_reset_assumptions
+Lean.Cadical.Solver.status = cadical::basic::entry_solver_status
+Lean.Cadical.Solver.isValidOption = cadical::basic::entry_solver_is_valid_option
+Lean.Cadical.Solver.isPreprocessingOption = cadical::basic::entry_solver_is_preprocessing_option
+Lean.Cadical.Solver.isValidLongOption = cadical::basic::entry_solver_is_valid_long_option
+Lean.Cadical.Solver.getOption = cadical::basic::entry_solver_get_option
+Lean.Cadical.Solver.setOption = cadical::basic::entry_solver_set_option
+Lean.Cadical.Solver.setLongOption = cadical::basic::entry_solver_set_long_option
+Lean.Cadical.Solver.isValidConfiguration = cadical::basic::entry_solver_is_valid_configuration
+Lean.Cadical.Solver.configure = cadical::basic::entry_solver_configure
+Lean.Cadical.Solver.terminate = cadical::basic::entry_solver_terminate
+Lean.Cadical.Solver.printConfigurations = cadical::basic::entry_solver_print_configurations
+Lean.Cadical.Solver.printStatistics = cadical::basic::entry_solver_print_statistics
+Lean.Cadical.Solver.printResources = cadical::basic::entry_solver_print_resources
+_private.Lean.Cadical.Basic.0.Lean.Cadical.Status.ofInternal = cadical::basic::entry_status_of_internal
+_private.Lean.Cadical.Basic.0.Lean.Cadical.Solver.toApiLit = cadical::basic::entry_to_api_lit
+Lean.Meta.Tactic.BVDecide.External.throwSatTimeout = bv_decide::external::entry_throw_sat_timeout
+Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode = bv_decide::external::entry_of_mode
+Lean.Meta.Tactic.BVDecide.External.SatOptions.addLrat = bv_decide::external::entry_add_lrat
+Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental = bv_decide::external::entry_add_incremental
+Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs = bv_decide::external::entry_to_args
+Lean.Meta.Tactic.BVDecide.External.SatOptions.configureSolver = bv_decide::external::entry_configure_solver
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flag = bv_decide::external::entry_flag
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flagValue = bv_decide::external::entry_flag_value
+Lean.Meta.Tactic.BVDecide.External.satQuery = bv_decide::external::entry_sat_query
+Lean.Meta.Tactic.BVDecide.LratCert.load = bv_decide::lrat::cert::entry_load
+Lean.Meta.Tactic.BVDecide.LratCert.ofFile = bv_decide::lrat::cert::entry_of_file
+Lean.Meta.Tactic.BVDecide.reconstructCounterExample = bv_decide::counterexample::entry_reconstruct_counter_example
+Lean.Meta.Tactic.BVDecide.explainCounterExampleQuality = bv_decide::counterexample::entry_explain_counter_example_quality
+_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof = bv_decide::prover::bitblast::entry_to_reflection_proof
+Lean.Meta.Tactic.BVDecide.lratChecker = bv_decide::prover::bitblast::entry_lrat_checker
+Lean.Meta.Tactic.BVDecide.CegarM.getReflectionResult = bv_decide::prover::cegar::basic::entry_get_reflection_result
+Lean.Meta.Tactic.BVDecide.CegarM.getDidChange = bv_decide::prover::cegar::basic::entry_get_did_change
+Lean.Meta.Tactic.BVDecide.CegarM.setDidChange = bv_decide::prover::cegar::basic::entry_set_did_change
+Lean.Meta.Tactic.BVDecide.CegarM.getTheoryState = bv_decide::prover::cegar::basic::entry_get_theory_state
+Lean.Meta.Tactic.BVDecide.CegarM.pushNewHyp = bv_decide::prover::cegar::basic::entry_push_new_hyp
+Lean.Meta.Tactic.BVDecide.CegarM.getUsedHyps = bv_decide::prover::cegar::basic::entry_get_used_hyps
+Lean.Meta.Tactic.BVDecide.CegarM.drainNewHyps = bv_decide::prover::cegar::basic::entry_drain_new_hyps
+Lean.Meta.Tactic.BVDecide.CegarM.getTacticContext = bv_decide::prover::cegar::basic::entry_get_tactic_context
+Lean.Meta.Tactic.BVDecide.CegarM.hasRefinementProcedures = bv_decide::prover::cegar::basic::entry_has_refinement_procedures
+Lean.Meta.Tactic.BVDecide.CegarM.consumeSolverTime = bv_decide::prover::cegar::basic::entry_consume_solver_time
+Lean.Meta.Tactic.BVDecide.CegarM.getSolverTime = bv_decide::prover::cegar::basic::entry_get_solver_time
+Lean.Meta.Tactic.BVDecide.CegarM.consumeRound = bv_decide::prover::cegar::basic::entry_consume_round
+Lean.Meta.Tactic.BVDecide.CegarM.getRounds = bv_decide::prover::cegar::basic::entry_get_rounds
+Lean.Meta.Tactic.BVDecide.CegarM.setPreProcessCaches = bv_decide::prover::cegar::basic::entry_set_pre_process_caches
+Lean.Meta.Tactic.BVDecide.CegarM.getSatSolver = bv_decide::prover::cegar::basic::entry_get_sat_solver
+Lean.Meta.Tactic.BVDecide.CegarM.createCert = bv_decide::prover::cegar::basic::entry_create_cert
+Lean.Meta.Tactic.BVDecide.CegarM.CounterExample.ofArray = bv_decide::prover::cegar::basic::entry_counter_example_of_array
+Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing = bv_decide::prover::cegar::basic::entry_solved_with_pre_processing
+Lean.Meta.Tactic.BVDecide.CegarCert.ofLratCert = bv_decide::prover::cegar::basic::entry_of_lrat_cert
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.countRule = bv_decide::normalize::simproc::entry_count_rule
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecTy = bv_decide::normalize::simproc::entry_mk_bit_vec_ty
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkDecideProofWith = bv_decide::normalize::simproc::entry_mk_decide_proof_with
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkComplement = bv_decide::normalize::simproc::entry_bv_mk_complement
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNeg = bv_decide::normalize::simproc::entry_bv_mk_neg
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkOr = bv_decide::normalize::simproc::entry_bv_mk_or
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAnd = bv_decide::normalize::simproc::entry_bv_mk_and
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkXor = bv_decide::normalize::simproc::entry_bv_mk_xor
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAdd = bv_decide::normalize::simproc::entry_bv_mk_add
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSub = bv_decide::normalize::simproc::entry_bv_mk_sub
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkMul = bv_decide::normalize::simproc::entry_bv_mk_mul
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAppend = bv_decide::normalize::simproc::entry_bv_mk_append
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftRight = bv_decide::normalize::simproc::entry_bv_mk_nat_shift_right
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftLeft = bv_decide::normalize::simproc::entry_bv_mk_nat_shift_left
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBvShiftRight = bv_decide::normalize::simproc::entry_bv_mk_bv_shift_right
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBvShiftLeft = bv_decide::normalize::simproc::entry_bv_mk_bv_shift_left
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSshiftRight' = bv_decide::normalize::simproc::entry_bv_mk_sshift_right_q
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkOfNatClamp = bv_decide::normalize::simproc::entry_bv_mk_of_nat_clamp
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSetWidth = bv_decide::normalize::simproc::entry_bv_mk_set_width
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBEq = bv_decide::normalize::simproc::entry_bv_mk_beq
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkExtractLsb' = bv_decide::normalize::simproc::entry_bv_mk_extract_lsb_q
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSshiftRight = bv_decide::normalize::simproc::entry_bv_mk_sshift_right
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkMsb = bv_decide::normalize::simproc::entry_bv_mk_msb
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkNot = bv_decide::normalize::simproc::entry_bool_mk_not
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkAnd = bv_decide::normalize::simproc::entry_bool_mk_and
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofEq = bv_decide::normalize::simproc::entry_nat_mk_decide_proof_eq
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLt = bv_decide::normalize::simproc::entry_nat_mk_decide_proof_lt
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLe = bv_decide::normalize::simproc::entry_nat_mk_decide_proof_le
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkPow = bv_decide::normalize::simproc::entry_nat_mk_pow
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkAdd = bv_decide::normalize::simproc::entry_nat_mk_add
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAnd = bv_decide::normalize::simproc::entry_bv_and
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAdd = bv_decide::normalize::simproc::entry_bv_add
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftRight = bv_decide::normalize::simproc::entry_bv_shift_right
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extractLsb' = bv_decide::normalize::simproc::entry_extract_lsb_q
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftLeft = bv_decide::normalize::simproc::entry_bv_shift_left
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSshiftRight' = bv_decide::normalize::simproc::entry_bv_sshift_right_q
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolAnd = bv_decide::normalize::simproc::entry_bool_and
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvBeq = bv_decide::normalize::simproc::entry_bv_beq
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolBeq = bv_decide::normalize::simproc::entry_bool_beq
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvCast = bv_decide::normalize::simproc::entry_bv_cast
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolOr = bv_decide::normalize::simproc::entry_bool_or
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvOr = bv_decide::normalize::simproc::entry_bv_or
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSub = bv_decide::normalize::simproc::entry_bv_sub
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.ult = bv_decide::normalize::simproc::entry_ult
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.condSimplify = bv_decide::normalize::simproc::entry_cond_simplify
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolEqToBeq = bv_decide::normalize::simproc::entry_bool_eq_to_beq
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNeg = bv_decide::normalize::simproc::entry_bv_neg
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.log2Exact = bv_decide::normalize::simproc::entry_nat_log2_exact
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvUdiv = bv_decide::normalize::simproc::entry_bv_udiv
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.isTwoPow = bv_decide::normalize::simproc::entry_is_two_pow
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvMul = bv_decide::normalize::simproc::entry_bv_mul
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.clampShiftAmount = bv_decide::normalize::simproc::entry_clamp_shift_amount
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftRightNat = bv_decide::normalize::simproc::entry_bv_shift_right_nat
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftLeftNat = bv_decide::normalize::simproc::entry_bv_shift_left_nat
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSshiftRightNat = bv_decide::normalize::simproc::entry_bv_sshift_right_nat
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAppend = bv_decide::normalize::simproc::entry_bv_append
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.setWidth = bv_decide::normalize::simproc::entry_set_width
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.signExtend = bv_decide::normalize::simproc::entry_sign_extend
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc.go = bv_decide::normalize::simproc::entry_rewrite_simproc_go
+Lean.Meta.Tactic.BVDecide.Normalize.rewriteDsimproc = bv_decide::normalize::simproc::entry_rewrite_dsimproc
+_private.Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit.0.Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitProc = bv_decide::normalize::procs::entry_short_circuit_proc
+_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.toBitVecOfNatProc = bv_decide::normalize::procs::entry_to_bit_vec_of_nat_proc
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Reduction.0.Lean.Meta.Tactic.BVDecide.Normalize.dsimpProj' = bv_decide::normalize::procs::entry_dsimp_proj_q
+Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc = bv_decide::normalize::procs::entry_apply_ite_simproc
+Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc = bv_decide::normalize::procs::entry_apply_cond_simproc
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.projCtorProc = bv_decide::normalize::procs::entry_proj_ctor_proc
+Lean.Meta.Tactic.BVDecide.Normalize.isSupportedMatch = bv_decide::normalize::procs::entry_is_supported_match
+Lean.Meta.Tactic.BVDecide.instToExprBVExpr.go = bv_decide::reflect::basic::entry_bv_expr_go
+Lean.Meta.Tactic.BVDecide.instToExprBVPred.go = bv_decide::reflect::basic::entry_bv_pred_go
+Lean.Meta.Tactic.BVDecide.mkBoolAtomWrapper = bv_decide::reflect::basic::entry_mk_bool_atom_wrapper
+Lean.Meta.Tactic.BVDecide.FunAtom.atomExpr = bv_decide::reflect::basic::entry_fun_atom_atom_expr
+Lean.Meta.Tactic.BVDecide.ReifyM.isAtom = bv_decide::reflect::basic::entry_is_atom
+Lean.Meta.Tactic.BVDecide.ReifyM.getAtomNumber = bv_decide::reflect::basic::entry_get_atom_number
+Lean.Meta.Tactic.BVDecide.ReifyM.lookup = bv_decide::reflect::basic::entry_lookup
+Lean.Meta.Tactic.BVDecide.ReifyM.atoms = bv_decide::reflect::basic::entry_atoms
+Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentMap = bv_decide::reflect::basic::entry_atoms_assignment_map
+Lean.Meta.Tactic.BVDecide.LemmaM.addLemma = bv_decide::reflect::basic::entry_lemma_add_lemma
+Lean.Meta.Tactic.BVDecide.LemmaM.resetLemmas = bv_decide::reflect::basic::entry_lemma_reset_lemmas
+Lean.Meta.Tactic.BVDecide.LemmaM.getLemmas = bv_decide::reflect::basic::entry_lemma_get_lemmas
+Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.evalsAtAtoms = bv_decide::reflect::reify::entry_bv_expr_evals_at_atoms
+Lean.Meta.Tactic.BVDecide.ReifiedBVPred.evalsAtAtoms = bv_decide::reflect::reify::entry_bv_pred_evals_at_atoms
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.evalsAtAtoms = bv_decide::reflect::reify::entry_bv_logical_evals_at_atoms
+Lean.Meta.Tactic.BVDecide.isValidBitVecAtom = bv_decide::reflect::reify::entry_is_valid_bit_vec_atom
+Lean.Meta.Tactic.BVDecide.isValidBoolAtom = bv_decide::reflect::reify::entry_is_valid_bool_atom
+Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.bitVecAtom = bv_decide::reflect::reify::entry_bit_vec_atom
+Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of = bv_decide::reflect::reify::entry_bv_expr_of
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.boolAtom = bv_decide::reflect::reify::entry_logical_bool_atom
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of = bv_decide::reflect::reify::entry_logical_of
+Lean.Meta.Tactic.BVDecide.ReifiedBVPred.boolAtom = bv_decide::reflect::reify::entry_pred_bool_atom
+Lean.Meta.Tactic.BVDecide.ReifiedBVPred.of = bv_decide::reflect::reify::entry_pred_of
+Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.getNatOrBvValue? = bv_decide::reflect::reify::entry_get_nat_or_bv_value_q
+Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVConst = bv_decide::reflect::reify::entry_mk_bv_const
+Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVRefl = bv_decide::reflect::reify::entry_mk_bv_refl
+Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkEvalExpr = bv_decide::reflect::reify::entry_bv_expr_mk_eval_expr
+Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkBinPred = bv_decide::reflect::reify::entry_mk_bin_pred
+Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkGetLsbD = bv_decide::reflect::reify::entry_mk_get_lsb_d
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkBoolConst = bv_decide::reflect::reify::entry_mk_bool_const
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkEvalExpr = bv_decide::reflect::reify::entry_logical_mk_eval_expr
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkGate = bv_decide::reflect::reify::entry_mk_gate
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkIte = bv_decide::reflect::reify::entry_mk_ite
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkNot = bv_decide::reflect::reify::entry_mk_not
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkRefl = bv_decide::reflect::reify::entry_logical_mk_refl
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkTrans = bv_decide::reflect::reify::entry_logical_mk_trans
+Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.ofPred = bv_decide::reflect::reify::entry_of_pred
+Lean.Meta.Tactic.BVDecide.addCondLemmas = bv_decide::reflect::reify::entry_add_cond_lemmas
+Lean.Meta.Tactic.BVDecide.SatAtBVLogical.and = bv_decide::reflect::reify::entry_sat_and
+Lean.Meta.Tactic.BVDecide.SatAtBVLogical.of = bv_decide::reflect::reify::entry_sat_of
+Lean.Meta.Tactic.BVDecide.SatAtBVLogical.proveFalse = bv_decide::reflect::reify::entry_prove_false
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.registerAtom = bv_decide::reflect::reify::entry_register_atom
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.binaryCongrProof = bv_decide::reflect::reify::entry_binary_congr_proof
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.binaryReflection = bv_decide::reflect::reify::entry_binary_reflection
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.go = bv_decide::reflect::reify::entry_expr_go
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.goBvLit = bv_decide::reflect::reify::entry_go_bv_lit
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.goOrAtom = bv_decide::reflect::reify::entry_expr_go_or_atom
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.unaryCongrProof = bv_decide::reflect::reify::entry_unary_congr_proof
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.unaryReflection = bv_decide::reflect::reify::entry_unary_reflection
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.gateReflection = bv_decide::reflect::reify::entry_gate_reflection
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.go = bv_decide::reflect::reify::entry_logical_go
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.goOrAtom = bv_decide::reflect::reify::entry_logical_go_or_atom
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.goPred = bv_decide::reflect::reify::entry_go_pred
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVPred.of.binaryReflection = bv_decide::reflect::reify::entry_pred_binary_reflection
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVPred.of.go = bv_decide::reflect::reify::entry_pred_go
+_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondTrueLemma = bv_decide::reflect::reify::entry_mk_cond_true_lemma
+_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondFalseLemma = bv_decide::reflect::reify::entry_mk_cond_false_lemma
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getBitVecSize = bv_decide::normalize::enums::entry_get_bit_vec_size
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkRealizedName = bv_decide::normalize::enums::entry_mk_realized_name
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?.isSupportedSuffix = bv_decide::normalize::enums::entry_is_supported_suffix
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName? = bv_decide::normalize::enums::entry_is_realized_name_q
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor = bv_decide::normalize::enums::entry_enum_to_bit_vec_ctor
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumEqToBitVecEq = bv_decide::normalize::enums::entry_enum_eq_to_bit_vec_eq
+Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecType? = bv_decide::normalize::enums::entry_enum_to_bit_vec_type_q
+Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkType = bv_decide::normalize::ac::entry_mk_type
+Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstMul = bv_decide::normalize::ac::entry_mk_inst_mul
+Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstHMul = bv_decide::normalize::ac::entry_mk_inst_hmul
+Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecLit = bv_decide::normalize::ac::entry_mk_bit_vec_lit
+Lean.Meta.Tactic.BVDecide.Normalize.proveEqualityByAC = bv_decide::normalize::ac::entry_prove_equality_by_ac
+Lean.Meta.Tactic.BVDecide.Normalize.canonicalizeWithSharing = bv_decide::normalize::ac::entry_canonicalize_with_sharing
+Lean.Meta.Tactic.BVDecide.Normalize.bvAcNfpost = bv_decide::normalize::ac::entry_bv_ac_nfpost
+Lean.Meta.Tactic.BVDecide.Normalize.Target.mvarId = bv_decide::normalize::basic::entry_target_mvar_id
+Lean.Meta.Tactic.BVDecide.Normalize.Target.isGrind = bv_decide::normalize::basic::entry_target_is_grind
+Lean.Meta.Tactic.BVDecide.Normalize.Target.isMVar = bv_decide::normalize::basic::entry_target_is_mvar
+Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.getEnumInfo = bv_decide::normalize::basic::entry_match_kind_get_enum_info
+Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.go = bv_decide::normalize::basic::entry_hyp_source_msg
+Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.stripFlatten = bv_decide::normalize::basic::entry_hyp_source_strip_flatten
+Lean.Meta.Tactic.BVDecide.Normalize.Mode.isPush = bv_decide::normalize::basic::entry_mode_is_push
+Lean.Meta.Tactic.BVDecide.Normalize.Mode.restrictedTypes = bv_decide::normalize::basic::entry_mode_restricted_types
+Lean.Meta.Tactic.BVDecide.Normalize.Mode.adjustConfig = bv_decide::normalize::basic::entry_mode_adjust_config
+Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext.new = bv_decide::normalize::basic::entry_pre_process_context_new
+Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.get = bv_decide::normalize::basic::entry_simp_cache_get
+Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.set = bv_decide::normalize::basic::entry_simp_cache_set
+Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.get = bv_decide::normalize::basic::entry_dsimp_cache_get
+Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.set = bv_decide::normalize::basic::entry_dsimp_cache_set
+Lean.Meta.Tactic.BVDecide.Normalize.Hyp.applySimpResult = bv_decide::normalize::basic::entry_hyp_apply_simp_result
+Lean.Meta.Tactic.BVDecide.Normalize.Hyp.applyDSimpResult = bv_decide::normalize::basic::entry_hyp_apply_dsimp_result
+Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.simpHyp = bv_decide::normalize::basic::entry_simp_hyp
+Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dsimpHyp = bv_decide::normalize::basic::entry_dsimp_hyp
+Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapSimpHyps = bv_decide::normalize::basic::entry_map_simp_hyps
+Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapDSimpHyps = bv_decide::normalize::basic::entry_map_dsimp_hyps
+Lean.Meta.Tactic.BVDecide.Normalize.Pass.fixpointPipeline = bv_decide::normalize::basic::entry_fixpoint_pipeline
+Lean.Meta.Tactic.BVDecide.TacticContext.preProcessContext = bv_decide::normalize::basic::entry_tactic_context_pre_process_context
+_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.seedRestrictedTypes = bv_decide::normalize::type_analysis::entry_seed_restricted_types
+_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.analyzeConst = bv_decide::normalize::type_analysis::entry_analyze_const
+_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.analyzeStructure = bv_decide::normalize::type_analysis::entry_analyze_structure
+_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.typeCasesRelevant = bv_decide::normalize::type_analysis::entry_type_cases_relevant
+Lean.Elab.Structural.toBelow = elab::pre_definition::structural::b_rec_on::entry_to_below
+Lean.Elab.Structural.searchPProd = elab::pre_definition::structural::b_rec_on::entry_search_pprod
+Lean.Elab.Structural.mkBRecOnMotive = elab::pre_definition::structural::b_rec_on::entry_mk_brec_on_motive
+Lean.Elab.Structural.mkBRecOnF = elab::pre_definition::structural::b_rec_on::entry_mk_brec_on_f
+Lean.Elab.Structural.mkBRecOnConst = elab::pre_definition::structural::b_rec_on::entry_mk_brec_on_const
+Lean.Elab.Structural.inferBRecOnFTypes = elab::pre_definition::structural::b_rec_on::entry_infer_brec_on_f_types
+Lean.Elab.Structural.mkBRecOnApp = elab::pre_definition::structural::b_rec_on::entry_mk_brec_on_app
+Lean.Elab.Structural.RecArgInfo.indicesAndRecArgPos = elab::pre_definition::structural::rec_arg_info::entry_indices_and_rec_arg_pos
+Lean.Elab.Structural.RecArgInfo.pickIndicesMajor = elab::pre_definition::structural::rec_arg_info::entry_pick_indices_major
+Lean.Elab.Structural.RecArgInfo.indName! = elab::pre_definition::structural::rec_arg_info::entry_ind_name_bang
+Lean.Elab.Structural.addSmartUnfoldingDefAux = elab::pre_definition::structural::smart_unfolding::entry_add_smart_unfolding_def_aux
+Lean.Elab.Structural.reportTermMeasure = elab::pre_definition::structural::main::report_term_measure
+_private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.elimMutualRecursion = elab::pre_definition::structural::main::entry_elim_mutual_recursion
+_private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.inferRecArgPos = elab::pre_definition::structural::main::entry_infer_rec_arg_pos
+_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.replaceRecApps = elab::pre_definition::wf::fix::entry_replace_rec_apps
+Lean.Elab.WF.assignSubsumed = elab::pre_definition::wf::fix::entry_assign_subsumed
+Lean.Elab.WF.groupGoalsByFunction = elab::pre_definition::wf::fix::entry_group_goals_by_function
+Lean.Elab.WF.isNatLtWF = elab::pre_definition::wf::fix::entry_is_nat_lt_wf
+Lean.Elab.mkInhabitantFor = elab::pre_definition::mk_inhabitant::entry_mk_inhabitant_for
+_private.Lean.Elab.PreDefinition.MkInhabitant.0.Lean.Elab.mkInhabitant? = elab::pre_definition::mk_inhabitant::entry_mk_inhabitant_q
+_private.Lean.Elab.PreDefinition.MkInhabitant.0.Lean.Elab.mkInhabitantForAux? = elab::pre_definition::mk_inhabitant::entry_mk_inhabitant_for_aux_q
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.findBRecOnLHS = elab::pre_definition::structural::eqns::entry_find_brec_on_lhs
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.deltaRHS? = elab::pre_definition::structural::eqns::entry_delta_rhs_q
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof = elab::pre_definition::structural::eqns::entry_mk_proof
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof.goUnfold = elab::pre_definition::structural::eqns::entry_go_unfold
+Lean.Elab.WF.mutualName = elab::pre_definition::wf::pack_mutual::entry_mutual_name
+Lean.Elab.WF.packMutual = elab::pre_definition::wf::pack_mutual::entry_pack_mutual
+Lean.Elab.WF.varyingVarNames = elab::pre_definition::wf::pack_mutual::entry_varying_var_names
+Lean.Elab.WF.preDefsFromUnaryNonRec = elab::pre_definition::wf::pack_mutual::entry_pre_defs_from_unary_non_rec
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS = elab::pre_definition::eqns::entry_unfold_lhs
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof = elab::pre_definition::eqns::entry_mk_eqn_proof
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof.go = elab::pre_definition::eqns::entry_mk_eqn_proof_go
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn = elab::pre_definition::eqns::entry_lhs_depends_on
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expand = elab::pre_definition::eqns::entry_expand
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expandRHS? = elab::pre_definition::eqns::entry_expand_rhs_q
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.removeUnusedEqnHypotheses = elab::pre_definition::eqns::entry_remove_unused_eqn_hypotheses
+_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.rwFixEq = elab::pre_definition::wf::unfold::entry_rw_fix_eq
+_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkUnfoldProof = elab::pre_definition::wf::unfold::entry_mk_unfold_proof
+_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.isForallMotive = elab::pre_definition::wf::unfold::entry_is_forall_motive
+_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.splitMatchOrCasesOn = elab::pre_definition::wf::unfold::entry_split_match_or_cases_on
+Lean.Elab.WF.checkCodomains = elab::pre_definition::wf::rel::entry_check_codomains
+Lean.Elab.WF.elabWFRel = elab::pre_definition::wf::rel::elab_wf_rel
+Lean.Elab.WF.GuessLex.originalVarNames = elab::pre_definition::wf::guess_lex::entry_original_var_names
+Lean.Elab.WF.GuessLex.mayOmitSizeOf = elab::pre_definition::wf::guess_lex::entry_may_omit_size_of
+Lean.Elab.WF.GuessLex.simpleMeasures = elab::pre_definition::wf::guess_lex::entry_simple_measures
+Lean.Elab.WF.GuessLex.isNatCmp = elab::pre_definition::wf::guess_lex::entry_is_nat_cmp
+Lean.Elab.WF.GuessLex.GuessLexRel.toNatRel = elab::pre_definition::wf::guess_lex::entry_to_nat_rel
+Lean.Elab.WF.GuessLex.mkProdElem = elab::pre_definition::wf::guess_lex::entry_mk_prod_elem
+Lean.Elab.WF.GuessLex.toTerminationMeasures = elab::pre_definition::wf::guess_lex::entry_to_termination_measures
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmAnd = elab::pre_definition::partial_fixpoint::induction::entry_mk_adm_and
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj = elab::pre_definition::partial_fixpoint::induction::entry_mk_adm_proj
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.unfoldPredRel = elab::pre_definition::partial_fixpoint::induction::entry_unfold_pred_rel
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.numberNames = elab::pre_definition::partial_fixpoint::induction::entry_number_names
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkIsMeetProof = elab::pre_definition::partial_fixpoint::induction::entry_mk_is_meet_proof
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkOptionAdm = elab::pre_definition::partial_fixpoint::induction::entry_mk_option_adm
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.deltaLHSUntilFix = elab::pre_definition::partial_fixpoint::eqns::entry_delta_lhs_until_fix
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixUnder = elab::pre_definition::partial_fixpoint::eqns::entry_rw_fix_under
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEq = elab::pre_definition::partial_fixpoint::eqns::entry_rw_fix_eq
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEqWith = elab::pre_definition::partial_fixpoint::eqns::entry_rw_fix_eq_with
+Lean.Elab.WF.isWfParam? = elab::pre_definition::wf::preprocess::entry_is_wf_param_q
+Lean.Elab.WF.mkWfParam = elab::pre_definition::wf::preprocess::entry_mk_wf_param
+_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.anyLetValueIsWfParam = elab::pre_definition::wf::preprocess::entry_any_let_value_is_wf_param
+_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.numLetsWithValueNotIsWfParam = elab::pre_definition::wf::preprocess::entry_num_lets_with_value_not_is_wf_param
+_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet = elab::pre_definition::wf::preprocess::entry_process_param_let
+_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.getSimpContext = elab::pre_definition::wf::preprocess::get_simp_context
+Lean.Elab.WF.preprocess = elab::pre_definition::wf::preprocess::preprocess
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.mkMonoPProd = elab::pre_definition::partial_fixpoint::main::entry_mk_mono_pprod
+Lean.Elab.WF.registerEqnsInfo = elab::pre_definition::wf::eqns::entry_register_eqns_info
+Lean.Elab.Structural.registerEqnsInfo = elab::pre_definition::structural::eqns::entry_register_eqns_info
+Lean.Elab.WF.GuessLex.SavedLocalContext.create = elab::pre_definition::wf::guess_lex::entry_saved_local_context_create
+Lean.Elab.WF.GuessLex.RecCallWithContext.create = elab::pre_definition::wf::guess_lex::entry_rec_call_with_context_create
+Lean.Elab.WF.GuessLex.filterSubsumed = elab::pre_definition::wf::guess_lex::entry_filter_subsumed
+Lean.Elab.Structural.structuralRecursion = elab::pre_definition::structural::main::entry_structural_recursion
+# Batch Q (kernel-perf, Dec 9): GuessLex explanations/caches/combinations, TerminationMeasure.structuralArg, WF.Fix ids, WF.FloatRecApp, PreDefinition.Eqns (unfoldThmType, simpEqnType, mkEqnTypes, saveEqn helpers, findMatchToSplit?), Structural/PartialFixpoint eqns lookups, PartialFixpoint induction names and replaceRecApps, bv_decide ApplyControlFlow/EmbeddedConstraint/CollectHyps pieces.
+Lean.Elab.WF.GuessLex.formatTable = elab::pre_definition::wf::guess_lex::entry_format_table
+Lean.Elab.WF.GuessLex.RecCallWithContext.posString = elab::pre_definition::wf::guess_lex::entry_pos_string
+Lean.Elab.WF.GuessLex.explainNonMutualFailure = elab::pre_definition::wf::guess_lex::entry_explain_non_mutual_failure
+Lean.Elab.WF.GuessLex.explainMutualFailure = elab::pre_definition::wf::guess_lex::entry_explain_mutual_failure
+Lean.Elab.WF.GuessLex.explainFailure = elab::pre_definition::wf::guess_lex::entry_explain_failure
+Lean.Elab.TerminationMeasure.structuralArg = elab::pre_definition::termination_measure::entry_structural_arg
+Lean.Elab.WF.GuessLex.RecCallCache.prettyEntry = elab::pre_definition::wf::guess_lex::entry_pretty_entry
+Lean.Elab.WF.GuessLex.evalRecCall = elab::pre_definition::wf::guess_lex::entry_eval_rec_call
+Lean.Elab.WF.GuessLex.RecCallCache.eval = elab::pre_definition::wf::guess_lex::entry_rec_call_cache_eval
+Lean.Elab.WF.GuessLex.inspectCall = elab::pre_definition::wf::guess_lex::entry_inspect_call
+_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.getLCtxId = elab::pre_definition::wf::fix::entry_get_lctx_id
+_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.LCtxId.isValid = elab::pre_definition::wf::fix::entry_lctx_id_is_valid
+_private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintProc = bv_decide::normalize::embedded_constraint::entry_embedded_constraint_proc
+_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.recordLocalHyp = bv_decide::normalize::collect_hyps::entry_record_local_hyp
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldThmType = elab::pre_definition::eqns::entry_unfold_thm_type
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.shouldUseSimpMatch = elab::pre_definition::eqns::entry_should_use_simp_match
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.findMatchToSplit? = elab::pre_definition::eqns::entry_find_match_to_split_q
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.splitMatch? = elab::pre_definition::eqns::split_match_q
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType = elab::pre_definition::eqns::entry_simp_eqn_type
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.isIrrelevant = elab::pre_definition::eqns::entry_save_eqn_is_irrelevant
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.pushDecl = elab::pre_definition::eqns::entry_save_eqn_push_decl
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.collectDeps = elab::pre_definition::eqns::entry_save_eqn_collect_deps
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes = elab::pre_definition::eqns::entry_mk_eqn_types
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqnTypes = elab::pre_definition::eqns::realize_eqn_types
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqn = elab::pre_definition::eqns::realize_eqn
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqns = elab::pre_definition::eqns::mk_eqns
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.getEqnsFor? = elab::pre_definition::eqns::get_eqns_for_q
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.getUnfoldFor? = elab::pre_definition::structural::eqns::entry_get_unfold_for_q
+_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.getStructuralRecArgPosImp? = elab::pre_definition::structural::eqns::entry_get_structural_rec_arg_pos_imp_q
+Lean.Elab.PartialFixpoint.registerEqnsInfo = elab::pre_definition::partial_fixpoint::eqns::entry_register_eqns_info
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.getUnfoldFor? = elab::pre_definition::partial_fixpoint::eqns::entry_get_unfold_for_q
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.getInductionPrinciplePostfix = elab::pre_definition::partial_fixpoint::induction::entry_get_induction_principle_postfix
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isInductName = elab::pre_definition::partial_fixpoint::induction::entry_is_induct_name
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isOptionFixpoint = elab::pre_definition::partial_fixpoint::induction::entry_is_option_fixpoint
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isPartialCorrectnessName = elab::pre_definition::partial_fixpoint::induction::entry_is_partial_correctness_name
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.derivePartialCorrectness = elab::pre_definition::partial_fixpoint::induction::derive_partial_correctness
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.deriveInduction = elab::pre_definition::partial_fixpoint::induction::derive_induction
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.maskArray = elab::pre_definition::partial_fixpoint::induction::mask_array
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.unfoldPredRelMutual = elab::pre_definition::partial_fixpoint::induction::entry_unfold_pred_rel_mutual
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.CCPOProdProjs = elab::pre_definition::partial_fixpoint::induction::entry_ccpo_prod_projs
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.replaceRecApps = elab::pre_definition::partial_fixpoint::main::entry_replace_rec_apps
+Lean.Elab.WF.GuessLex.BasicMeasure.toString = elab::pre_definition::wf::guess_lex::entry_basic_measure_to_string
+Lean.Elab.WF.GuessLex.measureHeader = elab::pre_definition::wf::guess_lex::entry_measure_header
+Lean.Elab.WF.GuessLex.withUserNames = elab::pre_definition::wf::guess_lex::entry_with_user_names
+Lean.Elab.WF.GuessLex.solve = elab::pre_definition::wf::guess_lex::entry_solve_generic
+_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.solve.go = elab::pre_definition::wf::guess_lex::entry_solve_go_generic
+Lean.Elab.WF.GuessLex.generateCombinations? = elab::pre_definition::wf::guess_lex::entry_generate_combinations_q
+Lean.Elab.WF.GuessLex.generateMeasures = elab::pre_definition::wf::guess_lex::entry_generate_measures
+Lean.Elab.WF.GuessLex.RecCallCache.mk = elab::pre_definition::wf::guess_lex::entry_rec_call_cache_mk
+# Batch R (kernel-perf): bv_decide pass bodies (PreProcessM withContext via basic::with_mvar_context).
+Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass._lam_0 = bv_decide::normalize::and_flatten::entry_and_flattening_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_1 = bv_decide::normalize::short_circuit::entry_short_circuit_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass._lam_1 = bv_decide::normalize::int_to_bit_vec::entry_int_to_bit_vec_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+Lean.Meta.Sym.DSimp.getConfig._redArg = d_simp::d_simp_m::get_config_red_arg
+# Aux forwards (kernel-perf): the CegarM accessors' _redArg forms.
+Lean.Meta.Tactic.BVDecide.CegarM.getDidChange._redArg = bv_decide::prover::cegar::red_args::get_did_change
+Lean.Meta.Tactic.BVDecide.CegarM.setDidChange._redArg = bv_decide::prover::cegar::red_args::set_did_change
+Lean.Meta.Tactic.BVDecide.CegarM.getTheoryState._redArg = bv_decide::prover::cegar::red_args::get_theory_state
+Lean.Meta.Tactic.BVDecide.CegarM.pushNewHyp._redArg = bv_decide::prover::cegar::red_args::push_new_hyp
+Lean.Meta.Tactic.BVDecide.CegarM.getUsedHyps._redArg = bv_decide::prover::cegar::red_args::get_used_hyps
+Lean.Meta.Tactic.BVDecide.CegarM.drainNewHyps._redArg = bv_decide::prover::cegar::red_args::drain_new_hyps
+Lean.Meta.Tactic.BVDecide.CegarM.getTacticContext._redArg = bv_decide::prover::cegar::red_args::get_tactic_context
+Lean.Meta.Tactic.BVDecide.CegarM.hasRefinementProcedures._redArg = bv_decide::prover::cegar::red_args::has_refinement_procedures
+Lean.Meta.Tactic.BVDecide.CegarM.consumeSolverTime._redArg = bv_decide::prover::cegar::red_args::consume_solver_time
+Lean.Meta.Tactic.BVDecide.CegarM.getSolverTime._redArg = bv_decide::prover::cegar::red_args::get_solver_time
+Lean.Meta.Tactic.BVDecide.CegarM.consumeRound._redArg = bv_decide::prover::cegar::red_args::consume_round
+Lean.Meta.Tactic.BVDecide.CegarM.getRounds._redArg = bv_decide::prover::cegar::red_args::get_rounds
+Lean.Meta.Tactic.BVDecide.CegarM.setPreProcessCaches._redArg = bv_decide::prover::cegar::red_args::set_pre_process_caches
+# Aux forwards (kernel-perf): Sym/Simp/DSimp _redArg forms.
+Lean.Meta.Sym.DSimp.getMethods._redArg = d_simp::d_simp_m::get_methods_red_arg
+Lean.Meta.Sym.Simp.getMethods._redArg = simp::simp_m::get_methods_red_arg
+Lean.Meta.Sym.Simp.cacheResult._redArg = simp::simp_m::cache_result_red_arg
+Lean.Meta.Sym.isDebugEnabled._redArg = sym_m::is_debug_enabled_red_arg
+Lean.Meta.Tactic.BVDecide.Normalize.reductionPass._lam_1 = bv_decide::normalize::reduction::entry_reduction_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+# Batch S (kernel-perf): bv_decide Normalize.Structures' pass body.
+Lean.Meta.Tactic.BVDecide.Normalize.structuresPass._lam_1 = bv_decide::normalize::structures::entry_structures_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.structuresPass.postprocess = bv_decide::normalize::structures::entry_postprocess
+Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_0 = bv_decide::normalize::embedded_constraint::entry_embedded_constraint_body (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+# Batch S (kernel-perf): bv_decide Prover.Basic's reflectBV.
+Lean.Meta.Tactic.BVDecide.reflectBV = bv_decide::prover::basic::entry_reflect_bv
+# Globals (kernel-perf): SymM's extension-state spec and its hand-written Inhabited instance, built in Rust (spec 002 FR16).
+Lean.Elab.WF.mkFix = elab::pre_definition::wf::fix::mk_fix
+_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.applyDefaultDecrTactic = elab::pre_definition::wf::fix::apply_default_decr_tactic
+Lean.Elab.WF.solveDecreasingGoals = elab::pre_definition::wf::fix::entry_solve_decreasing_goals
+Lean.Elab.WF.applyCleanWfTactic = elab::pre_definition::wf::basic::apply_clean_wf_tactic
+Lean.Elab.WF.mkBinaryUnfoldEq = elab::pre_definition::wf::unfold::mk_binary_unfold_eq
+Lean.Elab.WF.GuessLex.naryVarNames = elab::pre_definition::wf::guess_lex::nary_var_names
+_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.naryVarNames.freshen = elab::pre_definition::wf::guess_lex::nary_var_names_freshen
+Lean.Elab.WF.GuessLex.instToStringGuessLexRel._lam_0 = elab::pre_definition::wf::guess_lex::inst_to_string_guess_lex_rel_lam_0
+Lean.Elab.WF.GuessLex.instToStringGuessLexRel = elab::pre_definition::wf::guess_lex::inst_to_string_guess_lex_rel
+Lean.Elab.WF.GuessLex.instToFormatGuessLexRel._lam_0 = elab::pre_definition::wf::guess_lex::inst_to_format_guess_lex_rel_lam_0
+Lean.Elab.WF.GuessLex.instToFormatGuessLexRel = elab::pre_definition::wf::guess_lex::inst_to_format_guess_lex_rel
+Lean.Elab.WF.GuessLex.SavedLocalContext.run = elab::pre_definition::wf::guess_lex::saved_local_context_run
+Lean.Elab.WF.GuessLex.collectHeaders = elab::pre_definition::wf::guess_lex::collect_headers
+Lean.Elab.WF.GuessLex.reportTerminationMeasures = elab::pre_definition::wf::guess_lex::report_termination_measures
+Lean.Elab.WF.GuessLex.complexMeasures = elab::pre_definition::wf::guess_lex::complex_measures
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.unReplaceRecApps = elab::pre_definition::partial_fixpoint::main::un_replace_rec_apps
+Lean.Elab.partialFixpoint = elab::pre_definition::partial_fixpoint::driver::partial_fixpoint
+Lean.Elab.WF.mkUnfoldEq = elab::pre_definition::wf::unfold::mk_unfold_eq
+_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkMatchArgPusher = elab::pre_definition::wf::unfold::mk_match_arg_pusher
+Lean.Elab.WF.GuessLex.withRecApps = elab::pre_definition::wf::guess_lex::with_rec_apps
+Lean.Elab.WF.GuessLex.collectRecCalls = elab::pre_definition::wf::guess_lex::collect_rec_calls
+Lean.Elab.WF.guessLex = elab::pre_definition::wf::guess_lex::guess_lex
+Lean.Meta.Sym.SymExtensionStateSpec = sym_m::sym_extension_state_spec
+Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extension_state
+# Batch T (kernel-perf): Sym.Simp.Rewrite.
+_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.mkValue = simp::rewrite::entry_mk_value
+Lean.Meta.Sym.Simp.Theorem.rewrite = simp::rewrite::entry_theorem_rewrite
+_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.Theorem.rewrite.checkPerm = simp::rewrite::entry_check_perm
+_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.rewriteUsing = simp::rewrite::entry_rewrite_using
+Lean.Meta.Sym.Simp.Theorems.rewrite = simp::rewrite::entry_theorems_rewrite
+# Batch T (kernel-perf): Sym.Simp.Simproc and Sym.DSimp.DSimproc combinators.
+Lean.Meta.Sym.Simp.Simproc.andThen = simp::simproc::entry_and_then
+Lean.Meta.Sym.Simp.Simproc.orElse = simp::simproc::entry_or_else
+Lean.Meta.Sym.Simp.Simproc.tryCatch = simp::simproc::entry_try_catch
+Lean.Meta.Sym.Simp.instAndThenSimproc._lam_0 = simp::simproc::entry_inst_and_then_lam_0 (via Lean.Meta.Sym.Simp.SimpM)
+Lean.Meta.Sym.Simp.instOrElseSimproc._lam_0 = simp::simproc::entry_inst_or_else_lam_0 (via Lean.Meta.Sym.Simp.SimpM)
+Lean.Meta.Sym.Simp.instAndThenSimproc = simp::simproc::inst_and_then_simproc
+Lean.Meta.Sym.Simp.instOrElseSimproc = simp::simproc::inst_or_else_simproc
+Lean.Meta.Sym.DSimp.DSimproc.andThen = d_simp::dsimproc::entry_and_then
+Lean.Meta.Sym.DSimp.DSimproc.orElse = d_simp::dsimproc::entry_or_else
+Lean.Meta.Sym.DSimp.DSimproc.tryCatch = d_simp::dsimproc::entry_try_catch
+Lean.Meta.Sym.DSimp.instAndThenDSimproc._lam_0 = d_simp::dsimproc::entry_inst_and_then_lam_0 (via Lean.Meta.Sym.DSimp.DSimpM)
+Lean.Meta.Sym.DSimp.instOrElseDSimproc._lam_0 = d_simp::dsimproc::entry_inst_or_else_lam_0 (via Lean.Meta.Sym.DSimp.DSimpM)
+Lean.Meta.Sym.DSimp.instAndThenDSimproc = d_simp::dsimproc::inst_and_then_dsimproc
+Lean.Meta.Sym.DSimp.instOrElseDSimproc = d_simp::dsimproc::inst_or_else_dsimproc
+# Batch T (kernel-perf): Cadical.Basic ToString instances.
+Lean.Cadical.State.instToString = cadical::basic::state_inst_to_string
+Lean.Cadical.Status.instToString = cadical::basic::status_inst_to_string
+# Batch T (kernel-perf): External.ModelParser, the SAT witness parser.
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment = bv_decide::external::model_parser::entry_parse_partial_assignment
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment.wsLit = bv_decide::external::model_parser::entry_ws_lit
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines = bv_decide::external::model_parser::entry_parse_lines
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines.go = bv_decide::external::model_parser::entry_parse_lines_go
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseHeader = bv_decide::external::model_parser::entry_parse_header
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parse = bv_decide::external::model_parser::entry_parse
+# Batch T (kernel-perf): LRAT.Cert's ToExpr IntAction instance.
+_private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction._lam_0 = bv_decide::lrat::cert::entry_inst_to_expr_int_action_lam_0
+_private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction = bv_decide::lrat::cert::inst_to_expr_int_action
+# Batch T (kernel-perf): Sym.Simp.SimpM and Sym.DSimp.DSimpM's MethodsRef conversions.
+_private.Lean.Meta.Sym.Simp.SimpM.0.Lean.Meta.Sym.Simp.MethodsRefPointed = simp::simp_m::methods_ref_pointed
+Lean.Meta.Sym.Simp.Methods.toMethodsRefImpl = simp::simp_m::methods_to_methods_ref_impl
+Lean.Meta.Sym.Simp.MethodsRef.toMethodsImpl = simp::simp_m::methods_ref_to_methods_impl
+_private.Lean.Meta.Sym.DSimp.DSimpM.0.Lean.Meta.Sym.DSimp.MethodsRefPointed = d_simp::d_simp_m::methods_ref_pointed
+Lean.Meta.Sym.DSimp.Methods.toMethodsRefImpl = d_simp::d_simp_m::methods_to_methods_ref_impl
+Lean.Meta.Sym.DSimp.MethodsRef.toMethodsImpl = d_simp::d_simp_m::methods_ref_to_methods_impl
+# Batch T (kernel-perf): instance objects (closures of exported lambdas): ExprPtr, AlphaKey, Theorem.
+Lean.Meta.Sym.instHashableExprPtr._lam_0 = expr_ptr::entry_inst_hashable_expr_ptr_lam_0
+Lean.Meta.Sym.instBEqExprPtr._lam_0 = expr_ptr::entry_inst_beq_expr_ptr_lam_0
+Lean.Meta.Sym.instHashableExprPtr = expr_ptr::inst_hashable_expr_ptr
+Lean.Meta.Sym.instBEqExprPtr = expr_ptr::inst_beq_expr_ptr
+Lean.Meta.Sym.instHashableAlphaKey = alpha_share_common_safe::inst_hashable_alpha_key
+Lean.Meta.Sym.instBEqAlphaKey = alpha_share_common_safe::inst_beq_alpha_key
+Lean.Meta.Sym.Simp.instBEqTheorem._lam_0 = simp::theorems::entry_inst_beq_theorem_lam_0
+Lean.Meta.Sym.Simp.instBEqTheorem = simp::theorems::inst_beq_theorem
+# Batch T (kernel-perf): Canon's Repr and LiftLet's EnvPtr instances.
+_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult._lam_0 = canon::entry_inst_repr_should_canon_result_lam_0
+_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult = canon::inst_repr_should_canon_result
+_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr._lam_0 = lift_let::entry_inst_hashable_env_ptr_lam_0
+_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr._lam_0 = lift_let::entry_inst_beq_env_ptr_lam_0
+_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr = lift_let::inst_hashable_env_ptr
+_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr = lift_let::inst_beq_env_ptr
+# Batch T (kernel-perf): Sym.Apply's rule builders.
+Lean.Meta.Sym.mkBackwardRuleFromDecl = apply::mk_backward_rule_from_decl
+Lean.Meta.Sym.mkBackwardRuleFromExpr = apply::mk_backward_rule_from_expr
+# Batch T (kernel-perf): CongrInfo.toMessageData and its ToMessageData instance.
+_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.CongrInfo.toMessageData = simp::congr_info::entry_congr_info_to_message_data
+_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.instToMessageDataCongrInfo = simp::congr_info::inst_to_message_data_congr_info
+# Batch T (kernel-perf): Sym.Simp.Variant and Sym.DSimp.Variant.
+Lean.Meta.Sym.Simp.getSymSimpVariant? = simp::variant::get_sym_simp_variant_q
+Lean.Meta.Sym.DSimp.getSymDSimpVariant? = d_simp::variant::get_sym_d_simp_variant_q
+# Batch T (kernel-perf): Sym.Simp.DiscrTree's initCapacity.
+_private.Lean.Meta.Sym.Simp.DiscrTree.0.Lean.Meta.Sym.initCapacity = simp::discr_tree::init_capacity
+# Batch T (kernel-perf): Sym.Simp.Theorems's insert, theorem names and extension reads.
+Lean.Meta.Sym.Simp.Theorems.insert = simp::theorems::theorems_insert
+_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.isUnfoldEqn = simp::theorems::entry_is_unfold_eqn
+Lean.Meta.Sym.Simp.getSimpTheoremNames = simp::theorems::entry_get_simp_theorem_names
+Lean.Meta.Sym.Simp.mkTheoremsFromDecl = simp::theorems::entry_mk_theorems_from_decl
+Lean.Meta.Sym.Simp.SymSimpExtension.getTheorems = simp::theorems::sym_simp_extension_get_theorems
+Lean.Meta.Sym.Simp.getSymSimpExtension? = simp::theorems::entry_get_sym_simp_extension_q
+# Batch T (kernel-perf): Sym.Simp.Attr's additions and the default set's read.
+Lean.Meta.Sym.Simp.addSymSimpTheorem = simp::attr::entry_add_sym_simp_theorem
+Lean.Meta.Sym.Simp.addSymSimpDecl = simp::attr::entry_add_sym_simp_decl
+Lean.Meta.Sym.Simp.getSymSimpTheorems = simp::attr::get_sym_simp_theorems
+# Batch T (kernel-perf): Sym.Simp.Debug's simproc and method builders and simpGoalUsing.
+Lean.Meta.Sym.mkSimprocFor = simp::debug::entry_mk_simproc_for
+Lean.Meta.Sym.mkMethods = simp::debug::entry_mk_methods
+Lean.Meta.Sym.mkMethods._lam_0 = simp::debug::entry_mk_methods_lam_0
+# Batch T (kernel-perf): SymM.run and the extensions' initial states.
+Lean.Meta.Sym.SymM.run = sym_m::entry_sym_m_run
+Lean.Meta.Sym.SymExtensions.mkInitialStates = sym_m::entry_sym_extensions_mk_initial_states
+Lean.Meta.Sym.simpGoalUsing = simp::debug::entry_simp_goal_using
+# Batch T (kernel-perf): SimpM.run, SimpM.run' and Sym.simp.
+Lean.Meta.Sym.Simp.SimpM.run = simp::simp_m::entry_simp_m_run
+Lean.Meta.Sym.Simp.SimpM.run' = simp::simp_m::entry_simp_m_run_prime
+Lean.Meta.Sym.simp = simp::simp_m::entry_sym_simp
+# Batch T (kernel-perf): DSimpM.run, DSimpM.run' and Sym.dsimp.
+Lean.Meta.Sym.DSimp.DSimpM.run = d_simp::d_simp_m::entry_d_simp_m_run
+Lean.Meta.Sym.DSimp.DSimpM.run' = d_simp::d_simp_m::entry_d_simp_m_run_prime
+Lean.Meta.Sym.dsimp = d_simp::d_simp_m::entry_sym_dsimp
+# Batch T (kernel-perf): Sym.Simp.Goal's simpGoal and simpGoalIgnoringNoProgress.
+Lean.Meta.Sym.simpGoal = simp::goal::entry_simp_goal
+Lean.Meta.Sym.simpGoalIgnoringNoProgress = simp::goal::entry_simp_goal_ignoring_no_progress
+# Batch T (kernel-perf): the Sym.Simp combinators that take a compiled simproc.
+Lean.Meta.Sym.Simp.simpLambda' = simp::lambda::entry_simp_lambda_prime
+Lean.Meta.Sym.Simp.simpArrowTelescope = simp::forall::entry_simp_arrow_telescope
+Lean.Meta.Sym.Simp.simpForall' = simp::forall::entry_simp_forall_prime
+Lean.Meta.Sym.Simp.simpHave = simp::have::entry_simp_have
+Lean.Meta.Sym.Simp.simpHaveAndZetaUnused = simp::have::entry_simp_have_and_zeta_unused
+Lean.Meta.Sym.Simp.simpLet' = simp::have::entry_simp_let_prime
+Lean.Meta.Sym.Simp.simpOverApplied = simp::app::entry_simp_over_applied
+Lean.Meta.Sym.Simp.propagateOverApplied = simp::app::entry_propagate_over_applied
+Lean.Meta.Sym.Simp.mkDischargerFromSimproc = simp::discharger::entry_mk_discharger_from_simproc
+# Batch T (kernel-perf): unfoldReducible and foldProjs over the Rust Meta.transform.
+Lean.Meta.Sym.unfoldReducible = sym_m::entry_unfold_reducible
+Lean.Meta.Sym.foldProjs = sym_m::entry_fold_projs
+# Batch T (kernel-perf): Sym.Util's normalizeLevels over the Rust Core.transform.
+Lean.Meta.Sym.normalizeLevels = util::entry_normalize_levels
+# Batch T (kernel-perf): SymM's extension states, withNewIssueContext and runShareCommonM.
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.getStateCoreImpl = sym_m::entry_sym_extension_get_state_core_impl
+Lean.Meta.Sym.SymExtension.getState = sym_m::entry_sym_extension_get_state
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.modifyStateImpl = sym_m::entry_sym_extension_modify_state_impl
+Lean.Meta.Sym.withNewIssueContext = sym_m::entry_with_new_issue_context
+Lean.Meta.Sym.runShareCommonM = sym_m::entry_run_share_common_m
+# Batch T (kernel-perf): Sym.DSimp.Rewrite's Decls (compiled grind code builds and runs them).
+Lean.Meta.Sym.DSimp.Decls.add = d_simp::rewrite::entry_decls_add
+Lean.Meta.Sym.DSimp.Decls.ofNames = d_simp::rewrite::entry_decls_of_names
+Lean.Meta.Sym.DSimp.Decls.toDSimproc = d_simp::rewrite::entry_decls_to_dsimproc
+# Batch T (kernel-perf): Sym.SynthInstance's builtinInsts.
+_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts = synth_instance::builtin_insts
+Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.closeTarget = bv_decide::normalize::basic::entry_close_target
+Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dropPassCaches = bv_decide::normalize::basic::entry_drop_pass_caches
+Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType = bv_decide::attr::entry_is_potential_type_analysis_type
+Lean.Meta.Tactic.BVDecide.elabBVDecideTypes = bv_decide::attr::entry_elab_bv_decide_types
+Lean.Meta.Tactic.BVDecide.symIntToBitVecName = bv_decide::attr::entry_sym_int_to_bit_vec_name
+Lean.Meta.Tactic.BVDecide.metaIntToBitVecName = bv_decide::attr::entry_meta_int_to_bit_vec_name
+Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.collectTargetHyps = bv_decide::normalize::collect_hyps::entry_collect_target_hyps
+_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.collectGoalHyps = bv_decide::normalize::collect_hyps::entry_collect_goal_hyps
+_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.symByContradiction = bv_decide::normalize::collect_hyps::entry_sym_by_contradiction
+_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.setupGrindTarget = bv_decide::normalize::collect_hyps::entry_setup_grind_target
+_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.setupTarget = bv_decide::normalize::collect_hyps::entry_setup_target
+Lean.Meta.Tactic.BVDecide.ReifyM.run = bv_decide::reflect::basic::entry_reify_m_run
+Lean.Meta.Tactic.BVDecide.LemmaM.run = bv_decide::reflect::basic::entry_lemma_m_run
+Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr = bv_decide::reflect::basic::entry_atoms_assignment_expr
+Lean.Meta.Tactic.BVDecide.Normalize.addDefaultTypeAnalysisLemmas = bv_decide::normalize::type_analysis::entry_add_default_type_analysis_lemmas
+Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas = bv_decide::normalize::int_to_bit_vec::entry_add_int_to_bit_vec_lemmas
+# Batch U (kernel-perf): AlphaShareBuilder's and AlphaShareCommon's dummy keys and the MonadShareCommon instances.
+_private.Lean.Meta.Sym.AlphaShareBuilder.0.Lean.Meta.Sym.Internal.dummy = alpha_share_builder::dummy
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy = alpha_share_common_safe::dummy
+Lean.Meta.Sym.Internal.instMonadShareCommonSymM = alpha_share_builder::inst_monad_share_common_sym_m
+Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM = alpha_share_builder::inst_monad_share_common_alpha_share_builder_m
+# Batch U (kernel-perf): SymM's registerSymExtension.
+Lean.Meta.Sym.registerSymExtension = sym_m::entry_register_sym_extension
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.registerSymExtension.unsafe_1 = sym_m::entry_register_sym_extension_unsafe_1
+# Batch U (kernel-perf): BVDecide External's runInterruptible (the solver process, polled).
+Lean.Meta.Tactic.BVDecide.External.runInterruptible = bv_decide::external::entry_run_interruptible
+Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0 = bv_decide::external::entry_run_interruptible_lam_0
+Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_1 = bv_decide::external::entry_run_interruptible_lam_1
+# Batch U (kernel-perf): BVDecide Prover.Basic's closeWithBVReflection and UnsatProver.map.
+Lean.Meta.Tactic.BVDecide.closeWithBVReflection = bv_decide::prover::basic::entry_close_with_bv_reflection
+Lean.Meta.Tactic.BVDecide.UnsatProver.map = bv_decide::prover::basic::entry_unsat_prover_map
+# Batch U (kernel-perf): BVDecide LRAT.Cert's runExternal.
+Lean.Meta.Tactic.BVDecide.runExternal = bv_decide::lrat::cert::entry_run_external
+# Batch U (kernel-perf): BVDecide Prover.Bitblast's lratBitblaster.
+Lean.Meta.Tactic.BVDecide.lratBitblaster = bv_decide::prover::bitblast::entry_lrat_bitblaster
+_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl = bv_decide::prover::bitblast::entry_mk_aux_decl
+# Batch U (kernel-perf): BVDecide Cegar.Basic's TheoryState.new, the cache resets and CegarM.run.
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new = bv_decide::prover::cegar::basic::entry_theory_state_new
+Lean.Meta.Tactic.BVDecide.CegarM.modifyTheoryState = bv_decide::prover::cegar::basic::entry_modify_theory_state
+Lean.Meta.Tactic.BVDecide.CegarM.clearCaches = bv_decide::prover::cegar::basic::entry_clear_caches
+Lean.Meta.Tactic.BVDecide.CegarM.takePreProcessCaches = bv_decide::prover::cegar::basic::entry_take_pre_process_caches
+Lean.Meta.Tactic.BVDecide.CegarM.run = bv_decide::prover::cegar::basic::entry_cegar_m_run
+# Batch U (kernel-perf): Sym.Simp.Theorems' mkSymSimpExt (the descriptor of exported closures).
+Lean.Meta.Sym.Simp.mkSymSimpExt = simp::theorems::entry_mk_sym_simp_ext
+Lean.Meta.Sym.Simp.mkSymSimpExt._lam_0 = simp::theorems::entry_mk_sym_simp_ext_lam_0
+Lean.Meta.Sym.Simp.mkSymSimpExt._lam_1 = simp::theorems::entry_mk_sym_simp_ext_lam_1
+# Batch U (kernel-perf): Sym.Simp.Attr's registerSymSimpAttr (mkSymSimpAttr waits for handle glue on AttrM lambdas).
+Lean.Meta.Sym.Simp.registerSymSimpAttr = simp::attr::entry_register_sym_simp_attr
+# Batch U (kernel-perf): Sym.InferType's uncached inferType and getLevel.
+_private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.inferTypeWithoutCache = infer_type::infer_type_without_cache
+_private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.getLevelWithoutCache = infer_type::get_level_without_cache
+# Batch V (kernel-perf): Sym.Simp.Attr's mkSymSimpAttr (the attribute of exported closures).
+Lean.Meta.Sym.Simp.mkSymSimpAttr = simp::attr::entry_mk_sym_simp_attr
+Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_0 = simp::attr::entry_mk_sym_simp_attr_lam_0 (via Lean.Core.CoreM)
+Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_1 = simp::attr::entry_mk_sym_simp_attr_lam_1 (via Lean.Meta.MetaM)
+Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_2 = simp::attr::entry_mk_sym_simp_attr_lam_2 (via Lean.Core.CoreM)
+# Batch V (kernel-perf): AlphaShareBuilder's instMonadShareCommonOfMonadLift.
+Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift = alpha_share_builder::inst_monad_share_common_of_monad_lift
+Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg = alpha_share_builder::inst_monad_share_common_of_monad_lift_red_arg
+Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_0 = alpha_share_builder::inst_monad_share_common_of_monad_lift_lam_0
+Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_1 = alpha_share_builder::inst_monad_share_common_of_monad_lift_lam_1
+# Batch V (kernel-perf): SymM's withoutFoldProjsCheck and withoutShareCommonChecks (monad-generic, called by VCGen and Cbv).
+Lean.Meta.Sym.withoutFoldProjsCheck._redArg = sym_m::without_fold_projs_check_red_arg
+Lean.Meta.Sym.withoutFoldProjsCheck._redArg._lam_0 = sym_m::without_fold_projs_check_lam_0
+Lean.Meta.Sym.withoutShareCommonChecks._redArg = sym_m::without_share_common_checks_red_arg
+Lean.Meta.Sym.withoutShareCommonChecks._redArg._lam_0 = sym_m::without_share_common_checks_lam_0
+Lean.Meta.Sym.withoutFoldProjsCheck = sym_m::without_fold_projs_check
+Lean.Meta.Sym.withoutShareCommonChecks = sym_m::without_share_common_checks
+# Batch V (kernel-perf): Simp.Have's toBetaApp (compiled Cbv calls it), SimpM's cache scopes, Pattern's *WithKey builders.
+Lean.Meta.Sym.Simp.toBetaApp = simp::have::entry_to_beta_app
+Lean.Meta.Sym.Simp.withoutModifyingCache = simp::simp_m::entry_without_modifying_cache
+Lean.Meta.Sym.Simp.withFreshTransientCache = simp::simp_m::entry_with_fresh_transient_cache
+Lean.Meta.Sym.mkPatternFromDeclWithKey = pattern::entry_mk_pattern_from_decl_with_key
+Lean.Meta.Sym.mkPatternFromExprWithKey = pattern::entry_mk_pattern_from_expr_with_key
+Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc = bv_decide::normalize::simproc::entry_rewrite_simproc
+Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_5 = bv_decide::normalize::rewrite::entry_rewrite_rules_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+Lean.Meta.Tactic.BVDecide.Normalize.addStructureSimpLemmas = bv_decide::normalize::structures::entry_add_structure_simp_lemmas
+_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.passPipeline = bv_decide::normalize::entry_pass_pipeline
+_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.withCaches = bv_decide::normalize::entry_with_caches
+Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize = bv_decide::normalize::entry_bv_normalize
+_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline = bv_decide::normalize::entry_run_pipeline
+Lean.Meta.Tactic.BVDecide.TacticContext.new = bv_decide::tactic_context::entry_tactic_context_new
+_private.Lean.Meta.Tactic.BVDecide.TacticContext.0.Lean.Meta.Tactic.BVDecide.TacticContext.new.determineSolver = bv_decide::tactic_context::entry_determine_solver
+_private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat = bv_decide::main::entry_bv_unsat
+Lean.Meta.Tactic.BVDecide.bvDecide' = bv_decide::main::entry_bv_decide_prime
+Lean.Meta.Tactic.BVDecide.bvDecide = bv_decide::main::entry_bv_decide
+Lean.Meta.Tactic.BVDecide.cegarBlaster = bv_decide::prover::cegar::entry_cegar_blaster
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.checkTermination = bv_decide::prover::cegar::entry_check_termination
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.configureSolver = bv_decide::prover::cegar::entry_configure_solver
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.cegarLoop = bv_decide::prover::cegar::entry_cegar_loop
+Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps = bv_decide::prover::cegar::lemmas::entry_process_new_hyps
+# bv batch 7: Prover.Cegar.Function (the UF theory solver)
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry.new = bv_decide::prover::cegar::function::entry_entry_new
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry.insert = bv_decide::prover::cegar::function::entry_entry_insert
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.findConflictWith? = bv_decide::prover::cegar::function::entry_find_conflict_with
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.insert = bv_decide::prover::cegar::function::entry_fun_model_insert
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma = bv_decide::prover::cegar::function::entry_add_function_congruence_lemma
+Lean.Meta.Tactic.BVDecide.Cegar.checkUf = bv_decide::prover::cegar::function::entry_check_uf
+# bv batch 7: Prover.Cegar.BitVec (the incremental bitvector solver)
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.pushNewCnf = bv_decide::prover::cegar::bit_vec::entry_push_new_cnf
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.getAssignment = bv_decide::prover::cegar::bit_vec::entry_get_assignment
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.runSatSolver = bv_decide::prover::cegar::bit_vec::entry_run_sat_solver
+Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec = bv_decide::prover::cegar::bit_vec::entry_check_bit_vec
+# bv batch 8: the rest of the bv_decide frontend
+Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass = bv_decide::normalize::rewrite::rewrite_rules_pass
+Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource = bv_decide::normalize::basic::inst_to_message_data_hyp_source
+Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp._lam_0 = bv_decide::normalize::basic::beq_hyp
+Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp = bv_decide::normalize::basic::inst_beq_hyp
+Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp._lam_0 = bv_decide::normalize::basic::hash_hyp
+Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp = bv_decide::normalize::basic::inst_hashable_hyp
+Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp._lam_0 = bv_decide::normalize::basic::to_message_data_hyp
+Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp = bv_decide::normalize::basic::inst_to_message_data_hyp
+_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.builtinTypes = bv_decide::normalize::type_analysis::builtin_types
+# bv batch 9: Reflect.Basic's ToExpr instances
+Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._lam_0 = bv_decide::reflect::basic::inst_to_expr_bv_bin_op_lam_0
+Lean.Meta.Tactic.BVDecide.instToExprBVBinOp = bv_decide::reflect::basic::inst_to_expr_bv_bin_op
+Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._lam_0 = bv_decide::reflect::basic::inst_to_expr_bv_un_op_lam_0
+Lean.Meta.Tactic.BVDecide.instToExprBVUnOp = bv_decide::reflect::basic::inst_to_expr_bv_un_op
+Lean.Meta.Tactic.BVDecide.instToExprBVExpr._lam_0 = bv_decide::reflect::basic::inst_to_expr_bv_expr_lam_0
+Lean.Meta.Tactic.BVDecide.instToExprBVExpr = bv_decide::reflect::basic::inst_to_expr_bv_expr
+Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._lam_0 = bv_decide::reflect::basic::inst_to_expr_bv_bin_pred_lam_0
+Lean.Meta.Tactic.BVDecide.instToExprBVBinPred = bv_decide::reflect::basic::inst_to_expr_bv_bin_pred
+Lean.Meta.Tactic.BVDecide.instToExprGate._lam_0 = bv_decide::reflect::basic::inst_to_expr_gate_lam_0
+Lean.Meta.Tactic.BVDecide.instToExprGate = bv_decide::reflect::basic::inst_to_expr_gate
+Lean.Meta.Tactic.BVDecide.instToExprBVPred = bv_decide::reflect::basic::inst_to_expr_bv_pred
+Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go._redArg = bv_decide::reflect::basic::inst_to_expr_bool_expr_go_red_arg
+Lean.Meta.Tactic.BVDecide.instToExprBoolExpr._redArg._lam_0 = bv_decide::reflect::basic::inst_to_expr_bool_expr_lam_0
+Lean.Meta.Tactic.BVDecide.instToExprBoolExpr._redArg = bv_decide::reflect::basic::inst_to_expr_bool_expr_red_arg
+Lean.Meta.Tactic.BVDecide.instToExprBoolExpr = bv_decide::reflect::basic::inst_to_expr_bool_expr
+Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go = bv_decide::reflect::basic::inst_to_expr_bool_expr_go
+# bv batch 10: Reflect.Reify's checkFunAtom (the UF atoms)
+_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.checkFunAtom = bv_decide::reflect::reify::entry_check_fun_atom
+# bv batch 10: Normalize.AC's Op
+Lean.Meta.Tactic.BVDecide.Normalize.Op.toExpr = bv_decide::normalize::ac::entry_op_to_expr
+Lean.Meta.Tactic.BVDecide.Normalize.Op.neutralElement = bv_decide::normalize::ac::entry_op_neutral_element
+Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind = bv_decide::normalize::ac::entry_op_is_same_kind
+Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind._redArg = bv_decide::normalize::ac::entry_op_is_same_kind_red_arg
+Lean.Meta.Tactic.BVDecide.Normalize.Op.instToMessageData._lam_0 = bv_decide::normalize::ac::entry_op_to_message_data
+Lean.Meta.Tactic.BVDecide.Normalize.Op.instToMessageData = bv_decide::normalize::ac::inst_to_message_data_op
+
+# build track (session 4653518b): the rest of Lean.Meta.Tactic.BVDecide.Normalize.Enums (from docstring, Dec 10).
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecSuffix = bv_decide::normalize::enums::entry_enum_to_bit_vec_suffix
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.eqIffEnumToBitVecEqSuffix = bv_decide::normalize::enums::entry_eq_iff_enum_to_bit_vec_eq_suffix
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecLeSuffix = bv_decide::normalize::enums::entry_enum_to_bit_vec_le_suffix
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.matchEqCondSuffix = bv_decide::normalize::enums::entry_match_eq_cond_suffix
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getEnumToBitVecFor = bv_decide::normalize::enums::entry_get_enum_to_bit_vec_for
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getEqIffEnumToBitVecEqFor = bv_decide::normalize::enums::entry_get_eq_iff_enum_to_bit_vec_eq_for
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getEnumToBitVecLeFor = bv_decide::normalize::enums::entry_get_enum_to_bit_vec_le_for
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux = bv_decide::normalize::enums::entry_get_match_eq_cond_for_aux
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux.handleSimpleEnum = bv_decide::normalize::enums::entry_handle_simple_enum
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux.handleEnumWithDefault = bv_decide::normalize::enums::entry_handle_enum_with_default
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondFor = bv_decide::normalize::enums::entry_get_match_eq_cond_for
+Lean.Meta.Tactic.BVDecide.Normalize.enumsPass._lam_5 = bv_decide::normalize::enums::entry_enums_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+# unreferenced (oracle refscan 54671572: all-occurrence grep of Lean's C, Mathlib's IR and Rust outside gen/: only mkCondChain itself, getEqIffEnumToBitVecEqFor._lam_0, handleSimpleEnum._lam_2 and handleEnumWithDefault._lam_2, all replaced by the ports above): _private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkCondChain
+# unreferenced (oracle refscan 54671572: all-occurrence grep: only mkCondChain and go itself): _private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkCondChain.go
+# unreferenced (oracle refscan 54671572: all-occurrence grep: only enumCases itself, getEnumToBitVecLeFor._lam_2, getEqIffEnumToBitVecEqFor._lam_6, handleSimpleEnum._lam_2 and handleEnumWithDefault._lam_2, all replaced by the ports above): _private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumCases
+# unreferenced (oracle refscan 54671572: all-occurrence grep: only itself and handleEnumWithDefault._lam_2, replaced by the port above): _private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux.handleEnumWithDefault.intersperseDefault
+# unreferenced (oracle refscan 54671572: all-occurrence grep: only itself and enumsPass._lam_6, which only enumsPass._lam_5 calls, replaced by the port above): _private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumsPass.postprocess
+
+# build track (session 4653518b): Lean.Meta.Tactic.BVDecide.Normalize.Basic and .AC (from docstring, Dec 10; AC's Op.toExpr, neutralElement, isSameKind and instToMessageData stay in docstring's bv batch 10).
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.withDoneResult
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getConfig
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getRestrictedTypes
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.isPushMode
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getTarget
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getTargetMVarId
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.setTarget
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.withGrindGoal
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.didChange
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.resetDidChange
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.setDidChange
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getCaches
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.setCaches
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getTypeAnalysis
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.lookupInterestingStructure
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.modifyTypeAnalysis
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.markInterestingStructure
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.markInterestingEnum
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.markInterestingMatcher
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.markUninterestingConst
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.run
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.run'
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.pushHyp
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.addHyps
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.getHyps
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.flatMapHyps
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapIdxHyps
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.mapHyps
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.forHyps
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.simpHyps
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dsimpHyps
+# unreferenced (oracle refscan fcf28186: refscan --module --all with the brace-depth fix finds no reference; an all-occurrence grep finds other modules calling only On ports of Basic (closeTarget, simpHyp, dsimpHyp, mapSimpHyps, collectTargetHyps) and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.Pass.run
+# unreferenced (oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.run'
+# unreferenced (oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.exprToVar
+# unreferenced (oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.computeCoefficients
+# unreferenced (oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.SharedCoefficients.compute
+# unreferenced (oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller): Lean.Meta.Tactic.BVDecide.Normalize.CoefficientsMap.toExpr
+# unreferenced (oracle refscan 0037d543: unreferenced; only its own boxed wrapper calls it, and an all-occurrence grep finds no other caller): Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.varToExpr
+# Batch AA (kernel-perf): AlphaShareBuilder's monad-generic builders that other modules' compiled code calls (refscan --module at 772a4235: live).
+Lean.Meta.Sym.Internal.mkBVarS._redArg = alpha_share_builder::generic::mk_bvar_s_red_arg
+Lean.Meta.Sym.Internal.mkBVarS = alpha_share_builder::generic::mk_bvar_s
+Lean.Meta.Sym.Internal.mkFVarS._redArg = alpha_share_builder::generic::mk_fvar_s_red_arg
+Lean.Meta.Sym.Internal.mkFVarS = alpha_share_builder::generic::mk_fvar_s
+Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_0 = alpha_share_builder::generic::mk_mdata_s_lam_0
+Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_1 = alpha_share_builder::generic::mk_mdata_s_lam_1
+Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_2 = alpha_share_builder::generic::mk_mdata_s_lam_2
+Lean.Meta.Sym.Internal.mkMDataS._redArg = alpha_share_builder::generic::mk_mdata_s_red_arg
+Lean.Meta.Sym.Internal.mkMDataS = alpha_share_builder::generic::mk_mdata_s
+Lean.Meta.Sym.Internal.mkProjS._redArg._lam_0 = alpha_share_builder::generic::mk_proj_s_lam_0
+Lean.Meta.Sym.Internal.mkProjS._redArg._lam_2 = alpha_share_builder::generic::mk_proj_s_lam_2
+Lean.Meta.Sym.Internal.mkProjS._redArg = alpha_share_builder::generic::mk_proj_s_red_arg
+Lean.Meta.Sym.Internal.mkProjS = alpha_share_builder::generic::mk_proj_s
+Lean.Meta.Sym.Internal.mkAppS._redArg._lam_0 = alpha_share_builder::generic::mk_app_s_lam_0
+Lean.Meta.Sym.Internal.mkAppS._redArg._lam_1 = alpha_share_builder::generic::mk_app_s_lam_1
+Lean.Meta.Sym.Internal.mkAppS._redArg._lam_2 = alpha_share_builder::generic::mk_app_s_lam_2
+Lean.Meta.Sym.Internal.mkAppS._redArg = alpha_share_builder::generic::mk_app_s_red_arg
+Lean.Meta.Sym.Internal.mkAppS = alpha_share_builder::generic::mk_app_s
+Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_0 = alpha_share_builder::generic::mk_lambda_s_lam_0
+Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_1 = alpha_share_builder::generic::mk_lambda_s_lam_1
+Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_2 = alpha_share_builder::generic::mk_lambda_s_lam_2
+Lean.Meta.Sym.Internal.mkLambdaS._redArg = alpha_share_builder::generic::mk_lambda_s_red_arg
+Lean.Meta.Sym.Internal.mkLambdaS = alpha_share_builder::generic::mk_lambda_s
+Lean.Meta.Sym.Internal.mkForallS._redArg._lam_0 = alpha_share_builder::generic::mk_forall_s_lam_0
+Lean.Meta.Sym.Internal.mkForallS._redArg = alpha_share_builder::generic::mk_forall_s_red_arg
+Lean.Meta.Sym.Internal.mkForallS = alpha_share_builder::generic::mk_forall_s
+Lean.Meta.Sym.Internal.mkLetS._redArg._lam_0 = alpha_share_builder::generic::mk_let_s_lam_0
+Lean.Meta.Sym.Internal.mkLetS._redArg._lam_1 = alpha_share_builder::generic::mk_let_s_lam_1
+Lean.Meta.Sym.Internal.mkLetS._redArg._lam_3 = alpha_share_builder::generic::mk_let_s_lam_3
+Lean.Meta.Sym.Internal.mkLetS._redArg = alpha_share_builder::generic::mk_let_s_red_arg
+Lean.Meta.Sym.Internal.mkLetS = alpha_share_builder::generic::mk_let_s
+Lean.Meta.Sym.instInhabitedSymM._redArg = sym_m::inst_inhabited_sym_m_red_arg
+Lean.Meta.Sym.instInhabitedSymM = sym_m::inst_inhabited_sym_m
+Lean.Meta.Sym.DSimp.instInhabitedDSimpM._redArg = d_simp::d_simp_m::inst_inhabited_d_simp_m_red_arg
+Lean.Meta.Sym.DSimp.instInhabitedDSimpM = d_simp::d_simp_m::inst_inhabited_d_simp_m
+Lean.Meta.Sym.Simp.instInhabitedSimpM._redArg = simp::simp_m::inst_inhabited_simp_m_red_arg
+Lean.Meta.Sym.Simp.instInhabitedSimpM = simp::simp_m::inst_inhabited_simp_m
+# Batch AA (kernel-perf): the monad-generic builders nothing calls unspecialized (FR33).
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.liftBuilderM
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkLitS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkConstS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkSortS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkMVarS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkHaveS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateAppS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateMDataS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateProjS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateForallS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateLambdaS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Expr.updateLetS!
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₂
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₃
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₄
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₅
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₆
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₇
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₈
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₉
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₁₀
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppS₁₁
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppRangeS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppNS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppRevRangeS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.Internal.mkAppRevS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.withLocalDeclS
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Meta.Sym.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Meta.Sym.withLetDeclS
+# unreferenced (oracle refscan 7c9c1644: no reference in Lean's compiled C (Trim.lean defines it and never calls it) or slean; Mathlib's compiled C not built on this machine): _private.Lean.Meta.Tactic.BVDecide.LRAT.Trim.0.Lean.Meta.Tactic.BVDecide.LRAT.trim.computeToDelete
+# Batch AA (kernel-perf): Lean.Cadical.Internal's definitions with code (the rest are @[extern] bindings to CaDiCaL's C++).
+Lean.Cadical.Internal.Status.toInt32 = cadical::basic::entry_internal_status_to_int32
+Lean.Cadical.Internal.signature = cadical::basic::entry_internal_signature
+# Batch AA (kernel-perf): SymM's reportIssue!/reportDbgIssue! expanders.
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro = sym_m::expand_report_issue_macro
+Lean.Meta.Sym.expandReportDbgIssueMacro = sym_m::expand_report_dbg_issue_macro
+Lean.Cadical.Internal.instHashableStatus.hash = cadical::basic::entry_internal_inst_hashable_status_hash
+Lean.Cadical.Internal.instReprStatus.repr = cadical::basic::entry_internal_inst_repr_status_repr
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1794396972._hygCtx._hyg.4 = options_startup::init_fn_sat_solver
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.Basic.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Basic.753368024._hygCtx._hyg.4 = options_startup::init_fn_debug_raw_decreasing_by_goal
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Fix.34085118._hygCtx._hyg.4 = options_startup::init_fn_debug_definition_wf_replace_rec_apps
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.initFn._@.Lean.Elab.PreDefinition.WF.GuessLex.3783957888._hygCtx._hyg.4 = options_startup::init_fn_show_inferred_termination_by
+# pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.initFn._@.Lean.Elab.PreDefinition.WF.Preprocess.4121217895._hygCtx._hyg.4 = options_startup::init_fn_wf_preprocess
+# pending (startup, off until its landing gate): _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4 = options_startup::init_fn_sym_debug

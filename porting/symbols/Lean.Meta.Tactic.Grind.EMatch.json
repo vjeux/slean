@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.EMatch", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.EMatch","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_EMatch"},
+{"boxed":"l_Lean_Meta_Grind_EMatch_isTheoremInstanceProof_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.EMatch.isTheoremInstanceProof?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_EMatch_isTheoremInstanceProof_x3f"},
+{"boxed":"l_Lean_Meta_Grind_ematch___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.ematch","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_ematch"},
+{"boxed":"l_Lean_Meta_Grind_ematchOnly___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.ematchOnly","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_ematchOnly"},
+{"boxed":"l_Lean_Meta_Grind_ematch_x27___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.ematch'","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_ematch_x27"}
+]}

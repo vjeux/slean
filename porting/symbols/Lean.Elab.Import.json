@@ -1,0 +1,11 @@
+{"module": "Lean.Elab.Import", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Elab.Import","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_Import"},
+{"boxed":"l_Lean_Elab_HeaderSyntax_imports___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.HeaderSyntax.imports","form":"call","modules":2,"references":3,"symbol":"l_Lean_Elab_HeaderSyntax_imports"},
+{"boxed":"l_Lean_Elab_HeaderSyntax_isModule___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.HeaderSyntax.isModule","form":"call","modules":1,"references":2,"symbol":"l_Lean_Elab_HeaderSyntax_isModule"},
+{"boxed":"l_Lean_Elab_HeaderSyntax_startPos___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.HeaderSyntax.startPos","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_HeaderSyntax_startPos"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.HeaderSyntax.toModuleHeader","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_HeaderSyntax_toModuleHeader"},
+{"boxed":"l_Lean_Elab_parseImports___boxed","by_library":{"Mathlib":1},"decl":"Lean.Elab.parseImports","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_parseImports"},
+{"boxed":"l_Lean_Elab_printImportSrcs___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.printImportSrcs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_printImportSrcs"},
+{"boxed":"l_Lean_Elab_printImports___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.printImports","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_printImports"},
+{"boxed":"l_Lean_Elab_processHeaderCore___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.processHeaderCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_processHeaderCore"}
+]}

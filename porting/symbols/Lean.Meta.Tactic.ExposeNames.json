@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.ExposeNames", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.ExposeNames","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_ExposeNames"},
+{"boxed":"l_Lean_MVarId_exposeNames___boxed","by_library":{"Lean":3},"decl":"Lean.MVarId.exposeNames","form":"call","modules":3,"references":3,"symbol":"l_Lean_MVarId_exposeNames"},
+{"boxed":"l_Lean_Meta_withExposedNames___redArg___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.withExposedNames._redArg","form":"call","modules":2,"references":7,"symbol":"l_Lean_Meta_withExposedNames___redArg"}
+]}

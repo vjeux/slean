@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.Finish", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Finish","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Finish"},
+{"boxed":"l_Lean_Meta_Grind_Action_mkFinish___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.Action.mkFinish","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Grind_Action_mkFinish"}
+]}

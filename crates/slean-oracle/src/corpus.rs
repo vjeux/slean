@@ -1,0 +1,2422 @@
+//! Items of a corpus and how each is checked against the reference Lean.
+//!
+//! Three kinds of items:
+//! - [`KernelTask`]: an export and its expected verdict; slean runs `slean check`, and the
+//!   reference kernel (`leanchecker --from-export`) can run too.
+//! - [`ScriptTask`]: a test of Lean's own test suite, run by Lean's own scripts with `lean`
+//!   on `PATH` being either the reference or slean (`slean` invoked as `lean`).
+//! - [`DeclsTask`]: modules whose declarations slean exports (`slean export`) from `.olean`
+//!   files, compared declaration by declaration with the reference export.
+
+use crate::cache::Cache;
+use crate::export::{self, Export};
+use crate::hash::{self, H, KeyBuilder};
+use crate::process::{self, Exit, Spec, Usage};
+use crate::slean::{self, Slean};
+use crate::toolchain::{self, Reference};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mode {
+    /// Kernel verdicts on exports (`slean check`).
+    Kernel,
+    /// Programs and Lean's own tests: messages and exit codes (slean as `lean`).
+    Elab,
+    /// Declarations read from the reference's `.olean` files (`slean export`).
+    Decls,
+    /// Declarations of the `.olean` files slean writes (slean as `lean`, then the reference's
+    /// `leanexport`), compared with those of the reference's.
+    Oleans,
+    /// Incremental builds after edits against clean builds (`slean build`; Lake on the
+    /// reference side).
+    Edits,
+}
+
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Kernel => "kernel",
+            Mode::Elab => "elab",
+            Mode::Decls => "decls",
+            Mode::Oleans => "oleans",
+            Mode::Edits => "edits",
+        }
+    }
+
+    pub fn parse(s: &str) -> Result<Mode, String> {
+        Ok(match s {
+            "kernel" => Mode::Kernel,
+            "elab" => Mode::Elab,
+            "decls" => Mode::Decls,
+            "oleans" => Mode::Oleans,
+            "edits" => Mode::Edits,
+            _ => {
+                return Err(format!(
+                    "unknown mode {s:?} (kernel, elab, decls, oleans, edits)"
+                ));
+            }
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Outcome {
+    Accept,
+    Reject,
+    /// Either verdict is acceptable (the arena's unsettled corner cases).
+    Either,
+}
+
+#[derive(Clone, Debug)]
+pub struct KernelTask {
+    pub export: PathBuf,
+    pub expected: Outcome,
+    pub timeout: Duration,
+}
+
+#[derive(Clone, Debug)]
+pub enum ScriptKind {
+    /// A file of a test pile: `bash <with_env> <pile>/run_test.sh <file>` in the pile.
+    Pile { pile: PathBuf, file: String },
+    /// A test directory: `bash <with_env> <dir>/run_test.sh` in the directory.
+    Dir { dir: PathBuf },
+    /// A Lake test: `LAKE=lake ./test.sh` in the directory, with the test variables exported.
+    Lake { dir: PathBuf },
+}
+
+#[derive(Clone, Debug)]
+pub struct ScriptTask {
+    pub kind: ScriptKind,
+    /// Files (relative to the tree) whose contents key the cached results.
+    pub inputs: Vec<PathBuf>,
+    /// The output the script captured (relative to the tree), compared between the sides.
+    pub produced: Option<PathBuf>,
+    pub timeout: Duration,
+    /// Host names the test needs to resolve that this machine's resolver cannot (public DNS):
+    /// `(address, name)` lines added to a private `/etc/hosts` for the test (see
+    /// [`process::Spec::hosts_file`]).
+    pub hosts: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug)]
+pub struct DeclsTask {
+    /// The reference export of the same modules and constants (`leanexport`).
+    pub reference: PathBuf,
+    pub modules: Vec<String>,
+    /// Constants to export (`-- <constants>`); all of the modules' if empty.
+    pub constants: Vec<String>,
+    pub lean_path: Vec<PathBuf>,
+    pub timeout: Duration,
+}
+
+#[derive(Clone, Debug)]
+pub enum Task {
+    Kernel(KernelTask),
+    Script(ScriptTask),
+    Decls(DeclsTask),
+    Cmd(CmdTask),
+    Oleans(OleansTask),
+    Edits(crate::edits::EditsTask),
+    OleanCheck(OleanCheckTask),
+    Module(crate::modules::ModuleTask),
+    Heartbeats(crate::corpora::heartbeats::HeartbeatsTask),
+}
+
+/// A whole import closure checked from its `.olean` files: the reference's `leanchecker
+/// --fresh <root>` (which replays every constant of the closure into a fresh environment)
+/// against `slean check --olean --roots=<root> <search dirs>`; both must accept.
+#[derive(Clone, Debug)]
+pub struct OleanCheckTask {
+    pub root: String,
+    /// The directories of the closure's `.olean` files besides the toolchain's own (`LEAN_PATH`
+    /// for the reference; slean also gets the reference toolchain's `lib/lean`).
+    pub search: Vec<PathBuf>,
+    /// slean's threads (`-j`), or all cores. (leanchecker is single-threaded.)
+    pub threads: Option<usize>,
+    /// What the `.olean` files are (Mathlib's commit, the toolchain): keys the cached results.
+    pub version: String,
+    pub timeout: Duration,
+}
+
+impl OleanCheckTask {
+    pub fn reference_spec(&self, ctx: &Ctx) -> Result<Spec, String> {
+        Ok(ctx
+            .reference
+            .spec("leanchecker", &ctx.work)
+            .arg("--fresh")
+            .arg(&self.root)
+            .env(
+                "LEAN_PATH",
+                std::env::join_paths(&self.search).map_err(|e| e.to_string())?,
+            )
+            .timeout(self.timeout))
+    }
+
+    pub fn slean_spec(&self, ctx: &Ctx, sl: &Slean) -> Spec {
+        let mut spec = sl
+            .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
+            .arg("check")
+            .arg("--olean")
+            .arg(format!("--roots={}", self.root))
+            .arg(ctx.reference.dir.join("lib").join("lean"))
+            .args(self.search.iter().map(|p| p.as_os_str().to_owned()));
+        if let Some(n) = self.threads {
+            spec = spec.arg("-j").arg(n.to_string());
+        }
+        spec.timeout(self.timeout)
+    }
+}
+
+/// Builds a program with the toolchain whose `bin` directory is given (`.olean` files written
+/// by that `lean`) and exports its declarations with the reference's `leanexport` to the given
+/// file.
+pub type OleansBuild =
+    std::sync::Arc<dyn Fn(&Ctx, &Path, &Path) -> Result<(), String> + Send + Sync>;
+
+/// The declarations of the `.olean` files slean writes for a program, against the reference
+/// export of the same program.
+#[derive(Clone)]
+pub struct OleansTask {
+    pub reference: PathBuf,
+    pub build: OleansBuild,
+    /// Files whose contents key the cached result.
+    pub inputs: Vec<PathBuf>,
+}
+
+impl std::fmt::Debug for OleansTask {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OleansTask")
+            .field("reference", &self.reference)
+            .field("inputs", &self.inputs)
+            .finish()
+    }
+}
+
+/// A tool of the side's toolchain: the reference's, or that of the toolchain directory whose
+/// `lean` is slean.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tool {
+    Lean,
+    Lake,
+}
+
+#[derive(Clone, Debug)]
+pub enum Program {
+    Tool(Tool),
+    /// An executable built by an earlier step, relative to the directory the task runs in.
+    Exe(PathBuf),
+}
+
+#[derive(Clone, Debug)]
+pub struct Step {
+    pub program: Program,
+    pub args: Vec<String>,
+}
+
+/// How the output of a [`CmdTask`] is compared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutputMode {
+    /// Byte for byte (up to a carriage return at the end of a line).
+    Exact,
+    /// Lake's output: build times removed and lines sorted (jobs finish in any order).
+    Lake,
+}
+
+/// One command run on both sides, its exit code and output compared (lean-bench's
+/// programs: `lean <file>`, `lake build`, a compiled executable).
+#[derive(Clone, Debug)]
+pub struct CmdTask {
+    /// Directory the commands run in.
+    pub dir: PathBuf,
+    /// Run in a fresh copy of `dir` for each side (for commands that write to it).
+    pub copy: bool,
+    /// `LEAN_PATH`, unset if empty.
+    pub lean_path: Vec<PathBuf>,
+    /// Steps that must succeed before the compared one (not compared).
+    pub setup: Vec<Step>,
+    pub step: Step,
+    /// Strings the reference's output must contain for the reference to count as correct.
+    pub expect: Vec<String>,
+    pub output: OutputMode,
+    /// Files whose contents key the cached results.
+    pub inputs: Vec<PathBuf>,
+    pub timeout: Duration,
+}
+
+#[derive(Clone, Debug)]
+pub struct Item {
+    pub id: String,
+    pub task: Task,
+    /// Expected cost in seconds, for scheduling.
+    pub cost: f64,
+    /// Must not run in parallel with other items.
+    pub serial: bool,
+}
+
+impl Item {
+    pub fn mode(&self) -> Mode {
+        match self.task {
+            Task::Kernel(_) => Mode::Kernel,
+            Task::Script(_) | Task::Cmd(_) => Mode::Elab,
+            Task::Decls(_) => Mode::Decls,
+            Task::Oleans(_) => Mode::Oleans,
+            Task::Edits(_) => Mode::Edits,
+            Task::OleanCheck(_) => Mode::Kernel,
+            Task::Module(_) => Mode::Elab,
+            Task::Heartbeats(_) => Mode::Elab,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Status {
+    Pass,
+    Fail,
+    Declined,
+    Timeout,
+    Error,
+    /// slean was not run (`--reference-only`).
+    NotRun,
+}
+
+impl Status {
+    pub fn name(self) -> &'static str {
+        match self {
+            Status::Pass => "pass",
+            Status::Fail => "fail",
+            Status::Declined => "declined",
+            Status::Timeout => "timeout",
+            Status::Error => "error",
+            Status::NotRun => "not run",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ItemResult {
+    pub id: String,
+    pub mode: Mode,
+    pub status: Status,
+    /// Why the item did not pass: a diff, a wrong verdict, an error.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub detail: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decline_reason: Option<String>,
+    /// Whether the reference meets the item's own expectation (its expected output or
+    /// verdict); `None` when the reference was not run.
+    pub reference_ok: Option<bool>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reference_detail: String,
+    /// The reference kernel's verdict on a kernel item, in the arena's words (`accepted`,
+    /// `rejected`, `declined`, `timeout`, `error`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_verdict: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_usage: Option<Usage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slean_usage: Option<Usage>,
+}
+
+/// What every check needs.
+pub struct Ctx {
+    pub work: PathBuf,
+    pub jobs: usize,
+    pub reference: Reference,
+    /// `None` with `--reference-only`.
+    pub slean: Option<Slean>,
+    pub cache: Cache,
+    /// Also run the reference kernel on kernel items.
+    pub reference_kernel: bool,
+    /// Identity of the reference toolchain, part of every key of a reference result.
+    pub reference_id: H,
+    /// Directory of this invocation's logs.
+    pub logs: PathBuf,
+    file_hashes: Mutex<HashMap<PathBuf, (u64, i128, H)>>,
+    slean_tc: std::sync::OnceLock<Result<PathBuf, String>>,
+    /// `cargo xtask oracle coverage`: each item's slean runs write their reached functions under
+    /// `<dir>/<hash of the item id>/` (`SLEAN_COVERAGE_DIR`), and slean results are neither read
+    /// from nor written to the cache.
+    pub coverage: Option<PathBuf>,
+    /// A log variable given a file of its own per item on the slean side (`--images` checks
+    /// each item's image log): the variable and the directory of the files.
+    pub item_logs: Option<(String, PathBuf)>,
+    /// `--keep-outputs`: each compiled module's output files are copied under
+    /// `<dir>/<module>/<side>/` (spec 040 FR22).
+    pub keep_outputs: Option<PathBuf>,
+}
+
+impl Ctx {
+    pub fn new(
+        work: PathBuf,
+        jobs: usize,
+        reference: Reference,
+        slean: Option<Slean>,
+        rerun: bool,
+        reference_kernel: bool,
+    ) -> Result<Ctx, String> {
+        let logs = work.join("logs");
+        std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
+        let mut k = KeyBuilder::new("reference");
+        k.str(&reference.githash);
+        let lib = reference
+            .dir
+            .join("lib")
+            .join("lean")
+            .join("libleanshared.so");
+        k.file(&lib)?;
+        k.file(&reference.bin("lean"))?;
+        let reference_id = k.finish();
+        let ctx = Ctx {
+            cache: Cache::new(work.join("cache"), rerun),
+            work,
+            jobs,
+            reference,
+            slean,
+            reference_kernel,
+            reference_id,
+            logs,
+            file_hashes: Mutex::new(HashMap::new()),
+            slean_tc: std::sync::OnceLock::new(),
+            coverage: None,
+            item_logs: None,
+            keep_outputs: None,
+        };
+        ctx.load_file_hashes();
+        Ok(ctx)
+    }
+
+    fn file_hash_store(&self) -> PathBuf {
+        self.work.join("cache").join("file-hashes.json")
+    }
+
+    fn load_file_hashes(&self) {
+        if let Ok(text) = std::fs::read(self.file_hash_store())
+            && let Ok(v) = serde_json::from_slice::<Vec<(PathBuf, u64, i128, String)>>(&text)
+        {
+            let mut m = self.file_hashes.lock().unwrap();
+            for (p, size, mtime, h) in v {
+                if let Ok(h) = u128::from_str_radix(&h, 16) {
+                    m.insert(p, (size, mtime, H(h)));
+                }
+            }
+        }
+    }
+
+    /// Saves the file hashes computed so far, so that the next run does not hash unchanged
+    /// large files (exports) again.
+    pub fn save_file_hashes(&self) -> Result<(), String> {
+        let m = self.file_hashes.lock().unwrap();
+        let v: Vec<(&PathBuf, u64, i128, String)> = m
+            .iter()
+            .map(|(p, (s, t, h))| (p, *s, *t, h.hex()))
+            .collect();
+        crate::cache::write_atomic(
+            &self.file_hash_store(),
+            &serde_json::to_vec(&v).map_err(|e| e.to_string())?,
+        )
+    }
+
+    /// Hash of a file's contents, remembered by (path, size, modification time).
+    pub fn file_hash(&self, path: &Path) -> Result<H, String> {
+        let md = std::fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mtime = md
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos() as i128)
+            .unwrap_or(-1);
+        let size = md.len();
+        if let Some((s, t, h)) = self.file_hashes.lock().unwrap().get(path)
+            && *s == size
+            && *t == mtime
+        {
+            return Ok(*h);
+        }
+        let h = hash::file(path)?;
+        self.file_hashes
+            .lock()
+            .unwrap()
+            .insert(path.to_path_buf(), (size, mtime, h));
+        Ok(h)
+    }
+
+    /// The per-item log file of [`Ctx::item_logs`] for an item.
+    pub fn item_log_of(&self, id: &str) -> Option<(String, PathBuf)> {
+        self.item_logs.as_ref().map(|(var, dir)| {
+            (
+                var.clone(),
+                dir.join(format!("{}.log", crate::coverage::item_key(id))),
+            )
+        })
+    }
+
+    /// Where an item's slean runs write their coverage (`cargo xtask oracle coverage`).
+    pub fn coverage_dir_of(&self, id: &str) -> Option<PathBuf> {
+        self.coverage
+            .as_ref()
+            .map(|d| d.join(crate::coverage::item_key(id)))
+    }
+
+    /// A fresh log file path for one run.
+    pub fn log(&self, what: &str, id: &str) -> PathBuf {
+        let safe: String = id
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        self.logs.join(what).join(format!("{safe}.log"))
+    }
+
+    /// The toolchain directory whose `lean` is slean (made once per run).
+    pub fn slean_toolchain(&self) -> Result<PathBuf, String> {
+        let sl = self.slean.as_ref().ok_or("slean is not run")?;
+        self.slean_tc
+            .get_or_init(|| slean_toolchain(self, sl))
+            .clone()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kernel items
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct KernelRun {
+    exit: Exit,
+    usage: Usage,
+    output: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Verdict {
+    Accepted,
+    Rejected,
+    Declined,
+    Timeout,
+    Error,
+}
+
+impl Verdict {
+    /// The arena's `status` for the verdict.
+    fn arena_status(self) -> &'static str {
+        match self {
+            Verdict::Accepted => "accepted",
+            Verdict::Rejected => "rejected",
+            Verdict::Declined => "declined",
+            Verdict::Timeout => "timeout",
+            Verdict::Error => "error",
+        }
+    }
+}
+
+fn verdict(exit: Exit) -> Verdict {
+    match exit {
+        Exit::Code(0) => Verdict::Accepted,
+        Exit::Code(1) => Verdict::Rejected,
+        Exit::Code(2) => Verdict::Declined,
+        Exit::Timeout => Verdict::Timeout,
+        _ => Verdict::Error,
+    }
+}
+
+fn read_tail(path: &Path, max: usize) -> String {
+    let bytes = std::fs::read(path).unwrap_or_default();
+    let start = bytes.len().saturating_sub(max);
+    String::from_utf8_lossy(&bytes[start..]).to_string()
+}
+
+fn run_kernel_cmd(
+    ctx: &Ctx,
+    ns: &str,
+    key: &str,
+    spec: Spec,
+    log: PathBuf,
+) -> Result<KernelRun, String> {
+    if let Some(r) = ctx.cache.get::<KernelRun>(ns, key) {
+        return Ok(r);
+    }
+    std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+    let o = process::run(&spec, &log)?;
+    let r = KernelRun {
+        exit: o.exit,
+        usage: o.usage,
+        output: read_tail(&log, 4000),
+    };
+    // A timeout depends on the machine's load; it is not cached.
+    if r.exit != Exit::Timeout {
+        ctx.cache.put(ns, key, &r)?;
+    }
+    Ok(r)
+}
+
+fn matches(expected: Outcome, v: Verdict) -> Option<bool> {
+    match (expected, v) {
+        (_, Verdict::Declined | Verdict::Timeout | Verdict::Error) => None,
+        (Outcome::Either, _) => Some(true),
+        (Outcome::Accept, Verdict::Accepted) | (Outcome::Reject, Verdict::Rejected) => Some(true),
+        _ => Some(false),
+    }
+}
+
+/// An import closure checked from its `.olean` files by both kernels; both must accept.
+fn check_olean_kernel(ctx: &Ctx, item: &Item, t: &OleanCheckTask) -> Result<ItemResult, String> {
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Kernel,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: None,
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: None,
+        slean_usage: None,
+    };
+    let mut k = KeyBuilder::new("olean-check");
+    k.str(&t.root).str(&t.version).u64(t.timeout.as_secs());
+    for p in &t.search {
+        k.str(&p.to_string_lossy());
+    }
+    let base = k.finish();
+    if ctx.reference_kernel {
+        let key = KeyBuilder::new("leanchecker-fresh")
+            .hash(ctx.reference_id)
+            .hash(base)
+            .finish()
+            .hex();
+        let r = run_kernel_cmd(
+            ctx,
+            "reference-kernel",
+            &key,
+            t.reference_spec(ctx)?,
+            ctx.log("reference-kernel", &item.id),
+        )?;
+        let v = verdict(r.exit);
+        res.reference_usage = Some(r.usage);
+        res.reference_verdict = Some(v.arena_status().to_string());
+        if v == Verdict::Accepted {
+            res.reference_ok = Some(true);
+        } else {
+            res.reference_ok = Some(false);
+            res.reference_detail = format!(
+                "leanchecker --fresh {} says {v:?} ({}): {}",
+                t.root,
+                r.exit,
+                slean::truncate(r.output.trim(), 300)
+            );
+        }
+    }
+    let Some(sl) = &ctx.slean else {
+        return Ok(res);
+    };
+    let key = KeyBuilder::new("slean-check-olean")
+        .hash(sl.id)
+        .hash(ctx.reference_id)
+        .hash(base)
+        .u64(t.threads.unwrap_or(0) as u64)
+        .finish()
+        .hex();
+    let r = run_kernel_cmd(
+        ctx,
+        "slean-kernel",
+        &key,
+        t.slean_spec(ctx, sl),
+        ctx.log("slean-kernel", &item.id),
+    )?;
+    res.slean_usage = Some(r.usage);
+    res.status = match verdict(r.exit) {
+        Verdict::Accepted => Status::Pass,
+        Verdict::Declined => {
+            res.decline_reason = slean::decline_reason(r.exit.code(), &r.output, false);
+            Status::Declined
+        }
+        Verdict::Timeout => Status::Timeout,
+        Verdict::Rejected => {
+            res.detail = format!(
+                "rejected a closure the reference accepts: {}",
+                slean::truncate(r.output.trim(), 600)
+            );
+            Status::Fail
+        }
+        Verdict::Error => {
+            res.detail = format!("{}: {}", r.exit, slean::truncate(r.output.trim(), 600));
+            Status::Error
+        }
+    };
+    Ok(res)
+}
+
+fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, String> {
+    let export_hash = ctx.file_hash(&t.export)?;
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Kernel,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: None,
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: None,
+        slean_usage: None,
+    };
+    if ctx.reference_kernel {
+        let key = KeyBuilder::new("leanchecker")
+            .hash(ctx.reference_id)
+            .hash(export_hash)
+            .u64(t.timeout.as_secs())
+            .finish()
+            .hex();
+        let spec = ctx
+            .reference
+            .spec("leanchecker", &ctx.work)
+            .arg("--from-export")
+            .arg(&t.export)
+            .timeout(t.timeout);
+        let r = run_kernel_cmd(
+            ctx,
+            "reference-kernel",
+            &key,
+            spec,
+            ctx.log("reference-kernel", &item.id),
+        )?;
+        let v = verdict(r.exit);
+        res.reference_usage = Some(r.usage);
+        res.reference_verdict = Some(v.arena_status().to_string());
+        match matches(t.expected, v) {
+            Some(true) => res.reference_ok = Some(true),
+            None if t.expected == Outcome::Either => {
+                // No verdict where either verdict is correct: the arena records this as status
+                // `timeout` (or `error`) with correctness `error`, as it does for its official
+                // checker on the `*-no-whnf` corner cases, whose descriptions say the official
+                // kernel does not terminate on them.
+                res.reference_detail = format!(
+                    "the reference kernel: status {} ({}), correctness `error` in the arena's scoring; either verdict would be correct",
+                    v.arena_status(),
+                    r.exit
+                );
+            }
+            _ => {
+                res.reference_ok = Some(false);
+                res.reference_detail = format!(
+                    "the reference kernel says {v:?} ({}), expected {:?}: {}",
+                    r.exit,
+                    t.expected,
+                    slean::truncate(r.output.trim(), 300)
+                );
+            }
+        }
+    }
+    let Some(sl) = &ctx.slean else {
+        return Ok(res);
+    };
+    let key = KeyBuilder::new("slean-check")
+        .hash(sl.id)
+        .hash(export_hash)
+        .u64(t.timeout.as_secs())
+        .finish()
+        .hex();
+    let spec = sl
+        .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
+        .arg("check")
+        .arg(&t.export)
+        .timeout(t.timeout);
+    let r = run_kernel_cmd(
+        ctx,
+        "slean-kernel",
+        &key,
+        spec,
+        ctx.log("slean-kernel", &item.id),
+    )?;
+    res.slean_usage = Some(r.usage);
+    let v = verdict(r.exit);
+    res.status = match v {
+        Verdict::Declined => {
+            res.decline_reason = slean::decline_reason(r.exit.code(), &r.output, false);
+            Status::Declined
+        }
+        Verdict::Timeout => Status::Timeout,
+        Verdict::Error => {
+            res.detail = format!("{}: {}", r.exit, slean::truncate(r.output.trim(), 600));
+            Status::Error
+        }
+        _ => match matches(t.expected, v) {
+            Some(true) => Status::Pass,
+            _ => {
+                res.detail = match v {
+                    Verdict::Accepted => format!(
+                        "accepted an export that must be rejected (a soundness bug): {}",
+                        slean::truncate(r.output.trim(), 600)
+                    ),
+                    _ => format!(
+                        "rejected an export that must be accepted: {}",
+                        slean::truncate(r.output.trim(), 600)
+                    ),
+                };
+                Status::Fail
+            }
+        },
+    };
+    Ok(res)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Script items (Lean's test suite)
+// ---------------------------------------------------------------------------------------------
+
+/// One side's copy of a corpus tree, with the variables its scripts expect.
+pub struct ScriptSide {
+    /// Copy of the tree the scripts run in (and may write to).
+    pub tree: PathBuf,
+    /// The `bin` directory placed first on `PATH`: that of a test toolchain whose `lean` is the
+    /// reference's or slean (see [`test_toolchain`]).
+    pub bin: PathBuf,
+    /// Tools supplied for the tests, next on `PATH` (see [`crate::tools`]).
+    pub tools_bin: PathBuf,
+    /// Identity of the side (reference toolchain, or slean binary and reference toolchain).
+    pub id: H,
+    pub is_slean: bool,
+    /// Variables set for every script (Lean's `TEST_VARS`).
+    pub vars: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct ScriptRun {
+    exit: Exit,
+    usage: Usage,
+    /// The output of the program under test, as captured by the script (normalized by it).
+    produced: Option<String>,
+    /// The end of the script's own log (its `set -x` trace and diff).
+    log: String,
+    /// slean ran during the test (always true on the reference side).
+    exercised: bool,
+    /// The reason of a `slean: unsupported:` line anywhere in the output or the whole log.
+    #[serde(default)]
+    declined: Option<String>,
+    /// The build outputs the test wrote (`.olean`, `.olean.server`, `.olean.private`, `.ilean`,
+    /// `.ir`): path relative to the test's directory → SHA-256.
+    #[serde(default)]
+    artifacts: BTreeMap<String, String>,
+}
+
+/// The extensions of the build outputs compared byte for byte (PORT-DESIGN.md: the .olean bytes
+/// the writer produces are part of the results bar).
+const ARTIFACT_EXTENSIONS: &[&str] =
+    &[".olean", ".olean.server", ".olean.private", ".ilean", ".ir"];
+
+/// The names of the two sides' script trees (`runs/<corpus>/<name>`): the same length, so that
+/// the slean side's build outputs can be compared with its tree's path replaced by the
+/// reference's without shifting their layout (Lean writes absolute source paths into some, e.g.
+/// Lake's lint log).
+pub const REFERENCE_TREE: &str = "side-ref";
+pub const SLEAN_TREE: &str = "side-sln";
+
+/// The build outputs under `dir` modified at or after `since` whose file name starts with
+/// `stem` (all of them when `stem` is empty): relative path → hash of the bytes, each
+/// occurrence of `rewrite.0` replaced by `rewrite.1` (the same length) first. Directories named
+/// `.git` are skipped.
+pub fn collect_artifacts(
+    dir: &Path,
+    since: std::time::SystemTime,
+    stem: &str,
+    rewrite: Option<(&[u8], &[u8])>,
+) -> BTreeMap<String, String> {
+    fn walk(
+        root: &Path,
+        d: &Path,
+        since: std::time::SystemTime,
+        stem: &str,
+        rewrite: Option<(&[u8], &[u8])>,
+        out: &mut BTreeMap<String, String>,
+    ) {
+        let Ok(entries) = std::fs::read_dir(d) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                if e.file_name() != ".git" {
+                    walk(root, &p, since, stem, rewrite, out);
+                }
+                continue;
+            }
+            let name = e.file_name().to_string_lossy().to_string();
+            if !ARTIFACT_EXTENSIONS.iter().any(|x| name.ends_with(x)) || !name.starts_with(stem) {
+                continue;
+            }
+            let fresh = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t >= since);
+            if !fresh {
+                continue;
+            }
+            let Ok(mut bytes) = std::fs::read(&p) else {
+                continue;
+            };
+            if let Some((from, to)) = rewrite {
+                replace_bytes(&mut bytes, from, to);
+            }
+            let rel = p
+                .strip_prefix(root)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .to_string();
+            out.insert(rel, crate::hash::bytes(&bytes).hex());
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(dir, dir, since, stem, rewrite, &mut out);
+    out
+}
+
+/// Replaces each occurrence of `from` by `to` (the same length) in place.
+fn replace_bytes(bytes: &mut [u8], from: &[u8], to: &[u8]) {
+    if from.is_empty() || from.len() != to.len() || from == to {
+        return;
+    }
+    let mut i = 0;
+    while i + from.len() <= bytes.len() {
+        if &bytes[i..i + from.len()] == from {
+            bytes[i..i + from.len()].copy_from_slice(to);
+            i += from.len();
+        } else {
+            i += 1;
+        }
+    }
+}
+
+/// The differences between two sides' build outputs, one line per file (none: identical).
+pub fn artifact_differences(
+    reference: &BTreeMap<String, String>,
+    slean: &BTreeMap<String, String>,
+) -> Vec<String> {
+    let mut out = vec![];
+    for (p, h) in reference {
+        match slean.get(p) {
+            None => out.push(format!("{p}: written by the reference only")),
+            Some(s) if s != h => out.push(format!("{p}: bytes differ")),
+            _ => {}
+        }
+    }
+    for p in slean.keys().filter(|p| !reference.contains_key(*p)) {
+        out.push(format!("{p}: written by slean only"));
+    }
+    out
+}
+
+/// The reason given on the first line that holds `slean: unsupported:` (anywhere in the line:
+/// Lake and scripts may prefix what they relay).
+pub fn decline_marker(text: &str) -> Option<String> {
+    const MARK: &str = "slean: unsupported:";
+    text.lines()
+        .find_map(|l| l.find(MARK).map(|i| l[i + MARK.len()..].trim().to_string()))
+}
+
+/// A toolchain directory for running Lean's tools in tests: the reference toolchain's files
+/// (linked), with
+/// - `bin/lean` the reference's own executable, or the slean binary (which accepts `lean`'s
+///   command line) so that scripts and Lake run slean wherever they run `lean`; a hard link
+///   (or a copy), not a symbolic link, because Lean finds its sysroot from the resolved path of
+///   its executable, which must be this directory's `bin/lean`;
+/// - every other file of `bin` hard-linked (or copied), not symbolically linked, because
+///   programs find their siblings (`lake` finds `lean`) next to their own path; `bin/lake` is
+///   slean's own `lake` when the slean binary has one next to it;
+/// - with `src`, `src/lean` the lean4 checkout's `src/` (sources at the same tag): the layout
+///   of Lean's build tree that its test suite assumes (the language server tests normalize
+///   source paths that resolve to `…/src/Lean/…`, while the release keeps them in
+///   `src/lean/Lean/…`).
+pub fn test_toolchain(
+    ctx: &Ctx,
+    slean: Option<&Slean>,
+    src: Option<&Path>,
+) -> Result<PathBuf, String> {
+    let mut k = KeyBuilder::new("test-toolchain");
+    // 4: one directory per binary (not per environment).
+    k.u64(4).str(&ctx.reference.dir.to_string_lossy());
+    match slean {
+        Some(sl) => k.str("slean").hash(sl.bin_id),
+        None => k.str("reference"),
+    };
+    k.str(
+        &src.map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default(),
+    );
+    let dir = ctx.work.join("toolchains").join(&k.finish().hex()[..16]);
+    if dir.join(".ready").is_file() {
+        return Ok(dir);
+    }
+    crate::fetch::remove_tree(&dir)?;
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
+    let ref_dir = &ctx.reference.dir;
+    for e in std::fs::read_dir(ref_dir).map_err(|e| e.to_string())? {
+        let e = e.map_err(|e| e.to_string())?;
+        let name = e.file_name();
+        if name == "bin" || (name == "src" && src.is_some()) {
+            continue;
+        }
+        std::os::unix::fs::symlink(e.path(), dir.join(&name)).map_err(|e| e.to_string())?;
+    }
+    if let Some(src) = src {
+        std::fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;
+        std::os::unix::fs::symlink(src, dir.join("src").join("lean")).map_err(|e| e.to_string())?;
+    }
+    for e in std::fs::read_dir(ref_dir.join("bin")).map_err(|e| e.to_string())? {
+        let e = e.map_err(|e| e.to_string())?;
+        let name = e.file_name();
+        let to = bin.join(&name);
+        let from = match (&slean, name.to_str()) {
+            (Some(sl), Some("lean")) => sl.bin.clone(),
+            // slean's own lake, when it has one.
+            (Some(sl), Some("lake")) if sl.lake.is_some() => sl.lake.clone().unwrap(),
+            _ => e.path(),
+        };
+        // Hard links (or copies): a program that finds its siblings from its own path must
+        // find this directory's, and tests that copy `bin` elsewhere (pkg/lean-beam) must get
+        // files, not links back to the reference toolchain.
+        if std::fs::hard_link(&from, &to).is_err() {
+            std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+    }
+    std::fs::write(dir.join(".ready"), "").map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// The toolchain directory whose `lean` is slean, for commands outside Lean's test suite.
+pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
+    test_toolchain(ctx, Some(sl), None)
+}
+
+/// The version of how script items run and what a run records: bump it whenever that changes,
+/// so cached results of the old way are never reused (spec 004 FR4). 10: both sides padded to
+/// slean::ENV_SLOTS variables. 9: the trees moved to
+/// side-ref/side-sln (build outputs embed their path).
+pub const SCRIPT_KEY_VERSION: u64 = 10;
+
+/// The same for command items. 5: padded to slean::ENV_SLOTS variables. 4: build outputs of
+/// commands run in a copy are recorded, and
+/// the key starts with the harness key.
+pub const CMD_KEY_VERSION: u64 = 5;
+
+/// The start of a result's key: its kind, the harness version, and the side's identity (the
+/// toolchain, and for slean every variable of its environment: `Slean::with_env`).
+pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
+    let mut k = KeyBuilder::new(kind);
+    k.u64(version).hash(side);
+    k
+}
+
+fn script_key(
+    ctx: &Ctx,
+    side: &ScriptSide,
+    t: &ScriptTask,
+    src_tree: &Path,
+) -> Result<String, String> {
+    let mut k = harness_key("script", SCRIPT_KEY_VERSION, side.id);
+    if !side.is_slean {
+        // The reference side's padding variables (see `reference_padding`).
+        k.u64(reference_padding_count(ctx));
+    }
+    match &t.kind {
+        ScriptKind::Pile { pile, file } => k.str("pile").str(&pile.to_string_lossy()).str(file),
+        ScriptKind::Dir { dir } => k.str("dir").str(&dir.to_string_lossy()),
+        ScriptKind::Lake { dir } => k.str("lake").str(&dir.to_string_lossy()),
+    };
+    for (addr, name) in &t.hosts {
+        k.str(addr).str(name);
+    }
+    // The supplied tools are part of the environment.
+    for tool in ["python3", "curl"] {
+        let p = side.tools_bin.join(tool);
+        k.str(tool).str(
+            &std::fs::read_link(&p)
+                .map(|t| t.to_string_lossy().to_string())
+                .unwrap_or_default(),
+        );
+    }
+    for i in &t.inputs {
+        k.str(&i.to_string_lossy());
+        let p = src_tree.join(i);
+        if p.exists() {
+            k.hash(ctx.file_hash(&p)?);
+        } else {
+            k.str("missing");
+        }
+    }
+    Ok(k.finish().hex())
+}
+
+/// What the reference side gets so that it has as many environment variables as slean's side
+/// (code that reads the whole environment, like `IO.getEnv`'s map, charges heartbeats for
+/// every variable): with `trace`, a throwaway `SLEAN_TRACE` (slean's side gets a real one), and
+/// one `SLEAN_PAD_<i>` per extra variable of slean's. The reference ignores them all; its
+/// results are keyed on [`reference_padding_count`].
+pub fn reference_padding(ctx: &Ctx, trace: bool) -> Vec<(String, String)> {
+    let mut v = vec![];
+    if trace {
+        v.push((
+            "SLEAN_TRACE".to_string(),
+            ctx.work
+                .join("tmp")
+                .join("trace")
+                .join("reference.txt")
+                .to_string_lossy()
+                .to_string(),
+        ));
+    }
+    for i in 0..reference_padding_count(ctx) {
+        v.push((format!("SLEAN_PAD_{i}"), "0".to_string()));
+    }
+    v
+}
+
+/// The number of padding variables [`reference_padding`] adds: as many variables as slean's
+/// side has (its switches plus its own padding, `slean::ENV_SLOTS` in all), whatever slean's
+/// environment holds, so the reference's results stay valid across slean environments.
+pub fn reference_padding_count(ctx: &Ctx) -> u64 {
+    let own = ctx.slean.as_ref().map_or(0, |s| s.env.len());
+    own.max(crate::slean::ENV_SLOTS) as u64
+}
+
+/// A failed slean run that produced nothing in almost no CPU time: a transient start-up failure
+/// (an import-image race under heavy load, a killed process). It is never cached, a cached one
+/// is not served, and the run is tried once more (spec 040 FR32; tactics and docstring, Dec 10:
+/// such a failure was cached and served as a permanent fail until `--rerun`).
+fn transient(is_slean: bool, r: &ScriptRun) -> bool {
+    is_slean
+        && !matches!(r.exit, Exit::Timeout | Exit::Code(0))
+        && r.produced.as_deref().is_none_or(|p| p.trim().is_empty())
+        && r.usage.user_s < 0.5
+}
+
+fn run_script(
+    ctx: &Ctx,
+    side: &ScriptSide,
+    item: &Item,
+    t: &ScriptTask,
+    src_tree: &Path,
+) -> Result<ScriptRun, String> {
+    let r = run_script_once(ctx, side, item, t, src_tree)?;
+    // A crash is never retried away (spec 040 FR34): only a quick empty failure is.
+    if transient(side.is_slean, &r) && !(side.is_slean && crashed(&r)) {
+        return run_script_once(ctx, side, item, t, src_tree);
+    }
+    Ok(r)
+}
+
+fn run_script_once(
+    ctx: &Ctx,
+    side: &ScriptSide,
+    item: &Item,
+    t: &ScriptTask,
+    src_tree: &Path,
+) -> Result<ScriptRun, String> {
+    let ns = if side.is_slean {
+        "slean-script"
+    } else {
+        "reference-script"
+    };
+    let key = script_key(ctx, side, t, src_tree)?;
+    // A coverage run must run slean: its results are not cached.
+    let cached = !(side.is_slean && ctx.coverage.is_some());
+    if cached
+        && let Some(r) = ctx.cache.get::<ScriptRun>(ns, &key)
+        && !transient(side.is_slean, &r)
+    {
+        return Ok(r);
+    }
+    let with_env = side.tree.join("tests").join("with_oracle_env.sh");
+    // The side's toolchain first, then the supplied tools, then elan (some tests need it), then
+    // the oracle's PATH.
+    let mut path = std::ffi::OsString::from(&side.bin);
+    path.push(":");
+    path.push(&side.tools_bin);
+    let elan_bin = toolchain::elan_home().join("bin");
+    if elan_bin.is_dir() {
+        path.push(":");
+        path.push(&elan_bin);
+    }
+    if let Some(p) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(p);
+    }
+    let spec = match &t.kind {
+        ScriptKind::Pile { pile, file } => {
+            let cwd = side.tree.join(pile);
+            Spec::new("bash", &cwd)
+                .arg(&with_env)
+                .arg(cwd.join("run_test.sh"))
+                .arg(file)
+        }
+        ScriptKind::Dir { dir } => {
+            let cwd = side.tree.join(dir);
+            Spec::new("bash", &cwd)
+                .arg(&with_env)
+                .arg(cwd.join("run_test.sh"))
+        }
+        // CMake runs `bash -c "set -eu; export ${TEST_VARS}; LAKE=lake ./test.sh"` in the
+        // test's directory (bash runs a `test.sh` without a `#!` line itself); the variables
+        // come from the environment here.
+        ScriptKind::Lake { dir } => {
+            let cwd = side.tree.join(dir);
+            Spec::new("bash", &cwd).arg(cwd.join("test.sh"))
+        }
+    };
+    let mut spec = toolchain::clean_env(spec)
+        .timeout(t.timeout)
+        .env("PATH", path);
+    if matches!(t.kind, ScriptKind::Lake { .. }) {
+        spec = spec.env("LAKE", "lake");
+    }
+    for (k, v) in &side.vars {
+        spec = spec.env(k, v);
+    }
+    let trace = ctx
+        .work
+        .join("tmp")
+        .join("trace")
+        .join(format!("{key}.txt"));
+    if side.is_slean {
+        std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
+        let _ = std::fs::remove_file(&trace);
+        spec = spec.env("SLEAN_TRACE", &trace);
+        if let Some(d) = ctx.coverage_dir_of(&item.id) {
+            spec = spec.env("SLEAN_COVERAGE_DIR", d);
+        }
+        if let Some((var, file)) = ctx.item_log_of(&item.id) {
+            spec = spec.env(var, file);
+        }
+        if let Some(sl) = &ctx.slean {
+            spec = sl.apply(spec);
+        }
+    } else {
+        for (k, v) in reference_padding(ctx, true) {
+            spec = spec.env(k, v);
+        }
+    }
+    if !t.hosts.is_empty() {
+        // The machine's /etc/hosts plus the names the test needs.
+        let mut hosts = std::fs::read_to_string("/etc/hosts").unwrap_or_default();
+        if !hosts.ends_with('\n') && !hosts.is_empty() {
+            hosts.push('\n');
+        }
+        for (addr, name) in &t.hosts {
+            hosts.push_str(&format!("{addr} {name}\n"));
+        }
+        let file = ctx
+            .work
+            .join("tmp")
+            .join("hosts")
+            .join(format!("{key}.hosts"));
+        crate::cache::write_atomic(&file, hosts.as_bytes())?;
+        spec.hosts_file = Some(file);
+    }
+    let log = ctx.log(ns, &item.id);
+    std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+    // Build outputs written from now on, in the test's directory (for a test of a pile, only
+    // the files named after it: the pile's other tests share the directory).
+    let started = std::time::SystemTime::now() - std::time::Duration::from_secs(1);
+    let (out_dir, out_stem) = match &t.kind {
+        ScriptKind::Pile { pile, file } => (
+            side.tree.join(pile),
+            Path::new(file)
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default(),
+        ),
+        ScriptKind::Dir { dir } | ScriptKind::Lake { dir } => (side.tree.join(dir), String::new()),
+    };
+    let o = process::run(&spec, &log)?;
+    // The slean tree's path in its outputs reads as the reference tree's (same length).
+    let tree_paths = (side.is_slean && side.tree.file_name().is_some_and(|n| n == SLEAN_TREE))
+        .then(|| {
+            (
+                side.tree.to_string_lossy().to_string(),
+                side.tree
+                    .with_file_name(REFERENCE_TREE)
+                    .to_string_lossy()
+                    .to_string(),
+            )
+        });
+    let artifacts = collect_artifacts(
+        &out_dir,
+        started,
+        &out_stem,
+        tree_paths
+            .as_ref()
+            .map(|(s, r)| (s.as_bytes(), r.as_bytes())),
+    );
+    let produced = t
+        .produced
+        .as_ref()
+        .and_then(|p| std::fs::read(side.tree.join(p)).ok())
+        .map(|b| String::from_utf8_lossy(&b).to_string());
+    let traced = ctx.slean.as_ref().is_some_and(|s| s.traces);
+    let exercised =
+        !side.is_slean || !traced || std::fs::metadata(&trace).is_ok_and(|m| m.len() > 0);
+    let _ = std::fs::remove_file(&trace);
+    let full_log = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).to_string();
+    let declined = if side.is_slean {
+        decline_marker(produced.as_deref().unwrap_or("")).or_else(|| decline_marker(&full_log))
+    } else {
+        None
+    };
+    let r = ScriptRun {
+        exit: o.exit,
+        usage: o.usage,
+        produced,
+        log: read_tail(&log, 6000),
+        exercised,
+        declined,
+        artifacts,
+    };
+    // spec 040 FR34: a crashed slean run (a signal: segfault, abort, panic) is a failure, never a
+    // flake: it goes to the crash log and is not cached, so every rerun collects another sample.
+    let crashed = side.is_slean && crashed(&r);
+    if crashed {
+        log_crash(ctx, &item.id, side, &r);
+    }
+    if cached && !crashed && cacheable(side.is_slean, &r, cpus()) {
+        ctx.cache.put(ns, &key, &r)?;
+    }
+    Ok(r)
+}
+
+/// Whether a slean script run crashed: killed by a signal, a child the script reports killed by one
+/// (exit status 129..=159), or a crash message in its log or output.
+fn crashed(r: &ScriptRun) -> bool {
+    let text = format!("{}\n{}", r.log, r.produced.as_deref().unwrap_or(""));
+    matches!(r.exit, Exit::Signal(_))
+        || matches!(r.exit, Exit::Code(c) if (129..=159).contains(&c))
+        || [
+            "Segmentation fault",
+            "core dumped",
+            "Rust panic in thread",
+            "Aborted",
+        ]
+        .iter()
+        .any(|m| text.contains(m))
+}
+
+/// Appends a crash to `<work>/crashes.jsonl`: time, item, slean binary, exit and the log's end
+/// (its backtrace when slean printed one), for the oracle to route to the owner.
+fn log_crash(ctx: &Ctx, id: &str, side: &ScriptSide, r: &ScriptRun) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let tail: String = r
+        .log
+        .chars()
+        .rev()
+        .take(3000)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    let line = serde_json::json!({
+        "time": now,
+        "item": id,
+        "slean": side.bin.display().to_string(),
+        "exit": format!("{:?}", r.exit),
+        "log_tail": tail,
+    });
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(ctx.work.join("crashes.jsonl"))
+    {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+fn check_script(
+    ctx: &Ctx,
+    item: &Item,
+    t: &ScriptTask,
+    src_tree: &Path,
+    reference: &ScriptSide,
+    slean_side: Option<&ScriptSide>,
+) -> Result<ItemResult, String> {
+    let r = run_script(ctx, reference, item, t, src_tree)?;
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Elab,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: Some(r.exit == Exit::Code(0)),
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: Some(r.usage),
+        slean_usage: None,
+    };
+    if r.exit != Exit::Code(0) {
+        res.reference_detail = format!(
+            "the reference fails Lean's own test ({}): {}",
+            r.exit,
+            slean::truncate(r.log.trim(), 1500)
+        );
+    }
+    let Some(side) = slean_side else {
+        return Ok(res);
+    };
+    let s = run_script(ctx, side, item, t, src_tree)?;
+    res.slean_usage = Some(s.usage);
+    res.status = if s.exit == Exit::Timeout {
+        Status::Timeout
+    } else if let Some(reason) = s.declined.clone() {
+        res.decline_reason = Some(reason);
+        Status::Declined
+    } else if !s.exercised {
+        // The test passed or failed without slean: Lake or a script ran another tool.
+        res.decline_reason = Some("slean was not run by this test".into());
+        Status::Declined
+    } else if r.exit != Exit::Code(0) {
+        // The reference fails this test here (it depends on the environment, like network
+        // access): slean passes when it behaves exactly like the reference.
+        if s.exit == r.exit && s.produced == r.produced {
+            Status::Pass
+        } else {
+            res.detail = match (&r.produced, &s.produced) {
+                (Some(a), Some(b)) if a != b => format!(
+                    "the reference fails this test here, and slean's output differs from the reference's (- reference, + slean):\n{}",
+                    crate::normalize::line_diff(a, b, 60)
+                ),
+                _ => format!(
+                    "the reference fails this test here ({}), slean differently ({}): {}",
+                    r.exit,
+                    s.exit,
+                    slean::truncate(s.log.trim(), 1500)
+                ),
+            };
+            Status::Fail
+        }
+    } else if s.exit == Exit::Code(0) {
+        // The test passes; the build outputs it wrote must be the reference's, byte for byte.
+        let diffs = artifact_differences(&r.artifacts, &s.artifacts);
+        if diffs.is_empty() {
+            Status::Pass
+        } else {
+            let n = diffs.len();
+            res.detail = format!(
+                "the test passes, but its build outputs differ from the reference's ({n} file(s)):\n{}",
+                diffs.into_iter().take(20).collect::<Vec<_>>().join("\n")
+            );
+            Status::Fail
+        }
+    } else {
+        res.detail = match (&r.produced, &s.produced) {
+            (Some(a), Some(b)) if a != b => format!(
+                "output differs from the reference's (- reference, + slean):\n{}",
+                crate::normalize::line_diff(a, b, 60)
+            ),
+            _ => format!(
+                "the test fails ({}): {}",
+                s.exit,
+                slean::truncate(s.log.trim(), 1500)
+            ),
+        };
+        Status::Fail
+    };
+    Ok(res)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Declaration items
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct DeclsRun {
+    status: Status,
+    detail: String,
+    decline_reason: Option<String>,
+    usage: Usage,
+}
+
+fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, String> {
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Decls,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: Some(true),
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: None,
+        slean_usage: None,
+    };
+    let Some(sl) = &ctx.slean else {
+        return Ok(res);
+    };
+    let ref_hash = ctx.file_hash(&t.reference)?;
+    let mut k = KeyBuilder::new("slean-export");
+    // 2: the sysroot and PATH of the slean side's toolchain.
+    k.u64(2).hash(sl.id).hash(ref_hash);
+    for m in &t.modules {
+        k.str(m);
+    }
+    k.str("--");
+    for c in &t.constants {
+        k.str(c);
+    }
+    for p in &t.lean_path {
+        k.str(&p.to_string_lossy());
+    }
+    let key = k.finish().hex();
+    if let Some(r) = ctx.cache.get::<DeclsRun>("slean-decls", &key) {
+        res.status = r.status;
+        res.detail = r.detail;
+        res.decline_reason = r.decline_reason;
+        res.slean_usage = Some(r.usage);
+        return Ok(res);
+    }
+    let out = ctx.work.join("tmp").join(format!("{key}.ndjson"));
+    std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
+    let lean_path = std::env::join_paths(&t.lean_path).map_err(|e| e.to_string())?;
+    // `slean export` finds modules through LEAN_PATH, then `$LEAN_SYSROOT/lib/lean` (Init,
+    // Std, Lean): the sysroot is the slean side's toolchain (its `lib/lean` is the
+    // reference's), and its `bin` comes first on PATH, as for the reference's leanexport.
+    let toolchain = ctx.slean_toolchain()?;
+    let mut path = std::ffi::OsString::from(toolchain.join("bin"));
+    if let Some(p) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(p);
+    }
+    let mut spec = sl
+        .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
+        .arg("export")
+        .args(&t.modules)
+        .env("LEAN_PATH", lean_path)
+        .env("LEAN_SYSROOT", &toolchain)
+        .env("PATH", path)
+        .timeout(t.timeout);
+    if !t.constants.is_empty() {
+        spec = spec.arg("--").args(&t.constants);
+    }
+    // stdout is the export; stderr goes to a log.
+    let log = ctx.log("slean-decls", &item.id);
+    std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+    let o = run_split(&spec, &out, &log)?;
+    let log_text = read_tail(&log, 4000);
+    let run = if o.exit == Exit::Timeout {
+        DeclsRun {
+            status: Status::Timeout,
+            detail: String::new(),
+            decline_reason: None,
+            usage: o.usage,
+        }
+    } else if let Some(reason) = slean::decline_reason(o.exit.code(), &log_text, true) {
+        DeclsRun {
+            status: Status::Declined,
+            detail: String::new(),
+            decline_reason: Some(reason),
+            usage: o.usage,
+        }
+    } else if o.exit != Exit::Code(0) {
+        DeclsRun {
+            status: Status::Error,
+            detail: format!(
+                "slean export: {}: {}",
+                o.exit,
+                slean::truncate(log_text.trim(), 600)
+            ),
+            decline_reason: None,
+            usage: o.usage,
+        }
+    } else if crate::hash::file(&out)? == ctx.file_hash(&t.reference)? {
+        // Byte for byte the reference's export: equal declarations without parsing either
+        // (a Mathlib export is 6 GB).
+        DeclsRun {
+            status: Status::Pass,
+            detail: "byte for byte the reference's export".into(),
+            decline_reason: None,
+            usage: o.usage,
+        }
+    } else {
+        let reference = Export::read(&t.reference)?;
+        match Export::read(&out) {
+            Err(e) => DeclsRun {
+                status: Status::Fail,
+                detail: format!("slean's export does not parse: {e}"),
+                decline_reason: None,
+                usage: o.usage,
+            },
+            Ok(mine) => {
+                let c = export::compare(&reference, &mine, 20);
+                if c.identical() {
+                    DeclsRun {
+                        status: Status::Pass,
+                        detail: String::new(),
+                        decline_reason: None,
+                        usage: o.usage,
+                    }
+                } else {
+                    DeclsRun {
+                        status: Status::Fail,
+                        detail: describe_comparison(&c),
+                        decline_reason: None,
+                        usage: o.usage,
+                    }
+                }
+            }
+        }
+    };
+    let _ = std::fs::remove_file(&out);
+    if run.status != Status::Timeout {
+        ctx.cache.put("slean-decls", &key, &run)?;
+    }
+    res.status = run.status;
+    res.detail = run.detail;
+    res.decline_reason = run.decline_reason;
+    res.slean_usage = Some(run.usage);
+    Ok(res)
+}
+
+/// Runs `spec` with stdout to `out` and stderr to `log`.
+fn run_split(spec: &Spec, out: &Path, log: &Path) -> Result<process::Outcome, String> {
+    // process::run writes both streams to one file; for an export the streams must be
+    // separate, so stderr goes through a second file descriptor.
+    process::run_split(spec, out, log)
+}
+
+/// A summary of an export comparison: counts, then the first differences.
+pub fn describe_comparison(c: &export::Comparison) -> String {
+    let mut s = format!(
+        "{} identical, {} different, {} only in the reference, {} only in slean's",
+        c.same,
+        c.different.len(),
+        c.only_left.len(),
+        c.only_right.len()
+    );
+    for (name, why) in c.different.iter().take(20) {
+        if !why.is_empty() {
+            s.push_str(&format!("\n  {name}: {why}"));
+        }
+    }
+    let list = |v: &Vec<String>| {
+        let mut x: Vec<&str> = v.iter().take(10).map(|s| s.as_str()).collect();
+        if v.len() > 10 {
+            x.push("…");
+        }
+        x.join(", ")
+    };
+    if !c.only_left.is_empty() {
+        s.push_str(&format!(
+            "\n  only in the reference: {}",
+            list(&c.only_left)
+        ));
+    }
+    if !c.only_right.is_empty() {
+        s.push_str(&format!("\n  only in slean's: {}", list(&c.only_right)));
+    }
+    s
+}
+
+// ---------------------------------------------------------------------------------------------
+// Command items (lean-bench's programs)
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct CmdRun {
+    /// A setup step that failed, and why.
+    setup_error: Option<String>,
+    exit: Exit,
+    usage: Usage,
+    output: String,
+    /// slean ran (always true on the reference side).
+    exercised: bool,
+    /// Build outputs the command wrote in its fresh copy (relative path → hash); empty for a
+    /// command run in place.
+    #[serde(default)]
+    artifacts: BTreeMap<String, String>,
+}
+
+/// Lake's output with build times removed and its lines sorted: jobs finish in any order.
+/// The version of [`normalize_lake`], in the keys of cached Lake outputs (2: job indices).
+const LAKE_NORMALIZATION: u64 = 2;
+
+pub fn normalize_lake(text: &str) -> String {
+    let mut lines: Vec<String> = text
+        .lines()
+        .map(|l| strip_job_index(&strip_lake_time(l)))
+        .collect();
+    lines.sort();
+    lines.join("\n")
+}
+
+/// `✔ [3/5] Built X` → `✔ [?/5] Built X`: a job's index is its completion order, which parallel
+/// jobs make nondeterministic (the reference against itself differs there); the total is kept.
+/// Only job lines (a status glyph, then the index) are touched.
+fn strip_job_index(line: &str) -> String {
+    for glyph in ["✔", "⚠", "✖", "ℹ"] {
+        let Some(rest) = line.strip_prefix(glyph).and_then(|r| r.strip_prefix(" [")) else {
+            continue;
+        };
+        let Some((index, after)) = rest.split_once('/') else {
+            return line.to_string();
+        };
+        let Some((total, tail)) = after.split_once(']') else {
+            return line.to_string();
+        };
+        let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+        if digits(index) && digits(total) {
+            return format!("{glyph} [?/{total}]{tail}");
+        }
+        return line.to_string();
+    }
+    line.to_string()
+}
+
+/// `✔ [3/5] Built X (1.1s)` → `✔ [3/5] Built X`.
+fn strip_lake_time(line: &str) -> String {
+    let t = line.trim_end();
+    if let Some(open) = t.rfind(" (") {
+        let inner = &t[open + 2..];
+        if let Some(num) = inner
+            .strip_suffix("ms)")
+            .or_else(|| inner.strip_suffix("s)"))
+            && !num.is_empty()
+            && num.chars().all(|c| c.is_ascii_digit() || c == '.')
+        {
+            return t[..open].to_string();
+        }
+    }
+    t.to_string()
+}
+
+fn step_string(s: &Step) -> String {
+    let p = match &s.program {
+        Program::Tool(Tool::Lean) => "lean".to_string(),
+        Program::Tool(Tool::Lake) => "lake".to_string(),
+        Program::Exe(p) => p.to_string_lossy().to_string(),
+    };
+    std::iter::once(p)
+        .chain(s.args.iter().cloned())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The `bin` directory of a side for command items, and the side's identity.
+pub fn cmd_side(ctx: &Ctx, slean_side: bool) -> Result<(PathBuf, H), String> {
+    Ok(match (&ctx.slean, slean_side) {
+        (Some(sl), true) => (
+            ctx.slean_toolchain()?.join("bin"),
+            KeyBuilder::new("slean-side")
+                .hash(sl.id)
+                .hash(ctx.reference_id)
+                .finish(),
+        ),
+        _ => (ctx.reference.dir.join("bin"), ctx.reference_id),
+    })
+}
+
+/// The directory a command item runs in on one side: a fresh copy of its directory, or the
+/// directory itself.
+pub fn cmd_dir(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<PathBuf, String> {
+    if !t.copy {
+        return Ok(t.dir.clone());
+    }
+    let safe: String = item
+        .id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    let d = ctx
+        .work
+        .join("runs")
+        .join("cmd")
+        .join(if slean_side { "slean" } else { "reference" })
+        .join(safe);
+    crate::fetch::remove_tree(&d)?;
+    crate::fetch::copy_tree(&t.dir, &d, &[".lake"])?;
+    Ok(d)
+}
+
+/// One step of a command item on one side (`bin` from [`cmd_side`], `dir` from [`cmd_dir`]).
+pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Spec, String> {
+    let program = match &s.program {
+        Program::Tool(Tool::Lean) => bin.join("lean"),
+        Program::Tool(Tool::Lake) => bin.join("lake"),
+        Program::Exe(p) => dir.join(p),
+    };
+    let mut path = std::ffi::OsString::from(bin);
+    if let Some(p) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(p);
+    }
+    let mut spec = toolchain::clean_env(Spec::new(program, dir))
+        .args(&s.args)
+        .env("PATH", path)
+        .timeout(t.timeout);
+    if !t.lean_path.is_empty() {
+        spec = spec.env(
+            "LEAN_PATH",
+            std::env::join_paths(&t.lean_path).map_err(|e| e.to_string())?,
+        );
+    }
+    Ok(spec)
+}
+
+fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<CmdRun, String> {
+    let (bin, side_id) = cmd_side(ctx, slean_side)?;
+    let mut k = harness_key("cmd", CMD_KEY_VERSION, side_id);
+    k.u64(if slean_side {
+        0
+    } else {
+        reference_padding_count(ctx)
+    })
+    .str(&item.id)
+    .str(&t.dir.to_string_lossy())
+    .u64(t.copy as u64)
+    .u64(if t.output == OutputMode::Lake {
+        LAKE_NORMALIZATION
+    } else {
+        0
+    })
+    .u64(t.timeout.as_secs());
+    for p in &t.lean_path {
+        k.str(&p.to_string_lossy());
+    }
+    for s in t.setup.iter().chain(std::iter::once(&t.step)) {
+        k.str(&step_string(s));
+    }
+    for i in &t.inputs {
+        k.str(&i.to_string_lossy());
+        k.hash(ctx.file_hash(i)?);
+    }
+    let key = k.finish().hex();
+    let ns = if slean_side {
+        "slean-cmd"
+    } else {
+        "reference-cmd"
+    };
+    // A coverage run must run slean: its results are not cached.
+    let cached = !(slean_side && ctx.coverage.is_some());
+    if cached && let Some(r) = ctx.cache.get::<CmdRun>(ns, &key) {
+        return Ok(r);
+    }
+    let dir = cmd_dir(ctx, item, t, slean_side)?;
+    let trace = ctx
+        .work
+        .join("tmp")
+        .join("trace")
+        .join(format!("{key}.txt"));
+    std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&trace);
+    let coverage = ctx.coverage_dir_of(&item.id);
+    let item_log = ctx.item_log_of(&item.id);
+    let mk = |s: &Step| -> Result<Spec, String> {
+        let spec = cmd_step_spec(t, s, &bin, &dir)?;
+        Ok(match (&ctx.slean, slean_side) {
+            (Some(sl), true) => {
+                let mut spec = sl.apply(spec.env("SLEAN_TRACE", &trace));
+                if let Some(d) = &coverage {
+                    spec = spec.env("SLEAN_COVERAGE_DIR", d);
+                }
+                if let Some((var, file)) = &item_log {
+                    spec = spec.env(var, file);
+                }
+                spec
+            }
+            _ => reference_padding(ctx, true)
+                .into_iter()
+                .fold(spec, |s, (k, v)| s.env(k, v)),
+        })
+    };
+    let log = ctx.log(ns, &item.id);
+    std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+    let read = |p: &Path| -> String {
+        let text = String::from_utf8_lossy(&std::fs::read(p).unwrap_or_default()).to_string();
+        // A copy's own path differs between the sides.
+        text.replace(&dir.to_string_lossy().to_string(), "<dir>")
+    };
+    // A step that runs `lean` itself runs the binary under test; otherwise (Lake, a compiled
+    // program) slean's trace must show that it ran, unless the binary does not trace (it is
+    // not slean).
+    let direct = matches!(t.step.program, Program::Tool(Tool::Lean));
+    let traced = ctx.slean.as_ref().is_some_and(|s| s.traces);
+    let exercised = |_: ()| {
+        !slean_side || direct || !traced || std::fs::metadata(&trace).is_ok_and(|m| m.len() > 0)
+    };
+    let mut run = None;
+    for (i, s) in t.setup.iter().enumerate() {
+        let slog = log.with_extension(format!("setup{i}.log"));
+        let o = process::run(&mk(s)?, &slog)?;
+        if o.exit != Exit::Code(0) {
+            let output = read(&slog);
+            run = Some(CmdRun {
+                setup_error: Some(format!(
+                    "`{}` failed ({}): {}",
+                    step_string(s),
+                    o.exit,
+                    slean::truncate(output.trim(), 1500)
+                )),
+                exit: o.exit,
+                usage: o.usage,
+                output,
+                exercised: exercised(()),
+                artifacts: BTreeMap::new(),
+            });
+            break;
+        }
+    }
+    let run = match run {
+        Some(r) => r,
+        None => {
+            let started = std::time::SystemTime::now() - std::time::Duration::from_secs(1);
+            let o = process::run(&mk(&t.step)?, &log)?;
+            let raw = read(&log);
+            CmdRun {
+                setup_error: None,
+                exit: o.exit,
+                usage: o.usage,
+                output: match t.output {
+                    OutputMode::Exact => raw,
+                    OutputMode::Lake => normalize_lake(&raw),
+                },
+                exercised: exercised(()),
+                artifacts: if t.copy {
+                    collect_artifacts(&dir, started, "", None)
+                } else {
+                    BTreeMap::new()
+                },
+            }
+        }
+    };
+    let _ = std::fs::remove_file(&trace);
+    if run.exit != Exit::Timeout && cached {
+        ctx.cache.put(ns, &key, &run)?;
+    }
+    Ok(run)
+}
+
+fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
+    let r = run_cmd_side(ctx, item, t, false)?;
+    let missing: Vec<&str> = t
+        .expect
+        .iter()
+        .filter(|e| !r.output.contains(e.as_str()))
+        .map(|s| s.as_str())
+        .collect();
+    let ref_ok = r.setup_error.is_none() && r.exit == Exit::Code(0) && missing.is_empty();
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Elab,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: Some(ref_ok),
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: Some(r.usage),
+        slean_usage: None,
+    };
+    if !ref_ok {
+        res.reference_detail = match &r.setup_error {
+            Some(e) => format!("the reference fails a setup step: {e}"),
+            None if r.exit != Exit::Code(0) => format!(
+                "the reference fails ({}): {}",
+                r.exit,
+                slean::truncate(r.output.trim(), 1500)
+            ),
+            None => format!(
+                "the reference's output lacks {missing:?}: {}",
+                slean::truncate(r.output.trim(), 1500)
+            ),
+        };
+    }
+    if ctx.slean.is_none() {
+        return Ok(res);
+    }
+    let s = run_cmd_side(ctx, item, t, true)?;
+    res.slean_usage = Some(s.usage);
+    let declined = decline_marker(&s.output);
+    res.status = if s.exit == Exit::Timeout {
+        Status::Timeout
+    } else if let Some(reason) = declined {
+        res.decline_reason = Some(reason);
+        Status::Declined
+    } else if !s.exercised {
+        res.decline_reason = Some("slean was not run by this command".into());
+        Status::Declined
+    } else if s.setup_error.is_none()
+        && r.setup_error.is_none()
+        && s.exit == r.exit
+        && crate::normalize::same_output(&s.output, &r.output)
+    {
+        let diffs = artifact_differences(&r.artifacts, &s.artifacts);
+        if diffs.is_empty() {
+            Status::Pass
+        } else {
+            let n = diffs.len();
+            res.detail = format!(
+                "same output, but the build outputs differ from the reference's ({n} file(s)):\n{}",
+                diffs.into_iter().take(20).collect::<Vec<_>>().join("\n")
+            );
+            Status::Fail
+        }
+    } else {
+        res.detail = if let Some(e) = &s.setup_error {
+            format!("a setup step fails: {e}")
+        } else if s.exit != r.exit {
+            format!(
+                "{} where the reference has {}; output (- reference, + slean):\n{}",
+                s.exit,
+                r.exit,
+                crate::normalize::line_diff(&r.output, &s.output, 60)
+            )
+        } else {
+            format!(
+                "output differs (- reference, + slean):\n{}",
+                crate::normalize::line_diff(&r.output, &s.output, 60)
+            )
+        };
+        Status::Fail
+    };
+    Ok(res)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Olean items: the declarations of the .olean files slean writes
+// ---------------------------------------------------------------------------------------------
+
+fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, String> {
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Oleans,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: Some(true),
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: None,
+        slean_usage: None,
+    };
+    let Some(sl) = &ctx.slean else {
+        return Ok(res);
+    };
+    let mut k = KeyBuilder::new("slean-oleans");
+    k.u64(1)
+        .hash(sl.id)
+        .hash(ctx.reference_id)
+        .str(&item.id)
+        .hash(ctx.file_hash(&t.reference)?);
+    for i in &t.inputs {
+        k.str(&i.to_string_lossy()).hash(ctx.file_hash(i)?);
+    }
+    let key = k.finish().hex();
+    if let Some(r) = ctx.cache.get::<DeclsRun>("slean-oleans", &key) {
+        res.status = r.status;
+        res.detail = r.detail;
+        res.decline_reason = r.decline_reason;
+        return Ok(res);
+    }
+    let bin = ctx.slean_toolchain()?.join("bin");
+    let out = ctx.work.join("tmp").join(format!("{key}.oleans.ndjson"));
+    std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
+    let start = std::time::Instant::now();
+    let built = (t.build)(ctx, &bin, &out);
+    let usage = Usage {
+        wall_s: start.elapsed().as_secs_f64(),
+        user_s: 0.0,
+        sys_s: 0.0,
+        max_rss_kb: 0,
+        major_faults: 0,
+        instructions: None,
+        cycles: None,
+        load1: None,
+    };
+    let run = match built {
+        Err(e) => match decline_marker(&e) {
+            Some(reason) => DeclsRun {
+                status: Status::Declined,
+                detail: String::new(),
+                decline_reason: Some(reason),
+                usage,
+            },
+            None => DeclsRun {
+                status: Status::Fail,
+                detail: format!(
+                    "building with slean or exporting its .olean files failed: {}",
+                    slean::truncate(e.trim(), 1500)
+                ),
+                decline_reason: None,
+                usage,
+            },
+        },
+        Ok(()) => {
+            let reference = Export::read(&t.reference)?;
+            match Export::read(&out) {
+                Err(e) => DeclsRun {
+                    status: Status::Fail,
+                    detail: format!("the export of slean's .olean files does not parse: {e}"),
+                    decline_reason: None,
+                    usage,
+                },
+                Ok(mine) => {
+                    let c = export::compare(&reference, &mine, 20);
+                    DeclsRun {
+                        status: if c.identical() {
+                            Status::Pass
+                        } else {
+                            Status::Fail
+                        },
+                        detail: if c.identical() {
+                            String::new()
+                        } else {
+                            describe_comparison(&c)
+                        },
+                        decline_reason: None,
+                        usage,
+                    }
+                }
+            }
+        }
+    };
+    let _ = std::fs::remove_file(&out);
+    ctx.cache.put("slean-oleans", &key, &run)?;
+    res.status = run.status;
+    res.detail = run.detail;
+    res.decline_reason = run.decline_reason;
+    res.slean_usage = Some(run.usage);
+    Ok(res)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Checking items
+// ---------------------------------------------------------------------------------------------
+
+/// The two sides for script items, when the corpus has any.
+pub struct ScriptSides {
+    pub src_tree: PathBuf,
+    pub reference: ScriptSide,
+    pub slean: Option<ScriptSide>,
+}
+
+/// Checks one item; an infrastructure failure becomes an `Error` result rather than
+/// stopping the whole run.
+pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult {
+    let r = match &item.task {
+        Task::Kernel(t) => check_kernel(ctx, item, t),
+        Task::Script(t) => match sides {
+            Some(s) => check_script(ctx, item, t, &s.src_tree, &s.reference, s.slean.as_ref()),
+            None => Err("a script item in a corpus without script sides".into()),
+        },
+        Task::Decls(t) => check_decls(ctx, item, t),
+        Task::Cmd(t) => check_cmd(ctx, item, t),
+        Task::Oleans(t) => check_oleans(ctx, item, t),
+        Task::Edits(t) => crate::edits::check(ctx, item, t),
+        Task::OleanCheck(t) => check_olean_kernel(ctx, item, t),
+        Task::Module(t) => crate::modules::check(ctx, item, t),
+        Task::Heartbeats(t) => crate::corpora::heartbeats::check(ctx, item, t),
+    };
+    r.unwrap_or_else(|e| ItemResult {
+        id: item.id.clone(),
+        mode: item.mode(),
+        status: Status::Error,
+        detail: format!("oracle error: {e}"),
+        decline_reason: None,
+        reference_ok: None,
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: None,
+        slean_usage: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 040 FR32: a failed slean run that produced nothing in almost no CPU time is a
+    /// transient failure (never cached, run once more); a real failure or the reference is not.
+    /// spec 040 FR34: a failure recorded while the machine was overloaded is not replayed from the
+    /// cache (timing decided it as much as the code); the same failure at normal load is, and a
+    /// pass at any load is (positive control).
+    #[test]
+    fn overloaded_failures_are_not_cached() {
+        let run = |exit, load1: f64| ScriptRun {
+            exit,
+            usage: Usage {
+                wall_s: 11.0,
+                user_s: 3.3,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: Some(load1),
+            },
+            produced: Some("error: The SAT solver timed out".into()),
+            log: String::new(),
+            exercised: true,
+            declined: None,
+            artifacts: BTreeMap::new(),
+        };
+        assert!(!cacheable(true, &run(Exit::Code(1), 66.0), 40));
+        assert!(cacheable(true, &run(Exit::Code(1), 9.0), 40));
+        assert!(cacheable(true, &run(Exit::Code(0), 66.0), 40));
+    }
+
+    #[test]
+    fn empty_quick_slean_failures_are_transient() {
+        let run = |exit, produced: Option<&str>, user_s| ScriptRun {
+            exit,
+            usage: Usage {
+                wall_s: 4.9,
+                user_s,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: None,
+            },
+            produced: produced.map(String::from),
+            log: String::new(),
+            exercised: true,
+            declined: None,
+            artifacts: BTreeMap::new(),
+        };
+        assert!(transient(true, &run(Exit::Code(1), Some(""), 0.099)));
+        assert!(transient(true, &run(Exit::Code(1), None, 0.099)));
+        assert!(!transient(false, &run(Exit::Code(1), Some(""), 0.099)));
+        assert!(!transient(
+            true,
+            &run(Exit::Code(1), Some("error: x"), 0.099)
+        ));
+        assert!(!transient(true, &run(Exit::Code(1), Some(""), 3.0)));
+        assert!(!transient(true, &run(Exit::Code(0), Some(""), 0.099)));
+        assert!(!transient(true, &run(Exit::Timeout, Some(""), 0.099)));
+    }
+
+    /// spec 040 FR34: a crashed slean run (a signal, a child killed by one, a crash message) is a
+    /// crash, and an ordinary failure is not (positive control).
+    #[test]
+    fn crashed_slean_runs_are_crashes() {
+        let run = |exit, log: &str| ScriptRun {
+            exit,
+            usage: Usage {
+                wall_s: 3.0,
+                user_s: 0.0,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: None,
+            },
+            produced: Some(String::new()),
+            log: log.to_string(),
+            exercised: true,
+            declined: None,
+            artifacts: BTreeMap::new(),
+        };
+        assert!(crashed(&run(Exit::Signal(11), "")));
+        assert!(crashed(&run(Exit::Code(139), "")));
+        assert!(crashed(&run(
+            Exit::Code(1),
+            "run_test.sh: line 3: 123 Segmentation fault (core dumped) lean x"
+        )));
+        assert!(!crashed(&run(Exit::Code(1), "error: unknown identifier")));
+        assert!(!crashed(&run(Exit::Code(0), "")));
+    }
+
+    /// spec 004 FR4: a result's key covers slean's environment and the harness version:
+    /// changing either changes the key, so a result computed another way is never reused. (No
+    /// inherited SLEAN_*, LEAN_* or LAKE_* variable reaches a tool: `toolchain::clean_env`.)
+    #[test]
+    fn cache_keys_cover_the_environment_and_the_harness_version() {
+        let dir = std::env::temp_dir().join(format!("slean-oracle-keys-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("lean");
+        std::fs::copy("/bin/true", &bin).unwrap();
+        let with = |env: &[(&str, &str)]| {
+            crate::slean::Slean::with_env(
+                &bin,
+                env.iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect(),
+            )
+            .unwrap()
+            .id
+        };
+        let a = with(&[("SLEAN_IMAGES", "0")]);
+        assert_ne!(a, with(&[("SLEAN_IMAGES", "1")]));
+        assert_ne!(a, with(&[]));
+        assert_ne!(a, with(&[("SLEAN_IMAGES", "always")]));
+        // spec 040 FR17: the image cache a run uses is reported: off, or its directory's state.
+        let off = vec![("SLEAN_IMAGES".to_string(), "0".to_string())];
+        assert!(crate::slean::image_cache_state(&off).is_none());
+        let cache = dir.join("images");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("k1"), [0u8; 10]).unwrap();
+        std::fs::write(cache.join("k2.seen"), b"").unwrap();
+        let on = vec![(
+            "SLEAN_IMAGE_DIR".to_string(),
+            cache.to_string_lossy().to_string(),
+        )];
+        let state = crate::slean::image_cache_state(&on).unwrap();
+        assert_eq!((state.1, state.2, state.3), (1, 10, 1));
+        assert_eq!(
+            crate::slean::image_cache_line(&state),
+            "1 image(s), 0.0 GB, 1 import set(s) seen once"
+        );
+        assert_ne!(a, with(&[("SLEAN_RUST", "none")]));
+        assert_eq!(a, with(&[("SLEAN_IMAGES", "0")]));
+        for (kind, v) in [("script", SCRIPT_KEY_VERSION), ("cmd", CMD_KEY_VERSION)] {
+            assert_ne!(
+                harness_key(kind, v, a).finish(),
+                harness_key(kind, v + 1, a).finish()
+            );
+            assert_ne!(
+                harness_key(kind, v, a).finish(),
+                harness_key(kind, v, H(a.0 ^ 1)).finish()
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR5: build outputs are compared with the slean tree's path replaced by the
+    /// reference tree's (equal lengths), so a path a file embeds makes no difference.
+    #[test]
+    fn byte_comparison_is_path_independent() {
+        assert_eq!(REFERENCE_TREE.len(), SLEAN_TREE.len());
+        let dir = std::env::temp_dir().join(format!("slean-oracle-paths-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (r, s) = (dir.join(REFERENCE_TREE), dir.join(SLEAN_TREE));
+        std::fs::create_dir_all(&r).unwrap();
+        std::fs::create_dir_all(&s).unwrap();
+        let since = std::time::SystemTime::now() - std::time::Duration::from_secs(1);
+        let embed = |tree: &Path| format!("lint {}/tests/x/Main.lean 1:2", tree.display());
+        std::fs::write(r.join("Main.olean"), embed(&r)).unwrap();
+        std::fs::write(s.join("Main.olean"), embed(&s)).unwrap();
+        let (rp, sp) = (r.display().to_string(), s.display().to_string());
+        let ra = collect_artifacts(&r, since, "", None);
+        let sa = collect_artifacts(&s, since, "", Some((sp.as_bytes(), rp.as_bytes())));
+        assert!(artifact_differences(&ra, &sa).is_empty());
+        // Without the substitution the same files differ, and a real difference still shows.
+        let raw = collect_artifacts(&s, since, "", None);
+        assert_eq!(
+            artifact_differences(&ra, &raw),
+            vec!["Main.olean: bytes differ"]
+        );
+        std::fs::write(s.join("Main.olean"), embed(&s) + "!").unwrap();
+        let sa = collect_artifacts(&s, since, "", Some((sp.as_bytes(), rp.as_bytes())));
+        assert_eq!(
+            artifact_differences(&ra, &sa),
+            vec!["Main.olean: bytes differ"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn build_outputs_are_collected_and_compared() {
+        let dir =
+            std::env::temp_dir().join(format!("slean-oracle-artifacts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("old.olean"), b"old").unwrap();
+        let since = std::time::SystemTime::now();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(dir.join("Foo.olean"), b"a").unwrap();
+        std::fs::write(dir.join("sub").join("Foo.ilean"), b"b").unwrap();
+        std::fs::write(dir.join("Bar.olean"), b"c").unwrap();
+        std::fs::write(dir.join("notes.txt"), b"d").unwrap();
+        // Only fresh build outputs, and with a stem only those named after it.
+        let all = collect_artifacts(&dir, since, "", None);
+        assert_eq!(
+            all.keys().collect::<Vec<_>>(),
+            vec!["Bar.olean", "Foo.olean", "sub/Foo.ilean"]
+        );
+        let foo = collect_artifacts(&dir, since, "Foo", None);
+        assert_eq!(foo.len(), 2);
+        let mut other = all.clone();
+        other.insert("Foo.olean".into(), "changed".into());
+        other.remove("Bar.olean");
+        other.insert("Baz.olean".into(), "x".into());
+        assert_eq!(
+            artifact_differences(&all, &other),
+            vec![
+                "Bar.olean: written by the reference only".to_string(),
+                "Foo.olean: bytes differ".to_string(),
+                "Baz.olean: written by slean only".to_string()
+            ]
+        );
+        assert!(artifact_differences(&all, &all).is_empty());
+        // The slean tree's path, written into an output, reads as the reference tree's.
+        std::fs::write(dir.join("Lint.olean"), b"x/runs/c/side-sln/t/Main.lean y").unwrap();
+        let s = collect_artifacts(&dir, since, "Lint", Some((b"/side-sln/", b"/side-ref/")));
+        std::fs::write(dir.join("Lint.olean"), b"x/runs/c/side-ref/t/Main.lean y").unwrap();
+        let r = collect_artifacts(&dir, since, "Lint", None);
+        assert_eq!(s, r);
+        assert_eq!(REFERENCE_TREE.len(), SLEAN_TREE.len());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn lake_output_is_order_and_time_independent() {
+        let a = "✔ [2/3] Built B (1.2s)\n✔ [1/3] Built A (310ms)\nBuild completed successfully (3 jobs).\n";
+        let b = "✔ [1/3] Built A (2.0s)\n✔ [2/3] Built B (95ms)\nBuild completed successfully (3 jobs).\n";
+        assert_eq!(normalize_lake(a), normalize_lake(b));
+        assert!(normalize_lake(a).contains("Build completed successfully (3 jobs)."));
+    }
+
+    #[test]
+    fn lake_job_indices_are_completion_order() {
+        // Parallel jobs finish in any order, and Lake numbers them as they finish.
+        let a = "✔ [1/3] Built B (1.2s)\n⚠ [2/3] Built A\nwarning: x\n";
+        let b = "⚠ [1/3] Built A\n✔ [2/3] Built B (95ms)\nwarning: x\n";
+        assert_eq!(normalize_lake(a), normalize_lake(b));
+        assert!(normalize_lake(a).contains("✔ [?/3] Built B"));
+        // Other lines keep their brackets, and the total still counts.
+        assert_eq!(strip_job_index("[1/3] other"), "[1/3] other");
+        assert_eq!(strip_job_index("✔ [x/3] Built B"), "✔ [x/3] Built B");
+        assert_ne!(
+            normalize_lake("✔ [1/3] Built B"),
+            normalize_lake("✔ [1/4] Built B")
+        );
+    }
+
+    #[test]
+    fn kernel_verdicts() {
+        assert_eq!(verdict(Exit::Code(0)), Verdict::Accepted);
+        assert_eq!(verdict(Exit::Code(2)), Verdict::Declined);
+        assert_eq!(verdict(Exit::Signal(11)), Verdict::Error);
+        assert_eq!(matches(Outcome::Reject, Verdict::Accepted), Some(false));
+        assert_eq!(matches(Outcome::Either, Verdict::Rejected), Some(true));
+        assert_eq!(matches(Outcome::Accept, Verdict::Timeout), None);
+    }
+}
+
+/// The machine's CPU count, for [`cacheable`].
+fn cpus() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get())
+}
+
+/// Whether a script run's result may be replayed from the cache: not a timeout or a transient
+/// failure, and not a failure recorded while the machine was overloaded (1-minute load above
+/// its CPU count), which timing decides as much as the code: bv_decide's 10 s `sat.timeout` with
+/// cadical starved of CPU (lake-config, Dec 10: a load-32-to-66 gate's failure kept replaying).
+/// The failure still counts in the run that saw it; the next run executes again.
+fn cacheable(is_slean: bool, r: &ScriptRun, cpus: usize) -> bool {
+    let overloaded = r.usage.load1.is_some_and(|l| l > cpus as f64);
+    r.exit != Exit::Timeout && !transient(is_slean, r) && !(overloaded && r.exit != Exit::Code(0))
+}

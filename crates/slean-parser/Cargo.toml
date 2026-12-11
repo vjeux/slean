@@ -1,0 +1,29 @@
+[package]
+name = "slean-parser"
+description = "Rust port of Lean's parser: combinators and built-in grammars, formatter/parenthesizer, ParserCompiler (runtime track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
+# spec 002 FR19: the builtin registry's runner, which the generated init! steps call.
+slean-core = { path = "../slean-core" }
+slean-rt = { path = "../slean-rt" }
+# export!'s module glue (module_init!).
+slean-leanobj = { path = "../slean-leanobj" }
+# Unrecorded environment changes in parser-adapted contexts (spec 030 FR9).
+slean-record = { path = "../slean-record" }
+# The safe port (src/safe): lean-obj handles, lean-types views, lean-calls imports, the safe runtime
+# functions.
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+slean-rt-std = { path = "../slean-rt-std" }
+lean-containers = { path = "../lean-containers" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

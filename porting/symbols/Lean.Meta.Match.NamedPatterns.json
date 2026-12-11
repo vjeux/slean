@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Match.NamedPatterns", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Match.NamedPatterns","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Match_NamedPatterns"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Match.isNamedPattern._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Match_isNamedPattern___boxed"},
+{"boxed":"l_Lean_Meta_Match_isNamedPattern_x3f___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Match.isNamedPattern?","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_Match_isNamedPattern_x3f"},
+{"boxed":"l_Lean_Meta_Match_mkNamedPattern___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Match.mkNamedPattern","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Match_mkNamedPattern"},
+{"boxed":"l_Lean_Meta_Match_unfoldNamedPattern___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.Match.unfoldNamedPattern","form":"call","modules":4,"references":8,"symbol":"l_Lean_Meta_Match_unfoldNamedPattern"}
+]}

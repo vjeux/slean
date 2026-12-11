@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.BVDecide.Normalize", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.BVDecide.Normalize","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_BVDecide_Normalize"},
+{"boxed":"l_Lean_Meta_Tactic_BVDecide_Normalize_bvNormalize___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize","form":"call","modules":4,"references":8,"symbol":"l_Lean_Meta_Tactic_BVDecide_Normalize_bvNormalize"}
+]}

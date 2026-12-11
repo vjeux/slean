@@ -1,0 +1,2090 @@
+//! Lake-compatible module builds: the module graph, Lake's traces for every module
+//! (`lake/Lake/Build/Module.lean`), up-to-date checks against Lake's `.trace` files, and builds
+//! that run the reference `lean` exactly as Lake does (`compileLeanModule`).
+
+use super::config::{Glob, LeanOptions};
+use super::hash::{
+    Hash, Name, pure_hash_bool, pure_hash_option_string, pure_hash_string_array, unmix_left,
+    unmix_right,
+};
+use super::header::{Header, Import, parse_header};
+use super::trace::{BuildTrace, LogEntry, TraceFile};
+use super::workspace::{Workspace, join};
+use crate::dag;
+use serde_json::{Map, Value, json};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
+
+/// The reference Lean toolchain that runs the builds.
+#[derive(Clone, Debug)]
+pub struct Toolchain {
+    pub sysroot: PathBuf,
+    pub lean: PathBuf,
+    pub lake: PathBuf,
+    pub version: String,
+    pub githash: String,
+    pub target: String,
+}
+
+impl Toolchain {
+    /// Finds the toolchain for the workspace at `dir`: `$LEAN_SYSROOT`, else the `lean` on `PATH`
+    /// (an elan proxy picks the workspace's `lean-toolchain`) asked for its prefix.
+    pub fn detect(dir: &Path) -> Result<Toolchain, String> {
+        let sysroot = match std::env::var_os("LEAN_SYSROOT") {
+            Some(s) => PathBuf::from(s),
+            None => {
+                let out = std::process::Command::new("lean")
+                    .arg("--print-prefix")
+                    .current_dir(dir)
+                    .output()
+                    .map_err(|e| format!("running `lean --print-prefix`: {e}"))?;
+                if !out.status.success() {
+                    return Err(format!(
+                        "`lean --print-prefix` failed: {}",
+                        String::from_utf8_lossy(&out.stderr)
+                    ));
+                }
+                PathBuf::from(String::from_utf8_lossy(&out.stdout).trim())
+            }
+        };
+        Toolchain::at_sysroot(sysroot)
+    }
+
+    /// The toolchain installed at `sysroot` (its `bin/lean` asked for its version).
+    pub fn at_sysroot(sysroot: PathBuf) -> Result<Toolchain, String> {
+        let lean = sysroot.join("bin").join("lean");
+        let lake = sysroot.join("bin").join("lake");
+        let out = std::process::Command::new(&lean)
+            .arg("--version")
+            .output()
+            .map_err(|e| format!("running {} --version: {e}", lean.display()))?;
+        // `Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117b..., Release)`
+        let v = String::from_utf8_lossy(&out.stdout).to_string();
+        let inner = v
+            .trim()
+            .strip_prefix("Lean (version ")
+            .and_then(|s| s.strip_suffix(')'))
+            .ok_or_else(|| format!("unexpected `lean --version` output: {v}"))?;
+        let parts: Vec<&str> = inner.split(", ").collect();
+        let version = parts.first().copied().unwrap_or("").to_string();
+        let target = parts.get(1).copied().unwrap_or("").to_string();
+        let githash = parts
+            .iter()
+            .find_map(|p| p.strip_prefix("commit "))
+            .unwrap_or("")
+            .to_string();
+        Ok(Toolchain {
+            sysroot,
+            lean,
+            lake,
+            version,
+            githash,
+            target,
+        })
+    }
+
+    /// `BuildContext.leanTrace`.
+    fn lean_trace(&self) -> BuildTrace {
+        BuildTrace::of_hash(
+            Hash::of_string(&self.githash),
+            format!("Lean {}, commit {}", self.version, self.githash),
+        )
+    }
+}
+
+/// A module of the workspace (`Lake.Module`: a library and a name).
+#[derive(Clone, Debug)]
+pub struct Module {
+    pub name: Name,
+    pub pkg: usize,
+    pub lib: usize,
+    pub lean_file: PathBuf,
+    pub olean: PathBuf,
+    pub olean_server: PathBuf,
+    pub olean_private: PathBuf,
+    pub ilean: PathBuf,
+    pub ir_sig: PathBuf,
+    pub ir: PathBuf,
+    pub c: PathBuf,
+    pub ltar: PathBuf,
+    pub trace_file: PathBuf,
+    pub setup_file: PathBuf,
+}
+
+impl Module {
+    fn new(ws: &Workspace, pkg: usize, lib: usize, name: Name) -> Module {
+        let p = &ws.packages[pkg];
+        let l = &p.config.lean_libs[lib];
+        let lib_dir = p.lean_lib_dir();
+        let ir_dir = p.ir_dir();
+        let at = |dir: &Path, ext: &str| join(dir, &name.to_rel_path(ext));
+        Module {
+            lean_file: at(&p.lib_src_dir(l), "lean"),
+            olean: at(&lib_dir, "olean"),
+            olean_server: at(&lib_dir, "olean.server"),
+            olean_private: at(&lib_dir, "olean.private"),
+            ilean: at(&lib_dir, "ilean"),
+            ir_sig: at(&lib_dir, "ir.sig"),
+            ir: at(&lib_dir, "ir"),
+            ltar: at(&ir_dir, "ltar"),
+            trace_file: at(&lib_dir, "trace"),
+            c: at(&ir_dir, "c"),
+            setup_file: at(&ir_dir, "setup.json"),
+            name,
+            pkg,
+            lib,
+        }
+    }
+}
+
+/// A module's source (`Lake.ModuleInput`): its trace, header and resolved imports.
+#[derive(Clone, Debug)]
+pub struct Input {
+    pub trace: BuildTrace,
+    pub header: Header,
+    /// The header's imports with the workspace module each one resolves to (`findModule?`).
+    pub imports: Vec<(Import, Option<usize>)>,
+}
+
+/// `ModuleImportInfo`.
+#[derive(Clone, Debug)]
+struct ImportInfo {
+    direct_arts: HashMap<Name, Vec<Vec<PathBuf>>>,
+    trace: BuildTrace,
+    trans_trace: BuildTrace,
+    meta_trans_trace: BuildTrace,
+    all_trans_trace: BuildTrace,
+    legacy_trans_trace: BuildTrace,
+    ir_sig_trace: BuildTrace,
+    ir_sig_trans_trace: BuildTrace,
+}
+
+impl ImportInfo {
+    fn nil(m: &Name) -> ImportInfo {
+        ImportInfo {
+            direct_arts: HashMap::new(),
+            trace: BuildTrace::nil("imports"),
+            trans_trace: BuildTrace::nil(format!("{m} transitive imports (public)")),
+            meta_trans_trace: BuildTrace::nil(format!("{m} transitive imports (meta)")),
+            all_trans_trace: BuildTrace::nil(format!("{m} transitive imports (all)")),
+            legacy_trans_trace: BuildTrace::nil(format!("{m} transitive imports (legacy)")),
+            ir_sig_trace: BuildTrace::nil("imports (leanir)"),
+            ir_sig_trans_trace: BuildTrace::nil(format!("{m} transitive imports (leanir)")),
+        }
+    }
+
+    /// `ModuleImportInfo.addImport`.
+    fn add_import(&mut self, non_module: bool, imp: &Import, e: &ExportInfo) {
+        let wo = BuildTrace::without_inputs;
+        let take = |t: &mut BuildTrace| std::mem::replace(t, BuildTrace::nil(""));
+        if non_module {
+            self.direct_arts
+                .insert(imp.module.clone(), e.all_arts.clone());
+            self.trace = take(&mut self.trace)
+                .mix(e.legacy_trans_trace.clone())
+                .mix(wo(&e.all_arts_trace));
+        } else if imp.import_all {
+            self.direct_arts
+                .insert(imp.module.clone(), e.all_arts.clone());
+            self.trace = take(&mut self.trace)
+                .mix(e.all_trans_trace.clone())
+                .mix(wo(&e.all_arts_trace));
+        } else {
+            self.direct_arts
+                .entry(imp.module.clone())
+                .or_insert_with(|| e.arts.clone());
+            self.trace = if imp.is_meta {
+                take(&mut self.trace)
+                    .mix(e.meta_trans_trace.clone())
+                    .mix(wo(&e.meta_arts_trace))
+            } else {
+                take(&mut self.trace)
+                    .mix(e.trans_trace.clone())
+                    .mix(wo(&e.arts_trace))
+            };
+        }
+        self.legacy_trans_trace = wo(&take(&mut self.legacy_trans_trace)
+            .mix(e.legacy_trans_trace.clone())
+            .mix(wo(&e.all_arts_trace)));
+        self.all_trans_trace = wo(&if imp.import_all {
+            take(&mut self.all_trans_trace)
+                .mix(e.all_trans_trace.clone())
+                .mix(wo(&e.all_arts_trace))
+        } else if imp.is_meta {
+            take(&mut self.all_trans_trace)
+                .mix(e.meta_trans_trace.clone())
+                .mix(wo(&e.meta_arts_trace))
+        } else {
+            take(&mut self.all_trans_trace)
+                .mix(e.trans_trace.clone())
+                .mix(wo(&e.arts_trace))
+        });
+        self.meta_trans_trace = wo(&take(&mut self.meta_trans_trace)
+            .mix(e.meta_trans_trace.clone())
+            .mix(wo(&e.meta_arts_trace)));
+        self.ir_sig_trace = if non_module || imp.import_all {
+            take(&mut self.ir_sig_trace)
+                .mix(e.all_trans_trace.clone())
+                .mix(wo(&e.all_arts_trace))
+        } else {
+            take(&mut self.ir_sig_trace)
+                .mix(e.ir_sig_trans_trace.clone())
+                .mix(wo(&e.ir_sig_arts_trace))
+        };
+        if imp.is_exported {
+            self.trans_trace = wo(&if imp.is_meta {
+                take(&mut self.trans_trace)
+                    .mix(e.meta_trans_trace.clone())
+                    .mix(wo(&e.meta_arts_trace))
+            } else {
+                take(&mut self.trans_trace)
+                    .mix(e.trans_trace.clone())
+                    .mix(wo(&e.arts_trace))
+            });
+            self.ir_sig_trans_trace = wo(&take(&mut self.ir_sig_trans_trace)
+                .mix(e.ir_sig_trans_trace.clone())
+                .mix(wo(&e.ir_sig_arts_trace)));
+        }
+    }
+}
+
+/// The hashes of a module's outputs (`ModuleOutputArtifacts`).
+#[derive(Clone, Debug)]
+pub struct Outputs {
+    pub is_module: bool,
+    pub olean: Hash,
+    pub olean_server: Option<Hash>,
+    pub olean_private: Option<Hash>,
+    pub ilean: Hash,
+    pub ir_sig: Option<Hash>,
+    pub ir: Option<Hash>,
+    pub c: Option<Hash>,
+}
+
+impl Outputs {
+    /// `ModuleOutputDescrs` as JSON, the `outputs` of a trace file.
+    pub fn descrs_json(&self) -> Value {
+        let d = |h: Hash, ext: &str| Value::String(format!("{}.{ext}", h.hex()));
+        let mut o = Map::new();
+        o.insert("m".into(), json!(self.is_module));
+        let mut oleans = vec![d(self.olean, "olean")];
+        if let Some(h) = self.olean_server {
+            oleans.push(d(h, "olean.server"));
+        }
+        if let Some(h) = self.olean_private {
+            oleans.push(d(h, "olean.private"));
+        }
+        o.insert("o".into(), Value::Array(oleans));
+        o.insert("i".into(), d(self.ilean, "ilean"));
+        if let Some(h) = self.ir_sig {
+            o.insert("rs".into(), d(h, "ir.sig"));
+        }
+        if let Some(h) = self.ir {
+            o.insert("r".into(), d(h, "ir"));
+        }
+        if let Some(h) = self.c {
+            o.insert("c".into(), d(h, "c"));
+        }
+        Value::Object(o)
+    }
+}
+
+/// `ModuleMetaExportInfo`: what importers of a module mix into their traces.
+#[derive(Clone, Debug)]
+struct ExportInfo {
+    arts: Vec<Vec<PathBuf>>,
+    all_arts: Vec<Vec<PathBuf>>,
+    arts_trace: BuildTrace,
+    meta_arts_trace: BuildTrace,
+    ir_sig_arts_trace: BuildTrace,
+    all_arts_trace: BuildTrace,
+    trans_trace: BuildTrace,
+    meta_trans_trace: BuildTrace,
+    all_trans_trace: BuildTrace,
+    legacy_trans_trace: BuildTrace,
+    ir_sig_trans_trace: BuildTrace,
+}
+
+impl ExportInfo {
+    /// `computeExportInfo` and `computeMetaExportInfo`.
+    fn new(m: &Module, out: &Outputs, info: &ImportInfo) -> Result<ExportInfo, String> {
+        let t = |caption: &str, h: Hash| BuildTrace::of_hash(h, caption.to_string());
+        let olean = t(&m.olean.display().to_string(), out.olean);
+        let n = &m.name;
+        let arts_trace = BuildTrace::nil(format!("{n}:importArts")).mix(olean.clone());
+        let mut e = ExportInfo {
+            arts: vec![vec![m.olean.clone()]],
+            all_arts: vec![vec![m.olean.clone()]],
+            arts_trace,
+            meta_arts_trace: BuildTrace::nil(format!("{n}:importArts (meta)")).mix(olean.clone()),
+            ir_sig_arts_trace: BuildTrace::nil(format!("{n}:importArts (leanir)"))
+                .mix(olean.clone()),
+            all_arts_trace: BuildTrace::nil(format!("{n}:importAllArts")).mix(olean.clone()),
+            trans_trace: info.trans_trace.clone(),
+            meta_trans_trace: info.meta_trans_trace.clone(),
+            all_trans_trace: info.all_trans_trace.clone(),
+            legacy_trans_trace: info.legacy_trans_trace.clone(),
+            ir_sig_trans_trace: info.ir_sig_trans_trace.clone(),
+        };
+        if out.is_module {
+            let missing = |what: &str| {
+                format!("{n}: No {what} generated. Ensure the module system is enabled.")
+            };
+            let server = t(
+                &m.olean_server.display().to_string(),
+                out.olean_server.ok_or_else(|| missing("server olean"))?,
+            );
+            let private = t(
+                &m.olean_private.display().to_string(),
+                out.olean_private.ok_or_else(|| missing("private olean"))?,
+            );
+            let ir_sig = t(
+                &m.ir_sig.display().to_string(),
+                out.ir_sig.ok_or_else(|| missing("`.ir.sig`"))?,
+            );
+            let ir = t(
+                &m.ir.display().to_string(),
+                out.ir.ok_or_else(|| missing("`.ir`"))?,
+            );
+            e.arts = vec![
+                vec![m.olean.clone(), m.olean_server.clone()],
+                vec![m.ir_sig.clone(), m.ir.clone()],
+            ];
+            e.all_arts = vec![
+                vec![
+                    m.olean.clone(),
+                    m.olean_server.clone(),
+                    m.olean_private.clone(),
+                ],
+                vec![m.ir_sig.clone(), m.ir.clone()],
+            ];
+            e.meta_arts_trace = BuildTrace::nil(format!("{n}:importArts (meta)"))
+                .mix(olean.clone())
+                .mix(ir_sig.clone())
+                .mix(ir.clone());
+            e.ir_sig_arts_trace = BuildTrace::nil(format!("{n}:importArts (leanir)"))
+                .mix(olean.clone())
+                .mix(ir_sig.clone());
+            e.all_arts_trace = BuildTrace::nil(format!("{n}:importAllArts"))
+                .mix(olean)
+                .mix(server)
+                .mix(private)
+                .mix(ir_sig)
+                .mix(ir);
+        }
+        Ok(e)
+    }
+
+    fn has_server(arts: &[Vec<PathBuf>]) -> bool {
+        arts.first().is_some_and(|a| a.len() > 1)
+    }
+
+    fn has_private(arts: &[Vec<PathBuf>]) -> bool {
+        arts.first().is_some_and(|a| a.len() > 2)
+    }
+}
+
+/// How a module ended up up to date.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    UpToDate,
+    Built,
+    Failed,
+    /// An import failed.
+    Skipped,
+}
+
+struct Done {
+    status: Status,
+    export: Option<ExportInfo>,
+}
+
+/// Options of `slean build`.
+#[derive(Clone, Debug)]
+pub struct BuildOptions {
+    pub jobs: usize,
+    /// Rehash every output instead of trusting `.hash` files (Lake's `--rehash`).
+    pub rehash: bool,
+    /// Fail instead of building anything out of date (Lake's `--no-build`).
+    pub no_build: bool,
+    pub verbose: bool,
+    /// Lake's `-q`: only warnings and errors, no progress and no success summary.
+    pub quiet: bool,
+    /// Only compute and report traces; never write or build.
+    pub dry_run: bool,
+    /// Report jobs as Lake does (`Lake.Build.Run`'s monitor, on stdout): its job count, line
+    /// format and times, and replayed logs; the caller prints Lake's summary.
+    pub lake_output: bool,
+    /// Lake's `BuildConfig.out` is stderr (`lake setup-file`) rather than stdout (`lake build`).
+    pub lake_stderr: bool,
+}
+
+/// Writes Lake's monitor output to the stream `opts` names.
+pub fn lake_write(opts: &BuildOptions, out: &str) {
+    use std::io::Write;
+    let _ = if opts.lake_stderr {
+        std::io::stderr().lock().write_all(out.as_bytes())
+    } else {
+        std::io::stdout().lock().write_all(out.as_bytes())
+    };
+}
+
+/// Lake's `formatTime` for a job's time in milliseconds.
+pub fn lake_format_time(ms: u64) -> String {
+    if ms > 10000 {
+        format!("{}s", ms / 1000)
+    } else if ms > 1000 {
+        format!("{}.{}s", ms / 1000, (ms + 50) / 100 % 10)
+    } else {
+        format!("{ms}ms")
+    }
+}
+
+/// `LogLevel.icon` of the highest level among `levels` (`None` when there is none).
+pub fn lake_icon<'a>(levels: impl Iterator<Item = &'a str>) -> Option<char> {
+    let rank = |l: &str| match l {
+        "error" => 3,
+        "warning" => 2,
+        "info" => 1,
+        _ => 0,
+    };
+    let max = levels.filter(|l| rank(l) >= 1).map(rank).max()?;
+    Some(match max {
+        3 => '✖',
+        2 => '⚠',
+        _ => 'ℹ',
+    })
+}
+
+/// The result of a build.
+pub struct BuildReport {
+    pub modules: usize,
+    pub up_to_date: usize,
+    pub built: usize,
+    /// Modules that did not build: failed, or skipped after an import failed.
+    pub failed: Vec<Name>,
+    /// The modules whose own job logged an error (Lake's `failures`: not those skipped after an
+    /// import failed), in the order the jobs finished.
+    pub logged_failures: Vec<Name>,
+    pub dep_hashes: Vec<(Name, Hash)>,
+}
+
+/// A build plan: the workspace, the modules to build and their inputs.
+pub struct Plan {
+    pub ws: Workspace,
+    pub toolchain: Toolchain,
+    pub modules: Vec<Module>,
+    pub by_name: HashMap<Name, usize>,
+    pub inputs: Vec<Input>,
+    /// For each module, the workspace modules among its direct imports.
+    pub deps: Vec<Vec<usize>>,
+    /// Per library (package index, library index): its `extraDep` trace.
+    extra_dep: HashMap<(usize, usize), ExtraDep>,
+    /// The library targets the plan was made for (Lake counts a `default` job for each).
+    pub lake_targets: usize,
+    /// Those `default` jobs' captions (`pkg/Lib:default`), as Lake's verbose monitor shows them.
+    pub lake_default_jobs: Vec<String>,
+    /// The packages the plan's modules belong to (Lake counts an `extraDep` job for each).
+    lake_pkgs: usize,
+    /// The root modules, in the order the targets name them.
+    root_order: Vec<usize>,
+}
+
+/// A library's `extraDep` trace: computed by slean, or recovered from Lake on first use.
+enum ExtraDep {
+    Native(BuildTrace),
+    Delegated(OnceLock<Result<BuildTrace, String>>),
+}
+
+/// Serializes updates of `.lake/slean/delegated.json`.
+static DELEGATED_CACHE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// A hash of the metadata (path, size, modification time) of every file of a package outside
+/// its `.lake`, `.git` and `node_modules` directories, and of the toolchain.
+fn package_fingerprint(dir: &Path, githash: &str) -> Hash {
+    fn walk(dir: &Path, rel: &str, out: &mut Vec<String>) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in rd.filter_map(Result::ok) {
+            let name = e.file_name().to_string_lossy().to_string();
+            if rel.is_empty() && (name == ".lake" || name == ".git") || name == "node_modules" {
+                continue;
+            }
+            let path = e.path();
+            let r = format!("{rel}/{name}");
+            let Ok(md) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if md.is_dir() {
+                walk(&path, &r, out);
+            } else {
+                let mtime = md
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_nanos());
+                out.push(format!("{r} {} {mtime}", md.len()));
+            }
+        }
+    }
+    let mut entries = Vec::new();
+    walk(dir, "", &mut entries);
+    entries.sort();
+    entries
+        .iter()
+        .fold(Hash::of_string(githash), |h, e| h.mix(Hash::of_string(e)))
+}
+
+/// `Glob.forEachModuleIn`: the modules a glob selects in a source directory.
+fn glob_modules(dir: &Path, glob: &Glob, out: &mut Vec<Name>) {
+    fn walk(dir: &Path, prefix: &Name, out: &mut Vec<Name>) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        let mut entries: Vec<_> = rd.filter_map(Result::ok).collect();
+        entries.sort_by_key(|e| e.file_name());
+        for e in entries {
+            let path = e.path();
+            let fname = e.file_name().to_string_lossy().to_string();
+            if path.is_dir() {
+                walk(&path, &prefix.clone().str(&fname), out);
+            } else if let Some(stem) = fname.strip_suffix(".lean") {
+                out.push(prefix.clone().str(stem));
+            }
+        }
+    }
+    match glob {
+        Glob::One(n) => out.push(n.clone()),
+        Glob::Submodules(n) => walk(&join(dir, &n.to_rel_path("")), n, out),
+        Glob::AndSubmodules(n) => {
+            out.push(n.clone());
+            walk(&join(dir, &n.to_rel_path("")), n, out);
+        }
+    }
+}
+
+fn read_input(m: &Module) -> Result<Input, String> {
+    let bytes =
+        std::fs::read(&m.lean_file).map_err(|e| format!("{}: {e}", m.lean_file.display()))?;
+    let text = String::from_utf8(bytes)
+        .map_err(|_| format!("{}: invalid UTF-8", m.lean_file.display()))?;
+    let trace = BuildTrace::of_hash(Hash::of_text(&text), m.lean_file.display().to_string());
+    let header = parse_header(&text).map_err(|e| {
+        format!(
+            "{}:{}:{}: {}",
+            m.lean_file.display(),
+            e.line,
+            e.column,
+            e.message
+        )
+    })?;
+    let imports = header
+        .imports
+        .iter()
+        .map(|imp| (imp.clone(), None))
+        .collect::<Vec<_>>();
+    Ok(Input {
+        trace,
+        header,
+        imports,
+    })
+}
+
+/// A build target: `Lib`, `pkg/Lib`, `@pkg`, `+Module`, or a module name (Lake's target syntax,
+/// without facets).
+fn resolve_target(
+    ws: &Workspace,
+    t: &str,
+    roots: &mut Vec<(usize, usize, Name)>,
+) -> Result<(), String> {
+    let lib_modules = |pi: usize, li: usize, roots: &mut Vec<(usize, usize, Name)>| {
+        let p = &ws.packages[pi];
+        let lib = &p.config.lean_libs[li];
+        let mut names = Vec::new();
+        for g in &lib.globs {
+            glob_modules(&p.lib_src_dir(lib), g, &mut names);
+        }
+        roots.extend(names.into_iter().map(|n| (pi, li, n)));
+    };
+    let (pkg, rest) = match t.split_once('/') {
+        Some((p, r)) => (Some(p.trim_start_matches('@')), r),
+        None if t.starts_with('@') => (Some(&t[1..]), ""),
+        None => (None, t),
+    };
+    let pkgs: Vec<usize> = match pkg {
+        Some(p) => {
+            let found: Vec<usize> = ws
+                .packages
+                .iter()
+                .filter(|pk| pk.base_name.to_string() == p)
+                .map(|pk| pk.ws_idx)
+                .collect();
+            if found.is_empty() {
+                return Err(format!("unknown package '{p}'"));
+            }
+            found
+        }
+        None => vec![0],
+    };
+    if rest.is_empty() {
+        // A package: its default targets, which must be libraries.
+        for &pi in &pkgs {
+            for d in ws.packages[pi].config.default_targets.clone() {
+                resolve_target(ws, &format!("{}/{d}", ws.packages[pi].base_name), roots)?;
+            }
+        }
+        return Ok(());
+    }
+    if let Some(m) = rest.strip_prefix('+') {
+        let name = Name::from_dotted(m);
+        let found = match pkg {
+            Some(_) => pkgs
+                .iter()
+                .find_map(|&pi| ws.packages[pi].find_module(&name).map(|li| (pi, li))),
+            None => ws.find_modules(&name).first().copied(),
+        };
+        let (pi, li) = found.ok_or_else(|| format!("unknown module '{m}'"))?;
+        roots.push((pi, li, name));
+        return Ok(());
+    }
+    let name = Name::from_dotted(rest);
+    for &pi in &pkgs {
+        let p = &ws.packages[pi];
+        if let Some(li) = p.config.lean_libs.iter().position(|l| l.name == name) {
+            // A library target builds its `defaultFacets`; slean-build builds `leanArts`.
+            if let Some(f) = &p.config.lean_libs[li].default_facets
+                && !(f.len() == 1 && f[0].to_string() == "leanArts")
+            {
+                return Err(format!(
+                    "target '{t}': default facets {} are not supported by slean build yet",
+                    f.iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
+            lib_modules(pi, li, roots);
+            return Ok(());
+        }
+        if p.config.lean_exes.contains(&name) {
+            return Err(format!(
+                "target '{t}': executables are not supported by slean build yet"
+            ));
+        }
+    }
+    if pkg.is_none()
+        && let Some(&(pi, li)) = ws.find_modules(&name).first()
+    {
+        roots.push((pi, li, name));
+        return Ok(());
+    }
+    Err(format!("unknown target '{t}'"))
+}
+
+impl Plan {
+    /// The modules of the given targets (library names, or `pkg/lib`), or of the root package's
+    /// default targets when `targets` is empty, with all their workspace imports.
+    pub fn new(ws: Workspace, toolchain: Toolchain, targets: &[String]) -> Result<Plan, String> {
+        let mut roots: Vec<(usize, usize, Name)> = Vec::new();
+        if targets.is_empty() {
+            let defaults = ws.root().config.default_targets.clone();
+            if defaults.is_empty() {
+                return Err(
+                    "no targets specified and the root package has no default targets".into(),
+                );
+            }
+            for d in defaults {
+                resolve_target(&ws, &d.to_string(), &mut roots)?;
+            }
+        } else {
+            for t in targets {
+                resolve_target(&ws, t, &mut roots)?;
+            }
+        }
+        let mut libs: Vec<(usize, usize)> = roots.iter().map(|(p, l, _)| (*p, *l)).collect();
+        libs.sort_unstable();
+        libs.dedup();
+        // Lake counts a `default` job for a library target, none for a module target.
+        let names: Vec<String> = if targets.is_empty() {
+            ws.root()
+                .config
+                .default_targets
+                .iter()
+                .map(|d| d.to_string())
+                .collect()
+        } else {
+            targets.to_vec()
+        };
+        let lib_jobs: Vec<String> = names
+            .iter()
+            .filter_map(|t| {
+                let (pkg, base) = match t.rsplit_once('/') {
+                    Some((p, b)) => (Some(p), b),
+                    None => (None, t.as_str()),
+                };
+                ws.packages
+                    .iter()
+                    .filter(|p| pkg.is_none_or(|n| p.config.orig_name.to_string() == n))
+                    .find_map(|p| {
+                        p.config
+                            .lean_libs
+                            .iter()
+                            .find(|l| l.name.to_string() == base)
+                            .map(|l| format!("{}/{}:default", p.config.orig_name, l.name))
+                    })
+            })
+            .collect();
+        let _ = libs;
+        let mut plan = Plan::from_roots(ws, toolchain, roots)?;
+        plan.lake_targets = lib_jobs.len();
+        plan.lake_default_jobs = lib_jobs;
+        Ok(plan)
+    }
+
+    /// A plan for the given modules (package, library, name) and all their workspace imports.
+    pub fn from_roots(
+        ws: Workspace,
+        toolchain: Toolchain,
+        roots: Vec<(usize, usize, Name)>,
+    ) -> Result<Plan, String> {
+        let mut modules: Vec<Module> = Vec::new();
+        let mut by_name: HashMap<Name, usize> = HashMap::new();
+        let mut frontier = Vec::new();
+        for (pi, li, n) in roots {
+            if !by_name.contains_key(&n) {
+                by_name.insert(n.clone(), modules.len());
+                frontier.push(modules.len());
+                modules.push(Module::new(&ws, pi, li, n));
+            }
+        }
+        let root_order = frontier.clone();
+        let mut inputs: Vec<Option<Input>> = vec![None; modules.len()];
+        while !frontier.is_empty() {
+            use rayon::prelude::*;
+            let read: Vec<(usize, Result<Input, String>)> = frontier
+                .par_iter()
+                .map(|&i| (i, read_input(&modules[i])))
+                .collect();
+            frontier.clear();
+            for (i, r) in read {
+                let mut input = r?;
+                for (imp, resolved) in input.imports.iter_mut() {
+                    // `findModule?`: the first package in workspace order that builds it.
+                    let found = ws.find_modules(&imp.module);
+                    let Some(&(pi, li)) = found.first() else {
+                        continue;
+                    };
+                    // Lake builds every provider and compares their disambiguation hashes
+                    // (`fetchImportInfo`); slean-build builds one.
+                    if found.len() > 1 {
+                        return Err(format!(
+                            "module '{}' is provided by several packages: not supported by slean build yet",
+                            imp.module
+                        ));
+                    }
+                    let id = match by_name.get(&imp.module) {
+                        Some(&id) => id,
+                        None => {
+                            let id = modules.len();
+                            by_name.insert(imp.module.clone(), id);
+                            modules.push(Module::new(&ws, pi, li, imp.module.clone()));
+                            inputs.push(None);
+                            frontier.push(id);
+                            id
+                        }
+                    };
+                    *resolved = Some(id);
+                }
+                inputs[i] = Some(input);
+            }
+        }
+        let inputs: Vec<Input> = inputs.into_iter().map(Option::unwrap).collect();
+        let deps = inputs
+            .iter()
+            .map(|inp| {
+                let mut d: Vec<usize> = inp.imports.iter().filter_map(|(_, r)| *r).collect();
+                d.sort_unstable();
+                d.dedup();
+                d
+            })
+            .collect();
+        let lake_pkgs = {
+            let mut pkgs: Vec<usize> = modules.iter().map(|m| m.pkg).collect();
+            pkgs.sort_unstable();
+            pkgs.dedup();
+            pkgs.len()
+        };
+        let mut plan = Plan {
+            ws,
+            toolchain,
+            modules,
+            by_name,
+            inputs,
+            deps,
+            extra_dep: HashMap::new(),
+            lake_targets: 0,
+            lake_default_jobs: Vec::new(),
+            lake_pkgs,
+            root_order,
+        };
+        plan.check_supported()?;
+        plan.check_acyclic()?;
+        plan.compute_extra_deps()?;
+        Ok(plan)
+    }
+
+    /// Refuses a plan whose imports form a cycle (a module importing itself included): Lake
+    /// reports it in the module's job (`module imports itself`, `build cycle detected`), which
+    /// the native report does not reproduce.
+    fn check_acyclic(&self) -> Result<(), String> {
+        let n = self.modules.len();
+        let mut indegree: Vec<usize> = self.deps.iter().map(|d| d.len()).collect();
+        let mut rdeps: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for (i, ds) in self.deps.iter().enumerate() {
+            for &d in ds {
+                rdeps[d].push(i);
+            }
+        }
+        let mut ready: Vec<usize> = (0..n).filter(|&i| indegree[i] == 0).collect();
+        let mut done = 0;
+        while let Some(i) = ready.pop() {
+            done += 1;
+            for &r in &rdeps[i] {
+                indegree[r] -= 1;
+                if indegree[r] == 0 {
+                    ready.push(r);
+                }
+            }
+        }
+        match (0..n).find(|&i| indegree[i] > 0) {
+            Some(i) if done < n => Err(format!("import cycle through {}", self.modules[i].name)),
+            _ => Ok(()),
+        }
+    }
+
+    /// The number of jobs Lake's monitor counts for building this plan (`lake build`'s
+    /// `Build completed successfully (N jobs).`): each package's `extraDep`, two per module (the
+    /// module and its `irArts`), and each library target's `default` facet.
+    pub fn lake_job_count(&self) -> usize {
+        self.lake_pkg_count() + 2 * self.modules.len() + self.lake_targets
+    }
+
+    fn lake_pkg_count(&self) -> usize {
+        self.lake_pkgs
+    }
+
+    /// A failed module job as Lake reports it: `✖ [k/N] Building M (time)`, then its whole log.
+    fn lake_report_failed(
+        &self,
+        k: usize,
+        name: &str,
+        ms: u64,
+        log: &[LogEntry],
+        opts: &BuildOptions,
+    ) {
+        let icon = lake_icon(log.iter().map(|e| e.level.as_str())).unwrap_or('✖');
+        let index = self.lake_pkg_count() + 2 * k - 1;
+        let time = if ms > 0 {
+            format!(" ({})", lake_format_time(ms))
+        } else {
+            String::new()
+        };
+        let mut out = format!(
+            "{icon} [{index}/{}] Building {name}{time}\n",
+            self.lake_job_count()
+        );
+        for e in log {
+            out.push_str(&format!("{}: {}\n", e.level, e.message));
+        }
+        if opts.verbose {
+            out.push_str(&self.lake_ran(index + 1, &format!("{name}:irArts")));
+        }
+        lake_write(opts, &out);
+    }
+
+    /// `fetchImportInfo`'s module-system warnings for module `i` (Lake logs them in the module's
+    /// job and its `irArts` job on every build): a file without a `module` header importing a
+    /// module designed for the module system, unless non-modules are allowed.
+    fn module_system_warnings(&self, i: usize) -> Vec<LogEntry> {
+        let inp = &self.inputs[i];
+        let m = &self.modules[i];
+        let p = &self.ws.packages[m.pkg];
+        let l = &p.config.lean_libs[m.lib];
+        if inp.header.is_module || l.lean.allow_non_modules || p.config.lean.allow_non_modules {
+            return Vec::new();
+        }
+        let file = m
+            .lean_file
+            .strip_prefix(&p.dir)
+            .unwrap_or(&m.lean_file)
+            .display()
+            .to_string();
+        let mut out = Vec::new();
+        for (imp, target) in &inp.imports {
+            let Some(j) = *target else { continue };
+            let mj = &self.modules[j];
+            let pj = &self.ws.packages[mj.pkg];
+            let lj = &pj.config.lean_libs[mj.lib];
+            if !(lj.lean.requires_module_system || pj.config.lean.requires_module_system) {
+                continue;
+            }
+            let message = if mj.pkg == m.pkg {
+                format!(
+                    "{file}: missing `module` header as required by the `requiresModuleSystem` option"
+                )
+            } else {
+                format!(
+                    "{file}: imports `{}` from package `{}`, which is designed for use with the module system; consider adding `module` to the start of this file",
+                    imp.module, pj.config.orig_name
+                )
+            };
+            out.push(LogEntry {
+                level: "warning".into(),
+                message,
+            });
+        }
+        out
+    }
+
+    /// A module job as Lake's monitor reports it (`reportJob`): shown when it was built (with
+    /// its time) or its log has entries at `info` or above (`trace` too when verbose), then the
+    /// log. `k` counts modules finished; Lake's index also counts the packages' `extraDep` jobs
+    /// and each finished module's `irArts`.
+    fn lake_report(
+        &self,
+        k: usize,
+        verb: &str,
+        name: &str,
+        ms: Option<u64>,
+        log: &[LogEntry],
+        opts: &BuildOptions,
+    ) {
+        let i = self.by_name.get(&Name::from_dotted(name)).copied();
+        let pre = i
+            .map(|i| self.module_system_warnings(i))
+            .unwrap_or_default();
+        let shown: Vec<&LogEntry> = pre
+            .iter()
+            .chain(log.iter())
+            .filter(|e| {
+                // Lake's `outLv` (`Verbosity.minLogLv`): trace when verbose, warning when quiet.
+                if opts.verbose {
+                    true
+                } else if opts.quiet {
+                    e.level == "warning" || e.level == "error"
+                } else {
+                    e.level != "trace"
+                }
+            })
+            .collect();
+        // Without output, a job shows only as progress, which quiet turns off.
+        // Without output, a job shows only as progress, which quiet turns off; verbose shows every
+        // job (`minAction := .unknown`).
+        if shown.is_empty() && (ms.is_none() || opts.quiet) && !opts.verbose {
+            return;
+        }
+        // A trace entry (shown when verbose) has Lake's info icon too.
+        let icon = lake_icon(shown.iter().map(|e| e.level.as_str()))
+            .unwrap_or(if shown.is_empty() { '✔' } else { 'ℹ' });
+        let index = self.lake_pkg_count() + 2 * k - 1;
+        let time = ms
+            .filter(|ms| *ms > 0)
+            .map(|ms| format!(" ({})", lake_format_time(ms)))
+            .unwrap_or_default();
+        let mut out = format!(
+            "{icon} [{index}/{}] {verb} {name}{time}\n",
+            self.lake_job_count()
+        );
+        for e in shown {
+            out.push_str(&format!("{}: {}\n", e.level, e.message));
+        }
+        // The `irArts` job logs the same import warnings, so Lake shows it too (and every job
+        // when verbose).
+        if !pre.is_empty() {
+            out.push_str(&format!(
+                "⚠ [{}/{}] Ran {name}:irArts\n",
+                index + 1,
+                self.lake_job_count()
+            ));
+            for e in &pre {
+                out.push_str(&format!("{}: {}\n", e.level, e.message));
+            }
+        } else if opts.verbose {
+            out.push_str(&self.lake_ran(index + 1, &format!("{name}:irArts")));
+        }
+        lake_write(opts, &out);
+    }
+
+    /// A job without output, as Lake's verbose monitor shows it.
+    fn lake_ran(&self, index: usize, caption: &str) -> String {
+        format!("✔ [{index}/{}] Ran {caption}\n", self.lake_job_count())
+    }
+
+    /// The jobs Lake's verbose monitor shows before any module's: the job computation (`[0/N]`)
+    /// and each package's `extraDep`, in the order Lake registers them (a package when the walk
+    /// from the targets first reaches one of its modules, before their imports).
+    fn lake_report_start(&self, opts: &BuildOptions) {
+        if !(opts.lake_output && opts.verbose) {
+            return;
+        }
+        let mut out = self.lake_ran(0, "job computation");
+        let mut seen = vec![false; self.modules.len()];
+        let mut pkgs: Vec<usize> = Vec::new();
+        let mut stack: Vec<usize> = self.root_order.iter().rev().copied().collect();
+        while let Some(i) = stack.pop() {
+            if std::mem::replace(&mut seen[i], true) {
+                continue;
+            }
+            if !pkgs.contains(&self.modules[i].pkg) {
+                pkgs.push(self.modules[i].pkg);
+            }
+            stack.extend(self.deps[i].iter().rev());
+        }
+        for (j, p) in pkgs.iter().enumerate() {
+            let name = &self.ws.packages[*p].config.orig_name;
+            out.push_str(&self.lake_ran(j + 1, &format!("{name}:extraDep")));
+        }
+        lake_write(opts, &out);
+    }
+
+    /// The jobs Lake's verbose monitor shows after the modules': each library target's
+    /// `default`.
+    fn lake_report_end(&self, opts: &BuildOptions) {
+        if !(opts.lake_output && opts.verbose) {
+            return;
+        }
+        let first = self.lake_pkg_count() + 2 * self.modules.len();
+        let out: String = self
+            .lake_default_jobs
+            .iter()
+            .enumerate()
+            .map(|(j, caption)| self.lake_ran(first + j + 1, caption))
+            .collect();
+        lake_write(opts, &out);
+    }
+
+    fn check_supported(&self) -> Result<(), String> {
+        // Lake restores a module whose artifacts are missing from its `.ltar` archive
+        // (`leantar`), which slean-build does not.
+        if let Some(m) = self.modules.iter().find(|m| m.ltar.exists()) {
+            return Err(format!(
+                "{}: an artifact archive (.ltar) exists: not supported by slean build yet",
+                m.name
+            ));
+        }
+        let mut seen = HashSet::new();
+        for m in &self.modules {
+            if !seen.insert((m.pkg, m.lib)) {
+                continue;
+            }
+            let p = &self.ws.packages[m.pkg];
+            let l = &p.config.lean_libs[m.lib];
+            let mut bad: Vec<String> = p.config.lean.unsupported.clone();
+            bad.extend(l.lean.unsupported.iter().cloned());
+            if p.config.precompile_modules || l.precompile_modules {
+                bad.push("precompileModules".into());
+            }
+            if l.precompile_library {
+                bad.push("precompileLibrary".into());
+            }
+            if p.config.lean.precompile_imports || l.lean.precompile_imports {
+                bad.push("precompileImports".into());
+            }
+            if p.config.enable_artifact_cache == Some(true) {
+                bad.push("enableArtifactCache".into());
+            }
+            // Lake's `extraDep` job of a dependency fetches its cloud release first.
+            if p.config.prefer_release_build && p.ws_idx != 0 {
+                bad.push("preferReleaseBuild".into());
+            }
+            if !bad.is_empty() {
+                return Err(format!(
+                    "{}/{}: not supported by slean build yet: {}",
+                    p.pretty_name(),
+                    l.name,
+                    bad.join(", ")
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// `LeanLib.recBuildExtraDepTargets` for every library with modules in the plan. A library
+    /// that needs other targets (`needs`, `extraDepTargets`, or its package's `extraDepTargets`)
+    /// may depend on custom targets defined in Lean code, which only Lake can evaluate: its trace
+    /// is delegated to Lake (see `solve_extra_dep`).
+    fn compute_extra_deps(&mut self) -> Result<(), String> {
+        let mut libs: Vec<(usize, usize)> = self.modules.iter().map(|m| (m.pkg, m.lib)).collect();
+        libs.sort_unstable();
+        libs.dedup();
+        for (pi, li) in libs {
+            let p = &self.ws.packages[pi];
+            let l = &p.config.lean_libs[li];
+            let delegated = !p.config.extra_dep_targets.is_empty()
+                || !l.extra_dep_targets.is_empty()
+                || !l.needs.is_empty();
+            let e = if delegated {
+                ExtraDep::Delegated(OnceLock::new())
+            } else {
+                let pkg_extra = BuildTrace::nil(format!("@{}:extraDep", p.base_name));
+                ExtraDep::Native(
+                    BuildTrace::nil(format!("{}/{}:extraDep", p.base_name, l.name)).mix(pkg_extra),
+                )
+            };
+            self.extra_dep.insert((pi, li), e);
+        }
+        Ok(())
+    }
+
+    /// The library's `extraDep` trace, solving a delegated one on first use.
+    fn extra_dep_trace(&self, i: usize, info: &ImportInfo) -> Result<BuildTrace, String> {
+        let m = &self.modules[i];
+        match &self.extra_dep[&(m.pkg, m.lib)] {
+            ExtraDep::Native(t) => Ok(t.clone()),
+            ExtraDep::Delegated(cell) => cell.get_or_init(|| self.solve_extra_dep(i, info)).clone(),
+        }
+    }
+
+    /// Recovers a delegated `extraDep` trace from one module's `depHash` as Lake computes it
+    /// (`lake query +M:depHash`): every other input of that hash is known, and `mixHash` is a
+    /// bijection in each argument, so the one unknown hash is determined exactly. The result is
+    /// cached by the package directory's file metadata, the lakefile and the toolchain, since
+    /// custom targets read files of their package; every other module of the library then checks
+    /// it against its own trace.
+    fn solve_extra_dep(&self, i: usize, info: &ImportInfo) -> Result<BuildTrace, String> {
+        let m = &self.modules[i];
+        let p = &self.ws.packages[m.pkg];
+        let l = &p.config.lean_libs[m.lib];
+        let key = format!("{}/{}", p.base_name, l.name);
+        let caption = format!("{key}:extraDep (delegated to Lake)");
+        let fingerprint = package_fingerprint(&p.dir, &self.toolchain.githash);
+        let cache_file = self
+            .ws
+            .root_dir
+            .join(".lake")
+            .join("slean")
+            .join("delegated.json");
+        let _guard = DELEGATED_CACHE_LOCK.lock().unwrap();
+        let mut cache: Map<String, Value> = std::fs::read_to_string(&cache_file)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        if let Some(e) = cache.get(&key)
+            && e.get("fingerprint").and_then(Value::as_str) == Some(&fingerprint.hex())
+            && let Some(h) = e
+                .get("hash")
+                .and_then(Value::as_str)
+                .and_then(Hash::from_hex)
+        {
+            return Ok(BuildTrace::of_hash(h, caption));
+        }
+        let out = std::process::Command::new(&self.toolchain.lake)
+            .arg("query")
+            .arg(format!("+{}:depHash", m.name))
+            .arg("--json")
+            .current_dir(&self.ws.root_dir)
+            .output()
+            .map_err(|e| format!("running {}: {e}", self.toolchain.lake.display()))?;
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let lake_hash = stdout
+            .lines()
+            .rev()
+            .find_map(|l| serde_json::from_str::<String>(l.trim()).ok())
+            .and_then(|s| Hash::from_hex(&s))
+            .ok_or_else(|| {
+                format!(
+                    "{key}: `lake query +{}:depHash` gave no hash:\n{stdout}{}",
+                    m.name,
+                    String::from_utf8_lossy(&out.stderr)
+                )
+            })?;
+        // depHash = fold mix [deps, rest...] from nil, with deps = mix(mix(nil, extraDep), imports).
+        let t = self.dep_trace_with(i, info, BuildTrace::nil("<unknown>"));
+        let mut acc = lake_hash;
+        for rest in t.inputs[1..].iter().rev() {
+            acc = unmix_left(acc, rest.hash);
+        }
+        let deps = unmix_right(acc, Hash::NIL);
+        let extra = unmix_right(unmix_left(deps, info.trace.hash), Hash::NIL);
+        cache.insert(
+            key,
+            json!({"fingerprint": fingerprint.hex(), "hash": extra.hex()}),
+        );
+        if let Some(d) = cache_file.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(
+            &cache_file,
+            serde_json::to_string_pretty(&Value::Object(cache)).unwrap(),
+        );
+        Ok(BuildTrace::of_hash(extra, caption))
+    }
+
+    /// `Module.recFetchPreSetup`'s trace: the module's `depHash` and its inputs.
+    fn dep_trace(&self, i: usize, info: &ImportInfo) -> Result<BuildTrace, String> {
+        let extra = self.extra_dep_trace(i, info)?;
+        Ok(self.dep_trace_with(i, info, extra))
+    }
+
+    fn dep_trace_with(&self, i: usize, info: &ImportInfo, extra: BuildTrace) -> BuildTrace {
+        let m = &self.modules[i];
+        let p = &self.ws.packages[m.pkg];
+        let l = &p.config.lean_libs[m.lib];
+        let input = &self.inputs[i];
+        let deps = BuildTrace::nil("deps").mix(extra).mix(info.trace.clone());
+        let libs = BuildTrace::nil("libs")
+            .mix(BuildTrace::nil("import dynlibs"))
+            .mix(BuildTrace::nil("package external libraries"))
+            .mix(BuildTrace::nil("module dynlibs"))
+            .mix(BuildTrace::nil("module plugins"));
+        let mut t = BuildTrace::nil(m.name.to_string()).mix(deps).mix(libs);
+        if p.lib_platform_independent(l) == Some(false) {
+            t = t.mix(BuildTrace::of_hash(
+                Hash::of_string(&self.toolchain.target),
+                self.toolchain.target.clone(),
+            ));
+        }
+        t = t.mix(self.toolchain.lean_trace());
+        t = t.mix(input.trace.clone());
+        let opts = p.lib_lean_options(l);
+        let mut ot = BuildTrace::nil("options");
+        for (n, v) in &opts.0 {
+            let s = format!("-D{n}={}", v.as_cli_flag_value());
+            ot = ot.mix(BuildTrace::of_hash(Hash::of_string(&s), s));
+        }
+        t = t.mix(ot);
+        let is_module = input.header.is_module;
+        t = t.mix(BuildTrace::of_hash(
+            pure_hash_bool(is_module),
+            format!("isModule: {is_module}"),
+        ));
+        t = t.mix(BuildTrace::of_hash(
+            m.name.pure_hash(),
+            format!("Module.name: {}", m.name),
+        ));
+        let id = p.id();
+        t = t.mix(BuildTrace::of_hash(
+            pure_hash_option_string(id.as_deref()),
+            format!(
+                "Package.id?: {}",
+                match &id {
+                    Some(s) => format!("(some {s})"),
+                    None => "none".into(),
+                }
+            ),
+        ));
+        let args = p.lib_lean_args(l);
+        t.mix(BuildTrace::of_hash(
+            pure_hash_string_array(&args),
+            format!("Module.leanArgs: #[{}]", args.join(", ")),
+        ))
+    }
+
+    /// `fetchImportInfo`.
+    fn import_info(&self, i: usize, done: &[OnceLock<Done>]) -> Result<ImportInfo, String> {
+        let m = &self.modules[i];
+        self.import_info_for(&m.name, &m.lean_file, &self.inputs[i].header, done)
+    }
+
+    fn import_info_for(
+        &self,
+        name: &Name,
+        file: &Path,
+        header: &Header,
+        done: &[OnceLock<Done>],
+    ) -> Result<ImportInfo, String> {
+        let non_module = !header.is_module;
+        let mut info = ImportInfo::nil(name);
+        for imp in &header.imports {
+            if &imp.module == name {
+                return Err(format!("{}: module imports itself", file.display()));
+            }
+            let mods = self.ws.find_modules(&imp.module);
+            if mods.is_empty() {
+                continue;
+            }
+            if mods.len() > 1 {
+                return Err(format!(
+                    "{}: module '{}' is provided by several packages; not supported by slean build yet",
+                    file.display(),
+                    imp.module
+                ));
+            }
+            let id = self.by_name[&imp.module];
+            let d = done[id].get().expect("imports are processed first");
+            let Some(e) = &d.export else {
+                return Err(format!("bad import '{}'", imp.module));
+            };
+            info.add_import(non_module, imp, e);
+        }
+        Ok(info)
+    }
+
+    /// `fetchTransImportArts`: the artifacts of every transitively imported module that the
+    /// module needs, for its `setup.json`.
+    fn trans_import_arts(
+        &self,
+        i: usize,
+        direct: &HashMap<Name, Vec<Vec<PathBuf>>>,
+        done: &[OnceLock<Done>],
+    ) -> BTreeMap<String, Vec<Vec<PathBuf>>> {
+        self.trans_import_arts_for(
+            self.inputs[i].header.is_module,
+            &self.inputs[i].imports,
+            direct,
+            done,
+        )
+    }
+
+    fn trans_import_arts_for(
+        &self,
+        is_module: bool,
+        direct_imports: &[(Import, Option<usize>)],
+        direct: &HashMap<Name, Vec<Vec<PathBuf>>>,
+        done: &[OnceLock<Done>],
+    ) -> BTreeMap<String, Vec<Vec<PathBuf>>> {
+        let non_module = !is_module;
+        struct Entry {
+            m: usize,
+            import_all: bool,
+            needs_meta: bool,
+        }
+        let enqueue = |import_all: bool, needs_meta: bool, input: &Input, q: &mut Vec<Entry>| {
+            for (imp, r) in input.imports.iter().rev() {
+                let Some(m) = *r else { continue };
+                let reachable = import_all || imp.is_exported;
+                let ia = non_module || (import_all && imp.import_all);
+                let nm = needs_meta || (reachable && imp.is_meta);
+                if reachable || nm {
+                    q.push(Entry {
+                        m,
+                        import_all: ia,
+                        needs_meta: nm,
+                    });
+                }
+            }
+        };
+        let mut q: Vec<Entry> = Vec::new();
+        // `foldr` over the direct imports, so the first import is enqueued last.
+        let mut per_import: Vec<Vec<Entry>> = Vec::new();
+        for (imp, r) in direct_imports.iter() {
+            let Some(m) = *r else { continue };
+            let mut sub = Vec::new();
+            enqueue(
+                non_module || imp.import_all,
+                imp.is_meta,
+                &self.inputs[m],
+                &mut sub,
+            );
+            per_import.push(sub);
+        }
+        for sub in per_import.into_iter().rev() {
+            q.extend(sub);
+        }
+        let mut s: HashMap<Name, Vec<Vec<PathBuf>>> = direct.clone();
+        let mut all_visited: HashSet<usize> = HashSet::new();
+        let mut meta_visited: HashSet<usize> = HashSet::new();
+        while let Some(Entry {
+            m,
+            import_all,
+            needs_meta,
+        }) = q.pop()
+        {
+            let name = &self.modules[m].name;
+            let do_all = import_all && !all_visited.contains(&m);
+            let do_meta = needs_meta && !meta_visited.contains(&m);
+            let existing_private = match s.get(name) {
+                Some(arts) => {
+                    if !(ExportInfo::has_server(arts) && (do_all || do_meta)) {
+                        continue;
+                    }
+                    ExportInfo::has_private(arts)
+                }
+                None => false,
+            };
+            if import_all {
+                all_visited.insert(m);
+            }
+            if needs_meta {
+                meta_visited.insert(m);
+            }
+            let want_all = all_visited.contains(&m) || existing_private;
+            let Some(e) = done[m].get().and_then(|d| d.export.as_ref()) else {
+                continue;
+            };
+            s.insert(
+                name.clone(),
+                if want_all {
+                    e.all_arts.clone()
+                } else {
+                    e.arts.clone()
+                },
+            );
+            enqueue(import_all, needs_meta, &self.inputs[m], &mut q);
+        }
+        s.into_iter().map(|(k, v)| (k.to_string(), v)).collect()
+    }
+
+    fn setup_json(&self, i: usize, info: &ImportInfo, done: &[OnceLock<Done>]) -> Value {
+        let m = &self.modules[i];
+        let p = &self.ws.packages[m.pkg];
+        let l = &p.config.lean_libs[m.lib];
+        let arts = self.trans_import_arts(i, &info.direct_arts, done);
+        setup_value(
+            &m.name.to_string(),
+            p.id(),
+            self.inputs[i].header.is_module,
+            arts,
+            &p.lib_lean_options(l),
+        )
+    }
+
+    /// Hashes of the outputs, from `.hash` files unless `rehash` (`fetchFileHash`), writing the
+    /// `.hash` files that are missing.
+    fn outputs(&self, i: usize, rehash: bool, write: bool) -> Result<Outputs, String> {
+        let m = &self.modules[i];
+        let is_module = self.inputs[i].header.is_module;
+        let h = |p: &Path| fetch_file_hash(p, rehash, write);
+        Ok(Outputs {
+            is_module,
+            olean: h(&m.olean)?,
+            olean_server: if is_module {
+                Some(h(&m.olean_server)?)
+            } else {
+                None
+            },
+            olean_private: if is_module {
+                Some(h(&m.olean_private)?)
+            } else {
+                None
+            },
+            ilean: h(&m.ilean)?,
+            ir_sig: if is_module { Some(h(&m.ir_sig)?) } else { None },
+            ir: if is_module { Some(h(&m.ir)?) } else { None },
+            c: Some(h(&m.c)?),
+        })
+    }
+
+    /// `Module.checkArtifactsExist`.
+    fn artifacts_exist(&self, i: usize) -> bool {
+        let m = &self.modules[i];
+        let is_module = self.inputs[i].header.is_module;
+        let mut files = vec![&m.olean, &m.ilean, &m.c];
+        if is_module {
+            files.extend([&m.olean_server, &m.olean_private, &m.ir_sig, &m.ir]);
+        }
+        files.iter().all(|f| f.exists())
+    }
+
+    /// Builds the plan: every module whose trace differs from its `.trace` file is rebuilt with
+    /// the reference `lean`, in dependency order, longest remaining path first. With `edited`,
+    /// also computes the setup of that file (for `setup-file`) into `setup_out`.
+    pub fn build_for(
+        &self,
+        opts: &BuildOptions,
+        edited: Option<&EditedFile>,
+        setup_out: &mut Option<Result<Value, String>>,
+    ) -> BuildReport {
+        let n = self.modules.len();
+        let done: Vec<OnceLock<Done>> = (0..n).map(|_| OnceLock::new()).collect();
+        let dep_hashes: Vec<OnceLock<Hash>> = (0..n).map(|_| OnceLock::new()).collect();
+        let finished = AtomicUsize::new(0);
+        let built = AtomicUsize::new(0);
+        let lean_path = self
+            .ws
+            .lean_path()
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+            .join(":");
+        let costs = self.estimated_costs(opts.lake_output);
+        let order_prio =
+            dag::critical_path(&self.deps, &costs.iter().map(|c| c.0).collect::<Vec<_>>());
+        let measured: Vec<OnceLock<u64>> = (0..n).map(|_| OnceLock::new()).collect();
+        let logged = std::sync::Mutex::new(Vec::new());
+        let job = |i: usize| {
+            let r = self.build_one(i, opts, &done, &lean_path, &finished, &built, &measured[i]);
+            match r {
+                Ok((d, h)) => {
+                    if let Some(h) = h {
+                        let _ = dep_hashes[i].set(h);
+                    }
+                    let _ = done[i].set(d);
+                }
+                Err(e) => {
+                    if !opts.lake_output {
+                        eprintln!("error: {}: {e}", self.modules[i].name);
+                    }
+                    logged.lock().unwrap().push(self.modules[i].name.clone());
+                    let _ = done[i].set(Done {
+                        status: Status::Failed,
+                        export: None,
+                    });
+                }
+            }
+        };
+        self.lake_report_start(opts);
+        dag::run(&self.deps, &order_prio, opts.jobs, job);
+        self.lake_report_end(opts);
+        let mut report = BuildReport {
+            modules: n,
+            up_to_date: 0,
+            built: 0,
+            failed: Vec::new(),
+            logged_failures: logged.into_inner().unwrap(),
+            dep_hashes: Vec::new(),
+        };
+        for (i, d) in done.iter().enumerate() {
+            match d.get().map(|d| d.status) {
+                Some(Status::UpToDate) => report.up_to_date += 1,
+                Some(Status::Built) => report.built += 1,
+                _ => report.failed.push(self.modules[i].name.clone()),
+            }
+            if let Some(h) = dep_hashes[i].get() {
+                report.dep_hashes.push((self.modules[i].name.clone(), *h));
+            }
+        }
+        if !opts.dry_run && measured.iter().any(|m| m.get().is_some()) {
+            self.save_durations(&measured, opts.lake_output);
+        }
+        if let Some(e) = edited {
+            *setup_out = Some(self.edited_setup(e, &done));
+        }
+        report
+    }
+
+    /// Builds the plan. See [`Plan::build_for`].
+    pub fn build(&self, opts: &BuildOptions) -> BuildReport {
+        let mut unused = None;
+        self.build_for(opts, None, &mut unused)
+    }
+
+    /// `setupEditedModule` / `setupExternalModule`: the setup of a file opened in the editor,
+    /// once its imports are built.
+    fn edited_setup(&self, e: &EditedFile, done: &[OnceLock<Done>]) -> Result<Value, String> {
+        let name = match &e.module {
+            Some((_, _, n)) => n.clone(),
+            None => Name::from_dotted("_unknown"),
+        };
+        let info = self.import_info_for(&name, &e.file, &e.header, done)?;
+        let imports: Vec<(Import, Option<usize>)> = e
+            .header
+            .imports
+            .iter()
+            .map(|imp| (imp.clone(), self.by_name.get(&imp.module).copied()))
+            .collect();
+        let arts =
+            self.trans_import_arts_for(e.header.is_module, &imports, &info.direct_arts, done);
+        Ok(match &e.module {
+            Some((pi, li, n)) => {
+                let p = &self.ws.packages[*pi];
+                let l = &p.config.lean_libs[*li];
+                setup_value(
+                    &n.to_string(),
+                    p.id(),
+                    e.header.is_module,
+                    arts,
+                    &p.lib_server_options(l),
+                )
+            }
+            None => setup_value(
+                "_unknown",
+                None,
+                e.header.is_module,
+                arts,
+                &self.ws.root().server_options(),
+            ),
+        })
+    }
+
+    /// Where measured build times persist: `.lake/slean/` for slean's own commands; for
+    /// `lake`, which must write only what Lake writes (spec 031 FR3), the user's cache directory,
+    /// keyed by the workspace root.
+    fn durations_file(&self, lake: bool) -> PathBuf {
+        if lake {
+            let cache = std::env::var_os("XDG_CACHE_HOME")
+                .map(PathBuf::from)
+                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+                .unwrap_or_else(std::env::temp_dir);
+            let key = Hash::of_text(&self.ws.root_dir.to_string_lossy()).hex();
+            return cache
+                .join("slean")
+                .join("durations")
+                .join(format!("{key}.json"));
+        }
+        self.ws
+            .root_dir
+            .join(".lake")
+            .join("slean")
+            .join("durations.json")
+    }
+
+    /// Each module's expected build time in milliseconds, and whether it was measured: the
+    /// previous build's time, else half a millisecond per byte of source (on Mathlib, a rough
+    /// median). Only relative values matter, for longest-path-first scheduling.
+    fn estimated_costs(&self, lake: bool) -> Vec<(u64, bool)> {
+        let known: HashMap<String, u64> = std::fs::read_to_string(self.durations_file(lake))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        self.modules
+            .iter()
+            .map(|m| match known.get(&m.name.to_string()) {
+                Some(&ms) => (ms.max(1), true),
+                None => (
+                    std::fs::metadata(&m.lean_file).map_or(1, |md| (md.len() / 2).max(1)),
+                    false,
+                ),
+            })
+            .collect()
+    }
+
+    /// The longest chain of dependent modules weighted by their build times in the previous build
+    /// (modules it did not build count zero): its length in milliseconds, the sum of all modules'
+    /// times, and the chain with each module's time. A build on unlimited cores takes at least the
+    /// length; on `j` cores, at least the sum over `j`.
+    pub fn critical_path_report(&self) -> (u64, u64, Vec<(Name, u64)>) {
+        let costs: Vec<u64> = self
+            .estimated_costs(false)
+            .iter()
+            .map(|&(ms, measured)| if measured { ms } else { 0 })
+            .collect();
+        let len = dag::critical_path(&self.deps, &costs);
+        let mut rdeps: Vec<Vec<usize>> = vec![Vec::new(); self.deps.len()];
+        for (i, ds) in self.deps.iter().enumerate() {
+            for &d in ds {
+                rdeps[d].push(i);
+            }
+        }
+        let mut chain = Vec::new();
+        let mut cur = (0..len.len()).max_by_key(|&i| len[i]);
+        while let Some(i) = cur {
+            chain.push((self.modules[i].name.clone(), costs[i]));
+            cur = rdeps[i].iter().copied().max_by_key(|&r| len[r]);
+        }
+        (
+            len.iter().copied().max().unwrap_or(0),
+            costs.iter().sum(),
+            chain,
+        )
+    }
+
+    fn save_durations(&self, measured: &[OnceLock<u64>], lake: bool) {
+        let path = self.durations_file(lake);
+        let mut known: BTreeMap<String, u64> = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        for (m, d) in self.modules.iter().zip(measured) {
+            if let Some(&ms) = d.get() {
+                known.insert(m.name.to_string(), ms);
+            }
+        }
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = path.with_extension(format!("json.tmp.{}", std::process::id()));
+        if std::fs::write(&tmp, serde_json::to_string(&known).unwrap()).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+
+    #[allow(clippy::type_complexity, clippy::too_many_arguments)]
+    fn build_one(
+        &self,
+        i: usize,
+        opts: &BuildOptions,
+        done: &[OnceLock<Done>],
+        lean_path: &str,
+        finished: &AtomicUsize,
+        built: &AtomicUsize,
+        measured: &OnceLock<u64>,
+    ) -> Result<(Done, Option<Hash>), String> {
+        let m = &self.modules[i];
+        if self.deps[i]
+            .iter()
+            .any(|&d| done[d].get().is_none_or(|d| d.export.is_none()))
+        {
+            if opts.lake_output {
+                // Lake's job for a module whose import failed ends without a log: counted, and
+                // shown (as run) only when verbose.
+                let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                if opts.verbose {
+                    let index = self.lake_pkg_count() + 2 * k - 1;
+                    let name = m.name.to_string();
+                    let out = self.lake_ran(index, &name)
+                        + &self.lake_ran(index + 1, &format!("{name}:irArts"));
+                    lake_write(opts, &out);
+                }
+            }
+            return Ok((
+                Done {
+                    status: Status::Skipped,
+                    export: None,
+                },
+                None,
+            ));
+        }
+        let info = self.import_info(i, done)?;
+        let trace = self.dep_trace(i, &info)?;
+        let saved = TraceFile::read(&m.trace_file)
+            .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
+        let up_to_date =
+            matches!(&saved, Some(Ok(t)) if t.dep_hash == trace.hash) && self.artifacts_exist(i);
+        let total = self.modules.len();
+        if up_to_date {
+            if let Some(Ok(t)) = &saved {
+                if opts.lake_output {
+                    let k = finished.load(Ordering::Relaxed) + 1;
+                    self.lake_report(k, "Replayed", &m.name.to_string(), None, &t.log, opts);
+                } else {
+                    for e in &t.log {
+                        if e.level != "trace" {
+                            eprintln!("{}: {}", e.level, e.message);
+                        }
+                    }
+                }
+            }
+            let out = self.outputs(i, opts.rehash, !opts.dry_run)?;
+            let export = ExportInfo::new(m, &out, &info)?;
+            finished.fetch_add(1, Ordering::Relaxed);
+            return Ok((
+                Done {
+                    status: Status::UpToDate,
+                    export: Some(export),
+                },
+                Some(trace.hash),
+            ));
+        }
+        if opts.dry_run || opts.no_build {
+            if opts.no_build && opts.lake_output {
+                // `Lake.Build.Common`'s check under `--no-build`: the job fails with this error
+                // (and Lake exits with `noBuildCode`).
+                let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                let log = [LogEntry {
+                    level: "error".into(),
+                    message: "target is out-of-date and needs to be rebuilt".into(),
+                }];
+                self.lake_report_failed(k, &m.name.to_string(), 0, &log, opts);
+            }
+            return Err(format!(
+                "out of date (depHash {} != saved {})",
+                trace.hash,
+                match &saved {
+                    Some(Ok(t)) => t.dep_hash.hex(),
+                    Some(Err(e)) => format!("invalid trace: {e}"),
+                    None => "missing".into(),
+                }
+            ));
+        }
+        let start = Instant::now();
+        let mut fail_log = Vec::new();
+        let log = match self.run_lean(i, &info, done, lean_path, opts.lake_output, &mut fail_log) {
+            Ok(log) => log,
+            Err(e) => {
+                if opts.lake_output && !fail_log.is_empty() {
+                    // Lake's report of a failed job: its log replayed at trace level.
+                    let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                    let ms = start.elapsed().as_millis() as u64;
+                    self.lake_report_failed(k, &m.name.to_string(), ms, &fail_log, opts);
+                }
+                return Err(e);
+            }
+        };
+        let _ = measured.set(start.elapsed().as_millis() as u64);
+        let out = self.outputs(i, true, true)?;
+        let tf = TraceFile {
+            dep_hash: trace.hash,
+            inputs: trace.inputs_json(),
+            outputs: Some(out.descrs_json()),
+            log,
+            synthetic: false,
+        };
+        tf.write(&m.trace_file)
+            .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
+        let export = ExportInfo::new(m, &out, &info)?;
+        let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+        built.fetch_add(1, Ordering::Relaxed);
+        if opts.lake_output {
+            self.lake_report(
+                k,
+                "Built",
+                &m.name.to_string(),
+                Some(start.elapsed().as_millis() as u64),
+                &tf.log,
+                opts,
+            );
+        } else {
+            eprintln!(
+                "✔ [{k}/{total}] Built {} ({:.1}s)",
+                m.name,
+                start.elapsed().as_secs_f64()
+            );
+        }
+        Ok((
+            Done {
+                status: Status::Built,
+                export: Some(export),
+            },
+            Some(trace.hash),
+        ))
+    }
+
+    /// `Module.buildLean`: clears the outputs and their `.hash` files, then runs `lean` with
+    /// Lake's arguments. Returns the log to store in the trace file.
+    fn run_lean(
+        &self,
+        i: usize,
+        info: &ImportInfo,
+        done: &[OnceLock<Done>],
+        lean_path: &str,
+        quiet: bool,
+        fail_log: &mut Vec<LogEntry>,
+    ) -> Result<Vec<LogEntry>, String> {
+        let m = &self.modules[i];
+        let p = &self.ws.packages[m.pkg];
+        let l = &p.config.lean_libs[m.lib];
+        for f in [
+            &m.ltar,
+            &m.olean,
+            &m.olean_server,
+            &m.olean_private,
+            &m.ilean,
+            &m.ir_sig,
+            &m.ir,
+            &m.c,
+        ] {
+            let _ = std::fs::remove_file(f);
+            let _ = std::fs::remove_file(hash_file(f));
+        }
+        for f in [&m.olean, &m.ilean, &m.c, &m.setup_file] {
+            if let Some(d) = f.parent() {
+                std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+            }
+        }
+        let setup = self.setup_json(i, info, done);
+        // Lake writes `(toJson setup).pretty` (`compileLeanModule`).
+        std::fs::write(&m.setup_file, super::lean_json::pretty(&setup))
+            .map_err(|e| format!("{}: {e}", m.setup_file.display()))?;
+        let mut args: Vec<String> = p.lib_weak_lean_args(l);
+        args.extend(p.lib_lean_args(l));
+        args.push(m.lean_file.display().to_string());
+        args.extend(["-o".into(), m.olean.display().to_string()]);
+        args.extend(["-i".into(), m.ilean.display().to_string()]);
+        args.extend(["-c".into(), m.c.display().to_string()]);
+        args.extend(["--setup".into(), m.setup_file.display().to_string()]);
+        args.push("--json".into());
+        let mut log = vec![LogEntry {
+            level: "trace".into(),
+            message: format!(
+                ".> LEAN_PATH={lean_path} {} {}",
+                self.toolchain.lean.display(),
+                args.join(" ")
+            ),
+        }];
+        let out = std::process::Command::new(&self.toolchain.lean)
+            .args(&args)
+            .env("LEAN_PATH", lean_path)
+            .output()
+            .map_err(|e| format!("failed to execute '{}': {e}", self.toolchain.lean.display()))?;
+        let rel = m
+            .lean_file
+            .strip_prefix(&p.dir)
+            .unwrap_or(&m.lean_file)
+            .display()
+            .to_string();
+        let mut has_errors = false;
+        let mut stray = String::new();
+        for line in String::from_utf8_lossy(&out.stdout).split('\n') {
+            if let Ok(msg) = serde_json::from_str::<Value>(line)
+                && let Some(entry) = log_entry_of_message(&msg, &rel)
+            {
+                if !stray.is_empty() {
+                    log.push(LogEntry {
+                        level: "info".into(),
+                        message: format!("stdout:\n{stray}"),
+                    });
+                    stray.clear();
+                }
+                if let Some(entry) = entry {
+                    if entry.level == "error" {
+                        has_errors = true;
+                    }
+                    if !quiet {
+                        eprintln!("{}: {}", entry.level, entry.message);
+                    }
+                    log.push(entry);
+                }
+                continue;
+            }
+            if !(stray.is_empty() && line.is_empty()) {
+                stray.push_str(line);
+                stray.push('\n');
+            }
+        }
+        if !stray.is_empty() {
+            log.push(LogEntry {
+                level: "info".into(),
+                message: format!("stdout:\n{stray}"),
+            });
+        }
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        if !stderr.trim().is_empty() {
+            eprintln!("{}", stderr.trim());
+            log.push(LogEntry {
+                level: "info".into(),
+                message: format!("stderr:\n{}", stderr.trim()),
+            });
+        }
+        let code = out.status.code().unwrap_or(-1);
+        if code == 1 && has_errors {
+            *fail_log = log;
+            return Err("Lean reported errors".into());
+        } else if code != 0 || has_errors {
+            let msg = format!("Lean exited with code {code}");
+            log.push(LogEntry {
+                level: "error".into(),
+                message: msg.clone(),
+            });
+            *fail_log = log;
+            return Err(msg);
+        }
+        Ok(log)
+    }
+}
+
+/// The JSON of a `Lean.ModuleSetup`, as `lean --setup` and `lake setup-file` use it.
+fn setup_value(
+    name: &str,
+    package: Option<String>,
+    is_module: bool,
+    arts: BTreeMap<String, Vec<Vec<PathBuf>>>,
+    opts: &LeanOptions,
+) -> Value {
+    let mut o = Map::new();
+    for (n, v) in &opts.0 {
+        o.insert(n.to_string(), v.to_json());
+    }
+    let mut a = Map::new();
+    for (k, v) in arts {
+        a.insert(
+            k,
+            Value::Array(
+                v.into_iter()
+                    .map(|g| {
+                        Value::Array(
+                            g.into_iter()
+                                .map(|p| Value::String(p.display().to_string()))
+                                .collect(),
+                        )
+                    })
+                    .collect(),
+            ),
+        );
+    }
+    let mut obj = Map::new();
+    obj.insert("name".into(), json!(name));
+    if let Some(p) = package {
+        obj.insert("package".into(), json!(p));
+    }
+    obj.insert("isModule".into(), json!(is_module));
+    obj.insert("importArts".into(), Value::Object(a));
+    obj.insert("dynlibs".into(), json!([]));
+    obj.insert("plugins".into(), json!([]));
+    obj.insert("options".into(), Value::Object(o));
+    Value::Object(obj)
+}
+
+/// A file opened in the editor, for `setup-file`: a workspace module, or a file outside any
+/// library (`_unknown`).
+pub struct EditedFile {
+    pub file: PathBuf,
+    pub header: Header,
+    /// The workspace module the file is, if any: package, library and name.
+    pub module: Option<(usize, usize, Name)>,
+}
+
+/// `Lib.findModuleBySrc?` over the workspace: the module whose source file is `path`.
+pub fn find_module_by_src(ws: &Workspace, path: &Path) -> Option<(usize, usize, Name)> {
+    for p in &ws.packages {
+        for (li, l) in p.config.lean_libs.iter().enumerate() {
+            let src = p.lib_src_dir(l);
+            let Ok(rel) = path.strip_prefix(&src) else {
+                continue;
+            };
+            let Some(rel) = rel.to_str().and_then(|s| s.strip_suffix(".lean")) else {
+                continue;
+            };
+            let name = Name(
+                rel.split('/')
+                    .map(|c| super::hash::NamePart::Str(c.to_string()))
+                    .collect(),
+            );
+            if l.is_buildable_module(&name) {
+                return Some((p.ws_idx, li, name));
+            }
+        }
+    }
+    None
+}
+
+/// `LogEntry.ofSerialMessage` for a JSON message printed by `lean --json`: `None` if the line
+/// is not a message, `Some(None)` for a silent message (which Lake does not log).
+fn log_entry_of_message(msg: &Value, rel_file: &str) -> Option<Option<LogEntry>> {
+    let severity = msg.get("severity")?.as_str()?;
+    let level = match severity {
+        "information" => "info",
+        "warning" => "warning",
+        "error" => "error",
+        _ => return None,
+    };
+    let pos = msg.get("pos")?;
+    let line = pos.get("line")?.as_u64()?;
+    let col = pos.get("column")?.as_u64()?;
+    let data = msg.get("data")?.as_str()?.trim();
+    if msg.get("isSilent").and_then(Value::as_bool) == Some(true) {
+        return Some(None);
+    }
+    let caption = msg
+        .get("caption")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let text = if caption.is_empty() {
+        data.to_string()
+    } else {
+        format!("{caption}:\n{data}")
+    };
+    Some(Some(LogEntry {
+        level: level.into(),
+        message: format!("{rel_file}:{line}:{col}: {text}"),
+    }))
+}
+
+fn hash_file(p: &Path) -> PathBuf {
+    let mut s = p.as_os_str().to_os_string();
+    s.push(".hash");
+    s.into()
+}
+
+/// `fetchFileHash` (binary): the `.hash` file's value if present and trusted, else the
+/// content hash, saved to the `.hash` file when `write`.
+fn fetch_file_hash(p: &Path, rehash: bool, write: bool) -> Result<Hash, String> {
+    let hf = hash_file(p);
+    if !rehash
+        && let Ok(s) = std::fs::read_to_string(&hf)
+        && let Some(h) = Hash::from_hex(s.trim_end())
+    {
+        return Ok(h);
+    }
+    let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    let h = Hash::of_bytes(&bytes);
+    if write {
+        std::fs::write(&hf, h.hex()).map_err(|e| format!("{}: {e}", hf.display()))?;
+    }
+    Ok(h)
+}

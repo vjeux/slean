@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.CollectFVars", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Lean":4,"Qq":1},"decl":"Lean.Meta.CollectFVars","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_CollectFVars"},
+{"boxed":"l_Lean_CollectFVars_State_addDependencies___boxed","by_library":{"Lean":3},"decl":"Lean.CollectFVars.State.addDependencies","form":"call","modules":3,"references":3,"symbol":"l_Lean_CollectFVars_State_addDependencies"},
+{"boxed":"l_Lean_Expr_collectFVars___boxed","by_library":{"Aesop":1,"Lean":17,"Qq":1},"decl":"Lean.Expr.collectFVars","form":"call","modules":11,"references":19,"symbol":"l_Lean_Expr_collectFVars"},
+{"boxed":"l_Lean_LocalDecl_collectFVars___boxed","by_library":{"Lean":1},"decl":"Lean.LocalDecl.collectFVars","form":"call","modules":1,"references":1,"symbol":"l_Lean_LocalDecl_collectFVars"},
+{"boxed":"l_Lean_Meta_removeUnused___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.removeUnused","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_removeUnused"}
+]}

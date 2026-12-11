@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.ToImpure", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.ToImpure":13},"ctor":"_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.BuilderState.mk","field_reads":{"jpParamMask":{"Lean.Compiler.LCNF.ToImpure":12},"subst":{"Lean.Compiler.LCNF.ToImpure":17}},"fields":["subst","jpParamMask"],"matched_by":{"Lean.Compiler.LCNF.ToImpure":18}}],"type":"_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.BuilderState"}
+]}

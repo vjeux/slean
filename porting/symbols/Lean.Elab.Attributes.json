@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.Attributes", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":2},"decl":"Lean.Elab.Attributes","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Attributes"},
+{"boxed":"l_Lean_Elab_elabDeclAttrs___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.elabDeclAttrs._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_elabDeclAttrs___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.mkAttrKindGlobal","form":"global","modules":1,"references":1,"symbol":"l_Lean_Elab_mkAttrKindGlobal"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":8,"Mathlib":6},"decl":"Lean.Elab.toAttributeKind._boxed","form":"closure","modules":15,"references":15,"symbol":"l_Lean_Elab_toAttributeKind___boxed"}
+]}

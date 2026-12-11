@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Simp", "symbols": [
+{"boxed":null,"by_library":{"Lean":8,"Mathlib":6},"decl":"Lean.Meta.Tactic.Simp","form":"init","modules":14,"references":14,"symbol":"initialize_Lean_Meta_Tactic_Simp"}
+]}

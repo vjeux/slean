@@ -1,0 +1,5 @@
+{"module": "Lean.Compiler.LCNF.ElimDead", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.ElimDead","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Compiler_LCNF_ElimDead"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_elimDeadVars___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.Decl.elimDeadVars","form":"call","modules":2,"references":2,"symbol":"l_Lean_Compiler_LCNF_Decl_elimDeadVars"},
+{"boxed":"l_Lean_Compiler_LCNF_elimDeadVars___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.elimDeadVars","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_elimDeadVars"}
+]}

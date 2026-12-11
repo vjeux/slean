@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.IR.ToIR", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.IR.ToIR","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_IR_ToIR"},
+{"boxed":"l_Lean_IR_toIR___boxed","by_library":{"Lean":1},"decl":"Lean.IR.toIR","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_toIR"}
+]}

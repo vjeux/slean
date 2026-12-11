@@ -1,0 +1,1386 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lean.Meta.synthInstanceCore? = synth_instance::exports::synth_instance_core_q
+Lean.Meta.synthInstance? = synth_instance::exports::synth_instance_q
+Lean.Meta.trySynthInstance = synth_instance::exports::try_synth_instance
+Lean.Meta.synthInstance = synth_instance::exports::synth_instance
+Lean.Meta.throwFailedToSynthesize = synth_instance::exports::throw_failed_to_synthesize
+_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp = synth_instance::exports::synth_pending_imp
+Lean.Meta.DiscrTree.getMatch = discr_tree::main::exports::get_match
+Lean.Meta.DiscrTree.getUnify = discr_tree::main::exports::get_unify
+Lean.Meta.DiscrTree.getMatchWithExtra = discr_tree::main::exports::get_match_with_extra
+Lean.Meta.DiscrTree.getMatchLiberal = discr_tree::main::exports::get_match_liberal
+Lean.Meta.DiscrTree.getMatchKeyRootFor = discr_tree::main::exports::get_match_key_root_for
+Lean.Meta.DiscrTree.mkPath = discr_tree::main::exports::mk_path
+Lean.Meta.DiscrTree.mkPathAux = discr_tree::main::exports::mk_path_aux
+Lean.Meta.DiscrTree.reduce = discr_tree::main::exports::reduce
+Lean.Meta.DiscrTree.reduceDT = discr_tree::main::exports::reduce_dt
+Lean.Meta.DiscrTree.Key.lt = discr_tree::basic::exports::lt
+Lean.Meta.DiscrTree.hasNoindexAnnotation = discr_tree::basic::exports::has_noindex_annotation
+Lean.Meta.DiscrTree.Key.hash = discr_tree::types::exports::hash
+Lean.Meta.inferTypeImp = infer_type::exports::infer_type_imp
+Lean.Meta.isProp = infer_type::exports::is_prop
+Lean.Meta.isProof = infer_type::exports::is_proof
+Lean.Meta.isType = infer_type::exports::is_type
+Lean.Meta.getLevel = infer_type::exports::get_level
+Lean.Expr.instantiateBetaRevRange = infer_type::exports::instantiate_beta_rev_range
+Lean.Meta.whnfImp = whnf::exports::whnf_imp
+Lean.Meta.whnfCore = whnf::exports::whnf_core
+Lean.Meta.unfoldDefinition? = whnf::exports::unfold_definition_q
+Lean.Meta.unfoldDefinition = whnf::exports::unfold_definition
+Lean.Meta.reduceMatcher? = whnf::exports::reduce_matcher_q
+Lean.Meta.getStuckMVar? = whnf::exports::get_stuck_mvar_q
+Lean.Meta.smartUnfoldingReduce? = whnf::exports::smart_unfolding_reduce_q
+Lean.Meta.unfoldProjInst? = whnf::exports::unfold_proj_inst_q
+Lean.Meta.unfoldProjInstWhenInstances? = whnf::exports::unfold_proj_inst_when_instances_q
+Lean.Meta.reduceNat? = whnf::exports::reduce_nat_q
+Lean.Meta.reduceRecMatcher? = whnf::exports::reduce_rec_matcher_q
+Lean.Meta.whnfUntil = whnf::exports::whnf_until
+Lean.Meta.whnfCoreUnfoldingAnnotations = whnf::exports::whnf_core_unfolding_annotations
+Lean.Meta.projectCore? = whnf::exports::project_core_q
+Lean.Meta.project? = whnf::exports::project_q
+Lean.Meta.reduceProj? = whnf::exports::reduce_proj_q
+Lean.Meta.expandLet = whnf::exports::expand_let
+Lean.Meta.consumeUnusedLet = whnf::exports::consume_unused_let
+Lean.Meta.getUnfoldableConst? = get_unfoldable_const::exports::get_unfoldable_const_q
+Lean.Meta.getUnfoldableConstNoEx? = get_unfoldable_const::exports::get_unfoldable_const_no_ex_q
+Lean.Meta.typeFormerTypeLevelQuick = infer_type::exports::type_former_type_level_quick
+Lean.Meta.typeFormerTypeLevel = infer_type::exports::type_former_type_level
+Lean.Meta.isTypeFormerType = infer_type::exports::is_type_former_type
+Lean.Meta.isPropFormerType = infer_type::exports::is_prop_former_type
+Lean.Meta.isTypeFormer = infer_type::exports::is_type_former
+Lean.Meta.arrowDomainsN = infer_type::exports::arrow_domains_n
+Lean.Meta.inferArgumentTypesN = infer_type::exports::infer_argument_types_n
+Lean.Meta.whnfForall = meta_basic::exports::whnf_forall
+Lean.Meta.mkFreshExprMVarAt = meta_basic::exports::mk_fresh_expr_mvar_at
+Lean.Meta.mkFreshLevelMVar = meta_basic::exports::mk_fresh_level_mvar
+Lean.Meta.mkFreshExprMVar = meta_basic::exports::mk_fresh_expr_mvar
+Lean.Meta.mkFreshTypeMVar = meta_basic::exports::mk_fresh_type_mvar
+Lean.Meta.mkFreshExprMVarWithId = meta_basic::exports::mk_fresh_expr_mvar_with_id
+Lean.Meta.mkFreshLevelMVars = meta_basic::exports::mk_fresh_level_mvars
+Lean.Meta.mkFreshLevelMVarsFor = meta_basic::exports::mk_fresh_level_mvars_for
+Lean.Meta.mkConstWithFreshMVarLevels = meta_basic::exports::mk_const_with_fresh_mvar_levels
+Lean.Meta.getTransparency = meta_basic::exports::get_transparency
+Lean.Meta.shouldReduceAll = meta_basic::exports::should_reduce_all
+Lean.Meta.shouldReduceReducibleOnly = meta_basic::exports::should_reduce_reducible_only
+Lean.MVarId.findDecl? = meta_basic::exports::mvar_id_find_decl_q
+Lean.MVarId.getDecl = meta_basic::exports::mvar_id_get_decl
+Lean.MVarId.getKind = meta_basic::exports::mvar_id_get_kind
+Lean.Meta.isSyntheticMVar = meta_basic::exports::is_synthetic_mvar
+Lean.MVarId.setKind = meta_basic::exports::mvar_id_set_kind
+Lean.MVarId.setType = meta_basic::exports::mvar_id_set_type
+Lean.MVarId.isReadOnly = meta_basic::exports::mvar_id_is_read_only
+Lean.MVarId.isReadOnlyOrSyntheticOpaque = meta_basic::exports::mvar_id_is_read_only_or_synthetic_opaque
+Lean.LMVarId.getLevel = meta_basic::exports::lmvar_id_get_level
+Lean.LMVarId.isReadOnly = meta_basic::exports::lmvar_id_is_read_only
+Lean.MVarId.setUserName = meta_basic::exports::mvar_id_set_user_name
+Lean.FVarId.findDecl? = meta_basic::exports::fvar_id_find_decl_q
+Lean.FVarId.getDecl = meta_basic::exports::fvar_id_get_decl
+Lean.FVarId.getType = meta_basic::exports::fvar_id_get_type
+Lean.FVarId.getBinderInfo = meta_basic::exports::fvar_id_get_binder_info
+Lean.FVarId.getValue? = meta_basic::exports::fvar_id_get_value_q
+Lean.FVarId.getUserName = meta_basic::exports::fvar_id_get_user_name
+Lean.FVarId.isLetVar = meta_basic::exports::fvar_id_is_let_var
+Lean.Meta.getFVarLocalDecl = meta_basic::exports::get_fvar_local_decl
+Lean.Meta.whnfR = meta_basic::exports::whnf_r
+Lean.Meta.whnfD = meta_basic::exports::whnf_d
+Lean.Meta.whnfI = meta_basic::exports::whnf_i
+Lean.Meta.whnfAtMostI = meta_basic::exports::whnf_at_most_i
+Lean.Meta.useEtaStruct = meta_basic::exports::use_eta_struct
+Lean.Meta.getLocalInstances = meta_basic::exports::get_local_instances
+Lean.Meta.getConfig = meta_basic::exports::get_config
+Lean.Meta.normalizeLevel = meta_basic::exports::normalize_level
+Lean.Meta.isExprDefEq = meta_basic::exports::is_expr_def_eq
+Lean.Meta.isExprDefEqGuarded = meta_basic::exports::is_expr_def_eq_guarded
+Lean.Meta.isLevelDefEq = meta_basic::exports::is_level_def_eq
+Lean.Meta.isDefEqD = meta_basic::exports::is_def_eq_d
+Lean.Meta.isDefEqI = meta_basic::exports::is_def_eq_i
+Lean.Meta.processPostponed = meta_basic::exports::process_postponed
+Lean.Meta.getNumPostponed = meta_basic::exports::get_num_postponed
+Lean.Meta.getResetPostponed = meta_basic::exports::get_reset_postponed
+Lean.Meta.isExprDefEqAuxImpl = expr_def_eq::exports::is_expr_def_eq_aux_impl
+Lean.Meta.checkedAssignImpl = expr_def_eq::exports::checked_assign_impl
+Lean.Meta.checkAssignment = expr_def_eq::exports::check_assignment
+Lean.Meta.isDefEqNat = expr_def_eq::exports::is_def_eq_nat
+Lean.Meta.isDefEqStringLit = expr_def_eq::exports::is_def_eq_string_lit
+Lean.Meta.isAbstractedUnassignedMVar = expr_def_eq::exports::is_abstracted_unassigned_mvar
+Lean.Meta.isEtaUnassignedMVar = expr_def_eq::exports::is_eta_unassigned_mvar
+Lean.Meta.spineMVarsAdmissible = expr_def_eq::exports::spine_mvars_admissible
+Lean.Meta.isLevelDefEqAuxImpl = level_def_eq::exports::is_level_def_eq_aux_impl
+Lean.Meta.mkId = app_builder::exports::mk_id
+Lean.Meta.mkExpectedTypeHint = app_builder::exports::mk_expected_type_hint
+Lean.Meta.mkEq = app_builder::exports::mk_eq
+Lean.Meta.mkHEq = app_builder::exports::mk_heq
+Lean.Meta.mkEqHEq = app_builder::exports::mk_eq_heq
+Lean.Meta.mkEqRefl = app_builder::exports::mk_eq_refl
+Lean.Meta.mkHEqRefl = app_builder::exports::mk_heq_refl
+Lean.Meta.mkAbsurd = app_builder::exports::mk_absurd
+Lean.Meta.mkFalseElim = app_builder::exports::mk_false_elim
+Lean.Meta.mkEqSymm = app_builder::exports::mk_eq_symm
+Lean.Meta.mkEqTrans = app_builder::exports::mk_eq_trans
+Lean.Meta.mkEqTrans? = app_builder::exports::mk_eq_trans_q
+Lean.Meta.mkHEqSymm = app_builder::exports::mk_heq_symm
+Lean.Meta.mkHEqTrans = app_builder::exports::mk_heq_trans
+Lean.Meta.mkEqOfHEq = app_builder::exports::mk_eq_of_heq
+Lean.Meta.mkHEqOfEq = app_builder::exports::mk_heq_of_eq
+Lean.Meta.mkCongrArg = app_builder::exports::mk_congr_arg
+Lean.Meta.mkCongrFun = app_builder::exports::mk_congr_fun
+Lean.Meta.mkCongr = app_builder::exports::mk_congr
+Lean.Meta.mkAppM = app_builder::exports::mk_app_m
+Lean.Meta.mkAppM' = app_builder::exports::mk_app_m_prime
+Lean.Meta.mkAppOptM = app_builder::exports::mk_app_opt_m
+Lean.Meta.mkAppOptM' = app_builder::exports::mk_app_opt_m_prime
+Lean.Meta.mkEqNDRec = app_builder::exports::mk_eq_nd_rec
+Lean.Meta.mkEqRec = app_builder::exports::mk_eq_rec
+Lean.Meta.mkEqMPCore = app_builder::exports::mk_eq_mp_core
+Lean.Meta.mkEqMP = app_builder::exports::mk_eq_mp
+Lean.Meta.mkEqMPR = app_builder::exports::mk_eq_mpr
+Lean.Meta.mkPure = app_builder::exports::mk_pure
+Lean.Meta.mkListLit = app_builder::exports::mk_list_lit
+Lean.Meta.mkArrayLit = app_builder::exports::mk_array_lit
+Lean.Meta.mkNone = app_builder::exports::mk_none
+Lean.Meta.mkSome = app_builder::exports::mk_some
+Lean.Meta.mkDecide = app_builder::exports::mk_decide
+Lean.Meta.mkDecideProof = app_builder::exports::mk_decide_proof
+Lean.Meta.mkLt = app_builder::exports::mk_lt
+Lean.Meta.mkLe = app_builder::exports::mk_le
+Lean.Meta.mkDefault = app_builder::exports::mk_default
+Lean.Meta.mkOfNonempty = app_builder::exports::mk_of_nonempty
+Lean.Meta.mkFunExt = app_builder::exports::mk_fun_ext
+Lean.Meta.mkPropExt = app_builder::exports::mk_prop_ext
+Lean.Meta.mkLetCongr = app_builder::exports::mk_let_congr
+Lean.Meta.mkLetValCongr = app_builder::exports::mk_let_val_congr
+Lean.Meta.mkLetBodyCongr = app_builder::exports::mk_let_body_congr
+Lean.Meta.mkOfEqFalse = app_builder::exports::mk_of_eq_false
+Lean.Meta.mkOfEqTrue = app_builder::exports::mk_of_eq_true
+Lean.Meta.mkEqTrue = app_builder::exports::mk_eq_true
+Lean.Meta.mkEqFalse = app_builder::exports::mk_eq_false
+Lean.Meta.mkEqFalse' = app_builder::exports::mk_eq_false_prime
+Lean.Meta.mkImpCongr = app_builder::exports::mk_imp_congr
+Lean.Meta.mkImpCongrCtx = app_builder::exports::mk_imp_congr_ctx
+Lean.Meta.mkImpDepCongrCtx = app_builder::exports::mk_imp_dep_congr_ctx
+Lean.Meta.mkForallCongr = app_builder::exports::mk_forall_congr
+Lean.Meta.isMonad? = app_builder::exports::is_monad_q
+Lean.Meta.mkNumeral = app_builder::exports::mk_numeral
+Lean.Meta.mkAdd = app_builder::exports::mk_add
+Lean.Meta.mkSub = app_builder::exports::mk_sub
+Lean.Meta.mkMul = app_builder::exports::mk_mul
+Lean.Meta.mkLE = app_builder::exports::mk_le_rel
+Lean.Meta.mkLT = app_builder::exports::mk_lt_rel
+Lean.Meta.mkIffOfEq = app_builder::exports::mk_iff_of_eq
+Lean.Meta.mkAndIntroN = app_builder::exports::mk_and_intro_n
+Lean.Meta.ACLt.main = ac_lt::exports::main
+Lean.Meta.acLt = ac_lt::exports::ac_lt
+Lean.Meta.getOfNatValue? = lit_values::exports::get_of_nat_value_q
+Lean.Meta.getNatValue? = lit_values::exports::get_nat_value_q
+Lean.Meta.getIntValue? = lit_values::exports::get_int_value_q
+Lean.Meta.getCharValue? = lit_values::exports::get_char_value_q
+Lean.Meta.getUInt8Value? = lit_values::exports::get_uint8_value_q
+Lean.Meta.getUInt16Value? = lit_values::exports::get_uint16_value_q
+Lean.Meta.getUInt32Value? = lit_values::exports::get_uint32_value_q
+Lean.Meta.getUInt64Value? = lit_values::exports::get_uint64_value_q
+Lean.Meta.getListLit? = lit_values::exports::get_list_lit_q
+Lean.Meta.getArrayLit? = lit_values::exports::get_array_lit_q
+Lean.Meta.evalNat = offset::exports::eval_nat
+Lean.Meta.matchesInstance = offset::exports::matches_instance
+Lean.Meta.isOffset? = offset::exports::is_offset_q
+Lean.Meta.mkOffset = offset::exports::mk_offset
+Lean.Meta.isDefEqOffset = offset::exports::is_def_eq_offset
+Lean.Meta.decLevel? = dec_level::exports::dec_level_q
+Lean.Meta.decLevel = dec_level::exports::dec_level
+Lean.Meta.getDecLevel = dec_level::exports::get_dec_level
+Lean.Meta.getDecLevel? = dec_level::exports::get_dec_level_q
+Lean.Meta.isConstructorAppCore? = dec_level::exports::is_constructor_app_core_q
+Lean.Meta.isConstructorApp? = dec_level::exports::is_constructor_app_q
+Lean.Meta.isConstructorApp'? = dec_level::exports::is_constructor_app_prime_q
+Lean.Meta.isConstructorApp = dec_level::exports::is_constructor_app
+Lean.Meta.isConstructorApp' = dec_level::exports::is_constructor_app_prime
+Lean.Meta.constructorApp? = dec_level::exports::constructor_app_q
+Lean.Meta.constructorApp'? = dec_level::exports::constructor_app_prime_q
+Lean.Meta.getCongrSimpKinds = congr_theorems::exports::get_congr_simp_kinds
+Lean.Meta.getCongrSimpKindsForArgZero = congr_theorems::exports::get_congr_simp_kinds_for_arg_zero
+Lean.Meta.mkHCongrWithArity = congr_theorems::exports::mk_hcongr_with_arity
+Lean.Meta.mkHCongr = congr_theorems::exports::mk_hcongr
+Lean.Meta.abstractMVars = abstract_mvars::exports::abstract_mvars
+Lean.Meta.openAbstractMVarsResult = abstract_mvars::exports::open_abstract_mvars_result
+Lean.Core.betaReduce = transform::exports::beta_reduce
+Lean.Meta.zetaReduce = transform::exports::zeta_reduce
+Lean.Meta.zetaDeltaFVars = transform::exports::zeta_delta_fvars
+Lean.Meta.eraseInaccessibleAnnotations = transform::exports::erase_inaccessible_annotations
+Lean.Meta.erasePatternRefAnnotations = transform::exports::erase_pattern_ref_annotations
+Lean.Meta.zetaUnused = have_telescope::exports::zeta_unused
+Lean.Meta.Closure.mkValueTypeClosure = closure::exports::mk_value_type_closure
+Lean.Meta.mkAuxTheorem = closure::exports::mk_aux_theorem
+Lean.Meta.abstractNestedProofs = abstract_nested_proofs::exports::abstract_nested_proofs
+Lean.Meta.AbstractNestedProofs.isNonTrivialProof = abstract_nested_proofs::exports::is_non_trivial_proof
+Lean.Meta.letToHave = let_to_have::exports::let_to_have
+Lean.Meta.tryUnificationHints = unification_hint::exports::try_unification_hints
+Lean.Meta.check = check::exports::check
+Lean.Meta.isTypeCorrect = check::exports::is_type_correct
+Lean.Meta.checkApp = check::exports::check_app
+Lean.Meta.checkProj = check::exports::check_proj
+Lean.Meta.getStructureName = structure::exports::get_structure_name
+Lean.Meta.etaStruct? = structure::exports::eta_struct_q
+Lean.Meta.etaStructReduce = structure::exports::eta_struct_reduce
+_private.Lean.Meta.Instances.0.Lean.Meta.computeSynthOrder = instances::exports::compute_synth_order
+_private.Lean.Meta.Instances.0.Lean.Meta.mkInstanceKey = instances::exports::mk_instance_key
+Lean.Meta.checkNonClassInstance = instances::exports::check_non_class_instance
+Lean.Meta.kabstract = kabstract::exports::kabstract
+Lean.Meta.coerceSimpleRecordingNames? = coe::exports::coerce_simple_recording_names_q
+Lean.Meta.coerceSimple? = coe::exports::coerce_simple_q
+Lean.Meta.coerceToFunction? = coe::exports::coerce_to_function_q
+Lean.Meta.coerceToSort? = coe::exports::coerce_to_sort_q
+Lean.Meta.isTypeApp? = coe::exports::is_type_app_q
+Lean.Meta.isMonadApp = coe::exports::is_monad_app
+Lean.Meta.coerceMonadLift? = coe::exports::coerce_monad_lift_q
+Lean.Meta.coerceCollectingNames? = coe::exports::coerce_collecting_names_q
+Lean.Meta.coerce? = coe::exports::coerce_q
+Lean.Meta.KExprMap.find? = k_expr_map::exports::find_q
+Lean.Meta.KExprMap.insert = k_expr_map::exports::insert
+Lean.Meta.matchEq? = match_util::exports::match_eq_q
+Lean.Meta.matchHEq? = match_util::exports::match_heq_q
+Lean.Meta.matchEqHEq? = match_util::exports::match_eq_heq_q
+Lean.Meta.matchEqHEqLHS? = match_util::exports::match_eq_heq_lhs_q
+Lean.Meta.matchFalse = match_util::exports::match_false
+Lean.Meta.matchNot? = match_util::exports::match_not_q
+Lean.Meta.matchNe? = match_util::exports::match_ne_q
+Lean.Meta.matchConstructorApp? = match_util::exports::match_constructor_app_q
+Lean.Meta.hasAssignableLevelMVar = has_assignable_mvar::exports::has_assignable_level_mvar
+Lean.Meta.hasAssignableMVar = has_assignable_mvar::exports::has_assignable_mvar
+Lean.Meta.reduce = reduce::exports::reduce
+Lean.Meta.reduceAll = reduce::exports::reduce_all
+Lean.Meta.reportDiag = diagnostics::exports::report_diag
+Lean.Meta.mkDiagSummary = diagnostics::exports::mk_diag_summary
+Lean.Meta.mkDiagSummaryForUnfolded = diagnostics::exports::mk_diag_summary_for_unfolded
+Lean.Meta.mkDiagSummaryForUnfoldedReducible = diagnostics::exports::mk_diag_summary_for_unfolded_reducible
+Lean.Meta.mkDiagSummaryForUsedInstances = diagnostics::exports::mk_diag_summary_for_used_instances
+Lean.Meta.appendSection = diagnostics::exports::append_section
+Lean.Meta.mkProdN = prod_n::exports::mk_prod_n
+Lean.Meta.mkProdMkN = prod_n::exports::mk_prod_mk_n
+Lean.Meta.getProdFields = prod_n::exports::get_prod_fields
+Lean.Meta.mkPProd = prod_n::exports::mk_pprod
+Lean.Meta.mkPProdMk = prod_n::exports::mk_pprod_mk
+Lean.Meta.mkPProdFst = prod_n::exports::mk_pprod_fst
+Lean.Meta.mkPProdFstM = prod_n::exports::mk_pprod_fst_m
+Lean.Meta.mkPProdSnd = prod_n::exports::mk_pprod_snd
+Lean.Meta.mkPProdSndM = prod_n::exports::mk_pprod_snd_m
+Lean.Meta.PProdN.pack = prod_n::exports::pack
+Lean.Meta.PProdN.unpack = prod_n::exports::unpack
+Lean.Meta.PProdN.mk = prod_n::exports::mk
+Lean.Meta.PProdN.proj = prod_n::exports::proj
+Lean.Meta.PProdN.projs = prod_n::exports::projs
+Lean.Meta.PProdN.projM = prod_n::exports::proj_m
+Lean.Meta.PProdN.packLambdas = prod_n::exports::pack_lambdas
+Lean.Meta.PProdN.mkLambdas = prod_n::exports::mk_lambdas
+Lean.Meta.PProdN.stripProjs = prod_n::exports::strip_projs
+Lean.Meta.PProdN.reduceProjs = prod_n::exports::reduce_projs
+Lean.Expr.hasBinderNameHint = binder_name_hint::exports::has_binder_name_hint
+Lean.Expr.resolveBinderNameHint = binder_name_hint::exports::resolve_binder_name_hint
+Lean.Meta.Structural.isInstOfNatNat = inst_testers::exports::nat_s_is_inst_of_nat_nat
+Lean.Meta.Structural.isInstAddNat = inst_testers::exports::nat_s_is_inst_add_nat
+Lean.Meta.Structural.isInstSubNat = inst_testers::exports::nat_s_is_inst_sub_nat
+Lean.Meta.Structural.isInstMulNat = inst_testers::exports::nat_s_is_inst_mul_nat
+Lean.Meta.Structural.isInstDivNat = inst_testers::exports::nat_s_is_inst_div_nat
+Lean.Meta.Structural.isInstModNat = inst_testers::exports::nat_s_is_inst_mod_nat
+Lean.Meta.Structural.isInstNatPowNat = inst_testers::exports::nat_s_is_inst_nat_pow_nat
+Lean.Meta.Structural.isInstPowNat = inst_testers::exports::nat_s_is_inst_pow_nat
+Lean.Meta.Structural.isInstHAddNat = inst_testers::exports::nat_s_is_inst_h_add_nat
+Lean.Meta.Structural.isInstHSubNat = inst_testers::exports::nat_s_is_inst_h_sub_nat
+Lean.Meta.Structural.isInstHMulNat = inst_testers::exports::nat_s_is_inst_h_mul_nat
+Lean.Meta.Structural.isInstHDivNat = inst_testers::exports::nat_s_is_inst_h_div_nat
+Lean.Meta.Structural.isInstHModNat = inst_testers::exports::nat_s_is_inst_h_mod_nat
+Lean.Meta.Structural.isInstHPowNat = inst_testers::exports::nat_s_is_inst_h_pow_nat
+Lean.Meta.Structural.isInstLTNat = inst_testers::exports::nat_s_is_inst_l_t_nat
+Lean.Meta.Structural.isInstLENat = inst_testers::exports::nat_s_is_inst_l_e_nat
+Lean.Meta.Structural.isInstDvdNat = inst_testers::exports::nat_s_is_inst_dvd_nat
+Lean.Meta.Structural.isInstAndOpNat = inst_testers::exports::nat_s_is_inst_and_op_nat
+Lean.Meta.Structural.isInstHAndNat = inst_testers::exports::nat_s_is_inst_h_and_nat
+Lean.Meta.Structural.isInstOfNatInt = inst_testers::exports::int_s_is_inst_of_nat_int
+Lean.Meta.Structural.isInstNegInt = inst_testers::exports::int_s_is_inst_neg_int
+Lean.Meta.Structural.isInstAddInt = inst_testers::exports::int_s_is_inst_add_int
+Lean.Meta.Structural.isInstSubInt = inst_testers::exports::int_s_is_inst_sub_int
+Lean.Meta.Structural.isInstMulInt = inst_testers::exports::int_s_is_inst_mul_int
+Lean.Meta.Structural.isInstDivInt = inst_testers::exports::int_s_is_inst_div_int
+Lean.Meta.Structural.isInstModInt = inst_testers::exports::int_s_is_inst_mod_int
+Lean.Meta.Structural.isInstDvdInt = inst_testers::exports::int_s_is_inst_dvd_int
+Lean.Meta.Structural.isInstHAddInt = inst_testers::exports::int_s_is_inst_h_add_int
+Lean.Meta.Structural.isInstHSubInt = inst_testers::exports::int_s_is_inst_h_sub_int
+Lean.Meta.Structural.isInstHMulInt = inst_testers::exports::int_s_is_inst_h_mul_int
+Lean.Meta.Structural.isInstHDivInt = inst_testers::exports::int_s_is_inst_h_div_int
+Lean.Meta.Structural.isInstHModInt = inst_testers::exports::int_s_is_inst_h_mod_int
+Lean.Meta.Structural.isInstLTInt = inst_testers::exports::int_s_is_inst_l_t_int
+Lean.Meta.Structural.isInstLEInt = inst_testers::exports::int_s_is_inst_l_e_int
+Lean.Meta.Structural.isInstNatPowInt = inst_testers::exports::int_s_is_inst_nat_pow_int
+Lean.Meta.Structural.isInstPowInt = inst_testers::exports::int_s_is_inst_pow_int
+Lean.Meta.Structural.isInstHPowInt = inst_testers::exports::int_s_is_inst_h_pow_int
+Lean.Meta.DefEq.isInstAddNat = inst_testers::exports::nat_d_is_inst_add_nat
+Lean.Meta.DefEq.isInstHAddNat = inst_testers::exports::nat_d_is_inst_h_add_nat
+Lean.Meta.DefEq.isInstMulNat = inst_testers::exports::nat_d_is_inst_mul_nat
+Lean.Meta.DefEq.isInstHMulNat = inst_testers::exports::nat_d_is_inst_h_mul_nat
+Lean.Meta.DefEq.isInstLTNat = inst_testers::exports::nat_d_is_inst_l_t_nat
+Lean.Meta.DefEq.isInstLENat = inst_testers::exports::nat_d_is_inst_l_e_nat
+Lean.Meta.DefEq.isInstNegInt = inst_testers::exports::int_d_is_inst_neg_int
+Lean.Meta.DefEq.isInstAddInt = inst_testers::exports::int_d_is_inst_add_int
+Lean.Meta.DefEq.isInstHAddInt = inst_testers::exports::int_d_is_inst_h_add_int
+Lean.Meta.DefEq.isInstSubInt = inst_testers::exports::int_d_is_inst_sub_int
+Lean.Meta.DefEq.isInstHSubInt = inst_testers::exports::int_d_is_inst_h_sub_int
+Lean.Meta.DefEq.isInstMulInt = inst_testers::exports::int_d_is_inst_mul_int
+Lean.Meta.DefEq.isInstHMulInt = inst_testers::exports::int_d_is_inst_h_mul_int
+Lean.Meta.DefEq.isInstLTInt = inst_testers::exports::int_d_is_inst_l_t_int
+Lean.Meta.DefEq.isInstLEInt = inst_testers::exports::int_d_is_inst_l_e_int
+Lean.Meta.DefEq.isInstDvdInt = inst_testers::exports::int_d_is_inst_dvd_int
+Lean.Meta.ArgsPacker.Unary.packType = args_packer::exports::unary_pack_type
+Lean.Meta.ArgsPacker.Unary.pack = args_packer::exports::unary_pack
+Lean.Meta.ArgsPacker.Unary.unpack = args_packer::exports::unary_unpack
+Lean.Meta.ArgsPacker.Unary.uncurryType = args_packer::exports::unary_uncurry_type
+Lean.Meta.ArgsPacker.Unary.uncurry = args_packer::exports::unary_uncurry
+Lean.Meta.ArgsPacker.Mutual.packType = args_packer::exports::mutual_pack_type
+Lean.Meta.ArgsPacker.Mutual.pack = args_packer::exports::mutual_pack
+Lean.Meta.ArgsPacker.Mutual.unpack = args_packer::exports::mutual_unpack
+Lean.Meta.ArgsPacker.Mutual.mkCodomain = args_packer::exports::mutual_mk_codomain
+Lean.Meta.ArgsPacker.Mutual.uncurryType = args_packer::exports::mutual_uncurry_type
+Lean.Meta.ArgsPacker.Mutual.uncurryTypeND = args_packer::exports::mutual_uncurry_type_nd
+Lean.Meta.ArgsPacker.Mutual.uncurryWithType = args_packer::exports::mutual_uncurry_with_type
+Lean.Meta.ArgsPacker.Mutual.uncurry = args_packer::exports::mutual_uncurry
+Lean.Meta.ArgsPacker.Mutual.uncurryND = args_packer::exports::mutual_uncurry_nd
+Lean.Meta.ArgsPacker.Mutual.curryType = args_packer::exports::mutual_curry_type
+Lean.Meta.ArgsPacker.pack = args_packer::exports::pack
+Lean.Meta.ArgsPacker.unpack = args_packer::exports::unpack
+Lean.Meta.ArgsPacker.uncurryType = args_packer::exports::uncurry_type
+Lean.Meta.ArgsPacker.uncurry = args_packer::exports::uncurry
+Lean.Meta.ArgsPacker.uncurryWithType = args_packer::exports::uncurry_with_type
+Lean.Meta.ArgsPacker.uncurryND = args_packer::exports::uncurry_nd
+Lean.Meta.ArgsPacker.curryProj = args_packer::exports::curry_proj
+Lean.Meta.ArgsPacker.curryType = args_packer::exports::curry_type
+Lean.Meta.ArgsPacker.curry = args_packer::exports::curry
+Lean.mkHasNotBit = small_utils::exports::mk_has_not_bit
+Lean.mkHasNotBitProof = small_utils::exports::mk_has_not_bit_proof
+Lean.isHasNotBit? = small_utils::exports::is_has_not_bit_q
+Lean.refutableHasNotBit? = small_utils::exports::refutable_has_not_bit_q
+Lean.mkNatLookupTable = small_utils::exports::mk_nat_lookup_table
+Lean.Meta.occursOrInType = small_utils::exports::occurs_or_in_type
+Lean.Meta.occursInCtorTypeMask = small_utils::exports::occurs_in_ctor_type_mask
+Lean.Meta.mkRecursorInfo = recursor_info::exports::mk_recursor_info
+Lean.Meta.getFunInfo = fun_info::exports::get_fun_info_ported
+Lean.Meta.getFunInfoNArgs = fun_info::exports::get_fun_info_n_args_ported
+Lean.Meta.getMVars = collect_mvars::exports::get_mvars
+Lean.Meta.getMVarsNoDelayed = collect_mvars::exports::get_mvars_no_delayed
+Lean.CollectFVars.State.addDependencies = collect_fvars::exports::add_dependencies
+Lean.Meta.removeUnused = collect_fvars::exports::remove_unused
+Lean.Meta.SorryLabelView.decode? = sorry::exports::decode_q
+Lean.Meta.isLabeledSorry? = sorry::exports::is_labeled_sorry_q
+Lean.Expr.getSorry? = sorry::exports::get_sorry_q
+Lean.Meta.mkInstPiOfInstForall = order::exports::mk_inst_pi_of_inst_forall
+Lean.Meta.mkInstPiOfInstsForall = order::exports::mk_inst_pi_of_insts_forall
+Lean.Meta.mkFixOfMonFun = order::exports::mk_fix_of_mon_fun
+Lean.Meta.toPartialOrder = order::exports::to_partial_order
+Lean.Meta.mkInstCCPOPProd = order::exports::mk_inst_ccpo_pprod
+Lean.Meta.mkInstCompleteLatticePProd = order::exports::mk_inst_complete_lattice_pprod
+Lean.Meta.mkPackedPPRodInstance = order::exports::mk_packed_pprod_instance
+Lean.Meta.elimOptParam = injective::exports::elim_opt_param
+Lean.Meta.mkInjectiveTheorems = injective::exports::mk_injective_theorems
+Lean.Meta.getCtorAppIndices? = injective::exports::get_ctor_app_indices_q
+_private.Lean.Meta.Injective.0.Lean.Meta.mkHInjectiveTheorem? = injective::exports::mk_hinjective_theorem_q
+Lean.Meta.setMVarUserNamesAt = for_each_expr::exports::set_mvar_user_names_at
+Lean.Meta.resetMVarUserNames = for_each_expr::exports::reset_mvar_user_names
+Lean.Meta.mkForallFVars' = for_each_expr::exports::mk_forall_fvars_prime
+Lean.Meta.ppGoal = pp_goal::exports::pp_goal
+Lean.Meta.ppGoal.shouldShowLetValue = pp_goal::exports::should_show_let_value
+Lean.LocalDecl.ppAsBinder = pp_binder::exports::local_decl_pp_as_binder
+Lean.FVarId.ppAsBinder = pp_binder::exports::fvar_id_pp_as_binder
+Lean.Meta.isEqnReservedNameSuffix = eqns::exports::is_eqn_reserved_name_suffix
+Lean.Meta.isEqnLikeSuffix = eqns::exports::is_eqn_like_suffix
+Lean.Meta.declFromEqLikeName = eqns::exports::decl_from_eq_like_name
+Lean.Meta.mkEqLikeNameFor = eqns::exports::mk_eq_like_name_for
+_private.Lean.Meta.Eqns.0.Lean.Meta.shouldGenerateEqnThms = eqns::exports::should_generate_eqn_thms
+_private.Lean.Meta.Eqns.0.Lean.Meta.alreadyGenerated? = eqns::exports::already_generated_q
+Lean.Meta.mkSimpleEqThm = eqns::exports::mk_simple_eq_thm
+_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem? = ctor_idx_hinj::exports::mk_hinjective_theorem_q
+Lean.Meta.mkGeneralizationForbiddenSet = generalize_vars::exports::mk_generalization_forbidden_set
+Lean.Meta.getFVarSetToGeneralize = generalize_vars::exports::get_fvar_set_to_generalize
+Lean.Meta.getFVarsToGeneralize = generalize_vars::exports::get_fvars_to_generalize
+Lean.Meta.mkStringLitNeProof = string_lit_proof::exports::mk_string_lit_ne_proof
+Lean.Meta.checkImpossibleInstance = instances::exports::check_impossible_instance
+Lean.Meta.addInstance = instances::exports::add_instance
+Lean.Meta.registerInstance = instances::exports::register_instance
+_private.Lean.Meta.Eqns.0.Lean.Meta.getEqnsFor?Core = eqns::exports::get_eqns_for_q_core
+Lean.Meta.getEqnsFor? = eqns::exports::get_eqns_for_q
+Lean.Meta.getUnfoldEqnFor? = eqns::exports::get_unfold_eqn_for_q
+Lean.Meta.mkAuxDefinition = closure::exports::mk_aux_definition
+_private.Lean.Meta.WrapInstance.0.Lean.Meta.getFieldOrigin = wrap_instance::exports::get_field_origin
+_private.Lean.Meta.WrapInstance.0.Lean.Meta.getParentStructType? = wrap_instance::exports::get_parent_struct_type_q
+_private.Lean.Meta.WrapInstance.0.Lean.Meta.etaStructExpand? = wrap_instance::exports::eta_struct_expand_q
+_private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go = wrap_instance::exports::go
+Lean.Meta.wrapInstance = wrap_instance::exports::wrap_instance
+_private.Lean.Meta.Canonicalizer.0.Lean.Meta.Canonicalizer.mkKey = canonicalizer::exports::mk_key
+Lean.Meta.Canonicalizer.canon = canonicalizer::exports::canon
+Lean.Meta.TransparencyMode.hash = small_utils2::exports::transparency_hash
+Lean.Meta.TransparencyMode.toString = small_utils2::exports::transparency_to_string
+Lean.Meta.TransparencyMode.lt = small_utils2::exports::transparency_lt
+Lean.Meta.compatibleCtors = small_utils2::exports::compatible_ctors
+Lean.Meta.CheckTactic.mkCheckGoalType = small_utils2::exports::mk_check_goal_type
+Lean.Meta.CheckTactic.matchCheckGoalType = small_utils2::exports::match_check_goal_type
+Lean.Meta.Iterator.ofList = iterator::exports::of_list
+Lean.Meta.Iterator.filterMapM = iterator::exports::filter_map_m
+Lean.Meta.Iterator.head = iterator::exports::head
+Lean.Meta.Iterator.firstM = iterator::exports::first_m
+Lean.Meta.addToCompletionBlackList = completion_name::exports::add_to_completion_black_list
+_private.Lean.Meta.CompletionName.0.Lean.Meta.isInternalNameModuloPrivate = completion_name::exports::is_internal_name_modulo_private
+_private.Lean.Meta.CompletionName.0.Lean.Meta.isBlacklisted = completion_name::exports::is_blacklisted
+Lean.Meta.allowCompletion = completion_name::exports::allow_completion
+Lean.Meta.markAsRecursive = completion_name::exports::mark_as_recursive
+Lean.Meta.isRecursiveDefinition = completion_name::exports::is_recursive_definition
+Lean.Meta.getCoeFnInfo? = coe_attr::exports::get_coe_fn_info_q
+Lean.Meta.registerCoercion = coe_attr::exports::register_coercion
+_private.Lean.Meta.ReduceEval.0.Lean.Meta.throwFailedToEval = reduce_eval::exports::throw_failed_to_eval
+Lean.Meta.reduceEval = reduce_eval::exports::reduce_eval
+Lean.Meta.instReduceEvalNat._private_1 = reduce_eval::exports::nat_body
+Lean.Meta.instReduceEvalOption._private_1 = reduce_eval::exports::option_body
+Lean.Meta.instReduceEvalString._private_1 = reduce_eval::exports::string_body
+_private.Lean.Meta.ReduceEval.0.Lean.Meta.evalName = reduce_eval::exports::eval_name
+Lean.Meta.instReduceEvalName._private_1 = reduce_eval::exports::name_body
+_private.Lean.Meta.ReduceEval.0.Lean.Meta.evalList = reduce_eval::exports::eval_list
+Lean.Meta.instReduceEvalList._private_1 = reduce_eval::exports::list_body
+Lean.Meta.instReduceEvalFinOfNeZeroNat._private_1 = reduce_eval::exports::fin_body
+Lean.Meta.instReduceEvalBitVec._private_1 = reduce_eval::exports::bitvec_body
+Lean.Meta.instReduceEvalBool._private_1 = reduce_eval::exports::bool_body
+Lean.Meta.instReduceEvalBinderInfo._private_1 = reduce_eval::exports::binder_info_body
+Lean.Meta.instReduceEvalLiteral._private_1 = reduce_eval::exports::literal_body
+Lean.Meta.instReduceEvalMVarId._private_1 = reduce_eval::exports::mvar_id_body
+Lean.Meta.instReduceEvalLevelMVarId._private_1 = reduce_eval::exports::level_mvar_id_body
+Lean.Meta.instReduceEvalFVarId._private_1 = reduce_eval::exports::fvar_id_body
+Lean.Expr.instantiateLevelParamsNoCache = level_params::exports::instantiate_level_params_no_cache
+Lean.Expr.instantiateLevelParamsArray = level_params::exports::instantiate_level_params_array
+Lean.Meta.nativeEqTrue = native::exports::native_eq_true
+Lean.Meta.evalExprCore = eval::exports::eval_expr_core
+Lean.Meta.evalExpr' = eval::exports::eval_expr_prime
+Lean.Meta.evalExpr = eval::exports::eval_expr
+Lean.Meta.GeneralizeTelescope.updateTypes = generalize_telescope::exports::update_types
+Lean.Meta.GeneralizeTelescope.generalizeTelescopeAux = generalize_telescope::exports::generalize_telescope_aux
+Lean.Meta.generalizeTelescope = generalize_telescope::exports::generalize_telescope
+Lean.Meta.DiscrTree.Trie.size = discr_tree_util::exports::trie_size
+Lean.Meta.DiscrTree.Trie.mkNode = discr_tree_util::exports::mk_node
+Lean.Meta.DiscrTree.Trie.asNode = discr_tree_util::exports::as_node
+Lean.Meta.DiscrTree.Trie.nodeValues = discr_tree_util::exports::node_values
+Lean.Meta.DiscrTree.Trie.nodeChildren = discr_tree_util::exports::node_children
+Lean.Meta.DiscrTree.Trie.isEmptyNode = discr_tree_util::exports::is_empty_node
+Lean.Meta.DiscrTree.Trie.fold = discr_tree_util::exports::trie_fold
+Lean.Meta.DiscrTree.Trie.foldValues = discr_tree_util::exports::trie_fold_values
+Lean.Meta.DiscrTree.fold = discr_tree_util::exports::fold
+Lean.Meta.DiscrTree.foldValues = discr_tree_util::exports::fold_values
+Lean.Meta.DiscrTree.containsValueP = discr_tree_util::exports::contains_value_p
+Lean.Meta.DiscrTree.values = discr_tree_util::exports::values
+Lean.Meta.DiscrTree.toArray = discr_tree_util::exports::to_array
+Lean.Meta.DiscrTree.size = discr_tree_util::exports::size
+_private.Lean.Meta.MethodSpecs.0.Lean.mkSpecTheoremName = method_specs::exports::mk_spec_theorem_name
+_private.Lean.Meta.MethodSpecs.0.Lean.startsWithFollowedByNumber = method_specs::exports::starts_with_followed_by_number
+_private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmLikeSuffix = method_specs::exports::is_spec_thm_like_suffix
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.compactRelation = mk_iff::exports::compact_relation
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.constrToProp = mk_iff::exports::constr_to_prop
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.listBoolMerge = mk_iff::exports::list_bool_merge
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.List.init = mk_iff::exports::init
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkAndList = mk_iff::exports::mk_and_list
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkExistsList = mk_iff::exports::mk_exists_list
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkIffOfInductivePropImpl = mk_iff::exports::mk_iff_of_inductive_prop_impl
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkOpList = mk_iff::exports::mk_op_list
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkOrList = mk_iff::exports::mk_or_list
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.MVarId.nthConstructor = mk_iff::exports::nth_constructor
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.nCasesProd = mk_iff::exports::n_cases_prod
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.nCasesSum = mk_iff::exports::n_cases_sum
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.select = mk_iff::exports::select
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.toCases = mk_iff::exports::to_cases
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.toInductive = mk_iff::exports::to_inductive
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.updateLambdaBinderInfoD! = mk_iff::exports::update_lambda_binder_info_d_bang
+Lean.Meta.mkSumOfProducts = mk_iff::exports::mk_sum_of_products
+Lean.Meta.Tactic.TryThis.getIndentAndColumn = try_this::exports::get_indent_and_column
+Lean.Meta.Tactic.TryThis.getInputWidth = try_this::exports::get_input_width
+Lean.Meta.Tactic.TryThis.SuggestionText.pretty = try_this::exports::suggestion_text_pretty
+Lean.Meta.Tactic.TryThis.SuggestionText.prettyExtra = try_this::exports::pretty_extra
+Lean.Meta.Tactic.TryThis.Suggestion.pretty = try_this::exports::suggestion_pretty
+Lean.Meta.Tactic.TryThis.Suggestion.processEdit = try_this::exports::process_edit
+Lean.Meta.LazyDiscrTree.Key.hash = lazy_discr_tree::exports::key_hash
+Lean.Meta.LazyDiscrTree.MatchClone.ignoreArg = lazy_discr_tree::exports::ignore_arg
+Lean.Meta.LazyDiscrTree.MatchClone.pushArgsAux = lazy_discr_tree::exports::push_args_aux
+Lean.Meta.LazyDiscrTree.MatchClone.isNumeral = lazy_discr_tree::exports::is_numeral
+Lean.Meta.LazyDiscrTree.MatchClone.toNatLit? = lazy_discr_tree::exports::to_nat_lit_q
+Lean.Meta.LazyDiscrTree.MatchClone.isNatType = lazy_discr_tree::exports::is_nat_type
+Lean.Meta.LazyDiscrTree.MatchClone.isNatOffset = lazy_discr_tree::exports::is_nat_offset
+Lean.Meta.LazyDiscrTree.MatchClone.shouldAddAsStar = lazy_discr_tree::exports::should_add_as_star
+Lean.Meta.LazyDiscrTree.MatchClone.elimLooseBVarsByBeta = lazy_discr_tree::exports::elim_loose_bvars_by_beta
+Lean.Meta.LazyDiscrTree.MatchClone.getKeyArgs = lazy_discr_tree::exports::get_key_args
+Lean.Meta.LazyDiscrTree.MatchClone.getMatchKeyArgs = lazy_discr_tree::exports::get_match_key_args
+Lean.Meta.LazyDiscrTree.pushArgs = lazy_discr_tree::exports::push_args
+Lean.Meta.LazyDiscrTree.rootKey = lazy_discr_tree::exports::root_key
+Lean.Meta.LazyDiscrTree.patternPath = lazy_discr_tree::exports::pattern_path
+Lean.Meta.LazyDiscrTree.targetPath = lazy_discr_tree::exports::target_path
+Lean.Meta.LazyDiscrTree.MatchResult.push = lazy_discr_tree::exports::match_result_push
+Lean.Meta.LazyDiscrTree.MatchResult.size = lazy_discr_tree::exports::match_result_size
+Lean.Meta.LazyDiscrTree.MatchResult.appendResults = lazy_discr_tree::exports::append_results
+Lean.Meta.LazyDiscrTree.MatchResult.appendResultsAux = lazy_discr_tree::exports::append_results_aux
+Lean.Meta.LazyDiscrTree.PreDiscrTree.modifyAt = lazy_discr_tree::exports::pre_modify_at
+Lean.Meta.LazyDiscrTree.PreDiscrTree.push = lazy_discr_tree::exports::pre_push
+Lean.Meta.LazyDiscrTree.PreDiscrTree.toLazy = lazy_discr_tree::exports::pre_to_lazy
+Lean.Meta.LazyDiscrTree.PreDiscrTree.append = lazy_discr_tree::exports::pre_append
+Lean.Meta.LazyDiscrTree.InitEntry.fromExpr = lazy_discr_tree::exports::init_entry_from_expr
+Lean.Meta.LazyDiscrTree.InitEntry.mkSubEntry = lazy_discr_tree::exports::init_entry_mk_sub_entry
+Lean.Meta.LazyDiscrTree.blacklistInsertion = lazy_discr_tree::exports::blacklist_insertion
+_private.Lean.Meta.LazyDiscrTree.0.Lean.Meta.LazyDiscrTree.isAccessiblePrivateName = lazy_discr_tree::exports::is_accessible_private_name
+Lean.Meta.LazyDiscrTree.dropKey = lazy_discr_tree::exports::drop_key
+Lean.Meta.LazyDiscrTree.dropKeys = lazy_discr_tree::exports::drop_keys
+Lean.Meta.LazyDiscrTree.getMatch = lazy_discr_tree::exports::get_match
+Lean.Meta.LazyDiscrTree.extractKey = lazy_discr_tree::exports::extract_key
+Lean.Meta.LazyDiscrTree.extractKeys = lazy_discr_tree::exports::extract_keys
+Lean.Meta.LazyDiscrTree.InitResults.append = lazy_discr_tree::exports::init_results_append
+Lean.Meta.LazyDiscrTree.Trie.pushPending = lazy_discr_tree::exports::trie_push_pending
+Lean.Meta.LazyDiscrTree.pushRootCase = lazy_discr_tree::exports::push_root_case
+Lean.Meta.LazyDiscrTree.ImportData.new = lazy_discr_tree::exports::import_data_new
+Lean.Meta.LazyDiscrTree.Cache.empty = lazy_discr_tree::exports::cache_empty
+Lean.Meta.LazyDiscrTree.toFlat = lazy_discr_tree::exports::to_flat
+Lean.Meta.LazyDiscrTree.addConstImportData = lazy_discr_tree::exports::add_const_import_data
+Lean.Meta.LazyDiscrTree.loadImportedModule = lazy_discr_tree::exports::load_imported_module
+Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq = lazy_discr_tree::exports::create_imported_environment_seq
+_private.Lean.Meta.LazyDiscrTree.0.Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq.go = lazy_discr_tree::exports::create_imported_environment_seq_go
+Lean.Meta.LazyDiscrTree.createLocalPreDiscrTree = lazy_discr_tree::exports::create_local_pre_discr_tree
+Lean.Meta.LazyDiscrTree.createTreeCtx = lazy_discr_tree::exports::create_tree_ctx
+Lean.Meta.LazyDiscrTree.findImportMatches = lazy_discr_tree::exports::find_import_matches
+Lean.Meta.LazyDiscrTree.createModuleDiscrTree = lazy_discr_tree::exports::create_module_discr_tree
+Lean.Meta.LazyDiscrTree.createModuleTreeRef = lazy_discr_tree::exports::create_module_tree_ref
+Lean.Meta.LazyDiscrTree.findModuleMatches = lazy_discr_tree::exports::find_module_matches
+Lean.Meta.LazyDiscrTree.findMatchesExt = lazy_discr_tree::exports::find_matches_ext
+Lean.Meta.LazyDiscrTree.findMatches = lazy_discr_tree::exports::find_matches
+Lean.Meta.LazyDiscrTree.PreDiscrTree.instAppend = lazy_discr_tree::exports::pre_inst_append
+Lean.Meta.LazyDiscrTree.InitResults.instAppend = lazy_discr_tree::exports::init_results_inst_append
+Lean.Meta.LazyDiscrTree.instEmptyCollectionTrie = lazy_discr_tree::exports::inst_empty_collection_trie
+Lean.Meta.Hint.readableDiff = hint::exports::readable_diff
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString = hint::exports::mk_diff_string
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitWords = hint::exports::split_words
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff = hint::exports::mk_whitespace_diff
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.wordDiff = hint::exports::word_diff
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.charDiff = hint::exports::char_diff
+_private.Lean.Meta.SplitSparseCasesOn.0.Lean.Meta.rewriteGoalUsingEq = split_sparse_cases_on::exports::rewrite_goal_using_eq
+Lean.Meta.reduceSparseCasesOn = split_sparse_cases_on::exports::reduce_sparse_cases_on
+Lean.Meta.splitSparseCasesOn = split_sparse_cases_on::exports::split_sparse_cases_on
+Lean.Expr.toCtorIfLit = whnf::exports::to_ctor_if_lit
+Lean.Meta.mkSmartUnfoldingNameFor = whnf::exports::mk_smart_unfolding_name_for
+Lean.Meta.hasSmartUnfoldingDecl = whnf::exports::has_smart_unfolding_decl
+Lean.Meta.markSmartUnfoldingMatch = whnf::exports::mark_smart_unfolding_match
+Lean.Meta.smartUnfoldingMatch? = whnf::exports::smart_unfolding_match_q
+Lean.Meta.markSmartUnfoldingMatchAlt = whnf::exports::mark_smart_unfolding_match_alt
+Lean.Meta.smartUnfoldingMatchAlt? = whnf::exports::smart_unfolding_match_alt_q
+Lean.Meta.isAuxDef = whnf::exports::is_aux_def
+Lean.Meta.mkProjFn = whnf::exports::mk_proj_fn
+Lean.Meta.reduceBinNatOp = whnf::exports::reduce_bin_nat_op
+Lean.Meta.reducePow = whnf::exports::reduce_pow
+Lean.Meta.reduceBinNatPred = whnf::exports::reduce_bin_nat_pred
+Lean.Meta.whnfHeadPred = whnf::exports::whnf_head_pred
+Lean.Meta.reduceProjOf? = whnf::exports::reduce_proj_of_q
+Lean.getCasesInfo? = cases_info::exports::get_cases_info_q
+Lean.CasesInfo.numAlts = cases_info::exports::num_alts
+_private.Lean.Meta.MethodSpecs.0.Lean.getMethodSpecsInfo = method_specs::exports::get_method_specs_info
+_private.Lean.Meta.MethodSpecs.0.Lean.getParam = method_specs::exports::get_param
+_private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmNameFor = method_specs::exports::is_spec_thm_name_for
+_private.Lean.Meta.MethodSpecs.0.Lean.rewriteThm = method_specs::exports::rewrite_thm
+_private.Lean.Meta.MethodSpecs.0.Lean.genSpecs = method_specs::exports::gen_specs
+_private.Lean.Meta.MethodSpecs.0.Lean.genSpecs.doRealize = method_specs::exports::gen_specs_do_realize
+Lean.getMethodSpecTheorem = method_specs::exports::get_method_spec_theorem
+Lean.getMethodSpecTheorems = method_specs::exports::get_method_spec_theorems
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.MVarId.existsi = mk_iff::exports::existsi
+_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.splitThenConstructor = mk_iff::exports::split_then_constructor
+Lean.Meta.isEqnThm? = eqns::exports::is_eqn_thm_q
+Lean.Meta.isEqnThm = eqns::exports::is_eqn_thm
+_private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms = eqns::exports::register_eqn_thms
+Lean.Meta.ensureEqnReservedNamesAvailable = eqns::exports::ensure_eqn_reserved_names_available
+Lean.Meta.mkCtorIdxHInjTheoremNameFor = ctor_idx_hinj::exports::mk_ctor_idx_hinj_theorem_name_for
+_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?.repeatIntroSubstRefl = ctor_idx_hinj::exports::repeat_intro_subst_refl
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffJson = hint::exports::mk_diff_json
+Lean.MessageData.hint = hint::exports::message_data_hint
+Lean.Meta.modifyCache = basic_state::exports::modify_cache
+Lean.Meta.resetCache = basic_state::exports::reset_cache
+Lean.Meta.modifyInferTypeCache = basic_state::exports::modify_infer_type_cache
+Lean.Meta.modifyDefEqTransientCache = basic_state::exports::modify_def_eq_transient_cache
+Lean.Meta.modifyDefEqPermCache = basic_state::exports::modify_def_eq_perm_cache
+Lean.Meta.resetDefEqPermCaches = basic_state::exports::reset_def_eq_perm_caches
+Lean.Meta.resetSynthInstanceCache = basic_state::exports::reset_synth_instance_cache
+Lean.Meta.modifyDiag = basic_state::exports::modify_diag
+Lean.Meta.recordUnfold = basic_state::exports::record_unfold
+Lean.Meta.recordUnfoldAxiom = basic_state::exports::record_unfold_axiom
+Lean.Meta.resetUnfoldAxiom = basic_state::exports::reset_unfold_axiom
+Lean.Meta.recordDefEqHeuristic = basic_state::exports::record_def_eq_heuristic
+Lean.Meta.recordInstance = basic_state::exports::record_instance
+Lean.Meta.getPostponed = basic_state::exports::get_postponed
+Lean.Meta.setPostponed = basic_state::exports::set_postponed
+Lean.Meta.modifyPostponed = basic_state::exports::modify_postponed
+Lean.Meta.mkExprConfigCacheKey = basic_state::exports::mk_expr_config_cache_key
+Lean.Meta.mkDefEqCacheKey = basic_state::exports::mk_def_eq_cache_key
+Lean.Meta.mkInfoCacheKey = basic_state::exports::mk_info_cache_key
+Lean.Meta.TransparencyMode.toUInt64 = basic_state::exports::transparency_mode_to_u64
+Lean.Meta.EtaStructMode.toUInt64 = basic_state::exports::eta_struct_mode_to_u64
+Lean.Meta.ProjReductionKind.toUInt64 = basic_state::exports::proj_reduction_kind_to_u64
+_private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey = basic_state::exports::config_to_key
+Lean.Meta.Config.toConfigWithKey = basic_state::exports::config_to_config_with_key
+Lean.Meta.ConfigWithKey.withCanUnfoldAtMatcherPred = basic_state::exports::config_with_key_with_can_unfold_at_matcher_pred
+Lean.Meta.ConfigWithKey.setTransparency = basic_state::exports::config_with_key_set_transparency
+Lean.Meta.Context.config = basic_state::exports::context_config
+Lean.Meta.Context.configKey = basic_state::exports::context_config_key
+_private.Lean.Meta.Basic.0.Lean.Meta.Context.setTransparency = basic_state::exports::context_set_transparency
+Lean.Meta.ParamInfo.isImplicit = basic_state::exports::param_info_is_implicit
+Lean.Meta.ParamInfo.isInstImplicit = basic_state::exports::param_info_is_inst_implicit
+Lean.Meta.ParamInfo.isStrictImplicit = basic_state::exports::param_info_is_strict_implicit
+Lean.Meta.ParamInfo.isExplicit = basic_state::exports::param_info_is_explicit
+Lean.Meta.AbstractMVarsResult.numMVars = basic_state::exports::abstract_mvars_result_num_mvars
+_private.Lean.Meta.Basic.0.Lean.Meta.fvarsSizeLtMaxFVars = basic_state::exports::fvars_size_lt_max_fvars
+Lean.Meta.getZetaDeltaFVarIds = basic_misc::exports::get_zeta_delta_fvar_ids
+Lean.Meta.addZetaDeltaFVarId = basic_misc::exports::add_zeta_delta_fvar_id
+Lean.Meta.getLocalDeclFromUserName = basic_misc::exports::get_local_decl_from_user_name
+Lean.Meta.getFVarFromUserName = basic_misc::exports::get_fvar_from_user_name
+_private.Lean.Meta.Basic.0.Lean.Meta.instantiateForallAux = basic_misc::exports::instantiate_forall_aux
+Lean.Meta.instantiateForall = basic_misc::exports::instantiate_forall
+_private.Lean.Meta.Basic.0.Lean.Meta.instantiateLambdaAux = basic_misc::exports::instantiate_lambda_aux
+Lean.Meta.instantiateLambda = basic_misc::exports::instantiate_lambda
+Lean.Meta.mkFunUnit = basic_misc::exports::mk_fun_unit
+Lean.Meta.isInductivePredicateVal = basic_misc::exports::is_inductive_predicate_val
+Lean.Meta.isInductivePredicate? = basic_misc::exports::is_inductive_predicate_q
+Lean.Meta.isInductivePredicate = basic_misc::exports::is_inductive_predicate
+Lean.Meta.sortFVarIds = basic_misc::exports::sort_fvar_ids
+Lean.Meta.getParamNames = basic_misc::exports::get_param_names
+Lean.Meta.getConfigWithKey = basic_misc::exports::get_config_with_key
+Lean.Meta.isDefEq = basic_misc::exports::is_def_eq
+Lean.Meta.isDefEqGuarded = basic_misc::exports::is_def_eq_guarded
+Lean.Meta.saveState = basic_state::exports::save_state
+Lean.Meta.SavedState.restore = basic_state::exports::saved_state_restore
+Lean.Meta.getTheoremInfo = basic_misc::exports::get_theorem_info
+_private.Lean.Meta.Basic.0.Lean.Meta.getDefInfoTemp = basic_misc::exports::get_def_info_temp
+_private.Lean.Meta.Basic.0.Lean.Meta.getConstTemp? = basic_misc::exports::get_const_temp_q
+_private.Lean.Meta.Basic.0.Lean.Meta.isClassQuickConst? = basic_misc::exports::is_class_quick_const_q
+_private.Lean.Meta.Basic.0.Lean.Meta.isClassQuick? = basic_misc::exports::is_class_quick_q
+_private.Lean.Meta.Basic.0.Lean.Meta.isClassApp? = basic_misc::exports::is_class_app_q
+_private.Lean.Meta.Basic.0.Lean.Meta.isClassExpensive? = basic_misc::exports::is_class_expensive_q
+_private.Lean.Meta.Basic.0.Lean.Meta.isClassImp? = basic_misc::exports::is_class_imp_q
+Lean.Meta.isClass? = basic_misc::exports::is_class_q
+Lean.Meta.throwFunctionExpected = infer_type::exports::throw_function_expected_obj
+_private.Lean.Meta.InferType.0.Lean.Meta.inferAppType = infer_type::exports::infer_app_type
+Lean.Meta.throwIncorrectNumberOfLevels = infer_type::exports::throw_incorrect_number_of_levels_obj
+_private.Lean.Meta.InferType.0.Lean.Meta.inferConstType = infer_type::exports::infer_const_type
+_private.Lean.Meta.InferType.0.Lean.Meta.inferProjType = infer_type::exports::infer_proj_type
+Lean.Meta.throwTypeExpected = infer_type::exports::throw_type_expected_obj
+_private.Lean.Meta.InferType.0.Lean.Meta.inferForallType = infer_type::exports::infer_forall_type
+_private.Lean.Meta.InferType.0.Lean.Meta.inferLambdaType = infer_type::exports::infer_lambda_type
+Lean.Meta.throwUnknownMVar = infer_type::exports::throw_unknown_mvar_obj
+_private.Lean.Meta.InferType.0.Lean.Meta.inferMVarType = infer_type::exports::infer_mvar_type
+_private.Lean.Meta.InferType.0.Lean.Meta.inferFVarType = infer_type::exports::infer_fvar_type
+_private.Lean.Meta.InferType.0.Lean.Meta.checkInferTypeCache = infer_type::exports::check_infer_type_cache
+Lean.Meta.withInferTypeConfig = infer_type::exports::with_infer_type_config_obj
+_private.Lean.Meta.InferType.0.Lean.Meta.inferTypeImp.infer = infer_type::exports::infer
+_private.Lean.Meta.InferType.0.Lean.Meta.isAlwaysZero = infer_type::exports::is_always_zero
+_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProp = infer_type::exports::is_arrow_prop
+_private.Lean.Meta.InferType.0.Lean.Meta.isPropQuickApp = infer_type::exports::is_prop_quick_app
+Lean.Meta.isPropQuick = infer_type::exports::is_prop_quick_l
+_private.Lean.Meta.InferType.0.Lean.Meta.toArrowPropResult = infer_type::exports::to_arrow_prop_result
+_private.Lean.Meta.InferType.0.Lean.Meta.ArrowPropResult.toLBool = infer_type::exports::arrow_prop_result_to_lbool
+_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition' = infer_type::exports::is_arrow_proposition_prime
+_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp = infer_type::exports::check_prop
+_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.processResult = infer_type::exports::process_result
+_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition = infer_type::exports::is_arrow_proposition
+_private.Lean.Meta.InferType.0.Lean.Meta.isProofQuickApp = infer_type::exports::is_proof_quick_app
+Lean.Meta.isProofQuick = infer_type::exports::is_proof_quick_l
+_private.Lean.Meta.InferType.0.Lean.Meta.isArrowType = infer_type::exports::is_arrow_type
+_private.Lean.Meta.InferType.0.Lean.Meta.isTypeQuickApp = infer_type::exports::is_type_quick_app
+Lean.Meta.isTypeQuick = infer_type::exports::is_type_quick_l
+_private.Lean.Meta.InferType.0.Lean.Meta.typeFormerTypeLevel.go = infer_type::exports::type_former_type_level_go
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.strictOccursMax = level_def_eq::exports::strict_occurs_max
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.strictOccursMax.visit = level_def_eq::exports::strict_occurs_max_visit
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.mkMaxArgsDiff = level_def_eq::exports::mk_max_args_diff
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solveSelfMax = level_def_eq::exports::solve_self_max
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxSelfMax = level_def_eq::exports::try_approx_self_max
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxSelfMax.solve = level_def_eq::exports::try_approx_self_max_solve
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxMaxMax = level_def_eq::exports::try_approx_max_max
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxMaxMax.solve = level_def_eq::exports::try_approx_max_max_solve
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.postponeIsLevelDefEq = level_def_eq::exports::postpone_is_level_def_eq
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.isMVarWithGreaterDepth = level_def_eq::exports::is_mvar_with_greater_depth
+_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solve = level_def_eq::exports::solve
+_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps = fun_info::exports::collect_deps
+_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps.visit = fun_info::exports::collect_deps_visit
+_private.Lean.Meta.FunInfo.0.Lean.Meta.updateHasFwdDeps = fun_info::exports::update_has_fwd_deps
+_private.Lean.Meta.FunInfo.0.Lean.Meta.getFunInfoAux = fun_info::exports::get_fun_info_aux
+Lean.Meta.FunInfo.getArity = fun_info::exports::get_arity
+_private.Lean.Meta.Check.0.Lean.Meta.ensureType = check::exports::ensure_type
+_private.Lean.Meta.Check.0.Lean.Meta.checkConstant = check::exports::check_constant
+_private.Lean.Meta.Check.0.Lean.Meta.getFunctionDomain = check::exports::get_function_domain
+_private.Lean.Meta.WHNF.0.Lean.Meta.getConstInfo? = whnf::exports::get_const_info_q_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.getConstInfoNoEx? = whnf::exports::get_const_info_no_ex_q_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.getFirstCtor = whnf::exports::get_first_ctor_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.mkNullaryCtor = whnf::exports::mk_nullary_ctor_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.getRecRuleFor = whnf::exports::get_rec_rule_for_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenK = whnf::exports::to_ctor_when_k_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenStructure = whnf::exports::to_ctor_when_structure_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.isWFRec = whnf::exports::is_wf_rec_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.whnfMatcher = whnf::exports::whnf_matcher_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.whnfDelayedAssigned? = whnf::exports::whnf_delayed_assigned_q_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.whnfCore.go = whnf::exports::whnf_core_go_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.go = whnf::exports::smart_unfolding_reduce_go_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.goMatch = whnf::exports::smart_unfolding_reduce_go_match_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.isProjInst = whnf::exports::is_proj_inst_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.unfoldDefault = whnf::exports::unfold_default_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.useWHNFCache = whnf::exports::use_whnf_cache_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.cache = whnf::exports::cache_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.isRecStuck? = whnf::exports::is_rec_stuck_q_e
+_private.Lean.Meta.WHNF.0.Lean.Meta.isQuotRecStuck? = whnf::exports::is_quot_rec_stuck_q_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqEtaStruct = expr_def_eq::exports::is_def_eq_eta_struct
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqEta = expr_def_eq::exports::is_def_eq_eta_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.trySynthPending = expr_def_eq::exports::try_synth_pending_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqArgs = expr_def_eq::exports::is_def_eq_args_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqBinding = expr_def_eq::exports::is_def_eq_binding_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.checkTypesForInstanceTypedMVarAssignment = expr_def_eq::exports::check_types_for_instance_typed_mvar_assignment_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.synthInstanceTypedMVarAndUnify = expr_def_eq::exports::synth_instance_typed_mvar_and_unify_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.checkTypesAndAssign = expr_def_eq::exports::check_types_and_assign_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignmentFOApproxAux = expr_def_eq::exports::process_assignment_fo_approx_aux_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignmentFOApprox = expr_def_eq::exports::process_assignment_fo_approx_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.simpAssignmentArg = expr_def_eq::exports::simp_assignment_arg_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.assignConst = expr_def_eq::exports::assign_const_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignment = expr_def_eq::exports::process_assignment_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignment' = expr_def_eq::exports::process_assignment_prime_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDeltaCandidate? = expr_def_eq::exports::is_delta_candidate_q_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLeft = expr_def_eq::exports::is_def_eq_left_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqRight = expr_def_eq::exports::is_def_eq_right_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLeftRight = expr_def_eq::exports::is_def_eq_left_right_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.tryHeuristic = expr_def_eq::exports::try_heuristic_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unfoldBothDefEq = expr_def_eq::exports::unfold_both_def_eq_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.sameHeadSymbol = expr_def_eq::exports::same_head_symbol_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqDelta = expr_def_eq::exports::is_def_eq_delta_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isAssigned = expr_def_eq::exports::is_assigned_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.expandDelayedAssigned? = expr_def_eq::exports::expand_delayed_assigned_q_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isAssignable = expr_def_eq::exports::is_assignable_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.etaEq = expr_def_eq::exports::eta_eq_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProofIrrel = expr_def_eq::exports::is_def_eq_proof_irrel_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqMVarSelf = expr_def_eq::exports::is_def_eq_mvar_self_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.consumeLetIfZeta = expr_def_eq::exports::consume_let_if_zeta_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqQuick = expr_def_eq::exports::is_def_eq_quick_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqQuickOther = expr_def_eq::exports::is_def_eq_quick_other_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqQuickMVarMVar = expr_def_eq::exports::is_def_eq_quick_mvar_mvar_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqOnFailure = expr_def_eq::exports::is_def_eq_on_failure_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProjDelta = expr_def_eq::exports::is_def_eq_proj_delta_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProj = expr_def_eq::exports::is_def_eq_proj_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqApp = expr_def_eq::exports::is_def_eq_app_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqUnitLike = expr_def_eq::exports::is_def_eq_unit_like_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProjInst = expr_def_eq::exports::is_def_eq_proj_inst_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLateSpecialCases = expr_def_eq::exports::is_def_eq_late_special_cases_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqAppFallback = expr_def_eq::exports::is_def_eq_app_fallback_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isExprDefEqExpensive = expr_def_eq::exports::is_expr_def_eq_expensive_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.whnfCoreAtDefEq = expr_def_eq::exports::whnf_core_at_def_eq_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isNonTrivialRegular = expr_def_eq::exports::is_non_trivial_regular_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isNonTrivialRegular.isSimple = expr_def_eq::exports::is_simple_e
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheck = expr_def_eq::exports::type_occurs_check_e
+Lean.Meta.mkExpectedTypeHintCore = app_builder::exports::mk_expected_type_hint_core_e
+Lean.Meta.mkExpectedPropHint = app_builder::exports::mk_expected_prop_hint_e
+_private.Lean.Meta.AppBuilder.0.Lean.Meta.infer = app_builder::exports::infer_e
+_private.Lean.Meta.AppBuilder.0.Lean.Meta.hasTypeMsg = app_builder::exports::has_type_msg_e
+_private.Lean.Meta.AppBuilder.0.Lean.Meta.throwAppBuilderException = app_builder::exports::throw_app_builder_exception_obj
+Lean.Meta.mkEqTransCore = app_builder::exports::mk_eq_trans_core_e
+Lean.Meta.mkEqTransCoreProp = app_builder::exports::mk_eq_trans_core_prop_e
+Lean.Meta.isRefl? = app_builder::exports::is_refl_q_e
+Lean.Meta.congrArg? = app_builder::exports::congr_arg_q_e
+_private.Lean.Meta.AppBuilder.0.Lean.Meta.mkAppMFinal = app_builder::exports::mk_app_m_final_e
+_private.Lean.Meta.AppBuilder.0.Lean.Meta.mkAppMArgs = app_builder::exports::mk_app_m_args_e
+_private.Lean.Meta.AppBuilder.0.Lean.Meta.mkFun = app_builder::exports::mk_fun_e
+Lean.Meta.mkOfEqFalseCore = app_builder::exports::mk_of_eq_false_core_e
+Lean.Meta.mkOfEqTrueCore = app_builder::exports::mk_of_eq_true_core_e
+Lean.Meta.mkEqTrueCore = app_builder::exports::mk_eq_true_core_e
+Lean.Environment.synthCache = cache_keys::exports::environment_synth_cache
+Lean.Environment.setSynthCache = cache_keys::exports::environment_set_synth_cache
+Lean.MetavarContext.synthNormMemo? = cache_keys::exports::metavar_context_synth_norm_memo_q
+Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_synth_norm_memo
+Lean.Meta.SynthInstance.getMaxHeartbeats = synth_instance::exports::get_max_heartbeats_ported
+# ExprDefEq's, PPGoal's and WHNF's startup code (compiler-ir, for elaborator core): option, trace-class and exception-id initFns
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.3184283097._hygCtx._hyg.4 = startup_options::init_fn_backward_is_def_eq_lazy_proj_delta
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.3626275840._hygCtx._hyg.4 = startup_options::init_fn_backward_is_def_eq_lazy_whnf_core
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.3774369566._hygCtx._hyg.4 = startup_options::init_fn_backward_is_def_eq_respect_transparency
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2004534191._hygCtx._hyg.4 = startup_options::init_fn_backward_is_def_eq_respect_transparency_types
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2115981163._hygCtx._hyg.4 = startup_options::init_fn_backward_is_def_eq_implicit_bump
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.1785608378._hygCtx._hyg.4 = startup_options::init_fn_backward_is_def_eq_throw_on_stuck_after_app
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2877766863._hygCtx._hyg.4 = startup_options::init_fn_backward_is_def_eq_respect_transparency_instance_search_types
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.4012138160._hygCtx._hyg.4 = startup_options::init_fn_trace_meta_is_def_eq_print_transparency
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.initFn._@.Lean.Meta.ExprDefEq.1872676577._hygCtx._hyg.2 = startup_options::init_fn_check_assignment_exception_id
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.initFn._@.Lean.Meta.ExprDefEq.1623836216._hygCtx._hyg.2 = startup_options::init_fn_out_of_scope_exception_id
+# pending (startup, off until its landing gate): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2987699203._hygCtx._hyg.2 = startup_options::init_fn_expr_def_eq_trace_classes
+# pending (startup, off until its landing gate): _private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.4182071446._hygCtx._hyg.4 = startup_options::init_fn_pp_aux_decls
+# pending (startup, off until its landing gate): _private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.3119699492._hygCtx._hyg.4 = startup_options::init_fn_pp_implementation_detail_hyps
+# pending (startup, off until its landing gate): _private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.3613105029._hygCtx._hyg.4 = startup_options::init_fn_pp_inaccessible_names
+# pending (startup, off until its landing gate): _private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.3896890698._hygCtx._hyg.4 = startup_options::init_fn_pp_show_let_values
+# pending (startup, off until its landing gate): _private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.1112997472._hygCtx._hyg.4 = startup_options::init_fn_pp_show_let_values_threshold
+# pending (startup, off until its landing gate): _private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.3655794009._hygCtx._hyg.4 = startup_options::init_fn_pp_show_let_values_tactic_threshold
+# pending (startup, off until its landing gate): _private.Lean.Meta.WHNF.0.Lean.Meta.initFn._@.Lean.Meta.WHNF.490471668._hygCtx._hyg.4 = startup_options::init_fn_smart_unfolding
+# pending (startup, off until its landing gate): _private.Lean.Meta.WHNF.0.Lean.Meta.initFn._@.Lean.Meta.WHNF.3398099200._hygCtx._hyg.4 = startup_options::init_fn_backward_whnf_reducible_class_field
+# pending (startup, off until its landing gate): _private.Lean.Meta.WHNF.0.Lean.Meta.initFn._@.Lean.Meta.WHNF.4215588442._hygCtx._hyg.2 = startup_options::init_fn_whnf_trace_classes
+# pending (own constants, off until their landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig = synth_instance_startup::synth_instance_config
+# pending (own constants, off until their landing gate): _private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility = synth_instance_startup::warn_class_def_reducibility
+# SynthInstance's startup code (compiler-ir, for elaborator core): the option and trace-class initFns
+# pending (startup, off until its landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.2211077559._hygCtx._hyg.4 = synth_instance_startup::init_fn_synth_instance_max_heartbeats
+# pending (startup, off until its landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.3057115917._hygCtx._hyg.4 = synth_instance_startup::init_fn_debug_synth_instance_check_cache_hits
+# pending (startup, off until its landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.3124109062._hygCtx._hyg.4 = synth_instance_startup::init_fn_synth_instance_max_size
+# pending (startup, off until its landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.2310057804._hygCtx._hyg.4 = synth_instance_startup::init_fn_backward_synth_instance_canon_instances
+# pending (startup, off until its landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.1805915400._hygCtx._hyg.4 = synth_instance_startup::init_fn_trace_meta_synth_instance
+# pending (startup, off until its landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.1794694641._hygCtx._hyg.2 = synth_instance_startup::init_fn_trace_classes
+Lean.Meta.addInstanceEntry = instances::exports::add_instance_entry
+Lean.Meta.Instances.eraseCore = instances::exports::instances_erase_core
+Lean.Meta.getGlobalInstancesIndex = instances::exports::get_global_instances_index
+Lean.Meta.getErasedInstances = instances::exports::get_erased_instances
+Lean.Meta.isInstanceCore = instances::exports::is_instance_core
+Lean.Meta.isInstance = instances::exports::is_instance
+Lean.Meta.getInstancePriority? = instances::exports::get_instance_priority_q
+Lean.Meta.getInstanceAttrKind? = instances::exports::get_instance_attr_kind_q
+_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux = meta_telescope::exports::forall_meta_telescope_reducing_aux
+_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux.process = meta_telescope::exports::forall_meta_telescope_reducing_aux_process
+Lean.Meta.forallMetaTelescope = meta_telescope::exports::forall_meta_telescope
+Lean.Meta.forallMetaTelescopeReducing = meta_telescope::exports::forall_meta_telescope_reducing
+Lean.Meta.forallMetaBoundedTelescope = meta_telescope::exports::forall_meta_bounded_telescope
+Lean.Meta.lambdaMetaTelescope = meta_telescope::exports::lambda_meta_telescope
+_private.Lean.Meta.Basic.0.Lean.Meta.lambdaMetaTelescope.process = meta_telescope::exports::lambda_meta_telescope_process
+Lean.Meta.throwIsDefEqStuck = basic_misc::exports::throw_is_def_eq_stuck_obj
+Lean.Meta.getRawNatValue? = lit_values::exports::get_raw_nat_value_q_e
+Lean.Meta.getStringValue? = lit_values::exports::get_string_value_q_e
+Lean.Meta.getFinValue? = lit_values::exports::get_fin_value_q_e
+Lean.Meta.getBitVecValue? = lit_values::exports::get_bit_vec_value_q_e
+Lean.Meta.getLitValueModulus? = lit_values::exports::get_lit_value_modulus_q
+_private.Lean.Meta.LitValues.0.Lean.Meta.getBoolLit? = lit_values::exports::get_bool_lit_q
+Lean.Meta.litToCtor = lit_values::exports::lit_to_ctor
+_private.Lean.Meta.Basic.0.Lean.Meta.withMVarContextImp = scoped::exports::with_mvar_context_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.withNewMCtxDepthImp = scoped::exports::with_new_mctx_depth_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingImp = scoped::exports::forall_telescope_reducing_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAuxAux = scoped::exports::forall_telescope_reducing_aux_aux
+_private.Lean.Meta.Basic.0.Lean.Meta.lambdaTelescopeImp = scoped::exports::lambda_telescope_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.withLocalDeclImp = scoped::exports::with_local_decl_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.withLetDeclImp = scoped::exports::with_let_decl_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.withNewFVar = scoped::exports::with_new_fvar
+Lean.Meta.instantiateMVarsIfMVarApp = scoped::exports::instantiate_mvars_if_mvar_app
+Lean.Meta.liftMkBindingM = binding::exports::lift_mk_binding_m_obj
+Lean.Meta.mkForallFVars = binding::exports::mk_forall_fvars
+Lean.Meta.mkLambdaFVars = binding::exports::mk_lambda_fvars
+Lean.Meta.mkLetFVars = binding::exports::mk_let_fvars
+Lean.Expr.abstractRangeM = binding::exports::abstract_range_m
+Lean.Expr.abstractM = binding::exports::abstract_m
+Lean.Meta.collectForwardDeps = binding::exports::collect_forward_deps
+Lean.Meta.elimMVarDeps = binding::exports::elim_mvar_deps
+_private.Lean.Meta.Basic.0.Lean.Meta.withNewBinderInfosImp = scoped::exports::with_new_binder_infos_imp
+Lean.Meta.withInstImplicitAsImplicit = scoped::exports::with_inst_implicit_as_implicit
+_private.Lean.Meta.Basic.0.Lean.Meta.withPrimedNamesImp = scoped::exports::with_primed_names_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.withMCtxImp = scoped::exports::with_mctx_imp
+Lean.Meta.withLocalInstancesImp = scoped::exports::with_local_instances_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.withExistingLocalDeclsImp = scoped::exports::with_existing_local_decls_imp
+Lean.Meta.mapErrorImp = scoped::exports::map_error_imp
+Lean.Meta.addDefaultInstanceEntry = instances::exports::add_default_instance_entry
+Lean.Meta.mkSorry = sorry::exports::mk_sorry
+Lean.Meta.SorryLabelView.encode = sorry::exports::sorry_label_view_encode
+Lean.Meta.mkLabeledSorry = sorry::exports::mk_labeled_sorry
+Lean.Meta.getMVarsAtDecl = collect_mvars::exports::get_mvars_at_decl
+Lean.Meta.isCoeDecl = coe::exports::is_coe_decl
+Lean.Meta.UnificationHints.add = unification_hint::exports::unification_hints_add
+_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarAtCore = meta_basic::exports::mk_fresh_expr_mvar_at_core_e
+_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarCore = meta_basic::exports::mk_fresh_expr_mvar_core_e
+_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarImpl = meta_basic::exports::mk_fresh_expr_mvar_impl_e
+_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarWithIdCore = meta_basic::exports::mk_fresh_expr_mvar_with_id_core_e
+_private.Lean.Meta.ACLt.0.Lean.Meta.ACLt.config = closed_terms::ac_lt_config
+# pending (init! would interpret: the module's other computed constants are not all Rust yet, coordinator Dec 10): _private.Lean.Meta.UnificationHint.0.Lean.Meta.config = closed_terms::unification_hint_config
+Lean.Meta.hcongrThmSuffixBase = closed_terms::hcongr_thm_suffix_base
+Lean.Meta.hcongrThmSuffixBasePrefix = closed_terms::hcongr_thm_suffix_base_prefix
+Lean.Meta.congrSimpSuffix = closed_terms::congr_simp_suffix
+# pending (init! would interpret: the module's other computed constants are not all Rust yet, coordinator Dec 10): Lean.Meta.eqnThmSuffixBase = closed_terms::eqn_thm_suffix_base
+# pending (init! would interpret: the module's other computed constants are not all Rust yet, coordinator Dec 10): Lean.Meta.eqnThmSuffixBasePrefix = closed_terms::eqn_thm_suffix_base_prefix
+# pending (init! would interpret: the module's other computed constants are not all Rust yet, coordinator Dec 10): Lean.Meta.eqn1ThmSuffix = closed_terms::eqn1_thm_suffix
+# pending (init! would interpret: the module's other computed constants are not all Rust yet, coordinator Dec 10): Lean.Meta.unfoldThmSuffix = closed_terms::unfold_thm_suffix
+# pending (init! would interpret: the module's other computed constants are not all Rust yet, coordinator Dec 10): Lean.Meta.eqUnfoldThmSuffix = closed_terms::eq_unfold_thm_suffix
+Lean.Meta.smartUnfoldingSuffix = closed_terms::smart_unfolding_suffix
+_private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.tmpStar = closed_terms::discr_tree_tmp_star
+_private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.initCapacity = closed_terms::discr_tree_init_capacity
+Lean.Meta.LazyDiscrTree.MatchClone.tmpMVarId = closed_terms::lazy_discr_tree_tmp_mvar_id
+Lean.Meta.LazyDiscrTree.MatchClone.tmpStar = closed_terms::lazy_discr_tree_tmp_star
+Lean.Meta.LazyDiscrTree.initCapacity = closed_terms::discr_tree_init_capacity
+Lean.Meta.instToStringRecursorUnivLevelPos = inst_globals::inst_to_string_recursor_univ_level_pos
+Lean.Meta.TransparencyMode.instToString_lean = inst_globals::transparency_mode_inst_to_string
+Lean.Meta.DiscrTree.instLTKey = inst_globals::inst_lt_key
+Lean.Meta.DiscrTree.instToFormatKey = inst_globals::inst_to_format_key
+Lean.Meta.DiscrTree.instToExprKey = inst_globals::inst_to_expr_key
+Lean.Meta.instToFormatInstanceEntry = inst_globals::inst_to_format_instance_entry
+Lean.Meta.instReduceEvalNat = inst_globals::inst_reduce_eval_nat
+Lean.Meta.instReduceEvalString = inst_globals::inst_reduce_eval_string
+Lean.Meta.instReduceEvalName = inst_globals::inst_reduce_eval_name
+Lean.Meta.instReduceEvalBool = inst_globals::inst_reduce_eval_bool
+Lean.Meta.instReduceEvalBinderInfo = inst_globals::inst_reduce_eval_binder_info
+Lean.Meta.instReduceEvalLiteral = inst_globals::inst_reduce_eval_literal
+Lean.Meta.instReduceEvalMVarId = inst_globals::inst_reduce_eval_mvar_id
+Lean.Meta.instReduceEvalLevelMVarId = inst_globals::inst_reduce_eval_level_mvar_id
+Lean.Meta.instReduceEvalFVarId = inst_globals::inst_reduce_eval_fvar_id
+Lean.Meta.Tactic.TryThis.instToMessageDataSuggestionText = inst_globals::try_this_inst_to_message_data_suggestion_text
+Lean.Meta.Tactic.TryThis.instCoeStringSuggestionText = inst_globals::try_this_inst_coe_string_suggestion_text
+Lean.Meta.Tactic.TryThis.instToMessageDataSuggestion = inst_globals::try_this_inst_to_message_data_suggestion
+Lean.Meta.Tactic.TryThis.instCoeSuggestionTextSuggestion = inst_globals::try_this_inst_coe_suggestion_text_suggestion
+Lean.Meta.Hint.instCoeSuggestionTextSuggestion = inst_globals::hint_inst_coe_suggestion_text_suggestion
+Lean.Meta.Hint.instToMessageDataSuggestion = inst_globals::hint_inst_to_message_data_suggestion
+Lean.Meta.instToExprCoeFnType = inst_globals::inst_to_expr_coe_fn_type
+Lean.Meta.instToExprCoeFnInfo = inst_globals::inst_to_expr_coe_fn_info
+Lean.Meta.Tactic.TryThis.SuggestionStyle.success = inst_globals::suggestion_style_success
+Lean.Meta.Tactic.TryThis.SuggestionStyle.asHypothesis = inst_globals::suggestion_style_as_hypothesis
+Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible = inst_globals::suggestion_style_as_inaccessible
+Lean.Meta.instMonadLCtxMetaM = inst_globals::inst_monad_lctx_meta_m
+Lean.Meta.instMonadMCtxMetaM = inst_globals::inst_monad_mctx_meta_m
+Lean.Meta.instMonadEnvMetaM = inst_globals::inst_monad_env_meta_m
+Lean.Meta.instMonadBacktrackSavedStateMetaM = inst_globals::inst_monad_backtrack_saved_state_meta_m
+Lean.FVarId.throwUnknown = basic_misc::exports::fvar_id_throw_unknown
+Lean.Expr.replaceFVarsM = basic_misc::exports::replace_fvars_m
+Lean.Meta.instToStringRecursorUnivLevelPos._lam_0 = inst_globals::lams::to_string_recursor_univ_level_pos
+Lean.Meta.DiscrTree.instToExprKey._lam_0 = inst_globals::lams::to_expr_key
+Lean.Meta.instToFormatInstanceEntry._lam_0 = inst_globals::lams::to_format_instance_entry
+Lean.Meta.Tactic.TryThis.instToMessageDataSuggestionText._lam_0 = inst_globals::lams::try_this_to_message_data_suggestion_text
+Lean.Meta.Tactic.TryThis.instCoeStringSuggestionText._lam_0 = inst_globals::lams::try_this_coe_string_suggestion_text
+Lean.Meta.Tactic.TryThis.instToMessageDataSuggestion._lam_0 = inst_globals::lams::try_this_to_message_data_suggestion
+Lean.Meta.Tactic.TryThis.instCoeSuggestionTextSuggestion._lam_0 = inst_globals::lams::try_this_coe_suggestion_text_suggestion
+Lean.Meta.Hint.instCoeSuggestionTextSuggestion._lam_0 = inst_globals::lams::hint_coe_suggestion_text_suggestion
+Lean.Meta.Hint.instToMessageDataSuggestion._lam_0 = inst_globals::lams::hint_to_message_data_suggestion
+Lean.Meta.instToExprCoeFnType._lam_0 = inst_globals::lams::to_expr_coe_fn_type
+Lean.Meta.instToExprCoeFnInfo._lam_0 = inst_globals::lams::to_expr_coe_fn_info
+Lean.Meta.instMonadLCtxMetaM._lam_0 = inst_globals::lams::get_lctx (via Lean.Meta.MetaM)
+Lean.Meta.instMonadMCtxMetaM._lam_0 = inst_globals::lams::get_mctx (via Lean.Meta.MetaM)
+Lean.Meta.instMonadMCtxMetaM._lam_1 = inst_globals::lams::modify_mctx (via Lean.Meta.MetaM)
+Lean.Meta.instMonadEnvMetaM._lam_0 = inst_globals::lams::get_env (via Lean.Meta.MetaM)
+Lean.Meta.instMonadEnvMetaM._lam_1 = inst_globals::lams::modify_env (via Lean.Meta.MetaM)
+Lean.Meta.instMonadBacktrackSavedStateMetaM._lam_0 = inst_globals::lams::restore_state (via Lean.Meta.MetaM)
+# pending (init! would interpret: the module's other computed constants are not all Rust yet, coordinator Dec 10): Lean.Meta.eqnAffectingOptions = closed_terms::eqn_affecting_options
+Lean.Meta.mkInjectiveTheoremNameFor = injective::exports::mk_injective_theorem_name_for
+Lean.Meta.mkInjectiveEqTheoremNameFor = injective::exports::mk_injective_eq_theorem_name_for
+Lean.Meta.throwAppTypeMismatch = check::exports::throw_app_type_mismatch
+Lean.Meta.mkNoConfusion = app_builder::exports::mk_no_confusion
+Lean.Meta.mkProjections = structure::exports::mk_projections
+Lean.Meta.RecursorInfo.numParams = recursor_info::exports::num_params
+Lean.Meta.RecursorInfo.numIndices = recursor_info::exports::num_indices
+Lean.Meta.RecursorInfo.motivePos = recursor_info::exports::motive_pos
+Lean.Meta.RecursorInfo.firstIndexPos = recursor_info::exports::first_index_pos
+Lean.Meta.RecursorInfo.isMinor = recursor_info::exports::is_minor
+Lean.Meta.RecursorInfo.numMinors = recursor_info::exports::num_minors
+Lean.Meta.getMajorPos? = recursor_info::exports::get_major_pos_q
+Lean.Meta.Attribute.Recursor.getMajorPos = recursor_info::exports::attribute_recursor_get_major_pos
+Lean.Meta.isListLevelDefEqAux = expr_def_eq::exports::is_list_level_def_eq_aux
+Lean.Meta.getPPContext = basic_misc::exports::get_pp_context
+Lean.Meta.ppExprWithInfos = basic_misc::exports::pp_expr_with_infos
+Lean.Meta.ppExpr = basic_misc::exports::pp_expr
+Lean.Meta.setInlineAttribute = basic_misc::exports::set_inline_attribute
+Lean.Meta.etaExpand = basic_misc::exports::eta_expand
+Lean.FVarId.hasForwardDeps = basic_misc::exports::fvar_id_has_forward_deps
+Lean.Meta.mkAuxMVar = expr_def_eq::exports::mk_aux_mvar
+Lean.Meta.respectTransparencyAtTypes = expr_def_eq::exports::respect_transparency_at_types_core
+Lean.Meta.Tactic.TryThis.SuggestionStyle.error = try_this::exports::suggestion_style_error
+Lean.Meta.Tactic.TryThis.SuggestionStyle.warning = try_this::exports::suggestion_style_warning
+Lean.Meta.isHCongrReservedNameSuffix = congr_theorems::exports::is_hcongr_reserved_name_suffix
+Lean.Expr.instantiateLevelParams = level_params::exports::instantiate_level_params
+_private.Lean.Meta.Basic.0.Lean.Meta.withLocalContextImp = scoped::exports::with_local_context_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.withAuxDeclImp = scoped::exports::with_aux_decl_imp
+Lean.Meta.DiscrTree.empty = discr_tree::basic::exports::empty
+Lean.Meta.DiscrTree.insertKeyValue = discr_tree::basic::exports::insert_key_value
+_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes = discr_tree::basic::exports::create_nodes
+_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertAux = discr_tree::basic::exports::insert_aux
+_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertVal = discr_tree::basic::exports::insert_val
+Lean.Meta.recordSynthPendingFailure = basic_state::exports::record_synth_pending_failure
+_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAux = scoped::exports::forall_telescope_reducing_aux
+Lean.Meta.mkProjection = app_builder::exports::mk_projection
+Lean.Meta.ArgsPacker.numFuncs = args_packer::exports::num_funcs
+Lean.Meta.ArgsPacker.arities = args_packer::exports::arities
+Lean.Meta.ArgsPacker.onlyOneUnary = args_packer::exports::only_one_unary
+Lean.Meta.Closure.mkBinding = closure::exports::mk_binding_e
+Lean.Meta.Closure.mkLambda = closure::exports::mk_lambda_e
+Lean.Meta.Closure.mkForall = closure::exports::mk_forall_e
+Lean.Meta.SynthInstanceCache.rollBack = basic_state::exports::synth_instance_cache_roll_back
+Lean.Meta.collectAboveThreshold = diagnostics::exports::collect_above_threshold_e
+Lean.Meta.subCounters = diagnostics::exports::sub_counters
+Lean.Meta.canUnfold = get_unfoldable_const::exports::can_unfold
+Lean.Meta.mkHInjectiveTheoremNameFor = injective::exports::mk_h_injective_theorem_name_for
+Lean.Meta.DiscrTree.mkNoindexAnnotation = discr_tree::basic::exports::mk_noindex_annotation
+Lean.Meta.expandCoe = coe::exports::expand_coe
+Lean.Meta.unfoldDeclsFrom = transform::exports::unfold_decls_from
+Lean.Meta.unfoldIfArgIsAppOf = transform::exports::unfold_if_arg_is_app_of
+_private.Lean.Meta.Transform.0.Lean.Meta.unfoldIfArgIsAppOf.isInterestingArg = transform::exports::is_interesting_arg
+Lean.MessageData.ofLazyM = basic_misc::exports::message_data_of_lazy_m
+Lean.MessageData.ofLazyM._lam_0 = basic_misc::exports::of_lazy_m_lam_0
+Lean.MessageData.ofLazyM._lam_1 = basic_misc::exports::of_lazy_m_lam_1
+Lean.MessageData.ofLazyM._lam_2 = basic_misc::exports::of_lazy_m_lam_2
+Lean.PPContext.runCoreM = basic_misc::exports::pp_context_run_core_m
+Lean.PPContext.runMetaM = basic_misc::exports::pp_context_run_meta_m
+Lean.Meta.instantiateMVarsProfiling = basic_misc::exports::instantiate_mvars_profiling
+_private.Lean.Meta.LitValues.0.Lean.Meta.getFloatLit? = lit_values::exports::get_float_lit_q
+_private.Lean.Meta.LitValues.0.Lean.Meta.getFloat32Lit? = lit_values::exports::get_float32_lit_q
+Lean.Meta.getFloatValue? = lit_values::exports::get_float_value_q
+Lean.Meta.getFloat32Value? = lit_values::exports::get_float32_value_q
+Lean.Meta.isLitValue = lit_values::exports::is_lit_value
+Lean.Meta.normLitValue = lit_values::exports::norm_lit_value
+Lean.Meta.mkHCongrWithArityForConst? = congr_theorems::exports::mk_h_congr_with_arity_for_const_q
+Lean.Meta.mkCongrSimpForConst? = congr_theorems::exports::mk_congr_simp_for_const_q
+Lean.Meta.canUnfoldDefault = get_unfoldable_const::exports::can_unfold_default
+Lean.Meta.canUnfoldAtMatcher = get_unfoldable_const::exports::can_unfold_at_matcher
+Lean.Meta.mkCongrSimp? = congr_theorems::exports::mk_congr_simp_q
+Lean.Meta.addPPExplicitToExposeDiff = check::exports::add_pp_explicit_to_expose_diff
+Lean.Meta.mkUnfoldAxiomsNote = check::exports::mk_unfold_axioms_note
+Lean.Meta.mkHasTypeButIsExpectedMsg._redArg._lam_0 = check::exports::mk_has_type_lam_0 (via Lean.Meta.MetaM)
+Lean.Meta.mkHasTypeButIsExpectedMsg = check::exports::mk_has_type_but_is_expected_msg
+Lean.Meta.DiscrTree.Key.format = discr_tree::basic::exports::key_format
+Lean.Meta.mkDiagSynthPendingFailure = diagnostics::exports::mk_diag_synth_pending_failure
+Lean.Meta.DiscrTree.instInhabited = discr_tree::basic::exports::inst_inhabited
+Lean.Meta.mkCongrSimpCore? = congr_theorems::exports::mk_congr_simp_core_q
+Lean.Meta.Canonicalizer.CanonM.run' = canonicalizer::exports::canon_m_run_prime
+Lean.Meta.PProdN.genMk = prod_n::exports::gen_mk
+Lean.Meta.ArgsPacker.curryParam = args_packer::exports::curry_param
+Lean.Meta.mkAuxDefinitionFor = closure::exports::mk_aux_definition_for
+Lean.Meta.instantiateForallWithParamInfos = basic_misc::exports::instantiate_forall_with_param_infos
+Lean.Meta.getRatValue? = lit_values::exports::get_rat_value_q
+Lean.Meta.mapForallTelescope' = basic_misc::exports::map_forall_telescope_prime
+Lean.Meta.mapForallTelescope = basic_misc::exports::map_forall_telescope
+Lean.Meta.addDefaultInstance = instances::exports::add_default_instance
+Lean.MVarId.getMVarDependencies = collect_mvars::exports::get_mvar_dependencies
+Lean.Meta.addUnificationHint = unification_hint::exports::add_unification_hint
+Lean.Meta.withSharedCtorIndices = small_utils::exports::with_shared_ctor_indices
+Lean.Meta.SynthInstance.getInstances = synth_instance::exports::get_instances
+Lean.Meta.withRestoreOrSaveFull = basic_state::exports::with_restore_or_save_full
+Lean.Meta.mkLevelStuckErrorMessage = meta_basic::exports::mk_level_stuck_error_message
+Lean.Meta.mkLevelErrorMessage = meta_basic::exports::mk_level_error_message
+_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImp = meta_basic::exports::with_new_local_instances_imp
+_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstanceImp = meta_basic::exports::with_new_local_instance_imp
+Lean.Meta.DiscrTree.keysAsPattern = discr_tree::basic::exports::keys_as_pattern
+Lean.Meta.checkWithKernel = check::exports::check_with_kernel
+_private.Lean.Meta.Basic.0.Lean.Meta.setAllDiagRanges = realize::exports::set_all_diag_ranges
+Lean.Meta.realizeValue = realize::exports::realize_value
+Lean.Meta.realizeConst = realize::exports::realize_const
+Lean.Meta.whnfEasyCases = whnf::exports::whnf_easy_cases_e
+Lean.Meta.withNatValue = whnf::exports::with_nat_value_e
+Lean.Meta.reduceUnaryNatOp = whnf::exports::reduce_unary_nat_op_e
+Lean.Expr.ctorWeight = ac_lt::exports::ctor_weight
+Lean.Meta.withImplicitConfig = expr_def_eq::exports::with_implicit_config_e
+Lean.Meta.withExactInstancesConfig = expr_def_eq::exports::with_exact_instances_config_e
+Lean.Meta.isDefEqBindingDomain = expr_def_eq::exports::is_def_eq_binding_domain_e
+Lean.Meta.whenUndefDo = expr_def_eq::exports::when_undef_do_e
+Lean.Meta.instantiateLambdaWithParamInfos = basic_misc::exports::instantiate_lambda_with_param_infos
+Lean.Meta.orElse = basic_misc::exports::or_else
+Lean.Meta.checkpointDefEq = meta_basic::exports::checkpoint_def_eq_e
+Lean.Meta.MetaM.run = basic_misc::exports::meta_m_run
+Lean.Meta.MetaM.run' = basic_misc::exports::meta_m_run_prime
+Lean.Meta.getListLitOf? = lit_values::exports::get_list_lit_of_q
+Lean.Meta.getArrayLitOf? = lit_values::exports::get_array_lit_of_q
+Lean.Meta.DiscrTree.Key.arity = discr_tree::main::exports::key_arity_e
+Lean.Meta.DiscrTree.insertIfSpecific = discr_tree::main::exports::insert_if_specific
+Lean.Meta.throwLetTypeMismatchMessage = check::exports::throw_let_type_mismatch_message
+Lean.Meta.DiagSummary.isEmpty = diagnostics::exports::diag_summary_is_empty
+Lean.Meta.testHelper = match_util::exports::test_helper
+Lean.Meta.matchHelper? = match_util::exports::match_helper_q
+Lean.Meta.getGoalPrefix = pp_goal::exports::get_goal_prefix
+Lean.Meta.registerGetEqnsFn = eqns::exports::register_get_eqns_fn
+Lean.Meta.registerGetUnfoldEqnFn = eqns::exports::register_get_unfold_eqn_fn
+Lean.Meta.withEqnOptions = eqns::exports::with_eqn_options_e
+Lean.Meta.saveEqnAffectingOptions = eqns::exports::save_eqn_affecting_options
+Lean.Meta.withLCtx = generic::with_lctx
+Lean.Meta.withLCtx' = generic::with_lctx_prime
+Lean.Meta.withMCtx = generic::with_mctx
+Lean.Meta.withNewMCtxDepth = generic::with_new_mctx_depth
+Lean.Meta.withLocalInstances = generic::with_local_instances
+Lean.Meta.withIncRecDepth = generic::with_inc_rec_depth
+Lean.MVarId.withContext = generic::mvar_id_with_context
+Lean.Meta.withLocalDecl = generic::with_local_decl
+Lean.Meta.withLocalDeclD = generic::with_local_decl_d
+Lean.Meta.withLetDecl = generic::with_let_decl
+Lean.Meta.withNewLocalInstance = generic::with_new_local_instance
+Lean.Meta.withNewLocalInstances = generic::with_new_local_instances
+Lean.Meta.withTransparency = generic::with_transparency
+Lean.Meta.withDefault = generic::with_default
+Lean.Meta.withReducible = generic::with_reducible
+Lean.Meta.withReducibleAndInstances = generic::with_reducible_and_instances
+Lean.Meta.withImplicit = generic::with_implicit
+Lean.Meta.withAtLeastTransparency = generic::with_at_least_transparency
+Lean.Meta.withConfig = generic::with_config
+Lean.Meta.withConfigWithKey = generic::with_config_with_key
+Lean.Meta.withoutProofIrrelevance = generic::without_proof_irrelevance
+Lean.Meta.withAssignableSyntheticOpaque = generic::with_assignable_synthetic_opaque
+Lean.Meta.approxDefEq = generic::approx_def_eq
+Lean.Meta.fullApproxDefEq = generic::full_approx_def_eq
+Lean.Meta.withTrackingZetaDelta = generic::with_tracking_zeta_delta
+Lean.Meta.withFreshCache = generic::with_fresh_cache
+Lean.Meta.savingCache = generic::saving_cache
+Lean.Meta.withCanUnfoldPred = generic::with_can_unfold_pred
+Lean.Meta.withCanUnfoldAtMatcherPred = generic::with_can_unfold_at_matcher_pred
+Lean.Meta.withIncSynthPending = generic::with_inc_synth_pending
+Lean.Meta.withInTypeClassResolution = generic::with_in_type_class_resolution
+Lean.Meta.mapMetaM = generic::map_meta_m_e
+Lean.Meta.map1MetaM = generic::map1_meta_m_e
+Lean.Meta.map2MetaM = generic::map2_meta_m_e
+Lean.Meta.map3MetaM = generic::map3_meta_m_e
+Lean.Meta.mapError = generic::map_error
+Lean.Meta.prependError = generic::prepend_error
+Lean.Meta.orelseMergeErrors = generic::orelse_merge_errors
+Lean.Meta.liftMetaM = generic::lift_meta_m
+Lean.Meta.forallTelescope = generic::forall_telescope
+Lean.Meta.forallTelescopeReducing = generic::forall_telescope_reducing
+Lean.Meta.forallBoundedTelescope = generic::forall_bounded_telescope
+Lean.Meta.lambdaTelescope = generic::lambda_telescope
+Lean.Meta.lambdaBoundedTelescope = generic::lambda_bounded_telescope
+Lean.Meta.lambdaLetTelescope = generic::lambda_let_telescope
+Lean.Meta.letTelescope = generic::let_telescope
+Lean.Meta.letBoundedTelescope = generic::let_bounded_telescope
+Lean.Meta.mapLetDecl = generic::map_let_decl
+Lean.Meta.mapLetDeclZeta = generic::map_let_decl_zeta
+Lean.Meta.mapLetTelescope = generic::map_let_telescope
+Lean.Meta.mapLambdaLetTelescope = generic::map_lambda_let_telescope
+Lean.Meta.withAuxDecl = generic::with_aux_decl
+Lean.Meta.withExistingLocalDecls = generic::with_existing_local_decls
+Lean.Meta.withNewBinderInfos = generic::with_new_binder_infos
+Lean.Meta.withImplicitBinderInfos = generic::with_implicit_binder_infos
+Lean.Meta.withPrimedNames = generic::with_primed_names
+Lean.Meta.withTrackingZetaDeltaSet = generic::with_tracking_zeta_delta_set
+Lean.Meta.withZetaDeltaSet = generic::with_zeta_delta_set
+Lean.Meta.withoutModifyingMCtx = generic::without_modifying_mctx
+Lean.Meta.withReplaceFVarId = generic::with_replace_fvar_id
+Lean.Meta.isDefEqNoConstantApprox = generic::is_def_eq_no_constant_approx
+Lean.Meta.withErasedFVars = generic::with_erased_fvars
+Lean.Meta.withLocalDecls = generic::with_local_decls
+Lean.Meta.withLocalDeclsD = generic::with_local_decls_d
+Lean.Meta.withLocalDeclsDND = generic::with_local_decls_dnd
+Lean.MVarId.freshenLCtxUserNamesSinceIdx = generic::freshen_lctx_user_names_since_idx
+Lean.Meta.MetaM.toIO = basic_misc::exports::meta_m_to_io
+Lean.Meta.withLocalDeclNoLocalInstanceUpdate = basic_misc::exports::with_local_decl_no_local_instance_update
+Lean.Meta.AbstractMVars.abstractExprMVars = abstract_mvars::exports::abstract_expr_mvars_e
+Lean.Meta.AbstractMVars.mkFreshId = abstract_mvars::exports::mk_fresh_id_e
+Lean.Meta.AbstractMVars.mkFreshFVarId = abstract_mvars::exports::mk_fresh_fvar_id_e
+Lean.Expr.instantiateLevelParamsCore = level_params::exports::instantiate_level_params_core
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Expr.getMVarDependencies
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Expr.instantiateLevelParamsLean
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractNestedProofs.getLambdaBody
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractNestedProofs.visit
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.assignToConstFun
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.checkApp
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.checkAssignmentAux
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignmentQuick.check
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignmentQuick.checkImpl
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.run
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.throwCheckAssignmentFailure
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.throwOutOfScopeFVar
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.collectExpr
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.collectExprAux
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.collectLevel
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.collectLevelAux
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.mkNewLevelParam
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.mkNextUserName
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.mkValueTypeClosureAux
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.pickNextToProcess?
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.pickNextToProcessAux
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.preprocess
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.process
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.pushFVarArg
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.pushLocalDecl
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.pushToProcess
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.visitExpr
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.Closure.visitLevel
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.collectMVarsAtDecl
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.insertCore
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.instToFormat
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.instToFormatTrie
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.Trie.format
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.instOrElseMetaM
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.checkSystem
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.findEntry?
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.getEntry
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.getResult
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.isNewAnswer
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.main
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.mkTableKey
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.mkTableKeyFor
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.MkTableKey.normExpr
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.MkTableKey.normLevel
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.modifyTop
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.step
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.synth
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.tryAnswer
+# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.Waiter.isRoot
+Lean.Meta.DiscrTree.insert = discr_tree::main::exports::insert_e
+Lean.Meta.DiscrTree.instInhabitedTrie = discr_tree::basic::exports::inst_inhabited_trie
+Lean.Meta.DiscrTree.format = discr_tree::basic::exports::format_e
+Lean.Meta.withInstancesTypeCheckNote = generic::with_instances_type_check_note
+Lean.Meta.getDefaultInstancesPriorities = generic::get_default_instances_priorities
+Lean.Meta.getDefaultInstances = generic::get_default_instances
+Lean.Meta.Instances.erase = generic::instances_erase
+Lean.Meta.forEachSorryM = generic::for_each_sorry_m
+Lean.Declaration.forEachSorryM = generic::declaration_for_each_sorry_m
+Lean.Meta.getHaveTelescopeInfo = have_telescope::exports::get_have_telescope_info_e
+Lean.Meta.HaveTelescopeInfo.computeFixedUsed = have_telescope::exports::compute_fixed_used_e
+_private.Lean.Meta.HaveTelescope.0.Lean.Meta.SimpHaveResult.toResult = have_telescope::exports::simp_have_result_to_result
+Lean.Meta.abstractProof = generic::abstract_proof
+Lean.Meta.instantiateStructDefaultValueFn? = generic::instantiate_struct_default_value_fn_q
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Canonicalizer.CanonM.run
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.check
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.checkFVar
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.checkMVar
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.foldM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.foldValuesM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.mapArrays
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.mapArraysM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.Trie.foldM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.forEachExpr
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.simpHaveTelescope
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.addAnswer
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.consume
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.generate
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.getNextToResume
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.getSubgoals
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.getTop
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.instInhabitedSynthM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.mkGeneratorNode?
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.newSubgoal
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.resume
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.tryResolve
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.wakeUp
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.TryThis.instCoeHeadTSyntaxConsSyntaxNodeKindNilSuggestionText
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.TryThis.SuggestionStyle.value
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitForall
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitLambda
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitLet
+Lean.Meta.instMonadMetaM._lam_0 = basic_misc::exports::inst_monad_meta_m_pure
+Lean.Meta.instMonadMetaM._lam_1 = basic_misc::exports::inst_monad_meta_m_bind
+Lean.Meta.instInhabitedMetaM._redArg._lam_0 = basic_misc::exports::inst_inhabited_meta_m_lam
+Lean.Meta.instInhabitedMetaM = basic_misc::exports::inst_inhabited_meta_m
+Lean.Meta.instInhabitedMetaM._redArg = basic_misc::exports::inst_inhabited_meta_m_red_arg
+Lean.Meta.forEachExpr' = generic::for_each_expr_prime
+Lean.Meta.DiscrTree.Trie.foldValuesM = generic::trie_fold_values_m
+Lean.Meta.DiscrTree.Trie.mapArraysM = generic::trie_map_arrays_m
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.findCached?
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.cache
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.simpAssignmentArgAux
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.getDefEqCacheKind
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkCacheKey
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.getCachedResult
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.cacheResult
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.forgetPos
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLambdaWithPos
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseForallWithPos
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLetWithPos
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseChildrenWithPos
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLambda
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseForall
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLet
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseChildren
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.CanUnfoldPredicateConfig.atMatcher
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.isLevelDefEqAux
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.synthPending
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.savingCacheImpl
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeImp
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.forallBoundedTelescopeImp
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.approxDefEqImp
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.fullApproxDefEqImp
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.MVarId.checkedAssign
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.getStructuralRecArgPos?
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.WHNF.0.Lean.Meta.matchConstAux
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.WHNF.0.Lean.Meta.cleanupNatOffsetMajor
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.WHNF.0.Lean.Meta.deltaDefinition
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.WHNF.0.Lean.Meta.unfoldNestedDIte
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.WHNF.0.Lean.Meta.cached?
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveTheoremType?
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Injective.0.Lean.Meta.throwInjectiveTheoremFailure
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Injective.0.Lean.Meta.mkInjectiveEqTheoremType?
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Injective.0.Lean.Meta.andProjections
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.shouldAddAsStar
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.pushWildcards
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.getMatchKeyArgs
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.getUnifyKeyArgs
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.getMatchRoot
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.UnificationHint.0.Lean.Meta.config
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.UnificationHint.0.Lean.Meta.validateHint
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.UnificationHint.0.Lean.Meta.getRecordedHints
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.CongrTheorems.0.Lean.Meta.addPrimeToFVarUserNames
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.CongrTheorems.0.Lean.Meta.setBinderInfosD
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Expr.instantiateLevelParamsHook
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.SynthInstance.0.Lean.Meta.panicCacheHitDiffers
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.BinderNameHint.0.Lean.enterScope
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.BinderNameHint.0.Lean.makeFresh
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.whenCheck
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.withLetFVars
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.incCount
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Offset.0.Lean.Meta.withInstantiatedMVars
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ForEachExpr.0.Lean.Meta.shouldInferBinderName
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.AppBuilder.0.Lean.Meta.mkListLitAux
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.FunInfo.0.Lean.Meta.whenHasVar
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Meta.lensCoord
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Meta.lensAux
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.replaceSubexpr
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Meta.viewCoordAux
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Meta.foldAncestorsAux
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Meta.foldAncestors
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Core.viewCoordRaw
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Core.viewSubexpr
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Core.viewBindersCoord
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Core.viewBinders
+# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Core.numBinders
+
+# build track (session 4653518b): Lean.Meta.Transform, Hint, CollectMVars, Sorry and Structure (from elaborator core, Dec 10).
+Lean.Meta.collectMVars = collect_mvars::exports::collect_mvars
+Lean.Meta.Hint.mkSuggestionsMessage = hint::exports::mk_suggestions_message
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitChars = hint::exports::split_chars
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.maxDiff = hint::exports::max_diff
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinEdits = hint::exports::join_edits
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinCharDiff = hint::exports::join_char_diff
+_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitWordsAux = hint::exports::split_words_aux
+_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.sameParams = structure::exports::eta_struct_same_params
+_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr = structure::exports::eta_struct_get_projected_expr
+# unreferenced (oracle refscan f15534b0: name mode finds only Transform.c's own code; the module mode's outside hits are other modules' own `___at___` specializations): Lean.Core.transform
+# unreferenced (oracle refscan f15534b0: Core.transform's own part): _private.Lean.Meta.Transform.0.Lean.Core.transform.visit
+# unreferenced (oracle refscan f15534b0: Core.transform's own part): _private.Lean.Meta.Transform.0.Lean.Core.transform.visit.visitPost
+# unreferenced (oracle refscan f15534b0: name mode finds only Transform.c's own code; the module mode's outside hits are other modules' own `___at___` specializations): Lean.Meta.transform
+# unreferenced (oracle refscan f15534b0: referenced only by Meta.transform in Transform.c): Lean.Meta.transformWithCache
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitPost
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitLet
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitLambda
+# unreferenced (oracle refscan f15534b0: transformWithCache's own part): _private.Lean.Meta.Transform.0.Lean.Meta.transformWithCache.visit.visitForall
+# unreferenced (oracle refscan f15534b0: referenced only by getMVarsAtDecl, which is On): Lean.Meta.collectMVarsAtDecl
+# unreferenced (oracle refscan f15534b0: no reference): Lean.Expr.getMVarDependencies
+# unreferenced (oracle refscan f15534b0: referenced only by getMVarDependencies, which is On): _private.Lean.Meta.CollectMVars.0.go
+# unreferenced (oracle refscan f15534b0: referenced only by getMVarDependencies, which is On): _private.Lean.Meta.CollectMVars.0.addMVars
+# unreferenced (oracle refscan f15534b0: no caller outside Sorry.c in Lean's or Mathlib's C or slean's Rust; other modules compile their own specializations): Lean.Meta.forEachSorryM
+# unreferenced (oracle refscan f15534b0: no caller outside Sorry.c in Lean's or Mathlib's C or slean's Rust; other modules compile their own specializations): Lean.Declaration.forEachSorryM
+# unreferenced (oracle refscan f15534b0: no caller outside Structure.c; slean-pp imports the Delaborator's own specialization): Lean.Meta.instantiateStructDefaultValueFn?
+# unreferenced (oracle refscan f15534b0: instantiateStructDefaultValueFn?'s own part): _private.Lean.Meta.Structure.0.Lean.Meta.instantiateStructDefaultValueFn?.go?
+Lean.Meta.instBEqExprConfigCacheKey._lam_0 = basic_misc::exports::inst_beq_expr_config_cache_key_lam
+Lean.Meta.instBEqExprConfigCacheKey = basic_misc::exports::inst_beq_expr_config_cache_key
+Lean.Meta.instHashableExprConfigCacheKey._private_1 = basic_misc::exports::hash_expr_config_cache_key
+Lean.Meta.instHashableExprConfigCacheKey = basic_misc::exports::inst_hashable_expr_config_cache_key
+Lean.Meta.instHashableInfoCacheKey._private_1 = basic_misc::exports::hash_info_cache_key
+Lean.Meta.instHashableInfoCacheKey = basic_misc::exports::inst_hashable_info_cache_key
+Lean.Meta.instHashableDefEqCacheKey._private_1 = basic_misc::exports::hash_def_eq_cache_key
+Lean.Meta.instHashableDefEqCacheKey = basic_misc::exports::inst_hashable_def_eq_cache_key
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractMVars.instMonadMCtxM
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instDecidableEqProjReductionKind
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instInhabitedConfigWithKey
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.instDecidableLtKey
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instBEqInstanceEntry
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.RecursorInfo.instToString
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalBitVec
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalFinOfNeZeroNat
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalList
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instReduceEvalOption
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM
+# unreferenced (oracle refscan 3c4090dc: no reference in slean or Mathlib's compiled code): Lean.Meta.instToFormatUnificationHints
+Lean.Meta.Canonicalizer.instBEqExprVisited._lam_0 = canonicalizer::exports::expr_visited_beq
+Lean.Meta.Canonicalizer.instBEqExprVisited = canonicalizer::exports::inst_beq_expr_visited
+Lean.Meta.Canonicalizer.instHashableExprVisited._lam_0 = canonicalizer::exports::expr_visited_hash
+Lean.Meta.Canonicalizer.instHashableExprVisited = canonicalizer::exports::inst_hashable_expr_visited
+Lean.Meta.viewSubexpr = generic::view_subexpr
+Lean.Meta.instMonadMetaM = inst_globals::inst_monad_meta_m
+Lean.Meta.instAddMessageContextMetaM = inst_globals::inst_add_message_context_meta_m
+Lean.Meta.instAlternativeMetaM._lam_0 = inst_globals::inst_alternative_meta_m_failure
+Lean.Meta.instAlternativeMetaM = inst_globals::inst_alternative_meta_m
+_private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport = realize::exports::realize_value_realize_and_report
+_private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport = realize::exports::realize_const_realize_and_report
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.1288692271._hygCtx._hyg.4 = options_startup::init_fn_max_synth_pending_depth
+# pending (startup, off until its landing gate): _private.Lean.Meta.Coe.0.Lean.Meta.initFn._@.Lean.Meta.Coe.1330821246._hygCtx._hyg.4 = options_startup::init_fn_auto_lift
+# pending (startup, off until its landing gate): _private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.4151801446._hygCtx._hyg.4 = options_startup::init_fn_gen_injectivity
+# pending (startup, off until its landing gate): _private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.3022255136._hygCtx._hyg.4 = options_startup::init_fn_synth_instance_check_synth_order
+# pending (startup, off until its landing gate): _private.Lean.Meta.TryThis.0.Lean.Meta.Tactic.TryThis.initFn._@.Lean.Meta.TryThis.1556063926._hygCtx._hyg.4 = options_startup::init_fn_format_input_width
+Lean.Expr.collectFVars = collect_fvars::exports::expr_collect_fvars
+Lean.LocalDecl.collectFVars = collect_fvars::exports::local_decl_collect_fvars
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.instHashableKey = discr_tree::types::exports::inst_hashable_key
+# unreferenced (oracle refscan d7ec34b4: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImpAux
+# pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instInhabitedState = canonicalizer::exports::inst_inhabited_state
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Meta.viewAux

@@ -1,0 +1,4 @@
+{"module": "Lake.Toml.Elab.Expression", "symbols": [
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Toml.Elab.Expression","form":"init","modules":1,"references":1,"symbol":"initialize_Lake_Toml_Elab_Expression"},
+{"boxed":"l_Lake_Toml_elabToml___boxed","by_library":{"Lake":1},"decl":"Lake.Toml.elabToml","form":"call","modules":1,"references":1,"symbol":"l_Lake_Toml_elabToml"}
+]}

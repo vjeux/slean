@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.DiscrTree", "symbols": [
+{"boxed":null,"by_library":{"Lean":5,"Mathlib":3},"decl":"Lean.Meta.DiscrTree","form":"init","modules":8,"references":8,"symbol":"initialize_Lean_Meta_DiscrTree"}
+]}

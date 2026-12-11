@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.AC.Main", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.AC.Main":3},"ctor":"Lean.Meta.AC.PreContext.mk","field_reads":{"assoc":{"Lean.Meta.Tactic.AC.Main":1},"comm":{"Lean.Meta.Tactic.AC.Main":3},"idem":{"Lean.Meta.Tactic.AC.Main":3},"op":{"Lean.Meta.Tactic.AC.Main":6}},"fields":["id","op","assoc","comm","idem"],"matched_by":{"Lean.Meta.Tactic.AC.Main":9}}],"type":"Lean.Meta.AC.PreContext"},
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.AC.Main":1},"ctor":"Lean.Meta.AC.PreExpr.op","field_reads":{"lhs":{"Lean.Meta.Tactic.AC.Main":2},"rhs":{"Lean.Meta.Tactic.AC.Main":2}},"fields":["lhs","rhs"],"matched_by":{"Lean.Meta.Tactic.AC.Main":2}},{"built_by":{"Lean.Meta.Tactic.AC.Main":2},"ctor":"Lean.Meta.AC.PreExpr.var","field_reads":{"e":{"Lean.Meta.Tactic.AC.Main":2}},"fields":["e"],"matched_by":{"Lean.Meta.Tactic.AC.Main":2}}],"type":"Lean.Meta.AC.PreExpr"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Linter.CodeQuality.Frontend", "types": [
+{"ctors":[{"built_by":{"Lean.Linter.CodeQuality.Frontend":1},"ctor":"Lean.Linter.CodeQuality.CheckResult.mk","field_reads":{},"fields":["entries","errors"],"matched_by":{}}],"type":"Lean.Linter.CodeQuality.CheckResult"},
+{"ctors":[{"built_by":{"Lean.Linter.CodeQuality.Frontend":2},"ctor":"Lean.Linter.CodeQuality.NamedPackageCheck.mk","field_reads":{"declName":{"Lean.Linter.CodeQuality.Frontend":3},"toPackageCheck":{"Lean.Linter.CodeQuality.Frontend":1}},"fields":["toPackageCheck","declName"],"matched_by":{"Lean.Linter.CodeQuality.Frontend":4}}],"type":"Lean.Linter.CodeQuality.NamedPackageCheck"}
+]}

@@ -1,0 +1,7 @@
+{"module": "Lean.OriginalConstKind", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.OriginalConstKind","form":"init","modules":6,"references":7,"symbol":"initialize_Lean_OriginalConstKind"},
+{"boxed":null,"by_library":{"ImportGraph":2,"Lean":6},"decl":"Lean.getOriginalConstKind?","form":"call","modules":7,"references":8,"symbol":"l_Lean_getOriginalConstKind_x3f"},
+{"boxed":"l_Lean_wasOriginallyDefn___boxed","by_library":{"Lean":1},"decl":"Lean.wasOriginallyDefn","form":"call","modules":1,"references":1,"symbol":"l_Lean_wasOriginallyDefn"},
+{"boxed":"l_Lean_wasOriginallyTheorem___boxed","by_library":{"Batteries":2,"Lean":11},"decl":"Lean.wasOriginallyTheorem","form":"call","modules":8,"references":13,"symbol":"l_Lean_wasOriginallyTheorem"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt","form":"global","modules":1,"references":5,"symbol":"l___private_Lean_OriginalConstKind_0__Lean_privateConstKindsExt"}
+]}

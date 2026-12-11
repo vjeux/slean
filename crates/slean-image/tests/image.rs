@@ -1,0 +1,606 @@
+//! Heap images on slean-rt's own runtime, against the reference toolchain's .olean files: an
+//! object graph referencing an imported region round-trips through an image (mapped at its base
+//! address, and relocated when that address is taken), fingerprints are checked, and the import
+//! cache externs hit only on an identical key.
+
+use slean_image::{
+    load_image, note_native_library, save_image, slean_import_image_load,
+    slean_import_image_native_inits, slean_import_image_save,
+};
+use slean_olean_abi::externs::{dep_regions, lean_compacted_region_read};
+use slean_rt::lean::*;
+use slean_term::hash::{ANONYMOUS_NAME_HASH, lean_string_hash, name_str_hash};
+use std::ffi::{CStr, c_void};
+use std::path::PathBuf;
+use std::sync::Once;
+
+// Lean's `Init` exports that slean-rt's runtime refers to (the tests link no compiled Lean code).
+
+/// `IO.userError s`.
+///
+/// # Safety
+/// `s` must be an owned Lean string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        let e = lean_alloc_ctor(18, 1, 0);
+        lean_ctor_set(e, 0, s);
+        e
+    }
+}
+
+/// `IO.eprintln s`.
+///
+/// # Safety
+/// `s` must be an owned Lean string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        eprintln!("{}", str_of(s));
+        lean_dec(s);
+        lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+/// `IO.FS.Stream.ofHandle h` (the handle itself here).
+///
+/// # Safety
+/// `h` must be an owned Lean object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
+    h
+}
+
+fn init() {
+    static INIT: Once = Once::new();
+    // SAFETY: initializes slean-rt once for the test process.
+    INIT.call_once(|| unsafe { lean_initialize_runtime_module() });
+}
+
+/// A Lean toolchain's `lib/lean`: `LEAN_SYSROOT`, else `lean --print-prefix`, else the Lean build
+/// of this workspace (`target/lean4`, which `cargo xtask lean-build` builds).
+fn lib_lean() -> PathBuf {
+    if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
+        return PathBuf::from(p).join("lib").join("lean");
+    }
+    if let Ok(out) = std::process::Command::new("lean")
+        .arg("--print-prefix")
+        .output()
+        && out.status.success()
+    {
+        return PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
+            .join("lib")
+            .join("lean");
+    }
+    let built = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/lean4/build/release/stage1/lib/lean");
+    assert!(
+        built.join("Init").join("Prelude.olean").exists(),
+        "Lean toolchain not found: set LEAN_SYSROOT, put `lean` on PATH or build Lean (`cargo xtask lean-build`)"
+    );
+    built
+}
+
+unsafe fn str_of(s: *mut lean_object) -> String {
+    unsafe {
+        CStr::from_ptr(lean_string_cstr(s) as *const std::ffi::c_char)
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+unsafe fn mk_name(dotted: &str) -> *mut lean_object {
+    unsafe {
+        let mut n = lean_box(0);
+        let mut h = ANONYMOUS_NAME_HASH;
+        for part in dotted.split('.') {
+            h = name_str_hash(h, lean_string_hash(part));
+            let o = lean_alloc_ctor(1, 2, 8);
+            lean_ctor_set(o, 0, n);
+            lean_ctor_set(o, 1, mk_string(part));
+            lean_ctor_set_uint64(o, 16, h);
+            n = o;
+        }
+        n
+    }
+}
+
+/// An array of owned items.
+unsafe fn mk_array(items: Vec<*mut lean_object>) -> *mut lean_object {
+    unsafe {
+        let a = lean_alloc_array(items.len(), items.len());
+        for (i, x) in items.into_iter().enumerate() {
+            *lean_array_cptr(a).add(i) = x;
+        }
+        a
+    }
+}
+
+unsafe fn io_value(r: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        if !lean_io_result_is_ok(r) {
+            let e = lean_ctor_get(r, 0);
+            panic!("IO error: {}", str_of(lean_ctor_get(e, 0)));
+        }
+        let v = lean_io_result_get_value(r);
+        lean_inc(v);
+        lean_dec(r);
+        v
+    }
+}
+
+/// `Init.Prelude`'s region (a single part), read as `importModules` does.
+unsafe fn read_prelude() -> *mut lean_object {
+    unsafe {
+        let f = lib_lean().join("Init").join("Prelude.olean");
+        let name = mk_string(f.to_str().unwrap());
+        let deps = mk_array(vec![]);
+        let pair = io_value(lean_compacted_region_read(name, deps, lean_box(0)));
+        lean_dec(name);
+        lean_dec(deps);
+        let region = lean_ctor_get(pair, 1);
+        lean_inc(region);
+        lean_dec(pair);
+        region
+    }
+}
+
+unsafe extern "C" fn add_fn(x: *mut lean_object, y: *mut lean_object) -> *mut lean_object {
+    unsafe { lean_nat_add(x, y) }
+}
+
+/// A graph with one object of every kind an environment holds, and a pointer into `region`.
+unsafe fn sample_graph(region: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        let module_root = lean_ctor_get(region, 1);
+        let big = lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr());
+        let nats = mk_array(vec![lean_box(7), big]);
+        let rf = lean_st_mk_ref(mk_string("in a ref"));
+        let clo = lean_alloc_closure(add_fn as *mut c_void, 2, 1);
+        lean_closure_set(clo, 0, lean_box(40));
+        let th = lean_thunk_pure(mk_string("thunk value"));
+        let o = lean_alloc_ctor(3, 6, 8);
+        lean_ctor_set(o, 0, module_root);
+        lean_ctor_set(o, 1, mk_string("fresh string"));
+        lean_ctor_set(o, 2, nats);
+        lean_ctor_set(o, 3, rf);
+        lean_ctor_set(o, 4, clo);
+        lean_ctor_set(o, 5, th);
+        lean_ctor_set_uint64(o, 6 * 8, 0xfeed_beef);
+        o
+    }
+}
+
+/// Checks that `img` (from an image) has the contents of `orig`'s sample graph.
+unsafe fn check_graph(img: *mut lean_object, orig: *mut lean_object) {
+    unsafe {
+        assert_ne!(img, orig);
+        assert_eq!(lean_ptr_tag(img), 3);
+        assert!(!lean_has_rc(img), "image objects are persistent");
+        // the dependency region's object is referenced, not copied
+        assert_eq!(lean_ctor_get(img, 0), lean_ctor_get(orig, 0));
+        assert_eq!(str_of(lean_ctor_get(img, 1)), "fresh string");
+        let nats = lean_ctor_get(img, 2);
+        assert_eq!(lean_array_get_core(nats, 0), lean_box(7));
+        let big = lean_array_get_core(nats, 1);
+        assert!(lean_nat_eq(
+            big,
+            lean_array_get_core(lean_ctor_get(orig, 2), 1)
+        ));
+        let rf = lean_ctor_get(img, 3);
+        assert_eq!(lean_ptr_tag(rf), LeanRef);
+        assert_eq!(str_of((*lean_to_ref(rf)).m_value), "in a ref");
+        let clo = lean_ctor_get(img, 4);
+        assert_eq!(lean_closure_fun(clo), add_fn as *mut c_void);
+        assert_eq!(lean_closure_get(clo, 0), lean_box(40));
+        lean_inc(clo);
+        let r = lean_apply_1(clo, lean_box(2));
+        assert_eq!(r, lean_box(42));
+        assert_eq!(str_of(lean_thunk_get(lean_ctor_get(img, 5))), "thunk value");
+        assert_eq!(lean_ctor_get_uint64(img, 6 * 8), 0xfeed_beef);
+    }
+}
+
+fn temp_dir(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("slean-image-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// spec 011 FR6: images map back the saved graph exactly, or refuse to save.
+#[test]
+fn graph_round_trips_mapped_and_relocated() {
+    init();
+    unsafe {
+        let region = read_prelude();
+        let regions = mk_array(vec![region]);
+        let orig = sample_graph(lean_array_get_core(regions, 0));
+        let dir = temp_dir("roundtrip");
+        let path = dir.join("g.img");
+        save_image(&path, "fp-1", orig, dep_regions(regions)).unwrap();
+
+        let img = load_image(&path, "fp-1", dep_regions(regions)).expect("image loads");
+        check_graph(img, orig);
+
+        // the base address is now taken by the first load: the second one relocates
+        let img2 = load_image(&path, "fp-1", dep_regions(regions)).expect("relocated image loads");
+        assert_ne!(img2, img);
+        check_graph(img2, orig);
+
+        assert!(load_image(&path, "fp-2", dep_regions(regions)).is_none());
+        assert!(load_image(&dir.join("missing.img"), "fp-1", dep_regions(regions)).is_none());
+        std::fs::write(dir.join("torn.img"), b"olean").unwrap();
+        assert!(load_image(&dir.join("torn.img"), "fp-1", dep_regions(regions)).is_none());
+
+        // A dependency region away from its base address (a second copy of Init.Prelude: the
+        // first holds the base): the image's pointers into it follow it, through the image's
+        // relocation table, both when the image maps at its base and when it is relocated too.
+        let moved = read_prelude();
+        let mregions = mk_array(vec![moved]);
+        let deps = dep_regions(mregions);
+        assert_ne!(
+            deps[0].begin, deps[0].base_addr,
+            "the second copy is relocated"
+        );
+        let morig = sample_graph(lean_array_get_core(mregions, 0));
+        let mpath = dir.join("moved.img");
+        save_image(&mpath, "fp-m", morig, dep_regions(mregions)).unwrap();
+        for _ in 0..2 {
+            let mimg = load_image(&mpath, "fp-m", dep_regions(mregions)).expect("image loads");
+            check_graph(mimg, morig);
+        }
+        lean_dec(morig);
+        lean_dec(orig);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+/// spec 011 FR6: images map back the saved graph exactly, or refuse to save.
+#[test]
+fn external_objects_cannot_be_saved() {
+    init();
+    unsafe {
+        unsafe extern "C-unwind" fn fin(_: *mut c_void) {}
+        unsafe extern "C-unwind" fn each(_: *mut c_void, _: b_lean_obj_arg) {}
+        let cls = lean_register_external_class(Some(fin), Some(each));
+        let ext = lean_alloc_external(cls, std::ptr::null_mut());
+        let dir = temp_dir("external");
+        let path = dir.join("e.img");
+        assert!(save_image(&path, "fp", ext, vec![]).is_err());
+        assert!(!path.exists());
+        lean_dec(ext);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+/// spec 011 FR1, FR5: hits only for identical keys (a rewritten region file misses), and a damaged image's reject line names its reason.
+#[test]
+fn import_cache_hits_only_identical_keys() {
+    init();
+    unsafe {
+        let dir = temp_dir("cache");
+        // SAFETY: the only test of this binary that reads these variables.
+        std::env::set_var("SLEAN_IMAGE_DIR", &dir);
+        let region = read_prelude();
+        let regions = mk_array(vec![region]);
+        let imports = mk_array(vec![mk_name("Init.Prelude")]);
+        let names = mk_array(vec![mk_name("Init.Prelude")]);
+        let opts = lean_box(0);
+        let env = sample_graph(lean_array_get_core(regions, 0));
+
+        let miss = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        assert!(lean_is_scalar(miss), "nothing cached yet");
+        // the first miss only leaves a marker, the second one saves
+        let saved = io_value(slean_import_image_save(
+            imports, opts, 0, 3, names, regions, env,
+        ));
+        assert_eq!(saved, lean_box(0));
+        let miss = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        assert!(lean_is_scalar(miss));
+        let saved = io_value(slean_import_image_save(
+            imports, opts, 0, 3, names, regions, env,
+        ));
+        assert_eq!(saved, lean_box(1));
+        let files: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(files.len(), 1, "{files:?}");
+        assert!(files[0].ends_with(".img"));
+
+        let hit = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        assert_eq!(lean_obj_tag(hit), 1);
+        check_graph(lean_ctor_get(hit, 0), env);
+
+        // any part of the key differing misses
+        let other = io_value(slean_import_image_load(imports, opts, 1, 3, names, regions));
+        assert!(lean_is_scalar(other));
+        let other = io_value(slean_import_image_load(imports, opts, 0, 2, names, regions));
+        assert!(lean_is_scalar(other));
+        let names2 = mk_array(vec![mk_name("Init.Core")]);
+        let other = io_value(slean_import_image_load(
+            imports, opts, 0, 3, names2, regions,
+        ));
+        assert!(lean_is_scalar(other));
+
+        // `always` saves on the first miss
+        std::env::set_var("SLEAN_IMAGES", "always");
+        let saved = io_value(slean_import_image_save(
+            imports, opts, 5, 3, names, regions, env,
+        ));
+        assert_eq!(saved, lean_box(1));
+        let hit = io_value(slean_import_image_load(imports, opts, 5, 3, names, regions));
+        assert_eq!(lean_obj_tag(hit), 1);
+
+        std::env::set_var("SLEAN_IMAGES", "0");
+        let off = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        assert!(lean_is_scalar(off));
+
+        // A region file replaced by the same bytes with its modification time restored (what an
+        // archive extractor does) no longer matches: its change time moved.
+        std::env::set_var("SLEAN_IMAGES", "always");
+        let copy = dir.join("Prelude.olean");
+        let src = lib_lean().join("Init").join("Prelude.olean");
+        std::fs::copy(&src, &copy).unwrap();
+        let cname = mk_string(copy.to_str().unwrap());
+        let cdeps = mk_array(vec![]);
+        let pair = io_value(lean_compacted_region_read(cname, cdeps, lean_box(0)));
+        let cregion = lean_ctor_get(pair, 1);
+        lean_inc(cregion);
+        let cregions = mk_array(vec![cregion]);
+        let cenv = sample_graph(cregion);
+        let saved = io_value(slean_import_image_save(
+            imports, opts, 7, 3, names, cregions, cenv,
+        ));
+        assert_eq!(saved, lean_box(1));
+        let hit = io_value(slean_import_image_load(
+            imports, opts, 7, 3, names, cregions,
+        ));
+        assert_eq!(lean_obj_tag(hit), 1);
+        // rewritten in place: same inode, size and (restored) modification time
+        use std::os::unix::fs::MetadataExt;
+        let before = std::fs::metadata(&copy).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&copy, std::fs::read(&src).unwrap()).unwrap();
+        let f = std::fs::File::options().append(true).open(&copy).unwrap();
+        f.set_modified(before.modified().unwrap()).unwrap();
+        let after = std::fs::metadata(&copy).unwrap();
+        assert_eq!(
+            (after.ino(), after.len(), after.modified().unwrap()),
+            (before.ino(), before.len(), before.modified().unwrap())
+        );
+        assert_ne!(
+            (after.ctime(), after.ctime_nsec()),
+            (before.ctime(), before.ctime_nsec())
+        );
+        // the region as mapped before still has its recorded identity (its bytes are unchanged
+        // in memory), so the image still matches it in this process
+        let still = io_value(slean_import_image_load(
+            imports, opts, 7, 3, names, cregions,
+        ));
+        assert_eq!(lean_obj_tag(still), 1);
+        // a process reading the rewritten file maps it under its new identity, and misses
+        let pair2 = io_value(lean_compacted_region_read(cname, cdeps, lean_box(0)));
+        let cregion2 = lean_ctor_get(pair2, 1);
+        lean_inc(cregion2);
+        let cregions2 = mk_array(vec![cregion2]);
+        let miss = io_value(slean_import_image_load(
+            imports, opts, 7, 3, names, cregions2,
+        ));
+        assert!(lean_is_scalar(miss), "a replaced region file must miss");
+
+        // a damaged image is rejected, and the log line says why
+        let log = dir.join("events.log");
+        std::env::set_var("SLEAN_IMAGE_LOG", &log);
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.extension().is_some_and(|x| x == "img") {
+                std::fs::write(&p, b"not an image").unwrap();
+            }
+        }
+        let miss = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        assert!(lean_is_scalar(miss), "a damaged image must not load");
+        let events = std::fs::read_to_string(&log).unwrap();
+        let reject = events
+            .lines()
+            .find(|l| l.starts_with("reject "))
+            .expect("a reject line");
+        assert!(
+            reject
+                .splitn(4, ' ')
+                .nth(3)
+                .is_some_and(|why| !why.is_empty()),
+            "the reject line names its reason: {reject}"
+        );
+        std::env::remove_var("SLEAN_IMAGE_LOG");
+
+        std::env::remove_var("SLEAN_IMAGES");
+        std::env::remove_var("SLEAN_IMAGE_DIR");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+static EVALS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A thunk's code: counts its evaluations and returns its fixed argument plus 1.
+unsafe extern "C" fn counted_fn(x: *mut lean_object, _unit: *mut lean_object) -> *mut lean_object {
+    EVALS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    unsafe { lean_nat_add(x, lean_box(1)) }
+}
+
+/// spec 011 FR6: images map back the saved graph exactly, or refuse to save.
+#[test]
+fn unevaluated_thunks_stay_unevaluated() {
+    init();
+    unsafe {
+        let clo = lean_alloc_closure(counted_fn as *mut c_void, 2, 1);
+        lean_closure_set(clo, 0, lean_box(41));
+        let th = lean_mk_thunk(clo);
+        // two references to the same thunk, and a second, equal thunk: one evaluation each
+        let clo2 = lean_alloc_closure(counted_fn as *mut c_void, 2, 1);
+        lean_closure_set(clo2, 0, lean_box(41));
+        let th2 = lean_mk_thunk(clo2);
+        lean_inc(th);
+        let root = mk_array(vec![th, th, th2]);
+        let dir = temp_dir("lazy");
+        let path = dir.join("t.img");
+        save_image(&path, "fp", root, vec![]).unwrap();
+        assert_eq!(
+            EVALS.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "saving forced a thunk"
+        );
+        let img = load_image(&path, "fp", vec![]).expect("image loads");
+        let (a, b, c) = (
+            lean_array_get_core(img, 0),
+            lean_array_get_core(img, 1),
+            lean_array_get_core(img, 2),
+        );
+        assert_eq!(a, b, "sharing is kept");
+        assert_ne!(a, c, "distinct thunks are not merged");
+        assert!(
+            (*lean_to_thunk(a))
+                .m_value
+                .load(std::sync::atomic::Ordering::Acquire)
+                .is_null()
+        );
+        assert_eq!(lean_thunk_get(a), lean_box(42));
+        assert_eq!(lean_thunk_get(b), lean_box(42));
+        assert_eq!(EVALS.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(lean_thunk_get(c), lean_box(42));
+        assert_eq!(EVALS.load(std::sync::atomic::Ordering::SeqCst), 2);
+        // the original graph was not touched
+        assert!(
+            (*lean_to_thunk(th))
+                .m_value
+                .load(std::sync::atomic::Ordering::Acquire)
+                .is_null()
+        );
+        lean_dec(root);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+/// spec 011 FR6: images map back the saved graph exactly, or refuse to save.
+#[test]
+fn census_counts_without_forcing() {
+    init();
+    unsafe {
+        let region = read_prelude();
+        let regions = mk_array(vec![region]);
+        let g = sample_graph(lean_array_get_core(regions, 0));
+        let c = slean_image::census(g, &dep_regions(regions));
+        assert_eq!(
+            (
+                c.dep_refs,
+                c.refs,
+                c.closures,
+                c.thunks,
+                c.unevaluated_thunks
+            ),
+            (1, 1, 1, 1, 0)
+        );
+        // an unevaluated thunk stays unevaluated
+        let clo = lean_alloc_closure(add_fn as *mut c_void, 2, 1);
+        lean_closure_set(clo, 0, lean_box(1));
+        let pap = lean_alloc_closure(add_fn as *mut c_void, 2, 2);
+        lean_closure_set(pap, 0, lean_box(1));
+        lean_closure_set(pap, 1, lean_box(2));
+        lean_dec(clo);
+        let th = lean_mk_thunk(pap);
+        let c = slean_image::census(th, &[]);
+        assert_eq!((c.thunks, c.unevaluated_thunks, c.closures), (1, 1, 1));
+        assert!(
+            (*lean_to_thunk(th))
+                .m_value
+                .load(std::sync::atomic::Ordering::Acquire)
+                .is_null()
+        );
+        lean_dec(th);
+        lean_dec(g);
+    }
+}
+
+/// spec 011 FR7: the least recently used images are evicted first.
+#[test]
+fn eviction_removes_least_recently_used_images() {
+    let dir = temp_dir("evict");
+    let t0 = std::time::SystemTime::now();
+    for (i, name) in ["a.img", "b.img", "c.img", "d.seen"].iter().enumerate() {
+        let p = dir.join(name);
+        std::fs::write(&p, vec![0u8; 100]).unwrap();
+        let f = std::fs::File::options().append(true).open(&p).unwrap();
+        f.set_modified(t0 - std::time::Duration::from_secs(100 - i as u64))
+            .unwrap();
+    }
+    // `a` is the oldest but kept; `b` goes, then the total fits
+    slean_image::evict(&dir, 200, &dir.join("a.img"));
+    let mut left: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["a.img", "c.img", "d.seen"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// spec 011 FR2: keys ignore the dynamic loader's library order.
+#[test]
+fn import_keys_ignore_library_order() {
+    // the dynamic loader's order varies between runs (libm and libgcc_s swap): two processes
+    // with the same libraries must compute the same key
+    let ids = |v: &[&str]| slean_image::sorted_lib_ids(v.iter().map(|s| s.to_string()));
+    let a = ids(&[
+        "",
+        "/lib64/libstdc++.so.6",
+        "/lib64/libc.so.6",
+        "/tc/lib/libgcc_s.so.1",
+        "/lib64/libm.so.6",
+    ]);
+    let b = ids(&[
+        "",
+        "/lib64/libstdc++.so.6",
+        "/lib64/libc.so.6",
+        "/lib64/libm.so.6",
+        "/tc/lib/libgcc_s.so.1",
+    ]);
+    assert_eq!(a, b);
+    let (mut da, mut db) = (slean_image::Digest::new(), slean_image::Digest::new());
+    da.binary(&a);
+    db.binary(&b);
+    assert_eq!(da.finish(), db.finish());
+}
+
+/// spec 011 FR3: a save is filed under its lookup's key.
+#[test]
+fn import_save_reuses_the_libraries_of_its_load() {
+    use slean_image::{Stage, key_libs, sorted_lib_ids};
+    let current = || {
+        sorted_lib_ids(
+            slean_olean_abi::libs::loaded_libs()
+                .into_iter()
+                .map(|l| l.id),
+        )
+    };
+    // the save of an import files the image under the libraries its load saw, whatever the
+    // process loaded in between (the load recorded them)
+    let load = key_libs("import key test: inputs A", Stage::Load);
+    assert_eq!(load, current());
+    assert_eq!(key_libs("import key test: inputs A", Stage::Save), load);
+    // a save without a load (no image lookup happened) names the current libraries
+    assert_eq!(
+        key_libs("import key test: inputs B", Stage::Save),
+        current()
+    );
+}
+
+/// spec 011 FR4: a loaded native library makes a hit run every module's native initializer.
+#[test]
+fn native_libraries_make_hits_run_every_module_initializer() {
+    init();
+    unsafe {
+        // what `Lean.loadDynlib` and plugins record (and loading an ahead-of-time library)
+        note_native_library();
+        assert_eq!(io_value(slean_import_image_native_inits()), lean_box(1));
+    }
+}

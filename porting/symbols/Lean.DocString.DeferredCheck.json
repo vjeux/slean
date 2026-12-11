@@ -1,0 +1,4 @@
+{"module": "Lean.DocString.DeferredCheck", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.DocString.DeferredCheck","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_DocString_DeferredCheck"},
+{"boxed":null,"by_library":{"Lean":6,"Mathlib":1},"decl":"Lean.Doc.deferredCheckExt","form":"global","modules":3,"references":7,"symbol":"l_Lean_Doc_deferredCheckExt"}
+]}

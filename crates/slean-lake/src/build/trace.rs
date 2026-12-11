@@ -1,0 +1,344 @@
+//! Port of Lake's `Lake.Build.Trace` (`src/lake/Lake/Build/Trace.lean`): hashes, modification
+//! times and build traces. The trace classes' generic combinators (`computeTrace`, `mixTraceList`,
+//! `computeArrayTrace`, ...), the instances and `MTime.checkUpToDate`, which take or build
+//! type-class closures, are the original's (export!'s forwarders and aliases).
+//!
+//! `Hash` is a `UInt64`; `MTime` is `IO.FS.SystemTime`; a `BuildTrace` is a structure with the
+//! object fields `caption`, `inputs`, `mtime` and the scalar `hash`. Lake code is not under a
+//! heartbeat budget.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::containers::{BoxedApi, OptionApi};
+use lean_types::init::prelude::{Except, ExceptApi};
+use lean_types::init::system::file_path::FilePath;
+use lean_types::init::system::io::{MetadataApi, SystemTime};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::json::basic::{Json, JsonApi, JsonNumber, JsonNumberApi, JsonView};
+use lean_types::{Boxed, Option};
+
+/// `Hash.nil`: 1723, the hash of `Name.anonymous`.
+pub const NIL: u64 = 1723;
+
+/// `Hash.mix`: `mixHash`.
+pub fn mix(a: u64, b: u64) -> u64 {
+    slean_rt::hash::hash(a, b)
+}
+
+/// `Lake.Hash.mix`.
+pub fn hash_mix(a: u64, b: u64) -> u64 {
+    mix(a, b)
+}
+
+/// `Hash.ofHex`: digits up to `'9'` count from `'0'`, bytes from `'a'` on from `'a' - 10`, the
+/// rest from `'A' - 10`, in wrapping `UInt8`/`UInt64` arithmetic; no validation.
+pub fn of_hex(s: &[u8]) -> u64 {
+    s.iter().fold(0u64, |n, &c| {
+        let d = if c <= 57 {
+            c.wrapping_sub(48)
+        } else if 97 <= c {
+            c.wrapping_sub(87)
+        } else {
+            c.wrapping_sub(55)
+        };
+        n.wrapping_mul(16).wrapping_add(u64::from(d))
+    })
+}
+
+/// `Lake.Hash.ofHex`.
+pub fn of_hex_port(s: &LString) -> u64 {
+    of_hex(s.as_bytes())
+}
+
+/// `Hash.ofHex?` on bytes: 16 hex digits (as `isHex` counts them) or nothing.
+pub(crate) fn of_hex_opt(s: &[u8]) -> std::option::Option<u64> {
+    (s.len() == 16 && crate::util::string::is_hex(s)).then(|| of_hex(s))
+}
+
+fn some_hash(h: std::option::Option<u64>) -> Option<Boxed<u64>> {
+    Option::from_option(h.map(Boxed::new))
+}
+
+/// `Lake.Hash.ofHex?`.
+pub fn of_hex_q(s: &LString) -> Option<Boxed<u64>> {
+    some_hash(of_hex_opt(s.as_bytes()))
+}
+
+/// `Lake.Hash.ofString?` (`ofHex?`).
+pub fn of_string_q(s: &LString) -> Option<Boxed<u64>> {
+    of_hex_q(s)
+}
+
+/// `Lake.Hash.ofNat n := ⟨n.toUInt64⟩`: the low 64 bits.
+pub fn of_nat(n: &Nat) -> u64 {
+    n.to_u64()
+        .or_else(|| n.limbs().and_then(|l| l.first().copied()))
+        .unwrap_or(0)
+}
+
+/// `Lake.Hash.ofDecimal? s := s.toNat?.map ofNat`: `String.toNat?`'s digits with `_` separators,
+/// taken modulo 2^64 as `toUInt64` does.
+pub fn of_decimal_q(s: LString) -> Option<Boxed<u64>> {
+    let b = s.as_bytes();
+    let mut last_was_digit = false;
+    for &c in b {
+        if c == b'_' {
+            if !last_was_digit {
+                return Option::none();
+            }
+            last_was_digit = false;
+        } else if c.is_ascii_digit() {
+            last_was_digit = true;
+        } else {
+            return Option::none();
+        }
+    }
+    if !last_was_digit {
+        return Option::none();
+    }
+    let n = b.iter().filter(|&&c| c != b'_').fold(0u64, |n, &c| {
+        n.wrapping_mul(10).wrapping_add(u64::from(c - b'0'))
+    });
+    some_hash(Some(n))
+}
+
+/// `Lake.Hash.hex`: 16 lower-case hex digits.
+pub fn hex(h: u64) -> LString {
+    LString::new(&crate::util::string::lower_hex_u64(h))
+}
+
+/// `Lake.Hash.toString` (`hex`).
+pub fn to_string_port(h: u64) -> LString {
+    hex(h)
+}
+
+/// `Hash.ofHashable s` for a string: `mix nil (hash s)` (`lean_string_hash`).
+fn string_hash(s: &LString) -> u64 {
+    mix(NIL, lean_calls::init::prelude::hash(s))
+}
+
+/// `Lake.Hash.ofString`.
+pub fn of_string(s: &LString) -> u64 {
+    string_hash(s)
+}
+
+/// `String.crlfToLf`: every `\r\n` becomes `\n`.
+pub(crate) fn crlf_to_lf(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.contains("\r\n") {
+        std::borrow::Cow::Owned(s.replace("\r\n", "\n"))
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    }
+}
+
+/// `Lake.Hash.ofText`: `ofString` of the text with its line endings normalized.
+pub fn of_text(s: &LString) -> u64 {
+    match crlf_to_lf(s.as_str()) {
+        std::borrow::Cow::Borrowed(_) => string_hash(s),
+        std::borrow::Cow::Owned(t) => string_hash(&LString::new(&t)),
+    }
+}
+
+/// `Lake.Hash.ofBool` (deprecated): `ofHashable b`, with `hash true = 11`, `hash false = 13`.
+pub fn of_bool(b: bool) -> u64 {
+    mix(NIL, if b { 11 } else { 13 })
+}
+
+/// `Lake.Hash.toJson`: the hex string.
+pub fn to_json(h: u64) -> Json {
+    Json::str(hex(h))
+}
+
+/// `Lake.Hash.ofJsonNumber?`: a natural number below 2^64 (exponent 0, mantissa ≥ 0).
+pub fn of_json_number_q(n: &JsonNumber) -> Except<LString, Boxed<u64>> {
+    let natural = n.exponent().to_u64() == Some(0) && *n.mantissa() >= lean_obj::Int::from_i64(0);
+    if !natural {
+        return Except::error(LString::new("number is not a natural"));
+    }
+    match n.mantissa().to_nat().to_u64() {
+        Some(v) => Except::ok(Boxed::new(v)),
+        None => Except::error(LString::new("number too big")),
+    }
+}
+
+/// `Lake.Hash.fromJson?`.
+pub fn from_json_q(j: Json) -> Except<LString, Boxed<u64>> {
+    match j.view() {
+        JsonView::Str { s } => {
+            let b = s.as_bytes();
+            if !crate::util::string::is_hex(b) {
+                Except::error(LString::new("invalid hash: expected hexadecimal string"))
+            } else if b.len() != 16 {
+                Except::error(LString::new(
+                    "invalid hash: expected hexadecimal string of length 16",
+                ))
+            } else {
+                Except::ok(Boxed::new(of_hex(b)))
+            }
+        }
+        JsonView::Num { n } => {
+            // `mapError (s!"invalid hash: {·}")`.
+            let r = of_json_number_q(n);
+            match r.view() {
+                lean_types::init::prelude::ExceptView::Error { a0 } => {
+                    Except::error(LString::new(&format!("invalid hash: {}", a0.as_str())))
+                }
+                lean_types::init::prelude::ExceptView::Ok { .. } => r,
+            }
+        }
+        _ => Except::error(LString::new("invalid hash: expected string or number")),
+    }
+}
+
+/// `Lake.instDecidableEqHash`.
+pub fn dec_eq_hash(a: u64, b: u64) -> bool {
+    a == b
+}
+
+/// `Lake.computeBinFileHash`: `Hash.ofByteArray` of the file's bytes (`mix nil (hash bytes)`).
+pub fn compute_bin_file_hash(file: &FilePath) -> Result<u64, IoError> {
+    let bytes = lean_calls::init::system::io::read_bin_file(file)?;
+    let bytes = lean_obj::LByteArray::cast_ref(bytes.as_obj());
+    Ok(mix(NIL, slean_rt_std::array::byte_array_hash(bytes)))
+}
+
+/// `Lake.computeTextFileHash`: `Hash.ofText` of the file's text.
+pub fn compute_text_file_hash(file: &FilePath) -> Result<u64, IoError> {
+    let text = lean_calls::init::system::io::read_file(file)?;
+    Ok(of_text(&text))
+}
+
+/// `Lake.computeFileHash file text`.
+pub fn compute_file_hash(file: &FilePath, text: bool) -> Result<u64, IoError> {
+    if text {
+        compute_text_file_hash(file)
+    } else {
+        compute_bin_file_hash(file)
+    }
+}
+
+/// `Lake.Hash.load?`: the file's hash (`ofString?` of its text), or nothing when it cannot be
+/// read.
+pub fn load_q(file: &FilePath) -> Option<Boxed<u64>> {
+    match lean_calls::init::system::io::read_file(file) {
+        Ok(text) => of_string_q(&text),
+        Err(_) => Option::none(),
+    }
+}
+
+/// `Lake.getFileMTime`: the `modified` time of the file's metadata.
+pub fn get_file_m_time(file: &FilePath) -> Result<SystemTime, IoError> {
+    Ok(lean_calls::init::system::io::metadata(file)?
+        .modified()
+        .clone())
+}
+
+// ---- BuildTrace ---------------------------------------------------------------------------------
+
+/// A `BuildTrace` object.
+pub(crate) fn trace(caption: LString, inputs: Obj, hash: u64, mtime: Obj) -> Obj {
+    Obj::new_ctor(0, [caption.into_obj(), inputs, mtime], 8)
+        .u64(0, hash)
+        .finish()
+}
+
+/// A trace's fields: caption, inputs, mtime and hash.
+pub(crate) fn fields(t: &Obj) -> (&Obj, &Obj, &Obj, u64) {
+    let c = t.ctor().expect("a BuildTrace is a structure");
+    (c.field(0), c.field(1), c.field(2), c.u64(0))
+}
+
+/// `(0 : MTime)`: `⟨0, 0⟩`.
+pub(crate) fn mtime_zero() -> Obj {
+    use lean_types::init::system::io::SystemTimeApi;
+    SystemTime::mk(lean_obj::Int::from_i64(0), 0).into_obj()
+}
+
+/// `Lake.BuildTrace.withCaption`.
+pub fn with_caption(caption: LString, t: Obj) -> Obj {
+    let (_, inputs, mtime, hash) = fields(&t);
+    trace(caption, inputs.clone(), hash, mtime.clone())
+}
+
+/// `Lake.BuildTrace.withoutInputs`.
+pub fn without_inputs(t: Obj) -> Obj {
+    let (caption, _, mtime, hash) = fields(&t);
+    trace(
+        LString::cast_ref(caption).clone(),
+        LArray::<Obj>::new().into_obj(),
+        hash,
+        mtime.clone(),
+    )
+}
+
+/// `Lake.BuildTrace.ofHash`.
+pub fn of_hash(hash: u64, caption: LString) -> Obj {
+    trace(caption, LArray::<Obj>::new().into_obj(), hash, mtime_zero())
+}
+
+/// `Lake.BuildTrace.ofMTime`.
+pub fn of_m_time(mtime: SystemTime, caption: LString) -> Obj {
+    trace(
+        caption,
+        LArray::<Obj>::new().into_obj(),
+        NIL,
+        mtime.into_obj(),
+    )
+}
+
+/// `Lake.BuildTrace.nil`.
+pub fn build_trace_nil(caption: LString) -> Obj {
+    trace(caption, LArray::<Obj>::new().into_obj(), NIL, mtime_zero())
+}
+
+/// `MTime`'s `compare` (`SystemTime`'s derived `Ord`: seconds, then nanoseconds).
+fn mtime_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
+    use lean_types::init::system::io::SystemTimeApi;
+    let (a, b) = (SystemTime::cast_ref(a), SystemTime::cast_ref(b));
+    a.sec().cmp(b.sec()).then(a.nsec().cmp(&b.nsec()))
+}
+
+/// `Lake.BuildTrace.mix t1 t2`: `t1`'s caption, `t1.inputs.push t2`, mixed hashes and the later
+/// time (`max` = `maxOfLe`: `if a ≤ b then b else a`).
+pub fn build_trace_mix(t1: Obj, t2: Obj) -> Obj {
+    let (caption, inputs, m1, h1) = fields(&t1);
+    let (_, _, m2, h2) = fields(&t2);
+    let mtime = if mtime_cmp(m1, m2).is_le() {
+        m2.clone()
+    } else {
+        m1.clone()
+    };
+    let hash = mix(h1, h2);
+    let caption = LString::cast_ref(caption).clone();
+    let inputs = LArray::<Obj>::cast_ref(inputs).clone().push(t2.clone());
+    trace(caption, inputs.into_obj(), hash, mtime)
+}
+
+/// `Lake.Hash.ofByteArray bytes`: `ofHashable bytes`.
+pub fn hash_of_byte_array(bytes: &lean_types::ByteArray) -> u64 {
+    let bytes = lean_obj::LByteArray::cast_ref(bytes.as_obj());
+    mix(NIL, slean_rt_std::array::byte_array_hash(bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_and_text_as_lake_reads_them() {
+        // Lake's own examples (Trace.lean): ofHex "0123456789", "abcdeF", "ABCDEF".
+        assert_eq!(of_hex(b"0123456789"), 0x0123456789);
+        assert_eq!(of_hex(b"abcdeF"), 0xabcdef);
+        assert_eq!(of_hex(b"ABCDEF"), 0xABCDEF);
+        assert_eq!(of_hex_opt(b"0123456789abcdef"), Some(0x0123456789abcdef));
+        assert_eq!(of_hex_opt(b"0123456789ABCDEF"), None);
+        assert_eq!(of_hex_opt(b"123"), None);
+        assert_eq!(crlf_to_lf("a\r\nb\rc\r\n"), "a\nb\rc\n");
+    }
+}
+
+/// `MTime`'s `compare`, for ports in other files.
+pub(crate) fn mtime_cmp_pub(a: &Obj, b: &Obj) -> std::cmp::Ordering {
+    mtime_cmp(a, b)
+}

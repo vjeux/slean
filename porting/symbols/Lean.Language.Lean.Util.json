@@ -1,0 +1,10 @@
+{"module": "Lean.Language.Lean.Util", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Language.Lean.Util","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Language_Lean_Util"},
+{"boxed":"l_Lean_FileMap_rangeContainsHoverPos___boxed","by_library":{"Lean":2},"decl":"Lean.FileMap.rangeContainsHoverPos","form":"call","modules":1,"references":2,"symbol":"l_Lean_FileMap_rangeContainsHoverPos"},
+{"boxed":"l_Lean_Language_Lean_findCmdDataAtPos___boxed","by_library":{"Lean":3},"decl":"Lean.Language.Lean.findCmdDataAtPos","form":"call","modules":2,"references":3,"symbol":"l_Lean_Language_Lean_findCmdDataAtPos"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Language.Lean.findCmdParsedSnap","form":"call","modules":2,"references":2,"symbol":"l_Lean_Language_Lean_findCmdParsedSnap"},
+{"boxed":"l_Lean_Language_Lean_findInfoTreeAtPos___boxed","by_library":{"Lean":2},"decl":"Lean.Language.Lean.findInfoTreeAtPos","form":"call","modules":2,"references":2,"symbol":"l_Lean_Language_Lean_findInfoTreeAtPos"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Language.SnapshotTree.collectMessagesInRange","form":"call","modules":1,"references":1,"symbol":"l_Lean_Language_SnapshotTree_collectMessagesInRange"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Language.SnapshotTree.foldInfosInRange._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Language_SnapshotTree_foldInfosInRange___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Language.SnapshotTree.foldSnaps._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Language_SnapshotTree_foldSnaps___redArg"}
+]}

@@ -1,0 +1,57 @@
+**ID**: `010-runtime` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: runtime · **Builds on**: spec 001, spec 003
+
+# The runtime: object model, allocator and debug mode
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+`slean-rt` is Lean v4.36.0's runtime (`src/runtime`) in Rust: objects and reference counting, the allocator, closures, thunks, tasks, bignums, strings, arrays and IO. It is binary-compatible with Lean's `lean.h`, so the C that Lean's compiler generates (Lean's own library, Mathlib's native code, plugins) links against it, and C and Rust share one heap. Compiled Lean code can't tell the difference: arithmetic, printing and allocation behave as in Lean, and heartbeats follow spec 001 FR5. [plan.md](plan.md) moves everything but SAFETY.md's tier-1 core (allocator, headers, layouts, closure application, thunks, tasks, libuv edges) onto the safe API.
+
+The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns memory errors into reports. Memory errors are use-after-free, double frees and writes after free, in Lean objects and in Rust's own heap blocks. This is the check spec 003 FR10 runs on every landed batch.
+
+## Terms
+
+- **Persistent object**: an object with reference count 0, from an .olean region, an image or `lean_mark_persistent`; never freed.
+- **Poisoned block**: a freed block in the debug mode: filled with `0xDB`, with the header count `0x0DB0DEAD` and tag 255, which no live object has.
+- **Quarantine**: the queue of poisoned blocks the debug mode keeps out of reuse until newer frees push them out (`SLEAN_MEMCHECK_QUARANTINE` MiB, default 256).
+
+## Requirements
+
+- **FR1 — Lean's ABI.** `include/lean/lean.h` MUST keep Lean v4.36.0's object layouts, constants and inline functions, and slean-rt MUST define every out-of-line function it declares with Lean's semantics. Lean's test suite then runs on slean-rt with Lean's results.
+- **FR2 — Lean's arithmetic.** `Nat` and `Int` operations MUST return Lean's results for every input, small and big (Lean computes big ones with GMP), and bignum objects MUST have Lean's sizes, so heartbeats agree.
+- **FR3 — Lean's floats.** Float operations, conversions and printing MUST match Lean's (the C library's `printf` and `frexp`, and C++ stream output with a precision).
+- **FR4 — The allocator.** Every small object size MUST map to a size class that holds it. Blocks freed by another thread, and the heaps of exited threads, MUST be reclaimed correctly. Fully freed segments MUST be reusable.
+- **FR5 — Closure application.** Applying a closure to fewer, exactly as many, or more arguments than it needs MUST behave as Lean's `lean_apply_*`, for every arity.
+- **FR6 — Reference counting a freed object is reported.** In the debug mode, an increment or decrement of a freed object MUST abort with a report naming the operation and the object. With `SLEAN_MEMCHECK_SITES=1` the report also gives where the block was allocated and freed. The check covers slean-rt's reference counting, compiled C (through `lean.h`) and the IR interpreter's own copies.
+- **FR7 — Double frees are reported.** In the debug mode, freeing a freed block MUST abort with a report.
+- **FR8 — Writes after free are reported.** In the debug mode, a write to a quarantined block MUST be reported, with its offset, when the block leaves the quarantine.
+- **FR9 — No false reports.** In the debug mode, reference counting live objects MUST never be reported, quarantined blocks MUST come back to the allocator, and Lean's smoke tests MUST pass.
+- **FR10 — Free when off.** *(review)* Without the debug mode, the runtime MUST NOT pay for it. slean-rt compiles the checks only with its `memcheck` feature, and `lean.h`'s check is an empty inline function unless `SLEAN_MEMCHECK` is defined.
+- **FR11 — Lean's strings.** String operations MUST return Lean's results at every position: valid ones, positions inside a character, past the end, and positions too big for a machine word. That covers get, get?, next, prev, isValid, extract, set, push, append, comparisons, hashing and UTF-8 conversion. slean-rt-std implements them on lean-obj's safe API and exports them under the runtime's C names ([plan.md](plan.md)). Their results at those positions are recorded and MUST stay the same.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `oracle lean-tests`; `oracle lean-bench`; `arrays_match_the_recorded_results` (tests/golden/arrays.txt), `byte_array_eq_matches_the_runtime` (slean-rt-std) | integration, unit |
+| FR2 | `karatsuba_matches_schoolbook`; `arithmetic`; `heap_mpz_sizes_like_lean` (slean-rt-core); `nats_match_the_recorded_results` (tests/golden/nats.txt); `nat_ops_match_big`; `int_ops_match_big`; `overflow_mul_matches_big`, `negative_int_cast_to_nat_truncates_signed` (slean-rt-std); `oracle slean-tests` (tests/lean/runtime/int_cast_to_nat.lean) | unit |
+| FR3 | `floats_print_like_ostream_with_precision`; `decimal_roundtrip`; `frexp_matches_c`; `floats_match_the_recorded_results` (tests/golden/floats.txt; slean-rt-std) | unit |
+| FR4 | `bins_cover_sizes`; `churn_single_thread`; `cross_thread_frees`; `thread_exit_and_adoption`; `segments_full_free_full` | unit |
+| FR5 | `every_arity_and_split`; `exact_partial_oversaturated` | unit |
+| FR6 | `inc_of_a_freed_object_aborts_with_a_report` | unit |
+| FR7 | `double_free_aborts_with_a_report` | unit |
+| FR8 | `write_after_free_is_reported_when_the_block_leaves_the_quarantine` | unit |
+| FR9 | `live_objects_pass_and_freed_blocks_are_reused_after_the_quarantine`; `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck) | unit, integration |
+| FR10 | `review: the memcheck code in slean-rt, slean-ir and lean.h is behind the memcheck feature or SLEAN_MEMCHECK` | review |
+| FR11 | `strings_match_the_recorded_results` (tests/golden/strings.txt); `set_writes_in_place_when_exclusive` (slean-rt-std) | unit |
+
+## Decision log
+
+### DEC-1 — Lean's runtime in Rust, binary-compatible with lean.h
+
+Compiled Lean code (Lean's library, Mathlib's native code, plugins) is C written against `lean.h`. Keeping that ABI lets slean link all of it unchanged, and lets C and Rust share objects without conversion. Rejected: a Rust-native object model behind a conversion layer, which would cost time and object identity at every crossing (SAFETY.md §2). Dec 8, 2026.
+
+### DEC-2 — The debug mode lives in the allocator
+
+The debug mode poisons and quarantines at the block allocator rather than in a separate tool. slean-rt is the allocator of Lean objects and of Rust's heap, so this catches use-after-free in both, and it runs on stable Rust without instrumentation. A freed object is told by its poison, not its count, because Lean's count 0 means persistent. AddressSanitizer complements it, with the quarantine poisoned in ASan's shadow memory (SAFETY.md §5). Dec 8, 2026.

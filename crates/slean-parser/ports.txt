@@ -1,0 +1,1203 @@
+# The parser's ported declarations (spec 016): Lean.Parser.Types and Lean.Parser.Basic on the safe API.
+Lean.Parser.adaptCacheableContext = safe::entries::adapt_cacheable_context
+Lean.Parser.adaptCacheableContextFn = safe::entries::adapt_cacheable_context_fn
+Lean.Parser.adaptUncacheableContextFn = safe::entries::adapt_uncacheable_context_fn
+Lean.Parser.andthen = safe::entries::andthen
+Lean.Parser.andthenFn = safe::entries::andthen_fn
+Lean.Parser.andthenInfo = safe::entries::andthen_info
+Lean.Parser.anyOfFn = safe::entries::any_of_fn
+Lean.Parser.atomic = safe::entries::atomic
+Lean.Parser.atomicFn = safe::entries::atomic_fn
+Lean.Parser.binNumberFn = safe::entries::bin_number_fn
+Lean.Parser.categoryParser = safe::entries::category_parser
+Lean.Parser.categoryParserFn = safe::entries::category_parser_fn
+Lean.Parser.charLitFn = safe::entries::char_lit_fn
+Lean.Parser.charLitFnAux = safe::entries::char_lit_fn_aux
+Lean.Parser.checkLhsPrec = safe::entries::check_lhs_prec
+Lean.Parser.checkLhsPrecFn = safe::entries::check_lhs_prec_fn
+Lean.Parser.checkPrec = safe::entries::check_prec
+Lean.Parser.checkPrecFn = safe::entries::check_prec_fn
+Lean.Parser.checkStackTop = safe::entries::check_stack_top
+Lean.Parser.checkStackTopFn = safe::entries::check_stack_top_fn
+Lean.Parser.checkTailLinebreak = safe::entries::check_tail_linebreak
+Lean.Parser.checkTailNoWs = safe::entries::check_tail_no_ws
+Lean.Parser.checkTailWs = safe::entries::check_tail_ws
+Lean.Parser.chFn = safe::entries::ch_fn
+Lean.Parser.dbgTraceState = safe::entries::dbg_trace_state
+Lean.Parser.dbgTraceStateFn = safe::entries::dbg_trace_state_fn
+Lean.Parser.decimalNumberFn = safe::entries::decimal_number_fn
+Lean.Parser.decQuotDepth = safe::entries::dec_quot_depth
+Lean.Parser.eoiFn = safe::entries::eoi_fn
+Lean.Parser.errorAtSavedPos = safe::entries::error_at_saved_pos
+Lean.Parser.errorAtSavedPosFn = safe::entries::error_at_saved_pos_fn
+Lean.Parser.Error.merge = safe::entries::error_merge
+Lean.Parser.Error.toString = safe::entries::error_to_string
+Lean.Parser.expectTokenFn = safe::entries::expect_token_fn
+Lean.Parser.fieldIdxFn = safe::entries::field_idx_fn
+Lean.Parser.finishCommentBlock = safe::entries::finish_comment_block
+Lean.Parser.FirstTokens.merge = safe::entries::first_tokens_merge
+Lean.Parser.FirstTokens.seq = safe::entries::first_tokens_seq
+Lean.Parser.FirstTokens.toOptional = safe::entries::first_tokens_to_optional
+Lean.Parser.FirstTokens.toStr = safe::entries::first_tokens_to_str
+Lean.Parser.getNext = safe::entries::get_next
+Lean.Parser.hexDigitFn = safe::entries::hex_digit_fn
+Lean.Parser.hexNumberFn = safe::entries::hex_number_fn
+Lean.Parser.hexnumFn = safe::entries::hexnum_fn
+Lean.Parser.hygieneInfoFn = safe::entries::hygiene_info_fn
+Lean.Parser.identEq = safe::entries::ident_eq
+Lean.Parser.identEqFn = safe::entries::ident_eq_fn
+Lean.Parser.identFn = safe::entries::ident_fn
+Lean.Parser.identFnAux = safe::entries::ident_fn_aux
+Lean.Parser.incQuotDepth = safe::entries::inc_quot_depth
+Lean.Parser.indexed = safe::entries::indexed
+Lean.Parser.initCacheForInput = safe::entries::init_cache_for_input
+Lean.Parser.InputContext.atEnd = safe::entries::input_context_at_end
+Lean.Parser.InputContext.extract = safe::entries::input_context_extract
+Lean.Parser.InputContext.get = safe::entries::input_context_get
+Lean.Parser.InputContext.get' = safe::entries::input_context_get_prime
+Lean.Parser.InputContext.getNext = safe::entries::input_context_get_next
+Lean.Parser.InputContext.input = safe::entries::input_context_input
+Lean.Parser.InputContext.mk = safe::entries::input_context_mk
+Lean.Parser.InputContext.next = safe::entries::input_context_next
+Lean.Parser.InputContext.next' = safe::entries::input_context_next_prime
+Lean.Parser.InputContext.prev = safe::entries::input_context_prev
+Lean.Parser.InputContext.substring = safe::entries::input_context_substring
+Lean.Parser.instBEqCacheableParserContext.unsafe_2 = safe::entries::inst_b_eq_cacheable_parser_context_unsafe_2
+Lean.Parser.instBEqError.beq = safe::entries::inst_b_eq_error_beq
+Lean.Parser.instBEqParserCacheKey.beq = safe::entries::inst_b_eq_parser_cache_key_beq
+Lean.Parser.invalidLongestMatchParser = safe::entries::invalid_longest_match_parser
+Lean.Parser.isIdCont = safe::entries::is_id_cont
+Lean.Parser.isRawStrLitStart = safe::entries::is_raw_str_lit_start
+Lean.Parser.leadingNode = safe::entries::leading_node
+Lean.Parser.leadingParser = safe::entries::leading_parser
+Lean.Parser.leadingParserAux = safe::entries::leading_parser_aux
+Lean.Parser.longestMatchFn = safe::entries::longest_match_fn
+Lean.Parser.longestMatchFnAux = safe::entries::longest_match_fn_aux
+Lean.Parser.longestMatchMkResult = safe::entries::longest_match_mk_result
+Lean.Parser.longestMatchStep = safe::entries::longest_match_step
+Lean.Parser.lookahead = safe::entries::lookahead
+Lean.Parser.lookaheadFn = safe::entries::lookahead_fn
+Lean.Parser.many1Fn = safe::entries::many1_fn
+Lean.Parser.many1NoAntiquot = safe::entries::many1_no_antiquot
+Lean.Parser.many1Unbox = safe::entries::many1_unbox
+Lean.Parser.manyAux = safe::entries::many_aux
+Lean.Parser.manyFn = safe::entries::many_fn
+Lean.Parser.manyNoAntiquot = safe::entries::many_no_antiquot
+Lean.Parser.mergeOrElseErrors = safe::entries::merge_or_else_errors
+Lean.Parser.mkAntiquot = safe::entries::mk_antiquot
+Lean.Parser.mkAntiquotSplice = safe::entries::mk_antiquot_splice
+Lean.Parser.mkAtom = safe::entries::mk_atom
+Lean.Parser.mkAtomicInfo = safe::entries::mk_atomic_info
+Lean.Parser.mkIdent = safe::entries::mk_ident
+Lean.Parser.mkIdResult = safe::entries::mk_id_result
+Lean.Parser.mkNodeToken = safe::entries::mk_node_token
+Lean.Parser.mkTokenAndFixPos = safe::entries::mk_token_and_fix_pos
+Lean.Parser.nameLitFn = safe::entries::name_lit_fn
+Lean.Parser.node = safe::entries::node
+Lean.Parser.nodeFn = safe::entries::node_fn
+Lean.Parser.nodeInfo = safe::entries::node_info
+Lean.Parser.nodeWithAntiquot = safe::entries::node_with_antiquot
+Lean.Parser.noFirstTokenInfo = safe::entries::no_first_token_info
+Lean.Parser.nonReservedSymbol = safe::entries::non_reserved_symbol
+Lean.Parser.nonReservedSymbolFn = safe::entries::non_reserved_symbol_fn
+Lean.Parser.nonReservedSymbolFnAux = safe::entries::non_reserved_symbol_fn_aux
+Lean.Parser.nonReservedSymbolInfo = safe::entries::non_reserved_symbol_info
+Lean.Parser.nonReservedSymbolNoAntiquot = safe::entries::non_reserved_symbol_no_antiquot
+Lean.Parser.notFollowedBy = safe::entries::not_followed_by
+Lean.Parser.notFollowedByFn = safe::entries::not_followed_by_fn
+Lean.Parser.numberFnAux = safe::entries::number_fn_aux
+Lean.Parser.numLitFn = safe::entries::num_lit_fn
+Lean.Parser.octalNumberFn = safe::entries::octal_number_fn
+Lean.Parser.optionalFn = safe::entries::optional_fn
+Lean.Parser.optionalInfo = safe::entries::optional_info
+Lean.Parser.optionalNoAntiquot = safe::entries::optional_no_antiquot
+Lean.Parser.orelse = safe::entries::orelse
+Lean.Parser.orelseFn = safe::entries::orelse_fn
+Lean.Parser.orelseFnCore = safe::entries::orelse_fn_core
+Lean.Parser.orelseInfo = safe::entries::orelse_info
+Lean.Parser.ParserContext.mkEmptySubstringAt = safe::entries::parser_context_mk_empty_substring_at
+Lean.Parser.ParserContext.setEndPos = safe::entries::parser_context_set_end_pos
+Lean.Parser.ParserFn.run = safe::entries::parser_fn_run
+Lean.Parser.ParserState.allErrors = safe::entries::parser_state_all_errors
+Lean.Parser.ParserState.hasError = safe::entries::parser_state_has_error
+Lean.Parser.ParserState.keepLatest = safe::entries::parser_state_keep_latest
+Lean.Parser.ParserState.keepNewError = safe::entries::parser_state_keep_new_error
+Lean.Parser.ParserState.keepPrevError = safe::entries::parser_state_keep_prev_error
+Lean.Parser.ParserState.keepTop = safe::entries::parser_state_keep_top
+Lean.Parser.ParserState.mergeErrors = safe::entries::parser_state_merge_errors
+Lean.Parser.ParserState.mkEOIError = safe::entries::parser_state_mk_eoi_error
+Lean.Parser.ParserState.mkError = safe::entries::parser_state_mk_error
+Lean.Parser.ParserState.mkErrorAt = safe::entries::parser_state_mk_error_at
+Lean.Parser.ParserState.mkErrorsAt = safe::entries::parser_state_mk_errors_at
+Lean.Parser.ParserState.mkNode = safe::entries::parser_state_mk_node
+Lean.Parser.ParserState.mkTrailingNode = safe::entries::parser_state_mk_trailing_node
+Lean.Parser.ParserState.mkUnexpectedError = safe::entries::parser_state_mk_unexpected_error
+Lean.Parser.ParserState.mkUnexpectedErrorAt = safe::entries::parser_state_mk_unexpected_error_at
+Lean.Parser.ParserState.mkUnexpectedTokenError = safe::entries::parser_state_mk_unexpected_token_error
+Lean.Parser.ParserState.mkUnexpectedTokenErrors = safe::entries::parser_state_mk_unexpected_token_errors
+Lean.Parser.ParserState.next = safe::entries::parser_state_next
+Lean.Parser.ParserState.next' = safe::entries::parser_state_next_prime
+Lean.Parser.ParserState.popSyntax = safe::entries::parser_state_pop_syntax
+Lean.Parser.ParserState.pushSyntax = safe::entries::parser_state_push_syntax
+Lean.Parser.ParserState.replaceLongest = safe::entries::parser_state_replace_longest
+Lean.Parser.ParserState.restore = safe::entries::parser_state_restore
+Lean.Parser.ParserState.setCache = safe::entries::parser_state_set_cache
+Lean.Parser.ParserState.setError = safe::entries::parser_state_set_error
+Lean.Parser.ParserState.setPos = safe::entries::parser_state_set_pos
+Lean.Parser.ParserState.shrinkStack = safe::entries::parser_state_shrink_stack
+Lean.Parser.ParserState.stackSize = safe::entries::parser_state_stack_size
+Lean.Parser.ParserState.toErrorMsg = safe::entries::parser_state_to_error_msg
+Lean.Parser.peekToken = safe::entries::peek_token
+Lean.Parser.peekTokenAux = safe::entries::peek_token_aux
+Lean.Parser.prattParser = safe::entries::pratt_parser
+Lean.Parser.quotedCharCoreFn = safe::entries::quoted_char_core_fn
+Lean.Parser.quotedCharFn = safe::entries::quoted_char_fn
+Lean.Parser.quotedStringFn = safe::entries::quoted_string_fn
+Lean.Parser.rawCh = safe::entries::raw_ch
+Lean.Parser.rawFn = safe::entries::raw_fn
+Lean.Parser.rawIdentFn = safe::entries::raw_ident_fn
+Lean.Parser.rawStrLitFnAux = safe::entries::raw_str_lit_fn_aux
+Lean.Parser.recover = safe::entries::recover
+Lean.Parser.recover' = safe::entries::recover_prime
+Lean.Parser.recoverFn = safe::entries::recover_fn
+Lean.Parser.runLongestMatchParser = safe::entries::run_longest_match_parser
+Lean.Parser.satisfyFn = safe::entries::satisfy_fn
+Lean.Parser.satisfySymbolFn = safe::entries::satisfy_symbol_fn
+Lean.Parser.scientificLitFn = safe::entries::scientific_lit_fn
+Lean.Parser.sepBy = safe::entries::sep_by
+Lean.Parser.sepBy1 = safe::entries::sep_by1
+Lean.Parser.sepBy1Fn = safe::entries::sep_by1_fn
+Lean.Parser.sepBy1Info = safe::entries::sep_by1_info
+Lean.Parser.sepBy1NoAntiquot = safe::entries::sep_by1_no_antiquot
+Lean.Parser.sepByElemParser = safe::entries::sep_by_elem_parser
+Lean.Parser.sepByFn = safe::entries::sep_by_fn
+Lean.Parser.sepByInfo = safe::entries::sep_by_info
+Lean.Parser.sepByNoAntiquot = safe::entries::sep_by_no_antiquot
+Lean.Parser.setExpected = safe::entries::set_expected
+Lean.Parser.setExpectedFn = safe::entries::set_expected_fn
+Lean.Parser.setLhsPrec = safe::entries::set_lhs_prec
+Lean.Parser.setLhsPrecFn = safe::entries::set_lhs_prec_fn
+Lean.Parser.strAux = safe::entries::str_aux
+Lean.Parser.stringGapFn = safe::entries::string_gap_fn
+Lean.Parser.strLitFn = safe::entries::str_lit_fn
+Lean.Parser.strLitFnAux = safe::entries::str_lit_fn_aux
+Lean.Parser.suppressInsideQuot = safe::entries::suppress_inside_quot
+Lean.Parser.symbol = safe::entries::symbol
+Lean.Parser.symbolFn = safe::entries::symbol_fn
+Lean.Parser.symbolFnAux = safe::entries::symbol_fn_aux
+Lean.Parser.symbolInfo = safe::entries::symbol_info
+Lean.Parser.symbolNoAntiquot = safe::entries::symbol_no_antiquot
+Lean.Parser.SyntaxNodeKindSet.insert = safe::entries::syntax_node_kind_set_insert
+Lean.Parser.SyntaxStack.back = safe::entries::syntax_stack_back
+Lean.Parser.SyntaxStack.extract = safe::entries::syntax_stack_extract
+Lean.Parser.SyntaxStack.get! = safe::entries::syntax_stack_get
+Lean.Parser.SyntaxStack.isEmpty = safe::entries::syntax_stack_is_empty
+Lean.Parser.SyntaxStack.pop = safe::entries::syntax_stack_pop
+Lean.Parser.SyntaxStack.push = safe::entries::syntax_stack_push
+Lean.Parser.SyntaxStack.shrink = safe::entries::syntax_stack_shrink
+Lean.Parser.SyntaxStack.size = safe::entries::syntax_stack_size
+Lean.Parser.SyntaxStack.toSubarray = safe::entries::syntax_stack_to_subarray
+Lean.Parser.takeDigitsFn = safe::entries::take_digits_fn
+Lean.Parser.takeUntilFn = safe::entries::take_until_fn
+Lean.Parser.takeWhile1Fn = safe::entries::take_while1_fn
+Lean.Parser.takeWhileFn = safe::entries::take_while_fn
+Lean.Parser.termParser = safe::entries::term_parser
+Lean.Parser.tokenAntiquotFn = safe::entries::token_antiquot_fn
+Lean.Parser.tokenFn = safe::entries::token_fn
+Lean.Parser.TokenMap.insert = safe::entries::token_map_insert
+Lean.Parser.tokenWithAntiquot = safe::entries::token_with_antiquot
+Lean.Parser.trailingLoop = safe::entries::trailing_loop
+Lean.Parser.trailingLoopStep = safe::entries::trailing_loop_step
+Lean.Parser.trailingNode = safe::entries::trailing_node
+Lean.Parser.trailingNodeAux = safe::entries::trailing_node_aux
+Lean.Parser.trailingNodeFn = safe::entries::trailing_node_fn
+Lean.Parser.unicodeSymbol = safe::entries::unicode_symbol
+Lean.Parser.unicodeSymbolFn = safe::entries::unicode_symbol_fn
+Lean.Parser.unicodeSymbolFnAux = safe::entries::unicode_symbol_fn_aux
+Lean.Parser.unicodeSymbolInfo = safe::entries::unicode_symbol_info
+Lean.Parser.unicodeSymbolNoAntiquot = safe::entries::unicode_symbol_no_antiquot
+Lean.Parser.whitespace = safe::entries::whitespace
+Lean.Parser.withAntiquot = safe::entries::with_antiquot
+Lean.Parser.withAntiquotAcceptLhs = safe::entries::with_antiquot_accept_lhs
+Lean.Parser.withAntiquotFn = safe::entries::with_antiquot_fn
+Lean.Parser.withAntiquotSpliceAndSuffix = safe::entries::with_antiquot_splice_and_suffix
+Lean.Parser.withAntiquotSuffixSplice = safe::entries::with_antiquot_suffix_splice
+Lean.Parser.withCache = safe::entries::with_cache
+Lean.Parser.withCacheFn = safe::entries::with_cache_fn
+Lean.Parser.withFn = safe::entries::with_fn
+Lean.Parser.withForbidden = safe::entries::with_forbidden
+Lean.Parser.withForbiddens = safe::entries::with_forbiddens
+Lean.Parser.withoutForbidden = safe::entries::without_forbidden
+Lean.Parser.withoutInfo = safe::entries::without_info
+Lean.Parser.withoutPosition = safe::entries::without_position
+Lean.Parser.withPosition = safe::entries::with_position
+Lean.Parser.withPositionAfterLinebreak = safe::entries::with_position_after_linebreak
+Lean.Parser.withResetCache = safe::entries::with_reset_cache
+Lean.Parser.withResetCacheFn = safe::entries::with_reset_cache_fn
+Lean.Parser.withResultOf = safe::entries::with_result_of
+Lean.Parser.withResultOfFn = safe::entries::with_result_of_fn
+Lean.Parser.withResultOfInfo = safe::entries::with_result_of_info
+# Lean.Parser.StrInterpolation, Lean.Parser.Module (parseCommand) and Lean.Parser.Extension (token tables,
+# categories, entries):
+Lean.Parser.isQuotableCharForStrInterpolant = safe::entries2::is_quotable_char_for_str_interpolant
+Lean.Parser.interpolatedStrFn = safe::entries2::interpolated_str_fn
+Lean.Parser.interpolatedStrNoAntiquot = safe::entries2::interpolated_str_no_antiquot
+Lean.Parser.interpolatedStr = safe::entries2::interpolated_str
+Lean.Parser.Module.updateTokens = safe::entries2::module_update_tokens
+Lean.Parser.isTerminalCommand = safe::entries2::is_terminal_command
+Lean.Parser.parseCommand = safe::entries2::parse_command
+Lean.Parser.addParserTokens = safe::entries2::add_parser_tokens
+Lean.Parser.addLeadingParser = safe::entries2::add_leading_parser
+Lean.Parser.addTrailingParser = safe::entries2::add_trailing_parser
+Lean.Parser.addParser = safe::entries2::add_parser
+Lean.Parser.ParserExtension.addEntryImpl = safe::entries2::parser_extension_add_entry_impl
+Lean.Parser.getParserCategory? = safe::entries2::get_parser_category
+Lean.Parser.isParserCategory = safe::entries2::is_parser_category
+Lean.Parser.leadingIdentBehavior = safe::entries2::leading_ident_behavior
+Lean.Parser.getSyntaxNodeKinds = safe::entries2::get_syntax_node_kinds
+Lean.Parser.addSyntaxNodeKind = safe::entries2::add_syntax_node_kind
+Lean.Parser.getTokenTable = safe::entries2::get_token_table
+Lean.Parser.mkParserState = safe::entries2::mk_parser_state
+Lean.Parser.mkCategoryAntiquotParser = safe::entries2::mk_category_antiquot_parser
+Lean.Parser.categoryParserFnImpl = safe::entries2::category_parser_fn_impl
+Lean.Parser.getParserPriority = safe::entries2::get_parser_priority
+# Lean.DocString.Parser (lines 15-1060 of the source):
+Lean.Doc.Parser.skipFn = safe::doc_entries::skip_fn
+Lean.Doc.Parser.isRefNameChar = safe::doc_entries::is_ref_name_char
+Lean.Doc.Parser.ignoreFn = safe::doc_entries::ignore_fn
+Lean.Doc.Parser.lineTailWsFn = safe::doc_entries::line_tail_ws_fn
+Lean.Doc.Parser.asTokenFn = safe::doc_entries::as_token_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atomicFn' = safe::doc_entries::atomic_fn_prime
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atLeastAux = safe::doc_entries::at_least_aux
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atLeastFn = safe::doc_entries::at_least_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.eatSpaces = safe::doc_entries::eat_spaces
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.repFn = safe::doc_entries::rep_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.describeChar = safe::doc_entries::describe_char
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.expectFn = safe::doc_entries::expect_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.expectChFn = safe::doc_entries::expect_ch_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.expectedFn = safe::doc_entries::expected_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atMostAux = safe::doc_entries::at_most_aux
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atMostFn = safe::doc_entries::at_most_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.satisfyEscFn = safe::doc_entries::satisfy_esc_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.takeUntilEscFn = safe::doc_entries::take_until_esc_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.extendLastTrailing = safe::doc_entries::extend_last_trailing
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.extendTrailingAbove = safe::doc_entries::extend_trailing_above
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.wsFallback = safe::doc_entries::ws_fallback
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withTrailing = safe::doc_entries::with_trailing
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.eatIndent = safe::doc_entries::eat_indent
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterLineEnd = safe::doc_entries::after_line_end
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeLineTailWs = safe::doc_entries::code_line_tail_ws
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.consumedLineEnd = safe::doc_entries::consumed_line_end
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atNewLine = safe::doc_entries::at_new_line
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unlessLineEndConsumed = safe::doc_entries::unless_line_end_consumed
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.optNlWs = safe::doc_entries::opt_nl_ws
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.docEndWs = safe::doc_entries::doc_end_ws
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.asTokenAux = safe::doc_entries::as_token_aux
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withCurrentColumn = safe::doc_entries::with_current_column
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPositionAt = safe::doc_entries::with_position_at
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPositionHere = safe::doc_entries::with_position_here
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withNoPosition = safe::doc_entries::with_no_position
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.checkIndent = safe::doc_entries::check_indent
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.checkIndentGe = safe::doc_entries::check_indent_ge
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.checkIndentEq = safe::doc_entries::check_indent_eq
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withStartPos = safe::doc_entries::with_start_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atomAt = safe::doc_entries::atom_at
+_private.Lean.DocString.Parser.0.Lean.Parser.ParserContext.currentColumn = safe::doc_entries::current_column
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unterminatedError = safe::doc_entries::unterminated_error
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unterminatedAtEnd = safe::doc_entries::unterminated_at_end
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.findCharSeqEnd = safe::doc_entries::find_char_seq_end
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.longerBackticks? = safe::doc_entries::longer_backticks
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unclosedCodeError = safe::doc_entries::unclosed_code_error
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unterminatedDelimiterAtEnd = safe::doc_entries::unterminated_delimiter_at_end
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBlockStart = safe::doc_entries::at_block_start
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.onlyBlockOpeners = safe::doc_entries::only_block_openers
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.nl = safe::doc_entries::nl
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.lineEnd = safe::doc_entries::line_end
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.pushMissing = safe::doc_entries::push_missing
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.strFn = safe::doc_entries::str_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unorderedListMarker = safe::doc_entries::unordered_list_marker
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.orderedListMarker = safe::doc_entries::ordered_list_marker
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unorderedMarkersFn = safe::doc_entries::unordered_markers_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.numberingFn = safe::doc_entries::numbering_fn
+Lean.Doc.Parser.inlineTextCharFn = safe::doc_entries::inline_text_char_fn
+Lean.Doc.Parser.blockOpenerFn = safe::doc_entries::block_opener_fn
+Lean.Doc.Parser.valFn = safe::doc_entries::val_fn
+Lean.Doc.Parser.recoverBlockAtErrPos = safe::doc_entries::recover_block_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.lineContinues = safe::doc_entries::line_continues
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockTailWs = safe::doc_entries::block_tail_ws
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.valFn.onOneLine = safe::doc_entries::val_fn_on_one_line
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withCurrentStackSize = safe::doc_entries::with_current_stack_size
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipChFn = safe::doc_entries::skip_ch_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipToNewline = safe::doc_entries::skip_to_newline
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipRestOfLine = safe::doc_entries::skip_rest_of_line
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock = safe::doc_entries::skip_block
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock.nonEmptyLine = safe::doc_entries::skip_block_non_empty_line
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverPendingError = safe::doc_entries::recover_pending_error
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverAtErrPos = safe::doc_entries::recover_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverWsAtErrPos = safe::doc_entries::recover_ws_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverNonSpaceAtErrPos = safe::doc_entries::recover_non_space_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverEol = safe::doc_entries::recover_eol
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverEolAtErrPos = safe::doc_entries::recover_eol_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverLineAtErrPos = safe::doc_entries::recover_line_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.closeRefNameWith = safe::doc_entries::close_ref_name_with
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.closeRefName = safe::doc_entries::close_ref_name
+Lean.Doc.Parser.argEndWs = safe::doc_entries::arg_end_ws
+Lean.Doc.Parser.argFn = safe::doc_entries::arg_fn
+Lean.Doc.Parser.argsFn = safe::doc_entries::args_fn
+Lean.Doc.Parser.nameAndArgsFn = safe::doc_entries::name_and_args_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverArgAtErrPos = safe::doc_entries::recover_arg_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverEolWithAtErrPos = safe::doc_entries::recover_eol_with_at_err_pos
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverSkip = safe::doc_entries::recover_skip
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverHereWith = safe::doc_entries::recover_here_with
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.flag = safe::doc_entries::arg_fn_flag
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.flagName = safe::doc_entries::arg_fn_flag_name
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.noSpace = safe::doc_entries::arg_fn_no_space
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.potentiallyNamed = safe::doc_entries::arg_fn_potentially_named
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.recovering = safe::doc_entries::arg_fn_recovering
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.withParens = safe::doc_entries::arg_fn_with_parens
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.guardSameLine = safe::doc_entries::guard_same_line
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.nameArgWhitespace = safe::doc_entries::name_arg_whitespace
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.refNameFn = safe::doc_entries::ref_name_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.newlineOrUnexpected = safe::doc_entries::newline_or_unexpected
+# Lean.DocString.Parser part 5 (inline parsers):
+Lean.Doc.Parser.emphFn = safe::doc_entries::emph_fn
+Lean.Doc.Parser.boldFn = safe::doc_entries::bold_fn
+Lean.Doc.Parser.codeFn = safe::doc_entries::code_fn
+Lean.Doc.Parser.mathFn = safe::doc_entries::math_fn
+Lean.Doc.Parser.textFn = safe::doc_entries::text_fn
+Lean.Doc.Parser.linkFn = safe::doc_entries::link_fn
+Lean.Doc.Parser.footnoteFn = safe::doc_entries::footnote_fn
+Lean.Doc.Parser.imageFn = safe::doc_entries::image_fn
+Lean.Doc.Parser.roleFn = safe::doc_entries::role_fn
+Lean.Doc.Parser.delimitedInlineFn = safe::doc_entries::delimited_inline_fn
+Lean.Doc.Parser.inlineFn = safe::doc_entries::inline_fn
+Lean.Doc.Parser.textLineFn = safe::doc_entries::text_line_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeBoundarySpacesToWs = safe::doc_entries::code_boundary_spaces_to_ws
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linebreakFn = safe::doc_entries::linebreak_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.notInLink = safe::doc_entries::not_in_link
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.InlineCtxt.inner = safe::doc_entries::inline_ctxt_inner
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkTargetFn = safe::doc_entries::link_target_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkTargetFn.notUrlEnd = safe::doc_entries::link_target_fn_not_url_end
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeFn.codeContentsFn = safe::doc_entries::code_fn_code_contents_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeFn.codeLine = safe::doc_entries::code_fn_code_line
+# Lean.DocString.Parser part 6 (block contexts):
+Lean.Doc.Parser.BlockCtxt.forDocString = safe::doc_entries::block_ctxt_for_doc_string
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockTrailingWs = safe::doc_entries::block_trailing_ws
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockSepFallback = safe::doc_entries::block_sep_fallback
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.minContentIndent = safe::doc_entries::min_content_indent
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atDocStart = safe::doc_entries::at_doc_start
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBolAt = safe::doc_entries::at_bol_at
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBol = safe::doc_entries::at_bol
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBaseColumn = safe::doc_entries::at_base_column
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bol = safe::doc_entries::bol
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bolThen = safe::doc_entries::bol_then
+# Lean.DocString.Parser part 7 (list-marker lookahead, dedent recovery):
+Lean.Doc.Parser.lookaheadOrderedListMarker = safe::doc_entries::lookahead_ordered_list_marker
+Lean.Doc.Parser.lookaheadUnorderedListMarker = safe::doc_entries::lookahead_unordered_list_marker
+Lean.Doc.Parser.setStartLeading = safe::doc_entries::set_start_leading
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipUntilDedent = safe::doc_entries::skip_until_dedent
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverUnindent = safe::doc_entries::recover_unindent
+# Lean.DocString.Parser part 8 (block parsers):
+Lean.Doc.Parser.listItemFn = safe::doc_entries::list_item_fn
+Lean.Doc.Parser.descItemFn = safe::doc_entries::desc_item_fn
+Lean.Doc.Parser.blockquoteFn = safe::doc_entries::blockquote_fn
+Lean.Doc.Parser.unorderedListFn = safe::doc_entries::unordered_list_fn
+Lean.Doc.Parser.orderedListFn = safe::doc_entries::ordered_list_fn
+Lean.Doc.Parser.definitionListFn = safe::doc_entries::definition_list_fn
+Lean.Doc.Parser.paraFn = safe::doc_entries::para_fn
+Lean.Doc.Parser.headerFn = safe::doc_entries::header_fn
+Lean.Doc.Parser.codeBlockFn = safe::doc_entries::code_block_fn
+Lean.Doc.Parser.directiveFn = safe::doc_entries::directive_fn
+Lean.Doc.Parser.blockCommandFn = safe::doc_entries::block_command_fn
+Lean.Doc.Parser.linkRefFn = safe::doc_entries::link_ref_fn
+Lean.Doc.Parser.footnoteRefFn = safe::doc_entries::footnote_ref_fn
+Lean.Doc.Parser.blockFn = safe::doc_entries::block_fn
+Lean.Doc.Parser.blocksFn = safe::doc_entries::blocks_fn
+Lean.Doc.Parser.blocks1Fn = safe::doc_entries::blocks1_fn
+Lean.Doc.Parser.documentFn = safe::doc_entries::document_fn
+Lean.Doc.Parser.metadataBlockFn = safe::doc_entries::metadata_block_fn
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.earlyStopErrorFn = safe::doc_entries::early_stop_error_fn
+# Lean.DocString.Parser part 9 (the Verso switches):
+Lean.Doc.Parser.ifVersoFn = safe::doc_entries::if_verso_fn
+Lean.Doc.Parser.ifVerso = safe::doc_entries::if_verso
+Lean.Doc.Parser.ifVersoModuleDocsFn = safe::doc_entries::if_verso_module_docs_fn
+Lean.Doc.Parser.ifVersoModuleDocs = safe::doc_entries::if_verso_module_docs
+Lean.Doc.Parser.withoutVersoSyntax = safe::doc_entries::without_verso_syntax
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.isGrowableVersoDelimiter = safe::doc_entries::is_growable_verso_delimiter
+# Lean.DocString.Links:
+Lean.rewriteManualLinksCore = safe::links::entries::rewrite_manual_links_core
+Lean.manualLink = safe::links::entries::manual_link
+Lean.rewriteManualLinks = safe::links::entries::rewrite_manual_links
+_private.Lean.DocString.Links.0.Lean.rw = safe::links::entries::rw
+_private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar = safe::links::entries::url_char
+Lean.validateBuiltinDocString = safe::links::entries::validate_builtin_doc_string
+# Lean.DocString.Markdown (string helpers):
+Lean.Doc.prefixLines = safe::markdown::entries::prefix_lines
+Lean.Doc.prefixListLines = safe::markdown::entries::prefix_list_lines
+Lean.Doc.joinBlocks = safe::markdown::entries::join_blocks
+Lean.Doc.joinInlines = safe::markdown::entries::join_inlines
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimEndSpaces = safe::markdown::entries::trim_end_spaces
+_private.Lean.DocString.Markdown.0.Lean.Doc.glueInlineBoundary = safe::markdown::entries::glue_inline_boundary
+_private.Lean.DocString.Markdown.0.Lean.Doc.escape = safe::markdown::entries::escape
+_private.Lean.DocString.Markdown.0.Lean.Doc.longestBacktickRun = safe::markdown::entries::longest_backtick_run
+_private.Lean.DocString.Markdown.0.Lean.Doc.fenceFor = safe::markdown::entries::fence_for
+_private.Lean.DocString.Markdown.0.Lean.Doc.quoteCode = safe::markdown::entries::quote_code
+_private.Lean.DocString.Markdown.0.Lean.Doc.splitNewlines = safe::markdown::entries::split_newlines
+_private.Lean.DocString.Markdown.0.Lean.Doc.codeBlockLines = safe::markdown::entries::code_block_lines
+# Lean.DocString.Formatter (string helpers):
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.textString = safe::doc_formatter::entries::text_string
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.codeString = safe::doc_formatter::entries::code_string
+# Lean.DocString.Formatter, Lean.DocString.View, Lean.Parser.Extension part 2 (batch switched on after its landing gate):
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endsWithEscapedNewline = safe::doc_formatter::entries2::ends_with_escaped_newline
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.trailingLineEndings = safe::doc_formatter::entries2::trailing_line_endings
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blank = safe::doc_formatter::entries2::blank
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.indentation = safe::doc_formatter::entries2::indentation
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.reindented = safe::doc_formatter::entries2::reindented
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.atomString = safe::doc_formatter::entries2::atom_string
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.identString = safe::doc_formatter::entries2::ident_string
+Lean.Doc.ArgValView.of = safe::view::entries::arg_val_view_of
+Lean.Doc.ArgView.of = safe::view::entries::arg_view_of
+Lean.Doc.LinkTargetView.of = safe::view::entries::link_target_view_of
+Lean.Doc.TextView.of = safe::view::entries::text_view_of
+Lean.Doc.EmphView.of = safe::view::entries::emph_view_of
+Lean.Doc.BoldView.of = safe::view::entries::bold_view_of
+Lean.Doc.CodeView.of = safe::view::entries::code_view_of
+Lean.Doc.MathView.of = safe::view::entries::math_view_of
+Lean.Doc.LinkView.of = safe::view::entries::link_view_of
+Lean.Doc.ImageView.of = safe::view::entries::image_view_of
+Lean.Doc.FootnoteView.of = safe::view::entries::footnote_view_of
+Lean.Doc.LinebreakView.of = safe::view::entries::linebreak_view_of
+Lean.Doc.RoleView.of = safe::view::entries::role_view_of
+Lean.Doc.InlineView.of = safe::view::entries::inline_view_of
+Lean.Doc.UnorderedListItemView.of = safe::view::entries::unordered_list_item_view_of
+Lean.Doc.OrderedListItemView.of = safe::view::entries::ordered_list_item_view_of
+Lean.Doc.OrderedListItemView.number = safe::view::entries::ordered_list_item_view_number
+Lean.Doc.DescItemView.of = safe::view::entries::desc_item_view_of
+Lean.Doc.ParaView.of = safe::view::entries::para_view_of
+Lean.Doc.UnorderedListView.of = safe::view::entries::unordered_list_view_of
+Lean.Doc.OrderedListView.of = safe::view::entries::ordered_list_view_of
+Lean.Doc.DescListView.of = safe::view::entries::desc_list_view_of
+Lean.Doc.BlockquoteView.of = safe::view::entries::blockquote_view_of
+Lean.Doc.CodeBlockView.of = safe::view::entries::code_block_view_of
+Lean.Doc.DirectiveView.of = safe::view::entries::directive_view_of
+Lean.Doc.CommandView.of = safe::view::entries::command_view_of
+Lean.Doc.HeaderView.of = safe::view::entries::header_view_of
+Lean.Doc.LinkRefView.of = safe::view::entries::link_ref_view_of
+Lean.Doc.FootnoteRefView.of = safe::view::entries::footnote_ref_view_of
+Lean.Doc.MetadataView.of = safe::view::entries::metadata_view_of
+Lean.Doc.BlockView.of = safe::view::entries::block_view_of
+Lean.Doc.mkVersoTextFrom = safe::view::entries::mk_verso_text_from
+Lean.Doc.mkVersoRefNameFrom = safe::view::entries::mk_verso_ref_name_from
+Lean.Doc.mkVersoLinkUrlFrom = safe::view::entries::mk_verso_link_url_from
+Lean.Doc.mkVersoImageAltFrom = safe::view::entries::mk_verso_image_alt_from
+Lean.Doc.mkVersoLinkRefUrlFrom = safe::view::entries::mk_verso_link_ref_url_from
+Lean.Doc.mkVersoCodeFrom = safe::view::entries::mk_verso_code_from
+Lean.Doc.mkVersoCodeBlockFrom = safe::view::entries::mk_verso_code_block_from
+Lean.Doc.mkVersoLinebreakFrom = safe::view::entries::mk_verso_linebreak_from
+_private.Lean.DocString.View.0.Lean.Doc.emptyContentInfo = safe::view::entries::empty_content_info
+_private.Lean.DocString.View.0.Lean.Doc.escapeVersoText = safe::view::entries::escape_verso_text
+_private.Lean.DocString.View.0.Lean.Doc.codeLinesFrom = safe::view::entries::code_lines_from
+Lean.Doc.Parser.versoSyntaxToString = safe::doc_printer::entries::verso_syntax_to_string
+Lean.Doc.Parser.versoDocumentToString = safe::doc_printer::entries::verso_document_to_string
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.separatedToString = safe::doc_printer::entries::separated_to_string
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoBlocksToString = safe::doc_printer::entries::verso_blocks_to_string
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.oneTrailingNewline = safe::doc_printer::entries::one_trailing_newline
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.emphRun = safe::doc_printer::entries::emph_run
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.directiveRun = safe::doc_printer::entries::directive_run
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.printsBlank = safe::doc_printer::entries::prints_blank
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.needsLineStart = safe::doc_printer::entries::needs_line_start
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blankInline = safe::doc_printer::entries::blank_inline
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blankParagraph = safe::doc_printer::entries::blank_paragraph
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.isLinebreak = safe::doc_printer::entries::is_linebreak
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar = safe::doc_printer::entries::closer_char
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar = safe::doc_printer::entries::opener_char
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.runsInto = safe::doc_printer::entries::runs_into
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.mergesInto = safe::doc_printer::entries::merges_into
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.leadingSpace = safe::doc_printer::entries::leading_space
+Lean.Parser.withOpenDeclFnCore = safe::extension::ext_entries::with_open_decl_fn_core
+Lean.Parser.withOpenFn = safe::extension::ext_entries::with_open_fn
+Lean.Parser.withOpenDeclFn = safe::extension::ext_entries::with_open_decl_fn
+Lean.Parser.withSetOptionFn = safe::extension::ext_entries::with_set_option_fn
+Lean.Parser.withSetOptionValueFn = safe::extension::ext_entries::with_set_option_value_fn
+Lean.Parser.ParserContext.resolveParserName = safe::extension::ext_entries::resolve_parser_name
+Lean.Parser.parserOfStackFn = safe::extension::ext_entries::parser_of_stack_fn
+_private.Lean.Parser.Extension.0.Lean.Parser.optionValueToDataValue? = safe::extension::ext_entries::option_value_to_data_value
+_private.Lean.Parser.Extension.0.Lean.Parser.withSetOptionValueFnCore = safe::extension::ext_entries::with_set_option_value_fn_core
+_private.Lean.Parser.Extension.0.Lean.Parser.withNamespaces = safe::extension::ext_entries::with_namespaces
+_private.Lean.Parser.Extension.0.Lean.Parser.resolveParserNameCore = safe::extension::ext_entries::resolve_parser_name_core
+# Parser.Extension part 3, DocString.Syntax literal helpers (batch switched on after its landing gate):
+Lean.Parser.mkInputContext = safe::extension::ext_entries3::mk_input_context
+Lean.Parser.runParserCategory = safe::extension::ext_entries3::run_parser_category
+Lean.Parser.addParserCategory = safe::extension::ext_entries3::add_parser_category
+Lean.Doc.longestBacktickRun = safe::doc_syntax::entries::longest_backtick_run
+Lean.Doc.versoCodeBoundarySpaces = safe::doc_syntax::entries::verso_code_boundary_spaces
+Lean.Doc.escapeVersoLinkUrl = safe::doc_syntax::entries::escape_verso_link_url
+Lean.Doc.escapeVersoImageAlt = safe::doc_syntax::entries::escape_verso_image_alt
+Lean.TSyntax.getVersoText = safe::doc_syntax::entries::get_verso_text
+Lean.TSyntax.getVersoTextSource = safe::doc_syntax::entries::get_verso_text_source
+Lean.TSyntax.getVersoRefName = safe::doc_syntax::entries::get_verso_ref_name
+Lean.TSyntax.getVersoLinkUrl = safe::doc_syntax::entries::get_verso_link_url
+Lean.TSyntax.getVersoLinkRefUrl = safe::doc_syntax::entries::get_verso_link_ref_url
+Lean.TSyntax.getVersoImageAlt = safe::doc_syntax::entries::get_verso_image_alt
+Lean.TSyntax.getVersoCodeLine = safe::doc_syntax::entries::get_verso_code_line
+Lean.TSyntax.getVersoCodeLines = safe::doc_syntax::entries::get_verso_code_lines
+Lean.TSyntax.getVersoCode = safe::doc_syntax::entries::get_verso_code
+Lean.TSyntax.getVersoCodeBlockLines = safe::doc_syntax::entries::get_verso_code_block_lines
+Lean.TSyntax.getVersoCodeBlock = safe::doc_syntax::entries::get_verso_code_block
+Lean.Doc.VersoText.view = safe::doc_syntax::entries::verso_text_view
+Lean.Doc.VersoCode.view = safe::doc_syntax::entries::verso_code_view
+Lean.Doc.VersoCodeBlock.view = safe::doc_syntax::entries::verso_code_block_view
+_private.Lean.DocString.Syntax.0.Lean.Doc.unescapeVerso = safe::doc_syntax::entries::unescape_verso
+# DocString.Extension snippet nesting and isVersoDocComment (batch switched on after its landing gate):
+Lean.isVersoDocComment = safe::doc_extension::entries::is_verso_doc_comment
+Lean.VersoModuleDocs.Snippet.canNestIn = safe::doc_extension::entries::snippet_can_nest_in
+Lean.VersoModuleDocs.Snippet.terminalNesting = safe::doc_extension::entries::snippet_terminal_nesting
+Lean.getDocStringText = safe::doc_extension::get_doc_string_text
+Lean.VersoModuleDocs.terminalNesting = safe::doc_extension::entries::terminal_nesting
+Lean.VersoModuleDocs.isEmpty = safe::doc_extension::entries::is_empty
+Lean.VersoModuleDocs.canAdd = safe::doc_extension::entries::can_add
+Lean.VersoModuleDocs.add = safe::doc_extension::entries::add
+# Parser.Extension's category and token-table helpers (batch switched on after its landing gate):
+_private.Lean.Parser.Extension.0.Lean.Parser.throwParserCategoryAlreadyDefined = safe::extension::ext_entries4::throw_parser_category_already_defined
+_private.Lean.Parser.Extension.0.Lean.Parser.addParserCategoryCore = safe::extension::ext_entries4::add_parser_category_core
+_private.Lean.Parser.Extension.0.Lean.Parser.addTokenConfig = safe::extension::ext_entries4::add_token_config
+_private.Lean.Parser.Extension.0.Lean.Parser.addTrailingParserAux = safe::extension::ext_entries4::add_trailing_parser_aux
+Lean.Parser.throwUnknownParserCategory = safe::extension::ext_entries4::throw_unknown_parser_category
+# Markdown whitespace and registry helpers (batch switched on after its landing gate):
+_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial = safe::markdown::entries2::mid_line_special
+_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial = safe::markdown::entries2::marker_prefix_special
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft.go = safe::markdown::entries2::trim_left_go
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft = safe::markdown::entries2::trim_left
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight.go = safe::markdown::entries2::trim_right_go
+_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight = safe::markdown::entries2::trim_right
+_private.Lean.DocString.Markdown.0.Lean.Doc.trim = safe::markdown::entries2::trim
+_private.Lean.DocString.Markdown.0.Lean.Doc.foldEntries = safe::markdown::entries2::fold_entries
+# Parser.Extension: builtin node kinds and parser alias registries over LeanRef (batch switched on after its landing gate):
+Lean.Parser.registerBuiltinNodeKind = safe::extension::alias_entries::register_builtin_node_kind
+Lean.Parser.registerAliasCore = safe::extension::alias_entries::register_alias_core
+Lean.Parser.getAlias = safe::extension::alias_entries::get_alias
+Lean.Parser.getConstAlias = safe::extension::alias_entries::get_const_alias
+Lean.Parser.getUnaryAlias = safe::extension::alias_entries::get_unary_alias
+Lean.Parser.getBinaryAlias = safe::extension::alias_entries::get_binary_alias
+Lean.Parser.getParserAliasInfo = safe::extension::alias_entries::get_parser_alias_info
+Lean.Parser.registerAlias = safe::extension::alias_entries::register_alias
+Lean.Parser.isParserAlias = safe::extension::alias_entries::is_parser_alias
+Lean.Parser.getSyntaxKindOfParserAlias? = safe::extension::alias_entries::get_syntax_kind_of_parser_alias_q
+Lean.Parser.ensureUnaryParserAlias = safe::extension::alias_entries::ensure_unary_parser_alias
+Lean.Parser.ensureBinaryParserAlias = safe::extension::alias_entries::ensure_binary_parser_alias
+Lean.Parser.ensureConstantParserAlias = safe::extension::alias_entries::ensure_constant_parser_alias
+Lean.Parser.registerParserAttributeHook = safe::extension::alias_entries::register_parser_attribute_hook
+# Parser.Extension: builtin parser tables over LeanRef (batch switched on after its landing gate):
+_private.Lean.Parser.Extension.0.Lean.Parser.addBuiltinParserCategory = safe::extension::builtin_entries::add_builtin_parser_category
+_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.mkInitial = safe::extension::builtin_entries::parser_extension_mk_initial
+_private.Lean.Parser.Extension.0.Lean.Parser.updateBuiltinTokens = safe::extension::builtin_entries::update_builtin_tokens
+Lean.Parser.addBuiltinParser = safe::extension::builtin_entries::add_builtin_parser
+Lean.Parser.addBuiltinLeadingParser = safe::extension::builtin_entries::add_builtin_leading_parser
+Lean.Parser.addBuiltinTrailingParser = safe::extension::builtin_entries::add_builtin_trailing_parser
+Lean.Parser.runParserAttributeHooks = safe::extension::builtin_entries::run_parser_attribute_hooks
+# Parser: Basic's position and whitespace checks and error, Extension's wrappers, addToken, registerParserCategory; the alias registries and builtin tables back on with registerAliasCore's Lean.initializing fix (batch switched on after its landing gate):
+Lean.Parser.checkColEq = safe::entries::check_col_eq
+Lean.Parser.checkColEqFn = safe::entries::check_col_eq_fn
+Lean.Parser.checkColGe = safe::entries::check_col_ge
+Lean.Parser.checkColGeFn = safe::entries::check_col_ge_fn
+Lean.Parser.checkColGt = safe::entries::check_col_gt
+Lean.Parser.checkColGtFn = safe::entries::check_col_gt_fn
+Lean.Parser.checkLineEq = safe::entries::check_line_eq
+Lean.Parser.checkLineEqFn = safe::entries::check_line_eq_fn
+Lean.Parser.checkLinebreakBefore = safe::entries::check_linebreak_before
+Lean.Parser.checkLinebreakBeforeFn = safe::entries::check_linebreak_before_fn
+Lean.Parser.checkNoWsBefore = safe::entries::check_no_ws_before
+Lean.Parser.checkNoWsBeforeFn = safe::entries::check_no_ws_before_fn
+Lean.Parser.checkWsBefore = safe::entries::check_ws_before
+Lean.Parser.checkWsBeforeFn = safe::entries::check_ws_before_fn
+Lean.Parser.error = safe::entries::error
+Lean.Parser.errorFn = safe::entries::error_fn
+Lean.Parser.ParserExtension.Entry.toOLeanEntry = safe::extension::wrap_entries::entry_to_olean_entry
+Lean.Parser.getCategory = safe::extension::wrap_entries::get_category
+Lean.Parser.isValidSyntaxNodeKind = safe::extension::wrap_entries::is_valid_syntax_node_kind
+Lean.Parser.commandParser = safe::extension::wrap_entries::command_parser
+Lean.Parser.withOpen = safe::extension::wrap_entries::with_open
+Lean.Parser.withOpenDecl = safe::extension::wrap_entries::with_open_decl
+Lean.Parser.withSetOption = safe::extension::wrap_entries::with_set_option
+Lean.Parser.withSetOptionValue = safe::extension::wrap_entries::with_set_option_value
+Lean.Parser.parserOfStack = safe::extension::wrap_entries::parser_of_stack
+Lean.Parser.addToken = safe::extension::token_entries::add_token
+Lean.Parser.registerParserCategory = safe::extension::token_entries::register_parser_category
+# DocString.Extension's rest (docstring track): builtin docstrings, findInternalDocString?, the
+# snippets' blocks and parts and the assembly of Verso module docs.
+Lean.addBuiltinDocString = safe::doc_extension::rest::add_builtin_doc_string
+Lean.removeBuiltinDocString = safe::doc_extension::rest::remove_builtin_doc_string
+Lean.getBuiltinVersoDocStrings = safe::doc_extension::rest::get_builtin_verso_doc_strings
+Lean.findInternalDocString? = safe::doc_extension::rest::find_internal_doc_string_q
+Lean.VersoModuleDocs.Snippet.addBlock = safe::doc_extension::rest::snippet_add_block
+Lean.VersoModuleDocs.Snippet.addPart = safe::doc_extension::rest::snippet_add_part
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.level = safe::doc_extension::rest::doc_context_level
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.close = safe::doc_extension::rest::doc_context_close
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.closeAll = safe::doc_extension::rest::doc_context_close_all
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addPart = safe::doc_extension::rest::doc_context_add_part
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addBlocks = safe::doc_extension::rest::doc_context_add_blocks
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addSnippet = safe::doc_extension::rest::doc_context_add_snippet
+Lean.VersoModuleDocs.assemble = safe::doc_extension::rest::assemble
+
+# Linters (Extra, List, Builtin, EnvLinter, PersistentLintLog), Tactic/Term.Doc, ParserCompiler.getDeclFor?, the rest of PrettyPrinter and ConfigEval helpers (batch switched on after its landing gate):
+Lean.Parser.compileParserDescr = safe::extension::descr_entries::compile_parser_descr
+Lean.Parser.mkParserOfConstant = safe::extension::olean_entries::mk_parser_of_constant
+_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.OLeanEntry.toEntry = safe::extension::olean_entries::olean_entry_to_entry
+_private.Lean.Parser.Extension.0.Lean.Parser.ParserAttribute.add = safe::extension::attr_entries::parser_attribute_add
+Lean.Parser.declareBuiltinParser = safe::extension::declare_entries::declare_builtin_parser
+Lean.Parser.declareLeadingBuiltinParser = safe::extension::declare_entries::declare_leading_builtin_parser
+Lean.Parser.declareTrailingBuiltinParser = safe::extension::declare_entries::declare_trailing_builtin_parser
+Lean.Parser.Term.Doc.getRecommendedSpellingString = safe::term_doc::entries::get_recommended_spelling_string
+_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.bullet = safe::term_doc::entries::bullet
+_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.indentLine = safe::term_doc::entries::indent_line
+Lean.Parser.Tactic.Doc.isTactic = safe::tactic_doc::entries::is_tactic
+Lean.Parser.Tactic.Doc.getTacticExtensionString = safe::tactic_doc::entries::get_tactic_extension_string
+
+# runtime: LeadingIdentBehavior's == (all-Rust work-set forward; the Term/Do modules' ones are slean-grammar ports naming ::slean_parser):
+Lean.Parser.instBEqLeadingIdentBehavior.beq = safe::term_preds::entries::leading_ident_behavior_beq
+Lean.Parser.mkParserOfConstantUnsafe = safe::extension::of_constant_entries::mk_parser_of_constant_unsafe
+Lean.Parser.resolveParserName = safe::extension::resolve_entries::resolve_parser_name_in_core
+# runtime: the Types/Basic constants built from their definitions (spec 002 FR16), instead of the originals' globals:
+Lean.Parser.Error.instToString = safe::constants::error_inst_to_string
+Lean.Parser.FirstTokens.instToString = safe::constants::first_tokens_inst_to_string
+Lean.Parser.instCoeParserContextInputContext = safe::constants::inst_coe_parser_context_input_context
+Lean.Parser.SyntaxStack.instHAppendArraySyntax = safe::constants::syntax_stack_inst_h_append
+Lean.Parser.instCoeParserContextInputContext._lam_0 = safe::constants::lam_entries::coe_parser_context_input_context_lam_0
+Lean.Parser.SyntaxStack.instHAppendArraySyntax._lam_0 = safe::constants::lam_entries::h_append_syntax_stack_lam_0
+Lean.Parser.maxPrec = safe::constants::max_prec
+Lean.Parser.argPrec = safe::constants::arg_prec
+Lean.Parser.leadPrec = safe::constants::lead_prec
+Lean.Parser.minPrec = safe::constants::min_prec
+Lean.Parser.SyntaxStack.empty = safe::constants::syntax_stack_empty
+Lean.Parser.instInhabitedParserFn = safe::constants::inst_inhabited_parser_fn
+Lean.Parser.epsilonInfo = safe::constants::epsilon_info_def
+Lean.Parser.skip = safe::constants::skip
+Lean.Parser.pushNone = safe::constants::push_none
+Lean.Parser.rawIdentNoAntiquot = safe::constants::raw_ident_no_antiquot
+Lean.Parser.identNoAntiquot = safe::constants::ident_no_antiquot
+Lean.Parser.numLitNoAntiquot = safe::constants::num_lit_no_antiquot
+Lean.Parser.hexnumNoAntiquot = safe::constants::hexnum_no_antiquot
+Lean.Parser.scientificLitNoAntiquot = safe::constants::scientific_lit_no_antiquot
+Lean.Parser.strLitNoAntiquot = safe::constants::str_lit_no_antiquot
+Lean.Parser.charLitNoAntiquot = safe::constants::char_lit_no_antiquot
+Lean.Parser.nameLitNoAntiquot = safe::constants::name_lit_no_antiquot
+Lean.Parser.hygieneInfoNoAntiquot = safe::constants::hygiene_info_no_antiquot
+Lean.Parser.eoi = safe::constants::eoi
+Lean.Parser.fieldIdx = safe::constants::field_idx
+Lean.Parser.checkNoImmediateColon = safe::constants::check_no_immediate_colon
+Lean.Parser.antiquotNestedExpr = safe::constants::antiquot_nested_expr
+Lean.Parser.antiquotExpr = safe::constants::antiquot_expr
+Lean.Parser.instAndThenParser = safe::constants::inst_and_then_parser
+Lean.Parser.instOrElseParser = safe::constants::inst_or_else_parser
+Lean.Parser.instAndThenParserFn = safe::constants::inst_and_then_parser_fn
+Lean.Parser.instOrElseParserFn = safe::constants::inst_or_else_parser_fn
+Lean.Parser.instCoeStringParser = safe::constants::inst_coe_string_parser
+Lean.Doc.Parser.withoutVersoSyntax.formatter = gen_pp_doc_parser::lean_doc_parser_without_verso_syntax_formatter
+Lean.Doc.Parser.metadataContents.formatter = gen_pp_doc_parser::lean_doc_parser_metadata_contents_formatter
+Lean.Doc.Parser.withoutVersoSyntax.parenthesizer = gen_pp_doc_parser::lean_doc_parser_without_verso_syntax_parenthesizer
+Lean.Doc.Parser.metadataContents.parenthesizer = gen_pp_doc_parser::lean_doc_parser_metadata_contents_parenthesizer
+Lean.Parser.instCoeParserParserAliasValue = safe::constants::inst_coe_parser_alias_value
+Lean.Parser.instCoeForallParserParserAliasValue = safe::constants::inst_coe_forall_parser_alias_value
+Lean.Parser.instCoeForallParserForallParserAliasValue = safe::constants::inst_coe_forall_forall_parser_alias_value
+Lean.Parser.skip._lam_0 = safe::constants::lam_entries::skip_lam_0
+Lean.Parser.instInhabitedParserFn._lam_0 = safe::constants::lam_entries::inst_inhabited_parser_fn_lam_0
+Lean.Parser.pushNone._lam_0 = safe::constants::lam_entries::push_none_lam_0
+Lean.Parser.checkNoImmediateColon._lam_0 = safe::constants::lam_entries::check_no_immediate_colon_lam_0
+Lean.Parser.instAndThenParser._lam_0 = safe::constants::lam_entries::inst_and_then_parser_lam_0
+Lean.Parser.instOrElseParser._lam_0 = safe::constants::lam_entries::inst_or_else_parser_lam_0
+Lean.Parser.instAndThenParserFn._lam_0 = safe::constants::lam_entries::inst_and_then_parser_fn_lam_0
+Lean.Parser.instOrElseParserFn._lam_0 = safe::constants::lam_entries::inst_or_else_parser_fn_lam_0
+Lean.Parser.epsilonInfo._lam_0 = safe::constants::lam_entries::epsilon_info_lam_0
+Lean.Parser.epsilonInfo._lam_1 = safe::constants::lam_entries::epsilon_info_lam_1
+Lean.Parser.instCoeParserParserAliasValue._lam_0 = safe::constants::lam_entries::coe_const_lam_0
+Lean.Parser.instCoeForallParserParserAliasValue._lam_0 = safe::constants::lam_entries::coe_unary_lam_0
+Lean.Parser.instCoeForallParserForallParserAliasValue._lam_0 = safe::constants::lam_entries::coe_binary_lam_0
+# runtime: DocString.Syntax's onFirstUse parsers built from their definitions (spec 002 FR16):
+Lean.Doc.Parser.versoText._lam_1 = safe::doc_constants::lam_entries::default_info_lam_1
+Lean.Doc.Parser.versoText._lam_2 = safe::doc_constants::lam_entries::default_info_lam_2
+Lean.Doc.Parser.versoText = safe::doc_constants::verso_text
+Lean.Doc.Parser.versoText._lam_0 = safe::doc_constants::lam_entries::verso_text_lam_0
+Lean.Doc.Parser.versoRef = safe::doc_constants::verso_ref
+Lean.Doc.Parser.versoRef._lam_0 = safe::doc_constants::lam_entries::verso_ref_lam_0
+Lean.Doc.Parser.versoLinkUrl = safe::doc_constants::verso_link_url
+Lean.Doc.Parser.versoLinkUrl._lam_0 = safe::doc_constants::lam_entries::verso_link_url_lam_0
+Lean.Doc.Parser.versoLinkRefUrl = safe::doc_constants::verso_link_ref_url
+Lean.Doc.Parser.versoLinkRefUrl._lam_0 = safe::doc_constants::lam_entries::verso_link_ref_url_lam_0
+Lean.Doc.Parser.versoImageAlt = safe::doc_constants::verso_image_alt
+Lean.Doc.Parser.versoImageAlt._lam_0 = safe::doc_constants::lam_entries::verso_image_alt_lam_0
+Lean.Doc.Parser.versoCode = safe::doc_constants::verso_code
+Lean.Doc.Parser.versoCode._lam_0 = safe::doc_constants::lam_entries::verso_code_lam_0
+Lean.Doc.Parser.versoCodeLine = safe::doc_constants::verso_code_line
+Lean.Doc.Parser.versoCodeLine._lam_0 = safe::doc_constants::lam_entries::verso_code_line_lam_0
+Lean.Doc.Parser.versoCodeBlock = safe::doc_constants::verso_code_block
+Lean.Doc.Parser.versoCodeBlock._lam_0 = safe::doc_constants::lam_entries::verso_code_block_lam_0
+Lean.Doc.Parser.ArgVal.str = safe::doc_constants::arg_val_str
+Lean.Doc.Parser.ArgVal.str._lam_0 = safe::doc_constants::lam_entries::arg_val_str_lam_0
+Lean.Doc.Parser.ArgVal.ident = safe::doc_constants::arg_val_ident
+Lean.Doc.Parser.ArgVal.ident._lam_0 = safe::doc_constants::lam_entries::arg_val_ident_lam_0
+Lean.Doc.Parser.ArgVal.num = safe::doc_constants::arg_val_num
+Lean.Doc.Parser.ArgVal.num._lam_0 = safe::doc_constants::lam_entries::arg_val_num_lam_0
+Lean.Doc.Parser.argVal = safe::doc_constants::arg_val
+Lean.Doc.Parser.argVal._lam_0 = safe::doc_constants::lam_entries::arg_val_lam_0
+Lean.Doc.Parser.Arg.anon = safe::doc_constants::arg_anon
+Lean.Doc.Parser.Arg.anon._lam_0 = safe::doc_constants::lam_entries::arg_anon_lam_0
+Lean.Doc.Parser.Arg.named = safe::doc_constants::arg_named
+Lean.Doc.Parser.Arg.named._lam_0 = safe::doc_constants::lam_entries::arg_named_lam_0
+Lean.Doc.Parser.Arg.named_no_paren = safe::doc_constants::arg_named_no_paren
+Lean.Doc.Parser.Arg.named_no_paren._lam_0 = safe::doc_constants::lam_entries::arg_named_no_paren_lam_0
+Lean.Doc.Parser.Arg.flag_on = safe::doc_constants::arg_flag_on
+Lean.Doc.Parser.Arg.flag_on._lam_0 = safe::doc_constants::lam_entries::arg_flag_on_lam_0
+Lean.Doc.Parser.Arg.flag_off = safe::doc_constants::arg_flag_off
+Lean.Doc.Parser.Arg.flag_off._lam_0 = safe::doc_constants::lam_entries::arg_flag_off_lam_0
+Lean.Doc.Parser.arg = safe::doc_constants::arg
+Lean.Doc.Parser.arg._lam_0 = safe::doc_constants::lam_entries::arg_lam_0
+Lean.Doc.Parser.LinkTarget.url = safe::doc_constants::link_target_url
+Lean.Doc.Parser.LinkTarget.url._lam_0 = safe::doc_constants::lam_entries::link_target_url_lam_0
+Lean.Doc.Parser.LinkTarget.ref = safe::doc_constants::link_target_ref
+Lean.Doc.Parser.LinkTarget.ref._lam_0 = safe::doc_constants::lam_entries::link_target_ref_lam_0
+Lean.Doc.Parser.linkTarget = safe::doc_constants::link_target
+Lean.Doc.Parser.linkTarget._lam_0 = safe::doc_constants::lam_entries::link_target_lam_0
+Lean.Parser.registerBuiltinParserAttribute = safe::extension::register_builtin_parser_attribute
+Lean.Parser.Tactic.Doc.alternativeOfTactic = safe::tactic_doc::alternative_of_tactic
+Lean.Parser.Tactic.Doc.getTacticExtensions = safe::tactic_doc::get_tactic_extensions_rs
+Lean.Parser.Term.Doc.getRecommendedSpellingsForName = safe::term_doc::get_recommended_spellings_for_name
+Lean.Parser.evalInsideQuot = safe::extension::eval_inside_quot
+Lean.Parser.mkParserAttributeImpl = safe::extension::mk_parser_attribute_impl
+Lean.Parser.registerBuiltinDynamicParserAttribute = safe::extension::register_builtin_dynamic_parser_attribute
+Lean.Parser.topLevelCommandParserFn = safe::extension::top_level_command_parser_fn
+Lean.addMainModuleDoc = safe::doc_extension::rest::add_main_module_doc
+Lean.getMainModuleDoc = safe::doc_extension::rest::get_main_module_doc
+Lean.getModuleDoc? = safe::doc_extension::rest::get_module_doc_q
+Lean.getMainVersoModuleDocs = safe::doc_extension::rest::get_main_verso_module_docs
+Lean.getVersoModuleDoc? = safe::doc_extension::rest::get_verso_module_doc_q
+Lean.addVersoModuleDocSnippet = safe::doc_extension::rest::add_verso_module_doc_snippet
+Lean.Doc.instCoeTextViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_text_lam_0
+Lean.Doc.instCoeTextViewInlineView = safe::view::coe_constants::inst_coe_text
+Lean.Doc.instCoeEmphViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_emph_lam_0
+Lean.Doc.instCoeEmphViewInlineView = safe::view::coe_constants::inst_coe_emph
+Lean.Doc.instCoeBoldViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_bold_lam_0
+Lean.Doc.instCoeBoldViewInlineView = safe::view::coe_constants::inst_coe_bold
+Lean.Doc.instCoeCodeViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_code_lam_0
+Lean.Doc.instCoeCodeViewInlineView = safe::view::coe_constants::inst_coe_code
+Lean.Doc.instCoeMathViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_math_lam_0
+Lean.Doc.instCoeMathViewInlineView = safe::view::coe_constants::inst_coe_math
+Lean.Doc.instCoeLinkViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_link_lam_0
+Lean.Doc.instCoeLinkViewInlineView = safe::view::coe_constants::inst_coe_link
+Lean.Doc.instCoeImageViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_image_lam_0
+Lean.Doc.instCoeImageViewInlineView = safe::view::coe_constants::inst_coe_image
+Lean.Doc.instCoeFootnoteViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_footnote_lam_0
+Lean.Doc.instCoeFootnoteViewInlineView = safe::view::coe_constants::inst_coe_footnote
+Lean.Doc.instCoeLinebreakViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_linebreak_lam_0
+Lean.Doc.instCoeLinebreakViewInlineView = safe::view::coe_constants::inst_coe_linebreak
+Lean.Doc.instCoeRoleViewInlineView._lam_0 = safe::view::coe_constants::inst_coe_role_lam_0
+Lean.Doc.instCoeRoleViewInlineView = safe::view::coe_constants::inst_coe_role
+Lean.Doc.instCoeParaViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_para_lam_0
+Lean.Doc.instCoeParaViewBlockView = safe::view::coe_constants::inst_coe_para
+Lean.Doc.instCoeUnorderedListViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_unordered_list_lam_0
+Lean.Doc.instCoeUnorderedListViewBlockView = safe::view::coe_constants::inst_coe_unordered_list
+Lean.Doc.instCoeOrderedListViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_ordered_list_lam_0
+Lean.Doc.instCoeOrderedListViewBlockView = safe::view::coe_constants::inst_coe_ordered_list
+Lean.Doc.instCoeDescListViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_desc_list_lam_0
+Lean.Doc.instCoeDescListViewBlockView = safe::view::coe_constants::inst_coe_desc_list
+Lean.Doc.instCoeBlockquoteViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_blockquote_lam_0
+Lean.Doc.instCoeBlockquoteViewBlockView = safe::view::coe_constants::inst_coe_blockquote
+Lean.Doc.instCoeCodeBlockViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_code_block_lam_0
+Lean.Doc.instCoeCodeBlockViewBlockView = safe::view::coe_constants::inst_coe_code_block
+Lean.Doc.instCoeDirectiveViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_directive_lam_0
+Lean.Doc.instCoeDirectiveViewBlockView = safe::view::coe_constants::inst_coe_directive
+Lean.Doc.instCoeCommandViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_command_lam_0
+Lean.Doc.instCoeCommandViewBlockView = safe::view::coe_constants::inst_coe_command
+Lean.Doc.instCoeHeaderViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_header_lam_0
+Lean.Doc.instCoeHeaderViewBlockView = safe::view::coe_constants::inst_coe_header
+Lean.Doc.instCoeLinkRefViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_link_ref_lam_0
+Lean.Doc.instCoeLinkRefViewBlockView = safe::view::coe_constants::inst_coe_link_ref
+Lean.Doc.instCoeFootnoteRefViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_footnote_ref_lam_0
+Lean.Doc.instCoeFootnoteRefViewBlockView = safe::view::coe_constants::inst_coe_footnote_ref
+Lean.Doc.instCoeMetadataViewBlockView._lam_0 = safe::view::coe_constants::inst_coe_metadata_lam_0
+Lean.Doc.instCoeMetadataViewBlockView = safe::view::coe_constants::inst_coe_metadata
+Lean.VersoModuleDocs.add! = safe::doc_extension::rest::add_bang
+Lean.getVersoModuleDocs = safe::doc_extension::rest::get_verso_module_docs
+Lean.Doc.ArgView.stx = safe::view::getters::arg_view_stx
+Lean.Doc.InlineView.stx = safe::view::getters::inline_view_stx
+Lean.Doc.BlockView.stx = safe::view::getters::block_view_stx
+Lean.Doc.TextView.getVersoText = safe::view::getters::text_view_get_verso_text
+Lean.Doc.TextView.getVersoTextSource = safe::view::getters::text_view_get_verso_text_source
+Lean.Doc.CodeView.getVersoCode = safe::view::getters::code_view_get_verso_code
+Lean.Doc.MathView.getVersoCode = safe::view::getters::math_view_get_verso_code
+Lean.Doc.ImageView.getAlt = safe::view::getters::image_view_get_alt
+Lean.Doc.FootnoteView.getName = safe::view::getters::footnote_view_get_name
+Lean.Doc.CodeBlockView.getVersoCodeBlock = safe::view::getters::code_block_view_get_verso_code_block
+Lean.Doc.LinkRefView.getName = safe::view::getters::link_ref_view_get_name
+Lean.Doc.LinkRefView.getUrl = safe::view::getters::link_ref_view_get_url
+Lean.Doc.FootnoteRefView.getName = safe::view::getters::footnote_ref_view_get_name
+Lean.Doc.MetadataView.fields = safe::view::getters::metadata_view_fields
+Lean.Doc.VersoInline.view = safe::view::getters::verso_inline_view
+Lean.Doc.VersoBlock.view = safe::view::getters::verso_block_view
+Lean.Parser.parseHeader = safe::module::parse_header
+Lean.TSyntax.getVersoBlocks = safe::doc_constants::get_verso_blocks
+Lean.TSyntax.getVersoDelimiter = safe::doc_constants::get_verso_delimiter
+Lean.Parser.evalParserConstUnsafe = safe::extension::eval_parser_const_unsafe_rs
+Lean.Doc.Inline.custom = safe::doc_extension::rest::inline_custom
+Lean.Doc.Inline.deferred = safe::doc_extension::rest::inline_deferred
+Lean.Doc.Block.custom = safe::doc_extension::rest::block_custom
+Lean.Doc.Block.deferred = safe::doc_extension::rest::block_deferred
+# Lean.DocString.Formatter, the rest (docstring track):
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.zwsp = safe::doc_printer::entries3::zwsp
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.listKind? = safe::doc_printer::entries3::list_kind_q
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.markerFor = safe::doc_printer::entries3::marker_for
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.selfDelimiting? = safe::doc_printer::entries3::self_delimiting_q
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.out = safe::doc_printer::entries3::out
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.startBlock = safe::doc_printer::entries3::start_block
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endBlock = safe::doc_printer::entries3::end_block
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.linkTargetToString = safe::doc_printer::entries3::link_target_to_string
+_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoSyntaxToString' = safe::doc_printer::entries3::verso_syntax_to_string_prime
+Lean.Doc.Parser.locateError = safe::doc::locate_error
+Lean.Doc.Parser.ifVerso.formatter = safe::doc::if_verso_formatter
+Lean.Doc.Parser.ifVerso.parenthesizer = safe::doc::if_verso_parenthesizer
+Lean.Doc.Parser.ifVersoModuleDocs.formatter = safe::doc::if_verso_module_docs_formatter
+Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer = safe::doc::if_verso_module_docs_parenthesizer
+Lean.Doc.Parser.document.formatter = safe::doc_printer::document_formatter::document_formatter
+Lean.Parser.testParseModuleAux = safe::module::test_parse_module_aux
+Lean.Parser.testParseModule = safe::module::test_parse_module
+Lean.Parser.testParseFile = safe::module::test_parse_file
+# grind-elab's Lean.DocString.Markdown renderer (batch 11): MarkdownM, the inline/block/part renderers, the renderer registry, findSimpleDocString?.
+Lean.Doc.MarkdownM.run' = safe::markdown::render::run_prime
+_private.Lean.DocString.Markdown.0.Lean.Doc.MarkdownM.addFootnote = safe::markdown::render::entry_add_footnote
+Lean.Doc.withMdRendererBudget = safe::markdown::render::entry_with_md_renderer_budget
+Lean.Doc.withRendererFallback = safe::markdown::render::with_renderer_fallback
+Lean.Doc.partMarkdown = safe::markdown::render::entry_part_markdown
+Lean.Doc.instToMarkdownInlineOfMarkdownInline = safe::markdown::render::inst_to_markdown_inline
+Lean.Doc.instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock = safe::markdown::render::inst_to_markdown_block
+Lean.Doc.instToMarkdownPartOfMarkdownInlineOfMarkdownBlock = safe::markdown::render::inst_to_markdown_part
+_private.Lean.DocString.Markdown.0.Lean.Doc.inlineRendererForUnsafe = safe::markdown::render::inline_renderer_for_unsafe
+_private.Lean.DocString.Markdown.0.Lean.Doc.blockRendererForUnsafe = safe::markdown::render::block_renderer_for_unsafe
+Lean.Doc.addBuiltinInlineMdRenderer = safe::markdown::render::add_builtin_inline_md_renderer
+Lean.Doc.addBuiltinBlockMdRenderer = safe::markdown::render::add_builtin_block_md_renderer
+Lean.findSimpleDocString? = safe::markdown::render::find_simple_doc_string_q
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.bullet = safe::tactic_doc::entries::bullet
+_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.indentLine = safe::tactic_doc::entries::indent_line
+Lean.Parser.Tactic.Doc.tagInfo = safe::tactic_doc::lookup_entries::tag_info
+Lean.Parser.Tactic.Doc.customTacticName = safe::tactic_doc::lookup_entries::custom_tactic_name
+Lean.Parser.Tactic.Doc.aliases = safe::tactic_doc::enumerate_entries::aliases
+Lean.Parser.Tactic.Doc.allTags = safe::tactic_doc::enumerate_entries::all_tags
+Lean.Parser.Tactic.Doc.allTagsWithInfo = safe::tactic_doc::enumerate_entries::all_tags_with_info
+# docstring batch 8: Lean.DocString.Syntax's quotation grammar (token kinds, atoms, markers, inline and block parsers, document, Coe instances)
+Lean.Doc.versoTextKind = safe::doc_quot::verso_text_kind
+Lean.Doc.versoRefKind = safe::doc_quot::verso_ref_kind
+Lean.Doc.versoLinkUrlKind = safe::doc_quot::verso_link_url_kind
+Lean.Doc.versoLinkRefUrlKind = safe::doc_quot::verso_link_ref_url_kind
+Lean.Doc.versoImageAltKind = safe::doc_quot::verso_image_alt_kind
+Lean.Doc.versoCodeKind = safe::doc_quot::verso_code_kind
+Lean.Doc.versoCodeLineKind = safe::doc_quot::verso_code_line_kind
+Lean.Doc.versoCodeBlockKind = safe::doc_quot::verso_code_block_kind
+Lean.Doc.parseFailureKind = safe::doc_quot::parse_failure_kind
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.atomOf = safe::doc_quot::entries::atom_of
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.charRun = safe::doc_quot::entries::char_run
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.bulletAtom = safe::doc_quot::bullet_atom
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.numberAtom = safe::doc_quot::number_atom
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.metadataContentsLit = safe::doc_quot::metadata_contents_lit
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.unorderedListMarker = safe::doc_quot::unordered_list_marker
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.orderedListMarker = safe::doc_quot::ordered_list_marker
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.descItemMarker = safe::doc_quot::desc_item_marker
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.runLength = safe::doc_quot::entries::run_length
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.matchingDelimiterLengths = safe::doc_quot::entries::matching_delimiter_lengths
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineCode = safe::doc_quot::inline_code
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.listItemQuot = safe::doc_quot::entries::list_item_quot
+Lean.Doc.Parser.headerMarker = safe::doc_quot::header_marker
+Lean.Doc.Parser.listMarker = safe::doc_quot::list_marker
+Lean.Doc.Parser.emphDelimiter = safe::doc_quot::emph_delimiter
+Lean.Doc.Parser.boldDelimiter = safe::doc_quot::bold_delimiter
+Lean.Doc.Parser.codeDelimiter = safe::doc_quot::code_delimiter
+Lean.Doc.Parser.codeBlockFence = safe::doc_quot::code_block_fence
+Lean.Doc.Parser.inlineMathMarker = safe::doc_quot::inline_math_marker
+Lean.Doc.Parser.displayMathMarker = safe::doc_quot::display_math_marker
+Lean.Doc.Parser.directiveDelimiter = safe::doc_quot::directive_delimiter
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineQuot = safe::doc_quot::entries::inline_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.textQuot = safe::doc_quot::entries::text_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.emphQuot = safe::doc_quot::entries::emph_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.boldQuot = safe::doc_quot::entries::bold_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.displayMathQuot = safe::doc_quot::entries::display_math_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineMathQuot = safe::doc_quot::entries::inline_math_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.mathQuot = safe::doc_quot::entries::math_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.linkQuot = safe::doc_quot::entries::link_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.imageQuot = safe::doc_quot::entries::image_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.footnoteQuot = safe::doc_quot::entries::footnote_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.linebreakQuot = safe::doc_quot::entries::linebreak_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.roleQuot = safe::doc_quot::entries::role_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.blockQuot = safe::doc_quot::entries::block_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.paraQuot = safe::doc_quot::entries::para_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.descItemQuot = safe::doc_quot::entries::desc_item_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.ulQuot = safe::doc_quot::entries::ul_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.olQuot = safe::doc_quot::entries::ol_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.dlQuot = safe::doc_quot::entries::dl_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.blockquoteQuot = safe::doc_quot::entries::blockquote_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.codeblockQuot = safe::doc_quot::entries::codeblock_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.directiveQuot = safe::doc_quot::entries::directive_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.headerQuot = safe::doc_quot::entries::header_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.linkRefQuot = safe::doc_quot::entries::link_ref_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.footnoteRefQuot = safe::doc_quot::entries::footnote_ref_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.metadataQuot = safe::doc_quot::entries::metadata_quot
+_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.commandQuot = safe::doc_quot::entries::command_quot
+Lean.Doc.Parser.Inline.text = safe::doc_quot::inline_text
+Lean.Doc.Parser.Inline.emph = safe::doc_quot::inline_emph
+Lean.Doc.Parser.Inline.bold = safe::doc_quot::inline_bold
+Lean.Doc.Parser.Inline.code = safe::doc_quot::inline_code_parser
+Lean.Doc.Parser.Inline.inline_math = safe::doc_quot::inline_inline_math
+Lean.Doc.Parser.Inline.display_math = safe::doc_quot::inline_display_math
+Lean.Doc.Parser.Inline.link = safe::doc_quot::inline_link
+Lean.Doc.Parser.Inline.image = safe::doc_quot::inline_image
+Lean.Doc.Parser.Inline.footnote = safe::doc_quot::inline_footnote
+Lean.Doc.Parser.Inline.linebreak = safe::doc_quot::inline_linebreak
+Lean.Doc.Parser.Inline.role = safe::doc_quot::inline_role
+Lean.Doc.Parser.inline = safe::doc_quot::inline
+Lean.Doc.Parser.ListItem.item = safe::doc_quot::list_item_item
+Lean.Doc.Parser.DescItem.item = safe::doc_quot::desc_item_item
+Lean.Doc.Parser.Block.para = safe::doc_quot::block_para
+Lean.Doc.Parser.Block.ul = safe::doc_quot::block_ul
+Lean.Doc.Parser.Block.ol = safe::doc_quot::block_ol
+Lean.Doc.Parser.Block.dl = safe::doc_quot::block_dl
+Lean.Doc.Parser.Block.blockquote = safe::doc_quot::block_blockquote
+Lean.Doc.Parser.Block.codeblock = safe::doc_quot::block_codeblock
+Lean.Doc.Parser.Block.directive = safe::doc_quot::block_directive
+Lean.Doc.Parser.Block.header = safe::doc_quot::block_header
+Lean.Doc.Parser.Block.link_ref = safe::doc_quot::block_link_ref
+Lean.Doc.Parser.Block.footnote_ref = safe::doc_quot::block_footnote_ref
+Lean.Doc.Parser.Block.metadata_block = safe::doc_quot::block_metadata_block
+Lean.Doc.Parser.Block.command = safe::doc_quot::block_command
+Lean.Doc.Parser.block = safe::doc_quot::block
+Lean.Doc.Parser.document = safe::doc_quot::document
+Lean.Doc.VersoRefName.view = safe::doc_syntax::kind_entries::verso_ref_name_view
+Lean.Doc.VersoLinkUrl.view = safe::doc_syntax::kind_entries::verso_link_url_view
+Lean.Doc.VersoLinkRefUrl.view = safe::doc_syntax::kind_entries::verso_link_ref_url_view
+Lean.Doc.VersoImageAlt.view = safe::doc_syntax::kind_entries::verso_image_alt_view
+Lean.Doc.VersoCodeLine.view = safe::doc_syntax::kind_entries::verso_code_line_view
+Lean.Doc.VersoDocument.view = safe::doc_syntax::kind_entries::verso_document_view
+Lean.Doc.VersoDelimiter.view = safe::doc_syntax::kind_entries::verso_delimiter_view
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_1 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_2 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_3 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_4 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_5 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_6 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_7 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_8 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_9 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_10 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_11 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_12 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_13 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_14 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_15 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_16 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_17 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_18 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_19 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_20 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_21 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_22 = safe::doc_quot::inst_coe_t_syntax
+Lean.Doc.instCoeVersoDocumentTSyntaxArrayConsSyntaxNodeKindMkStr4Nil = safe::doc_quot::inst_coe_verso_document
+# docstring batch 9: the rest of Lean.DocString.Parser
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.OrderedListType.all = safe::doc_parser_rest::ordered_list_type_all
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.UnorderedListType.all = safe::doc_parser_rest::unordered_list_type_all
+Lean.Doc.Parser.instOrdOrderedListType = safe::doc_parser_rest::inst_ord_ordered_list_type
+Lean.Doc.Parser.instOrdUnorderedListType = safe::doc_parser_rest::inst_ord_unordered_list_type
+Lean.Doc.Parser.metadataContents = safe::doc_parser_rest::metadata_contents
+_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPercents = safe::doc_parser_rest::with_percents
+Lean.Doc.Parser.documentKinds = safe::doc_parser_rest::document_kinds
+Lean.Doc.Parser.documentInfo = safe::doc_parser_rest::document_info
+Lean.Doc.Parser.documentInfo._lam_0 = safe::doc_parser_rest::document_info_lam_0
+Lean.Doc.Parser.documentInfo._lam_1 = safe::doc_parser_rest::document_info_lam_1
+Lean.Doc.Parser.instOrdOrderedListType._lam_0 = safe::doc_parser_rest::ord_ordered_compare
+Lean.Doc.Parser.instOrdUnorderedListType._lam_0 = safe::doc_parser_rest::ord_unordered_compare
+# docstring batch 9: the rest of Lean.DocString.Links
+_private.Lean.DocString.Links.0.Lean.fallbackManualRoot = safe::links::fallback_manual_root
+Lean.errorExplanationManualDomain = safe::links::error_explanation_manual_domain
+Lean.manualDomains = safe::links::manual_domains
+# docstring batch 9: the hand-written Repr instances of Lean.DocString.Extension
+Lean.instReprElabInline = safe::doc_extension_repr::inst_repr_elab_inline
+Lean.instReprElabBlock = safe::doc_extension_repr::inst_repr_elab_block
+Lean.instReprVersoModuleDocs = safe::doc_extension_repr::inst_repr_verso_module_docs
+Lean.instReprElabInline._lam_0 = safe::doc_extension_repr::repr_elab_inline
+Lean.instReprElabBlock._lam_0 = safe::doc_extension_repr::repr_elab_block
+Lean.instReprVersoModuleDocs._lam_0 = safe::doc_extension_repr::repr_verso_module_docs
+Lean.Parser.Term.Doc.addRecommendedSpelling = safe::term_doc::add_recommended_spelling
+# runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ctorElim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ctorElim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ordered.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ordered.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.unordered.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.unordered.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.ctorElim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.ctorElim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.numDot.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.numDot.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.ofNat
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.parenAfter.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.parenAfter.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.asterisk.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.asterisk.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.ctorElim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.ctorElim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.dash.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.dash.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.ofNat
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.plus.elim
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.plus.elim._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instBEqOrderedListType.beq
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instBEqUnorderedListType.beq
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instDecidableEqOrderedListType
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instDecidableEqUnorderedListType
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprBlockCtxt.repr
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprBlockCtxt.repr._redArg
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprOrderedListType.repr
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprUnorderedListType.repr
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker
+Lean.Doc.runMarkdown = safe::markdown::render::run_markdown
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.4243742150._hygCtx._hyg.4 = options_startup::init_fn_internal_parse_quot_with_current_stage
+# register_builtin_option initFns, continued (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1462683259._hygCtx._hyg.4 = options_startup::init_fn_doc_verso
+# pending (startup, off until its landing gate): _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.2096677768._hygCtx._hyg.4 = options_startup::init_fn_doc_verso_module
+# Lean.DocString.View (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.DocString.View --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.name.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.name.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.num.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.num.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.str.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.str.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.anon.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.anon.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.flag.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.flag.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.named.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.named.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.blockquote.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.blockquote.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.codeblock.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.codeblock.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.command.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.command.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.directive.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.directive.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.dl.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.dl.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.footnoteRef.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.footnoteRef.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.header.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.header.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.linkRef.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.linkRef.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.metadata.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.metadata.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ol.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ol.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.para.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.para.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ul.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ul.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.bold.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.bold.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.code.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.code.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.emph.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.emph.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.footnote.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.footnote.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.image.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.image.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.linebreak.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.linebreak.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.link.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.link.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.math.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.math.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.role.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.role.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.text.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.text.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.ref.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.ref.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.url.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.url.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoCodeBlockFromRef
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoCodeBlockFromRef._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoCodeFromRef
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoCodeFromRef._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoImageAltFromRef
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoImageAltFromRef._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoLinebreakFromRef
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoLinebreakFromRef._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoLinkRefUrlFromRef
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoLinkRefUrlFromRef._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoLinkUrlFromRef
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoLinkUrlFromRef._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoRefNameFromRef
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoRefNameFromRef._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoTextFromRef
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoTextFromRef._redArg
+# pending (batch off until the landing gate): Lean.Parser.isQuotableCharDefault = safe::entries2::is_quotable_char_default
+# pending (batch off until the landing gate): _private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth = safe::entries2::add_quot_depth
+# pending (batch off until the landing gate): _private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth._lam_0 = safe::entries2::add_quot_depth_lam_0
+# pending (batch off until the landing gate): Lean.Parser.instHashableParserCacheKey._lam_0 = safe::entries2::parser_cache_key_hash
+# pending (batch off until the landing gate): Lean.Parser.instHashableParserCacheKey = safe::entries2::inst_hashable_parser_cache_key
+# pending (batch off until the landing gate): Lean.Parser.andthenInfo._lam_0 = safe::lams::andthen_info_lam_0
+# pending (batch off until the landing gate): Lean.Parser.andthenInfo._lam_1 = safe::lams::andthen_info_lam_1
+# pending (batch off until the landing gate): Lean.Parser.binNumberFn._lam_0 = safe::lams::bin_number_fn_lam_0
+# pending (batch off until the landing gate): Lean.Parser.categoryParser._lam_0 = safe::lams::category_parser_lam_0
+# pending (batch off until the landing gate): Lean.Parser.chFn._lam_0 = safe::lams::ch_fn_lam_0
+# pending (batch off until the landing gate): Lean.Parser.dbgTraceStateFn._lam_0 = safe::lams::dbg_trace_state_fn_lam_0
+# pending (batch off until the landing gate): Lean.Parser.hexNumberFn._lam_0 = safe::lams::hex_number_fn_lam_0
+# pending (batch off until the landing gate): Lean.Parser.many1Unbox._lam_0 = safe::lams::many1_unbox_lam_0
+# pending (batch off until the landing gate): Lean.Parser.nodeInfo._lam_0 = safe::lams::node_info_lam_0
+# pending (batch off until the landing gate): Lean.Parser.octalNumberFn._lam_0 = safe::lams::octal_number_fn_lam_0
+# pending (batch off until the landing gate): Lean.Parser.recover._lam_0 = safe::lams::recover_lam_0
+# pending (batch off until the landing gate): Lean.Parser.recover'._lam_0 = safe::lams::recover_prime_lam_0
+# pending (batch off until the landing gate): Lean.Parser.suppressInsideQuot._lam_0 = safe::lams::suppress_inside_quot_lam_0
+# pending (batch off until the landing gate): Lean.Parser.symbolFnAux._lam_0 = safe::lams::symbol_fn_aux_lam_0
+# pending (batch off until the landing gate): Lean.Parser.symbolInfo._lam_0 = safe::lams::symbol_info_lam_0
+# pending (batch off until the landing gate): Lean.Parser.takeWhileFn._lam_0 = safe::lams::take_while_fn_lam_0
+# pending (batch off until the landing gate): Lean.Parser.tokenWithAntiquot._lam_0 = safe::lams::token_with_antiquot_lam_0
+# pending (batch off until the landing gate): Lean.Parser.unicodeSymbolFnAux._lam_0 = safe::lams::unicode_symbol_fn_aux_lam_0
+# pending (batch off until the landing gate): Lean.Parser.unicodeSymbolInfo._lam_0 = safe::lams::unicode_symbol_info_lam_0
+# pending (batch off until the landing gate): Lean.Parser.whitespace._lam_0 = safe::lams::whitespace_lam_0
+# pending (batch off until the landing gate): Lean.Parser.withAntiquotSuffixSplice._lam_0 = safe::lams::with_antiquot_suffix_splice_lam_0
+# pending (batch off until the landing gate): Lean.Parser.withForbidden._lam_0 = safe::lams::with_forbidden_lam_0
+# pending (batch off until the landing gate): Lean.Parser.withForbiddens._redArg._lam_0 = safe::lams::with_forbiddens_lam_0
+# pending (batch off until the landing gate): Lean.Parser.withPositionAfterLinebreak._lam_0 = safe::lams::with_position_after_linebreak_lam_0
+# pending (batch off until the landing gate): Lean.Parser.withPositionAfterLinebreak._lam_1 = safe::lams::with_position_after_linebreak_lam_1
+# pending (batch off until the landing gate): Lean.Parser.withPosition._lam_0 = safe::lams::with_position_lam_0
+# pending (batch off until the landing gate): Lean.Parser.withPosition._lam_1 = safe::lams::with_position_lam_1
+# pending (batch off until the landing gate): Lean.Parser.withoutForbidden._lam_0 = safe::lams::without_forbidden_lam_0
+# pending (batch off until the landing gate): Lean.Parser.withoutPosition._lam_0 = safe::lams::without_position_lam_0
+# pending (batch off until the landing gate): Lean.Parser.adaptUncacheableContextFn._lam_0 = safe::lams::adapt_uncacheable_context_fn_lam_0
+# pending (batch off until the landing gate): Lean.Parser.withResetCacheFn._lam_0 = safe::lams::with_reset_cache_fn_lam_0
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.foldArgsM
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.foldArgsM._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.foldArgs
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.foldArgs._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.forArgsM
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.forArgsM._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Parser.Basic.0.Lean.Parser.isIdFirstOrBeginEscape
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instInhabited
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instInhabited._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instEmptyCollection
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instEmptyCollection._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instForInProdNameListOfMonad
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instForInProdNameListOfMonad._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.instInhabitedPrattParsingTables
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.instInhabitedInputContext
+Lean.Doc.Parser.withoutVersoSyntax._lam_0 = safe::doc::without_verso_syntax_lam_0
+Lean.Parser.parserOfStack._lam_0 = safe::extension::parser_of_stack_lam_0

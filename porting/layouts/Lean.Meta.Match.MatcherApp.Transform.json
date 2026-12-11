@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Match.MatcherApp.Transform", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Do.VCGen":9,"Lean.Elab.Tactic.Do.VCGen.Split":7,"Lean.Elab.Tactic.VCGen.RuleConstruction":9,"Lean.Meta.Match.MatcherApp.Transform":4,"Lean.Meta.Tactic.FunInd":4},"ctor":"Lean.Meta.MatcherApp.TransformAltFVars.mk","field_reads":{"args":{"Lean.Meta.Match.MatcherApp.Transform":1},"discrEqs":{"Lean.Meta.Match.MatcherApp.Transform":2},"extraEqs":{"Lean.Meta.Match.MatcherApp.Transform":1},"fields":{"Lean.Meta.Match.MatcherApp.Transform":1},"overlaps":{"Lean.Meta.Match.MatcherApp.Transform":1}},"fields":["args","fields","overlaps","discrEqs","extraEqs"],"matched_by":{"Lean.Meta.Match.MatcherApp.Transform":2}}],"type":"Lean.Meta.MatcherApp.TransformAltFVars"}
+]}

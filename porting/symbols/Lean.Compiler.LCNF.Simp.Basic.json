@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.Simp.Basic", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Simp.Basic","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Compiler_LCNF_Simp_Basic"},
+{"boxed":"l_Lean_Compiler_LCNF_Simp_findFunDecl_x27_x3f___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.Simp.findFunDecl'?._redArg","form":"call","modules":2,"references":4,"symbol":"l_Lean_Compiler_LCNF_Simp_findFunDecl_x27_x3f___redArg"}
+]}

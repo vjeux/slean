@@ -1,0 +1,11 @@
+{"module": "Lean.Data.Lsp.Utf16", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Data.Lsp.Utf16","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Data_Lsp_Utf16"},
+{"boxed":"l_Lean_DeclarationRange_ofStringPositions___boxed","by_library":{"Batteries":1,"Lean":18,"Mathlib":5},"decl":"Lean.DeclarationRange.ofStringPositions","form":"call","modules":20,"references":24,"symbol":"l_Lean_DeclarationRange_ofStringPositions"},
+{"boxed":null,"by_library":{"ImportGraph":2,"Lean":4},"decl":"Lean.DeclarationRange.toLspRange","form":"call","modules":2,"references":6,"symbol":"l_Lean_DeclarationRange_toLspRange"},
+{"boxed":null,"by_library":{"Batteries":2,"Lean":5},"decl":"Lean.FileMap.leanPosToLspPos","form":"call","modules":2,"references":7,"symbol":"l_Lean_FileMap_leanPosToLspPos"},
+{"boxed":"l_Lean_FileMap_lspPosToUtf8Pos___boxed","by_library":{"Batteries":5,"Lean":24,"Mathlib":2},"decl":"Lean.FileMap.lspPosToUtf8Pos","form":"call","modules":14,"references":31,"symbol":"l_Lean_FileMap_lspPosToUtf8Pos"},
+{"boxed":"l_Lean_FileMap_lspRangeOfStx_x3f___boxed","by_library":{"Lean":1,"Mathlib":5},"decl":"Lean.FileMap.lspRangeOfStx?","form":"call","modules":6,"references":6,"symbol":"l_Lean_FileMap_lspRangeOfStx_x3f"},
+{"boxed":"l_Lean_FileMap_lspRangeToUtf8Range___boxed","by_library":{"Lean":4},"decl":"Lean.FileMap.lspRangeToUtf8Range","form":"call","modules":2,"references":4,"symbol":"l_Lean_FileMap_lspRangeToUtf8Range"},
+{"boxed":"l_Lean_FileMap_utf8PosToLspPos___boxed","by_library":{"Batteries":3,"Lean":29,"Mathlib":2},"decl":"Lean.FileMap.utf8PosToLspPos","form":"call","modules":13,"references":34,"symbol":"l_Lean_FileMap_utf8PosToLspPos"},
+{"boxed":null,"by_library":{"Batteries":7,"Lean":8,"Mathlib":2},"decl":"Lean.FileMap.utf8RangeToLspRange","form":"call","modules":9,"references":17,"symbol":"l_Lean_FileMap_utf8RangeToLspRange"}
+]}

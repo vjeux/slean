@@ -1,0 +1,8 @@
+{"module": "Lean.Data.Json.Printer", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Data.Json.Printer","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Data_Json_Printer"},
+{"boxed":null,"by_library":{"Aesop":3,"ImportGraph":1,"Lake":32,"Lean":153,"Mathlib":7,"ProofWidgets":6},"decl":"Lean.Json.compress","form":"call","modules":49,"references":202,"symbol":"l_Lean_Json_compress"},
+{"boxed":"l_Lean_Json_pretty___boxed","by_library":{"ImportGraph":5,"Lake":13,"Lean":152,"LeanSearchClient":11,"Mathlib":3,"ProofWidgets":7},"decl":"Lean.Json.pretty","form":"call","modules":49,"references":191,"symbol":"l_Lean_Json_pretty"},
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lean.Json.render","form":"call","modules":2,"references":4,"symbol":"l_Lean_Json_render"},
+{"boxed":"l___private_Lean_Data_Json_Printer_0__Lean_Json_escapeAux___boxed","by_library":{"Lean":6},"decl":"_private.Lean.Data.Json.Printer.0.Lean.Json.escapeAux","form":"call","modules":1,"references":6,"symbol":"l___private_Lean_Data_Json_Printer_0__Lean_Json_escapeAux"},
+{"boxed":"l___private_Lean_Data_Json_Printer_0__Lean_Json_needEscape___boxed","by_library":{"Lean":18},"decl":"_private.Lean.Data.Json.Printer.0.Lean.Json.needEscape","form":"call","modules":1,"references":18,"symbol":"l___private_Lean_Data_Json_Printer_0__Lean_Json_needEscape"}
+]}

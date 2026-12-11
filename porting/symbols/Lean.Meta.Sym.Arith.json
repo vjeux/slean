@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Sym.Arith", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Sym_Arith"}
+]}

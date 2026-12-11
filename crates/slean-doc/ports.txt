@@ -1,0 +1,407 @@
+# The docstring track's ported declarations (spec 016): Lean.Elab.DocString and its Builtin
+# modules, and Lean.DocString's Add, Types, DeferredCheck and root modules, on the safe API.
+# Lean.Elab.DocString:
+_private.Lean.Elab.DocString.0.Lean.Doc.delayLink = elab::doc_string::delay_link
+_private.Lean.Elab.DocString.0.Lean.Doc.delayImage = elab::doc_string::delay_image
+_private.Lean.Elab.DocString.0.Lean.Doc.delayFootnote = elab::doc_string::delay_footnote
+Lean.Doc.instMonadLiftTermElabMDocM._private_1 = elab::doc_string::inst_monad_lift_term_elab_m_doc_m_private_1
+Lean.Doc.addDeferredCheck = elab::doc_string::add_deferred_check
+_private.Lean.Elab.DocString.0.Lean.Doc.checkUnsolvedDocMVars = elab::doc_string::check_unsolved_doc_m_vars
+_private.Lean.Elab.DocString.0.Lean.Doc.withSaveRestoreTermState = elab::doc_string::with_save_restore_term_state_entry
+Lean.Doc.DocM.execForModule = elab::doc_string::exec_for_module_entry
+Lean.Doc.DocM.exec = elab::doc_string::exec_entry
+_private.Lean.Elab.DocString.0.Lean.Doc.DocM.exec.buildContext = elab::doc_string::doc_m_exec_build_context
+_private.Lean.Elab.DocString.0.Lean.Doc.DocM.exec.binderNames = elab::doc_string::doc_m_exec_binder_names
+_private.Lean.Elab.DocString.0.Lean.Doc.DocM.exec.getNames = elab::doc_string::doc_m_exec_get_names
+Lean.Doc.DocArg.syntax = elab::doc_string::doc_arg_syntax
+Lean.Doc.DocArg.ofSyntax = elab::doc_string::doc_arg_of_syntax
+_private.Lean.Elab.DocString.0.Lean.Doc.severityHint = elab::doc_string::severity_hint
+_private.Lean.Elab.DocString.0.Lean.Doc.asNamed = elab::doc_string::as_named
+_private.Lean.Elab.DocString.0.Lean.Doc.takeFlag.asFlag = elab::doc_string::take_flag_as_flag
+_private.Lean.Elab.DocString.0.Lean.Doc.oneKind = elab::doc_string::one_kind
+_private.Lean.Elab.DocString.0.Lean.Doc.tSyntaxOfCat = elab::doc_string::t_syntax_of_cat
+_private.Lean.Elab.DocString.0.Lean.Doc.tSyntaxArrayOfCat = elab::doc_string::t_syntax_array_of_cat
+_private.Lean.Elab.DocString.0.Lean.Doc.resolveBuiltinDocName = elab::doc_string::resolve_builtin_doc_name
+_private.Lean.Elab.DocString.0.Lean.Doc.mkArgVal = elab::doc_string::mk_arg_val
+_private.Lean.Elab.DocString.0.Lean.Doc.mkAppStx = elab::doc_string::mk_app_stx
+_private.Lean.Elab.DocString.0.Lean.Doc.suggestionName = elab::doc_string::suggestion_name
+_private.Lean.Elab.DocString.0.Lean.Doc.findShadowedNames = elab::doc_string::find_shadowed_names
+_private.Lean.Elab.DocString.0.Lean.Doc.shadowedHint = elab::doc_string::shadowed_hint
+_private.Lean.Elab.DocString.0.Lean.Doc.throwUnknownDocElem = elab::doc_string::throw_unknown_doc_elem_entry
+_private.Lean.Elab.DocString.0.Lean.Doc.refName = elab::doc_string::ref_name
+Lean.Doc.elabInline = elab::doc_string::elab_inline
+_private.Lean.Elab.DocString.0.Lean.Doc.elabInline.withSpace = elab::doc_string::elab_inline_with_space
+Lean.Doc.elabBlock = elab::doc_string::elab_block
+_private.Lean.Elab.DocString.0.Lean.Doc.elabBlock.withSpace = elab::doc_string::elab_block_with_space
+_private.Lean.Elab.DocString.0.Lean.Doc.elabModSnippet' = elab::doc_string::elab_mod_snippet_prime
+_private.Lean.Elab.DocString.0.Lean.Doc.fixupInline = elab::doc_string::fixup_inline
+_private.Lean.Elab.DocString.0.Lean.Doc.fixupBlock = elab::doc_string::fixup_block
+_private.Lean.Elab.DocString.0.Lean.Doc.fixupPart = elab::doc_string::fixup_part
+_private.Lean.Elab.DocString.0.Lean.Doc.fixupBlocks = elab::doc_string::fixup_blocks_entry
+_private.Lean.Elab.DocString.0.Lean.Doc.fixupSnippet = elab::doc_string::fixup_snippet
+_private.Lean.Elab.DocString.0.Lean.Doc.warnUnusedRefs = elab::doc_string::warn_unused_refs
+Lean.Doc.elabBlocks = elab::doc_string::elab_blocks
+Lean.Doc.elabModSnippet = elab::doc_string::elab_mod_snippet
+_private.Lean.Elab.DocString.0.Lean.Doc.docElementMessage = elab::doc_string::doc_element_message
+_private.Lean.Elab.DocString.0.Lean.Doc.docElementMessage.isBuiltin = elab::doc_string::doc_element_message_is_builtin
+Lean.Doc.registerDocMVar = elab::doc_string::register_doc_m_var
+_private.Lean.Elab.DocString.0.Lean.Doc.nameOrBuiltinName = elab::doc_string::name_or_builtin_name_generic
+# Lean.DocString:
+Lean.findDocString? = doc_string::find_doc_string_q
+# Lean.DocString.Add:
+_private.Lean.DocString.Add.0.Lean.mkVersoParseMessage = doc_string::add::mk_verso_parse_message
+Lean.VersoDocstringMarkup.stx = doc_string::add::verso_docstring_markup_stx
+Lean.VersoDocstringView.of = doc_string::add::verso_docstring_view_of
+_private.Lean.DocString.Add.0.Lean.noSourceLocation = doc_string::add::no_source_location
+_private.Lean.DocString.Add.0.Lean.docCommentRange = doc_string::add::doc_comment_range
+_private.Lean.DocString.Add.0.Lean.docStringRange = doc_string::add::doc_string_range
+Lean.parseVersoDocStringAt = doc_string::add::parse_verso_doc_string_at
+Lean.parseVersoDocString = doc_string::add::parse_verso_doc_string
+Lean.reportVersoParseFailure = doc_string::add::report_verso_parse_failure
+_private.Lean.DocString.Add.0.Lean.execVersoBlocks = doc_string::add::exec_verso_blocks_entry
+Lean.versoDocStringOfText = doc_string::add::verso_doc_string_of_text
+Lean.versoDocString = doc_string::add::verso_doc_string
+Lean.versoModDocString = doc_string::add::verso_mod_doc_string
+Lean.versoDocStringFromString = doc_string::add::verso_doc_string_from_string
+Lean.addVersoDocString = doc_string::add::add_verso_doc_string
+Lean.addVersoDocStringFromString = doc_string::add::add_verso_doc_string_from_string
+Lean.addDocStringOf = doc_string::add::add_doc_string_of
+Lean.addDocString = doc_string::add::add_doc_string
+Lean.addDocString' = doc_string::add::add_doc_string_prime
+Lean.addVersoModDocString = doc_string::add::add_verso_mod_doc_string
+# Lean.Elab.DocString.Builtin.Keywords:
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom = elab::doc_string::builtin::keywords::contains_atom
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom.attempt = elab::doc_string::builtin::keywords::contains_atom_attempt
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom' = elab::doc_string::builtin::keywords::contains_atom_prime
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom'.attempt = elab::doc_string::builtin::keywords::contains_atom_prime_attempt
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.canEpsilon = elab::doc_string::builtin::keywords::can_epsilon
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.canEpsilon.attempt = elab::doc_string::builtin::keywords::can_epsilon_attempt
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.startsWithAtom? = elab::doc_string::builtin::keywords::starts_with_atom_q
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.startsWithAtom?.attempt = elab::doc_string::builtin::keywords::starts_with_atom_q_attempt
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.startsWithAtoms? = elab::doc_string::builtin::keywords::starts_with_atoms_q
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.exprContainsAtoms = elab::doc_string::builtin::keywords::expr_contains_atoms
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.withAtom = elab::doc_string::builtin::keywords::with_atom
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.isAtoms = elab::doc_string::builtin::keywords::is_atoms
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserHasAtomPrefix = elab::doc_string::builtin::keywords::parser_has_atom_prefix
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrCanEps = elab::doc_string::builtin::keywords::parser_descr_can_eps
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrHasAtom = elab::doc_string::builtin::keywords::parser_descr_has_atom
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrStartsWithAtom = elab::doc_string::builtin::keywords::parser_descr_starts_with_atom
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrStartsWithAtoms = elab::doc_string::builtin::keywords::parser_descr_starts_with_atoms
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrHasAtoms = elab::doc_string::builtin::keywords::parser_descr_has_atoms
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kindHasAtoms = elab::doc_string::builtin::keywords::kind_has_atoms
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.withAtoms = elab::doc_string::builtin::keywords::with_atoms
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl = elab::doc_string::builtin::keywords::kw_impl
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.categorySuggestions = elab::doc_string::builtin::keywords::kw_impl_category_suggestions
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.ofSuggestions = elab::doc_string::builtin::keywords::kw_impl_of_suggestions
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.makeHint = elab::doc_string::builtin::keywords::kw_impl_make_hint
+Lean.Doc.kw = elab::doc_string::builtin::keywords::kw
+Lean.Doc.kw? = elab::doc_string::builtin::keywords::kw_q
+Lean.Doc.checkKindExists = elab::doc_string::builtin::keywords::check_kind_exists
+Lean.Doc.kw! = elab::doc_string::builtin::keywords::kw_bang
+Lean.Doc.suggestKw = elab::doc_string::builtin::keywords::suggest_kw
+# Lean.Elab.DocString.Builtin.Postponed:
+Lean.Doc.DeferredCheck.addBuiltinHandler = elab::doc_string::builtin::postponed::add_builtin_handler
+_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.withScope = elab::doc_string::builtin::postponed::with_scope_entry
+_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.collect = elab::doc_string::builtin::postponed::collect
+Lean.Doc.DeferredCheck.run = elab::doc_string::builtin::postponed::run
+# Lean.Elab.DocString.Builtin.Parsing:
+_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.reposition = elab::doc_string::builtin::parsing::parse_quoted_str_lit_reposition
+_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.repositionSyntax = elab::doc_string::builtin::parsing::parse_quoted_str_lit_reposition_syntax
+_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.repositionInfo = elab::doc_string::builtin::parsing::parse_quoted_str_lit_reposition_info
+_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.nextn = elab::doc_string::builtin::parsing::parse_quoted_str_lit_nextn
+_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.posIndex = elab::doc_string::builtin::parsing::parse_quoted_str_lit_pos_index
+_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.argumentRange.isBlank = elab::doc_string::builtin::parsing::argument_range_is_blank
+Lean.Doc.parseQuotedStrLit = elab::doc_string::builtin::parsing::parse_quoted_str_lit_generic
+# Lean.Elab.DocString.Builtin:
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.elabExtraTerm = elab::doc_string::builtin::elab_extra_term
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.mkIdentFrom' = elab::doc_string::builtin::mk_ident_from_prime
+Lean.Doc.checkNameExists = elab::doc_string::builtin::check_name_exists
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getQualified = elab::doc_string::builtin::get_qualified
+Lean.Doc.name = elab::doc_string::builtin::name
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.similarNames = elab::doc_string::builtin::similar_names
+Lean.Doc.module = elab::doc_string::builtin::module
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.introduceAntiquotes = elab::doc_string::builtin::introduce_antiquotes
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.firstToken? = elab::doc_string::builtin::first_token_q
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.firstToken?.usable = elab::doc_string::builtin::first_token_q_usable
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent = elab::doc_string::builtin::only_ident
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent.isEmpty = elab::doc_string::builtin::only_ident_is_empty
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.validateCat = elab::doc_string::builtin::validate_cat
+Lean.Doc.syntaxCat = elab::doc_string::builtin::syntax_cat
+Lean.Doc.syntax = elab::doc_string::builtin::syntax
+Lean.Doc.given = elab::doc_string::builtin::given
+Lean.Doc.givenInstance = elab::doc_string::builtin::given_instance
+Lean.Doc.lit = elab::doc_string::builtin::lit
+Lean.Doc.suggestName = elab::doc_string::builtin::suggest_name
+Lean.Doc.suggestTactic = elab::doc_string::builtin::suggest_tactic
+Lean.Doc.suggestCat = elab::doc_string::builtin::suggest_cat
+Lean.Doc.suggestSyntax = elab::doc_string::builtin::suggest_syntax
+Lean.Doc.suggestModule = elab::doc_string::builtin::suggest_module
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getConvTactic = elab::doc_string::builtin::get_conv_tactic
+Lean.Doc.conv = elab::doc_string::builtin::conv
+Lean.Doc.suggestConvTactic = elab::doc_string::builtin::suggest_conv_tactic
+Lean.Doc.DocCode.push = elab::doc_string::builtin::doc_code_push
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.withNl = elab::doc_string::builtin::output_with_nl
+Lean.Doc.attr = elab::doc_string::builtin::attr
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.attr.validateAttr = elab::doc_string::builtin::attr_validate_attr
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.optionNameAndVal = elab::doc_string::builtin::option_name_and_val
+Lean.Doc.open = elab::doc_string::builtin::open
+Lean.Doc.set_option = elab::doc_string::builtin::set_option
+Lean.Doc.manual = elab::doc_string::builtin::manual
+Lean.Doc.suggestGiven = elab::doc_string::builtin::suggest_given
+Lean.Doc.suggestAttr = elab::doc_string::builtin::suggest_attr
+Lean.Doc.suggestOption = elab::doc_string::builtin::suggest_option
+Lean.Doc.tactic = elab::doc_string::builtin::tactic
+Lean.Doc.suggestLean = elab::doc_string::builtin::suggest_lean
+Lean.Doc.suggestLeanTermBlock = elab::doc_string::builtin::suggest_lean_term_block
+Lean.Doc.suggestLeanBlock = elab::doc_string::builtin::suggest_lean_block
+Lean.Doc.leanRole = elab::doc_string::builtin::lean_role
+Lean.Doc.leanTerm = elab::doc_string::builtin::lean_term
+Lean.Doc.option = elab::doc_string::builtin::option
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.sortByDistance = elab::doc_string::builtin::output_sort_by_distance
+Lean.Doc.output = elab::doc_string::builtin::output
+Lean.Doc.assert = elab::doc_string::builtin::assert
+Lean.Doc.assert' = elab::doc_string::builtin::assert_prime
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.flagHint = elab::doc_string::builtin::lean_flag_hint
+_private.Lean.Elab.DocString.0.Lean.Doc.mkArg = elab::doc_string::mk_arg
+Lean.makeDocStringVerso = doc_string::add::make_doc_string_verso
+_private.Lean.Elab.DocString.0.Lean.Doc.checkDocExtMeta = elab::doc_string::check_doc_ext_meta
+_private.Lean.Elab.DocString.0.Lean.Doc.checkContentParamType = elab::doc_string::check_content_param_type
+_private.Lean.Elab.DocString.0.Lean.Doc.checkSuggester = elab::doc_string::check_suggester
+_private.Lean.Elab.DocString.0.Lean.Doc.genWrapper = elab::doc_string::gen_wrapper
+_private.Lean.Elab.DocString.0.Lean.Doc.genWrapper.build = elab::doc_string::gen_wrapper_build_entry
+Lean.Doc.instFromDocArgIdent._private_1 = elab::doc_string::from_doc_arg_ident
+Lean.Doc.instFromDocArgString._private_1 = elab::doc_string::from_doc_arg_string
+Lean.Doc.instFromDocArgStrLit._private_1 = elab::doc_string::from_doc_arg_str_lit
+Lean.Doc.instFromDocArgNat._private_1 = elab::doc_string::from_doc_arg_nat
+Lean.Doc.instFromDocArgNumLit._private_1 = elab::doc_string::from_doc_arg_num_lit
+Lean.Doc.instFromDocArgDataValue._private_1 = elab::doc_string::from_doc_arg_data_value
+Lean.Doc.instFromDocArgBool._private_1 = elab::doc_string::from_doc_arg_bool
+Lean.Doc.instFromDocArgMessageSeverity._private_1 = elab::doc_string::from_doc_arg_message_severity
+Lean.Doc.instFromDocArgOption._private_1 = elab::doc_string::from_doc_arg_option
+Lean.Doc.instFromDocArgWithSyntax._private_1 = elab::doc_string::from_doc_arg_with_syntax
+Lean.Doc.takePositional = elab::doc_string::take_positional
+Lean.Doc.takeNamed = elab::doc_string::take_named
+Lean.Doc.takeMany = elab::doc_string::take_many
+Lean.Doc.takeFlag = elab::doc_string::take_flag
+Lean.Doc.noMoreArgs = elab::doc_string::no_more_args
+Lean.Doc.roleView = elab::doc_string::role_view
+Lean.Doc.directiveView = elab::doc_string::directive_view
+Lean.Doc.codeBlockView = elab::doc_string::code_block_view
+Lean.Doc.commandView = elab::doc_string::command_view
+Lean.Doc.addBuiltinCodeSuggester = elab::doc_string::add_builtin_code_suggester
+Lean.Doc.addBuiltinCodeBlockSuggester = elab::doc_string::add_builtin_code_block_suggester
+Lean.Doc.addBuiltinRoleExpander = elab::doc_string::add_builtin_role_expander
+Lean.Doc.addBuiltinCodeBlockExpander = elab::doc_string::add_builtin_code_block_expander
+Lean.Doc.addBuiltinDirectiveExpander = elab::doc_string::add_builtin_directive_expander
+Lean.Doc.addBuiltinCommandExpander = elab::doc_string::add_builtin_command_expander
+_private.Lean.Elab.DocString.0.Lean.Doc.elabBlocks' = elab::doc_string::elab_blocks_prime_entry
+_private.Lean.Elab.DocString.0.Lean.Doc.takeFirst? = elab::doc_string::take_first_q_entry
+_private.Lean.Elab.DocString.0.Lean.Doc.fixupInline.getCustom = elab::doc_string::fixup_inline_get_custom_entry
+_private.Lean.Elab.DocString.0.Lean.Doc.codeSuggestionsUnsafe = elab::doc_string::code_suggestions_unsafe
+_private.Lean.Elab.DocString.0.Lean.Doc.codeBlockSuggestionsUnsafe = elab::doc_string::code_block_suggestions_unsafe
+_private.Lean.Elab.DocString.0.Lean.Doc.roleExpandersForUnsafe = elab::doc_string::role_expanders_for_unsafe
+_private.Lean.Elab.DocString.0.Lean.Doc.codeBlockExpandersForUnsafe = elab::doc_string::code_block_expanders_for_unsafe
+_private.Lean.Elab.DocString.0.Lean.Doc.directiveExpandersForUnsafe = elab::doc_string::directive_expanders_for_unsafe
+_private.Lean.Elab.DocString.0.Lean.Doc.commandExpandersForUnsafe = elab::doc_string::command_expanders_for_unsafe
+_private.Lean.Elab.DocString.0.Lean.Doc.sortSuggestions = elab::doc_string::sort_suggestions
+_private.Lean.Elab.DocString.0.Lean.Doc.mkSuggestion = elab::doc_string::mk_suggestion
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.throwOrNest = elab::doc_string::builtin::throw_or_nest_entry
+_private.Lean.Elab.DocString.0.Lean.Doc.mkMdRendererWrapper = elab::doc_string::mk_md_renderer_wrapper
+Lean.Doc.lean = elab::doc_string::builtin::lean_entry
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.runCommand = elab::doc_string::builtin::lean_run_command_entry
+_private.Lean.Elab.DocString.0.Lean.Doc.roleViewSpec = elab::doc_string::constants::role_view_spec
+_private.Lean.Elab.DocString.0.Lean.Doc.directiveViewSpec = elab::doc_string::constants::directive_view_spec
+_private.Lean.Elab.DocString.0.Lean.Doc.codeBlockViewSpec = elab::doc_string::constants::code_block_view_spec
+_private.Lean.Elab.DocString.0.Lean.Doc.commandViewSpec = elab::doc_string::constants::command_view_spec
+Lean.Doc.instToMessageDataDocArg._lam_0 = elab::doc_string::constants::inst_to_message_data_doc_arg_lam_0
+Lean.Doc.instToMessageDataDocArg = elab::doc_string::constants::inst_to_message_data_doc_arg
+Lean.Doc.instFromDocArgIdent = elab::doc_string::constants::inst_from_doc_arg_ident
+Lean.Doc.instFromDocArgString = elab::doc_string::constants::inst_from_doc_arg_string
+Lean.Doc.instFromDocArgStrLit = elab::doc_string::constants::inst_from_doc_arg_str_lit
+Lean.Doc.instFromDocArgNat = elab::doc_string::constants::inst_from_doc_arg_nat
+Lean.Doc.instFromDocArgNumLit = elab::doc_string::constants::inst_from_doc_arg_num_lit
+Lean.Doc.instFromDocArgDataValue = elab::doc_string::constants::inst_from_doc_arg_data_value
+Lean.Doc.instFromDocArgBool = elab::doc_string::constants::inst_from_doc_arg_bool
+Lean.Doc.instFromDocArgMessageSeverity = elab::doc_string::constants::inst_from_doc_arg_message_severity
+Lean.Doc.instMonadLiftTermElabMDocM = elab::doc_string::constants::inst_monad_lift_term_elab_m_doc_m
+Lean.Doc.instMonadStateOfInternalStateDocM._lam_0 = elab::doc_string::constants::internal_state_get
+Lean.Doc.instMonadStateOfInternalStateDocM._lam_1 = elab::doc_string::constants::internal_state_set
+Lean.Doc.instMonadStateOfInternalStateDocM._lam_2 = elab::doc_string::constants::internal_state_modify_get
+Lean.Doc.instMonadStateOfInternalStateDocM = elab::doc_string::constants::inst_monad_state_of_internal_state_doc_m
+Lean.Doc.instMonadStateOfStateDocM._lam_0 = elab::doc_string::constants::state_get
+Lean.Doc.instMonadStateOfStateDocM._lam_1 = elab::doc_string::constants::state_set
+Lean.Doc.instMonadStateOfStateDocM._lam_2 = elab::doc_string::constants::state_modify_get
+Lean.Doc.instMonadStateOfStateDocM = elab::doc_string::constants::inst_monad_state_of_state_doc_m
+Lean.Doc.instHAppendDocCodeString._lam_0 = elab::doc_string::builtin::constants::inst_h_append_doc_code_string_lam_0
+Lean.Doc.instHAppendDocCodeString = elab::doc_string::builtin::constants::inst_h_append_doc_code_string
+Lean.Doc.instAppendDocCode = elab::doc_string::builtin::constants::inst_append_doc_code
+Lean.Doc.instFromDocArgOption = elab::doc_string::constants::inst_from_doc_arg_option
+Lean.Doc.instFromDocArgWithSyntax = elab::doc_string::constants::inst_from_doc_arg_with_syntax
+Lean.Doc.withHighlightingInfoTrees = elab::doc_string::builtin::with_highlighting_info_trees_entry
+Lean.Doc.assert.getArgs = elab::doc_string::builtin::get_args::assert_get_args
+Lean.Doc.assert'.getArgs = elab::doc_string::builtin::get_args::assert_prime_get_args
+Lean.Doc.attr.getArgs = elab::doc_string::builtin::get_args::attr_get_args
+Lean.Doc.conv.getArgs = elab::doc_string::builtin::get_args::conv_get_args
+Lean.Doc.givenInstance.getArgs = elab::doc_string::builtin::get_args::given_instance_get_args
+Lean.Doc.given.getArgs = elab::doc_string::builtin::get_args::given_get_args
+Lean.Doc.leanRole.getArgs = elab::doc_string::builtin::get_args::lean_role_get_args
+Lean.Doc.leanTerm.getArgs = elab::doc_string::builtin::get_args::lean_term_get_args
+Lean.Doc.lean.getArgs = elab::doc_string::builtin::get_args::lean_get_args
+Lean.Doc.lit.getArgs = elab::doc_string::builtin::get_args::lit_get_args
+Lean.Doc.manual.getArgs = elab::doc_string::builtin::get_args::manual_get_args
+Lean.Doc.module.getArgs = elab::doc_string::builtin::get_args::module_get_args
+Lean.Doc.name.getArgs = elab::doc_string::builtin::get_args::name_get_args
+Lean.Doc.open.getArgs = elab::doc_string::builtin::get_args::open_get_args
+Lean.Doc.option.getArgs = elab::doc_string::builtin::get_args::option_get_args
+Lean.Doc.output.getArgs = elab::doc_string::builtin::get_args::output_get_args
+Lean.Doc.set_option.getArgs = elab::doc_string::builtin::get_args::set_option_get_args
+Lean.Doc.syntaxCat.getArgs = elab::doc_string::builtin::get_args::syntax_cat_get_args
+Lean.Doc.syntax.getArgs = elab::doc_string::builtin::get_args::syntax_get_args
+Lean.Doc.tactic.getArgs = elab::doc_string::builtin::get_args::tactic_get_args
+Lean.Doc.kw.getArgs = elab::doc_string::builtin::get_args::kw_get_args
+Lean.Doc.kw?.getArgs = elab::doc_string::builtin::get_args::kw_q_get_args
+Lean.Doc.kw!.getArgs = elab::doc_string::builtin::get_args::kw_bang_get_args
+_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.imports = elab::doc_string::builtin::scopes::imports
+_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.importsM = elab::doc_string::builtin::scopes::imports_m
+Lean.Doc.instFromDocArgDocScope._private_1 = elab::doc_string::builtin::scopes::from_doc_arg_doc_scope
+Lean.Doc.instFromDocArgDocScope = elab::doc_string::builtin::scopes::inst_from_doc_arg_doc_scope
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenContents = elab::doc_string::builtin::contents::given_contents
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenInstanceContents = elab::doc_string::builtin::contents::given_instance_contents
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.assertTermContents = elab::doc_string::builtin::contents::assert_term_contents
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.namedParserHasAtomPrefixUnsafe = elab::doc_string::builtin::keywords::named_parser_has_atom_prefix_unsafe
+_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrNameHasAtomsUnsafe = elab::doc_string::builtin::keywords::parser_descr_name_has_atoms_unsafe
+_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.getHandlerUnsafe = elab::doc_string::builtin::postponed::get_handler_unsafe
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4 = options_startup::init_fn_linter_doc_deferred
+# register_builtin_option initFns, continued (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2573617544._hygCtx._hyg.4 = options_startup::init_fn_doc_verso_suggestions
+# Lean.DocString (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.DocString --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString's own On or replaced declarations): Lean.findMarkdownDocString?
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString's own On or replaced declarations): Lean.findMarkdownDocString?._redArg
+
+# Lean.DocString.Add (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.DocString.Add --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.addMarkdownDocString
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.addMarkdownDocString._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.addVersoDocStringCore
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.addVersoDocStringCore._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.addVersoModDocStringCore
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.addVersoModDocStringCore._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.validateDocComment
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.validateDocComment._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.document.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.document.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.parseFailure.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.parseFailure.elim._redArg
+
+# Lean.DocString.Extension (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.DocString.Extension --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.addDocStringCore
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.addDocStringCore'
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.addDocStringCore'._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.addDocStringCore._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.addInheritedDocString
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.addInheritedDocString._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabBlock.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabBlock.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabBlock.custom.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabBlock.custom.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabBlock.deferred.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabBlock.deferred.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabInline.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabInline.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabInline.custom.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabInline.custom.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabInline.deferred.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.ElabInline.deferred.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.instReprElabBlock
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.instReprElabInline
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.instReprVersoModuleDocs
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.removeDocStringCore
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.removeDocStringCore._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.throwIfHasDocString
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.throwIfHasDocString._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.VersoModuleDocs.instReprSnippet.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.VersoModuleDocs.instReprSnippet.repr._redArg
+
+# Lean.Elab.DocString (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.Elab.DocString --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.ident.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.ident.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.num.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.num.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.str.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.str.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.instBEqSuggestionMode.beq
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.instReprSuggestionMode.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.batch.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.batch.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.interactive.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.interactive.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): _private.Lean.Elab.DocString.0.Lean.Doc.DocM.mk
+
+# Lean.Elab.DocString.Builtin (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.Elab.DocString.Builtin --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprAttribute.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprAttribute.repr._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprAttributes.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprAttributes.repr._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprConst.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprConst.repr._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprConvTactic.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprConvTactic.repr._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprModuleName.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprModuleName.repr._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprOption.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprOption.repr._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprSyntaxCat.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprSyntaxCat.repr._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprSyntax.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprSyntax.repr._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprTactic.repr
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprTactic.repr._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.const.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.const.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.ctorElim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.ctorElim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.field.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.field.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.keyword.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.keyword.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.literal.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.literal.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.option.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.option.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.var.elim
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.var.elim._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.«open»
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.«set_option»
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.«syntax»
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.highlightSyntax
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.leanTermContents
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.strLitRange
+
+# Lean.Elab.DocString.Builtin.Parsing (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.Elab.DocString.Builtin.Parsing --all at 54671572).
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.onlyCode
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.onlyCode._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.onlyCodes
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.onlyCodes._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseContent
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseContent'
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseContent'._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseContent._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseStrLit
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseStrLit'
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseStrLit'._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseStrLit._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseVersoCode
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseVersoCode'
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseVersoCodeBlock
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseVersoCodeBlock._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseVersoCode'._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): Lean.Doc.parseVersoCode._redArg
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): _private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.argumentRange
+# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin.Parsing's own On or replaced declarations): _private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseFromContents

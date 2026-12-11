@@ -1,0 +1,4 @@
+{"module": "Lake.Build.Info", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Build.Info","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Build_Info"},
+{"boxed":null,"by_library":{"Lake":8},"decl":"Lake.BuildInfo.key","form":"call","modules":2,"references":8,"symbol":"l_Lake_BuildInfo_key"}
+]}

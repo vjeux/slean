@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.IsRelevant", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.Arith.IsRelevant","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_IsRelevant"},
+{"boxed":"l_Lean_Meta_Grind_Arith_isRelevantPred___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.isRelevantPred","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_isRelevantPred"}
+]}

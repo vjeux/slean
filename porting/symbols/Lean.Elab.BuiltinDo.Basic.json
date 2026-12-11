@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.BuiltinDo.Basic", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Elab.BuiltinDo.Basic","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Elab_BuiltinDo_Basic"},
+{"boxed":"l_Lean_Elab_Do_elabDoIdDecl___boxed","by_library":{"Lean":7},"decl":"Lean.Elab.Do.elabDoIdDecl","form":"call","modules":2,"references":7,"symbol":"l_Lean_Elab_Do_elabDoIdDecl"}
+]}

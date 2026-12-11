@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.PreDefinition.WF.GuessLex", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.PreDefinition.WF.GuessLex","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_PreDefinition_WF_GuessLex"},
+{"boxed":"l_Lean_Elab_WF_guessLex___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WF.guessLex","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WF_guessLex"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Util.MonadBacktrack", "symbols": [
+{"boxed":null,"by_library":{"Batteries":2,"Lean":1},"decl":"Lean.Util.MonadBacktrack","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Util_MonadBacktrack"},
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.observing?._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_observing_x3f___redArg"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.withoutModifyingState._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_withoutModifyingState___redArg"}
+]}

@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Cbv.TheoremsLookup", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Cbv.TheoremsLookup":6},"ctor":"Lean.Meta.Tactic.Cbv.CbvTheoremsLookupState.mk","field_reads":{"eqnTheorems":{"Lean.Meta.Tactic.Cbv.TheoremsLookup":4},"matchTheorems":{"Lean.Meta.Tactic.Cbv.TheoremsLookup":4},"unfoldTheorems":{"Lean.Meta.Tactic.Cbv.TheoremsLookup":4}},"fields":["eqnTheorems","unfoldTheorems","matchTheorems"],"matched_by":{"Lean.Meta.Tactic.Cbv.TheoremsLookup":6}}],"type":"Lean.Meta.Tactic.Cbv.CbvTheoremsLookupState"}
+]}

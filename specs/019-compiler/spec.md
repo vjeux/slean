@@ -1,0 +1,37 @@
+**ID**: `019-compiler` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: IR · **Builds on**: spec 001, spec 002, spec 016
+
+# The compiler: exact output
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in all capitals, as shown here.
+
+## Intent
+
+slean-compiler ports Lean's code generator (`Lean/Compiler/LCNF`, `Lean/Compiler/IR`, `Lean/Compiler/*.lean`) line for line, module by module, whole pass groups per batch. What it produces must be what Lean produces, byte for byte: the IR and C it emits and the compiler data it stores into `.olean` files. LCNF's declarations escape to Lean (PhaseExt saves them, user passes may run between ported ones), so they stay Lean objects; only the passes' internal state is plain Rust.
+
+## Terms
+
+- **LCNF objects**: `Decl`, `Code`, `LetDecl`, `FunDecl`, `Param`, `Alt`, `Arg`, `LetValue` and the other values of `Lean/Compiler/LCNF/Basic.lean`, read and built through lean-types' generated views.
+- **Pass-internal state**: data a pass builds and drops itself (Simp's state, the analyses of JoinPoints and ElimDeadBranches, Specialize's caches), never stored nor passed to Lean code.
+- **Batch**: a group of whole modules ported together, switched off until its landing gate (spec 004 FR3).
+
+## Requirements
+
+- **FR1 — Exact output.** For every module of Lean's own build, the `.ir` and `.c` files and the compiler data in `.olean` files (PhaseExt's LCNF declarations, the IR extension) MUST be byte-identical to Lean's, with ports on (spec 001 FR3). A batch's landing gate compiles a sample of Lean's own modules and the regression inputs in `crates/slean-compiler/tests/diff` with both compilers and compares every file they write (`cargo xtask compiler-diff`).
+- **FR2 — LCNF objects as views, sharing preserved.** Ported functions MUST read and build LCNF objects through lean-types views, and MUST keep Lean's sharing: where Lean returns an argument unchanged (`update…!`'s pointer-equality checks, `if ptrEq …`, `Array.mapM` on an empty array), the port returns the same object, so the object graphs that reach `.olean` files are the same. A literal constructor object that Lean's compiled code holds as a static closed term and that can reach saved data (a binder name's prefix such as `_x`) MUST be one object per site in the port too, shared by every call (`closed!`): `.olean` files share constructor objects by address, only strings and scalar arrays by contents.
+- **FR3 — Pass-internal state in Rust.** A pass's internal state MAY be plain Rust; it MUST NOT be stored where Lean code reads it, and what the pass computes from it MUST equal Lean's (iteration orders included: hash maps keyed as Lean's are iterated in Lean's order where the order is observable).
+- **FR4 — Swapped like any port.** Each ported declaration MUST be an `export!` entry (spec 016), so that `SLEAN_RUST` switches it off and `SLEAN_RUST_CHECK` compares it call by call with Lean's original; a batch's entries land in `ports.txt` only once its gate passes.
+
+## Verification plan
+
+| Req | Test | Kind |
+|---|---|---|
+| FR1 | `xtask compiler-diff` (control: `ReduceArityHygiene.lean` differs on a build whose `_redArg` name skips `Name.append`'s macro scopes; `LambdaLiftingNameReset.lean` on a build whose lambda-lifting counter does not restart); `oracle slean-tests` (tests/lean/compiler/specialize_traces.lean: the specializer's traces) | integration |
+| FR2 | `xtask compiler-diff` (sharing shows in `.olean` bytes); `oracle lean-tests` with the batch's modules in `--rust-check` while porting | integration |
+| FR3 | `xtask compiler-diff` | integration |
+| FR4 | `oracle lean-tests` with each batch's modules in `--rust-check` | integration |
+
+## Decision log
+
+### DEC-1 — LCNF objects stay Lean objects
+
+PORT-DESIGN.md makes data that never escapes to Lean code plain Rust. LCNF declarations escape: PhaseExt saves them into `.olean` files, whose writer keeps the object graph's sharing by pointer, and passes registered by users run between ported ones. A Rust representation with a codec at the boundaries would rebuild objects and change the sharing (`.olean` bytes) unless the encoder tracked every node's origin, and would convert at every pass while the port is partial. So LCNF objects stay Lean objects behind views (FR2), and only pass-internal state is Rust (FR3). 2026-12-08.

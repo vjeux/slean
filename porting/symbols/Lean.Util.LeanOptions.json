@@ -1,0 +1,10 @@
+{"module": "Lean.Util.LeanOptions", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Util.LeanOptions","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Util_LeanOptions"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lean.LeanOptionValue.asCliFlagValue","form":"call","modules":1,"references":1,"symbol":"l_Lean_LeanOptionValue_asCliFlagValue"},
+{"boxed":null,"by_library":{"Lake":11},"decl":"Lean.LeanOptions.append","form":"call","modules":3,"references":11,"symbol":"l_Lean_LeanOptions_append"},
+{"boxed":"l_Lean_LeanOptions_appendArray___boxed","by_library":{"Lake":17},"decl":"Lean.LeanOptions.appendArray","form":"call","modules":6,"references":17,"symbol":"l_Lean_LeanOptions_appendArray"},
+{"boxed":"l_Lean_LeanOptions_ofArray___boxed","by_library":{"Lake":15},"decl":"Lean.LeanOptions.ofArray","form":"call","modules":6,"references":15,"symbol":"l_Lean_LeanOptions_ofArray"},
+{"boxed":null,"by_library":{"Lake":12,"Lean":2},"decl":"Lean.LeanOptions.toOptions","form":"call","modules":5,"references":14,"symbol":"l_Lean_LeanOptions_toOptions"},
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lean.instReprLeanOption.repr._redArg","form":"call","modules":1,"references":4,"symbol":"l_Lean_instReprLeanOption_repr___redArg"},
+{"boxed":"l_Lean_instReprLeanOptions_repr___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.instReprLeanOptions.repr._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_instReprLeanOptions_repr___redArg"}
+]}

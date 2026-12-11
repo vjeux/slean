@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Sym.Simp.Have", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Simp.Have","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Sym_Simp_Have"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpLet___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.simpLet","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_simpLet"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpLet_x27___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.simpLet'","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_simpLet_x27"},
+{"boxed":"l_Lean_Meta_Sym_Simp_toBetaApp___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.toBetaApp","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_toBetaApp"}
+]}

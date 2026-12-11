@@ -1,0 +1,23 @@
+{"module": "Lean.Meta.IntInstTesters", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.IntInstTesters","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_IntInstTesters"},
+{"boxed":"l_Lean_Meta_DefEq_isInstAddInt___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.DefEq.isInstAddInt","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_DefEq_isInstAddInt"},
+{"boxed":"l_Lean_Meta_DefEq_isInstDvdInt___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.DefEq.isInstDvdInt","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_DefEq_isInstDvdInt"},
+{"boxed":"l_Lean_Meta_DefEq_isInstHAddInt___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.DefEq.isInstHAddInt","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_DefEq_isInstHAddInt"},
+{"boxed":"l_Lean_Meta_DefEq_isInstHMulInt___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.DefEq.isInstHMulInt","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_DefEq_isInstHMulInt"},
+{"boxed":"l_Lean_Meta_DefEq_isInstHSubInt___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.DefEq.isInstHSubInt","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_DefEq_isInstHSubInt"},
+{"boxed":"l_Lean_Meta_DefEq_isInstLEInt___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.DefEq.isInstLEInt","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_DefEq_isInstLEInt"},
+{"boxed":"l_Lean_Meta_DefEq_isInstLTInt___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.DefEq.isInstLTInt","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_DefEq_isInstLTInt"},
+{"boxed":"l_Lean_Meta_DefEq_isInstMulInt___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.DefEq.isInstMulInt","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_DefEq_isInstMulInt"},
+{"boxed":"l_Lean_Meta_DefEq_isInstNegInt___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.DefEq.isInstNegInt","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_DefEq_isInstNegInt"},
+{"boxed":"l_Lean_Meta_DefEq_isInstSubInt___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.DefEq.isInstSubInt","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_DefEq_isInstSubInt"},
+{"boxed":"l_Lean_Meta_Structural_isInstDvdInt___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Structural.isInstDvdInt._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Structural_isInstDvdInt___redArg"},
+{"boxed":"l_Lean_Meta_Structural_isInstHAddInt___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Structural.isInstHAddInt._redArg","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_Structural_isInstHAddInt___redArg"},
+{"boxed":"l_Lean_Meta_Structural_isInstHDivInt___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Structural.isInstHDivInt._redArg","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_Structural_isInstHDivInt___redArg"},
+{"boxed":"l_Lean_Meta_Structural_isInstHModInt___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Structural.isInstHModInt._redArg","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_Structural_isInstHModInt___redArg"},
+{"boxed":"l_Lean_Meta_Structural_isInstHMulInt___redArg___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.Structural.isInstHMulInt._redArg","form":"call","modules":6,"references":8,"symbol":"l_Lean_Meta_Structural_isInstHMulInt___redArg"},
+{"boxed":"l_Lean_Meta_Structural_isInstHPowInt___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Structural.isInstHPowInt._redArg","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_Structural_isInstHPowInt___redArg"},
+{"boxed":"l_Lean_Meta_Structural_isInstHSubInt___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Structural.isInstHSubInt._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Structural_isInstHSubInt___redArg"},
+{"boxed":"l_Lean_Meta_Structural_isInstLEInt___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Structural.isInstLEInt._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Structural_isInstLEInt___redArg"},
+{"boxed":"l_Lean_Meta_Structural_isInstNegInt___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Structural.isInstNegInt._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Structural_isInstNegInt___redArg"},
+{"boxed":"l_Lean_Meta_Structural_isInstOfNatInt___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Structural.isInstOfNatInt._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Structural_isInstOfNatInt___redArg"}
+]}

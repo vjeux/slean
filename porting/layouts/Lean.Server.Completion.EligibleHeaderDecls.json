@@ -1,0 +1,3 @@
+{"module": "Lean.Server.Completion.EligibleHeaderDecls", "types": [
+{"ctors":[{"built_by":{"Lean.Server.Completion.CompletionCollectors":1,"Lean.Server.Completion.EligibleHeaderDecls":2},"ctor":"Lean.Server.Completion.EligibleDecl.mk","field_reads":{"info":{"Lean.Server.Completion.CompletionCollectors":2},"kind":{"Lean.Server.Completion.CompletionCollectors":3},"tags":{"Lean.Server.Completion.CompletionCollectors":3}},"fields":["info","kind","tags"],"matched_by":{"Lean.Server.Completion.CompletionCollectors":3}}],"type":"Lean.Server.Completion.EligibleDecl"}
+]}

@@ -1,0 +1,383 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation, Apache 2.0):
+//! the scoped `MetaM` combinators' implementations that compiled code reaches with Lean closures
+//! (`withMVarContextImp`, `withNewMCtxDepthImp`, the telescopes' `forallTelescopeReducingImp`,
+//! `forallTelescopeReducingAuxAux` and `lambdaTelescopeImp`, `withLocalDeclImp`, `withLetDeclImp`
+//! and `withNewFVar`), over the Rust `MetaOps` implementations, plus
+//! `instantiateMVarsIfMVarApp`. The continuation is a `MetaM α` closure applied to its arguments.
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps as _};
+use crate::imports::MetaResult;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{BinderInfo, Expr, MVarId};
+use lean_types::lean::local_context::LocalDeclKind;
+use lean_types::prelude::*;
+
+fn call(m: &mut MetaM<'_>, c: &Closure, args: Vec<Obj>) -> MetaResult<Obj> {
+    c.call(m, args).map_err(Exception::from_obj)
+}
+
+fn telescope_k(c: &Closure) -> impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<Obj> + '_ {
+    move |m, xs, body| {
+        call(
+            m,
+            c,
+            vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
+        )
+    }
+}
+
+fn max_of(n: Option<&Nat>) -> Option<usize> {
+    n.map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize))
+}
+
+/// `withLocalDeclImp n bi type k kind`: a fresh local declaration of the given kind, its free
+/// variable a local instance when its type is a class (`withNewFVar`).
+pub fn with_local_decl_imp<R>(
+    m: &mut MetaM<'_>,
+    n: Name,
+    bi: BinderInfo,
+    ty: Expr,
+    kind: u8,
+    k: impl FnOnce(&mut MetaM<'_>, Expr) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let fvar_id = m.mk_fresh_fvar_id();
+    let lctx = crate::imports::local_context_mk_local_decl(
+        m.lctx().clone(),
+        fvar_id.clone(),
+        n,
+        ty.clone(),
+        bi,
+        kind,
+    );
+    let fvar = Expr::fvar(fvar_id);
+    m.with_lctx(lctx, |m| with_new_fvar(m, fvar, ty, k))
+}
+
+/// `withNewFVar fvar fvarType k`.
+pub fn with_new_fvar<R>(
+    m: &mut MetaM<'_>,
+    fvar: Expr,
+    fvar_type: Expr,
+    k: impl FnOnce(&mut MetaM<'_>, Expr) -> MetaResult<R>,
+) -> MetaResult<R> {
+    match m.is_class(fvar_type)? {
+        Some(c) => m.with_new_local_instance(c, &fvar, |m| k(m, fvar.clone())),
+        None => k(m, fvar),
+    }
+}
+
+/// `withNewBinderInfosImp bs k`: the binder infos replaced in the local context (only).
+pub fn with_new_binder_infos_imp<R>(
+    m: &mut MetaM<'_>,
+    bs: &[(lean_types::lean::expr::FVarId, BinderInfo)],
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let lctx = bs.iter().fold(m.lctx().clone(), |lctx, (id, bi)| {
+        lean_calls::lean::local_context::local_context_set_binder_info(lctx, id.clone(), *bi as u8)
+    });
+    m.with_lctx(lctx, k)
+}
+
+/// `withInstImplicitAsImplicit xs k`.
+pub fn with_inst_implicit_as_implicit<R>(
+    m: &mut MetaM<'_>,
+    xs: &[Expr],
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::basic::LocalDeclExt as _;
+    let mut bs = Vec::new();
+    for x in xs {
+        let id = lean_calls::lean::expr::fvar_id_bang(x);
+        let decl = crate::imports::fvar_id_get_decl(m, id.clone())?;
+        if decl.binder_info() == BinderInfo::InstImplicit {
+            bs.push((id, BinderInfo::Implicit));
+        }
+    }
+    with_new_binder_infos_imp(m, &bs, k)
+}
+
+/// `withPrimedNamesImp xs k`: the user names of `xs`' declarations get a `'`.
+pub fn with_primed_names_imp<R>(
+    m: &mut MetaM<'_>,
+    xs: LArray<Expr>,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::basic::LocalDeclExt as _;
+    use lean_types::lean::local_context::LocalDecl;
+    let xs = lean_obj::Shared::new(xs);
+    let f = Closure::from_fn(1, move |mut args| {
+        let decl = LocalDecl::from_obj(args.remove(0));
+        let fv = Expr::fvar(decl.fvar_id().clone());
+        if xs.get().iter().any(|x| *x == fv) {
+            let user_name = lean_calls::lean::local_context::user_name(&decl);
+            let n =
+                lean_calls::init::meta::defs::append_after(user_name, lean_obj::LString::new("'"));
+            lean_calls::lean::local_context::local_decl_set_user_name(decl, n).into_obj()
+        } else {
+            decl.into_obj()
+        }
+    });
+    let lctx = lean_calls::lean::local_context::modify_local_decls(m.lctx().clone(), f.into_obj());
+    m.with_lctx(lctx, k)
+}
+
+/// `withMCtxImp mctx x`: `x` under `mctx`, the metavariable context restored after (`finally`).
+pub fn with_mctx_imp<R>(
+    m: &mut MetaM<'_>,
+    mctx: lean_types::lean::metavar_context::MetavarContext,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let saved = m.mctx().clone();
+    m.set_mctx(mctx);
+    let r = x(m);
+    m.set_mctx(saved);
+    r
+}
+
+/// `mapErrorImp x f`: an `Exception.error ref msg` from `x` becomes `.error ref (← addMessageContext
+/// (f msg))`; other exceptions pass through.
+pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
+    use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
+    let c = Closure::from_obj(x);
+    let fc = Closure::from_obj(f);
+    lean_obj::except::try_catch(
+        m,
+        |m| call(m, &c, vec![]),
+        |m, ex: Exception| match ex.view() {
+            ExceptionView::Error { r#ref, msg } => {
+                let msg2 = lean_types::lean::message::MessageData::from_obj(
+                    fc.apply(vec![msg.clone().into_obj()]),
+                );
+                let msg2 = slean_core::rt::trace::TraceM::add_message_context(m, msg2)?;
+                Err(Exception::error(r#ref.clone(), msg2))
+            }
+            _ => Err(ex.clone()),
+        },
+    )
+}
+
+/// The compiled entries.
+pub mod exports {
+
+    /// `withLocalContextImp lctx localInsts x`: `x` with both replaced (no cache reset in v4.36).
+    pub fn with_local_context_imp(
+        m: &mut MetaM<'_>,
+        lctx: lean_types::lean::local_context::LocalContext,
+        local_insts: LArray<lean_types::lean::metavar_context::LocalInstance>,
+        x: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(x);
+        m.with_local_context(lctx, local_insts, |m| call(m, &c, vec![]))
+    }
+    /// `withAuxDeclImp shortDeclName type declName k`: an auxiliary declaration for `declName`
+    /// in a fresh local context entry, then `withNewFVar` (a local instance when `type` is a
+    /// class).
+    pub fn with_aux_decl_imp(
+        m: &mut MetaM<'_>,
+        short_decl_name: lean_types::init::prelude::Name,
+        ty: Expr,
+        decl_name: lean_types::init::prelude::Name,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let fvar_id = m.mk_fresh_fvar_id();
+        let lctx = lean_calls::lean::local_context::mk_aux_decl(
+            m.lctx().clone(),
+            fvar_id.clone(),
+            short_decl_name,
+            ty.clone(),
+            decl_name,
+        );
+        let fvar = Expr::fvar(fvar_id);
+        m.with_lctx(lctx, |m| match m.is_class(ty)? {
+            Some(class_name) => m.with_new_local_instance(class_name, &fvar, |m| {
+                call(m, &c, vec![fvar.clone().into_obj()])
+            }),
+            None => call(m, &c, vec![fvar.clone().into_obj()]),
+        })
+    }
+
+    pub fn with_new_binder_infos_imp(
+        m: &mut MetaM<'_>,
+        bs: &LArray<
+            lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::Boxed<BinderInfo>>,
+        >,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let bs: Vec<_> = bs
+            .iter()
+            .map(|p| (p.fst().clone(), p.snd().get()))
+            .collect();
+        super::with_new_binder_infos_imp(m, &bs, |m| call(m, &c, vec![]))
+    }
+    pub fn with_inst_implicit_as_implicit(
+        m: &mut MetaM<'_>,
+        xs: &LArray<Expr>,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        super::with_inst_implicit_as_implicit(m, &xs, |m| call(m, &c, vec![]))
+    }
+    pub fn with_primed_names_imp(m: &mut MetaM<'_>, xs: LArray<Expr>, k: Obj) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        super::with_primed_names_imp(m, xs, |m| call(m, &c, vec![]))
+    }
+    pub fn with_mctx_imp(
+        m: &mut MetaM<'_>,
+        mctx: lean_types::lean::metavar_context::MetavarContext,
+        x: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(x);
+        super::with_mctx_imp(m, mctx, |m| call(m, &c, vec![]))
+    }
+    pub fn with_local_instances_imp(
+        m: &mut MetaM<'_>,
+        decls: &lean_types::List<lean_types::lean::local_context::LocalDecl>,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let decls: Vec<_> = decls.iter().cloned().collect();
+        m.with_local_instances(&decls, |m| call(m, &c, vec![]))
+    }
+    pub fn with_existing_local_decls_imp(
+        m: &mut MetaM<'_>,
+        decls: lean_types::List<lean_types::lean::local_context::LocalDecl>,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let decls: Vec<_> = decls.iter().cloned().collect();
+        m.with_existing_local_decls(&decls, |m| call(m, &c, vec![]))
+    }
+    pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
+        super::map_error_imp(m, x, f)
+    }
+    use super::*;
+
+    pub fn with_mvar_context_imp(m: &mut MetaM<'_>, id: MVarId, x: Obj) -> MetaResult<Obj> {
+        let c = Closure::from_obj(x);
+        m.with_mvar_context(&id, |m| call(m, &c, vec![]))
+    }
+    pub fn with_new_mctx_depth_imp(
+        m: &mut MetaM<'_>,
+        allow_level_assignments: bool,
+        x: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(x);
+        m.with_new_mctx_depth(allow_level_assignments, |m| call(m, &c, vec![]))
+    }
+    pub fn forall_telescope_reducing_imp(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        k: Obj,
+        cleanup: bool,
+        whnf_type: bool,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        m.forall_telescope_reducing(ty, cleanup, whnf_type, telescope_k(&c))
+    }
+    /// `forallTelescopeReducingAux type maxFVars? k cleanupAnnotations whnfType`.
+    pub fn forall_telescope_reducing_aux(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        max_fvars: lean_types::Option<lean_obj::Nat>,
+        k: Obj,
+        cleanup: bool,
+        whnf_type: bool,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let max = max_fvars
+            .get()
+            .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize));
+        m.forall_telescope_reducing_aux(ty, max, cleanup, whnf_type, telescope_k(&c))
+    }
+    pub fn forall_telescope_reducing_aux_aux(
+        m: &mut MetaM<'_>,
+        reducing: bool,
+        max_fvars: lean_types::Option<Nat>,
+        ty: Expr,
+        k: Obj,
+        cleanup: bool,
+        whnf_type_if_reducing: bool,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        m.forall_telescope_aux_aux(
+            reducing,
+            max_of(max_fvars.get()),
+            ty,
+            cleanup,
+            whnf_type_if_reducing,
+            telescope_k(&c),
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn lambda_telescope_imp(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        consume_lambda: bool,
+        consume_let: bool,
+        preserve_nondep_let: bool,
+        nondep_let_only: bool,
+        max_fvars: &lean_types::Option<Nat>,
+        k: Obj,
+        cleanup: bool,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        crate::imports::lambda_telescope_imp(
+            m,
+            e,
+            consume_lambda,
+            consume_let,
+            preserve_nondep_let,
+            nondep_let_only,
+            max_of(max_fvars.get()),
+            cleanup,
+            telescope_k(&c),
+        )
+    }
+    pub fn with_local_decl_imp(
+        m: &mut MetaM<'_>,
+        n: Name,
+        bi: BinderInfo,
+        ty: Expr,
+        k: Obj,
+        kind: LocalDeclKind,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        super::with_local_decl_imp(m, n, bi, ty, kind as u8, |m, x| {
+            call(m, &c, vec![x.into_obj()])
+        })
+    }
+    pub fn with_let_decl_imp(
+        m: &mut MetaM<'_>,
+        n: Name,
+        ty: Expr,
+        val: Expr,
+        k: Obj,
+        nondep: bool,
+        kind: LocalDeclKind,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        m.with_let_decl(n, ty, val, nondep, kind as u8, |m, x| {
+            call(m, &c, vec![x.into_obj()])
+        })
+    }
+    pub fn with_new_fvar(
+        m: &mut MetaM<'_>,
+        fvar: Expr,
+        fvar_type: Expr,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        super::with_new_fvar(m, fvar, fvar_type, |m, x| call(m, &c, vec![x.into_obj()]))
+    }
+    pub fn instantiate_mvars_if_mvar_app(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        Ok(crate::offset::instantiate_mvars_if_mvar_app(m, &e))
+    }
+}

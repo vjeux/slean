@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.IR.Sorry", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.IR.Sorry","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_IR_Sorry"},
+{"boxed":"l_Lean_IR_updateSorryDep___boxed","by_library":{"Lean":1},"decl":"Lean.IR.updateSorryDep","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_updateSorryDep"}
+]}

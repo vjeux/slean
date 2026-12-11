@@ -1,0 +1,5 @@
+{"module": "Lake.Build.Target.Fetch", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Build.Target.Fetch","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Build_Target_Fetch"},
+{"boxed":"l_Lake_Target_fetchIn___redArg___boxed","by_library":{"Lake":1},"decl":"Lake.Target.fetchIn._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_Target_fetchIn___redArg"},
+{"boxed":"l___private_Lake_Build_Target_Fetch_0__Lake_PartialBuildKey_fetchInCoreAux___boxed","by_library":{"Lake":5},"decl":"_private.Lake.Build.Target.Fetch.0.Lake.PartialBuildKey.fetchInCoreAux","form":"call","modules":2,"references":5,"symbol":"l___private_Lake_Build_Target_Fetch_0__Lake_PartialBuildKey_fetchInCoreAux"}
+]}

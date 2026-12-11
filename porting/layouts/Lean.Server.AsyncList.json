@@ -1,0 +1,3 @@
+{"module": "Lean.Server.AsyncList", "types": [
+{"ctors":[{"built_by":{"Lean.Server.AsyncList":1,"Lean.Server.FileWorker.Utils":2},"ctor":"Lean.AsyncList.cons","field_reads":{"hd":{"Lean.Server.AsyncList":5},"tl":{"Lean.Server.AsyncList":5}},"fields":["hd","tl"],"matched_by":{"Lean.Server.AsyncList":5}},{"built_by":{"Lean.Server.FileWorker.Utils":3},"ctor":"Lean.AsyncList.delayed","field_reads":{"tl":{"Lean.Server.AsyncList":5}},"fields":["tl"],"matched_by":{"Lean.Server.AsyncList":5}},{"built_by":{"Lean.Server.AsyncList":3,"Lean.Server.FileWorker.Utils":4},"ctor":"Lean.AsyncList.nil","field_reads":{},"fields":[],"matched_by":{"Lean.Server.AsyncList":5}}],"type":"Lean.AsyncList"}
+]}

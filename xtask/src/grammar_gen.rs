@@ -1,0 +1,1388 @@
+//! `cargo xtask grammar-gen` (runtime track, SAFETY.md §4, spec 024 FR4): Lean's built-in
+//! grammars as safe calls to the ported combinators, generated from the grammar definitions in
+//! the .olean files (never from the IR).
+//!
+//! This first part reads the definitions: a module's parsers, formatters and parenthesizers, with
+//! their values decoded into a small expression tree, and reports the combinators they call (the
+//! inventory a generator needs, ported or imported through `lean_calls`).
+
+use slean_olean::decode::{BinderInfo, DataValue, Decoder, TermSink};
+use slean_olean::image::Image;
+use slean_olean::module::ModuleData;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+pub const USAGE: &str = "  grammar-gen [--lib <lib/lean>] (<module>... | --inventory <module>... | --emit <module> --out <file.rs> [--ports <rust::module>])
+      spec 024 FR4: reads the grammar definitions of each module from its .olean (parsers,
+      formatters, parenthesizers: values built from combinators). By default it prints each
+      definition as calls with explicit arguments, and which are code (to port by hand).
+      --inventory prints, per kind, the constants the values apply, with counts and defining
+      modules. --emit writes the module's parsers as safe Rust calling the combinators through
+      lean-calls (definitions whose callees don't all resolve stay compiled; they are listed);
+      --ports prints the crate's ports.txt lines for them (`Lean.Name = <rust::module>::fn`).
+      --emit-pp <module> writes the module's formatters and parenthesizers instead (a formatter
+      argument a closure over its own generated code).
+      --lib defaults to the Lean build's (target/lean4/build/release/stage1/lib/lean).";
+
+/// An expression, decoded into an arena (`Expr` is an index).
+#[derive(Clone, Debug)]
+pub enum Node {
+    BVar(u32),
+    Const(u32),
+    App(u32, u32),
+    /// A lambda: its binder name, type and body.
+    Lam(u32, u32, u32),
+    /// A function type: its binder name, binder info, domain and body.
+    Pi(u32, BinderInfo, u32, u32),
+    /// A `let`: its value and body.
+    Let(u32, u32),
+    Nat(String),
+    Str(String),
+    /// A projection of the expression.
+    Proj(u32),
+    Other,
+}
+
+/// Names and expressions of one module, as [`Decoder`] produces them.
+#[derive(Default)]
+pub struct Arena {
+    /// `(prefix, component)`; index 0 is the anonymous name.
+    names: Vec<(u32, String)>,
+    pub exprs: Vec<Node>,
+}
+
+impl Arena {
+    fn new() -> Arena {
+        Arena {
+            names: vec![(0, String::new())],
+            exprs: Vec::new(),
+        }
+    }
+
+    pub fn name(&self, n: u32) -> String {
+        let mut parts = Vec::new();
+        let mut i = n;
+        while i != 0 {
+            let (pre, s) = &self.names[i as usize];
+            parts.push(s.as_str());
+            i = *pre;
+        }
+        parts.reverse();
+        parts.join(".")
+    }
+
+    fn push(&mut self, n: Node) -> u32 {
+        self.exprs.push(n);
+        (self.exprs.len() - 1) as u32
+    }
+
+    /// The head of an application spine and its arguments, in order.
+    pub fn spine(&self, mut e: u32) -> (u32, Vec<u32>) {
+        let mut args = Vec::new();
+        while let Node::App(f, a) = self.exprs[e as usize] {
+            args.push(a);
+            e = f;
+        }
+        args.reverse();
+        (e, args)
+    }
+}
+
+impl TermSink for Arena {
+    type Name = u32;
+    type Level = ();
+    type Levels = ();
+    type Expr = u32;
+    type MData = ();
+
+    fn name_anon(&mut self) -> u32 {
+        0
+    }
+    fn name_str(&mut self, pre: u32, s: &str) -> u32 {
+        self.names.push((pre, s.to_string()));
+        (self.names.len() - 1) as u32
+    }
+    fn name_num(&mut self, pre: u32, n: u64) -> u32 {
+        self.names.push((pre, n.to_string()));
+        (self.names.len() - 1) as u32
+    }
+    fn level_zero(&mut self) {}
+    fn level_succ(&mut self, _: ()) {}
+    fn level_max(&mut self, _: (), _: ()) {}
+    fn level_imax(&mut self, _: (), _: ()) {}
+    fn level_param(&mut self, _: u32) {}
+    fn level_mvar(&mut self, _: u32) {}
+    fn levels(&mut self, _: &[()]) {}
+    fn expr_bvar(&mut self, idx: u32) -> u32 {
+        self.push(Node::BVar(idx))
+    }
+    fn expr_fvar(&mut self, _: u32) -> u32 {
+        self.push(Node::Other)
+    }
+    fn expr_mvar(&mut self, _: u32) -> u32 {
+        self.push(Node::Other)
+    }
+    fn expr_sort(&mut self, _: ()) -> u32 {
+        self.push(Node::Other)
+    }
+    fn expr_const(&mut self, n: u32, _: ()) -> u32 {
+        self.push(Node::Const(n))
+    }
+    fn expr_app(&mut self, f: u32, a: u32) -> u32 {
+        self.push(Node::App(f, a))
+    }
+    fn expr_lam(&mut self, n: u32, _: BinderInfo, ty: u32, body: u32) -> u32 {
+        self.push(Node::Lam(n, ty, body))
+    }
+    fn expr_forall(&mut self, n: u32, bi: BinderInfo, dom: u32, body: u32) -> u32 {
+        self.push(Node::Pi(n, bi, dom, body))
+    }
+    fn expr_let(&mut self, _: u32, _: u32, val: u32, body: u32, _: bool) -> u32 {
+        self.push(Node::Let(val, body))
+    }
+    fn expr_lit_nat(&mut self, n: &slean_olean::image::Nat) -> u32 {
+        self.push(Node::Nat(format!("{n:?}")))
+    }
+    fn expr_lit_str(&mut self, s: &str) -> u32 {
+        self.push(Node::Str(s.to_string()))
+    }
+    fn expr_mdata(&mut self, _: (), e: u32) -> u32 {
+        e
+    }
+    fn expr_proj(&mut self, _: u32, _: u32, e: u32) -> u32 {
+        self.push(Node::Proj(e))
+    }
+    fn mdata(&mut self, _: Vec<(u32, DataValue<u32>)>) {}
+}
+
+/// What a grammar definition defines.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum GrammarKind {
+    Parser,
+    Formatter,
+    Parenthesizer,
+}
+
+/// A grammar definition: its name, kind, type and value.
+pub struct Grammar {
+    pub name: String,
+    pub kind: GrammarKind,
+    pub ty: u32,
+    pub value: u32,
+}
+
+/// A module's grammar definitions, in the module's order.
+pub struct Module {
+    pub arena: Arena,
+    pub grammars: Vec<Grammar>,
+    /// Every constant the module defines (names).
+    pub defined: BTreeSet<String>,
+}
+
+/// The result type of a (possibly dependent) function type.
+fn result_head(a: &Arena, mut ty: u32) -> Option<String> {
+    while let Node::Pi(_, _, _, body) = a.exprs[ty as usize] {
+        ty = body;
+    }
+    let (h, _) = a.spine(ty);
+    match a.exprs[h as usize] {
+        Node::Const(n) => Some(a.name(n)),
+        _ => None,
+    }
+}
+
+/// Reads `module`'s grammar definitions from its .olean in `lib`.
+pub fn read_module(lib: &Path, module: &str) -> Result<Module, String> {
+    let olean = lib.join(module.replace('.', "/")).with_extension("olean");
+    let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
+    let md = ModuleData::read(&img, img.root()).map_err(|e| format!("{}: {e}", olean.display()))?;
+    let mut arena = Arena::new();
+    let mut decoded = Vec::new();
+    {
+        let mut dec = Decoder::new(&img, &mut arena);
+        for &c in &md.constants {
+            decoded.push(dec.constant(c).map_err(|e| format!("{module}: {e}"))?);
+        }
+    }
+    let mut grammars = Vec::new();
+    let mut defined = BTreeSet::new();
+    for c in &decoded {
+        let name = arena.name(*c.name());
+        defined.insert(name.clone());
+        let Some(&value) = c.value() else {
+            continue;
+        };
+        if name.starts_with("_private") || name.contains("._regBuiltin") {
+            continue;
+        }
+        let kind = match result_head(&arena, c.cv().ty).as_deref() {
+            Some("Lean.Parser.Parser" | "Lean.Parser.TrailingParser") => GrammarKind::Parser,
+            Some("Lean.PrettyPrinter.Formatter") => GrammarKind::Formatter,
+            Some("Lean.PrettyPrinter.Parenthesizer") => GrammarKind::Parenthesizer,
+            _ => continue,
+        };
+        let ty = c.cv().ty;
+        grammars.push(Grammar {
+            name,
+            kind,
+            ty,
+            value,
+        });
+    }
+    Ok(Module {
+        arena,
+        grammars,
+        defined,
+    })
+}
+
+/// The constants applied (or referred to) in `e`, with how often.
+fn heads(a: &Arena, e: u32, out: &mut BTreeMap<String, usize>) {
+    match &a.exprs[e as usize] {
+        Node::App(..) => {
+            let (h, args) = a.spine(e);
+            if let Node::Const(n) = a.exprs[h as usize] {
+                *out.entry(a.name(n)).or_default() += 1;
+            } else {
+                heads(a, h, out);
+            }
+            for x in args {
+                heads(a, x, out);
+            }
+        }
+        Node::Const(n) => *out.entry(a.name(*n)).or_default() += 1,
+        Node::Lam(_, _, b) => heads(a, *b, out),
+        Node::Let(v, b) => {
+            heads(a, *v, out);
+            heads(a, *b, out);
+        }
+        Node::Proj(x) => heads(a, *x, out),
+        _ => {}
+    }
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let mut lib = PathBuf::from("target/lean4/build/release/stage1/lib/lean");
+    let mut modules = Vec::new();
+    let mut inventory = false;
+    let mut emit_to: Option<String> = None;
+    let mut out: Option<PathBuf> = None;
+    let mut ports: Option<String> = None;
+    let mut pp = false;
+    let mut args = args;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--lib" => lib = PathBuf::from(args.next().ok_or("--lib needs a directory")?),
+            "--inventory" => inventory = true,
+            "--emit" => emit_to = Some(args.next().ok_or("--emit needs a module")?),
+            "--emit-pp" => {
+                emit_to = Some(args.next().ok_or("--emit-pp needs a module")?);
+                pp = true;
+            }
+            "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a file")?)),
+            "--ports" => ports = Some(args.next().ok_or("--ports needs a Rust module path")?),
+            m if !m.starts_with('-') => modules.push(m.to_string()),
+            _ => return Err(format!("unknown argument {a}\n{USAGE}")),
+        }
+    }
+    if modules.is_empty() && emit_to.is_none() {
+        return Err(USAGE.into());
+    }
+    if let Some(m) = emit_to.as_ref() {
+        let (text, left_out, emitted) = if pp {
+            crate::grammar_gen_pp::emit_pp_module(&lib, m)?
+        } else {
+            emit_module(&lib, m)?
+        };
+        let out = out.ok_or("--emit needs --out <file.rs>")?;
+        std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+        let status = std::process::Command::new("rustfmt")
+            .args(["--edition", "2024"])
+            .arg(&out)
+            .status()
+            .map_err(|e| format!("rustfmt: {e}"))?;
+        if !status.success() {
+            return Err(format!("rustfmt failed on {}", out.display()));
+        }
+        eprintln!(
+            "grammar-gen: {m} -> {}; left out: {left_out:?}",
+            out.display()
+        );
+        if let Some(path) = ports {
+            // the crate's ports.txt lines for the generated definitions
+            let flag = if pp { "--emit-pp" } else { "--emit" };
+            println!("# {m}, generated by `cargo xtask grammar-gen {flag} {m}`:");
+            for (lean, rust) in &emitted {
+                println!("{lean} = {path}::{rust}");
+            }
+        }
+        return Ok(());
+    }
+    if !inventory {
+        for m in &modules {
+            let md = read_module(&lib, m)?;
+            let index = Index::load(&lib, m)?;
+            let (mut ok, mut code) = (0, Vec::new());
+            for g in &md.grammars {
+                let (params, t) = translate(&md.arena, &index, g.ty, g.value);
+                let params: Vec<String> = params.into_iter().map(|(n, _)| n).collect();
+                if t.is_supported() {
+                    ok += 1;
+                } else {
+                    code.push(g.name.clone());
+                }
+                println!(
+                    "{} {:?}({}) = {}",
+                    g.name,
+                    g.kind,
+                    params.join(", "),
+                    show(&t, &params)
+                );
+            }
+            println!(
+                "{m}: {ok} of {} definitions translate; code: {code:?}",
+                md.grammars.len()
+            );
+        }
+        return Ok(());
+    }
+    let mut by_kind: BTreeMap<GrammarKind, BTreeMap<String, usize>> = BTreeMap::new();
+    let mut all_defined = BTreeSet::new();
+    let mut defining: BTreeMap<String, String> = BTreeMap::new();
+    for m in &modules {
+        let md = read_module(&lib, m)?;
+        let index = Index::load(&lib, m)?;
+        let counts: BTreeMap<GrammarKind, usize> =
+            md.grammars.iter().fold(BTreeMap::new(), |mut acc, g| {
+                *acc.entry(g.kind).or_default() += 1;
+                acc
+            });
+        println!("{m}: {counts:?}");
+        for g in &md.grammars {
+            heads(&md.arena, g.value, by_kind.entry(g.kind).or_default());
+        }
+        for heads in by_kind.values() {
+            for n in heads.keys() {
+                if let Some(d) = index.module_of(n) {
+                    defining.entry(n.clone()).or_insert_with(|| d.to_string());
+                }
+            }
+        }
+        all_defined.extend(md.defined);
+    }
+    for (kind, heads) in &by_kind {
+        let mut v: Vec<_> = heads
+            .iter()
+            .filter(|(n, _)| !all_defined.contains(*n))
+            .collect();
+        v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+        println!("\n{kind:?}: {} constants from other modules", v.len());
+        for (n, c) in v {
+            let d = defining.get(n).map_or("?", String::as_str);
+            println!("  {c:6} {n} ({d})");
+        }
+    }
+    Ok(())
+}
+
+/// A module of the import closure, mapped.
+struct Loaded {
+    img: Image,
+    md: ModuleData,
+}
+
+/// The constants of a module and everything it imports, by name, with their binder infos
+/// decoded on demand (to tell a combinator's explicit arguments from its implicit ones).
+pub struct Index {
+    modules: Vec<(String, Loaded)>,
+    /// name -> (module index, constant index)
+    consts: BTreeMap<String, (usize, usize)>,
+    binders: std::cell::RefCell<BTreeMap<String, Vec<BinderInfo>>>,
+}
+
+impl Index {
+    /// Loads `root` and its import closure from `lib`.
+    pub fn load(lib: &Path, root: &str) -> Result<Index, String> {
+        let mut modules = Vec::new();
+        let mut consts = BTreeMap::new();
+        let mut seen = BTreeSet::new();
+        let mut todo = vec![root.to_string()];
+        while let Some(m) = todo.pop() {
+            if !seen.insert(m.clone()) {
+                continue;
+            }
+            let olean = lib.join(m.replace('.', "/")).with_extension("olean");
+            let img =
+                Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
+            let md = ModuleData::read(&img, img.root())
+                .map_err(|e| format!("{}: {e}", olean.display()))?;
+            let mut arena = Arena::new();
+            let (imports, names) = {
+                let mut dec = Decoder::new(&img, &mut arena);
+                let imports: Vec<u32> = md
+                    .imports
+                    .iter()
+                    .map(|i| dec.name(i.module))
+                    .collect::<Result<_, _>>()
+                    .map_err(|e| format!("{m}: {e}"))?;
+                let names: Vec<u32> = md
+                    .const_names
+                    .iter()
+                    .map(|&p| dec.name(p))
+                    .collect::<Result<_, _>>()
+                    .map_err(|e| format!("{m}: {e}"))?;
+                (imports, names)
+            };
+            todo.extend(imports.into_iter().map(|n| arena.name(n)));
+            for (ci, n) in names.into_iter().enumerate() {
+                consts.insert(arena.name(n), (modules.len(), ci));
+            }
+            modules.push((m, Loaded { img, md }));
+        }
+        Ok(Index {
+            modules,
+            consts,
+            binders: Default::default(),
+        })
+    }
+
+    /// The module defining `name`.
+    pub fn module_of(&self, name: &str) -> Option<&str> {
+        self.consts
+            .get(name)
+            .map(|&(m, _)| self.modules[m].0.as_str())
+    }
+
+    /// The `Name` literal `name`'s definition is (`abbrev textKind := ``text`: its value a
+    /// `Lean.Name.mkStr*` chain of string literals), as its components; `None` for another value.
+    pub fn name_literal(&self, name: &str) -> Option<Vec<String>> {
+        let &(m, ci) = self.consts.get(name)?;
+        // only the root module's own abbreviations: imported ones are globals lean-calls reads
+        if m != 0 {
+            return None;
+        }
+        let Loaded { img, md } = &self.modules[m].1;
+        let mut arena = Arena::new();
+        let c = {
+            let mut dec = Decoder::new(img, &mut arena);
+            dec.constant(md.constants[ci]).ok()?
+        };
+        let v = *c.value()?;
+        let (h, args) = arena.spine(v);
+        let Node::Const(f) = arena.exprs[h as usize] else {
+            return None;
+        };
+        let f = arena.name(f);
+        let lit = |x: u32| match &arena.exprs[x as usize] {
+            Node::Str(s) => Some(s.clone()),
+            _ => None,
+        };
+        if f.starts_with("Lean.Name.mkStr") && f != "Lean.Name.mkStr" {
+            return args.iter().map(|&x| lit(x)).collect();
+        }
+        None
+    }
+    /// The binder infos of `name`'s type, outermost first.
+    pub fn binder_infos(&self, name: &str) -> Result<Vec<BinderInfo>, String> {
+        if let Some(b) = self.binders.borrow().get(name) {
+            return Ok(b.clone());
+        }
+        let &(m, ci) = self
+            .consts
+            .get(name)
+            .ok_or_else(|| format!("{name}: not in the import closure"))?;
+        let Loaded { img, md } = &self.modules[m].1;
+        let mut arena = Arena::new();
+        let c = {
+            let mut dec = Decoder::new(img, &mut arena);
+            dec.constant(md.constants[ci])
+                .map_err(|e| format!("{name}: {e}"))?
+        };
+        let mut out = Vec::new();
+        let mut ty = c.cv().ty;
+        while let Node::Pi(_, bi, _, body) = arena.exprs[ty as usize] {
+            out.push(bi);
+            ty = body;
+        }
+        self.binders
+            .borrow_mut()
+            .insert(name.to_string(), out.clone());
+        Ok(out)
+    }
+}
+
+/// A grammar definition's value as calls: combinators applied to their explicit arguments.
+#[derive(Clone, Debug)]
+pub enum Term {
+    /// A constant applied to its explicit arguments.
+    Call(String, Vec<Term>),
+    /// A constant used without explicit arguments.
+    Ref(String),
+    /// A `Name` literal (`Lean.Name.mkStr4 "Lean" "Parser" ...`).
+    Name(Vec<String>),
+    Nat(String),
+    Str(String),
+    Bool(bool),
+    /// The definition's parameter `i`.
+    Param(usize),
+    /// A `List` literal.
+    List(Vec<Term>),
+    /// An `Array` literal (`List.toArray` of a list literal).
+    Array(Vec<Term>),
+    /// `if c then t else e` on a `Bool` (`ite (c = true) t e`).
+    If(Box<Term>, Box<Term>, Box<Term>),
+    /// The negation of a `Bool` condition (`c = false`).
+    Not(Box<Term>),
+    /// Something the generator does not translate (a lambda, a `match`, ...): the definition is
+    /// code, to be ported by hand.
+    Unsupported(String),
+}
+
+impl Term {
+    /// Whether the term translates entirely.
+    pub fn is_supported(&self) -> bool {
+        match self {
+            Term::Unsupported(_) => false,
+            Term::Call(_, args) | Term::List(args) | Term::Array(args) => {
+                args.iter().all(Term::is_supported)
+            }
+            Term::If(c, t, e) => c.is_supported() && t.is_supported() && e.is_supported(),
+            Term::Not(c) => c.is_supported(),
+            _ => true,
+        }
+    }
+}
+
+/// Translates a grammar definition's value: its leading lambdas are the parameters (names).
+pub fn translate(a: &Arena, index: &Index, ty: u32, value: u32) -> (Vec<(String, String)>, Term) {
+    // A parameter's type: its constant, `→` for a function type, `?` otherwise.
+    let const_name = |t: u32| match a.exprs[t as usize] {
+        Node::Const(c) => a.name(c),
+        Node::Pi(..) => "→".to_string(),
+        // `List String` (setExpected's expected tokens)
+        Node::App(f, x) => match (&a.exprs[f as usize], &a.exprs[x as usize]) {
+            (Node::Const(f), Node::Const(x)) if a.name(*f) == "List" && a.name(*x) == "String" => {
+                "List String".to_string()
+            }
+            _ => "?".to_string(),
+        },
+        _ => "?".to_string(),
+    };
+    let mut params = Vec::new();
+    let mut e = value;
+    while let Node::Lam(n, ty, body) = a.exprs[e as usize] {
+        params.push((a.name(n), const_name(ty)));
+        e = body;
+    }
+    let lambdas = params.len();
+    let t = term(a, index, e, lambdas);
+    // A point-free definition (`def ppIndent : Parser → Parser := id`, `patternIgnore := node k`)
+    // takes its type's remaining explicit parameters: eta-expand it.
+    let mut ty = ty;
+    for _ in 0..lambdas {
+        let Node::Pi(_, _, _, body) = a.exprs[ty as usize] else {
+            break;
+        };
+        ty = body;
+    }
+    let mut extra = Vec::new();
+    while let Node::Pi(n, bi, dom, body) = a.exprs[ty as usize] {
+        if bi == BinderInfo::Default {
+            extra.push(Term::Param(params.len()));
+            params.push((a.name(n), const_name(dom)));
+        }
+        ty = body;
+    }
+    let t = match (t, extra.is_empty()) {
+        (t, true) => t,
+        (Term::Call(c, _), false) if c == "id" => extra.into_iter().next().expect("one argument"),
+        (Term::Call(c, mut args), false) => {
+            args.extend(extra);
+            Term::Call(c, args)
+        }
+        (Term::Ref(c), false) if c == "id" => extra.into_iter().next().expect("one argument"),
+        (Term::Ref(c), false) => Term::Call(c, extra),
+        (_, false) => Term::Unsupported("a point-free definition of another shape".into()),
+    };
+    (params, t)
+}
+
+/// `e` under `depth` binders, all of them the definition's parameters.
+fn term(a: &Arena, index: &Index, e: u32, depth: usize) -> Term {
+    match &a.exprs[e as usize] {
+        Node::BVar(i) => match depth.checked_sub(1 + *i as usize) {
+            Some(p) => Term::Param(p),
+            None => Term::Unsupported(format!("bound variable {i}")),
+        },
+        Node::Nat(n) => Term::Nat(
+            n.trim_start_matches("Small(")
+                .trim_end_matches(')')
+                .to_string(),
+        ),
+        Node::Str(s) => Term::Str(s.clone()),
+        Node::Const(n) => match a.name(*n).as_str() {
+            "Bool.true" => Term::Bool(true),
+            "Bool.false" => Term::Bool(false),
+            "Lean.Name.anonymous" => Term::Name(Vec::new()),
+            // a `Name` abbreviation (a syntax kind) is its literal
+            c => match index.name_literal(c) {
+                Some(parts) => Term::Name(parts),
+                None => Term::Ref(c.to_string()),
+            },
+        },
+        Node::App(..) => {
+            let (h, args) = a.spine(e);
+            let Node::Const(c) = a.exprs[h as usize] else {
+                return Term::Unsupported("application of a non-constant".into());
+            };
+            let c = a.name(c);
+            let arg = |i: usize| term(a, index, args[i], depth);
+            match c.as_str() {
+                n if n.starts_with("Lean.Name.mkStr") && n != "Lean.Name.mkStr" => {
+                    let parts: Option<Vec<String>> = args
+                        .iter()
+                        .map(|&x| match &a.exprs[x as usize] {
+                            Node::Str(s) => Some(s.clone()),
+                            _ => None,
+                        })
+                        .collect();
+                    parts.map_or_else(
+                        || Term::Unsupported(format!("{n} of non-literals")),
+                        Term::Name,
+                    )
+                }
+                "Lean.Name.mkStr" if args.len() == 2 => {
+                    match (arg(0), &a.exprs[args[1] as usize]) {
+                        (Term::Name(mut p), Node::Str(s)) => {
+                            p.push(s.clone());
+                            Term::Name(p)
+                        }
+                        _ => Term::Unsupported("Lean.Name.mkStr of non-literals".into()),
+                    }
+                }
+                "OfNat.ofNat" if args.len() == 3 => arg(1),
+                "List.nil" if args.len() == 1 => Term::List(Vec::new()),
+                "List.cons" if args.len() == 3 => match arg(2) {
+                    Term::List(mut xs) => {
+                        xs.insert(0, arg(1));
+                        Term::List(xs)
+                    }
+                    _ => Term::Unsupported("List.cons onto a non-literal".into()),
+                },
+                "List.toArray" if args.len() == 2 => match arg(1) {
+                    Term::List(xs) => Term::Array(xs),
+                    _ => Term::Unsupported("List.toArray of a non-literal".into()),
+                },
+                "ite"
+                | "Lean.PrettyPrinter.Formatter.ite"
+                | "Lean.PrettyPrinter.Parenthesizer.ite"
+                    if args.len() == 5 =>
+                {
+                    // `ite (c = true) t e` (`if c then t else e` on a `Bool`)
+                    let (eh, eargs) = a.spine(args[1]);
+                    let cond = match (&a.exprs[eh as usize], eargs.len()) {
+                        (Node::Const(n), 3) if a.name(*n) == "Eq" => {
+                            match term(a, index, eargs[2], depth) {
+                                Term::Bool(true) => term(a, index, eargs[1], depth),
+                                Term::Bool(false) => {
+                                    Term::Not(Box::new(term(a, index, eargs[1], depth)))
+                                }
+                                _ => Term::Unsupported("ite on a non-Bool condition".into()),
+                            }
+                        }
+                        _ => Term::Unsupported("ite on a non-Bool condition".into()),
+                    };
+                    Term::If(Box::new(cond), Box::new(arg(3)), Box::new(arg(4)))
+                }
+                "HAndThen.hAndThen" | "HOrElse.hOrElse" if args.len() == 6 => {
+                    let f = if c == "HAndThen.hAndThen" {
+                        "Lean.Parser.andthen"
+                    } else {
+                        "Lean.Parser.orelse"
+                    };
+                    // the second operand is a thunk, `fun _ => q`
+                    let q = match a.exprs[args[5] as usize] {
+                        Node::Lam(_, _, body) => term(a, index, body, depth + 1),
+                        _ => arg(5),
+                    };
+                    // `q` is under the thunk's binder, which it never uses: shift its parameters
+                    Term::Call(f.into(), vec![arg(4), unshift(q, depth)])
+                }
+                _ => match index.binder_infos(&c) {
+                    Ok(bis) => {
+                        let kept: Vec<Term> = args
+                            .iter()
+                            .enumerate()
+                            .filter(|(i, _)| bis.get(*i).is_none_or(|b| *b == BinderInfo::Default))
+                            // proofs are erased: lean-calls' imports take no argument for them
+                            .filter(|(_, x)| !is_proof(a, **x))
+                            .map(|(i, _)| arg(i))
+                            .collect();
+                        Term::Call(c, kept)
+                    }
+                    Err(e) => Term::Unsupported(e),
+                },
+            }
+        }
+        Node::Lam(..) => Term::Unsupported("a lambda".into()),
+        // `let x := v; b`: `b` with `x` replaced by `v` (a value is pure: computing it twice is
+        // the same value)
+        Node::Let(v, b) => {
+            let value = term(a, index, *v, depth);
+            subst(term(a, index, *b, depth + 1), depth, &value)
+        }
+        Node::Proj(..) => Term::Unsupported("a projection".into()),
+        Node::Pi(..) | Node::Other => Term::Unsupported("a type".into()),
+    }
+}
+
+/// Whether `e` is a proof the compiler made into an auxiliary constant (`..._proof_1`).
+fn is_proof(a: &Arena, e: u32) -> bool {
+    match a.exprs[e as usize] {
+        Node::Const(n) => a
+            .name(n)
+            .rsplit('.')
+            .next()
+            .is_some_and(|l| l.starts_with("_proof_")),
+        _ => false,
+    }
+}
+
+/// `t` was translated under one more binder than the definition's parameters (a thunk's):
+/// parameters at or above `depth` don't occur in it, the rest keep their index.
+/// `t`, under a `let`'s binder at `depth`, with its variable replaced by `v`.
+fn subst(t: Term, depth: usize, v: &Term) -> Term {
+    match t {
+        Term::Param(p) if p == depth => v.clone(),
+        Term::Param(p) if p > depth => Term::Unsupported("a variable bound inside a let".into()),
+        Term::Call(f, args) => {
+            Term::Call(f, args.into_iter().map(|x| subst(x, depth, v)).collect())
+        }
+        Term::List(xs) => Term::List(xs.into_iter().map(|x| subst(x, depth, v)).collect()),
+        Term::Array(xs) => Term::Array(xs.into_iter().map(|x| subst(x, depth, v)).collect()),
+        Term::If(c, t, e) => Term::If(
+            Box::new(subst(*c, depth, v)),
+            Box::new(subst(*t, depth, v)),
+            Box::new(subst(*e, depth, v)),
+        ),
+        Term::Not(c) => Term::Not(Box::new(subst(*c, depth, v))),
+        t => t,
+    }
+}
+
+fn unshift(t: Term, depth: usize) -> Term {
+    match t {
+        Term::Param(p) if p >= depth => Term::Unsupported("a thunk's argument".into()),
+        Term::Call(f, args) => Term::Call(f, args.into_iter().map(|x| unshift(x, depth)).collect()),
+        Term::List(xs) => Term::List(xs.into_iter().map(|x| unshift(x, depth)).collect()),
+        Term::Array(xs) => Term::Array(xs.into_iter().map(|x| unshift(x, depth)).collect()),
+        Term::If(c, t, e) => Term::If(
+            Box::new(unshift(*c, depth)),
+            Box::new(unshift(*t, depth)),
+            Box::new(unshift(*e, depth)),
+        ),
+        Term::Not(c) => Term::Not(Box::new(unshift(*c, depth))),
+        t => t,
+    }
+}
+
+/// `t`, compactly.
+pub fn show(t: &Term, params: &[String]) -> String {
+    match t {
+        Term::Call(f, args) => format!(
+            "{}({})",
+            f.strip_prefix("Lean.Parser.").unwrap_or(f),
+            args.iter()
+                .map(|x| show(x, params))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Term::Ref(c) => c.strip_prefix("Lean.Parser.").unwrap_or(c).to_string(),
+        Term::Name(p) => format!("`{}", p.join(".")),
+        Term::Nat(n) => n.clone(),
+        Term::Str(s) => format!("{s:?}"),
+        Term::Bool(b) => b.to_string(),
+        Term::Param(i) => params.get(*i).cloned().unwrap_or_else(|| format!("#{i}")),
+        Term::List(xs) => format!(
+            "[{}]",
+            xs.iter()
+                .map(|x| show(x, params))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Term::Array(xs) => format!(
+            "#[{}]",
+            xs.iter()
+                .map(|x| show(x, params))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Term::If(c, t, e) => format!(
+            "if {} then {} else {}",
+            show(c, params),
+            show(t, params),
+            show(e, params)
+        ),
+        Term::Not(c) => format!("!{}", show(c, params)),
+        Term::Unsupported(why) => format!("<{why}>"),
+    }
+}
+
+/// The Rust paths of lean-calls' imports, by Lean name (read from the generated crate: each
+/// `import!` item carries its Lean name in its doc comment).
+pub fn lean_calls_paths(root: &Path) -> Result<BTreeMap<String, Callee>, String> {
+    fn walk(dir: &Path, path: &str, out: &mut BTreeMap<String, Callee>) -> Result<(), String> {
+        let mut entries: Vec<_> = std::fs::read_dir(dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        entries.sort();
+        for p in entries {
+            let stem = p.file_stem().unwrap().to_string_lossy().to_string();
+            let module = match stem.as_str() {
+                "do" => "r#do".to_string(),
+                s => s.to_string(),
+            };
+            if p.is_dir() {
+                walk(&p, &format!("{path}::{module}"), out)?;
+            } else if p.extension().is_some_and(|e| e == "rs") && stem != "lib" {
+                let text = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
+                let mut lean = None;
+                for line in text.lines() {
+                    let l = line.trim();
+                    if let Some(n) = l.strip_prefix("/// `").and_then(|r| r.strip_suffix('`')) {
+                        lean = Some(n.to_string());
+                    } else if let Some((rest, is_static)) = l
+                        .strip_prefix("pub fn ")
+                        .map(|r| (r, false))
+                        .or_else(|| l.strip_prefix("pub static ").map(|r| (r, true)))
+                    {
+                        let name: String = rest
+                            .chars()
+                            .take_while(|c| c.is_alphanumeric() || *c == '_')
+                            .collect();
+                        if let Some(n) = lean.take() {
+                            let path = format!("{path}::{module}::{name}");
+                            let (borrowed, types) = if is_static {
+                                (Vec::new(), Vec::new())
+                            } else {
+                                (borrowed_params(rest), param_types(rest))
+                            };
+                            let monad = rest
+                                .split("(m: &mut lean_types::monad::")
+                                .nth(1)
+                                .map(|s| s.chars().take_while(|c| c.is_alphanumeric()).collect());
+                            out.insert(
+                                n,
+                                Callee {
+                                    path,
+                                    is_static,
+                                    monad,
+                                    types,
+                                    borrowed,
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    let mut out = BTreeMap::new();
+    walk(root, "lean_calls", &mut out)?;
+    Ok(out)
+}
+
+/// The Rust name of a grammar definition of the generated module (its last component, snake
+/// case, `_formatter`/`_parenthesizer` kept).
+pub fn rust_fn_name(lean: &str, module_prefix: &str) -> String {
+    let rest = lean
+        .strip_prefix(module_prefix)
+        .unwrap_or(lean)
+        .trim_start_matches('.');
+    let joined = rest
+        .split('.')
+        .map(|c| {
+            lean_abi_gen::types::snake(c)
+                .trim_start_matches("r#")
+                .to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("_");
+    // a keyword (`extern`) becomes a raw identifier again
+    lean_abi_gen::types::snake(&joined)
+}
+
+/// Emits a Rust expression for `t`: calls go to the module's own generated functions (`local`)
+/// or to lean-calls (`calls`); `params` name the definition's parameters.
+pub fn emit(
+    t: &Term,
+    params: &[String],
+    calls: &BTreeMap<String, Callee>,
+    local: &BTreeMap<String, String>,
+    missing: &mut BTreeSet<String>,
+) -> String {
+    match t {
+        Term::Call(f, args) => {
+            let borrowed: Vec<bool> = match (local.get(f), calls.get(f)) {
+                (None, Some(c)) => c.borrowed.clone(),
+                _ => Vec::new(),
+            };
+            let xs: Vec<String> = args
+                .iter()
+                .enumerate()
+                .map(|(i, x)| {
+                    let e = emit(x, params, calls, local, missing);
+                    if borrowed.get(i).copied().unwrap_or(false) {
+                        format!("&{e}")
+                    } else {
+                        e
+                    }
+                })
+                .collect();
+            let c = match (local.get(f), calls.get(f)) {
+                (Some(l), _) => l.clone(),
+                (None, Some(c)) if !c.is_static => c.path.clone(),
+                _ => {
+                    missing.insert(f.clone());
+                    format!("missing_{}", f.replace('.', "_"))
+                }
+            };
+            format!("{c}({})", xs.join(", "))
+        }
+        // A constant is read from its global, never recomputed: Lean computes each grammar once
+        // and shares it, and the export stores the generated value there (in initialization
+        // order), so a definition of this module is read back the same way.
+        Term::Ref(c) => match (calls.get(c), local.get(c)) {
+            (Some(g), _) if g.is_static => format!("{}.get().clone()", g.path),
+            (_, Some(l)) => format!("{l}()"),
+            (Some(f), None) if f.borrowed.is_empty() => format!("{}()", f.path),
+            (Some(_), None) => {
+                // a function as a value: a closure, which needs import!'s partial applications
+                missing.insert(format!("{c} (a function as a value)"));
+                format!("missing_{}()", c.replace('.', "_"))
+            }
+            _ => {
+                missing.insert(c.clone());
+                format!("missing_{}()", c.replace('.', "_"))
+            }
+        },
+        Term::Name(parts) => format!(
+            "name(&[{}])",
+            parts
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Term::Nat(n) => format!("Nat::small({n})"),
+        Term::Str(s) => format!("LString::new({s:?})"),
+        Term::Bool(b) => b.to_string(),
+        Term::Param(i) => format!("{}.clone()", params[*i]),
+        Term::List(xs) => format!(
+            "lean_types::List::from_vec(vec![{}])",
+            xs.iter()
+                .map(|x| emit(x, params, calls, local, missing))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Term::Array(xs) => format!(
+            "lean_obj::LArray::from_vec(vec![{}])",
+            xs.iter()
+                .map(|x| emit(x, params, calls, local, missing))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Term::If(c, t, e) => format!(
+            "if {} {{ {} }} else {{ {} }}",
+            emit(c, params, calls, local, missing),
+            emit(t, params, calls, local, missing),
+            emit(e, params, calls, local, missing)
+        ),
+        Term::Not(c) => format!("!{}", emit(c, params, calls, local, missing)),
+        Term::Unsupported(why) => {
+            missing.insert(format!("<{why}>"));
+            "unreachable!()".into()
+        }
+    }
+}
+
+/// The Rust type of a grammar definition's parameter.
+fn param_type(lean: &str) -> Option<&'static str> {
+    Some(match lean {
+        "Nat" => "Nat",
+        "Bool" => "bool",
+        "String" => "LString",
+        "Lean.Name" => "Name",
+        "Lean.Parser.Parser" => "Parser",
+        _ => return None,
+    })
+}
+
+/// The generated Rust file of `module`'s parsers, the definitions left out with why, and the generated
+/// ones with their Rust functions (for the crate's ports.txt).
+pub type Emitted = (String, Vec<String>, Vec<(String, String)>);
+
+/// See [`Emitted`].
+pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
+    let md = read_module(lib, module)?;
+    // The parameters compiled Lean borrows (`@&`, from the module's IR): a port taking one gets
+    // an entry taking it by reference.
+    let borrowed: BTreeMap<String, Vec<bool>> =
+        match lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], module) {
+            Ok(ir) => ir
+                .decls
+                .iter()
+                .filter_map(|d| match d {
+                    slean_ir::types::Decl::Fdecl { name, params, .. } => {
+                        Some((name.to_string(), params.iter().map(|p| p.borrow).collect()))
+                    }
+                    _ => None,
+                })
+                .collect(),
+            Err(_) => BTreeMap::new(),
+        };
+    let index = Index::load(lib, module)?;
+    let calls = lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?;
+    let parsers: Vec<(&Grammar, Vec<(String, String)>, Term)> = md
+        .grammars
+        .iter()
+        .filter(|g| g.kind == GrammarKind::Parser)
+        .map(|g| {
+            let (params, t) = translate(&md.arena, &index, g.ty, g.value);
+            (g, params, t)
+        })
+        .collect();
+    // The definitions generated: those whose every callee resolves, to a generated definition or
+    // to lean-calls. A definition left out stays compiled, and the others reach it through
+    // lean-calls; drop definitions until every reference resolves.
+    let mut local: BTreeMap<String, String> = parsers
+        .iter()
+        .filter(|(_, params, _)| params.iter().all(|(_, ty)| param_type(ty).is_some()))
+        .map(|(g, _, _)| (g.name.clone(), rust_fn_name(&g.name, "Lean.Parser")))
+        .collect();
+    loop {
+        let before = local.len();
+        for (g, params, t) in &parsers {
+            if !local.contains_key(&g.name) {
+                continue;
+            }
+            let names: Vec<String> = params
+                .iter()
+                .enumerate()
+                .map(|(i, (n, _))| param_name(n, i))
+                .collect();
+            let mut missing = BTreeSet::new();
+            emit(t, &names, &calls, &local, &mut missing);
+            if !missing.is_empty() {
+                local.remove(&g.name);
+            }
+        }
+        if local.len() == before {
+            break;
+        }
+    }
+    let file = module.replace('.', "/");
+    let holder = copyright_holder(&file);
+    let mut out = format!(
+        "//! Port of Lean v4.36.0's `src/{file}.lean` (Copyright {holder}, Apache\n//! 2.0): its parsers, generated by `cargo xtask grammar-gen --emit {module}` from their\n//! definitions in {file}.olean (spec 024 FR4), as calls to the combinators through lean-calls.\n//! Generated; do not edit.\n\n#![forbid(unsafe_code)]\n\nuse lean_obj::{{LString, Nat}};\nuse lean_types::init::prelude::Name;\nuse lean_types::lean::parser::types::Parser;\nuse lean_types::prelude::*;\n\n/// A `Name` literal.\nfn name(parts: &[&str]) -> Name {{\n    parts\n        .iter()\n        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))\n}}\n"
+    );
+    let mut left_out = Vec::new();
+    let mut emitted = Vec::new();
+    for (g, params, t) in &parsers {
+        let names: Vec<String> = params
+            .iter()
+            .enumerate()
+            .map(|(i, (n, _))| param_name(n, i))
+            .collect();
+        let mut missing = BTreeSet::new();
+        let body = emit(t, &names, &calls, &local, &mut missing);
+        if let Some(f) = local.get(&g.name) {
+            let ps: Vec<String> = names
+                .iter()
+                .zip(params)
+                .map(|(n, (_, ty))| format!("{n}: {}", param_type(ty).unwrap_or("?")))
+                .collect();
+            out.push_str(&format!(
+                "\n/// `{}`\npub fn {f}({}) -> Parser {{\n    {body}\n}}\n",
+                g.name,
+                ps.join(", ")
+            ));
+            match borrowed.get(&g.name).filter(|b| b.iter().any(|&b| b)) {
+                // An entry with compiled Lean's borrowed parameters by reference.
+                Some(b) => {
+                    let ps: Vec<String> = names
+                        .iter()
+                        .zip(params)
+                        .zip(b.iter().chain(std::iter::repeat(&false)))
+                        .map(|((n, (_, ty)), &b)| {
+                            let ty = param_type(ty).unwrap_or("?");
+                            if b {
+                                format!("{n}: &{ty}")
+                            } else {
+                                format!("{n}: {ty}")
+                            }
+                        })
+                        .collect();
+                    let args: Vec<String> = names
+                        .iter()
+                        .zip(b.iter().chain(std::iter::repeat(&false)))
+                        .map(|(n, &b)| if b { format!("{n}.clone()") } else { n.clone() })
+                        .collect();
+                    out.push_str(&format!(
+                        "\n/// `{}` with compiled Lean's borrowed parameters (its port entry).\npub fn {f}_entry({}) -> Parser {{\n    {f}({})\n}}\n",
+                        g.name,
+                        ps.join(", "),
+                        args.join(", ")
+                    ));
+                    emitted.push((g.name.clone(), format!("{f}_entry")));
+                }
+                None => emitted.push((g.name.clone(), f.clone())),
+            }
+        } else {
+            left_out.push(format!(
+                "{}: {}",
+                g.name,
+                if missing.is_empty() {
+                    format!("parameter types {params:?}")
+                } else {
+                    format!("{missing:?}")
+                }
+            ));
+        }
+    }
+    // `Nat` is imported only when a definition uses it.
+    if !out.contains("Nat::") && !out.contains(": Nat") {
+        out = out.replacen("use lean_obj::{LString, Nat};", "use lean_obj::LString;", 1);
+    }
+    Ok((out, left_out, emitted))
+}
+
+/// A Rust name for parameter `i` named `n`: snake case, or `p{i}` for a macro-generated name
+/// (`a._@.Lean.Parser._hyg.12`).
+fn param_name(n: &str, i: usize) -> String {
+    if n.contains('@') || n.contains("_hyg") {
+        format!("p{i}")
+    } else {
+        lean_abi_gen::types::snake(n)
+    }
+}
+
+/// An import of lean-calls: a function, or a global (`global!`).
+#[derive(Clone, Debug)]
+pub struct Callee {
+    pub path: String,
+    pub is_static: bool,
+    /// The monad handle the function runs in (`m: &mut lean_types::monad::FormatterM` first:
+    /// `FormatterM`), if any.
+    pub monad: Option<String>,
+    /// Per parameter of a function, its Rust type (`&lean_obj::Nat`).
+    pub types: Vec<String>,
+    /// Per parameter of a function, whether it takes its argument borrowed (`&T`, Lean's `@&`).
+    pub borrowed: Vec<bool>,
+}
+
+/// The parameters of an `import!` function item (`name<..>(p0: T, p1: &U) -> R = ...`): whether
+/// each is borrowed.
+fn borrowed_params(item: &str) -> Vec<bool> {
+    param_types(item)
+        .iter()
+        .map(|ty| ty.starts_with('&'))
+        .collect()
+}
+
+/// The parameter types of an `import!` function item (`name<..>(p0: T, p1: &U) -> R = ...`).
+pub fn param_types(item: &str) -> Vec<String> {
+    let Some(open) = item.find('(') else {
+        return Vec::new();
+    };
+    let mut depth = 0i32;
+    let mut params = Vec::new();
+    let mut cur = String::new();
+    for ch in item[open + 1..].chars() {
+        match ch {
+            '(' | '<' | '[' => depth += 1,
+            ')' if depth == 0 => break,
+            ')' | '>' | ']' => depth -= 1,
+            ',' if depth == 0 => {
+                params.push(std::mem::take(&mut cur));
+                continue;
+            }
+            _ => {}
+        }
+        cur.push(ch);
+    }
+    if !cur.trim().is_empty() {
+        params.push(cur);
+    }
+    params
+        .iter()
+        .map(|p| {
+            p.split_once(':')
+                .map_or(String::new(), |(_, ty)| ty.trim().to_string())
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn callee(path: &str, borrowed: &[bool]) -> Callee {
+        Callee {
+            path: path.into(),
+            is_static: false,
+            monad: None,
+            types: Vec::new(),
+            borrowed: borrowed.to_vec(),
+        }
+    }
+
+    /// spec 024 FR4: a grammar becomes calls to the combinators through lean-calls, borrowed
+    /// parameters get references, globals are read, and a function used as a value is reported
+    /// (its definition stays compiled until import! has partial applications).
+    #[test]
+    fn grammar_terms_become_safe_calls() {
+        let mut calls = BTreeMap::new();
+        calls.insert(
+            "Lean.Parser.andthen".to_string(),
+            callee("lean_calls::lean::parser::basic::andthen", &[false, false]),
+        );
+        calls.insert(
+            "Lean.Parser.ppDedent".to_string(),
+            callee("lean_calls::lean::parser::extra::pp_dedent", &[true]),
+        );
+        calls.insert(
+            "Lean.Parser.symbol".to_string(),
+            callee("lean_calls::lean::parser::basic::symbol", &[false]),
+        );
+        calls.insert(
+            "Lean.Parser.ppLine".to_string(),
+            Callee {
+                path: "lean_calls::lean::parser::extra::PP_LINE".into(),
+                is_static: true,
+                monad: None,
+                types: Vec::new(),
+                borrowed: Vec::new(),
+            },
+        );
+        calls.insert(
+            "Lean.Parser.Term.isIdent".to_string(),
+            callee("lean_calls::lean::parser::term::is_ident", &[true]),
+        );
+        let mut local = BTreeMap::new();
+        local.insert(
+            "Lean.Parser.Level.hole".to_string(),
+            "level_hole".to_string(),
+        );
+        let t = Term::Call(
+            "Lean.Parser.andthen".into(),
+            vec![
+                Term::Call(
+                    "Lean.Parser.ppDedent".into(),
+                    vec![Term::Ref("Lean.Parser.ppLine".into())],
+                ),
+                Term::If(
+                    Box::new(Term::Param(0)),
+                    Box::new(Term::Call(
+                        "Lean.Parser.symbol".into(),
+                        vec![Term::Str("(".into())],
+                    )),
+                    Box::new(Term::Ref("Lean.Parser.Level.hole".into())),
+                ),
+            ],
+        );
+        let mut missing = BTreeSet::new();
+        let e = emit(&t, &["b".to_string()], &calls, &local, &mut missing);
+        assert!(missing.is_empty(), "{missing:?}");
+        assert_eq!(
+            e,
+            "lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::pp_dedent(&lean_calls::lean::parser::extra::PP_LINE.get().clone()), if b.clone() { lean_calls::lean::parser::basic::symbol(LString::new(\"(\")) } else { level_hole() })"
+        );
+        let mut missing = BTreeSet::new();
+        emit(
+            &Term::Ref("Lean.Parser.Term.isIdent".into()),
+            &[],
+            &calls,
+            &local,
+            &mut missing,
+        );
+        assert_eq!(
+            missing.into_iter().collect::<Vec<_>>(),
+            ["Lean.Parser.Term.isIdent (a function as a value)"]
+        );
+        // a definition of the module that has a global is read from it, not recomputed
+        calls.insert(
+            "Lean.Parser.Level.hole".to_string(),
+            Callee {
+                path: "lean_calls::lean::parser::level::HOLE".into(),
+                is_static: true,
+                monad: None,
+                types: Vec::new(),
+                borrowed: Vec::new(),
+            },
+        );
+        let mut missing = BTreeSet::new();
+        let e = emit(
+            &Term::Ref("Lean.Parser.Level.hole".into()),
+            &[],
+            &calls,
+            &local,
+            &mut missing,
+        );
+        assert_eq!(e, "lean_calls::lean::parser::level::HOLE.get().clone()");
+    }
+
+    /// spec 024 FR4: the generator reads lean-calls' signatures for borrowed parameters, and
+    /// names generated definitions after their Lean names.
+    #[test]
+    fn signatures_and_names() {
+        assert_eq!(
+            borrowed_params(
+                "set_expected(expected0: lean_types::List<lean_obj::LString>, a1: &lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser = \"l_Lean_Parser_setExpected\";"
+            ),
+            [false, true]
+        );
+        assert_eq!(
+            borrowed_params(
+                "f<T0: lean_obj::Value>(a0: &lean_types::init::system::st::Ref<lean_obj::Obj, T0>, b1: bool) -> bool = \"f\"(_, a0, b1);"
+            ),
+            [true, false]
+        );
+        assert_eq!(
+            rust_fn_name("Lean.Parser.Level.paren", "Lean.Parser"),
+            "level_paren"
+        );
+        assert_eq!(
+            rust_fn_name("Lean.Parser.Attr.extern", "Lean.Parser"),
+            "attr_extern"
+        );
+        assert_eq!(
+            rust_fn_name("Lean.Parser.levelParser", "Lean.Parser"),
+            "level_parser"
+        );
+    }
+}
+
+/// The copyright holder in the header of the Lean source `src/<file>.lean` of the Lean checkout
+/// (`Copyright (c) <year> <holder>. All rights reserved.`, any case); Microsoft Corporation (most of the
+/// parsers' files) when the source or its header can't be read.
+fn copyright_holder(file: &str) -> String {
+    let path = std::path::Path::new("target/lean4/src").join(format!("{file}.lean"));
+    let header = std::fs::read_to_string(path).unwrap_or_default();
+    header
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("Copyright (c) "))
+        .and_then(|rest| rest.split_once(' ').map(|(_year, holder)| holder))
+        .map(|holder| {
+            holder
+                .split(". All ")
+                .next()
+                .unwrap_or(holder)
+                .trim_end_matches('.')
+                .to_string()
+        })
+        .unwrap_or_else(|| "Microsoft Corporation".to_string())
+}

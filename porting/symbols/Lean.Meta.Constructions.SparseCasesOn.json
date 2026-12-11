@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Constructions.SparseCasesOn", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Constructions.SparseCasesOn","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Constructions_SparseCasesOn"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.getSparseCasesOnInfoCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getSparseCasesOnInfoCore"},
+{"boxed":"l_Lean_Meta_getSparseCasesOnInfo___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.getSparseCasesOnInfo._redArg","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_getSparseCasesOnInfo___redArg"},
+{"boxed":"l_Lean_Meta_mkSparseCasesOn___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkSparseCasesOn","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkSparseCasesOn"}
+]}

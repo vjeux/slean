@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Induction", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Lean":2},"decl":"Lean.Meta.Tactic.Induction","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Induction"},
+{"boxed":"l_Lean_MVarId_induction___boxed","by_library":{"Lean":2,"Mathlib":3},"decl":"Lean.MVarId.induction","form":"call","modules":2,"references":5,"symbol":"l_Lean_MVarId_induction"},
+{"boxed":"l_Lean_Meta_mkRecursorAppPrefix___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkRecursorAppPrefix","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkRecursorAppPrefix"}
+]}

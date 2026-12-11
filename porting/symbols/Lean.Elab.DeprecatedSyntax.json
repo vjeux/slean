@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.DeprecatedSyntax", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Elab.DeprecatedSyntax","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Elab_DeprecatedSyntax"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Elab.deprecatedSyntaxExt","form":"global","modules":5,"references":5,"symbol":"l_Lean_Elab_deprecatedSyntaxExt"},
+{"boxed":"l_Lean_Elab_isDeprecatedSyntax___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.isDeprecatedSyntax","form":"call","modules":1,"references":3,"symbol":"l_Lean_Elab_isDeprecatedSyntax"},
+{"boxed":null,"by_library":{"Lean":13},"decl":"Lean.Linter.linter.deprecated.syntax","form":"global","modules":4,"references":13,"symbol":"l_Lean_Linter_linter_deprecated_syntax"}
+]}

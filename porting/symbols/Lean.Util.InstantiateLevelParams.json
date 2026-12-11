@@ -1,0 +1,6 @@
+{"module": "Lean.Util.InstantiateLevelParams", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Util.InstantiateLevelParams","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Util_InstantiateLevelParams"},
+{"boxed":"l_Lean_Expr_instantiateLevelParams___boxed","by_library":{"Lean":20,"Mathlib":8},"decl":"Lean.Expr.instantiateLevelParams","form":"call","modules":16,"references":28,"symbol":"l_Lean_Expr_instantiateLevelParams"},
+{"boxed":"l_Lean_Expr_instantiateLevelParamsArray___boxed","by_library":{"Aesop":1,"Lean":7,"Mathlib":2},"decl":"Lean.Expr.instantiateLevelParamsArray","form":"call","modules":10,"references":10,"symbol":"l_Lean_Expr_instantiateLevelParamsArray"},
+{"boxed":null,"by_library":{"Lean":12},"decl":"Lean.Expr.instantiateLevelParamsNoCache","form":"call","modules":3,"references":12,"symbol":"l_Lean_Expr_instantiateLevelParamsNoCache"}
+]}

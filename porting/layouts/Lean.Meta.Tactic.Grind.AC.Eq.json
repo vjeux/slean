@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.AC.Eq", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.AC.Eq":1},"ctor":"Lean.Meta.Grind.AC.EqData.mk","field_reads":{"c":{"Lean.Meta.Tactic.Grind.AC.Eq":2},"e":{"Lean.Meta.Tactic.Grind.AC.Eq":3},"r":{"Lean.Meta.Tactic.Grind.AC.Eq":2}},"fields":["e","r","c"],"matched_by":{"Lean.Meta.Tactic.Grind.AC.Eq":3}}],"type":"Lean.Meta.Grind.AC.EqData"}
+]}

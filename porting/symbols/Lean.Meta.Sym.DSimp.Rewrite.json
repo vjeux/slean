@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Sym.DSimp.Rewrite", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.DSimp.Rewrite","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Sym_DSimp_Rewrite"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_Decls_add___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.DSimp.Decls.add","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_DSimp_Decls_add"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_Decls_ofNames___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.DSimp.Decls.ofNames","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_DSimp_Decls_ofNames"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Sym.DSimp.Decls.toDSimproc","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_Sym_DSimp_Decls_toDSimproc"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.Decls.toDSimproc._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.BinderNameHint", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.BinderNameHint","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_BinderNameHint"},
+{"boxed":"l_Lean_Expr_hasBinderNameHint___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Expr.hasBinderNameHint","form":"call","modules":4,"references":4,"symbol":"l_Lean_Expr_hasBinderNameHint"},
+{"boxed":"l_Lean_Expr_resolveBinderNameHint___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Expr.resolveBinderNameHint","form":"call","modules":4,"references":4,"symbol":"l_Lean_Expr_resolveBinderNameHint"}
+]}

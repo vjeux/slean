@@ -1,0 +1,25 @@
+//! Lean's language server (`src/Lean/Server`, `src/Lean/Widget`), ported to Rust on lean-obj's
+//! safe API (PORT-DESIGN.md; SAFETY.md tier 3; owner: server). One Rust file per Lean file, one
+//! function per definition. Their C entries are generated `lean_obj::export!` invocations
+//! (`gen/exports.rs`, from `ports.txt`); `cargo xtask slean` links the originals under
+//! `slean_lean_<symbol>` for `SLEAN_RUST` and `SLEAN_RUST_CHECK`.
+
+#![forbid(unsafe_code)]
+
+pub mod compiler;
+pub mod library_suggestions;
+pub mod server;
+pub mod support;
+pub mod widget;
+
+/// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
+/// `lean_obj::export!` invocations only (spec 016 FR12).
+#[path = "gen/exports.rs"]
+pub mod exports;
+pub mod options_startup;
+
+/// Every entry point of the ported modules, referenced from the binary so the linker keeps them:
+/// the interpreter finds them by name.
+pub fn entry_points() -> Vec<*const ()> {
+    exports::entry_points()
+}

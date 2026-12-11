@@ -1,0 +1,52 @@
+**ID**: `017-olean-environment` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: olean/db · **Builds on**: spec 001, spec 002, spec 003
+
+# .olean files, the environment and the container twins
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Everything slean elaborates goes through three pieces of this track:
+- the reader and writer of Lean's `.olean` files (slean-olean, slean-olean-abi's compactor and region reader);
+- the environment and its extensions (Lean.Environment, Lean.EnvExtension, Lean.ScopedEnvExtension, ported in slean-core);
+- the Rust twins of Lean's containers (`Std.TreeMap`, `Std.HashMap`, `PersistentHashMap`, `SMap`, `PersistentArray`, `RBMap`), which ported code uses to read and update Lean's own data.
+
+They must be indistinguishable from Lean's. A file written by slean is the file Lean writes, a module imported by slean is the environment Lean builds, and a map the twins update is the map Lean's compiled code would have built, bit for bit, because compiled Lean code reads every one of these objects next to the Rust.
+
+## Terms
+
+- **Twin**: a Rust implementation of a Lean container operation that works on Lean's own objects (slean-core `data`, `std_data`; slean-leanobj `containers`).
+- **Bit-compatible**: the same objects, constructor for constructor and field for field, as Lean's compiled code builds from the same inputs.
+- **Module files**: `.olean`, `.olean.server`, `.olean.private`, `.ir` and `.ir.sig`.
+
+## Requirements
+
+- **FR1 — Byte-identical module files.** The module files slean writes MUST be byte-identical to Lean's for the same sources at the same paths, and a module file read and compacted again MUST give back the same bytes, including through a chain of relocated regions (spec 001 FR3).
+- **FR2 — The reader reads what Lean reads.** Reading a module file MUST give Lean's headers, constants and object graphs, and MUST reject files that are not Lean v4.36.0 module data; the constant maps an import builds MUST have Lean's layout, so that compiled code reads them.
+- **FR3 — Twins are bit-compatible.** Every twin operation MUST build, from the same inputs, the structure Lean's compiled operation builds: the same sizes, keys, values, buckets and nodes, and the same lookups.
+- **FR4 — Lean's environment semantics.** Environment branches (asynchronous elaboration), extension states in every `AsyncMode` and realized constants MUST behave as Lean's: the same messages, the same states on every branch, the same realizations.
+- **FR5 — Lean's import phases.** An import MUST give every imported module the IR phases and flags (`irPhases`, `hasData`, `importAll`, `isExported`, `isMeta`) Lean's `importModulesCore` gives it.
+- **FR6 — Lean's empty hash maps.** A `Std.HashMap` created empty by a twin (`{}`, `emptyWithCapacity n`) MUST have Lean's bucket count, `(n * 4 / 3).nextPowerOfTwo` with `n = 8` for `{}`.
+- **FR7 — Every global initialized.** A ported module's initializers MUST set every global its compiled original's initializers set (runtime, meta and regular), with the same values, including the auto-param syntax of structure fields and functions (`name := by exact decl_name%`), which the elaborator evaluates when a user omits the argument.
+
+Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-4 there).
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `recompact_is_byte_identical`; `typed_round_trip_is_byte_identical`; `read_and_save_back_byte_for_byte`; `relocated_chain_saves_back_byte_for_byte`; `oracle lean-tests` | unit, integration |
+| FR2 | `headers_are_lean_4_36_0`; `rejects_garbage`; `whole_environment_is_leanexports`; `named_constants_are_leanexports`; `archived_regions_read_like_files`; `constant_maps_have_leans_layout`; `public_map_of_an_importing_module` | unit, integration |
+| FR3 | `xtask core-selftest` | integration |
+| FR4 | `oracle slean-tests` | integration |
+| FR5 | `oracle slean-tests` | integration |
+| FR6 | `empty_hash_map_has_16_buckets` | unit |
+| FR7 | `oracle slean-tests` | integration |
+
+`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean and scoped_local_entries.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
+
+## Decision log
+
+### DEC-1 — Ports keep Lean's objects
+
+The environment and its extensions are ported over Lean's own objects, not converted to Rust structures, so the compiled Lean code that still reads them (most of the elaborator) sees no difference, and check mode can compare the port with the original call by call. That makes bit-compatibility of the twins a requirement rather than a goal (FR3). Dec 7, 2026.

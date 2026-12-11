@@ -1,0 +1,19 @@
+# Lean modules whose skeletons (typed forwarders to the compiled code, lean-abi-gen's calls) are
+# generated into crates/lean-abi/src/gen by `cargo xtask abi-gen`, one per line. Grows with the
+# port; crates/lean-abi/tests/lean (`cargo xtask abi-selftest`) checks forwarders at runtime.
+Lean.CoreM
+Lean.Meta.Basic
+Lean.Meta.InferType
+Lean.Expr
+Lean.LocalContext
+Lean.MetavarContext
+Lean.Meta.LetToHave
+Lean.Meta.Tactic.Util
+Lean.Meta.Tactic.Replace
+Lean.Meta.Tactic.Revert
+Lean.Environment
+Lean.Util.Path
+Lean.CompactedRegion
+Lean.ImportingFlag
+Lean.Util.Profile
+Lean.LoadDynlib

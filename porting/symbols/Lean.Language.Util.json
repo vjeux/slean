@@ -1,0 +1,4 @@
+{"module": "Lean.Language.Util", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Language.Util","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Language_Util"},
+{"boxed":"l_Lean_Language_SnapshotTree_trace___boxed","by_library":{"Lean":1},"decl":"Lean.Language.SnapshotTree.trace","form":"call","modules":1,"references":1,"symbol":"l_Lean_Language_SnapshotTree_trace"}
+]}

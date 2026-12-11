@@ -1,0 +1,1357 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Eqns.lean` (Copyright (c) 2022 Microsoft
+//! Corporation, Apache 2.0): the equation-lemma generator shared by the recursion compilers: the
+//! LHS and RHS steps, the equation search (`mkEqnTypes`, `saveEqn`) and the drivers
+//! (`realizeEqnTypes`, `realizeEqn`, `mkEqns`, `getEqnsFor?`). The proof loop (`mkEqnProof`, whose
+//! `Simp.Config` literal needs full construction) stays compiled.
+
+use crate::elab::pre_definition::structural::b_rec_on::{get_app, mk_app_n};
+use crate::elab::pre_definition::structural::eqns::with_context;
+use crate::elab::pre_definition::util::{Res, c, throw};
+use lean_obj::LArray;
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::local_context::LocalContext;
+use lean_types::monad::{CoreM, MetaM};
+use lean_types::prelude::*;
+use slean_core::rt::message::{of_expr, of_str};
+use slean_meta::basic::MetaOps;
+
+/// `e.eq?`.
+fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
+    let p = lean_calls::lean::util::recognizers::eq_q(e)
+        .get()
+        .cloned()?;
+    let (t, rest) = (p.fst().clone(), p.snd().clone());
+    Some((t, rest.fst().clone(), rest.snd().clone()))
+}
+
+/// `unfoldLHS declName mvarId`: the goal's left side unfolded once, with the unfolding lemma
+/// when there is one, else by delta.
+pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<MVarId> {
+    with_context(m, mvar_id, |m| {
+        let thm = lean_calls::lean::meta::eqns::get_unfold_eqn_for_q(m, decl_name.clone(), false)?;
+        let Some(unfold_thm) = thm.get().cloned() else {
+            return lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(
+                m,
+                mvar_id.clone(),
+            );
+        };
+        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+        let Some((_, lhs, rhs)) = eq_q(&target) else {
+            return throw(
+                m,
+                c(of_str("unfoldLHS: Unexpected target "), of_expr(&target)),
+            );
+        };
+        if !lean_calls::lean::expr::is_app_of(&lhs, decl_name) {
+            return throw(m, c(of_str("unfoldLHS: Unexpected LHS "), of_expr(&lhs)));
+        }
+        let (head, args) = get_app(&lhs);
+        let us = lean_calls::lean::expr::const_levels_bang(&head);
+        let h = mk_app_n(Expr::r#const(unfold_thm, us), &args);
+        let ht = m.infer_type(h.clone())?;
+        let Some((_, _, lhs_new)) = eq_q(&ht) else {
+            crate::sym_m::lean_panic(
+                "PANIC at _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS Lean.Elab.PreDefinition.Eqns:49:53: unreachable code has been reached",
+            );
+            return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                .get()
+                .default()
+                .clone());
+        };
+        let target_new = lean_calls::lean::meta::app_builder::mk_eq(m, lhs_new, rhs)?;
+        let mvar_new = slean_meta::imports::mk_fresh_expr_mvar(
+            m,
+            Some(target_new),
+            lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
+            Name::anonymous(),
+        )?;
+        let pf = lean_calls::lean::meta::app_builder::mk_eq_trans(m, h, mvar_new.clone())?;
+        slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
+        Ok(lean_calls::lean::expr::mvar_id_bang(&mvar_new))
+    })
+}
+
+/// `lhsDependsOn type fvarId`: whether the equation's left side (or the type, when it is no
+/// equation) depends on `fvarId`.
+pub fn lhs_depends_on(m: &mut MetaM<'_>, ty: &Expr, fvar_id: &FVarId) -> Res<bool> {
+    m.forall_telescope(ty.clone(), false, |m, _, ty| {
+        let e = match lean_calls::lean::meta::match_util::match_eq_q(m, ty.clone())?
+            .get()
+            .cloned()
+        {
+            Some(p) => p.snd().fst().clone(),
+            None => ty,
+        };
+        slean_meta::expr_def_eq::expr_depends_on(m, &e, fvar_id)
+    })
+}
+
+/// `expand progress e`: `let`/`have` bodies instantiated and metadata dropped, with whether
+/// anything was.
+pub fn expand(progress: bool, e: &Expr) -> (bool, Expr) {
+    let mut progress = progress;
+    let mut e = e.clone();
+    loop {
+        let next = match e.view() {
+            ExprView::LetE { value, body, .. } => lean_calls::lean::expr::instantiate1(body, value),
+            ExprView::Mdata { expr, .. } => expr.clone(),
+            _ => return (progress, e),
+        };
+        progress = true;
+        e = next;
+    }
+}
+
+/// `expandRHS? mvarId`: the goal with `expand` applied to its right side, when it changes.
+pub fn expand_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> {
+    let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+    let Some((_, lhs, rhs)) = eq_q(&target) else {
+        return Ok(None);
+    };
+    let (true, rhs2) = expand(false, &rhs) else {
+        return Ok(None);
+    };
+    let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, rhs2)?;
+    Ok(Some(
+        lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)?,
+    ))
+}
+
+/// `removeUnusedEqnHypotheses declType declValue`: the hypotheses neither the equation nor the
+/// proof uses dropped from both.
+pub fn remove_unused_eqn_hypotheses(
+    m: &mut CoreM<'_>,
+    decl_type: &Expr,
+    decl_value: &Expr,
+) -> Res<(Expr, Expr)> {
+    let mut ty = decl_type.clone();
+    let mut value = decl_value.clone();
+    let mut xs: Vec<Expr> = Vec::new();
+    let mut lctx: LocalContext = lean_calls::lean::local_context::EMPTY.get().clone();
+    loop {
+        let ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = value.view()
+        else {
+            break;
+        };
+        let (n, d, b, bi) = (
+            binder_name.clone(),
+            binder_type.clone(),
+            body.clone(),
+            binder_info.clone(),
+        );
+        let d = lean_calls::lean::expr::instantiate_rev(&d, &LArray::from_vec(xs.clone()));
+        let fvar_id = crate::elab::pre_definition::util::core_mk_fresh_fvar_id(m);
+        ty = lean_calls::lean::expr::binding_body_bang(&ty);
+        xs.push(Expr::fvar(fvar_id.clone()));
+        lctx = lean_calls::lean::local_context::mk_local_decl(lctx, fvar_id, n, d, bi as u8, 0);
+        value = b;
+    }
+    let xs_arr = LArray::from_vec(xs.clone());
+    let ty = lean_calls::lean::expr::instantiate_rev(&ty, &xs_arr);
+    let value = lean_calls::lean::expr::instantiate_rev(&value, &xs_arr);
+    let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
+        .get()
+        .clone();
+    let mut s = lean_calls::lean::util::collect_f_vars::collect_f_vars(
+        lean_calls::lean::util::collect_f_vars::collect_f_vars(empty, ty.clone()),
+        value.clone(),
+    );
+    let mut xs_new: Vec<Expr> = Vec::new();
+    for x in xs.iter().rev() {
+        let id = lean_calls::lean::expr::fvar_id_bang(x);
+        if crate::elab::pre_definition::util::fvar_state_contains(&s, &id) {
+            use lean_types::lean::local_context::LocalDeclView;
+            let d = lean_calls::lean::local_context::get_f_var_bang(lctx.clone(), x);
+            let dt = match d.view() {
+                LocalDeclView::Cdecl { r#type, .. } => r#type.clone(),
+                LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
+                LocalDeclView::_Phantom(..) => unreachable!(),
+            };
+            s = lean_calls::lean::util::collect_f_vars::collect_f_vars(s, dt);
+            xs_new.push(x.clone());
+        }
+    }
+    if xs_new.len() == xs.len() {
+        return Ok((decl_type.clone(), decl_value.clone()));
+    }
+    xs_new.reverse();
+    let xs_new = LArray::from_vec(xs_new);
+    Ok((
+        lean_calls::lean::local_context::mk_forall(lctx.clone(), &xs_new, &ty, true, false),
+        lean_calls::lean::local_context::mk_lambda(lctx, &xs_new, &value, true, false),
+    ))
+}
+
+// ----- C entries (the compiled signatures' argument forms)
+
+/// `unfoldLHS declName mvarId`.
+pub fn entry_unfold_lhs(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<MVarId> {
+    unfold_lhs(m, &decl_name, &mvar_id)
+}
+
+/// `lhsDependsOn type fvarId`.
+pub fn entry_lhs_depends_on(m: &mut MetaM<'_>, ty: Expr, fvar_id: FVarId) -> Res<bool> {
+    lhs_depends_on(m, &ty, &fvar_id)
+}
+
+/// `expand progress e`.
+pub fn entry_expand(progress: bool, e: Expr) -> lean_types::Prod<lean_types::Boxed<bool>, Expr> {
+    let (p, e) = expand(progress, &e);
+    lean_types::Prod::new(lean_types::Boxed::new(p), e)
+}
+
+/// `expandRHS? mvarId`.
+pub fn entry_expand_rhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<lean_types::Option<MVarId>> {
+    Ok(lean_types::Option::from_option(expand_rhs_q(m, &mvar_id)?))
+}
+
+/// `removeUnusedEqnHypotheses declType declValue`.
+pub fn entry_remove_unused_eqn_hypotheses(
+    m: &mut CoreM<'_>,
+    decl_type: Expr,
+    decl_value: Expr,
+) -> Res<lean_types::Prod<Expr, Expr>> {
+    let (a, b) = remove_unused_eqn_hypotheses(m, &decl_type, &decl_value)?;
+    Ok(lean_types::Prod::new(a, b))
+}
+
+/// `unfoldThmType declName`: the type of the unfold theorem, or `∀ xs, f xs = body` from the
+/// definition's value.
+pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
+    use lean_types::lean::declaration::{ConstantInfoView, ConstantValApi, DefinitionValApi};
+    use slean_core::rt::core_m::CoreOps;
+    if let Some(thm) =
+        lean_calls::lean::meta::eqns::get_unfold_eqn_for_q(m, decl_name.clone(), false)?
+            .get()
+            .cloned()
+    {
+        let env = m.inner().env();
+        return match lean_calls::lean::environment::environment_find_q_(env, thm.clone(), false)
+            .get()
+            .cloned()
+        {
+            Some(info) => Ok(lean_calls::lean::declaration::r_type(&info)),
+            None => slean_meta::imports::throw_unknown_constant(m, thm),
+        };
+    }
+    let env = m.inner().env();
+    let found = lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+        .get()
+        .cloned();
+    let Some(info) = found.filter(|i| matches!(i.view(), ConstantInfoView::DefnInfo { .. })) else {
+        let msg = c(
+            c(
+                of_str("`"),
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            ),
+            of_str("` is not a definition"),
+        );
+        return throw(m, msg);
+    };
+    let ConstantInfoView::DefnInfo { val } = info.view() else {
+        unreachable!()
+    };
+    let us: Vec<lean_types::lean::level::Level> = val
+        .to_constant_val()
+        .level_params()
+        .iter()
+        .map(|n| lean_types::lean::level::Level::param(n.clone()))
+        .collect();
+    let us = us
+        .into_iter()
+        .rev()
+        .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
+    let value = val.value().clone();
+    let f = Expr::r#const(decl_name.clone(), us);
+    slean_meta::imports::lambda_telescope_imp(
+        m,
+        value,
+        true,
+        false,
+        true,
+        false,
+        None,
+        true,
+        |m, xs, body| {
+            let lhs = mk_app_n(f.clone(), xs);
+            let ty = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, body)?;
+            crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, ty)
+        },
+    )
+}
+
+/// `unfoldThmType declName`.
+pub fn entry_unfold_thm_type(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
+    unfold_thm_type(m, &decl_name)
+}
+
+use crate::elab::pre_definition::util::NatExt;
+use lean_containers::Key;
+use slean_core::rt::views::ExprExt;
+
+/// The children of `e`, in `Expr.forEach`/`findExt?` order.
+fn expr_children(e: &Expr) -> Vec<Expr> {
+    match e.view() {
+        ExprView::ForallE {
+            binder_type, body, ..
+        }
+        | ExprView::Lam {
+            binder_type, body, ..
+        } => {
+            vec![binder_type.clone(), body.clone()]
+        }
+        ExprView::Mdata { expr, .. } => vec![expr.clone()],
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => vec![r#type.clone(), value.clone(), body.clone()],
+        ExprView::App { r#fn, arg } => vec![r#fn.clone(), arg.clone()],
+        ExprView::Proj { r#struct, .. } => vec![r#struct.clone()],
+        _ => Vec::new(),
+    }
+}
+
+fn nat_usize(n: &lean_obj::Nat) -> usize {
+    n.to_usize().unwrap_or(usize::MAX)
+}
+
+/// `shouldUseSimpMatch e`: some matcher application in `e` has a constructor application as a
+/// discriminant.
+pub fn should_use_simp_match(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.inner().env();
+    let mut seen = std::collections::HashSet::new();
+    let mut keep = Vec::new();
+    let mut todo = vec![e.clone()];
+    while let Some(e) = todo.pop() {
+        if !seen.insert(e.obj().addr()) {
+            continue;
+        }
+        keep.push(e.clone());
+        if let Some(info) =
+            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), &e)
+                .get()
+                .cloned()
+        {
+            let (_, args) = get_app(&e);
+            let lo = nat_usize(
+                &lean_calls::lean::meta::r#match::matcher_info::get_first_discr_pos(&info),
+            );
+            let hi = lo
+                .saturating_add(nat_usize(info.num_discrs()))
+                .min(args.len());
+            for discr in args.get(lo.min(hi)..hi).unwrap_or(&[]) {
+                if lean_calls::lean::meta::ctor_recognizer::is_constructor_app(m, discr.clone())? {
+                    return Ok(true);
+                }
+            }
+        }
+        let mut cs = expr_children(&e);
+        cs.reverse();
+        todo.extend(cs);
+    }
+    Ok(false)
+}
+
+/// `findMatchToSplit? deepRecursiveSplit env e declNames exceptionSet`: the matcher application
+/// to split next.
+pub fn find_match_to_split_q(
+    deep_recursive_split: bool,
+    env: &lean_types::lean::environment::LeanEnvironment,
+    e: &Expr,
+    decl_names: &[Name],
+    exception_set: &dyn Fn(&Expr) -> bool,
+) -> Option<Expr> {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    // `FindStep`: 0 = found, 1 = visit, 2 = done.
+    let step = |e: &Expr| -> u8 {
+        if lean_calls::lean::expr::has_loose_b_vars(e) || exception_set(e) {
+            return 1;
+        }
+        if let Some(info) =
+            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), e)
+                .get()
+                .cloned()
+        {
+            let (_, args) = get_app(e);
+            let lo = nat_usize(
+                &lean_calls::lean::meta::r#match::matcher_info::get_first_discr_pos(&info),
+            );
+            let n = nat_usize(info.num_discrs());
+            let mut has_fvar_discr = false;
+            for i in lo..lo.saturating_add(n) {
+                let discr = match args.get(i) {
+                    Some(d) => d.clone(),
+                    None => {
+                        crate::sym_m::lean_panic("Error: index out of bounds");
+                        lean_calls::lean::expr::INST_INHABITED_EXPR
+                            .get()
+                            .default()
+                            .clone()
+                    }
+                };
+                if matches!(discr.view(), ExprView::Fvar { .. }) {
+                    has_fvar_discr = true;
+                    break;
+                }
+            }
+            if !has_fvar_discr {
+                return 1;
+            }
+            if decl_names.is_empty() || deep_recursive_split {
+                return 0;
+            }
+            let lo =
+                nat_usize(&lean_calls::lean::meta::r#match::matcher_info::get_first_alt_pos(&info));
+            let n = nat_usize(&lean_calls::lean::meta::r#match::matcher_info::num_alts(
+                &info,
+            ));
+            for i in lo..lo.saturating_add(n) {
+                let alt = match args.get(i) {
+                    Some(a) => a.clone(),
+                    None => {
+                        crate::sym_m::lean_panic("Error: index out of bounds");
+                        lean_calls::lean::expr::INST_INHABITED_EXPR
+                            .get()
+                            .default()
+                            .clone()
+                    }
+                };
+                let hit = crate::sym_m::exists_subterm(&alt, &mut |s: &Expr| {
+                    decl_names
+                        .iter()
+                        .any(|d| lean_calls::lean::expr::is_app_of(s, d))
+                        && lean_calls::lean::expr::has_loose_b_vars(s)
+                });
+                if hit {
+                    return 0;
+                }
+            }
+            return 1;
+        }
+        match e.get_app_fn().view() {
+            ExprView::Const { decl_name, .. } => {
+                if decl_name.key_eq(WELL_FOUNDED_FIX.get())
+                    || lean_calls::lean::aux_recursor::is_b_rec_on_recursor(
+                        env.clone(),
+                        decl_name.clone(),
+                    )
+                {
+                    2
+                } else {
+                    1
+                }
+            }
+            _ => 1,
+        }
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut keep = Vec::new();
+    let mut todo = vec![e.clone()];
+    while let Some(e) = todo.pop() {
+        if !seen.insert(e.obj().addr()) {
+            continue;
+        }
+        keep.push(e.clone());
+        match step(&e) {
+            0 => return Some(e),
+            2 => continue,
+            _ => {
+                let mut cs = expr_children(&e);
+                cs.reverse();
+                todo.extend(cs);
+            }
+        }
+    }
+    None
+}
+
+crate::name! {
+    WELL_FOUNDED_FIX = "WellFounded.fix",
+}
+
+/// `shouldUseSimpMatch e`.
+pub fn entry_should_use_simp_match(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
+    should_use_simp_match(m, &e)
+}
+
+/// `findMatchToSplit? deepRecursiveSplit env e declNames exceptionSet`.
+pub fn entry_find_match_to_split_q(
+    deep_recursive_split: bool,
+    env: lean_types::lean::environment::LeanEnvironment,
+    e: &Expr,
+    decl_names: LArray<Name>,
+    exception_set: lean_types::lean_std::data::hash_set::basic::HashSet<Expr>,
+) -> lean_types::Option<Expr> {
+    use lean_containers::HashSetExt;
+    let names: Vec<Name> = decl_names.iter().cloned().collect();
+    let r = find_match_to_split_q(deep_recursive_split, &env, e, &names, &|x| {
+        exception_set.contains(x)
+    });
+    lean_types::Option::from_option(r)
+}
+
+crate::name! {
+    ELAB_DEFINITION = "Elab.definition",
+    NAMED_PATTERN = "namedPattern",
+}
+
+/// `simpEqnType.collect e`: the equation proofs bound by `namedPattern`s in `e`.
+fn simp_eqn_type_collect(e: &Expr) -> Vec<FVarId> {
+    let mut out: Vec<FVarId> = Vec::new();
+    let _ = crate::sym_m::exists_subterm(e, &mut |s: &Expr| {
+        if lean_calls::lean::expr::is_app_of_arity(s, NAMED_PATTERN.get(), lean_obj::Nat::small(4))
+        {
+            if let ExprView::App { arg, .. } = s.view() {
+                let arg = lean_calls::lean::expr::consume_m_data(arg);
+                if let ExprView::Fvar { fvar_id } = arg.view() {
+                    if !out.iter().any(|f| f.key_eq(fvar_id)) {
+                        out.push(fvar_id.clone());
+                    }
+                }
+            }
+        }
+        false
+    });
+    out
+}
+
+/// `simpEqnType eqnType`: `namedPattern`s and trivial hypotheses eliminated from an equation.
+pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
+    let ty0 = m.instantiate_mvars(eqn_type.clone());
+    let eqn_type = eqn_type.clone();
+    m.forall_telescope_reducing(ty0, false, false, move |m, ys, ty| {
+        let proof_vars = simp_eqn_type_collect(&ty);
+        let t0 = ty.clone();
+        slean_core::rt::trace::trace(m, ELAB_DEFINITION.get(), || {
+            c(of_str("simpEqnType type: "), of_expr(&t0))
+        })?;
+        let mut ty = lean_calls::lean::meta::r#match::named_patterns::unfold_named_pattern(m, ty)?;
+        let mut eliminated: Vec<FVarId> = Vec::new();
+        for y in ys.iter().rev() {
+            let y_ty = m.infer_type(y.clone())?;
+            let (a, b) = (y_ty.clone(), ty.clone());
+            slean_core::rt::trace::trace(m, ELAB_DEFINITION.get(), || {
+                c(
+                    c(c(of_str(">> simpEqnType: "), of_expr(&a)), of_str(", ")),
+                    of_expr(&b),
+                )
+            })?;
+            let y_id = match y.view() {
+                ExprView::Fvar { fvar_id } => fvar_id.clone(),
+                _ => unreachable!("telescope variables are free variables"),
+            };
+            if proof_vars.iter().any(|f| f.key_eq(&y_id)) {
+                let y_ty = m.infer_type(y.clone())?;
+                let eq = lean_calls::lean::meta::match_util::match_eq_q(m, y_ty)?
+                    .get()
+                    .cloned();
+                let hit = eq.and_then(|p| {
+                    let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
+                    match lhs.view() {
+                        ExprView::Fvar { fvar_id } => Some((fvar_id.clone(), rhs)),
+                        _ => None,
+                    }
+                });
+                let Some((fvar_id, rhs)) = hit else {
+                    return throw(
+                        m,
+                        c(
+                            of_str("unexpected hypothesis in alternative"),
+                            slean_core::rt::message::indent_expr(&eqn_type),
+                        ),
+                    );
+                };
+                eliminated.push(fvar_id.clone());
+                ty = lean_calls::lean::expr::replace_f_var_id(&ty, fvar_id, &rhs);
+            } else if eliminated.iter().any(|f| f.key_eq(&y_id)) {
+                if slean_meta::expr_def_eq::expr_depends_on(m, &ty, &y_id)? {
+                    ty = crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
+                        m,
+                        std::slice::from_ref(y),
+                        ty,
+                    )?;
+                }
+            } else {
+                let y_ty = m.infer_type(y.clone())?;
+                if let Some(p) = lean_calls::lean::meta::match_util::match_eq_q(m, y_ty)?
+                    .get()
+                    .cloned()
+                {
+                    let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
+                    if m.is_def_eq(lhs.clone(), rhs.clone())? {
+                        if !slean_meta::expr_def_eq::expr_depends_on(m, &ty, &y_id)? {
+                            continue;
+                        } else if !lhs_depends_on(m, &ty, &y_id)? {
+                            let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, lhs)?;
+                            ty = lean_calls::lean::expr::replace_f_var(&ty, y.clone(), &refl);
+                            continue;
+                        }
+                    }
+                }
+                ty = crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
+                    m,
+                    std::slice::from_ref(y),
+                    ty,
+                )?;
+            }
+        }
+        Ok(ty)
+    })
+}
+
+/// `simpEqnType eqnType`.
+pub fn entry_simp_eqn_type(m: &mut MetaM<'_>, eqn_type: Expr) -> Res<Expr> {
+    simp_eqn_type(m, &eqn_type)
+}
+
+type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
+
+fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    use lean_obj::Value;
+    lean_containers::name::quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
+}
+
+/// `saveEqn.isIrrelevant fvarIdSet type`: `type` mentions no variable of the set, or is an
+/// equation with a side that is a free variable outside it.
+pub fn save_eqn_is_irrelevant(set: &FVarIdSet, ty: &Expr) -> bool {
+    use lean_containers::tree_set::TreeSetExt;
+    let mentions = crate::sym_m::exists_subterm(ty, &mut |e: &Expr| match e.view() {
+        ExprView::Fvar { fvar_id } => set.contains(fvar_cmp, fvar_id),
+        _ => false,
+    });
+    if !mentions {
+        return true;
+    }
+    match lean_calls::lean::util::recognizers::eq_q(ty).get() {
+        Some(p) => {
+            let outside = |x: &Expr| match x.view() {
+                ExprView::Fvar { fvar_id } => !set.contains(fvar_cmp, fvar_id),
+                _ => false,
+            };
+            outside(p.snd().fst()) || outside(p.snd().snd())
+        }
+        None => false,
+    }
+}
+
+/// `saveEqn.pushDecl fvarIdSet fvarIds localDecl`: the declaration after its dependencies.
+pub fn save_eqn_push_decl(
+    m: &mut MetaM<'_>,
+    set: FVarIdSet,
+    ids: Vec<FVarId>,
+    decl: &lean_types::lean::local_context::LocalDecl,
+) -> Res<(FVarIdSet, Vec<FVarId>)> {
+    use lean_containers::tree_set::TreeSetExt;
+    let ty = m.instantiate_mvars(lean_calls::lean::local_context::r_type(decl));
+    let (set, mut ids) = save_eqn_collect_deps(m, set, ids, ty)?;
+    let id = lean_calls::lean::local_context::fvar_id(decl);
+    ids.push(id.clone());
+    Ok((set.insert(fvar_cmp, id), ids))
+}
+
+/// `saveEqn.collectDeps fvarIdSet fvarIds type`: the free variables of `type` not yet in the
+/// set, with their own dependencies first.
+pub fn save_eqn_collect_deps(
+    m: &mut MetaM<'_>,
+    set: FVarIdSet,
+    ids: Vec<FVarId>,
+    ty: Expr,
+) -> Res<(FVarIdSet, Vec<FVarId>)> {
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::util::collect_f_vars::StateApi;
+    let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
+        .get()
+        .clone();
+    let s = lean_calls::lean::util::collect_f_vars::collect_f_vars(empty, ty);
+    let found: Vec<FVarId> = s.fvar_set().foldl(Vec::new(), |mut v, k| {
+        v.push(k.clone());
+        v
+    });
+    let used = lean_calls::lean::meta::basic::sort_f_var_ids(m, LArray::from_vec(found))?;
+    let (mut set, mut ids) = (set, ids);
+    for fvar_id in used.iter() {
+        if !set.contains(fvar_cmp, fvar_id) {
+            let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+            (set, ids) = save_eqn_push_decl(m, set, ids, &decl)?;
+        }
+    }
+    Ok((set, ids))
+}
+
+/// `saveEqn.isIrrelevant fvarIdSet type`.
+pub fn entry_save_eqn_is_irrelevant(_m: &mut MetaM<'_>, set: FVarIdSet, ty: &Expr) -> Res<bool> {
+    Ok(save_eqn_is_irrelevant(&set, ty))
+}
+
+/// `saveEqn.pushDecl fvarIdSet fvarIds localDecl`.
+pub fn entry_save_eqn_push_decl(
+    m: &mut MetaM<'_>,
+    set: FVarIdSet,
+    ids: LArray<FVarId>,
+    decl: &lean_types::lean::local_context::LocalDecl,
+) -> Res<lean_types::Prod<FVarIdSet, LArray<FVarId>>> {
+    let (s, v) = save_eqn_push_decl(m, set, ids.iter().cloned().collect(), decl)?;
+    Ok(lean_types::Prod::new(s, LArray::from_vec(v)))
+}
+
+/// `saveEqn.collectDeps fvarIdSet fvarIds type`.
+pub fn entry_save_eqn_collect_deps(
+    m: &mut MetaM<'_>,
+    set: FVarIdSet,
+    ids: LArray<FVarId>,
+    ty: Expr,
+) -> Res<lean_types::Prod<FVarIdSet, LArray<FVarId>>> {
+    let (s, v) = save_eqn_collect_deps(m, set, ids.iter().cloned().collect(), ty)?;
+    Ok(lean_types::Prod::new(s, LArray::from_vec(v)))
+}
+
+crate::name! {
+    ELAB_DEFINITION_EQNS = "Elab.definition.eqns",
+}
+
+/// The declarations of a local context, in order (gaps skipped).
+pub(crate) fn lctx_decls_pub(
+    lctx: &LocalContext,
+) -> Vec<lean_types::lean::local_context::LocalDecl> {
+    lctx_decls(lctx)
+}
+
+fn lctx_decls(lctx: &LocalContext) -> Vec<lean_types::lean::local_context::LocalDecl> {
+    use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_types::lean::local_context::LocalContextApi;
+    lctx.decls().foldl(
+        Vec::new(),
+        |mut v, d: &lean_types::Option<lean_types::lean::local_context::LocalDecl>| {
+            if let Some(d) = d.get() {
+                v.push(d.clone());
+            }
+            v
+        },
+    )
+}
+
+/// `mvarId.getType'`: the goal's type in weak head normal form, metavariables instantiated.
+fn get_type_prime(m: &mut MetaM<'_>, g: &MVarId) -> Res<Expr> {
+    let ty = {
+        use lean_types::lean::metavar_context::MetavarDeclApi;
+        slean_meta::imports::mvar_id_get_decl(m, g.clone())?
+            .r#type()
+            .clone()
+    };
+    let ty = m.whnf(ty)?;
+    Ok(m.instantiate_mvars(ty))
+}
+
+/// `saveEqn mvarId`: the goal's equation, closed over the variables it needs, pushed.
+fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::util::collect_f_vars::StateApi;
+    let ty = with_context(m, g, |m| {
+        let target = get_type_prime(m, g)?;
+        let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
+            .get()
+            .clone();
+        let mut st = lean_calls::lean::util::collect_f_vars::collect_f_vars(empty, target.clone());
+        let decls = lctx_decls(&m.lctx().clone());
+        for decl in decls.iter().rev() {
+            let id = lean_calls::lean::local_context::fvar_id(decl);
+            if st.fvar_set().contains(fvar_cmp, &id) {
+                let dt = m.instantiate_mvars(lean_calls::lean::local_context::r_type(decl));
+                st = lean_calls::lean::util::collect_f_vars::collect_f_vars(st, dt);
+            }
+        }
+        let mut set: FVarIdSet = st.fvar_set().clone();
+        let found: Vec<FVarId> = set.foldl(Vec::new(), |mut v, k| {
+            v.push(k.clone());
+            v
+        });
+        let sorted = lean_calls::lean::meta::basic::sort_f_var_ids(m, LArray::from_vec(found))?;
+        let mut ids: Vec<FVarId> = sorted.iter().cloned().collect();
+        loop {
+            let mut modified = false;
+            for decl in lctx_decls(&m.lctx().clone()) {
+                let id = lean_calls::lean::local_context::fvar_id(&decl);
+                if set.contains(fvar_cmp, &id) {
+                    continue;
+                }
+                let dty = lean_calls::lean::local_context::r_type(&decl);
+                if slean_meta::infer_type::is_prop(m, &dty)? {
+                    let t = m.instantiate_mvars(dty);
+                    if !save_eqn_is_irrelevant(&set, &t) {
+                        modified = true;
+                        (set, ids) = save_eqn_push_decl(m, set, ids, &decl)?;
+                    }
+                }
+            }
+            if !modified {
+                break;
+            }
+        }
+        let xs: Vec<Expr> = ids.iter().map(|i| Expr::fvar(i.clone())).collect();
+        let ty =
+            crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, &xs, target)?;
+        simp_eqn_type(m, &ty)
+    })?;
+    out.push(ty);
+    Ok(())
+}
+
+/// `mkEqnTypes.go mvarId`.
+fn mk_eqn_types_go(
+    m: &mut MetaM<'_>,
+    decl_names: &LArray<Name>,
+    g: MVarId,
+    out: &mut Vec<Expr>,
+) -> Res<()> {
+    let g2 = g.clone();
+    slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+        c(
+            of_str("mkEqnTypes step\n"),
+            lean_types::lean::message::MessageData::of_goal(g2),
+        )
+    })?;
+    if let Some(g) = expand_rhs_q(m, &g)? {
+        return mk_eqn_types_go(m, decl_names, g, out);
+    }
+    let ty = get_type_prime(m, &g)?;
+    if should_use_simp_match(m, &ty)? {
+        if let Some(g) =
+            lean_calls::lean::elab::pre_definition::eqns_utils::simp_match_q(m, g.clone())?
+                .get()
+                .cloned()
+        {
+            return mk_eqn_types_go(m, decl_names, g, out);
+        }
+    }
+    if let Some(gs) = lean_calls::lean::elab::pre_definition::eqns::split_match_q(
+        m,
+        g.clone(),
+        decl_names.clone(),
+    )?
+    .get()
+    .cloned()
+    {
+        for g in gs.iter() {
+            mk_eqn_types_go(m, decl_names, g.clone(), out)?;
+        }
+        return Ok(());
+    }
+    save_eqn(m, &g, out)
+}
+
+/// `mkEqnTypes declNames mvarId`: the equation types of the goal's cases.
+pub fn mk_eqn_types(m: &mut MetaM<'_>, decl_names: &LArray<Name>, g: MVarId) -> Res<LArray<Expr>> {
+    let mut out = Vec::new();
+    mk_eqn_types_go(m, decl_names, g, &mut out)?;
+    Ok(LArray::from_vec(out))
+}
+
+/// `mkEqnTypes declNames mvarId`.
+pub fn entry_mk_eqn_types(
+    m: &mut MetaM<'_>,
+    decl_names: LArray<Name>,
+    g: MVarId,
+) -> Res<LArray<Expr>> {
+    mk_eqn_types(m, &decl_names, g)
+}
+
+// ------------------------------------------------------------------ the `realize…` drivers
+
+use lean_obj::Value as _;
+
+lean_obj::import! {
+    /// `realizeEqnTypes key` (the ported entry's boxed form), as `realizeValue`'s action.
+    pap fn realize_eqn_types_pap(key: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqnTypes___boxed" / 6;
+    /// `realizeEqn declName name type` (the ported entry's boxed form), as `realizeConst`'s action.
+    pap fn realize_eqn_pap(decl_name: lean_obj::Obj, name: lean_obj::Obj, ty: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn___boxed" / 8;
+}
+
+crate::name! {
+    BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive",
+}
+
+/// `withEqnOptions declName x` (Lean's compiled wrapper) around the Rust action `x` over the Lean
+/// values `caps` (the closure's captures, spec 003 FR13).
+fn with_eqn_options<T: lean_obj::Value>(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    caps: Vec<lean_obj::Obj>,
+    x: fn(&mut MetaM<'_>, &[lean_obj::Obj]) -> Res<T>,
+) -> Res<T> {
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        caps,
+        0,
+        move |m, caps, _| x(m, caps).map(|v| v.into_obj()).map_err(|e| e.into_obj()),
+    );
+    lean_calls::lean::meta::eqns::with_eqn_options::<T>(m, decl_name.clone(), k.into_obj())
+}
+
+/// `mkThmOrUnsafeDef thm`.
+pub(crate) fn mk_thm_or_unsafe_def(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    thm: lean_types::lean::declaration::TheoremVal,
+) -> lean_types::lean::declaration::Declaration {
+    use lean_types::lean::declaration::{
+        Declaration, DefinitionSafety, DefinitionVal, DefinitionValApi, ReducibilityHints,
+        TheoremValApi,
+    };
+    let cval = thm.to_constant_val().clone();
+    if lean_calls::lean::environment::has_unsafe(env.clone(), cval.r#type())
+        || lean_calls::lean::environment::has_unsafe(env.clone(), thm.value())
+    {
+        Declaration::defn_decl(DefinitionVal::mk(
+            cval,
+            thm.value().clone(),
+            ReducibilityHints::opaque(),
+            DefinitionSafety::Unsafe,
+            thm.all().clone(),
+        ))
+    } else {
+        Declaration::thm_decl(thm)
+    }
+}
+
+/// `realizeEqnTypes key`: the equation types of `key.declName`'s clique `key.declNames`, under its
+/// equation options and without hygiene.
+pub fn realize_eqn_types(
+    m: &mut MetaM<'_>,
+    key: lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
+) -> Res<lean_types::lean::elab::pre_definition::eqns::EqnTypes> {
+    use lean_types::lean::elab::pre_definition::eqns::{
+        EqnTypes, EqnTypesApi, EqnTypesKey, EqnTypesKeyApi,
+    };
+    let decl_name = key.decl_name().clone();
+    with_eqn_options(m, &decl_name, vec![key.into_obj()], |m, caps| {
+        let key = EqnTypesKey::cast_ref(&caps[0]);
+        let (d, decl_names) = (key.decl_name().clone(), key.decl_names().clone());
+        crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
+            let target = unfold_thm_type(m, &d)?;
+            let types = m.with_new_mctx_depth(false, |m| {
+                m.forall_telescope(target, true, |m, _, target| {
+                    let goal =
+                        lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                            m,
+                            target,
+                            Name::anonymous(),
+                        )?;
+                    let g = lean_calls::lean::expr::mvar_id_bang(&goal);
+                    m.with_reducible(|m| mk_eqn_types(m, &decl_names, g))
+                })
+            })?;
+            Ok(EqnTypes::mk(types))
+        })
+    })
+}
+
+/// `realizeEqn declName name type`: the equation theorem `name : type` of `declName`, proved by
+/// `mkEqnProof` (its unused hypotheses removed), with its `defeq` attribute inferred.
+pub fn realize_eqn(m: &mut MetaM<'_>, decl_name: Name, name: Name, ty: Expr) -> Res<()> {
+    let caps = vec![decl_name.clone().into_obj(), name.into_obj(), ty.into_obj()];
+    with_eqn_options::<lean_obj::Obj>(m, &decl_name, caps, |m, caps| {
+        let d = Name::cast_ref(&caps[0]).clone();
+        let name = Name::cast_ref(&caps[1]).clone();
+        let ty = Expr::cast_ref(&caps[2]).clone();
+        crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
+            use lean_types::lean::declaration::{
+                ConstantVal, ConstantValApi, DefinitionValApi, TheoremVal, TheoremValApi,
+            };
+            let info = crate::elab::pre_definition::util::get_const_info_defn(m, &d)?;
+            let value = lean_calls::lean::elab::pre_definition::eqns::mk_eqn_proof(
+                m,
+                d.clone(),
+                ty.clone(),
+            )?;
+            let (ty2, value2) = remove_unused_eqn_hypotheses(m.inner_mut(), &ty, &value)?;
+            let thm = TheoremVal::mk(
+                ConstantVal::mk(
+                    name.clone(),
+                    info.to_constant_val().level_params().clone(),
+                    ty2,
+                ),
+                value2,
+                lean_types::List::cons(name.clone(), lean_types::List::nil()),
+            );
+            let decl = mk_thm_or_unsafe_def(&m.env(), thm);
+            lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)?;
+            lean_calls::lean::def_eq_attrib::infer_def_eq_attr(m, name.clone())
+        })
+    })
+    .map(|_| ())
+}
+
+/// `mkEqns declName declNames`: the equation theorems of `declName`, their types realized once
+/// per clique and options (`realizeValue`), each theorem realized on demand (`realizeConst`).
+pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> Res<LArray<Name>> {
+    use lean_calls::lean::elab::pre_definition::eqns as compiled;
+    use lean_types::lean::elab::pre_definition::eqns::{EqnTypesApi, EqnTypesKey};
+    let d = decl_name.clone();
+    slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+        c(
+            of_str("mkEqns: "),
+            lean_calls::lean::message::of_const_name(d, false),
+        )
+    })?;
+    let key = EqnTypesKey::mk(decl_name.clone(), decl_names);
+    let realize = realize_eqn_types_pap(key.clone().into_obj());
+    let types: lean_types::lean::elab::pre_definition::eqns::EqnTypes =
+        lean_calls::lean::meta::basic::realize_value(
+            m,
+            compiled::INST_B_EQ_EQN_TYPES_KEY.get().clone(),
+            compiled::INST_HASHABLE_EQN_TYPES_KEY.get().clone(),
+            compiled::INST_TYPE_NAME_EQN_TYPES_KEY.get().clone(),
+            compiled::INST_TYPE_NAME_EQN_TYPES.get().clone(),
+            decl_name.clone(),
+            key,
+            realize.into_obj(),
+        )?;
+    let eqn_types = types.types().clone();
+    let mut thm_names = Vec::with_capacity(eqn_types.len());
+    for (i, ty) in eqn_types.iter().enumerate() {
+        let t = ty.clone();
+        slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+            c(
+                c(
+                    c(
+                        of_str("eqnType["),
+                        crate::elab::pre_definition::util::nat_msg(&lean_obj::Nat::from_u64(
+                            i as u64,
+                        )),
+                    ),
+                    of_str("]: "),
+                ),
+                of_expr(&t),
+            )
+        })?;
+        let suffix = format!(
+            "{}{}",
+            lean_calls::lean::meta::eqns::EQN_THM_SUFFIX_BASE_PREFIX
+                .get()
+                .as_str(),
+            i + 1
+        );
+        let name = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+            m.env(),
+            decl_name.clone(),
+            lean_obj::LString::new(&suffix),
+        );
+        thm_names.push(name.clone());
+        let realize = realize_eqn_pap(
+            decl_name.clone().into_obj(),
+            name.clone().into_obj(),
+            ty.clone().into_obj(),
+        );
+        lean_calls::lean::meta::basic::realize_const(
+            m,
+            decl_name.clone(),
+            name,
+            realize.into_obj(),
+        )?;
+    }
+    Ok(LArray::from_vec(thm_names))
+}
+
+/// `getEqnsFor? declName`: the equation theorems of a recursive definition (its clique's), of a
+/// non-recursive one (fine-grained unless `backward.eqns.nonrecursive` is off, then the one
+/// unfolding theorem), or none for an unknown constant.
+pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Option<LArray<Name>>> {
+    use lean_types::lean::declaration::{ConstantInfoView, DefinitionValApi};
+    if lean_calls::lean::meta::rec_ext::is_recursive_definition(m.core_mut(), decl_name.clone())? {
+        let info =
+            lean_calls::lean::environment::environment_find_q_(m.env(), decl_name.clone(), false);
+        let all = match info.get().map(|ci| ci.view()) {
+            Some(ConstantInfoView::DefnInfo { val }) => val.all().clone(),
+            _ => {
+                let msg = c(
+                    c(
+                        of_str("internal error: recursive definition `"),
+                        lean_calls::lean::message::of_name(decl_name.clone()),
+                    ),
+                    of_str("` is not a definition"),
+                );
+                return throw(m, msg);
+            }
+        };
+        let names = LArray::from_vec(all.iter().cloned().collect());
+        return Ok(lean_types::Option::some(mk_eqns(m, decl_name, names)?));
+    }
+    if !lean_calls::lean::environment::contains(m.env(), decl_name.clone(), true) {
+        return Ok(lean_types::Option::none());
+    }
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    if slean_core::rt::options::get_bool(&opts, BACKWARD_EQNS_NONRECURSIVE.get(), true) {
+        return Ok(lean_types::Option::some(mk_eqns(
+            m,
+            decl_name,
+            LArray::new(),
+        )?));
+    }
+    let eq1 = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+        m.env(),
+        decl_name.clone(),
+        lean_calls::lean::meta::eqns::EQN1_THM_SUFFIX.get().clone(),
+    );
+    let o = lean_calls::lean::meta::eqns::mk_simple_eq_thm(m, decl_name, eq1)?;
+    Ok(match o.get() {
+        Some(n) => lean_types::Option::some(LArray::from_vec(vec![n.clone()])),
+        None => lean_types::Option::none(),
+    })
+}
+
+crate::name! {
+    BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit",
+}
+
+/// `splitMatch? mvarId declNames`: the goal split at the first matcher application
+/// `findMatchToSplit?` picks that `Split.splitMatch` can split (the ones it cannot are skipped),
+/// all of it undone when there is none (`commitWhenSome?`).
+pub fn split_match_q(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    decl_names: LArray<Name>,
+) -> Res<lean_types::Option<lean_types::List<MVarId>>> {
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let saved = m.save_state()?;
+    let r = (|| -> Res<Option<lean_types::List<MVarId>>> {
+        let target = get_type_prime(m, &mvar_id)?;
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        let mut bad: Vec<Expr> = Vec::new();
+        loop {
+            let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+            let deep = slean_core::rt::options::get_bool(
+                &opts,
+                BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT.get(),
+                true,
+            );
+            let env = m.env().clone();
+            let found = find_match_to_split_q(deep, &env, &target, &names, &|x| {
+                bad.iter().any(|b| lean_calls::lean::expr::eqv(b, x))
+            });
+            let Some(e) = found else {
+                let g = mvar_id.clone();
+                slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+                    c(
+                        of_str("did not find term to split\n"),
+                        MessageData::of_goal(g),
+                    )
+                })?;
+                return Ok(None);
+            };
+            match lean_calls::lean::meta::tactic::split::split_match(m, mvar_id.clone(), e.clone())
+            {
+                Ok(gs) => return Ok(Some(gs)),
+                Err(ex) if crate::elab::pre_definition::util::caught(&ex) => {
+                    let e2 = e.clone();
+                    slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+                        c(
+                            c(c(of_str("cannot split "), of_expr(&e2)), of_str("\n")),
+                            lean_calls::lean::exception::to_message_data(ex),
+                        )
+                    })?;
+                    bad.push(e);
+                }
+                Err(ex) => return Err(ex),
+            }
+        }
+    })();
+    match r {
+        Ok(Some(gs)) => Ok(lean_types::Option::some(gs)),
+        Ok(None) => {
+            m.restore(&saved)?;
+            Ok(lean_types::Option::none())
+        }
+        Err(ex) => {
+            m.restore(&saved)?;
+            Err(ex)
+        }
+    }
+}
+
+// ----- `mkEqnProof` and its `go` (the proof loop)
+
+/// `mkEqnProof declName type`: `type` proved, under a fresh metavariable-context depth, by `rfl`
+/// directly or, after the left-hand side is unfolded (`unfoldLHS`), by the `go` loop; traced
+/// under `Elab.definition.eqns`.
+pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
+    use slean_meta::basic::MetaOps as _;
+    let ty_msg = ty.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        ELAB_DEFINITION_EQNS.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, _| {
+            Ok(c(
+                of_str("proving:"),
+                lean_calls::lean::message::indent_expr(ty_msg),
+            ))
+        },
+        |m| {
+            m.with_new_mctx_depth(false, |m| {
+                let main = slean_meta::imports::mk_fresh_expr_mvar(
+                    m,
+                    Some(ty.clone()),
+                    lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
+                    Name::anonymous(),
+                )?;
+                let r = lean_calls::lean::meta::tactic::intro::intros(
+                    m,
+                    lean_calls::lean::expr::mvar_id_bang(&main),
+                )?;
+                let mvar_id = r.snd().clone();
+                // `rfl` before `deltaLHS`, so that no `id` checkpoint enters the proof
+                if lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(
+                    m,
+                    mvar_id.clone(),
+                )? {
+                    slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+                        of_str("proved directly by rfl")
+                    })?;
+                    return Ok(m.instantiate_mvars(main));
+                }
+                let g = unfold_lhs(m, decl_name, &mvar_id)?;
+                mk_eqn_proof_go(m, decl_name, &g)?;
+                Ok(m.instantiate_mvars(main))
+            })
+        },
+        false,
+        "",
+    )
+}
+
+/// `mkEqnProof.go mvarId`: the equation's goal closed by `rfl`, contradiction, splitting the
+/// `match`es and `if`s of its left-hand side, `whnfR`, `simp` (without `dsimp`), `cases` on a
+/// stuck left-hand side or splitting the target, each new goal in turn.
+pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
+    use lean_calls::lean::elab::pre_definition::eqns_utils as eu;
+    use lean_types::lean::message::MessageDataApi as _;
+    use lean_types::lean::meta::tactic::util::TacticResultCNMView;
+    let goal_msg = mvar_id.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        ELAB_DEFINITION_EQNS.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, _| {
+            Ok(c(
+                of_str("step:\n"),
+                lean_types::lean::message::MessageData::of_goal(goal_msg),
+            ))
+        },
+        |m| {
+            if eu::try_u_refl(m, mvar_id.clone())? {
+                return Ok(());
+            }
+            if eu::try_contradiction(m, mvar_id.clone())? {
+                return Ok(());
+            }
+            if let Some(g) = eu::simp_match_q(m, mvar_id.clone())?.get().cloned() {
+                return mk_eqn_proof_go(m, decl_name, &g);
+            }
+            if let Some(g) = eu::simp_if_q(m, mvar_id.clone(), true)?.get().cloned() {
+                return mk_eqn_proof_go(m, decl_name, &g);
+            }
+            if let Some(g) = eu::whnf_reducible_lhs_q(m, mvar_id.clone())?.get().cloned() {
+                return mk_eqn_proof_go(m, decl_name, &g);
+            }
+            // `Simp.mkContext (config := { dsimp := false })`
+            let config = {
+                use lean_types::derive_config::LeanDefault as _;
+                lean_types::init::meta_types::SimpConfig::lean_default().with_dsimp(false)
+            };
+            let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+                m,
+                config,
+                LArray::new(),
+                lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+                    .get()
+                    .clone(),
+                lean_calls::lean::data::options::EMPTY.get().clone(),
+            )?;
+            let r = lean_calls::lean::meta::tactic::simp::main::simp_target_star(
+                m,
+                mvar_id.clone(),
+                ctx,
+                LArray::new(),
+                lean_types::Option::none(),
+                lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                    .get()
+                    .clone(),
+            )?;
+            match r.fst().view() {
+                TacticResultCNMView::Closed => Ok(()),
+                TacticResultCNMView::Modified { mvar_id: g } => {
+                    let g = g.clone();
+                    mk_eqn_proof_go(m, decl_name, &g)
+                }
+                TacticResultCNMView::NoChange => {
+                    if let Some(gs) =
+                        lean_calls::lean::meta::tactic::cases_on_stuck_lhs::cases_on_stuck_lhs_q(
+                            m,
+                            mvar_id.clone(),
+                        )?
+                        .get()
+                        .cloned()
+                    {
+                        for g in gs.iter() {
+                            mk_eqn_proof_go(m, decl_name, g)?;
+                        }
+                        return Ok(());
+                    }
+                    if let Some(gs) = lean_calls::lean::meta::tactic::split::split_target_q(
+                        m,
+                        mvar_id.clone(),
+                        true,
+                        true,
+                    )?
+                    .get()
+                    .cloned()
+                    {
+                        for g in gs.iter() {
+                            mk_eqn_proof_go(m, decl_name, g)?;
+                        }
+                        return Ok(());
+                    }
+                    throw(
+                        m,
+                        c(
+                            c(
+                                c(
+                                    of_str("failed to generate equational theorem for `"),
+                                    lean_calls::lean::message::of_const_name(
+                                        decl_name.clone(),
+                                        false,
+                                    ),
+                                ),
+                                of_str("`\n"),
+                            ),
+                            lean_types::lean::message::MessageData::of_goal(mvar_id.clone()),
+                        ),
+                    )
+                }
+                _ => unreachable!("TacticResultCNM has three constructors"),
+            }
+        },
+        false,
+        "",
+    )
+}
+
+/// `mkEqnProof`, as exported.
+pub fn entry_mk_eqn_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<Expr> {
+    mk_eqn_proof(m, &decl_name, &ty)
+}
+
+/// `mkEqnProof.go`, as exported.
+pub fn entry_mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
+    mk_eqn_proof_go(m, &decl_name, &mvar_id)
+}

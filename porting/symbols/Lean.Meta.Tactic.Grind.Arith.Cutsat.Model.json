@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Cutsat.Model", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Arith.Cutsat.Model","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.embeddingArg?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_embeddingArg_x3f"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_getAssignment_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Cutsat.getAssignment?","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_getAssignment_x3f"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_mkModel___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.mkModel","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_mkModel"}
+]}

@@ -1,0 +1,10 @@
+{"module": "Lean.Server.Snapshots", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Snapshots","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_Snapshots"},
+{"boxed":"l_Lean_Server_Snapshots_Snapshot_endPos___boxed","by_library":{"Lean":10},"decl":"Lean.Server.Snapshots.Snapshot.endPos","form":"call","modules":7,"references":10,"symbol":"l_Lean_Server_Snapshots_Snapshot_endPos"},
+{"boxed":"l_Lean_Server_Snapshots_Snapshot_env___boxed","by_library":{"Batteries":9,"Lean":7},"decl":"Lean.Server.Snapshots.Snapshot.env","form":"call","modules":7,"references":16,"symbol":"l_Lean_Server_Snapshots_Snapshot_env"},
+{"boxed":null,"by_library":{"Batteries":2,"Lean":10},"decl":"Lean.Server.Snapshots.Snapshot.infoTree","form":"call","modules":8,"references":12,"symbol":"l_Lean_Server_Snapshots_Snapshot_infoTree"},
+{"boxed":"l_Lean_Server_Snapshots_Snapshot_msgLog___boxed","by_library":{"Batteries":1},"decl":"Lean.Server.Snapshots.Snapshot.msgLog","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Snapshots_Snapshot_msgLog"},
+{"boxed":"l_Lean_Server_Snapshots_Snapshot_runCommandElabM___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Snapshots.Snapshot.runCommandElabM._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Snapshots_Snapshot_runCommandElabM___redArg"},
+{"boxed":"l_Lean_Server_Snapshots_Snapshot_runCoreM___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Snapshots.Snapshot.runCoreM._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Snapshots_Snapshot_runCoreM___redArg"},
+{"boxed":"l_Lean_Server_Snapshots_Snapshot_runTermElabM___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Snapshots.Snapshot.runTermElabM._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Snapshots_Snapshot_runTermElabM___redArg"}
+]}

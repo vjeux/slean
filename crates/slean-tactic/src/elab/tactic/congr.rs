@@ -1,0 +1,49 @@
+//! `Lean.Elab.Tactic.Congr` (`Lean/Elab/Tactic/Congr.lean`): the `congr` tactic.
+
+use crate::calls;
+use crate::elab::tactic::basic::lift_meta_tactic;
+use crate::elab::tactic::elab_term::throw_unsupported_syntax;
+use crate::names;
+use crate::runtime::TacticResult;
+use crate::syntax;
+use lean_obj::LeanStatic;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::monad::TacticM;
+use lean_types::prelude::*;
+
+static KIND_CONGR: LeanStatic<Name> = LeanStatic::new();
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    KIND_CONGR.set(
+        ["Lean", "Parser", "Tactic", "congr"]
+            .iter()
+            .fold(names::anonymous(), |n, s| {
+                lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+            }),
+    );
+}
+
+/// `evalCongr`: `congr` or `congr n`.
+pub fn eval_congr(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_CONGR.get(), 2) {
+        return throw_unsupported_syntax();
+    }
+    let depth = match syntax::get_optional(&syntax::arg(stx, 1)) {
+        Some(n) => calls::syntax_to_nat(&n),
+        None => 1_000_000,
+    };
+    lift_meta_tactic(t, |m, g| {
+        crate::meta::tactic::congr::congr_n(m, &g, depth, true, true)
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn eval_congr(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_congr(t, &stx)
+    }
+}

@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Sym.Simp.Result", "symbols": [
+{"boxed":null,"by_library":{"Lean":10},"decl":"Lean.Meta.Sym.Simp.Result","form":"init","modules":10,"references":10,"symbol":"initialize_Lean_Meta_Sym_Simp_Result"},
+{"boxed":"l_Lean_Meta_Sym_Simp_Result_getResultExpr___boxed","by_library":{"Lean":24},"decl":"Lean.Meta.Sym.Simp.Result.getResultExpr","form":"call","modules":4,"references":24,"symbol":"l_Lean_Meta_Sym_Simp_Result_getResultExpr"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Sym.Simp.Result.markAsDone","form":"call","modules":2,"references":6,"symbol":"l_Lean_Meta_Sym_Simp_Result_markAsDone"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.Result.markAsNotDone","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_Result_markAsNotDone"},
+{"boxed":"l_Lean_Meta_Sym_Simp_mkEqTrans___boxed","by_library":{"Lean":58},"decl":"Lean.Meta.Sym.Simp.mkEqTrans","form":"call","modules":16,"references":58,"symbol":"l_Lean_Meta_Sym_Simp_mkEqTrans"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.mkEqTransResult._boxed","form":"closure","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_mkEqTransResult___boxed"}
+]}

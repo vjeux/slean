@@ -1,0 +1,3 @@
+{"module": "Lean.Parser", "symbols": [
+{"boxed":null,"by_library":{"Lake":2,"Lean":3,"ProofWidgets":1},"decl":"Lean.Parser","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Parser"}
+]}

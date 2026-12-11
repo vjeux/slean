@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.LetToHave", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.LetToHave","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_LetToHave"},
+{"boxed":"l_Lean_Meta_letToHave___boxed","by_library":{"Lean":19},"decl":"Lean.Meta.letToHave","form":"call","modules":12,"references":19,"symbol":"l_Lean_Meta_letToHave"}
+]}

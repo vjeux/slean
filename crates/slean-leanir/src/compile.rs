@@ -1,0 +1,138 @@
+//! The compilation `leanir` resumes (`src/LeanIR.lean`): the declarations `lean` postponed, each
+//! compiled in `CoreM` with its traces turned into messages, and the C code of the module.
+
+use crate::import::core_run;
+use lean_calls::lean as lc;
+use lean_containers::tree_map::TreeMapExt as _;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::options::Options;
+use lean_types::lean::environment::{LeanEnvironment as Environment, PersistentEnvExtension};
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CoreM;
+use slean_core::rt::core_m::CoreOps as _;
+
+type IoError = lean_types::init::system::io_error::Error;
+type IoResult<T> = Result<T, IoError>;
+
+lean_obj::import! {
+    /// `addTraceAsMessages` in `CoreM` (`Lean.CoreM`'s specialization).
+    fn add_trace_as_messages(m: &mut CoreM<'_>) -> Result<Obj, Exception> =
+        "l_Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0"(m..2);
+    /// `logError` in `CoreM` (`Lean.CoreM`'s specialization).
+    fn log_error(m: &mut CoreM<'_>, msg: Obj) -> Result<Obj, Exception> =
+        "l_Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1"(msg, m..2);
+    /// `SimplePersistentEnvExtension.setState ext env s`.
+    fn simple_set_state(ext: Obj, env: Environment, s: Obj) -> Environment = "l_Lean_SimplePersistentEnvExtension_setState___redArg";
+}
+
+fn eprint_messages(msgs: &lean_types::lean::message::MessageLog) -> IoResult<()> {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::message::MessageLogApi as _;
+    let mut err = Ok(());
+    msgs.unreported().foldl((), |(), msg| {
+        if err.is_ok() {
+            let s = slean_data::vocab::message_format::message_to_string_full(msg.clone(), false);
+            err = crate::leanir::eprintln(s.as_str());
+        }
+    });
+    err
+}
+
+/// The module's postponed declarations compiled (`resumeCompilation`) in `CoreM` over
+/// `{ fileName := irFile, fileMap := default, options := opts }` and `{ env }`; the messages
+/// printed as they come; an exception other than an interrupt logged. Returns the environment and
+/// whether errors were logged.
+pub(crate) fn compile_postponed(
+    env: Environment,
+    ir_file: &str,
+    opts: &Options,
+    mod_idx: &Nat,
+) -> IoResult<(Environment, bool)> {
+    use lean_types::lean::core_m::StateApi as _;
+    let ext = lc::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT
+        .get()
+        .clone();
+    let decls = lc::environment::get_module_entries(
+        lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(1)),
+        &PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone()),
+        &env,
+        mod_idx,
+        OLEAN_EXPORTED,
+    );
+    let decls: Vec<Obj> = decls.iter().cloned().collect();
+    let (r, s) = core_run(env, ir_file, opts, Nat::from_u64(0), |m| -> IoResult<()> {
+        let body = |m: &mut CoreM<'_>| -> Result<IoResult<()>, Exception> {
+            // The postponed declarations by name, as the extension's state.
+            let mut map =
+                lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::from_obj(
+                    Obj::boxed(1),
+                );
+            for e in &decls {
+                for n in decl_names(e).iter() {
+                    map = map.insert(
+                        |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),
+                        n.clone(),
+                        e.clone(),
+                    );
+                }
+            }
+            let ext2 = ext.clone();
+            m.modify_env(|env| simple_set_state(ext2, env, map.into_obj()));
+            for e in &decls {
+                for n in decl_names(e).iter() {
+                    let opts = m.options().clone();
+                    let r = lc::compiler::lcnf::main::resume_compilation(m, n.clone(), opts);
+                    add_trace_as_messages(m)?;
+                    r?;
+                }
+                let log = lc::core_m::get_and_empty_message_log(m)?;
+                if let Err(e) = eprint_messages(&log) {
+                    return Ok(Err(e));
+                }
+            }
+            Ok(Ok(()))
+        };
+        match body(m) {
+            Ok(r) => r,
+            Err(e) => {
+                if !slean_env::exception::is_interrupt(&e) {
+                    let msg = slean_env::exception::to_message_data(e.clone());
+                    // `logError` in `CoreM` does not throw.
+                    let _ = log_error(m, msg.into_obj());
+                }
+                Ok(())
+            }
+        }
+    });
+    r?;
+    eprint_messages(s.messages())?;
+    let failed = lean_calls::lean::message::has_errors(s.messages());
+    Ok((s.env().clone(), failed))
+}
+
+/// `getModuleEntries`' default level: `OLeanLevel.exported`.
+const OLEAN_EXPORTED: u8 = 0;
+
+/// `PostponedCompileDecls.declNames`.
+fn decl_names(e: &Obj) -> LArray<Name> {
+    LArray::<Name>::cast_ref(e.ctor().expect("a PostponedCompileDecls").field(0)).clone()
+}
+
+/// `Compiler.LCNF.emitC modName |>.toIO' { fileName := irFile, fileMap := default } { env }`.
+pub(crate) fn emit_c(env: Environment, mod_name: Name, ir_file: &str) -> IoResult<LString> {
+    let opts = lc::data::options::EMPTY.get().clone();
+    let init = lean_calls::init::system::io::get_num_heartbeats();
+    let (r, _) = core_run(env, ir_file, &opts, init, |m| {
+        slean_compiler_ir::compiler::lcnf::emit_c::emit_c(m, mod_name)
+    });
+    r.map_err(|e| {
+        let msg = slean_data::vocab::message_format::message_to_string(
+            slean_env::exception::to_message_data(e.clone()),
+        );
+        lean_calls::init::system::io_error::user_error(msg)
+    })
+}
+
+#[allow(dead_code)]
+fn _value(_: impl Value) {}

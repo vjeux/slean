@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Sym.Simp.Discharger", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Sym.Simp.Discharger","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Sym_Simp_Discharger"},
+{"boxed":null,"by_library":{"Lean":11},"decl":"Lean.Meta.Sym.Simp.dischargeNone._boxed","form":"closure","modules":11,"references":11,"symbol":"l_Lean_Meta_Sym_Simp_dischargeNone___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Simp_dischargeNone___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.dischargeNone._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_dischargeNone___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.dischargeSimpSelf._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_dischargeSimpSelf___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.mkDischargerFromSimproc._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_mkDischargerFromSimproc___boxed"}
+]}

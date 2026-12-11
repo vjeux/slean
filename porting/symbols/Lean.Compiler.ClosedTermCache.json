@@ -1,0 +1,6 @@
+{"module": "Lean.Compiler.ClosedTermCache", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Compiler.ClosedTermCache","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Compiler_ClosedTermCache"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.cacheClosedTermName","form":"call","modules":1,"references":1,"symbol":"l_Lean_cacheClosedTermName"},
+{"boxed":"l_Lean_getClosedTermName_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.getClosedTermName?","form":"call","modules":1,"references":1,"symbol":"l_Lean_getClosedTermName_x3f"},
+{"boxed":"l_Lean_isClosedTermName___boxed","by_library":{"Lean":5},"decl":"Lean.isClosedTermName","form":"call","modules":2,"references":5,"symbol":"l_Lean_isClosedTermName"}
+]}

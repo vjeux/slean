@@ -1,0 +1,11 @@
+{"module": "Lean.Meta.Match.MatchEqsExt", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Match.MatchEqsExt","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Match_MatchEqsExt"},
+{"boxed":"l_Lean_Meta_Match_MatchEqns_size___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Match.MatchEqns.size","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Match_MatchEqns_size"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Match.getEquationsFor._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Match_getEquationsFor___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Match.instInhabitedMatchEqnsExtState.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Match_instInhabitedMatchEqnsExtState_default"},
+{"boxed":"l_Lean_Meta_Match_isMatchEqnTheorem___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Match.isMatchEqnTheorem","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Match_isMatchEqnTheorem"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Match.matchEqnsExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Match_matchEqnsExt"},
+{"boxed":"l_Lean_Meta_Match_registerMatchEqns___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Match.registerMatchEqns._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Match_registerMatchEqns___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Match.genMatchCongrEqns","form":"extern","modules":2,"references":2,"symbol":"lean_get_congr_match_equations_for"},
+{"boxed":null,"by_library":{"Lean":10},"decl":"Lean.Meta.Match.getEquationsFor","form":"extern","modules":8,"references":10,"symbol":"lean_get_match_equations_for"}
+]}

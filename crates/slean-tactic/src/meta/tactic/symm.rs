@@ -1,0 +1,237 @@
+//! `Lean.Meta.Tactic.Symm` (`Lean/Meta/Tactic/Symm.lean`): `@[symm]` lemmas applied to terms and
+//! goals (`Expr.getSymmLems`, `Expr.applySymm`, `MVarId.applySymm`, `MVarId.applySymmAt`,
+//! `MVarId.symmSaturate`).
+//!
+//! Not ported (the compiled originals run): the `@[symm]` attribute and its extension.
+
+use crate::calls;
+use crate::meta::tactic::util::{get_tag, get_type, set_tag, throw_error};
+
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+use slean_meta::basic::{LocalDeclExt, MetaOps, TransparencyMode};
+use slean_meta::imports::MetaResult;
+
+/// `tgt.getSymmLems`: the `@[symm]` lemmas for the relation of `tgt : r a b`.
+pub fn get_symm_lems(m: &mut MetaM<'_>, tgt: &Expr) -> MetaResult<Vec<Name>> {
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
+    type Tree = lean_types::lean::meta::discr_tree::types::DiscrTree<Name>;
+    let rel = match tgt.view() {
+        ExprView::App { r#fn, .. } => match r#fn.view() {
+            ExprView::App { r#fn: rel, .. } => Some(rel.clone()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let Some(rel) = rel else {
+        let msg = m!(
+            "Symmetry lemmas only apply to binary relations, not",
+            indent_expr(tgt)
+        );
+        return throw_error(m, msg);
+    };
+    let ext: ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, Tree> =
+        ScopedEnvExtension::from_obj(lean_calls::lean::meta::tactic::symm::SYMM_EXT.get().clone());
+    let inh = lean_calls::lean::meta::discr_tree::basic::inst_inhabited::<Name>();
+    let async_mode = ext.ext().to_env_extension().async_mode();
+    let tree: Tree =
+        lean_calls::lean::scoped_env_extension::get_state(&inh, &ext, m.env(), async_mode, false);
+    Ok(
+        lean_calls::lean::meta::discr_tree::main::get_match(m, &tree, rel)?
+            .iter()
+            .cloned()
+            .collect(),
+    )
+}
+
+fn no_lemma_error<T>(m: &mut MetaM<'_>, tgt: &Expr) -> MetaResult<T> {
+    let note = lean_calls::lean::message::note(m!(
+        "Additional symmetry lemmas can be registered using the `[symm]` attribute"
+    ));
+    let msg = calls::message_append(
+        m!("No applicable symmetry lemma found for", indent_expr(tgt)),
+        note,
+    );
+    throw_error(m, msg)
+}
+
+/// `lems.toList.firstM act <|> throwError …`: MetaM's `<|>` restores the state between
+/// alternatives.
+fn first_m<R>(
+    m: &mut MetaM<'_>,
+    lems: &[Name],
+    tgt: &Expr,
+    mut act: impl FnMut(&mut MetaM<'_>, &Name) -> MetaResult<R>,
+) -> MetaResult<R> {
+    for lem in lems {
+        let s = m.save_state()?;
+        match act(m, lem) {
+            Ok(r) => return Ok(r),
+            Err(_) => m.restore(&s)?,
+        }
+    }
+    // `firstM` on an empty list is `failure`; the outer `<|>` restores and throws the message.
+    no_lemma_error(m, tgt)
+}
+
+fn failure<T>(m: &mut MetaM<'_>) -> MetaResult<T> {
+    throw_error(m, calls::string_to_message_data("failed"))
+}
+
+/// `e.applySymm`: a proof of `b ~ a` from `e : a ~ b`.
+pub fn expr_apply_symm(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+    let ty = m.infer_type(e.clone())?;
+    let tgt = m.instantiate_mvars(ty);
+    let lems = get_symm_lems(m, &tgt)?;
+    let s = m.save_state()?;
+    first_m(m, &lems, &tgt, |m, lem| {
+        m.restore(&s)?;
+        let c = calls::mk_const_with_fresh_mvar_levels(m, lem.clone())?;
+        let ct = m.infer_type(c.clone())?;
+        let (args, _, body) = m.with_transparency(TransparencyMode::Reducible, |m| {
+            calls::forall_meta_telescope_reducing(m, ct, None)
+        })?;
+        let Some(last) = args.last().cloned() else {
+            return failure(m);
+        };
+        if !m.is_def_eq(last, e.clone())? {
+            return failure(m);
+        }
+        let body = m.instantiate_mvars(body);
+        calls::mk_expected_type_hint(m, crate::expr_util::mk_app_n(c, args), body)
+    })
+}
+
+/// `g.applySymm`: `g : a ~ b` to a goal `b ~ a`.
+pub fn mvar_apply_symm(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MVarId> {
+    let ty = get_type(m, g)?;
+    let tgt = lean_calls::lean::expr::cleanup_annotations(m.instantiate_mvars(ty));
+    let lems = get_symm_lems(m, &tgt)?;
+    first_m(m, &lems, &tgt, |m, lem| {
+        let c = calls::mk_const_with_fresh_mvar_levels(m, lem.clone())?;
+        let ct = m.infer_type(c.clone())?;
+        let (args, _, body) = m.with_transparency(TransparencyMode::Reducible, |m| {
+            calls::forall_meta_telescope_reducing(m, ct, None)
+        })?;
+        let gt = get_type(m, g)?;
+        if !m.is_def_eq(gt, body)? {
+            return failure(m);
+        }
+        let Some(last) = args.last().cloned() else {
+            return failure(m);
+        };
+        calls::assign(m, g, crate::expr_util::mk_app_n(c, args));
+        let ExprView::Mvar { mvar_id: g2 } = last.view() else {
+            // `args.back!.mvarId!` panics on a non-metavariable; the telescope only makes these.
+            return failure(m);
+        };
+        let g2 = g2.clone();
+        let tag = get_tag(m, g)?;
+        set_tag(m, &g2, tag);
+        Ok(g2)
+    })
+}
+
+/// `g.applySymmAt h`: the hypothesis `h : a ~ b` replaced by `b ~ a`.
+pub fn apply_symm_at(m: &mut MetaM<'_>, h: &FVarId, g: &MVarId) -> MetaResult<MVarId> {
+    let h2 = expr_apply_symm(m, &Expr::fvar(h.clone()))?;
+    let r = crate::meta::tactic::replace::replace(m, g, h, h2, None, None)?;
+    Ok(r.mvar_id)
+}
+
+/// `g.symmSaturate`: `h_symm : b ~ a` added for each hypothesis `h : a ~ b` with a `@[symm]`
+/// lemma, unless an equal type is already there.
+pub fn symm_saturate(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MVarId> {
+    m.with_mvar_context(g, |m| {
+        let mut g2 = g.clone();
+        let hyps: Vec<Expr> = calls::lctx_decls(&m.lctx())
+            .iter()
+            .filter(|d| !d.is_implementation_detail())
+            .map(|d| Expr::fvar(d.fvar_id().clone()))
+            .collect();
+        let mut types = Vec::new();
+        for h in &hyps {
+            types.push(m.infer_type(h.clone())?);
+        }
+        for h in &hyps {
+            let r = lean_obj::except::try_catch(
+                m,
+                |m| {
+                    let symm = expr_apply_symm(m, h)?;
+                    let symm_type = m.infer_type(symm.clone())?;
+                    let mut found = false;
+                    for t in &types {
+                        if m.is_def_eq(symm_type.clone(), t.clone())? {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if !found {
+                        let ExprView::Fvar { fvar_id } = h.view() else {
+                            unreachable!("a local hypothesis");
+                        };
+                        let user_name = match m.get_fvar_decl(fvar_id)?.view() {
+                            lean_types::lean::local_context::LocalDeclView::Cdecl {
+                                user_name,
+                                ..
+                            }
+                            | lean_types::lean::local_context::LocalDeclView::Ldecl {
+                                user_name,
+                                ..
+                            } => user_name.clone(),
+                            _ => unreachable!(),
+                        };
+                        let name = lean_calls::init::meta::defs::append_after(
+                            user_name,
+                            lean_obj::LString::new("_symm"),
+                        );
+                        let (_, g3) = crate::meta::tactic::assert::note(m, &g2, name, symm, None)?;
+                        return Ok(Some(g3));
+                    }
+                    Ok(None)
+                },
+                |_, _| Ok(None),
+            )?;
+            if let Some(g3) = r {
+                g2 = g3;
+            }
+        }
+        Ok(g2)
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+    use lean_obj::LArray;
+
+    pub fn get_symm_lems(m: &mut MetaM<'_>, tgt: Expr) -> MetaResult<LArray<Name>> {
+        crate::init_ports();
+        Ok(LArray::from_vec(super::get_symm_lems(m, &tgt)?))
+    }
+
+    pub fn expr_apply_symm(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::expr_apply_symm(m, &e)
+    }
+
+    pub fn mvar_apply_symm(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::mvar_apply_symm(m, &g)
+    }
+
+    pub fn apply_symm_at(m: &mut MetaM<'_>, h: FVarId, g: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::apply_symm_at(m, &h, &g)
+    }
+
+    pub fn symm_saturate(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::symm_saturate(m, &g)
+    }
+}

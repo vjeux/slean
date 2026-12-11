@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.KAbstract", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.KAbstract","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_KAbstract"},
+{"boxed":"l_Lean_Meta_kabstract___boxed","by_library":{"Lean":20,"Mathlib":4},"decl":"Lean.Meta.kabstract","form":"call","modules":14,"references":24,"symbol":"l_Lean_Meta_kabstract"}
+]}

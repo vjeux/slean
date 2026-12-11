@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.Arg", "symbols": [
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.Arg","form":"init","modules":2,"references":2,"symbol":"initialize_Lean_Elab_Arg"},
+{"boxed":"l_Lean_Elab_Term_addNamedArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Term.addNamedArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Term_addNamedArg"},
+{"boxed":"l_Lean_Elab_Term_expandApp___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Term.expandApp","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_Term_expandApp"},
+{"boxed":"l_Lean_Elab_Term_expandArgs___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Term.expandArgs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Term_expandArgs"}
+]}

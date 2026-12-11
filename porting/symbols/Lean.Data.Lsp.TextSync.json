@@ -1,0 +1,11 @@
+{"module": "Lean.Data.Lsp.TextSync", "symbols": [
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Data.Lsp.TextSync","form":"init","modules":2,"references":2,"symbol":"initialize_Lean_Data_Lsp_TextSync"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Lsp.instFromJsonDidChangeTextDocumentParams.fromJson","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Lsp_instFromJsonDidChangeTextDocumentParams_fromJson"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.instFromJsonDidCloseTextDocumentParams.fromJson","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Lsp_instFromJsonDidCloseTextDocumentParams_fromJson"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.instFromJsonDidSaveTextDocumentParams.fromJson","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Lsp_instFromJsonDidSaveTextDocumentParams_fromJson"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.instFromJsonTextDocumentSyncOptions.fromJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_instFromJsonTextDocumentSyncOptions_fromJson"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Lsp.instToJsonDidChangeTextDocumentParams.toJson","form":"call","modules":2,"references":2,"symbol":"l_Lean_Lsp_instToJsonDidChangeTextDocumentParams_toJson"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.instToJsonDidCloseTextDocumentParams.toJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_instToJsonDidCloseTextDocumentParams_toJson"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.instToJsonDidOpenTextDocumentParams.toJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_instToJsonDidOpenTextDocumentParams_toJson"},
+{"boxed":"l_Lean_Lsp_instToJsonTextDocumentSyncOptions_toJson___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.instToJsonTextDocumentSyncOptions.toJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_instToJsonTextDocumentSyncOptions_toJson"}
+]}

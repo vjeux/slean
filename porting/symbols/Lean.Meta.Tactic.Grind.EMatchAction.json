@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.EMatchAction", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.EMatchAction","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_EMatchAction"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Action.instantiate._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Action_instantiate___boxed"}
+]}

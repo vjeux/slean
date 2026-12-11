@@ -1,0 +1,7 @@
+{"module": "Lake.Config.LeanExe", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Config.LeanExe","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Config_LeanExe"},
+{"boxed":"l_Lake_LeanExeConfig_toLeanLibConfig___redArg___boxed","by_library":{"Lake":3},"decl":"Lake.LeanExeConfig.toLeanLibConfig._redArg","form":"call","modules":2,"references":3,"symbol":"l_Lake_LeanExeConfig_toLeanLibConfig___redArg"},
+{"boxed":"l_Lake_LeanExe_exeOnlyLinkArgs___boxed","by_library":{"Lake":1},"decl":"Lake.LeanExe.exeOnlyLinkArgs","form":"call","modules":1,"references":1,"symbol":"l_Lake_LeanExe_exeOnlyLinkArgs"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Package.findModuleBySrc?","form":"call","modules":1,"references":1,"symbol":"l_Lake_Package_findModuleBySrc_x3f"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Package.findTargetModule?","form":"call","modules":2,"references":3,"symbol":"l_Lake_Package_findTargetModule_x3f"}
+]}

@@ -1,0 +1,8 @@
+{"module": "Lean.Elab.RecAppSyntax", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Elab.RecAppSyntax","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Elab_RecAppSyntax"},
+{"boxed":"l_Lean_MData_isRecApp___boxed","by_library":{"Lean":2},"decl":"Lean.MData.isRecApp","form":"call","modules":2,"references":2,"symbol":"l_Lean_MData_isRecApp"},
+{"boxed":"l_Lean_getRecAppSyntax_x3f___boxed","by_library":{"Lean":6},"decl":"Lean.getRecAppSyntax?","form":"call","modules":5,"references":6,"symbol":"l_Lean_getRecAppSyntax_x3f"},
+{"boxed":"l_Lean_hasRecAppSyntax___boxed","by_library":{"Lean":1},"decl":"Lean.hasRecAppSyntax","form":"call","modules":1,"references":1,"symbol":"l_Lean_hasRecAppSyntax"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.hasRecAppSyntax._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_hasRecAppSyntax___boxed"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.mkRecAppWithSyntax","form":"call","modules":2,"references":2,"symbol":"l_Lean_mkRecAppWithSyntax"}
+]}

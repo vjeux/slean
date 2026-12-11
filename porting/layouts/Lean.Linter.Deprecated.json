@@ -1,0 +1,3 @@
+{"module": "Lean.Linter.Deprecated", "types": [
+{"ctors":[{"built_by":{"Lean.Linter.Deprecated":3},"ctor":"Lean.Linter.DeprecationEntry.mk","field_reads":{"newName?":{"Lean.Linter.Deprecated":3,"Lean.Server.Completion.CompletionResolution":1},"since?":{"Mathlib.Tactic.Linter.FindDeprecations":1,"Mathlib.Tactic.Linter.Lint":1},"text?":{"Lean.Linter.Deprecated":1,"Lean.Server.Completion.CompletionResolution":1}},"fields":["newName?","text?","since?"],"matched_by":{"Lean.Linter.Deprecated":3,"Lean.Server.Completion.CompletionResolution":1,"Mathlib.Tactic.Linter.FindDeprecations":1,"Mathlib.Tactic.Linter.Lint":1}}],"type":"Lean.Linter.DeprecationEntry"}
+]}

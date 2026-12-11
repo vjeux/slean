@@ -1,0 +1,363 @@
+//! `Lean.Elab.Tactic.Split` (`Lean/Elab/Tactic/Split.lean`): the `split` tactic and its error
+//! helpers (the `where` functions, with their lazy hints); `throwTermUnsupported`, whose hint
+//! quotes `split at h`, is the compiled original.
+
+use crate::elab::tactic::basic::lift_meta_tactic;
+use crate::elab::tactic::elab_term::get_fvar_id;
+use crate::elab::tactic::location::expand_opt_location;
+use crate::names;
+use crate::runtime::TacticResult;
+use crate::syntax;
+use lean_calls::lean::elab::tactic::split as split_calls;
+use lean_calls::lean::meta::tactic::split::{split_local_decl_q, split_target_q};
+use lean_obj::{LArray, LeanStatic};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::tactic::location::LocationView;
+use lean_types::lean::expr::{FVarId, MVarId};
+use lean_types::monad::TacticM;
+use lean_types::prelude::*;
+
+static KIND_SPLIT: LeanStatic<Name> = LeanStatic::new();
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    KIND_SPLIT.set(
+        ["Lean", "Parser", "Tactic", "split"]
+            .iter()
+            .fold(names::anonymous(), |n, s| {
+                lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+            }),
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The `where` helpers of `evalSplit`: the failure messages and their lazy hints (tactic-meta
+// track, module handed over by tactics). `throwTermUnsupported` (its hint quotes `split at h`)
+// stays compiled.
+
+fn dotted(s: &str) -> Name {
+    s.split('.').fold(names::anonymous(), |n, p| {
+        Name::str(n, lean_obj::LString::new(p))
+    })
+}
+
+use lean_obj::Value as _;
+
+fn msg(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+}
+
+fn cat(
+    parts: Vec<lean_types::lean::message::MessageData>,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    parts
+        .into_iter()
+        .reduce(MessageData::compose)
+        .unwrap_or_else(|| msg(""))
+}
+
+fn nil() -> lean_types::lean::message::MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    lean_calls::lean::message::of_format(Format::nil())
+}
+
+/// `traceHint`: `.ofLazyM`, the hint to turn `trace.split.failure` on when it is off.
+pub fn trace_hint() -> lean_types::lean::message::MessageData {
+    let f = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        0,
+        |m, _| {
+            let opts = slean_core::rt::core_m::CoreOps::options(m.inner());
+            let on = slean_core::rt::options::get_bool(opts, &dotted("trace.split.failure"), false);
+            let r = if !on {
+                lean_calls::lean::message::hint_prime(msg(
+                    "Use `set_option trace.split.failure true` to display additional diagnostic information",
+                ))
+            } else {
+                nil()
+            };
+            Ok(r.into_obj())
+        },
+    );
+    lean_calls::lean::meta::basic::of_lazy_m(f.into_obj(), LArray::new())
+}
+
+/// `mkCasesHint type`: `.ofLazyM`, the hint to use `cases` on a conjunction, pair or structure.
+pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData {
+    let f = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![ty.clone().into_obj()],
+        0,
+        |m, caps, _| {
+            use lean_types::lean::expr::{Expr, ExprView};
+            let ty = Expr::cast_ref(&caps[0]);
+            let is_fn_structure_const = |t: &Expr| -> bool {
+                if let ExprView::Const { decl_name, .. } =
+                    lean_calls::lean::expr::get_app_fn(t).view()
+                {
+                    let env = slean_core::rt::core_m::CoreOps::env(m.inner());
+                    slean_env::structure::is_structure(env.clone(), decl_name.clone())
+                        && !slean_env::structure::get_structure_fields(env, decl_name.clone())
+                            .is_empty()
+                } else {
+                    false
+                }
+            };
+            let kind = if lean_calls::lean::expr::is_app_of(ty, &dotted("And")) {
+                Some("conjunction")
+            } else if lean_calls::lean::expr::is_app_of(ty, &dotted("Prod")) {
+                Some("pair")
+            } else if is_fn_structure_const(&lean_calls::lean::expr::get_app_fn(ty)) {
+                Some("structure")
+            } else {
+                None
+            };
+            let r = match kind {
+                Some(k) => lean_calls::lean::message::hint_prime(msg(&format!(
+                    "If you meant to destruct this {k}, use the `cases` tactic instead"
+                ))),
+                None => nil(),
+            };
+            Ok(r.into_obj())
+        },
+    );
+    lean_calls::lean::meta::basic::of_lazy_m(f.into_obj(), LArray::new())
+}
+
+/// `throwCouldNotSplitGoal mvarId`.
+pub fn throw_could_not_split_goal(
+    m: &mut lean_types::monad::MetaM<'_>,
+    g: &MVarId,
+) -> crate::runtime::TacticResult<List<MVarId>> {
+    let ty = crate::meta::tactic::util::get_type(m, g)?;
+    let text = cat(vec![
+        msg("Could not split an `if` or `match` expression in the goal"),
+        mk_cases_hint(&ty),
+        trace_hint(),
+    ]);
+    crate::meta::tactic::util::throw_tactic_ex(m, &names::simple("split"), g, Some(&text))
+}
+
+/// `throwCouldNotSplitHyp fvarId mvarId`.
+pub fn throw_could_not_split_hyp(
+    m: &mut lean_types::monad::MetaM<'_>,
+    fvar_id: &FVarId,
+    g: &MVarId,
+) -> crate::runtime::TacticResult<List<MVarId>> {
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    let fvar_type = lean_calls::lean::meta::basic::get_type(m, fvar_id.clone())?;
+    let text = cat(vec![
+        msg("Could not split an `if` or `match` expression in the type"),
+        lean_calls::lean::message::inline_expr(fvar_type.clone(), lean_obj::Nat::small(30)),
+        msg("of `"),
+        lean_calls::lean::message::of_expr(Expr::fvar(fvar_id.clone())),
+        msg("`"),
+        mk_cases_hint(&fvar_type),
+        trace_hint(),
+    ]);
+    crate::meta::tactic::util::throw_tactic_ex(m, &names::simple("split"), g, Some(&text))
+}
+
+/// `throwCouldNotSplitWildcard fvarIds mvarId`.
+pub fn throw_could_not_split_wildcard<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    fvar_ids: &LArray<FVarId>,
+    g: &MVarId,
+) -> crate::runtime::TacticResult<T> {
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    let note = lean_calls::lean::message::note(msg(
+        "`split at *` does not attempt to split at non-propositional hypotheses or those on which other hypotheses depend. It may still be possible to manually split a hypothesis using `split at`",
+    ));
+    let text = if !fvar_ids.is_empty() {
+        let fvar_msgs: Vec<_> = fvar_ids
+            .iter()
+            .map(|f| {
+                cat(vec![
+                    msg("`"),
+                    lean_calls::lean::message::of_expr(Expr::fvar(f.clone())),
+                    msg("`"),
+                ])
+            })
+            .collect();
+        let joined = lean_calls::lean::message::join_sep(List::from_vec(fvar_msgs), msg(", "));
+        cat(vec![
+            msg("Could not split the goal or any of the following hypotheses: "),
+            joined,
+            note,
+            trace_hint(),
+        ])
+    } else {
+        cat(vec![
+            msg(
+                "Could not split the goal, and no hypotheses that could be automatically split were found",
+            ),
+            note,
+            trace_hint(),
+        ])
+    };
+    crate::meta::tactic::util::throw_tactic_ex(m, &names::simple("split"), g, Some(&text))
+}
+
+/// `throwMultipleLocationsAt stx simplifyTarget hyps`.
+pub fn throw_multiple_locations_at<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    stx: &Syntax,
+    simplify_target: bool,
+    hyps: &LArray<Syntax>,
+) -> crate::runtime::TacticResult<T> {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let goal_str = if simplify_target { "the goal and " } else { "" };
+    let hyp_msgs: Vec<MessageData> = hyps
+        .iter()
+        .map(|h| {
+            cat(vec![
+                msg("`"),
+                lean_calls::lean::message::of_syntax(h.clone()),
+                msg("`"),
+            ])
+        })
+        .collect();
+    let hyps_str = MessageData::compose(
+        if hyps.len() == 1 {
+            msg("hypothesis")
+        } else {
+            msg("hypotheses")
+        },
+        lean_calls::lean::message::and_list(List::from_vec(hyp_msgs)),
+    );
+    let text = cat(vec![
+        msg("Tactic `split` failed: Specifying multiple targets ("),
+        msg(goal_str),
+        hyps_str,
+        msg(") is not supported"),
+        lean_calls::lean::message::hint_prime(msg(
+            "Specify a single target to split, or use `split at *` to split the first target that can be automatically split",
+        )),
+    ]);
+    crate::calls::throw_error_at(m, stx, text)
+}
+
+/// `evalSplit`: `split`, `split at h` or `split at *`.
+pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    // `split $t:term $[at $loc]?`: a term to split is not supported.
+    if syntax::is_node_of(stx, KIND_SPLIT.get(), 3) {
+        if let Some(term) = syntax::get_optional(&syntax::arg(stx, 1)) {
+            let loc = syntax::get_optional(&syntax::arg(stx, 2)).map(|l| syntax::arg(&l, 1));
+            let loc = match loc {
+                Some(l) => lean_types::Option::some(l),
+                None => lean_types::Option::none(),
+            };
+            // A `TSyntax` is its syntax at runtime.
+            let tsyn =
+                lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(term));
+            return split_calls::throw_term_unsupported(t, tsyn, loc).map(drop);
+        }
+    }
+    let loc_stx = syntax::arg(stx, 2);
+    let loc = expand_opt_location(&loc_stx);
+    match loc.view() {
+        LocationView::Targets {
+            hypotheses,
+            r#type: simplify_target,
+        } => {
+            let hyps: Vec<Syntax> = hypotheses.iter().cloned().collect();
+            if (!hyps.is_empty() && simplify_target) || hyps.len() > 1 {
+                return throw_multiple_locations_at::<()>(
+                    t.inner_mut().inner_mut(),
+                    &loc_stx,
+                    simplify_target,
+                    &LArray::from_vec(hyps),
+                );
+            }
+            if simplify_target {
+                lift_meta_tactic(t, |m, g| {
+                    match split_target_q(m, g.clone(), true, false)?.get() {
+                        Some(gs) => Ok(gs.clone()),
+                        None => throw_could_not_split_goal(m, &g),
+                    }
+                })
+            } else {
+                let fvar_id = get_fvar_id(t, &hyps[0])?;
+                lift_meta_tactic(t, |m, g| {
+                    match split_local_decl_q(m, g.clone(), fvar_id.clone())?.get() {
+                        Some(gs) => Ok(gs.clone()),
+                        None => throw_could_not_split_hyp(m, &fvar_id, &g),
+                    }
+                })
+            }
+        }
+        LocationView::Wildcard => lift_meta_tactic(t, |m, g| {
+            let fvar_ids: Vec<FVarId> =
+                lean_calls::lean::meta::tactic::util::get_nondep_prop_hyps(m, g.clone())?
+                    .iter()
+                    .cloned()
+                    .collect();
+            for f in &fvar_ids {
+                if let Some(gs) = split_local_decl_q(m, g.clone(), f.clone())?.get() {
+                    return Ok(gs.clone());
+                }
+            }
+            match split_target_q(m, g.clone(), true, false)?.get() {
+                Some(gs) => Ok(gs.clone()),
+                None => throw_could_not_split_wildcard::<List<MVarId>>(
+                    m,
+                    &LArray::from_vec(fvar_ids),
+                    &g,
+                ),
+            }
+        }),
+    }
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    /// `evalSplit.mkCasesHint type`.
+    pub fn mk_cases_hint(
+        ty: lean_types::lean::expr::Expr,
+    ) -> lean_types::lean::message::MessageData {
+        super::mk_cases_hint(&ty)
+    }
+    /// `evalSplit.throwCouldNotSplitGoal mvarId`.
+    pub fn throw_could_not_split_goal(
+        m: &mut lean_types::monad::MetaM<'_>,
+        g: MVarId,
+    ) -> TacticResult<List<MVarId>> {
+        crate::init_ports();
+        super::throw_could_not_split_goal(m, &g)
+    }
+    /// `evalSplit.throwCouldNotSplitHyp fvarId mvarId`.
+    pub fn throw_could_not_split_hyp(
+        m: &mut lean_types::monad::MetaM<'_>,
+        fvar_id: FVarId,
+        g: MVarId,
+    ) -> TacticResult<List<MVarId>> {
+        crate::init_ports();
+        super::throw_could_not_split_hyp(m, &fvar_id, &g)
+    }
+    /// `evalSplit.throwCouldNotSplitWildcard fvarIds mvarId` (its type argument erased).
+    pub fn throw_could_not_split_wildcard(
+        m: &mut lean_types::monad::MetaM<'_>,
+        fvar_ids: LArray<FVarId>,
+        g: MVarId,
+    ) -> TacticResult<lean_obj::Obj> {
+        crate::init_ports();
+        super::throw_could_not_split_wildcard(m, &fvar_ids, &g)
+    }
+    /// `evalSplit.throwMultipleLocationsAt stx simplifyTarget hyps` (its type argument erased).
+    pub fn throw_multiple_locations_at(
+        m: &mut lean_types::monad::MetaM<'_>,
+        stx: &Syntax,
+        simplify_target: bool,
+        hyps: LArray<Syntax>,
+    ) -> TacticResult<lean_obj::Obj> {
+        crate::init_ports();
+        super::throw_multiple_locations_at(m, stx, simplify_target, &hyps)
+    }
+
+    pub fn eval_split(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_split(t, &stx)
+    }
+}

@@ -1,0 +1,1031 @@
+//! Port of Lean v4.36.0's `src/Lean/Shell.lean` (Copyright Lean FRO LLC, Apache 2.0): the Lean
+//! companion of the C++ shell (`src/util/shell.cpp`): the shell's options, their processing from
+//! the command line (`lean_shell_options_process`) and `lean`'s main (`lean_shell_main`).
+//!
+//! The `@[extern]` declarations are the C++ runtime's (lean-calls' `lean::shell`); the option
+//! registrations (`maxMemory`, `timeout`, `verbose`) are startup code, and the module's constants
+//! (`shortVersionString`, `versionHeader`, `featuresString`) stay Lean's.
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+use lean_types::lean::data::options::{OptionApi, Options};
+use lean_types::lean::shell::{ShellComponent, ShellOptions, ShellOptionsApi};
+use lean_types::prelude::*;
+use slean_data::data::options as opts_api;
+
+type IoResult<T> = Result<T, IoError>;
+type LOption<T> = lean_types::Option<T>;
+
+fn unit() -> Obj {
+    Obj::boxed(0)
+}
+fn none<T: Value>() -> LOption<T> {
+    LOption::from_option(None)
+}
+fn some<T: Value>(v: T) -> LOption<T> {
+    LOption::from_option(Some(v))
+}
+fn user_error(msg: &str) -> IoError {
+    lean_calls::init::system::io_error::user_error(LString::new(msg))
+}
+fn file_path(s: LString) -> FilePath {
+    FilePath::mk(s)
+}
+/// `instToStringString` (the identity), for `IO.eprint`/`IO.eprintln`/`IO.println` of a string.
+fn to_string_string() -> lean_types::init::data::to_string::basic::ToString<LString> {
+    Value::from_obj(Closure::from_fn(1, |mut a| a.remove(0)).into_obj())
+}
+fn println(s: LString) -> IoResult<Obj> {
+    lean_calls::init::system::io::println(to_string_string(), s)
+}
+fn eprintln(s: LString) -> IoResult<Obj> {
+    lean_calls::init::system::io::eprintln(to_string_string(), s)
+}
+fn eprint(s: LString) -> IoResult<Obj> {
+    lean_calls::init::system::io::eprint(to_string_string(), s)
+}
+
+// ----- the shell's defaults -----
+
+/// `defaultTrustLevel`: `Internal.getBelieverTrustLevel () + 1`.
+fn default_trust_level() -> u32 {
+    sh::get_believer_trust_level(unit()).wrapping_add(1)
+}
+
+/// `defaultNumThreads`: the hardware's concurrency if Lean is multithreaded, else `0`.
+fn default_num_threads() -> u32 {
+    if sh::is_multi_thread(unit()) {
+        lean_calls::init::system::platform::get_hardware_concurrency(unit())
+    } else {
+        0
+    }
+}
+
+/// `mkShellOptions ()` (`lean_shell_options_mk`): the default options.
+pub fn mk_shell_options(_u: Obj) -> ShellOptions {
+    ShellOptions::mk(
+        opts_api::empty(),
+        LArray::new(),
+        ShellComponent::Frontend,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        opts_api::empty(),
+        default_trust_level(),
+        default_num_threads(),
+        none(),
+        none(),
+        none(),
+        none(),
+        none(),
+        none(),
+        false,
+        LArray::new(),
+        false,
+        false,
+        none(),
+        none(),
+        none(),
+    )
+}
+
+/// `opts.getRun` (`lean_shell_options_get_run`).
+pub fn get_run(opts: ShellOptions) -> bool {
+    opts.run()
+}
+
+/// `profiler.get opts.leanOpts` (`lean_shell_options_get_profiler`).
+pub fn get_profiler(opts: ShellOptions) -> bool {
+    let p = lean_calls::lean::util::profile::PROFILER.get();
+    opts_api::get_bool(opts.lean_opts(), p.name(), p.def_value().get())
+}
+
+/// `opts.numThreads` (`lean_shell_options_get_num_threads`).
+pub fn get_num_threads(opts: ShellOptions) -> u32 {
+    opts.num_threads()
+}
+
+// ----- the options' arguments -----
+
+/// `checkOptArg optName optArg?`: the option's argument, else an error naming the option.
+pub fn check_opt_arg(opt_name: &LString, opt_arg: LOption<LString>) -> IoResult<LString> {
+    match opt_arg.get() {
+        Some(arg) => Ok(arg.clone()),
+        None => Err(user_error(&format!(
+            "argument missing for option '-{}'",
+            opt_name.as_str()
+        ))),
+    }
+}
+
+/// `String.toNat? s` (`String.Slice.toNat?`): decimal digits, with `_` between digits.
+fn to_nat_q(s: &str) -> Option<Nat> {
+    let mut last_was_digit = false;
+    for c in s.chars() {
+        if c == '_' {
+            if !last_was_digit {
+                return None;
+            }
+            last_was_digit = false;
+        } else if c.is_ascii_digit() {
+            last_was_digit = true;
+        } else {
+            return None;
+        }
+    }
+    if !last_was_digit {
+        return None;
+    }
+    let ten = Nat::small(10);
+    Some(s.chars().fold(Nat::small(0), |n, c| {
+        if c == '_' {
+            n
+        } else {
+            n.mul(&ten).add(&Nat::small(c as usize - '0' as usize))
+        }
+    }))
+}
+
+/// `setConfigOption opts arg` (`-D name=value`): a registered option's value parsed by its
+/// declaration, any other one stored as a string (imports may register it later).
+pub fn set_config_option(opts: Options, arg: LString) -> IoResult<Options> {
+    let s = arg.as_str();
+    let Some(pos) = s.find('=') else {
+        return Err(user_error(
+            "invalid -D parameter, argument must contain '='",
+        ));
+    };
+    let name = lean_calls::init::meta::defs::string_to_name(LString::new(&s[..pos]));
+    let val = LString::new(&s[pos + 1..]);
+    let decls = opts_api::get_option_decls()?;
+    match slean_data::data::name_map::basic::name_map_find_q(&decls, &name).get() {
+        Some(decl) => lean_calls::lean::language::lean::set_option(
+            opts,
+            Value::from_obj(decl.clone()),
+            name,
+            val,
+        ),
+        None => Ok(opts_api::insert(opts, name, DataValue::of_string(val))),
+    }
+}
+
+/// `displayHelp useStderr`: the usage message.
+pub fn display_help(use_stderr: bool) -> IoResult<()> {
+    let out = if use_stderr {
+        lean_calls::init::system::io::get_stderr()
+    } else {
+        lean_calls::init::system::io::get_stdout()
+    };
+    let put =
+        |s: &str| lean_calls::init::system::io::stream_put_str_ln(out.clone(), LString::new(s));
+    put(sh::VERSION_HEADER.get().as_str())?;
+    put("Miscellaneous")?;
+    put("  -h, --help             display this message")?;
+    put("      --features         display features compiler provides (eg. LLVM support)")?;
+    put("  -v, --version          display version information")?;
+    put("  -V, --short-version    display short version number")?;
+    put("  -g, --githash          display the git commit hash number used to build this binary")?;
+    put(
+        "      --run <file>       call the 'main' definition in the given file with the remaining arguments",
+    )?;
+    put("  -o, --o=oname          create olean file")?;
+    put("  -i, --i=iname          create ilean file")?;
+    put("  -c, --c=fname          name of the C output file")?;
+    put("  -b, --bc=fname         name of the LLVM bitcode file")?;
+    put("      --stdin            take input from stdin")?;
+    put("  -R, --root=dir         set package root directory from which the module name\n")?;
+    put("                         of the input file is calculated\n")?;
+    put("                         (default: current working directory)\n")?;
+    put("  -t, --trust=num        trust level (default: max) 0 means do not trust any macro,\n")?;
+    put("                         and type check all imported modules\n")?;
+    put("  -q, --quiet            do not print verbose messages")?;
+    put("  -M, --memory=num       maximum amount of memory that should be used by Lean")?;
+    put("                         (in megabytes)")?;
+    put("  -T, --timeout=num      maximum number of memory allocations per task")?;
+    put("                         this is a deterministic way of interrupting long running tasks")?;
+    if sh::is_multi_thread(unit()) {
+        put("  -j, --threads=num      number of threads used to process lean files")?;
+        put("  -s, --tstack=num       thread stack size in Kb")?;
+        put("      --server           start lean in server mode")?;
+        put("      --worker           start lean in server-worker mode")?;
+    }
+    put(
+        "      --plugin=file[=fn] load and initialize Lean shared library for registering linters etc.",
+    )?;
+    put(
+        "      --load-dynlib=file load shared library to make its symbols available to the interpreter",
+    )?;
+    put(
+        "      --setup=file       JSON file with module setup data (supersedes the file's header)",
+    )?;
+    put("      --json             report Lean output (e.g., messages) as JSON (one per line)")?;
+    put("  -E, --error=kind       report Lean messages of kind as errors")?;
+    put("      --deps             just print dependencies of a Lean input")?;
+    put("      --src-deps         just print dependency sources of a Lean input")?;
+    put("      --print-prefix     print the installation prefix for Lean and exit")?;
+    put(
+        "      --print-libdir     print the installation directory for Lean's built-in libraries and exit",
+    )?;
+    put(
+        "      --profile          display elaboration/type checking time for each definition/theorem",
+    )?;
+    put("      --stats            display environment statistics")?;
+    put(
+        "      --incr-save=file   EXPERIMENTAL: save a full incremental snapshot of post-elaboration state at end of run",
+    )?;
+    put(
+        "      --incr-load=file   EXPERIMENTAL: reuse a snapshot saved by `--incr-(header-)save` at start of run",
+    )?;
+    put("      --incr-header-save=file")?;
+    put(
+        "                         EXPERIMENTAL: like `--incr-save`, but save only the header (state after importing)",
+    )?;
+    if sh::is_debug(unit()) {
+        put("      --debug=tag        enable assertions with the given tag")?;
+    }
+    put("      -D name=value      set a configuration option (see set_option command)")?;
+    Ok(())
+}
+
+// ----- processing an option -----
+
+/// `ShellOptions.process.eprint msg`: `IO.eprint msg`, its errors ignored.
+fn process_eprint(msg: &str) {
+    let _ = eprint(LString::new(msg));
+}
+
+/// `ShellOptions.process.liftIO x`: an `IO` action in `EIO UInt32`, its error printed and
+/// turned into the exit code `1`.
+fn lift_io<T>(x: IoResult<T>) -> Result<T, u32> {
+    match x {
+        Ok(a) => Ok(a),
+        Err(e) => {
+            process_eprint("error: ");
+            process_eprint(lean_calls::init::system::io_error::to_string(e).as_str());
+            process_eprint("\n");
+            Err(1)
+        }
+    }
+}
+
+/// `ShellOptions.process.throwExpectedNumeric opt`.
+fn throw_expected_numeric<T>(opt: &str) -> Result<T, u32> {
+    process_eprint(&format!(
+        "error: expected numeric argument for option '-{opt}'\n"
+    ));
+    Err(1)
+}
+
+/// `ShellOptions.process.throwTooLarge opt`.
+fn throw_too_large<T>(opt: &str) -> Result<T, u32> {
+    process_eprint(&format!(
+        "error: argument value for '-{opt}' is too large\n"
+    ));
+    Err(1)
+}
+
+/// `checkOptArg name optArg?`, lifted.
+fn arg_of(name: &str, opt_arg: &LOption<LString>) -> Result<LString, u32> {
+    lift_io(check_opt_arg(&LString::new(name), opt_arg.clone()))
+}
+
+/// `opts.forwardedArgs.push s`.
+fn forward(opts: &ShellOptions, s: String) -> LArray<LString> {
+    let mut args: Vec<LString> = opts.forwarded_args().iter().cloned().collect();
+    args.push(LString::new(&s));
+    LArray::from_vec(args)
+}
+
+/// `2 ^ 32` (`UInt32.size`).
+fn uint32_size() -> Nat {
+    Nat::from_u64(1u64 << 32)
+}
+
+/// `USize.size`: `2 ^ System.Platform.numBits`.
+fn usize_size() -> Nat {
+    lean_calls::init::prelude::pow(&Nat::small(2), lean_calls::init::prelude::NUM_BITS.get())
+}
+
+/// `opt.set opts v` of a `Nat` option.
+fn set_nat_option(
+    opt: &lean_types::lean::data::options::Option<Nat>,
+    opts: Options,
+    v: Nat,
+) -> Options {
+    opts_api::insert(opts, opt.name().clone(), DataValue::of_nat(v))
+}
+
+/// `opt.set opts v` of a `Bool` option.
+fn set_bool_option(
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    opts: Options,
+    v: bool,
+) -> Options {
+    opts_api::insert(opts, opt.name().clone(), DataValue::of_bool(v))
+}
+
+/// `opts.process opt optArg?` (`lean_shell_options_process`): one command-line option parsed by
+/// the C++ shell. Runs under `IO.initializing` and without a task manager. An `EIO UInt32`
+/// error is the exit code to stop with.
+pub fn process(
+    opts: ShellOptions,
+    opt: char,
+    opt_arg: LOption<LString>,
+) -> Result<ShellOptions, lean_types::Boxed<u32>> {
+    process_core(opts, opt, opt_arg).map_err(lean_types::Boxed::new)
+}
+
+fn process_core(
+    opts: ShellOptions,
+    opt: char,
+    opt_arg: LOption<LString>,
+) -> Result<ShellOptions, u32> {
+    match opt {
+        'e' => {
+            // undocumented
+            sh::set_exit_on_panic(true);
+            return Ok(opts);
+        }
+        'j' => {
+            let arg = arg_of("j", &opt_arg)?;
+            let Some(num_threads) = to_nat_q(arg.as_str()) else {
+                return throw_expected_numeric("j");
+            };
+            if num_threads < uint32_size() {
+                let num_threads = num_threads.to_u64().expect("below UInt32.size") as u32;
+                let forwarded = forward(&opts, format!("-j{}", arg.as_str()));
+                return Ok(opts
+                    .with_forwarded_args(forwarded)
+                    .with_num_threads(num_threads));
+            }
+            return throw_too_large("j");
+        }
+        'v' => {
+            lift_io(println(sh::VERSION_HEADER.get().clone()))?;
+            return Err(0);
+        }
+        'V' => {
+            lift_io(println(sh::SHORT_VERSION_STRING.get().clone()))?;
+            return Err(0);
+        }
+        'g' => {
+            lift_io(println(lean_calls::init::meta::defs::GITHASH.get().clone()))?;
+            return Err(0);
+        }
+        'h' => {
+            lift_io(display_help(false))?;
+            return Err(0);
+        }
+        'f' => {
+            lift_io(println(sh::FEATURES_STRING.get().clone()))?;
+            return Err(0);
+        }
+        'c' => {
+            let a = arg_of("c", &opt_arg)?;
+            return Ok(opts.with_c_file_name_q(some(file_path(a))));
+        }
+        'b' => {
+            let a = arg_of("b", &opt_arg)?;
+            return Ok(opts.with_bc_file_name_q(some(file_path(a))));
+        }
+        's' => {
+            let arg = arg_of("s", &opt_arg)?;
+            let Some(stack_size) = to_nat_q(arg.as_str()) else {
+                return throw_expected_numeric("s");
+            };
+            let stack_size = stack_size
+                .div(&Nat::small(4))
+                .mul(&Nat::small(4))
+                .mul(&Nat::small(1024));
+            if stack_size < usize_size() {
+                let sz = stack_size.to_u64().expect("below USize.size") as usize;
+                sh::set_thread_stack_size(sz);
+                let forwarded = forward(&opts, format!("-s{}", arg.as_str()));
+                return Ok(opts.with_forwarded_args(forwarded));
+            }
+            return throw_too_large("s");
+        }
+        'I' => return Ok(opts.with_use_stdin(true)),
+        'r' => {
+            // can't get IR if it's postponed
+            let lean_opts = set_bool_option(
+                lean_calls::lean::compiler::options::POSTPONE_COMPILE.get(),
+                opts.lean_opts().clone(),
+                false,
+            );
+            return Ok(opts.with_run(true).with_lean_opts(lean_opts));
+        }
+        'o' => {
+            let a = arg_of("o", &opt_arg)?;
+            return Ok(opts.with_olean_file_name_q(some(file_path(a))));
+        }
+        'i' => {
+            let a = arg_of("i", &opt_arg)?;
+            return Ok(opts.with_ilean_file_name_q(some(file_path(a))));
+        }
+        'R' => {
+            let arg = arg_of("R", &opt_arg)?;
+            let forwarded = forward(&opts, format!("-R{}", arg.as_str()));
+            return Ok(opts
+                .with_forwarded_args(forwarded)
+                .with_root_dir_q(some(file_path(arg))));
+        }
+        'M' => {
+            let arg = arg_of("M", &opt_arg)?;
+            let Some(val) = to_nat_q(arg.as_str()) else {
+                return throw_expected_numeric("M");
+            };
+            let lean_opts = set_nat_option(sh::MAX_MEMORY.get(), opts.lean_opts().clone(), val);
+            let forwarded = forward(&opts, format!("-M{}", arg.as_str()));
+            return Ok(opts
+                .with_forwarded_args(forwarded)
+                .with_lean_opts(lean_opts));
+        }
+        'T' => {
+            let arg = arg_of("T", &opt_arg)?;
+            let Some(val) = to_nat_q(arg.as_str()) else {
+                return throw_expected_numeric("T");
+            };
+            let lean_opts = set_nat_option(sh::TIMEOUT.get(), opts.lean_opts().clone(), val);
+            let forwarded = forward(&opts, format!("-T{}", arg.as_str()));
+            return Ok(opts
+                .with_forwarded_args(forwarded)
+                .with_lean_opts(lean_opts));
+        }
+        't' => {
+            let arg = arg_of("t", &opt_arg)?;
+            let Some(trust_level) = to_nat_q(arg.as_str()) else {
+                return throw_expected_numeric("t");
+            };
+            if trust_level < uint32_size() {
+                let trust_level = trust_level.to_u64().expect("below UInt32.size") as u32;
+                let forwarded = forward(&opts, format!("-t{}", arg.as_str()));
+                return Ok(opts
+                    .with_forwarded_args(forwarded)
+                    .with_trust_level(trust_level));
+            }
+            return throw_too_large("t");
+        }
+        'q' => {
+            let lean_opts = set_bool_option(sh::VERBOSE.get(), opts.lean_opts().clone(), false);
+            return Ok(opts.with_lean_opts(lean_opts));
+        }
+        'd' => return Ok(opts.with_only_deps(true)),
+        'O' => return Ok(opts.with_only_src_deps(true)),
+        'N' => return Ok(opts.with_only_deps(true).with_deps_json(true)),
+        'J' => return Ok(opts.with_json_output(true)),
+        'a' => return Ok(opts.with_print_stats(true)),
+        'x' => return Ok(opts.with_print_prefix(true)),
+        'L' => return Ok(opts.with_print_lib_dir(true)),
+        'D' => {
+            let arg = arg_of("D", &opt_arg)?;
+            let lean_opts = lift_io(set_config_option(opts.lean_opts().clone(), arg.clone()))?;
+            let forwarded = forward(&opts, format!("-D{}", arg.as_str()));
+            return Ok(opts
+                .with_forwarded_args(forwarded)
+                .with_lean_opts(lean_opts));
+        }
+        'S' => return Ok(opts.with_component(ShellComponent::Watchdog)),
+        'W' => return Ok(opts.with_component(ShellComponent::Worker)),
+        'P' => {
+            let lean_opts = set_bool_option(
+                lean_calls::lean::util::profile::PROFILER.get(),
+                opts.lean_opts().clone(),
+                true,
+            );
+            return Ok(opts.with_lean_opts(lean_opts));
+        }
+        'B' => {
+            if sh::is_debug(unit()) {
+                let arg = arg_of("B", &opt_arg)?;
+                sh::enable_debug(&arg);
+                return Ok(opts);
+            }
+            // if not `LEAN_DEBUG`, fall through to unknown option
+        }
+        'p' => {
+            let arg = arg_of("p", &opt_arg)?;
+            let s = arg.as_str();
+            let (path, init_fn) = match s.find('=') {
+                None => (file_path(arg.clone()), none()),
+                Some(pos) => (
+                    file_path(LString::new(&s[..pos])),
+                    some(LString::new(&s[pos + 1..])),
+                ),
+            };
+            lift_io(lean_calls::lean::load_dynlib::load_plugin(path, init_fn))?;
+            let forwarded = forward(&opts, format!("-p{}", arg.as_str()));
+            return Ok(opts.with_forwarded_args(forwarded));
+        }
+        'l' => {
+            let arg = arg_of("l", &opt_arg)?;
+            lift_io(lean_calls::lean::load_dynlib::load_dynlib(file_path(
+                arg.clone(),
+            )))?;
+            let forwarded = forward(&opts, format!("-l{}", arg.as_str()));
+            return Ok(opts.with_forwarded_args(forwarded));
+        }
+        'u' => {
+            let a = arg_of("u", &opt_arg)?;
+            return Ok(opts.with_setup_file_name_q(some(file_path(a))));
+        }
+        'E' => {
+            let arg = arg_of("E", &opt_arg)?;
+            let mut kinds: Vec<Name> = opts.error_on_kinds().iter().cloned().collect();
+            kinds.push(lean_calls::init::meta::defs::string_to_name(arg));
+            return Ok(opts.with_error_on_kinds(LArray::from_vec(kinds)));
+        }
+        'Y' => {
+            let a = arg_of("Y", &opt_arg)?;
+            return Ok(opts.with_incr_save_file_name_q(some(file_path(a))));
+        }
+        'Z' => {
+            let a = arg_of("Z", &opt_arg)?;
+            return Ok(opts.with_incr_load_file_name_q(some(file_path(a))));
+        }
+        'H' => {
+            let a = arg_of("H", &opt_arg)?;
+            return Ok(opts.with_incr_header_save_file_name_q(some(file_path(a))));
+        }
+        _ => {}
+    }
+    process_eprint("Unknown command line option\n");
+    lift_io(display_help(true))?;
+    Err(1)
+}
+
+// ----- `lean`'s main -----
+
+lean_obj::import! {
+    /// `shellMain`'s `fun _ _ v => v` (`Options.mergeBy`'s merge: the override wins).
+    pap fn merge_lam_0_pap() -> Closure = "l___private_Lean_Shell_0__Lean_shellMain___lam__0___boxed" / 3;
+}
+
+/// `shellMain`'s `_lam_0`: `fun _ _ v => v`.
+pub fn merge_lam_0(_name: &Obj, _v1: &Obj, v2: &Obj) -> Obj {
+    v2.clone()
+}
+
+/// `n.toUSize`: `n` modulo `2 ^ 64`.
+fn nat_to_usize(n: &Nat) -> usize {
+    match n.to_u64() {
+        Some(v) => v as usize,
+        None => n
+            .modulo(&Nat::from_u64(u64::MAX).add(&Nat::small(1)))
+            .to_u64()
+            .unwrap_or(0) as usize,
+    }
+}
+
+/// `opt.get opts` of a `Nat` option.
+fn get_nat_option(opt: &lean_types::lean::data::options::Option<Nat>, opts: &Options) -> Nat {
+    match opts_api::find_q(opts, opt.name()).get().map(|v| v.view()) {
+        Some(lean_types::lean::data::kv_map::DataValueView::OfNat { v }) => v.clone(),
+        _ => opt.def_value().clone(),
+    }
+}
+
+/// `{ fileName, fileMap := default } : Core.Context`, its other fields their defaults.
+fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
+    use lean_types::lean::core_m::{Cold, ColdApi, Context, ContextApi};
+    let options = opts_api::empty();
+    let max_heartbeats = lean_calls::lean::core_m::get_max_heartbeats(&options);
+    let option_flags = lean_calls::lean::core_m::of_options(&options);
+    let cold = Cold::mk(
+        file_name,
+        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+            .get()
+            .clone(),
+        options,
+        Nat::small(1000),
+        Name::anonymous(),
+        lean_types::List::nil(),
+        Nat::small(0),
+        max_heartbeats,
+        Name::anonymous(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        none(),
+        Value::from_obj(lean_containers::hash_map::raw::empty(8)),
+    );
+    Context::mk(
+        cold,
+        Nat::small(0),
+        lean_types::init::prelude::Syntax::missing(),
+        option_flags,
+        false,
+        false,
+    )
+}
+
+/// `{ env } : Core.State`, its other fields their defaults.
+fn core_state(
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> lean_types::lean::core_m::State {
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
+    use lean_types::lean::core_m::{
+        DeclNameGenerator, DeclNameGeneratorApi, RecordedDeps, RecordedDepsApi, State, StateApi,
+    };
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+    let next_macro_scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        .get()
+        .add(&Nat::small(1));
+    let ngen = NameGenerator::mk(
+        Name::str(Name::anonymous(), LString::new("_uniq")),
+        Nat::small(1),
+    );
+    let aux_decl_ngen =
+        DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil());
+    let trace_state = TraceState::mk(0, lean_calls::lean::data::persistent_array::empty());
+    let recorded_deps = RecordedDeps::mk(
+        LArray::new(),
+        opts_api::empty(),
+        LArray::new(),
+        Nat::small(0),
+        Nat::small(0),
+        Nat::small(0),
+    );
+    let info_state = InfoState::mk(
+        true,
+        Value::from_obj(
+            lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+                .get()
+                .inst_level_type()
+                .clone()
+                .into_obj(),
+        ),
+        Value::from_obj(
+            lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+                .get()
+                .inst_level_type()
+                .clone()
+                .into_obj(),
+        ),
+        lean_calls::lean::data::persistent_array::empty(),
+    );
+    State::mk(
+        env,
+        next_macro_scope,
+        ngen,
+        aux_decl_ngen,
+        trace_state,
+        lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone(),
+        recorded_deps,
+        lean_calls::lean::message::EMPTY.get().clone(),
+        info_state,
+        LArray::new(),
+    )
+}
+
+/// `shellMain.writeFileAtomically name f`: `f` writes a temporary file next to `name`, renamed to
+/// it once flushed; on an error the temporary is removed.
+pub fn write_file_atomically(
+    name: FilePath,
+    f: impl FnOnce(&Obj) -> IoResult<Obj>,
+) -> IoResult<Obj> {
+    let pid = sh::os_get_pid()?;
+    let temp_name = lean_calls::init::system::file_path::add_extension(
+        name.clone(),
+        &LString::new(&format!("tmp{pid}")),
+    );
+    let run = || -> IoResult<Obj> {
+        let handle = lean_calls::init::system::io::mk(&temp_name, 1)?;
+        f(&handle)?;
+        lean_calls::init::system::io::flush(&handle)?;
+        drop(handle);
+        lean_calls::init::system::io::rename(&temp_name, &name)
+    };
+    match run() {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            if lean_calls::init::system::io::path_exists(&temp_name) {
+                lean_calls::init::system::io::remove_file(&temp_name)?;
+            }
+            Err(e)
+        }
+    }
+}
+
+/// `shellMain args opts` (`lean_shell_main`): `lean`'s main after option processing.
+pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResult<u32> {
+    let lean_opts = lean_calls::lean::data::options::merge_by(
+        merge_lam_0_pap().into_obj(),
+        opts.lean_opts().clone(),
+        sh::get_option_overrides(unit()),
+    );
+    let opts = opts.with_lean_opts(lean_opts);
+    if opts.print_prefix() {
+        let dir = lean_calls::lean::util::path::get_build_dir()?;
+        println(dir.to_string().clone())?;
+        return Ok(0);
+    }
+    if opts.print_lib_dir() {
+        let dir = lean_calls::lean::util::path::get_build_dir()?;
+        let lib = lean_calls::lean::util::path::get_lib_dir(dir)?;
+        println(lib.to_string().clone())?;
+        return Ok(0);
+    }
+    let max_memory = get_nat_option(sh::MAX_MEMORY.get(), opts.lean_opts());
+    if max_memory != Nat::small(0) {
+        sh::set_max_memory(nat_to_usize(&max_memory).wrapping_shl(20));
+    }
+    let timeout = get_nat_option(sh::TIMEOUT.get(), opts.lean_opts());
+    if timeout != Nat::small(0) {
+        sh::set_max_heartbeat(nat_to_usize(&timeout).wrapping_mul(1000));
+    }
+    match opts.component() {
+        ShellComponent::Frontend => {}
+        ShellComponent::Watchdog => {
+            let fwd = lean_types::List::from_vec(opts.forwarded_args().iter().cloned().collect());
+            return lean_calls::lean::server::watchdog::watchdog_main(fwd);
+        }
+        ShellComponent::Worker => {
+            return lean_calls::lean::server::file_worker::worker_main(opts.lean_opts().clone());
+        }
+    }
+    if opts.only_deps() && opts.deps_json() {
+        let fns = if opts.use_stdin() {
+            lean_calls::init::system::io::stream_lines(lean_calls::init::system::io::get_stdin())?
+        } else {
+            LArray::from_vec(args.iter().cloned().collect())
+        };
+        lean_calls::lean::elab::parse_imports_fast::print_imports_json(fns)?;
+        return Ok(0);
+    }
+    let all: Vec<LString> = args.iter().cloned().collect();
+    let (file_name_q, rest): (Option<LString>, Vec<LString>) = match all.split_first() {
+        Some((f, rest)) => (Some(f.clone()), rest.to_vec()),
+        None => (None, Vec::new()),
+    };
+    let args = lean_types::List::from_vec(rest);
+    if !opts.run() && args.iter().next().is_some() {
+        eprintln(LString::new("Expected exactly one file name"))?;
+        display_help(true)?;
+        return Ok(1);
+    }
+    let file_name = match &file_name_q {
+        Some(f) => f.clone(),
+        None if opts.use_stdin() => LString::new("<stdin>"),
+        None => {
+            eprintln(LString::new("Expected exactly one file name"))?;
+            display_help(true)?;
+            return Ok(1);
+        }
+    };
+    let bytes = if opts.use_stdin() {
+        lean_calls::init::system::io::stream_read_bin_to_end(
+            lean_calls::init::system::io::get_stdin(),
+        )?
+    } else {
+        lean_calls::init::system::io::read_bin_file(&file_path(file_name.clone()))?
+    };
+    let contents = sh::from_utf8_lossy(&bytes);
+    if opts.only_deps() {
+        lean_calls::lean::elab::import::print_imports(contents, some(file_name))?;
+        return Ok(0);
+    }
+    if opts.only_src_deps() {
+        lean_calls::lean::elab::import::print_import_srcs(contents, some(file_name))?;
+        return Ok(0);
+    }
+    // Quick and dirty `#lang` support
+    let contents = match contents.as_str().strip_prefix("#lang") {
+        Some(rest) => {
+            let end_line_pos = rest.find('\n').unwrap_or(rest.len());
+            let lang_id = rest[..end_line_pos]
+                .trim_matches(|c: char| c == ' ' || c == '\t' || c == '\r' || c == '\n');
+            if lang_id != "lean4" {
+                eprintln(LString::new(&format!("unknown language '{lang_id}'\n")))?;
+                return Ok(1);
+            }
+            // Remove up to `\n`
+            LString::new(&rest[end_line_pos..])
+        }
+        None => contents,
+    };
+    let setup_q = match opts.setup_file_name_q().get() {
+        Some(p) => Some(lean_calls::lean::setup::load(p)?),
+        None => None,
+    };
+    let main_module_name = match (&setup_q, &file_name_q) {
+        (Some(setup), _) => {
+            use lean_types::lean::setup::ModuleSetupApi;
+            setup.name().clone()
+        }
+        (None, Some(f)) => match lean_calls::lean::util::path::module_name_of_file_name(
+            file_path(f.clone()),
+            opts.root_dir_q().clone(),
+        ) {
+            Ok(n) => n,
+            Err(e) => {
+                if opts.olean_file_name_q().get().is_none() && opts.c_file_name_q().get().is_none()
+                {
+                    Name::str(Name::anonymous(), LString::new("_stdin"))
+                } else {
+                    return Err(e);
+                }
+            }
+        },
+        (None, None) => Name::str(Name::anonymous(), LString::new("_stdin")),
+    };
+    let env_q = lean_calls::lean::elab::frontend::run_frontend(
+        contents,
+        opts.lean_opts().clone(),
+        file_name.clone(),
+        main_module_name.clone(),
+        opts.trust_level(),
+        opts.olean_file_name_q().clone(),
+        opts.ilean_file_name_q(),
+        opts.json_output(),
+        opts.error_on_kinds(),
+        LArray::new(),
+        opts.print_stats(),
+        LOption::from_option(setup_q),
+        opts.incr_save_file_name_q().clone(),
+        opts.incr_load_file_name_q().clone(),
+        opts.incr_header_save_file_name_q().clone(),
+    )?;
+    if let Some(env) = env_q.get() {
+        if opts.run() {
+            return Ok(sh::run_main(env, opts.lean_opts(), &args));
+        }
+        if let Some(c) = opts.c_file_name_q().get() {
+            let (env, main_module_name, file_name) =
+                (env.clone(), main_module_name.clone(), file_name.clone());
+            let lean_opts = opts.lean_opts().clone();
+            write_file_atomically(c.clone(), move |out| {
+                let out = out.clone();
+                // Run now by `profileitIOUnsafe`, on this thread (spec 003 FR13).
+                let act = Closure::from_fn_local(1, move |_world| {
+                    let ctx = core_context(file_name.clone());
+                    let s = core_state(env.clone());
+                    let x = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, {
+                        let main_module_name = main_module_name.clone();
+                        move |m, _| {
+                            lean_calls::lean::compiler::lcnf::emit_c::emit_c(
+                                m,
+                                main_module_name.clone(),
+                            )
+                            .map(|s| s.into_obj())
+                            .map_err(|e| e.into_obj())
+                        }
+                    });
+                    let r: IoResult<LString> =
+                        lean_calls::lean::core_m::to_io_prime(x.into_obj(), ctx, s);
+                    let r = r.and_then(|data| {
+                        lean_calls::init::system::io::write(
+                            &out,
+                            &lean_calls::init::prelude::string_to_byte_array(data),
+                        )
+                    });
+                    lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
+                });
+                lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, Obj>(
+                    &LString::new("C code generation"),
+                    &lean_opts,
+                    act.into_obj(),
+                    Name::anonymous(),
+                )
+            })?;
+        }
+        if let Some(bc) = opts.bc_file_name_q().get() {
+            sh::init_llvm()?;
+            let (env, main_module_name, bc) = (env.clone(), main_module_name.clone(), bc.clone());
+            // Run now by `profileitIOUnsafe`, on this thread (spec 003 FR13).
+            let act = Closure::from_fn_local(1, move |_world| {
+                lean_obj::closure::est_out(
+                    sh::emit_llvm(env.clone(), main_module_name.clone(), bc.clone())
+                        .map_err(|e| e.into_obj()),
+                )
+            });
+            lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, Obj>(
+                &LString::new("LLVM code generation"),
+                opts.lean_opts(),
+                act.into_obj(),
+                Name::anonymous(),
+            )?;
+        }
+    }
+    lean_calls::lean::util::profile::display_cumulative_profiling_times();
+    let code = if env_q.get().is_some() { 0 } else { 1 };
+    if sh::has_address_sanitizer(unit()) {
+        Ok(code)
+    } else {
+        // When not using the address/leak sanitizer, we interrupt execution without garbage
+        // collecting. This is useful when profiling improvements to Lean startup time.
+        lean_calls::init::system::io::exit::<lean_types::Boxed<u32>>(code as u8).map(|b| b.get())
+    }
+}
+
+/// Runs a compiled `IO` action (its closure applied to the world).
+fn run_io(act: &Obj) -> IoResult<Obj> {
+    lean_obj::closure::decode_est_out(Closure::cast_ref(act).apply1(Obj::boxed(0)))
+        .map_err(IoError::from_obj)
+}
+
+/// The entries of the private helpers, at their compiled signatures.
+pub mod entries {
+    use super::*;
+
+    /// `ShellOptions.process.eprint msg`.
+    pub fn eprint(msg: LString) -> Result<(), lean_types::Boxed<u32>> {
+        process_eprint(msg.as_str());
+        Ok(())
+    }
+
+    /// `ShellOptions.process.liftIO x` (`x` a compiled `IO` action).
+    pub fn lift_io(x: Obj) -> Result<Obj, lean_types::Boxed<u32>> {
+        super::lift_io(run_io(&x)).map_err(lean_types::Boxed::new)
+    }
+
+    /// `ShellOptions.process.throwExpectedNumeric opt`.
+    pub fn throw_expected_numeric(opt: &LString) -> Result<(), lean_types::Boxed<u32>> {
+        super::throw_expected_numeric(opt.as_str()).map_err(lean_types::Boxed::new)
+    }
+
+    /// `ShellOptions.process.throwTooLarge opt`.
+    pub fn throw_too_large(opt: &LString) -> Result<(), lean_types::Boxed<u32>> {
+        super::throw_too_large(opt.as_str()).map_err(lean_types::Boxed::new)
+    }
+
+    /// `shellMain.writeFileAtomically name f` (`f` a compiled `IO.FS.Handle → IO Unit`).
+    pub fn write_file_atomically(name: FilePath, f: Obj) -> IoResult<()> {
+        super::write_file_atomically(name, move |h| {
+            run_io(&Closure::cast_ref(&f).apply1(h.clone()))
+        })
+        .map(drop)
+    }
+}
+/// The C++ runtime's `@[extern]` declarations of Lean/Shell.lean and the module's compiled constants.
+mod sh {
+    lean_obj::import! {
+        /// `Std.Internal.UV.System.osGetPid`
+        pub fn os_get_pid() -> core::result::Result<u64, lean_types::init::system::io_error::Error> = "lean_uv_os_getpid";
+        /// `String.fromUTF8Lossy`
+        pub fn from_utf8_lossy(b0: &lean_types::ByteArray) -> lean_obj::LString = "l_String_fromUTF8Lossy";
+    /// `_private.Lean.Shell.0.Lean.Internal.isDebug`
+    #[slot]
+    pub fn is_debug(x0: lean_obj::Obj) -> bool = "lean_internal_is_debug";
+    /// `_private.Lean.Shell.0.Lean.Internal.setMaxHeartbeat`
+    #[slot]
+    pub fn set_max_heartbeat(max0: usize) -> lean_obj::Obj = "lean_internal_set_max_heartbeat";
+    /// `_private.Lean.Shell.0.Lean.emitLLVM`
+    #[slot]
+    pub fn emit_llvm(env0: lean_types::lean::environment::LeanEnvironment, mod_name1: lean_types::init::prelude::Name, filepath2: lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_emit_llvm";
+    /// `_private.Lean.Shell.0.Lean.Internal.setMaxMemory`
+    #[slot]
+    pub fn set_max_memory(max0: usize) -> lean_obj::Obj = "lean_internal_set_max_memory";
+    /// `_private.Lean.Shell.0.Lean.Internal.getBelieverTrustLevel`
+    #[slot]
+    pub fn get_believer_trust_level(x0: lean_obj::Obj) -> u32 = "lean_internal_get_believer_trust_level";
+    /// `_private.Lean.Shell.0.Lean.Internal.setThreadStackSize`
+    #[slot]
+    pub fn set_thread_stack_size(sz0: usize) -> lean_obj::Obj = "lean_internal_set_thread_stack_size";
+    /// `_private.Lean.Shell.0.Lean.Internal.setExitOnPanic`
+    #[slot]
+    pub fn set_exit_on_panic(exit0: bool) -> lean_obj::Obj = "lean_internal_set_exit_on_panic";
+    /// `_private.Lean.Shell.0.Lean.runMain`
+    #[slot]
+    pub fn run_main(env0: &lean_types::lean::environment::LeanEnvironment, opts1: &lean_types::lean::data::options::Options, args2: &lean_types::List<lean_obj::LString>) -> u32 = "lean_eval_main";
+    /// `_private.Lean.Shell.0.Lean.initLLVM`
+    #[slot]
+    pub fn init_llvm() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_init_llvm";
+    /// `_private.Lean.Shell.0.Lean.Internal.hasAddressSanitizer`
+    #[slot]
+    pub fn has_address_sanitizer(x0: lean_obj::Obj) -> bool = "lean_internal_has_address_sanitizer";
+    /// `_private.Lean.Shell.0.Lean.Internal.isMultiThread`
+    #[slot]
+    pub fn is_multi_thread(x0: lean_obj::Obj) -> bool = "lean_internal_is_multi_thread";
+    /// `_private.Lean.Shell.0.Lean.Internal.enableDebug`
+    #[slot]
+    pub fn enable_debug(tag0: &lean_obj::LString) -> lean_obj::Obj = "lean_internal_enable_debug";
+    /// `_private.Lean.Shell.0.Lean.Internal.getOptionOverrides`
+    #[slot]
+    pub fn get_option_overrides(x0: lean_obj::Obj) -> lean_types::lean::data::options::Options = "lean_internal_get_option_overrides";
+    }
+    lean_obj::global! {
+        /// `_private.Lean.Shell.0.Lean.maxMemory`
+        pub static MAX_MEMORY: lean_types::lean::data::options::Option<lean_obj::Nat> = "l___private_Lean_Shell_0__Lean_maxMemory";
+        /// `_private.Lean.Shell.0.Lean.featuresString`
+        pub static FEATURES_STRING: lean_obj::LString = "l___private_Lean_Shell_0__Lean_featuresString";
+        /// `_private.Lean.Shell.0.Lean.timeout`
+        pub static TIMEOUT: lean_types::lean::data::options::Option<lean_obj::Nat> = "l___private_Lean_Shell_0__Lean_timeout";
+        /// `_private.Lean.Shell.0.Lean.verbose`
+        pub static VERBOSE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l___private_Lean_Shell_0__Lean_verbose";
+        /// `_private.Lean.Shell.0.Lean.shortVersionString`
+        pub static SHORT_VERSION_STRING: lean_obj::LString = "l___private_Lean_Shell_0__Lean_shortVersionString";
+        /// `_private.Lean.Shell.0.Lean.versionHeader`
+        pub static VERSION_HEADER: lean_obj::LString = "l___private_Lean_Shell_0__Lean_versionHeader";
+    }
+}

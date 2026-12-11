@@ -1,0 +1,4 @@
+{"module": "Lean.Server.Completion.CompletionResolution", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.CompletionResolution","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_Completion_CompletionResolution"},
+{"boxed":"l_Lean_Server_Completion_resolveCompletionItem_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.resolveCompletionItem?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_resolveCompletionItem_x3f"}
+]}

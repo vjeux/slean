@@ -1,0 +1,60 @@
+{
+  "suite": "lean-bench",
+  "format": 1,
+  "toolchain": {
+    "spec": "~/slean-work/tc/slean-img2",
+    "dir": "~/slean-work/tc/slean-img2",
+    "version": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+    "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  },
+  "machine": {
+    "id": "epyc-genoa-40c",
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "started_utc": "2026-12-08T19:45:58Z",
+  "runs": 3,
+  "mathlib_dir": "mathlib-v4.36.0",
+  "elapsed_s": 103.964137768,
+  "total_wall_s": 13.851110198,
+  "benchmarks": [
+    {
+      "name": "mathlib/aesop",
+      "category": "tactics",
+      "kind": "mathlib",
+      "ok": true,
+      "wall_s": 13.851110198,
+      "user_s": 11.94635,
+      "sys_s": 1.836153,
+      "max_rss_mib": 3193.6,
+      "samples": [
+        {
+          "wall_s": 14.074047865,
+          "user_s": 12.14498,
+          "sys_s": 1.776184,
+          "max_rss_mib": 3196.4,
+          "major_faults": 12
+        },
+        {
+          "wall_s": 13.851110198,
+          "user_s": 11.94635,
+          "sys_s": 1.836153,
+          "max_rss_mib": 3193.6,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 14.586975081,
+          "user_s": 12.631758,
+          "sys_s": 1.845815,
+          "max_rss_mib": 3196.2,
+          "major_faults": 5
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Do/Switch.lean` (Copyright (c) 2025 Lean FRO LLC,
+//! Apache 2.0; author Sebastian Graf): the `do` and nested-action elaborators, choosing the new
+//! or the legacy implementation by `backward.do.legacy`, and the `toDoElem` macros (their
+//! quotations built through [`crate::quote`]).
+
+use crate::dm::R;
+use lean_types::Option as LOption;
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::expr::Expr;
+use lean_types::monad::TermM;
+
+/// `backward.do.legacy.get (← getOptions)`.
+fn legacy(m: &TermM<'_>) -> bool {
+    let (name, default) =
+        slean_core::rt::imports::bool_option(lean_calls::lean::elab::r#do::switch::LEGACY.get());
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    let opts = m.inner().inner().ctx().to_cold().options();
+    slean_core::rt::options::get_bool(opts, &name, default)
+}
+
+/// `elabDo`: the `do` term elaborator.
+pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
+    if legacy(m) {
+        lean_calls::lean::elab::r#do::legacy::elab_do(m, stx, expected_type_q)
+    } else {
+        crate::do_::basic::elab_do(m, stx, expected_type_q)
+    }
+}
+
+/// `elabTermNestedAction`: the nested action `(← e)` elaborator.
+pub fn elab_term_nested_action(m: &mut TermM<'_>, stx: Syntax, ty: &LOption<Expr>) -> R<Expr> {
+    if legacy(m) {
+        lean_calls::lean::elab::r#do::legacy::elab_nested_action(m, &stx, ty)
+    } else {
+        crate::do_::basic::elab_nested_action(m, stx, ty)
+    }
+}
+
+type MacroResult = lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+>;
+
+static K_TERM_DO: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::dm::name_of(&["Lean", "Parser", "Term", "do"]));
+static K_DO_SEQ_INDENT: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::dm::name_of(&["Lean", "Parser", "Term", "doSeqIndent"]));
+static K_DO_SEQ_ITEM: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::dm::name_of(&["Lean", "Parser", "Term", "doSeqItem"]));
+
+/// `toDoElem newKind` (private): the term `stx` re-kinded as the `do` element `newKind`, in a
+/// `do` block.
+pub fn to_do_elem(
+    new_kind: lean_types::init::prelude::Name,
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> MacroResult {
+    use lean_types::init::prelude::{ContextApi as _, ResultApi};
+    let stx = lean_calls::init::prelude::set_kind(stx, new_kind);
+    // `withRef stx `(do $(⟨stx⟩):doElem)`
+    let r = lean_calls::init::prelude::replace_ref(&stx, ctx.r#ref());
+    let c2 = ctx.clone().with_ref(r);
+    let q = crate::quote::Q::of_macro(&c2);
+    let seq = q.node(
+        K_DO_SEQ_INDENT.get(),
+        vec![q.null(vec![q.node(K_DO_SEQ_ITEM.get(), vec![stx, q.null(vec![])])])],
+    );
+    MacroResult::ok(q.node(K_TERM_DO.get(), vec![q.atom("do"), seq]), st)
+}
+
+macro_rules! to_do_elem_macro {
+    ($(#[$doc:meta] $f:ident = $k:literal;)*) => {
+        $(
+            #[$doc]
+            pub fn $f(
+                stx: Syntax,
+                ctx: &lean_types::init::prelude::Context,
+                st: lean_types::init::prelude::State,
+            ) -> MacroResult {
+                to_do_elem(crate::dm::name_of(&["Lean", "Parser", "Term", $k]), stx, ctx, st)
+            }
+        )*
+    };
+}
+
+to_do_elem_macro! {
+    /// `expandTermFor`: a term-level `for` is the `doFor` element of a `do` block.
+    expand_term_for = "doFor";
+    /// `expandTermTry`: a term-level `try` is the `doTry` element of a `do` block.
+    expand_term_try = "doTry";
+    /// `expandTermUnless`: a term-level `unless` is the `doUnless` element of a `do` block.
+    expand_term_unless = "doUnless";
+    /// `expandTermReturn`: a term-level `return` is the `doReturn` element of a `do` block.
+    expand_term_return = "doReturn";
+}

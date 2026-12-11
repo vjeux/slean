@@ -1,0 +1,4 @@
+{"module": "Lean.Util.CollectMVars", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Util.CollectMVars","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Util_CollectMVars"},
+{"boxed":null,"by_library":{"Lean":11,"Mathlib":2},"decl":"Lean.Expr.collectMVars","form":"call","modules":10,"references":13,"symbol":"l_Lean_Expr_collectMVars"}
+]}

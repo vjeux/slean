@@ -1,0 +1,549 @@
+//! [`Obj`], typed handles ([`Lean<K>`]) and checked access to constructor objects.
+
+use slean_rt::lean::{
+    LeanArray, LeanMaxCtorTag, LeanString, lean_alloc_ctor, lean_box, lean_ctor_get,
+    lean_ctor_num_objs, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_dec, lean_inc,
+    lean_is_exclusive, lean_is_scalar, lean_object, lean_ptr_tag, lean_unbox,
+};
+use std::marker::PhantomData;
+
+/// An owned reference to a Lean object or a boxed scalar. `Clone` retains, `Drop` releases.
+/// Not `Send`: a Rust-originated send goes through a shared (multi-threaded) handle.
+#[repr(transparent)]
+pub struct Obj {
+    ptr: *mut lean_object,
+    _not_send: PhantomData<*mut ()>,
+}
+
+impl Obj {
+    /// Takes ownership of one reference.
+    ///
+    /// # Safety
+    /// `ptr` is a valid Lean object or boxed scalar whose reference the caller gives up.
+    pub(crate) unsafe fn from_raw(ptr: *mut lean_object) -> Obj {
+        Obj {
+            ptr,
+            _not_send: PhantomData,
+        }
+    }
+
+    pub(crate) fn as_raw(&self) -> *mut lean_object {
+        self.ptr
+    }
+
+    pub(crate) fn into_raw(self) -> *mut lean_object {
+        let p = self.ptr;
+        std::mem::forget(self);
+        p
+    }
+
+    /// `lean_box n`: a scalar (`n < 2^63`), e.g. a constructor without fields.
+    pub fn boxed(n: usize) -> Obj {
+        assert!(n < (1 << 63), "boxed scalar out of range");
+        // SAFETY: a boxed scalar is a valid value and owns nothing.
+        unsafe { Obj::from_raw(lean_box(n)) }
+    }
+
+    /// The scalar a boxed value holds, `None` for an object.
+    pub fn unbox(&self) -> Option<usize> {
+        lean_is_scalar(self.ptr).then(|| lean_unbox(self.ptr))
+    }
+
+    pub fn is_scalar(&self) -> bool {
+        lean_is_scalar(self.ptr)
+    }
+
+    /// The object's tag (constructor index, or the kind of a runtime object), `None` for a
+    /// scalar.
+    pub fn tag(&self) -> Option<u8> {
+        // SAFETY: `ptr` is a valid object (checked not scalar), whose header is readable.
+        (!self.is_scalar()).then(|| unsafe { lean_ptr_tag(self.ptr) })
+    }
+
+    /// The constructor object's checked view, `None` for a scalar or a runtime object (array,
+    /// string, closure, thunk, ...).
+    pub fn ctor(&self) -> Option<Ctor<'_>> {
+        let tag = self.tag()?;
+        if tag > LeanMaxCtorTag {
+            return None;
+        }
+        // SAFETY: a constructor object's header holds its field count and its byte size
+        // (`m_cs_sz`, set by the allocator and the compactor; the size is rounded up to 8, so the
+        // scalar area may include padding, which is still inside the object).
+        let (num_objs, size) = unsafe {
+            (
+                lean_ctor_num_objs(self.ptr) as usize,
+                (*self.ptr).m_cs_sz as usize,
+            )
+        };
+        let scalar_size = size.saturating_sub(8 + 8 * num_objs);
+        Some(Ctor {
+            obj: self,
+            tag,
+            num_objs,
+            scalar_size,
+        })
+    }
+
+    /// Whether `self` and `other` are the same object (or equal scalars).
+    pub fn ptr_eq(&self, other: &Obj) -> bool {
+        self.ptr == other.ptr
+    }
+
+    /// The object's address (for pointer-identity caches, which must keep the object alive to
+    /// keep the address meaningful).
+    pub fn addr(&self) -> usize {
+        self.ptr as usize
+    }
+
+    /// Whether this is the only reference (an update may then happen in place).
+    pub fn is_exclusive(&self) -> bool {
+        // SAFETY: `ptr` is a valid object (checked not scalar).
+        !self.is_scalar() && unsafe { lean_is_exclusive(self.ptr) }
+    }
+
+    /// A new constructor object with owned fields and `scalar_size` bytes of scalars (zeroed),
+    /// whose scalars are set through the returned [`CtorInit`].
+    pub fn new_ctor<const N: usize>(tag: u8, fields: [Obj; N], scalar_size: usize) -> CtorInit {
+        assert!(tag <= LeanMaxCtorTag && N < 256 && scalar_size < 4096);
+        // SAFETY: the allocation has room for N fields and the scalars; each field takes over
+        // one owned reference; the scalar area is zeroed before anyone reads it.
+        unsafe {
+            let o = lean_alloc_ctor(tag as u32, N as u32, scalar_size as u32);
+            let fs = lean_ctor_obj_cptr(o);
+            for (i, f) in fields.into_iter().enumerate() {
+                *fs.add(i) = f.into_raw();
+            }
+            std::ptr::write_bytes(lean_ctor_scalar_cptr(o), 0, scalar_size);
+            CtorInit {
+                obj: Obj::from_raw(o),
+                scalar_size,
+            }
+        }
+    }
+
+    /// The constructor object for in-place update: `self` itself when exclusive, else a copy
+    /// (fields retained, scalars copied) that replaces `self`. `None` for a non-constructor.
+    pub fn make_mut(&mut self) -> Option<CtorMut<'_>> {
+        let (num_objs, scalar_size) = {
+            let c = self.ctor()?;
+            (c.num_objs, c.scalar_size)
+        };
+        if !self.is_exclusive() {
+            *self = self.copy_ctor()?;
+        }
+        Some(CtorMut {
+            obj: self,
+            num_objs,
+            scalar_size,
+        })
+    }
+
+    /// An exclusive copy of this constructor object (fields retained, scalars copied), made
+    /// without taking a reference to `self`: `{ c with … }` on a borrowed `c` is
+    /// `c.copy_ctor()` then an in-place `make_mut`, where `c.clone().make_mut()` would also
+    /// retain and release `c` (two atomic updates on a shared object). `None` for a
+    /// non-constructor.
+    pub fn copy_ctor(&self) -> Option<Obj> {
+        let (tag, num_objs, scalar_size) = {
+            let c = self.ctor()?;
+            (c.tag, c.num_objs, c.scalar_size)
+        };
+        // SAFETY: a fresh object of the same shape; each field is retained once for the copy;
+        // the scalar bytes are inside both objects.
+        Some(unsafe {
+            let o = lean_alloc_ctor(tag as u32, num_objs as u32, scalar_size as u32);
+            for i in 0..num_objs {
+                let f = lean_ctor_get(self.ptr, i as u32);
+                lean_inc(f);
+                *lean_ctor_obj_cptr(o).add(i) = f;
+            }
+            std::ptr::copy_nonoverlapping(
+                lean_ctor_scalar_cptr(self.ptr),
+                lean_ctor_scalar_cptr(o),
+                scalar_size,
+            );
+            Obj::from_raw(o)
+        })
+    }
+
+    /// `self` as a typed borrow, unchecked: a wrong kind reads as wrong data at its next checked
+    /// destructure, never as memory corruption.
+    pub fn cast<K: Kind>(&self) -> &Lean<K> {
+        // SAFETY: `Lean<K>` is `repr(transparent)` over `Obj`.
+        unsafe { &*(self as *const Obj as *const Lean<K>) }
+    }
+
+    /// `self` as a typed borrow when its shape is one of `K`'s (replaces `unsafeCast`).
+    pub fn downcast<K: Kind>(&self) -> Option<&Lean<K>> {
+        K::matches(self).then(|| self.cast())
+    }
+
+    /// Whether this is a runtime array object.
+    pub fn is_array(&self) -> bool {
+        self.tag() == Some(LeanArray)
+    }
+
+    /// Whether this is a runtime string object.
+    pub fn is_string(&self) -> bool {
+        self.tag() == Some(LeanString)
+    }
+}
+
+impl Clone for Obj {
+    fn clone(&self) -> Obj {
+        // SAFETY: `ptr` is valid; lean_inc ignores scalars and persistent objects.
+        unsafe {
+            lean_inc(self.ptr);
+            Obj::from_raw(self.ptr)
+        }
+    }
+}
+
+impl Drop for Obj {
+    fn drop(&mut self) {
+        // SAFETY: this handle owns one reference.
+        unsafe { lean_dec(self.ptr) }
+    }
+}
+
+impl std::fmt::Debug for Obj {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.unbox() {
+            Some(n) => write!(f, "Obj(box {n})"),
+            None => write!(f, "Obj({:#x}, tag {:?})", self.addr(), self.tag()),
+        }
+    }
+}
+
+/// A checked view of a constructor object: its fields and scalar area, bounds-checked.
+#[derive(Clone, Copy)]
+pub struct Ctor<'a> {
+    obj: &'a Obj,
+    tag: u8,
+    num_objs: usize,
+    scalar_size: usize,
+}
+
+impl<'a> Ctor<'a> {
+    pub fn tag(&self) -> u8 {
+        self.tag
+    }
+    pub fn num_objs(&self) -> usize {
+        self.num_objs
+    }
+    pub fn scalar_size(&self) -> usize {
+        self.scalar_size
+    }
+
+    /// Whether the object has `num_objs` object fields and at least `scalar_size` scalar bytes
+    /// (the layout of the constructor the caller expects).
+    pub fn has_shape(&self, num_objs: usize, scalar_size: usize) -> bool {
+        self.num_objs == num_objs && self.scalar_size >= scalar_size
+    }
+
+    /// Object field `i` (borrowed). Panics when out of range.
+    pub fn field(&self, i: usize) -> &'a Obj {
+        assert!(
+            i < self.num_objs,
+            "field {i} of a constructor with {} fields",
+            self.num_objs
+        );
+        // SAFETY: `i` is in range; a field slot holds a valid object owned by the constructor,
+        // which `'a` keeps alive; `Obj` is `repr(transparent)` over the pointer.
+        unsafe { &*(lean_ctor_obj_cptr(self.obj.ptr).add(i) as *const Obj) }
+    }
+
+    fn scalar_ptr(&self, off: usize, size: usize) -> *const u8 {
+        assert!(
+            off + size <= self.scalar_size,
+            "scalar bytes {off}..{} of {}",
+            off + size,
+            self.scalar_size
+        );
+        // SAFETY: the range is inside the object's scalar area.
+        unsafe { lean_ctor_scalar_cptr(self.obj.ptr).add(off) }
+    }
+
+    /// The scalar at byte `off` of the scalar area (after the `usize` fields, which start it).
+    pub fn u8(&self, off: usize) -> u8 {
+        // SAFETY: checked in range; unaligned reads are allowed for any bytes.
+        unsafe { self.scalar_ptr(off, 1).read() }
+    }
+    pub fn u16(&self, off: usize) -> u16 {
+        // SAFETY: checked in range.
+        unsafe { (self.scalar_ptr(off, 2) as *const u16).read_unaligned() }
+    }
+    pub fn u32(&self, off: usize) -> u32 {
+        // SAFETY: checked in range.
+        unsafe { (self.scalar_ptr(off, 4) as *const u32).read_unaligned() }
+    }
+    pub fn u64(&self, off: usize) -> u64 {
+        // SAFETY: checked in range.
+        unsafe { (self.scalar_ptr(off, 8) as *const u64).read_unaligned() }
+    }
+    pub fn f64(&self, off: usize) -> f64 {
+        f64::from_bits(self.u64(off))
+    }
+    pub fn f32(&self, off: usize) -> f32 {
+        f32::from_bits(self.u32(off))
+    }
+    /// `usize` field `i` (they come first in the scalar area).
+    pub fn usize(&self, i: usize) -> usize {
+        self.u64(8 * i) as usize
+    }
+}
+
+/// A new constructor object whose scalars are being set.
+pub struct CtorInit {
+    obj: Obj,
+    scalar_size: usize,
+}
+
+impl CtorInit {
+    fn put(&mut self, off: usize, bytes: &[u8]) {
+        assert!(
+            off + bytes.len() <= self.scalar_size,
+            "scalar bytes out of range"
+        );
+        // SAFETY: checked in range of the new object's scalar area, which only this builder
+        // references.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr(),
+                lean_ctor_scalar_cptr(self.obj.ptr).add(off),
+                bytes.len(),
+            )
+        }
+    }
+    pub fn u8(mut self, off: usize, v: u8) -> Self {
+        self.put(off, &[v]);
+        self
+    }
+    pub fn u16(mut self, off: usize, v: u16) -> Self {
+        self.put(off, &v.to_ne_bytes());
+        self
+    }
+    pub fn u32(mut self, off: usize, v: u32) -> Self {
+        self.put(off, &v.to_ne_bytes());
+        self
+    }
+    pub fn u64(mut self, off: usize, v: u64) -> Self {
+        self.put(off, &v.to_ne_bytes());
+        self
+    }
+    pub fn f64(self, off: usize, v: f64) -> Self {
+        self.u64(off, v.to_bits())
+    }
+    pub fn f32(self, off: usize, v: f32) -> Self {
+        self.u32(off, v.to_bits())
+    }
+    pub fn usize(self, i: usize, v: usize) -> Self {
+        self.u64(8 * i, v as u64)
+    }
+    pub fn finish(self) -> Obj {
+        self.obj
+    }
+}
+
+/// An exclusive constructor object being updated in place ([`Obj::make_mut`]).
+pub struct CtorMut<'a> {
+    obj: &'a mut Obj,
+    num_objs: usize,
+    scalar_size: usize,
+}
+
+impl CtorMut<'_> {
+    /// Replaces object field `i` (the old value is released).
+    pub fn set(&mut self, i: usize, v: Obj) {
+        assert!(
+            i < self.num_objs,
+            "field {i} of a constructor with {} fields",
+            self.num_objs
+        );
+        // SAFETY: in range; the object is exclusive (make_mut), so no one else reads the slot;
+        // the old field's reference is released, the new one taken over.
+        unsafe {
+            let slot = lean_ctor_obj_cptr(self.obj.ptr).add(i);
+            drop(Obj::from_raw(*slot));
+            *slot = v.into_raw();
+        }
+    }
+
+    /// Takes object field `i` out, leaving `box(0)` (for updating it in place in turn).
+    pub fn take(&mut self, i: usize) -> Obj {
+        assert!(
+            i < self.num_objs,
+            "field {i} of a constructor with {} fields",
+            self.num_objs
+        );
+        // SAFETY: in range and exclusive, as for `set`; box(0) owns nothing.
+        unsafe {
+            let slot = lean_ctor_obj_cptr(self.obj.ptr).add(i);
+            let v = Obj::from_raw(*slot);
+            *slot = lean_box(0);
+            v
+        }
+    }
+
+    pub fn set_u8(&mut self, off: usize, v: u8) {
+        self.put(off, &[v]);
+    }
+    pub fn set_u16(&mut self, off: usize, v: u16) {
+        self.put(off, &v.to_ne_bytes());
+    }
+    pub fn set_u32(&mut self, off: usize, v: u32) {
+        self.put(off, &v.to_ne_bytes());
+    }
+    pub fn set_u64(&mut self, off: usize, v: u64) {
+        self.put(off, &v.to_ne_bytes());
+    }
+    pub fn set_f64(&mut self, off: usize, v: f64) {
+        self.set_u64(off, v.to_bits());
+    }
+    pub fn set_f32(&mut self, off: usize, v: f32) {
+        self.set_u32(off, v.to_bits());
+    }
+    /// `usize` field `i` (they come first in the scalar area).
+    pub fn set_usize(&mut self, i: usize, v: usize) {
+        self.set_u64(8 * i, v as u64);
+    }
+
+    fn put(&mut self, off: usize, bytes: &[u8]) {
+        assert!(
+            off + bytes.len() <= self.scalar_size,
+            "scalar bytes out of range"
+        );
+        // SAFETY: in range of the exclusive object's scalar area.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr(),
+                lean_ctor_scalar_cptr(self.obj.ptr).add(off),
+                bytes.len(),
+            )
+        }
+    }
+}
+
+/// A Lean type, as a marker for [`Lean<K>`] (generated per type): how to destructure a value
+/// (checking its shape) and which shapes are its.
+pub trait Kind: 'static {
+    /// The borrowed destructuring of a value (an enum of constructors, or a struct of fields).
+    type View<'a>;
+    /// Destructures `o`, checking its shape; panics on a shape that is none of the type's.
+    fn view(o: &Obj) -> Self::View<'_>;
+    /// Whether `o` has the shape of one of the type's constructors.
+    fn matches(o: &Obj) -> bool;
+}
+
+/// An owned value of Lean type `K` (`&Lean<K>` is borrowed).
+#[repr(transparent)]
+pub struct Lean<K> {
+    obj: Obj,
+    _kind: PhantomData<fn() -> K>,
+}
+
+impl<K: Kind> Lean<K> {
+    /// `o` as a `K` (unchecked: the shape is checked at each destructure).
+    pub fn from_obj(o: Obj) -> Self {
+        Lean {
+            obj: o,
+            _kind: PhantomData,
+        }
+    }
+    pub fn obj(&self) -> &Obj {
+        &self.obj
+    }
+    pub fn into_obj(self) -> Obj {
+        self.obj
+    }
+    /// The checked destructuring of the value.
+    pub fn view(&self) -> K::View<'_> {
+        K::view(&self.obj)
+    }
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        self.obj.ptr_eq(&other.obj)
+    }
+}
+
+impl<K: Kind> Clone for Lean<K> {
+    fn clone(&self) -> Self {
+        Lean {
+            obj: self.obj.clone(),
+            _kind: PhantomData,
+        }
+    }
+}
+
+impl<K: Kind> std::fmt::Debug for Lean<K> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}::{:?}", std::any::type_name::<K>(), self.obj)
+    }
+}
+
+/// The values a field, container element or call argument can hold: every handle type of this
+/// crate (sealed: all are `repr(transparent)` over [`Obj`], which makes the borrowed casts sound).
+pub trait Value: Sized + Clone + 'static + sealed::Sealed {
+    fn from_obj(o: Obj) -> Self;
+    fn as_obj(&self) -> &Obj;
+    fn into_obj(self) -> Obj;
+    /// A borrowed object as `&Self` (unchecked, as [`Obj::cast`]).
+    fn cast_ref(o: &Obj) -> &Self {
+        // SAFETY: every implementor is `repr(transparent)` over `Obj` (sealed trait).
+        unsafe { &*(o as *const Obj as *const Self) }
+    }
+}
+
+pub(crate) mod sealed {
+    pub trait Sealed {}
+}
+
+impl sealed::Sealed for Obj {}
+impl Value for Obj {
+    fn from_obj(o: Obj) -> Self {
+        o
+    }
+    fn as_obj(&self) -> &Obj {
+        self
+    }
+    fn into_obj(self) -> Obj {
+        self
+    }
+}
+
+impl<K: Kind> sealed::Sealed for Lean<K> {}
+impl<K: Kind> Value for Lean<K> {
+    fn from_obj(o: Obj) -> Self {
+        Lean::from_obj(o)
+    }
+    fn as_obj(&self) -> &Obj {
+        &self.obj
+    }
+    fn into_obj(self) -> Obj {
+        self.obj
+    }
+}
+
+/// Lean's `Hashable` and `BEq` instances of a type, for `Hash`/`Eq` on its handles (generated
+/// from Lean's own instances, never chosen by hand: a Lean hash map shared with compiled code
+/// must place keys where Lean does).
+pub trait HashEq: Kind {
+    /// `hash o` by the type's `Hashable` instance.
+    fn lean_hash(o: &Obj) -> u64;
+    /// `a == b` by the type's `BEq` instance.
+    fn lean_beq(a: &Obj, b: &Obj) -> bool;
+}
+
+impl<K: HashEq> std::hash::Hash for Lean<K> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write_u64(K::lean_hash(&self.obj));
+    }
+}
+
+impl<K: HashEq> PartialEq for Lean<K> {
+    fn eq(&self, other: &Self) -> bool {
+        K::lean_beq(&self.obj, &other.obj)
+    }
+}
+
+impl<K: HashEq> Eq for Lean<K> {}

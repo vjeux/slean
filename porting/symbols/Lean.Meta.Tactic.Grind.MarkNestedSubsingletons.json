@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.MarkNestedSubsingletons", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Tactic.Grind.MarkNestedSubsingletons","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons"},
+{"boxed":"l_Lean_Meta_Grind_isMarkedSubsingletonApp___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.isMarkedSubsingletonApp","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_isMarkedSubsingletonApp"},
+{"boxed":"l_Lean_Meta_Grind_isMarkedSubsingletonConst___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.isMarkedSubsingletonConst","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_isMarkedSubsingletonConst"},
+{"boxed":"l_Lean_Meta_Grind_markNestedSubsingletons___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.markNestedSubsingletons","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_markNestedSubsingletons"},
+{"boxed":"l_Lean_Meta_Grind_markProof___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.markProof","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_markProof"}
+]}

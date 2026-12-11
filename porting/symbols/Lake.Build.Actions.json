@@ -1,0 +1,12 @@
+{"module": "Lake.Build.Actions", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Build.Actions","form":"init","modules":4,"references":4,"symbol":"initialize_Lake_Build_Actions"},
+{"boxed":"l_Lake_compileExe___boxed","by_library":{"Lake":1},"decl":"Lake.compileExe","form":"call","modules":1,"references":1,"symbol":"l_Lake_compileExe"},
+{"boxed":"l_Lake_compileLeanIR___boxed","by_library":{"Lake":1},"decl":"Lake.compileLeanIR","form":"call","modules":1,"references":1,"symbol":"l_Lake_compileLeanIR"},
+{"boxed":"l_Lake_compileLeanModule___boxed","by_library":{"Lake":1},"decl":"Lake.compileLeanModule","form":"call","modules":1,"references":1,"symbol":"l_Lake_compileLeanModule"},
+{"boxed":"l_Lake_compileO___boxed","by_library":{"Lake":2},"decl":"Lake.compileO","form":"call","modules":1,"references":2,"symbol":"l_Lake_compileO"},
+{"boxed":"l_Lake_compileSharedLib___boxed","by_library":{"Lake":3},"decl":"Lake.compileSharedLib","form":"call","modules":2,"references":3,"symbol":"l_Lake_compileSharedLib"},
+{"boxed":"l_Lake_compileStaticLib___boxed","by_library":{"Lake":7},"decl":"Lake.compileStaticLib","form":"call","modules":2,"references":7,"symbol":"l_Lake_compileStaticLib"},
+{"boxed":"l_Lake_download___boxed","by_library":{"Lake":2},"decl":"Lake.download","form":"call","modules":2,"references":2,"symbol":"l_Lake_download"},
+{"boxed":"l_Lake_tar___boxed","by_library":{"Lake":1},"decl":"Lake.tar","form":"call","modules":1,"references":1,"symbol":"l_Lake_tar"},
+{"boxed":"l_Lake_untar___boxed","by_library":{"Lake":2},"decl":"Lake.untar","form":"call","modules":2,"references":2,"symbol":"l_Lake_untar"}
+]}

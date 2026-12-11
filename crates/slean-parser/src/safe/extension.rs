@@ -1,0 +1,2523 @@
+//! Port of Lean v4.36.0's `src/Lean/Parser/Extension.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0) on lean-obj's safe API: token tables, parser categories and the parser extension's
+//! entries (what import replays for every parser, token and kind). The attribute handlers, the
+//! alias registry, descriptor compilation and the builtin registration functions stay compiled.
+
+#![forbid(unsafe_code)]
+
+use super::basic as b;
+use lean_containers::phash_map::PersistentHashMapExt;
+use lean_obj::{LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Except, ExceptApi, Name};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::data::trie::Trie;
+use lean_types::lean::parser::basic::{
+    LeadingIdentBehavior, ParserCategory, ParserCategoryApi, PrattParsingTables,
+    PrattParsingTablesApi,
+};
+use lean_types::lean::parser::extension::{Entry, EntryView, State, StateApi};
+use lean_types::lean::parser::types::*;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+
+/// `ParserCategories`: `PersistentHashMap Name ParserCategory`.
+pub type ParserCategories = PersistentHashMap<Name, ParserCategory>;
+/// `SyntaxNodeKindSet`: `PersistentHashMap SyntaxNodeKind Unit`.
+pub type SyntaxNodeKindSet = PersistentHashMap<Name, Obj>;
+
+fn error<T: Value>(msg: String) -> Except<LString, T> {
+    Except::error(LString::new(&msg))
+}
+
+fn name_to_string(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}
+
+/// `throwParserCategoryAlreadyDefined catName`'s message.
+fn category_already_defined(cat_name: &Name) -> String {
+    format!(
+        "parser category `{}` has already been defined",
+        name_to_string(cat_name)
+    )
+}
+
+/// `throwUnknownParserCategory catName`'s message.
+fn unknown_category(cat_name: &Name) -> String {
+    format!("unknown parser category `{}`", name_to_string(cat_name))
+}
+
+/// `addParserCategoryCore categories catName initial`.
+pub fn add_parser_category_core(
+    categories: ParserCategories,
+    cat_name: Name,
+    initial: ParserCategory,
+) -> Except<LString, ParserCategories> {
+    if categories.contains(&cat_name) {
+        error(category_already_defined(&cat_name))
+    } else {
+        Except::ok(categories.insert(cat_name, initial))
+    }
+}
+
+/// `addTokenConfig tokens tk`.
+pub fn add_token_config(tokens: Trie<LString>, tk: &LString) -> Except<LString, Trie<LString>> {
+    if tk.as_str().is_empty() {
+        return error("invalid empty symbol".into());
+    }
+    match lean_calls::lean::data::trie::find_q(&tokens, tk).get() {
+        None => Except::ok(lean_calls::lean::data::trie::insert(tokens, tk, tk.clone())),
+        Some(_) => Except::ok(tokens),
+    }
+}
+
+/// `tks.map Name.mkSimple |>.eraseDups`: the first occurrence of each, in order.
+fn token_names(tks: &List<LString>) -> Vec<Name> {
+    let mut out: Vec<Name> = Vec::new();
+    for tk in tks.iter() {
+        let n = Name::str(Name::anonymous(), tk.clone());
+        if !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    out
+}
+
+/// The first tokens a parser's info names, if it names any.
+fn first_token_list(p: &Parser) -> Option<List<LString>> {
+    match p.info().first_tokens().view() {
+        FirstTokensView::Tokens { a0 } | FirstTokensView::OptTokens { a0 } => Some(a0.clone()),
+        _ => None,
+    }
+}
+
+fn entry(p: &Parser, prio: &Nat) -> Obj {
+    Prod::new(p.clone(), prio.clone()).into_obj()
+}
+
+/// `addLeadingParser categories catName declName p prio`.
+pub fn add_leading_parser(
+    categories: ParserCategories,
+    cat_name: &Name,
+    decl_name: &Name,
+    p: &Parser,
+    prio: &Nat,
+) -> Except<LString, ParserCategories> {
+    let Some(cat) = categories.find(cat_name).cloned() else {
+        return error(unknown_category(cat_name));
+    };
+    let kinds = cat.kinds().clone().insert(decl_name.clone(), Obj::boxed(0));
+    let tables = cat.tables().clone();
+    let tables = match first_token_list(p) {
+        Some(tks) => token_names(&tks).into_iter().fold(tables, |tables, tk| {
+            let leading = tables.leading_table().clone();
+            let tables = tables.with_leading_table(Obj::boxed(0));
+            tables.with_leading_table(b::token_map_insert(leading, tk, entry(p, prio)))
+        }),
+        None => {
+            let ps = List::cons(
+                Prod::new(p.clone(), prio.clone()),
+                tables.leading_parsers().clone(),
+            );
+            tables.with_leading_parsers(ps)
+        }
+    };
+    let cat = cat.with_kinds(kinds).with_tables(tables);
+    Except::ok(categories.insert(cat_name.clone(), cat))
+}
+
+/// `addTrailingParserAux tables p prio`.
+pub fn add_trailing_parser_aux(
+    tables: PrattParsingTables,
+    p: &Parser,
+    prio: &Nat,
+) -> PrattParsingTables {
+    match first_token_list(p) {
+        Some(tks) => token_names(&tks).into_iter().fold(tables, |tables, tk| {
+            let trailing = tables.trailing_table().clone();
+            let tables = tables.with_trailing_table(Obj::boxed(0));
+            tables.with_trailing_table(b::token_map_insert(trailing, tk, entry(p, prio)))
+        }),
+        None => {
+            let ps = List::cons(
+                Prod::new(p.clone(), prio.clone()),
+                tables.trailing_parsers().clone(),
+            );
+            tables.with_trailing_parsers(ps)
+        }
+    }
+}
+
+/// `addTrailingParser categories catName declName p prio`.
+pub fn add_trailing_parser(
+    categories: ParserCategories,
+    cat_name: &Name,
+    decl_name: &Name,
+    p: &Parser,
+    prio: &Nat,
+) -> Except<LString, ParserCategories> {
+    let Some(cat) = categories.find(cat_name).cloned() else {
+        return error(unknown_category(cat_name));
+    };
+    let kinds = cat.kinds().clone().insert(decl_name.clone(), Obj::boxed(0));
+    let tables = add_trailing_parser_aux(cat.tables().clone(), p, prio);
+    let cat = cat.with_kinds(kinds).with_tables(tables);
+    Except::ok(categories.insert(cat_name.clone(), cat))
+}
+
+/// `addParser categories catName declName leading p prio`.
+pub fn add_parser(
+    categories: ParserCategories,
+    cat_name: &Name,
+    decl_name: &Name,
+    leading: bool,
+    p: &Parser,
+    prio: &Nat,
+) -> Except<LString, ParserCategories> {
+    if leading {
+        add_leading_parser(categories, cat_name, decl_name, p, prio)
+    } else {
+        add_trailing_parser(categories, cat_name, decl_name, p, prio)
+    }
+}
+
+/// `addParserTokens tokenTable info`: `info.collectTokens []` folded with `addTokenConfig`.
+pub fn add_parser_tokens(
+    token_table: Trie<LString>,
+    info: &ParserInfo,
+) -> Except<LString, Trie<LString>> {
+    use lean_types::init::prelude::ExceptView;
+    let collect = lean_obj::closure::Closure::from_obj(info.collect_tokens().clone());
+    let new_tokens = List::<LString>::from_obj(collect.apply1(List::<LString>::nil().into_obj()));
+    let mut tokens = token_table;
+    for tk in new_tokens.iter() {
+        match add_token_config(tokens, tk).view() {
+            ExceptView::Ok { a0 } => tokens = a0.clone(),
+            ExceptView::Error { a0 } => return Except::error(a0.clone()),
+        }
+    }
+    Except::ok(tokens)
+}
+
+/// `ParserExtension.addEntryImpl s e`.
+pub fn add_entry_impl(s: State, e: &Entry) -> State {
+    use lean_types::init::prelude::ExceptView;
+    match e.view() {
+        EntryView::Token { val } => match add_token_config(s.tokens().clone(), val).view() {
+            ExceptView::Ok { a0 } => s.with_tokens(a0.clone()),
+            ExceptView::Error { a0 } => panic!("ParserExtension.addEntryImpl: {}", a0.as_str()),
+        },
+        EntryView::Kind { val } => {
+            let kinds = s.kinds().clone().insert(val.clone(), Obj::boxed(0));
+            s.with_kinds(kinds)
+        }
+        EntryView::Category {
+            cat_name,
+            decl_name,
+            behavior,
+        } => {
+            if s.categories().contains(cat_name) {
+                s
+            } else {
+                let cat = ParserCategory::mk(
+                    decl_name.clone(),
+                    PersistentHashMapExt::empty(),
+                    empty_tables(),
+                    behavior,
+                );
+                let categories = s.categories().clone().insert(cat_name.clone(), cat);
+                s.with_categories(categories)
+            }
+        }
+        EntryView::Parser {
+            cat_name,
+            decl_name,
+            leading,
+            p,
+            prio,
+        } => {
+            match add_parser(
+                s.categories().clone(),
+                cat_name,
+                decl_name,
+                leading,
+                p,
+                prio,
+            )
+            .view()
+            {
+                ExceptView::Ok { a0 } => s.with_categories(a0.clone()),
+                ExceptView::Error { a0 } => {
+                    panic!("ParserExtension.addEntryImpl: {}", a0.as_str())
+                }
+            }
+        }
+        EntryView::_Phantom(never, _) => match never {},
+    }
+}
+
+/// `{}`: empty Pratt parsing tables.
+fn empty_tables() -> PrattParsingTables {
+    use lean_containers::tree_map::TreeMapExt;
+    let empty = || {
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, List<Obj>>::empty().into_obj()
+    };
+    PrattParsingTables::mk(empty(), List::nil(), empty(), List::nil())
+}
+
+/// `getParserCategory? env catName` over the extension's state.
+pub fn get_parser_category(
+    categories: &ParserCategories,
+    cat_name: &Name,
+) -> LOption<ParserCategory> {
+    match categories.find(cat_name) {
+        Some(c) => LOption::some(c.clone()),
+        None => LOption::none(),
+    }
+}
+
+/// `leadingIdentBehavior env catName` over the extension's state.
+pub fn leading_ident_behavior(
+    categories: &ParserCategories,
+    cat_name: &Name,
+) -> LeadingIdentBehavior {
+    match categories.find(cat_name) {
+        None => LeadingIdentBehavior::Default,
+        Some(cat) => cat.behavior(),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The extension's state in an environment
+
+use lean_types::lean::environment::LeanEnvironment;
+
+/// `parserExtension.getState env`.
+pub fn ext_state(env: &LeanEnvironment) -> State {
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
+    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION.get();
+    let inh = lean_calls::lean::parser::extension::INST_INHABITED_STATE.get();
+    let async_mode = ext.ext().to_env_extension().async_mode();
+    lean_calls::lean::scoped_env_extension::get_state(inh, ext, env.clone(), async_mode, false)
+}
+
+/// `getTokenTable env`.
+pub fn get_token_table(env: &LeanEnvironment) -> Trie<LString> {
+    ext_state(env).tokens().clone()
+}
+
+/// `getParserCategory? env catName`.
+pub fn get_parser_category_env(env: &LeanEnvironment, cat_name: &Name) -> LOption<ParserCategory> {
+    get_parser_category(ext_state(env).categories(), cat_name)
+}
+
+/// `isParserCategory env catName`.
+pub fn is_parser_category(env: &LeanEnvironment, cat_name: &Name) -> bool {
+    ext_state(env).categories().contains(cat_name)
+}
+
+/// `leadingIdentBehavior env catName`.
+pub fn leading_ident_behavior_env(env: &LeanEnvironment, cat_name: &Name) -> LeadingIdentBehavior {
+    leading_ident_behavior(ext_state(env).categories(), cat_name)
+}
+
+/// `getSyntaxNodeKinds env`: the kinds consed onto `[]` in the set's fold order.
+pub fn get_syntax_node_kinds(env: &LeanEnvironment) -> List<Name> {
+    let st = ext_state(env);
+    st.kinds()
+        .foldl(List::nil(), |ks, k, _| List::cons(k.clone(), ks))
+}
+
+/// `addSyntaxNodeKind env k`.
+pub fn add_syntax_node_kind(env: LeanEnvironment, k: Name) -> LeanEnvironment {
+    use lean_types::lean::parser::extension::EntryApi;
+    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+        .get()
+        .clone();
+    lean_calls::lean::scoped_env_extension::add_entry(ext, env, Entry::kind(k))
+}
+
+/// `mkParserState input`: `{ cache := initCacheForInput input }`.
+pub fn mk_parser_state(input: &LString) -> ParserState {
+    ParserState::mk(
+        super::types::stack_empty(),
+        Nat::small(0),
+        super::types::pos(0),
+        super::types::init_cache_for_input(input),
+        LOption::none(),
+        lean_obj::LArray::new(),
+    )
+}
+
+/// `mkCategoryAntiquotParser kind`: `mkAntiquot kind.toString kind (isPseudoKind := true)`.
+pub fn mk_category_antiquot_parser(kind: &Name) -> Parser {
+    let s = lean_calls::init::data::to_string::name::to_string(kind.clone(), true);
+    b::mk_antiquot(&s, kind, true, true)
+}
+
+/// `categoryParserFnImpl catName ctx s`.
+pub fn category_parser_fn_impl(
+    cat_name: &Name,
+    ctx: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    // temporary Hack
+    let cat_name = if *cat_name == b::name(&["syntax"]) {
+        b::name(&["stx"])
+    } else {
+        cat_name.clone()
+    };
+    let env = ctx
+        .to_parser_context_core()
+        .to_parser_module_context()
+        .env();
+    let st = ext_state(env);
+    match st.categories().find(&cat_name) {
+        Some(cat) => {
+            let antiquot = b::pfn(&mk_category_antiquot_parser(&cat_name));
+            b::pratt_parser(
+                &cat_name,
+                cat.tables(),
+                b::LeadingIdentBehavior::of(cat.behavior() as u8),
+                &antiquot,
+                ctx,
+                s,
+            )
+        }
+        None => super::types::mk_unexpected_error(
+            s,
+            LString::new(&format!(
+                "unknown parser category '{}'",
+                name_to_string(&cat_name)
+            )),
+            List::nil(),
+            true,
+        ),
+    }
+}
+
+/// `getParserPriority args`.
+pub fn get_parser_priority(args: &lean_types::init::prelude::Syntax) -> Except<LString, Nat> {
+    let a = b::node_args(args);
+    match a.len() {
+        0 => Except::ok(Nat::small(0)),
+        1 => {
+            let arg = a.get(0).cloned().expect("one argument");
+            match lean_calls::init::meta::defs::is_nat_lit_q(&arg).get() {
+                Some(prio) => Except::ok(prio.clone()),
+                None => {
+                    let shown = lean_calls::init::data::format::syntax::format_stx(
+                        arg,
+                        LOption::none(),
+                        false,
+                    );
+                    let shown = lean_calls::init::data::format::basic::pretty(
+                        shown,
+                        &Nat::small(120),
+                        Nat::small(0),
+                        Nat::small(0),
+                    );
+                    error(format!(
+                        "Invalid parser attribute: Numeral expected, but found `{}`",
+                        shown.as_str()
+                    ))
+                }
+            }
+        }
+        _ => error("Invalid parser attribute: No argument or numeral expected".into()),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Part 2: `open` and `set_option` inside parsers, parser-name resolution and `parserOfStackFn`
+// (lines 605-800)
+
+use lean_obj::closure::Closure;
+use lean_types::init::prelude::{NameApi, Syntax, SyntaxView};
+use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclApi};
+use lean_types::lean::environment::LeanEnvironment as Env;
+use lean_types::lean::parser::extension::{ParserResolution, ParserResolutionApi};
+
+lean_obj::import! {
+    /// `evalParserConst declName evalFallback?` (implemented by `evalParserConstUnsafe`).
+    fn eval_parser_const_unsafe(decl: Name, fallback: LOption<Closure>, c: ParserContext, s: ParserState) -> ParserState = "l_Lean_Parser_evalParserConstUnsafe";
+}
+
+fn module_ctx(c: &ParserContextCore) -> &ParserModuleContext {
+    c.to_parser_module_context()
+}
+
+/// `adaptUncacheableContextFn f p c s` with a Rust context update.
+fn adapt_uncacheable(
+    f: impl FnOnce(ParserContextCore) -> ParserContextCore,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    super::types::with_reset_cache_fn(
+        |c, s| {
+            let core = f(c.to_parser_context_core().clone());
+            super::types::run(p, &ParserContext::mk(core), s)
+        },
+        c,
+        s,
+    )
+}
+
+fn kind_is(stx: &Syntax, parts: &[&str]) -> bool {
+    lean_calls::init::prelude::get_kind(stx.clone()) == b::name(parts)
+}
+
+fn arg(stx: &Syntax, i: usize) -> Syntax {
+    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+}
+
+/// `withNamespaces ids addOpenSimple p` (private): the namespaces opened, their scoped parser
+/// entries activated and the token table refreshed.
+fn with_namespaces(
+    ids: &[Name],
+    add_open_simple: bool,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    adapt_uncacheable(
+        |core| {
+            let mut core = core;
+            for id in ids {
+                let m = module_ctx(&core).clone();
+                let nss = lean_calls::lean::resolve_name::resolve_name_resolve_namespace(
+                    m.env().clone(),
+                    m.curr_namespace().clone(),
+                    m.open_decls().clone(),
+                    id.clone(),
+                );
+                let (mut env, mut open_decls) = (m.env().clone(), m.open_decls().clone());
+                for ns in nss.iter() {
+                    if add_open_simple {
+                        open_decls =
+                            List::cons(OpenDecl::simple(ns.clone(), List::nil()), open_decls);
+                    }
+                    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+                        .get()
+                        .clone();
+                    env = lean_calls::lean::scoped_env_extension::scoped_env_extension_activate_scoped(ext, env, ns.clone());
+                }
+                let m = m.with_env(env).with_open_decls(open_decls);
+                core = core.with_to_parser_module_context(m);
+            }
+            let tokens = get_token_table(module_ctx(&core).env());
+            core.with_tokens(tokens)
+        },
+        p,
+        c,
+        s,
+    )
+}
+
+fn ids_of(stx: &Syntax) -> Vec<Name> {
+    lean_calls::init::prelude::get_args(stx)
+        .iter()
+        .map(lean_calls::init::prelude::get_id)
+        .collect()
+}
+
+/// `withOpenDeclFnCore openDeclStx p`.
+pub fn with_open_decl_fn_core(
+    open_decl: &Syntax,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    if kind_is(open_decl, &["Lean", "Parser", "Command", "openSimple"]) {
+        with_namespaces(&ids_of(&arg(open_decl, 0)), true, p, c, s)
+    } else if kind_is(open_decl, &["Lean", "Parser", "Command", "openScoped"]) {
+        with_namespaces(&ids_of(&arg(open_decl, 1)), false, p, c, s)
+    } else {
+        super::types::run(p, c, s)
+    }
+}
+
+/// `withOpenFn p`: after an `open` command, `p` sees its namespaces.
+pub fn with_open_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    if super::types::state_stack_size(&s) > 0 {
+        let stx = super::types::stack_back(s.stx_stack());
+        if kind_is(&stx, &["Lean", "Parser", "Command", "open"]) {
+            return with_open_decl_fn_core(&arg(&stx, 1), p, c, s);
+        }
+    }
+    super::types::run(p, c, s)
+}
+
+/// `withOpenDeclFn p`.
+pub fn with_open_decl_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    if super::types::state_stack_size(&s) > 0 {
+        let stx = super::types::stack_back(s.stx_stack());
+        with_open_decl_fn_core(&stx, p, c, s)
+    } else {
+        super::types::run(p, c, s)
+    }
+}
+
+/// `optionValueToDataValue? val` (private).
+pub fn option_value_to_data_value(val: &Syntax) -> Option<DataValue> {
+    if let Some(s) = lean_calls::init::meta::defs::is_str_lit_q(val).get() {
+        return Some(DataValue::of_string(s.clone()));
+    }
+    if let Some(n) = lean_calls::init::meta::defs::is_nat_lit_q(val).get() {
+        return Some(DataValue::of_nat(n.clone()));
+    }
+    match val.view() {
+        SyntaxView::Atom { val: v, .. } if v.as_str() == "true" => Some(DataValue::of_bool(true)),
+        SyntaxView::Atom { val: v, .. } if v.as_str() == "false" => Some(DataValue::of_bool(false)),
+        _ => None,
+    }
+}
+
+/// `withSetOptionValueFnCore nameStx valStx p` (private).
+fn with_set_option_value_fn_core(
+    name_stx: &Syntax,
+    val_stx: &Syntax,
+    p: &Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    match option_value_to_data_value(val_stx) {
+        Some(v) => {
+            let key = lean_calls::init::prelude::erase_macro_scopes(
+                &lean_calls::init::prelude::get_id(name_stx),
+            );
+            adapt_uncacheable(
+                |core| {
+                    let m = module_ctx(&core).clone();
+                    let opts = lean_calls::lean::data::options::insert(m.options().clone(), key, v);
+                    core.with_to_parser_module_context(m.with_options(opts))
+                },
+                p,
+                c,
+                s,
+            )
+        }
+        None => super::types::run(p, c, s),
+    }
+}
+
+/// `withSetOptionFn p`: after a `set_option` command, `p` sees the option.
+pub fn with_set_option_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    if super::types::state_stack_size(&s) > 0 {
+        let stx = super::types::stack_back(s.stx_stack());
+        if kind_is(&stx, &["Lean", "Parser", "Command", "set_option"]) {
+            return with_set_option_value_fn_core(&arg(&stx, 1), &arg(&stx, 3), p, c, s);
+        }
+    }
+    super::types::run(p, c, s)
+}
+
+/// `withSetOptionValueFn p`: the option named three entries down the stack, valued by the top.
+pub fn with_set_option_value_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+    let sz = super::types::state_stack_size(&s);
+    if sz >= 3 {
+        let name_stx = super::types::stack_get(s.stx_stack(), sz - 3);
+        let val_stx = super::types::stack_back(s.stx_stack());
+        with_set_option_value_fn_core(&name_stx, &val_stx, p, c, s)
+    } else {
+        super::types::run(p, c, s)
+    }
+}
+
+/// `resolveParserNameCore.isParser name`: whether a constant is a parser (`some false`) or a parser
+/// descriptor (`some true`).
+fn is_parser(env: &Env, n: &Name) -> Option<bool> {
+    use lean_types::lean::expr::ExprView;
+    let ci = lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), false);
+    let ci = ci.get()?;
+    let ty = lean_calls::lean::declaration::r_type(ci);
+    match ty.view() {
+        ExprView::Const { decl_name, .. } => {
+            if *decl_name == b::name(&["Lean", "Parser", "Parser"])
+                || *decl_name == b::name(&["Lean", "Parser", "TrailingParser"])
+            {
+                Some(false)
+            } else if *decl_name == b::name(&["Lean", "ParserDescr"])
+                || *decl_name == b::name(&["Lean", "TrailingParserDescr"])
+            {
+                Some(true)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `resolveParserNameCore env opts currNamespace openDecls ident` (private).
+pub fn resolve_parser_name_core(
+    env: &Env,
+    opts: &lean_types::lean::data::options::Options,
+    curr_ns: &Name,
+    open_decls: &List<OpenDecl>,
+    ident: &Syntax,
+) -> Vec<ParserResolution> {
+    use lean_types::init::prelude::PreresolvedView;
+    let SyntaxView::Ident {
+        val, preresolved, ..
+    } = ident.view()
+    else {
+        return Vec::new();
+    };
+    for pre in preresolved.iter() {
+        if let PreresolvedView::Decl { n, fields } = pre.view() {
+            if fields.is_nil() {
+                if let Some(is_descr) = is_parser(env, n) {
+                    return vec![ParserResolution::parser(n.clone(), is_descr)];
+                }
+            }
+        }
+    }
+    let erased = lean_calls::init::prelude::erase_macro_scopes(val);
+    if is_parser_category(env, &erased) {
+        return vec![ParserResolution::category(erased)];
+    }
+    let resolved: Vec<ParserResolution> =
+        lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
+            env.clone(),
+            opts,
+            curr_ns.clone(),
+            open_decls.clone(),
+            val.clone(),
+        )
+        .iter()
+        .filter_map(|p| {
+            if p.snd().is_nil() {
+                is_parser(env, p.fst()).map(|d| ParserResolution::parser(p.fst().clone(), d))
+            } else {
+                None
+            }
+        })
+        .collect();
+    if !resolved.is_empty() {
+        return resolved;
+    }
+    use lean_types::lean::environment::EnvExtensionApi;
+    let ext = lean_calls::lean::parser::extension::ALIAS_EXTENSION.get();
+    let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
+    let aliases: Obj = lean_calls::lean::environment::get_state_unsafe(
+        &inhabited,
+        ext,
+        env.clone(),
+        ext.async_mode(),
+        Name::anonymous(),
+        false,
+    );
+    let found: LOption<Obj> = lean_calls::lean::data::name_map::basic::find_q(&aliases, &erased);
+    match found.get() {
+        Some(a) => vec![ParserResolution::alias(Value::from_obj(a.clone()))],
+        None => Vec::new(),
+    }
+}
+
+/// `ParserContext.resolveParserName ctx id unsetExporting`.
+pub fn resolve_parser_name(
+    ctx: &ParserContext,
+    id: &Syntax,
+    unset_exporting: bool,
+) -> Vec<ParserResolution> {
+    let m = module_ctx(ctx.to_parser_context_core());
+    let env = if unset_exporting {
+        lean_calls::lean::environment::set_exporting(m.env().clone(), false)
+    } else {
+        m.env().clone()
+    };
+    resolve_parser_name_core(&env, m.options(), m.curr_namespace(), m.open_decls(), id)
+}
+
+fn unexpected(s: ParserState, msg: &str) -> ParserState {
+    super::types::mk_unexpected_error(s, LString::new(msg), List::nil(), true)
+}
+
+/// `parserOfStackFn offset`: the parser named by the identifier `offset` entries down the stack.
+pub fn parser_of_stack_fn(offset: usize, ctx: &ParserContext, s: ParserState) -> ParserState {
+    use lean_types::lean::parser::extension::{AliasValueView, ParserResolutionView};
+    let size = super::types::state_stack_size(&s);
+    if size < offset + 1 {
+        return unexpected(
+            s,
+            "failed to determine parser using syntax stack, stack is too small",
+        );
+    }
+    let parser_name = super::types::stack_get(s.stx_stack(), size - offset - 1);
+    if !matches!(parser_name.view(), SyntaxView::Ident { .. }) {
+        return unexpected(
+            s,
+            "failed to determine parser using syntax stack, the specified element on the stack is not an identifier",
+        );
+    }
+    let ini_sz = super::types::state_stack_size(&s);
+    let show = || {
+        let f = lean_calls::init::data::format::syntax::format_stx(
+            parser_name.clone(),
+            LOption::none(),
+            false,
+        );
+        let w = lean_calls::init::data::format::basic::DEF_WIDTH.get();
+        lean_calls::init::data::format::basic::pretty(f, w, Nat::small(0), Nat::small(0))
+            .as_str()
+            .to_owned()
+    };
+    let rs = resolve_parser_name(ctx, &parser_name, true);
+    let s = match rs.as_slice() {
+        [r] => match r.view() {
+            ParserResolutionView::Category { cat } => b::category_parser_fn(cat, ctx, s),
+            ParserResolutionView::Parser { decl, .. } => {
+                let decl = decl.clone();
+                let opts = module_ctx(ctx.to_parser_context_core()).options().clone();
+                let prefer = !opt_bool(
+                    &opts,
+                    &b::name(&["internal", "parseQuotWithCurrentStage"]),
+                    false,
+                );
+                super::types::with_reset_cache_fn(
+                    |c, s| {
+                        let core = c.to_parser_context_core().clone();
+                        let m = module_ctx(&core).clone();
+                        let o = lean_calls::lean::data::options::set_bool(
+                            m.options().clone(),
+                            b::name(&["interpreter", "prefer_native"]),
+                            prefer,
+                        );
+                        let c2 = ParserContext::mk(
+                            core.with_to_parser_module_context(m.with_options(o)),
+                        );
+                        eval_parser_const_unsafe(decl, LOption::none(), c2, s)
+                    },
+                    ctx,
+                    s,
+                )
+            }
+            ParserResolutionView::Alias { p } => match p.view() {
+                AliasValueView::Const { p } => super::types::run(&b::pfn(p), ctx, s),
+                _ => {
+                    return unexpected(
+                        s,
+                        &format!("parser alias {}, must not take parameters", show()),
+                    );
+                }
+            },
+        },
+        [] => return unexpected(s, &format!("unknown parser {}", show())),
+        _ => return unexpected(s, &format!("ambiguous parser name {}", show())),
+    };
+    if !super::types::has_error(&s) && super::types::state_stack_size(&s) != ini_sz + 1 {
+        return unexpected(s, "expected parser to return exactly one syntax object");
+    }
+    s
+}
+
+/// `opt.get opts` at `Bool`: the option's Boolean value, else `def`.
+fn opt_bool(opts: &lean_types::lean::data::options::Options, n: &Name, def: bool) -> bool {
+    use lean_types::lean::data::kv_map::DataValueView;
+    match lean_calls::lean::data::options::find_q(opts, n).get() {
+        Some(v) => match v.view() {
+            DataValueView::OfBool { v } => v,
+            _ => def,
+        },
+        None => def,
+    }
+}
+
+/// Port entries of part 2, with abi-gen's signatures.
+pub mod ext_entries {
+    use super::*;
+    use lean_types::init::prelude::{TSyntax, TSyntaxApi};
+
+    fn cl(o: &Obj) -> Closure {
+        Closure::from_obj(o.clone())
+    }
+
+    fn list<T: Value>(v: Vec<T>) -> List<T> {
+        v.into_iter()
+            .rev()
+            .fold(List::nil(), |acc, x| List::cons(x, acc))
+    }
+
+    /// `withOpenDeclFnCore`.
+    pub fn with_open_decl_fn_core(
+        stx: Syntax,
+        p: Obj,
+        c: ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        super::with_open_decl_fn_core(&stx, &cl(&p), &c, s)
+    }
+    /// `withOpenFn`.
+    pub fn with_open_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+        super::with_open_fn(&cl(&p), &c, s)
+    }
+    /// `withOpenDeclFn`.
+    pub fn with_open_decl_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+        super::with_open_decl_fn(&cl(&p), &c, s)
+    }
+    /// `withSetOptionFn`.
+    pub fn with_set_option_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+        super::with_set_option_fn(&cl(&p), &c, s)
+    }
+    /// `withSetOptionValueFn`.
+    pub fn with_set_option_value_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+        super::with_set_option_value_fn(&cl(&p), &c, s)
+    }
+    /// `ParserContext.resolveParserName`.
+    pub fn resolve_parser_name(
+        c: ParserContext,
+        id: TSyntax,
+        unset_exporting: bool,
+    ) -> List<ParserResolution> {
+        list(super::resolve_parser_name(&c, id.raw(), unset_exporting))
+    }
+    /// `parserOfStackFn`.
+    pub fn parser_of_stack_fn(offset: &Nat, c: ParserContext, s: ParserState) -> ParserState {
+        super::parser_of_stack_fn(offset.to_u64().unwrap_or(u64::MAX) as usize, &c, s)
+    }
+    /// `optionValueToDataValue?` (private).
+    pub fn option_value_to_data_value(val: &Syntax) -> LOption<DataValue> {
+        match super::option_value_to_data_value(val) {
+            Some(v) => LOption::some(v),
+            None => LOption::none(),
+        }
+    }
+    /// `withSetOptionValueFnCore` (private).
+    pub fn with_set_option_value_fn_core(
+        n: Syntax,
+        v: &Syntax,
+        p: Obj,
+        c: ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        super::with_set_option_value_fn_core(&n, v, &cl(&p), &c, s)
+    }
+    /// `withNamespaces` (private).
+    pub fn with_namespaces(
+        ids: lean_obj::LArray<Name>,
+        add_open_simple: bool,
+        p: Obj,
+        c: ParserContext,
+        s: ParserState,
+    ) -> ParserState {
+        let ids: Vec<Name> = ids.iter().cloned().collect();
+        super::with_namespaces(&ids, add_open_simple, &cl(&p), &c, s)
+    }
+    /// `resolveParserNameCore` (private).
+    pub fn resolve_parser_name_core(
+        env: Env,
+        opts: &lean_types::lean::data::options::Options,
+        ns: Name,
+        open_decls: List<OpenDecl>,
+        id: TSyntax,
+    ) -> List<ParserResolution> {
+        list(super::resolve_parser_name_core(
+            &env,
+            opts,
+            &ns,
+            &open_decls,
+            id.raw(),
+        ))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Part 3: input contexts, `runParserCategory` and `addParserCategory` (lines 356-500)
+
+use lean_types::init::prelude::PosRaw;
+use lean_types::lean::data::position::FileMapApi;
+
+/// `String.crlfToLf text`: every `\r\n` becomes `\n`.
+pub fn crlf_to_lf(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+/// `mkInputContext input fileName normalizeLineEndings endPos`.
+pub fn mk_input_context(
+    input: &LString,
+    file_name: &LString,
+    normalize: bool,
+    end_pos: &PosRaw,
+) -> InputContext {
+    use lean_calls::lean::data::position as pos;
+    let text = pos::of_string(input.clone());
+    let (text, end) = if normalize {
+        let end_pos2 = pos::to_position(text.clone(), end_pos);
+        let text = pos::of_string(LString::new(&crlf_to_lf(text.source().as_str())));
+        let end = pos::of_position(&text, end_pos2);
+        (text, end)
+    } else {
+        (text, end_pos.clone())
+    };
+    let source = text.source().clone();
+    let raw_end = super::types::pos(source.as_str().len());
+    if super::types::pos_usize(&end) <= source.as_str().len() {
+        InputContext::mk(source, file_name.clone(), text, end)
+    } else {
+        InputContext::mk(source, file_name.clone(), text, raw_end)
+    }
+}
+
+/// `runParserCategory env catName input fileName`.
+pub fn run_parser_category(
+    env: &LeanEnvironment,
+    cat_name: &Name,
+    input: &LString,
+    file_name: &LString,
+) -> Except<LString, Syntax> {
+    let ictx = mk_input_context(
+        input,
+        file_name,
+        true,
+        &super::types::pos(input.as_str().len()),
+    );
+    let pmctx = ParserModuleContext::mk(
+        env.clone(),
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+        Name::anonymous(),
+        List::nil(),
+    );
+    let cc = CacheableParserContext::mk(
+        Nat::small(0),
+        Nat::small(0),
+        false,
+        LOption::none(),
+        lean_obj::LArray::new(),
+    );
+    let c = ParserContext::mk(ParserContextCore::mk(
+        ictx.clone(),
+        pmctx,
+        cc,
+        get_token_table(env),
+    ));
+    let s = mk_parser_state(input);
+    let s = b::whitespace(&c, s);
+    let s = if super::types::has_error(&s) {
+        s
+    } else {
+        category_parser_fn_impl(cat_name, &c, s)
+    };
+    if !super::types::all_errors(&s).is_empty() {
+        Except::error(super::types::to_error_msg(&ictx, &s))
+    } else if super::types::input_at_end(&ictx, super::types::state_pos(&s)) {
+        Except::ok(super::types::stack_back(s.stx_stack()))
+    } else {
+        let s = super::types::mk_error(s, "end of input");
+        Except::error(super::types::to_error_msg(&ictx, &s))
+    }
+}
+
+/// `addParserCategory env catName declName behavior`.
+pub fn add_parser_category(
+    env: LeanEnvironment,
+    cat_name: &Name,
+    decl_name: &Name,
+    behavior: LeadingIdentBehavior,
+) -> Except<LString, LeanEnvironment> {
+    use lean_types::lean::parser::extension::EntryApi;
+    if is_parser_category(&env, cat_name) {
+        return error(category_already_defined(cat_name));
+    }
+    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+        .get()
+        .clone();
+    let entry = Entry::category(cat_name.clone(), decl_name.clone(), behavior);
+    Except::ok(lean_calls::lean::scoped_env_extension::add_entry(
+        ext, env, entry,
+    ))
+}
+
+/// Port entries of part 3, with abi-gen's signatures.
+pub mod ext_entries3 {
+    use super::*;
+
+    /// `mkInputContext` (its proof argument is erased by the export glue).
+    pub fn mk_input_context(
+        input: LString,
+        file_name: LString,
+        normalize: bool,
+        end_pos: PosRaw,
+    ) -> InputContext {
+        super::mk_input_context(&input, &file_name, normalize, &end_pos)
+    }
+    /// `runParserCategory`.
+    pub fn run_parser_category(
+        env: LeanEnvironment,
+        cat_name: Name,
+        input: LString,
+        file_name: LString,
+    ) -> Except<LString, Syntax> {
+        super::run_parser_category(&env, &cat_name, &input, &file_name)
+    }
+    /// `addParserCategory`.
+    pub fn add_parser_category(
+        env: LeanEnvironment,
+        cat_name: Name,
+        decl_name: Name,
+        behavior: LeadingIdentBehavior,
+    ) -> Except<LString, LeanEnvironment> {
+        super::add_parser_category(env, &cat_name, &decl_name, behavior)
+    }
+}
+
+/// Port entries of `Lean.Parser.Extension`'s category and token-table helpers, with abi-gen's
+/// signatures.
+pub mod ext_entries4 {
+    use super::*;
+
+    /// `throwParserCategoryAlreadyDefined` (private).
+    pub fn throw_parser_category_already_defined(cat_name: Name) -> Obj {
+        error::<Obj>(category_already_defined(&cat_name)).into_obj()
+    }
+    /// `throwUnknownParserCategory`.
+    pub fn throw_unknown_parser_category(cat_name: Name) -> Obj {
+        error::<Obj>(unknown_category(&cat_name)).into_obj()
+    }
+    /// `addParserCategoryCore` (private).
+    pub fn add_parser_category_core(
+        categories: ParserCategories,
+        cat_name: Name,
+        initial: ParserCategory,
+    ) -> Except<LString, ParserCategories> {
+        super::add_parser_category_core(categories, cat_name, initial)
+    }
+    /// `addTokenConfig` (private).
+    pub fn add_token_config(tokens: Trie<LString>, tk: LString) -> Except<LString, Trie<LString>> {
+        super::add_token_config(tokens, &tk)
+    }
+    /// `addTrailingParserAux` (private).
+    pub fn add_trailing_parser_aux(
+        tables: PrattParsingTables,
+        p: Parser,
+        prio: Nat,
+    ) -> PrattParsingTables {
+        super::add_trailing_parser_aux(tables, &p, &prio)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The builtin node kinds and the parser alias registries (Extension.lean: registerBuiltinNodeKind,
+// registerAliasCore … ensureConstantParserAlias, registerParserAttributeHook), over the builtin
+// `IO.Ref`s through lean-obj's `LeanRef`.
+
+type IoError = lean_types::init::system::io_error::Error;
+type IoResult<T> = Result<T, IoError>;
+type NameMap<V> = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, V>;
+
+fn user_error(s: String) -> IoError {
+    lean_calls::init::system::io_error::user_error(LString::new(&s))
+}
+
+fn name_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(a, b)
+}
+
+/// The builtin reference `r`, viewed as holding `T`.
+fn builtin_ref<T: Value>(r: &Obj) -> IoResult<lean_obj::monad::LeanRef<T>> {
+    lean_obj::monad::LeanRef::new(r.clone()).ok_or_else(|| user_error("not an IO.Ref".to_string()))
+}
+
+/// `registerBuiltinNodeKind k`.
+pub fn register_builtin_node_kind(k: Name) -> IoResult<()> {
+    let r: lean_obj::monad::LeanRef<SyntaxNodeKindSet> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
+    r.modify(|s| s.insert(k, Obj::boxed(0)));
+    Ok(())
+}
+
+mod alias_imports {
+    lean_obj::import! {
+        /// `Lean.initializing`.
+        pub fn lean_initializing() -> bool = "l_Lean_initializing";
+    }
+}
+
+/// `registerAliasCore mapRef aliasName value`: only while initializing, once per name.
+pub fn register_alias_core(map_ref: &Obj, alias_name: Name, value: Obj) -> IoResult<()> {
+    use lean_containers::TreeMapExt;
+    // `Lean.initializing` (Lean/ImportingFlag.lean): `IO.initializing <||> importingRef.get`, true
+    // while builtin initializers run and while imported modules' `initialize`s run (spec 024 FR11)
+    if !alias_imports::lean_initializing() {
+        return Err(user_error(
+            "aliases can only be registered during initialization".to_string(),
+        ));
+    }
+    let r: lean_obj::monad::LeanRef<NameMap<Obj>> = builtin_ref(map_ref)?;
+    if r.get().contains(name_cmp, &alias_name) {
+        return Err(user_error(format!(
+            "alias `{}` has already been declared",
+            name_to_string(&alias_name)
+        )));
+    }
+    r.modify(|m| m.insert(name_cmp, alias_name, value));
+    Ok(())
+}
+
+/// `getAlias mapRef aliasName`.
+pub fn get_alias(map_ref: &Obj, alias_name: &Name) -> IoResult<Option<Obj>> {
+    use lean_containers::TreeMapExt;
+    let r: lean_obj::monad::LeanRef<NameMap<Obj>> = builtin_ref(map_ref)?;
+    Ok(r.get().get(name_cmp, alias_name).cloned())
+}
+
+/// The `AliasValue` constructor of `v` (`const` 0, `unary` 1, `binary` 2) and its field.
+fn alias_value(v: &Obj) -> (u8, Obj) {
+    match v.ctor() {
+        Some(c) => (c.tag(), c.field(0).clone()),
+        None => (0, Obj::boxed(0)),
+    }
+}
+
+/// `getConstAlias mapRef aliasName`.
+pub fn get_const_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+    let s = name_to_string(&alias_name);
+    match get_alias(map_ref, &alias_name)? {
+        Some(v) => match alias_value(&v) {
+            (0, p) => Ok(p),
+            (1, _) => Err(user_error(format!(
+                "parser `{s}` is not a constant, it takes one argument"
+            ))),
+            _ => Err(user_error(format!(
+                "parser `{s}` is not a constant, it takes two arguments"
+            ))),
+        },
+        None => Err(user_error(format!("parser `{s}` was not found"))),
+    }
+}
+
+/// `getUnaryAlias mapRef aliasName`.
+pub fn get_unary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+    let s = name_to_string(&alias_name);
+    match get_alias(map_ref, &alias_name)? {
+        Some(v) => match alias_value(&v) {
+            (1, p) => Ok(p),
+            _ => Err(user_error(format!(
+                "parser `{s}` does not take one argument"
+            ))),
+        },
+        None => Err(user_error(format!("parser `{s}` was not found"))),
+    }
+}
+
+/// `getBinaryAlias mapRef aliasName`.
+pub fn get_binary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+    let s = name_to_string(&alias_name);
+    match get_alias(map_ref, &alias_name)? {
+        Some(v) => match alias_value(&v) {
+            (2, p) => Ok(p),
+            _ => Err(user_error(format!(
+                "parser `{s}` does not take two arguments"
+            ))),
+        },
+        None => Err(user_error(format!("parser `{s}` was not found"))),
+    }
+}
+
+/// `{ : ParserAliasInfo }`: `declName := .anonymous`, `stackSz? := some 1`, `autoGroupArgs := true`.
+fn default_alias_info() -> lean_types::lean::parser::extension::ParserAliasInfo {
+    use lean_types::lean::parser::extension::{ParserAliasInfo, ParserAliasInfoApi};
+    ParserAliasInfo::mk(Name::anonymous(), LOption::some(Nat::small(1)), true)
+}
+
+/// `getParserAliasInfo aliasName`.
+pub fn get_parser_alias_info(
+    alias_name: &Name,
+) -> IoResult<lean_types::lean::parser::extension::ParserAliasInfo> {
+    use lean_containers::TreeMapExt;
+    let r: lean_obj::monad::LeanRef<NameMap<lean_types::lean::parser::extension::ParserAliasInfo>> =
+        builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIASES2INFO_REF.get())?;
+    Ok(r.get()
+        .get(name_cmp, alias_name)
+        .cloned()
+        .unwrap_or_else(default_alias_info))
+}
+
+/// `registerAlias aliasName declName p kind? info`.
+pub fn register_alias(
+    alias_name: Name,
+    decl_name: Name,
+    p: Obj,
+    kind: LOption<Name>,
+    info: lean_types::lean::parser::extension::ParserAliasInfo,
+) -> IoResult<()> {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean::parser::extension::ParserAliasInfoApi;
+    register_alias_core(
+        lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+        alias_name.clone(),
+        p,
+    )?;
+    if let Some(k) = kind.get() {
+        let r: lean_obj::monad::LeanRef<NameMap<Name>> =
+            builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIAS2KIND_REF.get())?;
+        let k = k.clone();
+        let a = alias_name.clone();
+        r.modify(|m| m.insert(name_cmp, a, k));
+    }
+    let r: lean_obj::monad::LeanRef<NameMap<lean_types::lean::parser::extension::ParserAliasInfo>> =
+        builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIASES2INFO_REF.get())?;
+    let info = info.with_decl_name(decl_name);
+    r.modify(|m| m.insert(name_cmp, alias_name, info));
+    Ok(())
+}
+
+/// `isParserAlias aliasName`.
+pub fn is_parser_alias(alias_name: &Name) -> IoResult<bool> {
+    Ok(get_alias(
+        lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+        alias_name,
+    )?
+    .is_some())
+}
+
+/// `getSyntaxKindOfParserAlias? aliasName`.
+pub fn get_syntax_kind_of_parser_alias_q(alias_name: &Name) -> IoResult<LOption<Name>> {
+    use lean_containers::TreeMapExt;
+    let r: lean_obj::monad::LeanRef<NameMap<Name>> =
+        builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIAS2KIND_REF.get())?;
+    Ok(match r.get().get(name_cmp, alias_name) {
+        Some(k) => LOption::some(k.clone()),
+        None => LOption::none(),
+    })
+}
+
+/// `registerParserAttributeHook hook`.
+pub fn register_parser_attribute_hook(hook: Obj) -> IoResult<()> {
+    let r: lean_obj::monad::LeanRef<List<Obj>> =
+        builtin_ref(lean_calls::lean::parser::extension::PARSER_ATTRIBUTE_HOOKS.get())?;
+    r.modify(|hooks| {
+        use lean_types::ListApi;
+        List::cons(hook, hooks)
+    });
+    Ok(())
+}
+
+/// Port entries of the alias registries.
+pub mod alias_entries {
+    use super::*;
+
+    /// `registerBuiltinNodeKind`.
+    pub fn register_builtin_node_kind(k: Name) -> IoResult<()> {
+        super::register_builtin_node_kind(k)
+    }
+    /// `registerAliasCore`.
+    pub fn register_alias_core(
+        map_ref: &Obj,
+        alias_name: Name,
+        value: lean_types::lean::parser::extension::AliasValue<Obj>,
+    ) -> IoResult<()> {
+        super::register_alias_core(map_ref, alias_name, value.into_obj())
+    }
+    /// `getAlias`.
+    pub fn get_alias(
+        map_ref: &Obj,
+        alias_name: &Name,
+    ) -> IoResult<LOption<lean_types::lean::parser::extension::AliasValue<Obj>>> {
+        Ok(match super::get_alias(map_ref, alias_name)? {
+            Some(v) => LOption::some(lean_types::lean::parser::extension::AliasValue::from_obj(v)),
+            None => LOption::none(),
+        })
+    }
+    /// `getConstAlias`.
+    pub fn get_const_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+        super::get_const_alias(map_ref, alias_name)
+    }
+    /// `getUnaryAlias`.
+    pub fn get_unary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+        super::get_unary_alias(map_ref, alias_name)
+    }
+    /// `getBinaryAlias`.
+    pub fn get_binary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+        super::get_binary_alias(map_ref, alias_name)
+    }
+    /// `getParserAliasInfo`.
+    pub fn get_parser_alias_info(
+        alias_name: &Name,
+    ) -> IoResult<lean_types::lean::parser::extension::ParserAliasInfo> {
+        super::get_parser_alias_info(alias_name)
+    }
+    /// `registerAlias`.
+    pub fn register_alias(
+        alias_name: Name,
+        decl_name: Name,
+        p: lean_types::lean::parser::extension::AliasValue<Parser>,
+        kind: LOption<Name>,
+        info: lean_types::lean::parser::extension::ParserAliasInfo,
+    ) -> IoResult<()> {
+        super::register_alias(alias_name, decl_name, p.into_obj(), kind, info)
+    }
+    /// `isParserAlias`.
+    pub fn is_parser_alias(alias_name: &Name) -> IoResult<bool> {
+        super::is_parser_alias(alias_name)
+    }
+    /// `getSyntaxKindOfParserAlias?`.
+    pub fn get_syntax_kind_of_parser_alias_q(alias_name: &Name) -> IoResult<LOption<Name>> {
+        super::get_syntax_kind_of_parser_alias_q(alias_name)
+    }
+    /// `ensureUnaryParserAlias`.
+    pub fn ensure_unary_parser_alias(alias_name: Name) -> IoResult<()> {
+        super::get_unary_alias(
+            lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+            alias_name,
+        )
+        .map(|_| ())
+    }
+    /// `ensureBinaryParserAlias`.
+    pub fn ensure_binary_parser_alias(alias_name: Name) -> IoResult<()> {
+        super::get_binary_alias(
+            lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+            alias_name,
+        )
+        .map(|_| ())
+    }
+    /// `ensureConstantParserAlias`.
+    pub fn ensure_constant_parser_alias(alias_name: Name) -> IoResult<()> {
+        super::get_const_alias(
+            lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+            alias_name,
+        )
+        .map(|_| ())
+    }
+    /// `registerParserAttributeHook`.
+    pub fn register_parser_attribute_hook(
+        hook: lean_types::lean::parser::extension::ParserAttributeHook,
+    ) -> IoResult<()> {
+        super::register_parser_attribute_hook(hook.into_obj())
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The builtin parser tables (Extension.lean: addBuiltinParserCategory, ParserExtension.mkInitial,
+// updateBuiltinTokens, addBuiltinParser, addBuiltinLeadingParser, addBuiltinTrailingParser,
+// runParserAttributeHooks)
+
+/// `IO.ofExcept` at `Except String`: the error as `IO.userError`.
+fn io_of_except<T: Value>(e: Except<LString, T>) -> IoResult<T> {
+    use lean_types::init::prelude::ExceptView;
+    match e.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(user_error(a0.as_str().to_string())),
+    }
+}
+
+/// `addBuiltinParserCategory catName declName behavior` (private).
+pub fn add_builtin_parser_category(
+    cat_name: Name,
+    decl_name: Name,
+    behavior: lean_types::lean::parser::basic::LeadingIdentBehavior,
+) -> IoResult<()> {
+    let r: lean_obj::monad::LeanRef<ParserCategories> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
+    let categories = r.get();
+    let cat = ParserCategory::mk(
+        decl_name,
+        PersistentHashMapExt::empty(),
+        empty_tables(),
+        behavior,
+    );
+    let categories = io_of_except(add_parser_category_core(categories, cat_name, cat))?;
+    r.set(categories);
+    Ok(())
+}
+
+/// `ParserExtension.mkInitial` (private): the builtin tokens, kinds and categories.
+pub fn parser_extension_mk_initial() -> IoResult<State> {
+    use lean_types::lean::parser::extension::StateApi;
+    let tokens: lean_obj::monad::LeanRef<Trie<LString>> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_TOKEN_TABLE.get())?;
+    let kinds: lean_obj::monad::LeanRef<SyntaxNodeKindSet> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
+    let categories: lean_obj::monad::LeanRef<ParserCategories> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
+    Ok(State::mk(tokens.get(), kinds.get(), categories.get()))
+}
+
+/// `updateBuiltinTokens info declName` (private): the parser's tokens added to the builtin token
+/// table (left empty when one is invalid, as `swap {}` leaves it).
+pub fn update_builtin_tokens(info: &ParserInfo, decl_name: &Name) -> IoResult<()> {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::data::trie::TrieApi;
+    let r: lean_obj::monad::LeanRef<Trie<LString>> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_TOKEN_TABLE.get())?;
+    // `builtinTokenTable.swap {}`
+    let mut taken = None;
+    r.modify(|t| {
+        taken = Some(t);
+        Trie::leaf(LOption::none())
+    });
+    let table = taken.unwrap_or_else(|| Trie::leaf(LOption::none()));
+    match add_parser_tokens(table, info).view() {
+        ExceptView::Ok { a0 } => {
+            r.set(a0.clone());
+            Ok(())
+        }
+        ExceptView::Error { a0 } => Err(user_error(format!(
+            "invalid builtin parser `{}`, {}",
+            name_to_string(&lean_calls::lean::private_name::private_to_user_name(
+                decl_name.clone()
+            )),
+            a0.as_str()
+        ))),
+    }
+}
+
+/// `addBuiltinParser catName declName leading p prio`.
+pub fn add_builtin_parser(
+    cat_name: Name,
+    decl_name: Name,
+    leading: bool,
+    p: Parser,
+    prio: Nat,
+) -> IoResult<()> {
+    use lean_types::lean::parser::types::{ParserApi, ParserInfoApi};
+    let p = lean_calls::lean::parser::extension::eval_inside_quot(decl_name.clone(), p);
+    let r: lean_obj::monad::LeanRef<ParserCategories> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
+    let categories = r.get();
+    let categories = io_of_except(add_parser(
+        categories, &cat_name, &decl_name, leading, &p, &prio,
+    ))?;
+    r.set(categories);
+    let kinds: lean_obj::monad::LeanRef<SyntaxNodeKindSet> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
+    let collect = lean_obj::closure::Closure::from_obj(p.info().collect_kinds().clone());
+    kinds.modify(|s| SyntaxNodeKindSet::from_obj(collect.apply1(s.into_obj())));
+    update_builtin_tokens(p.info(), &decl_name)
+}
+
+/// `runParserAttributeHooks catName declName builtin`: each registered hook's `postAdd`.
+pub fn run_parser_attribute_hooks(
+    m: &mut lean_types::monad::CoreM<'_>,
+    cat_name: Name,
+    decl_name: Name,
+    builtin: bool,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::parser::extension::{ParserAttributeHook, ParserAttributeHookApi};
+    let hooks: List<Obj> = match lean_obj::monad::LeanRef::<List<Obj>>::new(
+        lean_calls::lean::parser::extension::PARSER_ATTRIBUTE_HOOKS
+            .get()
+            .clone(),
+    ) {
+        Some(r) => r.get(),
+        None => List::nil(),
+    };
+    for hook in hooks.iter() {
+        let post_add = ParserAttributeHook::from_obj(hook.clone())
+            .post_add()
+            .clone();
+        lean_obj::closure::Closure::from_obj(post_add)
+            .call(
+                m,
+                vec![
+                    cat_name.clone().into_obj(),
+                    decl_name.clone().into_obj(),
+                    Obj::boxed(builtin as usize),
+                ],
+            )
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    }
+    Ok(())
+}
+
+/// Port entries of the builtin parser tables.
+pub mod builtin_entries {
+    use super::*;
+
+    /// `addBuiltinParserCategory` (private).
+    pub fn add_builtin_parser_category(
+        cat_name: Name,
+        decl_name: Name,
+        behavior: lean_types::lean::parser::basic::LeadingIdentBehavior,
+    ) -> IoResult<()> {
+        super::add_builtin_parser_category(cat_name, decl_name, behavior)
+    }
+    /// `ParserExtension.mkInitial` (private).
+    pub fn parser_extension_mk_initial() -> IoResult<State> {
+        super::parser_extension_mk_initial()
+    }
+    /// `updateBuiltinTokens` (private).
+    pub fn update_builtin_tokens(info: ParserInfo, decl_name: Name) -> IoResult<()> {
+        super::update_builtin_tokens(&info, &decl_name)
+    }
+    /// `addBuiltinParser`.
+    pub fn add_builtin_parser(
+        cat_name: Name,
+        decl_name: Name,
+        leading: bool,
+        p: Parser,
+        prio: Nat,
+    ) -> IoResult<()> {
+        super::add_builtin_parser(cat_name, decl_name, leading, p, prio)
+    }
+    /// `addBuiltinLeadingParser`.
+    pub fn add_builtin_leading_parser(
+        cat_name: Name,
+        decl_name: Name,
+        p: Parser,
+        prio: Nat,
+    ) -> IoResult<()> {
+        super::add_builtin_parser(cat_name, decl_name, true, p, prio)
+    }
+    /// `addBuiltinTrailingParser`.
+    pub fn add_builtin_trailing_parser(
+        cat_name: Name,
+        decl_name: Name,
+        p: Parser,
+        prio: Nat,
+    ) -> IoResult<()> {
+        super::add_builtin_parser(cat_name, decl_name, false, p, prio)
+    }
+    /// `runParserAttributeHooks`.
+    pub fn run_parser_attribute_hooks(
+        m: &mut lean_types::monad::CoreM<'_>,
+        cat_name: Name,
+        decl_name: Name,
+        builtin: bool,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        super::run_parser_attribute_hooks(m, cat_name, decl_name, builtin)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Entries, kinds and the context-adapting parsers (Extension.lean: Entry.toOLeanEntry,
+// getCategory, isValidSyntaxNodeKind, commandParser, withOpen, withOpenDecl, withSetOption,
+// withSetOptionValue, parserOfStack)
+
+mod wrap_imports {
+    lean_obj::import! {
+        pub pap fn with_open_fn_pap(p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withOpenFn" / 3;
+        pub pap fn with_open_decl_fn_pap(p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withOpenDeclFn" / 3;
+        pub pap fn with_set_option_fn_pap(p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withSetOptionFn" / 3;
+        pub pap fn with_set_option_value_fn_pap(p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withSetOptionValueFn" / 3;
+        /// `fun c => { c with prec }`, as compiled.
+        pub pap fn parser_of_stack_lam_0_pap(prec: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_parserOfStack___lam__0" / 2;
+        pub pap fn parser_of_stack_fn_pap(offset: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_parserOfStackFn___boxed" / 3;
+    }
+}
+
+/// `Entry.toOLeanEntry e`.
+pub fn entry_to_olean_entry(e: &Entry) -> lean_types::lean::parser::extension::OLeanEntry {
+    use lean_types::lean::parser::extension::{OLeanEntry, OLeanEntryApi};
+    match e.view() {
+        EntryView::Token { val } => OLeanEntry::token(val.clone()),
+        EntryView::Kind { val } => OLeanEntry::kind(val.clone()),
+        EntryView::Category {
+            cat_name,
+            decl_name,
+            behavior,
+        } => OLeanEntry::category(cat_name.clone(), decl_name.clone(), behavior),
+        EntryView::Parser {
+            cat_name,
+            decl_name,
+            prio,
+            ..
+        } => OLeanEntry::parser(cat_name.clone(), decl_name.clone(), prio.clone()),
+        EntryView::_Phantom(never, _) => match never {},
+    }
+}
+
+/// `isValidSyntaxNodeKind env k`: a registered kind, or (in stage 0) any constant.
+pub fn is_valid_syntax_node_kind(env: &LeanEnvironment, k: &Name) -> bool {
+    ext_state(env).kinds().contains(k)
+        || (is_stage0() && lean_calls::lean::environment::contains(env.clone(), k.clone(), true))
+}
+
+/// `commandParser rbp`: `categoryParser `command rbp`.
+pub fn command_parser(rbp: Nat) -> Parser {
+    lean_calls::lean::parser::basic::category_parser(b::name(&["command"]), rbp)
+}
+
+fn wrap_fn(p: Parser, f: impl FnOnce(Obj) -> lean_obj::closure::Closure) -> Parser {
+    use lean_types::lean::parser::types::ParserApi as _;
+    let info = p.info().clone();
+    let pf = p.r#fn().clone();
+    Parser::mk(info, f(pf).into_obj())
+}
+
+/// `withOpen p`.
+pub fn with_open(p: Parser) -> Parser {
+    wrap_fn(p, wrap_imports::with_open_fn_pap)
+}
+
+/// `withOpenDecl p`.
+pub fn with_open_decl(p: Parser) -> Parser {
+    wrap_fn(p, wrap_imports::with_open_decl_fn_pap)
+}
+
+/// `withSetOption p`.
+pub fn with_set_option(p: Parser) -> Parser {
+    wrap_fn(p, wrap_imports::with_set_option_fn_pap)
+}
+
+/// `withSetOptionValue p`.
+pub fn with_set_option_value(p: Parser) -> Parser {
+    wrap_fn(p, wrap_imports::with_set_option_value_fn_pap)
+}
+
+/// `parserOfStack offset prec`: `parserOfStackFn offset` under the precedence `prec`.
+pub fn parser_of_stack(offset: Nat, prec: Nat) -> Parser {
+    let adapt = wrap_imports::parser_of_stack_lam_0_pap(prec.into_obj());
+    let f = wrap_imports::parser_of_stack_fn_pap(offset.into_obj());
+    b::parser_of(super::imports::adapt_cacheable_context_fn_pap(
+        adapt.into_obj(),
+        f.into_obj(),
+    ))
+}
+
+/// Port entries of the entries, kinds and context-adapting parsers.
+pub mod wrap_entries {
+    use super::*;
+
+    /// `ParserExtension.Entry.toOLeanEntry`.
+    pub fn entry_to_olean_entry(e: Entry) -> lean_types::lean::parser::extension::OLeanEntry {
+        super::entry_to_olean_entry(&e)
+    }
+    /// `getCategory`.
+    pub fn get_category(categories: &ParserCategories, cat_name: Name) -> LOption<ParserCategory> {
+        super::get_parser_category(categories, &cat_name)
+    }
+    /// `isValidSyntaxNodeKind`.
+    pub fn is_valid_syntax_node_kind(env: LeanEnvironment, k: Name) -> bool {
+        super::is_valid_syntax_node_kind(&env, &k)
+    }
+    /// `commandParser`.
+    pub fn command_parser(rbp: Nat) -> Parser {
+        super::command_parser(rbp)
+    }
+    /// `withOpen`.
+    pub fn with_open(p: Parser) -> Parser {
+        super::with_open(p)
+    }
+    /// `withOpenDecl`.
+    pub fn with_open_decl(p: Parser) -> Parser {
+        super::with_open_decl(p)
+    }
+    /// `withSetOption`.
+    pub fn with_set_option(p: Parser) -> Parser {
+        super::with_set_option(p)
+    }
+    /// `withSetOptionValue`.
+    pub fn with_set_option_value(p: Parser) -> Parser {
+        super::with_set_option_value(p)
+    }
+    /// `parserOfStack`.
+    pub fn parser_of_stack(offset: Nat, prec: Nat) -> Parser {
+        super::parser_of_stack(offset, prec)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tokens, categories and parser names from the elaborator (Extension.lean: addToken,
+// registerParserCategory, getParserPriority, resolveParserName)
+
+mod token_imports {
+    lean_obj::import! {
+        /// `ofExcept` at `AttrM` over `Except String TokenTable`, as compiled `addToken` calls it.
+        pub fn of_except_attr(m: &mut lean_types::monad::CoreM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_ofExcept___at___00Lean_Parser_addToken_spec__0___redArg"(x, m..2);
+        /// `parserExtension.add entry kind`, as compiled `addToken` calls it.
+        pub fn scoped_add(m: &mut lean_types::monad::CoreM<'_>, ext: lean_obj::Obj, b: lean_obj::Obj, kind: u8) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_ScopedEnvExtension_add___at___00Lean_Parser_addToken_spec__1___redArg"(ext, b, kind, m..2);
+    }
+}
+
+/// `addToken tk kind`: the token checked against the extension's token table, then added as an
+/// entry of the parser extension.
+pub fn add_token(
+    m: &mut lean_types::monad::CoreM<'_>,
+    tk: LString,
+    kind: u8,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::parser::extension::EntryApi;
+    use slean_core_free::env_of;
+    let env = env_of(m);
+    let tokens = ext_state(&env).tokens().clone();
+    token_imports::of_except_attr(m, add_token_config(tokens, &tk).into_obj())?;
+    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+        .get()
+        .clone()
+        .into_obj();
+    token_imports::scoped_add(m, ext, Entry::token(tk).into_obj(), kind)?;
+    Ok(())
+}
+
+mod slean_core_free {
+    /// `getEnv` at `CoreM`.
+    pub fn env_of(
+        m: &lean_types::monad::CoreM<'_>,
+    ) -> lean_types::lean::environment::LeanEnvironment {
+        use lean_types::lean::core_m::StateApi as _;
+        m.with_state(|s| s.env().clone())
+    }
+}
+
+/// `registerParserCategory env attrName catName behavior ref`: the category, and the dynamic
+/// parser attribute `attrName` for it.
+pub fn register_parser_category(
+    env: LeanEnvironment,
+    attr_name: Name,
+    cat_name: Name,
+    behavior: LeadingIdentBehavior,
+    r#ref: Name,
+) -> IoResult<LeanEnvironment> {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+    let env = io_of_except(add_parser_category(env, &cat_name, &r#ref, behavior))?;
+    let args = List::from_vec(vec![
+        DataValue::of_name(attr_name),
+        DataValue::of_name(cat_name),
+    ]);
+    lean_calls::lean::attributes::register_attribute_of_builder(
+        env,
+        b::name(&["parserAttr"]),
+        r#ref,
+        args,
+    )
+}
+
+/// `resolveParserName id` at `CoreM`.
+pub fn resolve_parser_name_core_m(
+    m: &mut lean_types::monad::CoreM<'_>,
+    id: &Syntax,
+) -> Result<List<ParserResolution>, lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let env = slean_core_free::env_of(m);
+    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let cold = m.ctx().to_cold();
+    let r = resolve_parser_name_core(&env, &opts, cold.curr_namespace(), cold.open_decls(), id);
+    Ok(List::from_vec(r))
+}
+
+/// Port entries of the elaborator-facing Extension functions.
+pub mod token_entries {
+    use super::*;
+
+    /// `addToken`.
+    pub fn add_token(
+        m: &mut lean_types::monad::CoreM<'_>,
+        tk: LString,
+        kind: lean_types::lean::attributes::AttributeKind,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        super::add_token(m, tk, kind as u8)
+    }
+    /// `registerParserCategory`.
+    pub fn register_parser_category(
+        env: LeanEnvironment,
+        attr_name: Name,
+        cat_name: Name,
+        behavior: LeadingIdentBehavior,
+        r#ref: Name,
+    ) -> IoResult<LeanEnvironment> {
+        super::register_parser_category(env, attr_name, cat_name, behavior, r#ref)
+    }
+}
+
+/// `Internal.isStage0 ()`: slean's runtime answers false (slean-rt-core's
+/// `lean_internal_is_stage0`, which has no C symbol to import).
+fn is_stage0() -> bool {
+    false
+}
+
+// ---------------------------------------------------------------------------------------------
+// Parser descriptions (Extension.lean: compileParserDescr), run for every `syntax` declaration and
+// every imported module's parser entries
+
+mod descr_imports {
+    lean_obj::import! {
+        /// `mkParserOfConstantAux constName compileParserDescr` (ImportM), implemented by the
+        /// unsafe `mkParserOfConstantUnsafe` (it evaluates constants).
+        pub fn mk_parser_of_constant_unsafe(const_name: lean_types::init::prelude::Name, compile: lean_obj::Obj, ctx: &lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> =
+            "l_Lean_Parser_mkParserOfConstantUnsafe";
+        /// `compileParserDescr categories`, as a closure (`ParserDescr → ImportM Parser`).
+        pub pap fn compile_parser_descr_pap(categories: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Parser_compileParserDescr___boxed" / 4;
+    }
+}
+
+/// `compileParserDescr categories d` (ImportM, its context `ctx`): the parser a description
+/// denotes: aliases from the parser alias table, combinators, constants evaluated
+/// (`mkParserOfConstantAux`, compiling their descriptions the same way) and categories.
+pub fn compile_parser_descr(
+    categories: &ParserCategories,
+    d: &lean_types::init::prelude::ParserDescr,
+    ctx: &Obj,
+) -> IoResult<Parser> {
+    use lean_types::init::prelude::ParserDescrView as V;
+    let aliases = lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get();
+    let visit =
+        |d: &lean_types::init::prelude::ParserDescr| compile_parser_descr(categories, d, ctx);
+    Ok(match d.view() {
+        V::Const { name } => Parser::from_obj(get_const_alias(aliases, name.clone())?),
+        V::Unary { name, p } => {
+            let f = get_unary_alias(aliases, name.clone())?;
+            let p = visit(p)?;
+            Parser::from_obj(lean_obj::closure::Closure::from_obj(f).apply1(p.into_obj()))
+        }
+        V::Binary { name, p1, p2 } => {
+            let f = get_binary_alias(aliases, name.clone())?;
+            let p1 = visit(p1)?;
+            let p2 = visit(p2)?;
+            Parser::from_obj(
+                lean_obj::closure::Closure::from_obj(f).apply2(p1.into_obj(), p2.into_obj()),
+            )
+        }
+        V::Node { kind, prec, p } => {
+            let p = visit(p)?;
+            super::entries::leading_node(kind.clone(), prec.clone(), p)
+        }
+        V::NodeWithAntiquot { name, kind, p } => {
+            let p = visit(p)?;
+            super::entries::with_cache(
+                kind.clone(),
+                super::entries::node_with_antiquot(name.clone(), kind.clone(), p, true),
+            )
+        }
+        V::SepBy {
+            p,
+            sep,
+            psep,
+            allow_trailing_sep,
+        } => {
+            let p = visit(p)?;
+            let psep = visit(psep)?;
+            super::entries::sep_by(p, sep.clone(), psep, allow_trailing_sep)
+        }
+        V::SepBy1 {
+            p,
+            sep,
+            psep,
+            allow_trailing_sep,
+        } => {
+            let p = visit(p)?;
+            let psep = visit(psep)?;
+            super::entries::sep_by1(p, sep.clone(), psep, allow_trailing_sep)
+        }
+        V::TrailingNode {
+            kind,
+            prec,
+            lhs_prec,
+            p,
+        } => {
+            let p = visit(p)?;
+            super::entries::trailing_node(kind.clone(), prec.clone(), lhs_prec.clone(), p)
+        }
+        V::Symbol { val } => super::entries::symbol(val.clone()),
+        V::NonReservedSymbol { val, include_ident } => {
+            super::entries::non_reserved_symbol(val.clone(), include_ident)
+        }
+        V::UnicodeSymbol {
+            val,
+            ascii_val,
+            preserve_for_pp,
+        } => super::entries::unicode_symbol(val.clone(), ascii_val.clone(), preserve_for_pp),
+        V::Parser { decl_name } => {
+            let compile = descr_imports::compile_parser_descr_pap(categories.clone().into_obj());
+            let r = descr_imports::mk_parser_of_constant_unsafe(
+                decl_name.clone(),
+                compile.into_obj(),
+                ctx,
+            )?;
+            match r.ctor() {
+                Some(c) => Parser::from_obj(c.field(1).clone()),
+                None => Parser::from_obj(r),
+            }
+        }
+        V::Cat { cat_name, rbp } => match get_parser_category(categories, cat_name).get() {
+            Some(_) => super::entries::category_parser(cat_name.clone(), rbp.clone()),
+            None => return Err(user_error(unknown_category(cat_name))),
+        },
+    })
+}
+
+/// Port entry of `compileParserDescr`.
+pub mod descr_entries {
+    use super::*;
+
+    /// `compileParserDescr` (ImportM: its context `ctx`).
+    pub fn compile_parser_descr(
+        categories: ParserCategories,
+        d: lean_types::init::prelude::ParserDescr,
+        ctx: &lean_types::lean::environment::Context,
+    ) -> IoResult<Parser> {
+        super::compile_parser_descr(&categories, &d, ctx.as_obj())
+    }
+}
+
+/// `mkParserOfConstant categories constName` (ImportM, its context `ctx`): whether the constant is
+/// a leading parser, and the parser (descriptions compiled by `compileParserDescr categories`).
+pub fn mk_parser_of_constant(
+    categories: &ParserCategories,
+    const_name: Name,
+    ctx: &Obj,
+) -> IoResult<(bool, Parser)> {
+    let compile = descr_imports::compile_parser_descr_pap(categories.clone().into_obj());
+    let ctx = lean_types::lean::environment::Context::from_obj(ctx.clone());
+    mk_parser_of_constant_unsafe(const_name, &compile.into_obj(), &ctx)
+}
+
+/// `ParserExtension.OLeanEntry.toEntry s e` (private, ImportM): an imported entry, its parser
+/// rebuilt from its constant.
+pub fn olean_entry_to_entry(
+    s: &State,
+    e: &lean_types::lean::parser::extension::OLeanEntry,
+    ctx: &Obj,
+) -> IoResult<Entry> {
+    use lean_types::lean::parser::extension::{EntryApi as _, OLeanEntryView as V};
+    Ok(match e.view() {
+        V::Token { val } => Entry::token(val.clone()),
+        V::Kind { val } => Entry::kind(val.clone()),
+        V::Category {
+            cat_name,
+            decl_name,
+            behavior,
+        } => Entry::category(cat_name.clone(), decl_name.clone(), behavior),
+        V::Parser {
+            cat_name,
+            decl_name,
+            prio,
+        } => {
+            let (leading, p) = mk_parser_of_constant(s.categories(), decl_name.clone(), ctx)?;
+            Entry::parser(
+                cat_name.clone(),
+                decl_name.clone(),
+                leading,
+                p,
+                prio.clone(),
+            )
+        }
+    })
+}
+
+/// Port entries of the imported entries.
+pub mod olean_entries {
+    use super::*;
+
+    /// `mkParserOfConstant`.
+    pub fn mk_parser_of_constant(
+        categories: ParserCategories,
+        const_name: Name,
+        ctx: &lean_types::lean::environment::Context,
+    ) -> IoResult<Prod<lean_types::Boxed<bool>, Parser>> {
+        use lean_types::BoxedApi as _;
+        let (leading, p) = super::mk_parser_of_constant(&categories, const_name, ctx.as_obj())?;
+        Ok(Prod::new(lean_types::Boxed::new(leading), p))
+    }
+    /// `ParserExtension.OLeanEntry.toEntry` (private).
+    pub fn olean_entry_to_entry(
+        s: State,
+        e: lean_types::lean::parser::extension::OLeanEntry,
+        ctx: &lean_types::lean::environment::Context,
+    ) -> IoResult<Entry> {
+        super::olean_entry_to_entry(&s, &e, ctx.as_obj())
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The parser attribute (Extension.lean: ParserAttribute.add), run for every `syntax` declaration
+
+mod attr_imports {
+    lean_obj::import! {
+        /// `throwError msg` at `AttrM`, the specialization compiled `ParserAttribute.add` calls.
+        pub fn throw_error(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_throwError___at___00__private_Lean_Parser_Extension_0__Lean_Parser_initFn_00___x40_Lean_Parser_Extension_3646333153____hygCtx___hyg_2__spec__0___redArg"(msg, m..2);
+    }
+}
+
+fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+/// `↑s : MessageData` (`ofFormat (format s)`).
+fn msg_of_string(s: LString) -> lean_types::lean::message::MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::of_format(Format::text(s))
+}
+
+/// `ParserAttribute.add attrName catName declName stx attrKind` (private): the parser `declName`
+/// added to the category `catName`, its tokens and kinds registered, then the attribute hooks.
+pub fn parser_attribute_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    cat_name: Name,
+    decl_name: Name,
+    stx: lean_types::init::prelude::Syntax,
+    attr_kind: u8,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
+    use lean_types::lean::message::MessageDataApi as _;
+    use lean_types::lean::parser::extension::EntryApi as _;
+    use lean_types::lean::parser::types::{ParserApi as _, ParserInfoApi as _};
+    use slean_core_free::env_of;
+    let prio = lean_calls::lean::attributes::get_prio(m, stx)?;
+    let env = env_of(m);
+    let categories = ext_state(&env).categories().clone();
+    // `liftM` of the ImportM computation: its context from the environment and the options
+    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let import_ctx = Obj::new_ctor(0, [env.clone().into_obj(), opts.into_obj()], 0).finish();
+    let (leading, parser) = match mk_parser_of_constant(&categories, decl_name.clone(), &import_ctx)
+    {
+        Ok(r) => r,
+        Err(e) => {
+            let r = m.ctx().r#ref().clone();
+            let msg = msg_of_string(lean_calls::init::system::io_error::to_string(e));
+            return Err(lean_types::lean::exception::Exception::error(r, msg));
+        }
+    };
+    let info = parser.info().clone();
+    let tokens: List<LString> = List::from_obj(
+        lean_obj::closure::Closure::from_obj(info.collect_tokens().clone())
+            .apply1(List::<LString>::nil().into_obj()),
+    );
+    for token in tokens.iter() {
+        match add_token(m, token.clone(), attr_kind) {
+            Ok(()) => {}
+            Err(ex) => {
+                if let ExceptionView::Error { msg, .. } = ex.view() {
+                    let msg = [
+                        msg_text("invalid parser `"),
+                        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                        msg_text("`, "),
+                        msg.clone(),
+                    ]
+                    .into_iter()
+                    .reduce(lean_types::lean::message::MessageData::compose)
+                    .unwrap();
+                    attr_imports::throw_error(m, msg)?;
+                    return Ok(());
+                }
+                return Err(ex);
+            }
+        }
+    }
+    let kinds: PersistentHashMap<Name, Obj> = PersistentHashMap::from_obj(
+        lean_obj::closure::Closure::from_obj(info.collect_kinds().clone())
+            .apply1(PersistentHashMap::<Name, Obj>::empty().into_obj()),
+    );
+    let kinds: Vec<Name> = kinds.foldl(Vec::new(), |mut v, k, _| {
+        v.push(k.clone());
+        v
+    });
+    for kind in kinds {
+        modify_env(m, |env| add_syntax_node_kind(env, kind));
+    }
+    let entry = Entry::parser(
+        cat_name.clone(),
+        decl_name.clone(),
+        leading,
+        parser.clone(),
+        prio.clone(),
+    );
+    match add_parser(categories, &cat_name, &decl_name, leading, &parser, &prio).view() {
+        lean_types::init::prelude::ExceptView::Error { a0: ex } => {
+            attr_imports::throw_error(m, msg_of_string(ex.clone()))?;
+            return Ok(());
+        }
+        lean_types::init::prelude::ExceptView::Ok { .. } => {
+            let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+                .get()
+                .clone()
+                .into_obj();
+            token_imports::scoped_add(m, ext, entry.into_obj(), attr_kind)?;
+        }
+    }
+    run_parser_attribute_hooks(m, cat_name, decl_name, false)
+}
+
+/// Port entry of `ParserAttribute.add`.
+pub mod attr_entries {
+    use super::*;
+
+    /// `ParserAttribute.add` (private).
+    pub fn parser_attribute_add(
+        m: &mut lean_types::monad::CoreM<'_>,
+        _attr_name: &Name,
+        cat_name: Name,
+        decl_name: Name,
+        stx: lean_types::init::prelude::Syntax,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        super::parser_attribute_add(m, cat_name, decl_name, stx, attr_kind as u8)
+    }
+}
+
+/// `modifyEnv f` at `CoreM`: also resets `Core.State.cache`.
+fn modify_env(
+    m: &mut lean_types::monad::CoreM<'_>,
+    f: impl FnOnce(LeanEnvironment) -> LeanEnvironment,
+) {
+    use lean_types::lean::core_m::StateApi as _;
+    let cache = lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .clone();
+    m.state().update(|s| {
+        let env = s.env().clone();
+        s.with_env(f(env)).with_cache(cache)
+    });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Builtin parser declarations (Extension.lean: declareBuiltinParser, declareLeadingBuiltinParser,
+// declareTrailingBuiltinParser)
+
+mod declare_imports {
+    lean_obj::import! {
+        /// `toExpr n` for a name (`Name.toExprAux`, private).
+        pub fn name_to_expr(n: lean_types::init::prelude::Name) -> lean_types::lean::expr::Expr =
+            "l___private_Lean_ToExpr_0__Lean_Name_toExprAux";
+    }
+}
+
+/// `declareBuiltinParser addFnName catName declName prio`: the builtin initializer
+/// `addFnName catName declName declName prio`.
+pub fn declare_builtin_parser(
+    m: &mut lean_types::monad::CoreM<'_>,
+    add_fn_name: Name,
+    cat_name: Name,
+    decl_name: Name,
+    prio: Nat,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    let c = |n: Name| Expr::r#const(n, List::nil());
+    let val = [
+        declare_imports::name_to_expr(cat_name),
+        declare_imports::name_to_expr(decl_name.clone()),
+        c(decl_name.clone()),
+        lean_calls::lean::expr::mk_raw_nat_lit(prio),
+    ]
+    .into_iter()
+    .fold(c(add_fn_name), Expr::app);
+    lean_calls::lean::compiler::init_attr::declare_builtin(m, decl_name, val).map(|_| ())
+}
+
+/// Port entries of the builtin parser declarations.
+pub mod declare_entries {
+    use super::*;
+    type R = Result<(), lean_types::lean::exception::Exception>;
+
+    /// `declareBuiltinParser`.
+    pub fn declare_builtin_parser(
+        m: &mut lean_types::monad::CoreM<'_>,
+        add_fn_name: Name,
+        cat_name: Name,
+        decl_name: Name,
+        prio: Nat,
+    ) -> R {
+        super::declare_builtin_parser(m, add_fn_name, cat_name, decl_name, prio)
+    }
+    /// `declareLeadingBuiltinParser`.
+    pub fn declare_leading_builtin_parser(
+        m: &mut lean_types::monad::CoreM<'_>,
+        cat_name: Name,
+        decl_name: Name,
+        prio: Nat,
+    ) -> R {
+        let add = b::name(&["Lean", "Parser", "addBuiltinLeadingParser"]);
+        super::declare_builtin_parser(m, add, cat_name, decl_name, prio)
+    }
+    /// `declareTrailingBuiltinParser`.
+    pub fn declare_trailing_builtin_parser(
+        m: &mut lean_types::monad::CoreM<'_>,
+        cat_name: Name,
+        decl_name: Name,
+        prio: Nat,
+    ) -> R {
+        let add = b::name(&["Lean", "Parser", "addBuiltinTrailingParser"]);
+        super::declare_builtin_parser(m, add, cat_name, decl_name, prio)
+    }
+}
+
+/// `mkParserOfConstantUnsafe constName compileParserDescr` (ImportM, its context `ctx`): whether
+/// the constant (a `Parser`, `TrailingParser`, `ParserDescr` or `TrailingParserDescr`) is a
+/// leading parser, and its parser (`evalConst`, descriptions compiled by `compileParserDescr`).
+pub fn mk_parser_of_constant_unsafe(
+    const_name: Name,
+    compile: &Obj,
+    ctx: &lean_types::lean::environment::Context,
+) -> IoResult<(bool, Parser)> {
+    use lean_types::lean::environment::ContextApi as _;
+    use lean_types::lean::expr::ExprView;
+    let env = ctx.env();
+    let opts = ctx.opts();
+    let shown = || {
+        lean_calls::init::data::to_string::name::to_string(const_name.clone(), true)
+            .as_str()
+            .to_string()
+    };
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), const_name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        return Err(user_error(format!("Unknown constant `{}`", shown())));
+    };
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let head = match ty.view() {
+        ExprView::Const { decl_name, .. } => decl_name.clone(),
+        _ => Name::anonymous(),
+    };
+    let is = |parts: &[&str]| {
+        head == parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    };
+    // `IO.ofExcept (env.evalConst α opts constName)`
+    let eval = || -> IoResult<Obj> {
+        match lean_calls::lean::environment::eval_const::<Obj>(env, opts, &const_name, true).view()
+        {
+            lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
+            lean_types::init::prelude::ExceptView::Error { a0 } => {
+                Err(user_error(a0.as_str().to_string()))
+            }
+            _ => unreachable!(),
+        }
+    };
+    // `compileParserDescr d` (an ImportM closure: the descriptor, the context, the world)
+    let compile_descr = |d: Obj| -> IoResult<Parser> {
+        let r = lean_obj::closure::Closure::from_obj(compile.clone()).apply(vec![
+            d,
+            ctx.as_obj().clone(),
+            Obj::boxed(0),
+        ]);
+        lean_obj::closure::decode_est_out(r)
+            .map(Parser::from_obj)
+            .map_err(IoError::from_obj)
+    };
+    if is(&["Lean", "Parser", "TrailingParser"]) {
+        Ok((false, Parser::from_obj(eval()?)))
+    } else if is(&["Lean", "Parser", "Parser"]) {
+        Ok((true, Parser::from_obj(eval()?)))
+    } else if is(&["Lean", "ParserDescr"]) {
+        Ok((true, compile_descr(eval()?)?))
+    } else if is(&["Lean", "TrailingParserDescr"]) {
+        Ok((false, compile_descr(eval()?)?))
+    } else {
+        Err(user_error(format!(
+            "unexpected parser type at `{}` (`ParserDescr`, `TrailingParserDescr`, `Parser` or `TrailingParser` expected)",
+            shown()
+        )))
+    }
+}
+
+/// Port entry of `mkParserOfConstantUnsafe`.
+pub mod of_constant_entries {
+    use super::*;
+
+    /// `Lean.Parser.mkParserOfConstantUnsafe`.
+    pub fn mk_parser_of_constant_unsafe(
+        const_name: Name,
+        compile: Obj,
+        ctx: &lean_types::lean::environment::Context,
+    ) -> IoResult<Prod<lean_types::Boxed<bool>, Parser>> {
+        let (b, p) = super::mk_parser_of_constant_unsafe(const_name, &compile, ctx)?;
+        Ok(Prod::new(lean_types::Boxed::new(b), p))
+    }
+}
+
+/// Port entry of `resolveParserName` (`CoreM`).
+pub mod resolve_entries {
+    use super::*;
+
+    /// `Lean.Parser.resolveParserName id`: `resolveParserNameCore` over the environment, options,
+    /// current namespace and open declarations of `CoreM`.
+    pub fn resolve_parser_name_in_core(
+        m: &mut lean_types::monad::CoreM<'_>,
+        id: lean_types::init::prelude::TSyntax,
+    ) -> Result<List<ParserResolution>, lean_types::lean::exception::Exception> {
+        use lean_types::init::prelude::TSyntaxApi as _;
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let env = m.with_state(|s| s.env().clone());
+        let cold = m.ctx().to_cold().clone();
+        let rs = super::resolve_parser_name_core(
+            &env,
+            cold.options(),
+            cold.curr_namespace(),
+            cold.open_decls(),
+            id.raw(),
+        );
+        Ok(List::from_vec(rs))
+    }
+}
+
+lean_obj::import! {
+    pap fn eval_inside_quot_fn(f: lean_obj::closure::Closure, decl_name: Name) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_evalInsideQuot___lam__1" / 4;
+}
+
+/// `evalInsideQuot declName p` (src/Lean/Parser/Extension.lean): `withFn` of the function that,
+/// inside a quotation and with `internal.parseQuotWithCurrentStage` set, runs the current stage's
+/// `declName` (its lambda, still Lean's, a native closure here).
+pub fn eval_inside_quot(decl_name: Name, p: Parser) -> Parser {
+    use lean_obj::Value as _;
+    let f = eval_inside_quot_fn(
+        lean_obj::closure::Closure::from_obj(p.r#fn().clone()),
+        decl_name,
+    );
+    p.with_fn(f.into_obj())
+}
+
+lean_obj::import! {
+    pap fn parser_attr_add(cat_name: Name) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_mkParserAttributeImpl___lam__0___boxed" / 7;
+    pap fn parser_attr_erase(attr_name: Name) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_registerBuiltinParserAttribute___lam__0___boxed" / 5;
+}
+
+/// `mkParserAttributeImpl attrName catName ref : AttributeImpl` (src/Lean/Parser/Extension.lean):
+/// the attribute `attrName` adding parsers to `catName` after compilation, its `add` and `erase`
+/// native closures of their lambdas (Lean's).
+pub fn mk_parser_attribute_impl(
+    attr_name: Name,
+    cat_name: Name,
+    r#ref: Name,
+) -> lean_types::lean::attributes::AttributeImpl {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    let core = AttributeImplCore::mk(
+        r#ref,
+        attr_name.clone(),
+        LString::new("parser"),
+        AttributeApplicationTime::AfterCompilation,
+    );
+    AttributeImpl::mk(
+        core,
+        parser_attr_add(cat_name).into_obj(),
+        parser_attr_erase(attr_name).into_obj(),
+    )
+}
+
+/// `registerBuiltinDynamicParserAttribute attrName catName ref`: a builtin parser attribute users
+/// can extend.
+pub fn register_builtin_dynamic_parser_attribute(
+    attr_name: Name,
+    cat_name: Name,
+    r#ref: Name,
+) -> IoResult<()> {
+    lean_calls::lean::attributes::register_builtin_attribute(mk_parser_attribute_impl(
+        attr_name, cat_name, r#ref,
+    ))
+    .map(|_| ())
+}
+
+/// `withPosition commandParser`, built once (a closed term).
+static TOP_LEVEL_COMMAND_PARSER: lean_obj::LeanLazy<Parser> =
+    lean_obj::LeanLazy::new(|| b::with_position(command_parser(Nat::small(0))));
+
+/// `Lean.Parser.topLevelCommandParserFn` (src/Lean/Parser/Module.lean): `(withPosition
+/// commandParser).fn`, the position set to enforce the indentation of applications.
+pub fn top_level_command_parser_fn(c: ParserContext, s: ParserState) -> ParserState {
+    super::types::run(&b::pfn(TOP_LEVEL_COMMAND_PARSER.get()), &c, s)
+}
+
+lean_obj::import! {
+    pap fn builtin_parser_attr_add(attr_name: Name, cat_name: Name) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_registerBuiltinParserAttribute___lam__1___boxed" / 8;
+}
+
+/// `s` when `n` is `Lean.Parser.Category.s`.
+fn category_suffix(n: &Name) -> Option<LString> {
+    use lean_types::init::prelude::NameView;
+    let str_of = |n: &Name| match n.view() {
+        NameView::Str { pre, str } => Some((pre.clone(), str.clone())),
+        _ => None,
+    };
+    let (p3, s) = str_of(n)?;
+    let (p2, c) = str_of(&p3)?;
+    let (p1, pa) = str_of(&p2)?;
+    let (p0, l) = str_of(&p1)?;
+    let anonymous = matches!(p0.view(), NameView::Anonymous);
+    (anonymous && l.as_str() == "Lean" && pa.as_str() == "Parser" && c.as_str() == "Category")
+        .then_some(s)
+}
+
+/// `registerBuiltinParserAttribute attrName declName behavior ref`
+/// (src/Lean/Parser/Extension.lean): the builtin parser category named by
+/// `declName = Lean.Parser.Category.c` and its builtin attribute `attrName`.
+pub fn register_builtin_parser_attribute(
+    attr_name: Name,
+    decl_name: Name,
+    behavior: lean_types::lean::parser::basic::LeadingIdentBehavior,
+    r#ref: Name,
+) -> IoResult<()> {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    let Some(s) = category_suffix(&decl_name) else {
+        return Err(user_error(
+            "`declName` should be in Lean.Parser.Category".into(),
+        ));
+    };
+    let cat_name = Name::str(Name::anonymous(), s);
+    add_builtin_parser_category(cat_name.clone(), decl_name, behavior)?;
+    let core = AttributeImplCore::mk(
+        r#ref,
+        attr_name.clone(),
+        LString::new("Builtin parser"),
+        AttributeApplicationTime::AfterCompilation,
+    );
+    let attr = AttributeImpl::mk(
+        core,
+        builtin_parser_attr_add(attr_name.clone(), cat_name).into_obj(),
+        parser_attr_erase(attr_name).into_obj(),
+    );
+    lean_calls::lean::attributes::register_builtin_attribute(attr).map(|_| ())
+}
+
+/// `evalParserConstUnsafe declName evalFallback? ctx s` (src/Lean/Parser/Extension.lean): the
+/// parser of the constant `declName` (its tokens registered first, as it may be in no category
+/// yet), else the fallback, else an unexpected error with the exception's text.
+pub fn eval_parser_const_unsafe_rs(
+    decl_name: Name,
+    eval_fallback: LOption<Obj>,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    use lean_types::lean::environment::{Context as ImportCtx, ContextApi as _};
+    use lean_types::lean::parser::types::ParserContextCoreApi as _;
+    let core = c.to_parser_context_core();
+    let env = core.to_parser_module_context().env().clone();
+    let opts = core.to_parser_module_context().options().clone();
+    let categories = ext_state(&env).categories().clone();
+    let ictx = ImportCtx::mk(env, opts);
+    match mk_parser_of_constant(&categories, decl_name, ictx.as_obj()) {
+        Ok((_, p)) => {
+            let collect = lean_obj::closure::Closure::from_obj(p.info().collect_tokens().clone());
+            let toks = List::<LString>::from_obj(collect.apply1(List::<LString>::nil().into_obj()));
+            let pf = b::pfn(&p);
+            super::types::with_reset_cache_fn(
+                |c, s| {
+                    let core = c.to_parser_context_core().clone();
+                    let tokens = toks.iter().fold(core.tokens().clone(), |t, tk| {
+                        lean_calls::lean::data::trie::insert(t, tk, tk.clone())
+                    });
+                    super::types::run(&pf, &ParserContext::mk(core.with_tokens(tokens)), s)
+                },
+                &c,
+                s,
+            )
+        }
+        Err(e) => match eval_fallback.get() {
+            Some(f) => super::types::run(&lean_obj::closure::Closure::from_obj(f.clone()), &c, s),
+            None => {
+                let msg = lean_calls::init::system::io_error::to_string(e);
+                super::types::mk_unexpected_error(s, msg, List::nil(), true)
+            }
+        },
+    }
+}
+
+/// `parserOfStack._lam_0` (src/Lean/Parser/Extension.lean): `({ · with prec })` over the
+/// cacheable context, `prec` captured.
+pub fn parser_of_stack_lam_0(prec: Obj, c: Obj) -> Obj {
+    CacheableParserContext::from_obj(c)
+        .with_prec(Nat::from_obj(prec))
+        .into_obj()
+}

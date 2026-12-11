@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Constructions.CasesOnSameCtor", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Constructions.CasesOnSameCtor","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Constructions_CasesOnSameCtor"},
+{"boxed":"l_Lean_mkCasesOnSameCtor___boxed","by_library":{"Lean":3},"decl":"Lean.mkCasesOnSameCtor","form":"call","modules":3,"references":3,"symbol":"l_Lean_mkCasesOnSameCtor"}
+]}

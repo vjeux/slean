@@ -1,0 +1,20 @@
+{"module": "Lean.Parser.Command", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lake":2,"Lean":14,"Mathlib":6},"decl":"Lean.Parser.Command","form":"init","modules":21,"references":23,"symbol":"initialize_Lean_Parser_Command"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax","form":"call","modules":2,"references":2,"symbol":"l_Lean_Parser_Command_InternalSyntax_endLocalScopeSyntax"},
+{"boxed":null,"by_library":{"Batteries":2},"decl":"Lean.Parser.Command.declId","form":"global","modules":1,"references":2,"symbol":"l_Lean_Parser_Command_declId"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.Parser.Command.declId.formatter._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_declId_formatter___boxed"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.Parser.Command.declId.parenthesizer._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_declId_parenthesizer___boxed"},
+{"boxed":"l_Lean_Parser_Command_declModifiers___redArg___boxed","by_library":{"Batteries":1},"decl":"Lean.Parser.Command.declModifiers._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_declModifiers___redArg"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.Parser.Command.declModifiers.formatter._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_declModifiers_formatter___boxed"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.Parser.Command.declModifiers.parenthesizer._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_declModifiers_parenthesizer___boxed"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":1},"decl":"Lean.Parser.Command.declSig","form":"global","modules":2,"references":2,"symbol":"l_Lean_Parser_Command_declSig"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":1},"decl":"Lean.Parser.Command.declSig.formatter._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Parser_Command_declSig_formatter___boxed"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":1},"decl":"Lean.Parser.Command.declSig.parenthesizer._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Parser_Command_declSig_parenthesizer___boxed"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Parser.Command.optNamedPrio","form":"global","modules":1,"references":6,"symbol":"l_Lean_Parser_Command_optNamedPrio"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Command.optNamedPrio.formatter._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_optNamedPrio_formatter___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Command.optNamedPrio.parenthesizer._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_optNamedPrio_parenthesizer___boxed"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Parser.Command.set_option","form":"global","modules":1,"references":2,"symbol":"l_Lean_Parser_Command_set__option"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Command.visibility","form":"global","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_visibility"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Command.visibility.formatter._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_visibility_formatter___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Command.visibility.parenthesizer._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Command_visibility_parenthesizer___boxed"}
+]}

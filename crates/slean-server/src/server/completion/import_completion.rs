@@ -1,0 +1,416 @@
+//! Port of `Lean.Server.Completion.ImportCompletion`
+//! (`src/Lean/Server/Completion/ImportCompletion.lean`): completion of module names in the
+//! header.
+
+use crate::support;
+use lean_calls::init::prelude as prelude_calls;
+use lean_calls::init::system::io as io_calls;
+use lean_calls::lean::data::lsp::utf16;
+use lean_calls::lean::data::name_trie as trie_calls;
+use lean_calls::lean::util::lake_path as lake_path_calls;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{ExceptView, Name, PosRaw, TSyntax};
+use lean_types::init::system::io::{SpawnArgs, Stdio, StdioConfig};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::json::basic::Json;
+use lean_types::lean::data::lsp::basic_aux::Position;
+use lean_types::lean::data::lsp::language_features::{
+    CompletionItem, CompletionList, CompletionParams, ResolvableCompletionItemData,
+};
+use lean_types::lean::data::position::FileMap;
+use lean_types::prelude::*;
+
+/// `Lean.Lsp.ImportCompletion.AvailableImports.toImportTrie imports`.
+pub fn available_imports_to_import_trie(imports: &LArray<Name>) -> Obj {
+    let mut trie = trie_calls::empty();
+    for i in imports.iter() {
+        trie = trie_calls::insert(trie, i, i.clone());
+    }
+    trie
+}
+
+/// `p + c` for a `String.Pos.Raw` and a character (its UTF-8 size).
+fn add_char(p: &PosRaw, c: char) -> PosRaw {
+    PosRaw::mk(p.byte_idx().add(&Nat::small(c.len_utf8())))
+}
+
+/// `Lean.Lsp.ImportCompletion.isImportCompletionRequest text headerStx params`: whether the
+/// completion position is at most two spaces past the header.
+pub fn is_import_completion_request(
+    text: &FileMap,
+    header_stx: &TSyntax,
+    params: CompletionParams,
+) -> bool {
+    let completion_pos = utf16::lsp_pos_to_utf8_pos(
+        text,
+        params.to_text_document_position_params().position().clone(),
+    );
+    let raw = header_stx.raw();
+    let header_start = prelude_calls::syntax_get_pos_q(raw, false)
+        .get()
+        .cloned()
+        .unwrap_or_else(|| PosRaw::mk(Nat::small(0)));
+    let header_end = prelude_calls::syntax_get_tail_pos_q(raw, false)
+        .get()
+        .cloned()
+        .unwrap_or(header_start);
+    let bound = add_char(&add_char(&header_end, ' '), ' ');
+    completion_pos.byte_idx() <= bound.byte_idx()
+}
+
+/// `Lean.Lsp.ImportCompletion.collectAvailableImportsFromLake` (IO): `lake available-imports`'s
+/// modules, `none` when it fails.
+pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, IoError> {
+    let lake_path = lake_path_calls::determine_lake_path()?;
+    let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
+    let spawn_args = SpawnArgs::mk(
+        cfg.clone(),
+        lake_path.to_string().clone(),
+        LArray::from_vec(vec![LString::new("available-imports")]),
+        LOption::none(),
+        LArray::new(),
+        true,
+        false,
+    );
+    let lake_proc = io_calls::spawn(spawn_args)?;
+    let out = io_calls::handle_read_to_end(lake_proc.stdout())?;
+    let stdout = LString::new(
+        out.as_str()
+            .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n')),
+    );
+    let exit_code = io_calls::child_wait(&cfg, &lake_proc)?;
+    match exit_code {
+        0 => {
+            let parsed = lean_calls::lean::data::json::parser::parse(stdout.clone());
+            let imports = match parsed.view() {
+                ExceptView::Ok { a0: j } => {
+                    let r = lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<
+                        Name,
+                    >(
+                        lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_NAME
+                            .get()
+                            .clone(),
+                        j.clone(),
+                    );
+                    match r.view() {
+                        ExceptView::Ok { a0 } => Some(a0.clone()),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            match imports {
+                Some(imports) => Ok(LOption::some(imports)),
+                None => Err(IoError::user_error(LString::new(&format!(
+                    "invalid output from `lake available-imports`:\n{}",
+                    stdout.as_str()
+                )))),
+            }
+        }
+        _ => Ok(LOption::none()),
+    }
+}
+
+/// `Lean.Lsp.ImportCompletion.collectAvailableImports` (IO): Lake's modules, else those under
+/// the source search path.
+pub fn collect_available_imports() -> Result<LArray<Name>, IoError> {
+    match collect_available_imports_from_lake()?.get() {
+        // Lake is not available: walk LEAN_SRC_PATH for an approximation.
+        None => collect_available_imports_from_src_search_path(),
+        Some(available) => Ok(available.clone()),
+    }
+}
+
+/// `Lean.Lsp.ImportCompletion.addCompletionItemData uri pos completionList`: every item's
+/// `data?` set to the request's document and position (so that resolution is routed).
+pub fn add_completion_item_data(
+    uri: LString,
+    pos: Position,
+    completion_list: CompletionList,
+) -> CompletionList {
+    let data = ResolvableCompletionItemData::mk(uri, pos, LOption::none(), LOption::none());
+    let to_json = lean_calls::lean::data::lsp::language_features::INST_TO_JSON_RESOLVABLE_COMPLETION_ITEM_DATA
+        .get()
+        .clone();
+    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(data.into_obj()));
+    let items: Vec<CompletionItem> = completion_list
+        .items()
+        .iter()
+        .map(|item| item.clone().with_data_q(LOption::some(j.clone())))
+        .collect();
+    completion_list.with_items(LArray::from_vec(items))
+}
+
+fn item(label: LString) -> CompletionItem {
+    CompletionItem::mk(
+        label,
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    )
+}
+
+/// `Lean.Lsp.ImportCompletion.find uri pos text headerStx availableImports`: all module names
+/// after `import `, `import <module>` items in free header space, else the completions of the
+/// partial module name.
+pub fn find(
+    uri: LString,
+    pos: Position,
+    text: &FileMap,
+    header_stx: TSyntax,
+    available_imports: &LArray<Name>,
+) -> CompletionList {
+    let trie = available_imports_to_import_trie(available_imports);
+    let completion_pos = utf16::lsp_pos_to_utf8_pos(text, pos.clone());
+    let items: Vec<CompletionItem> =
+        if is_import_name_completion_request(header_stx.clone(), &completion_pos) {
+            trie_calls::to_array::<Name>(trie)
+                .iter()
+                .map(|n| item(support::name_to_string(n)))
+                .collect()
+        } else if is_import_cmd_completion_request(header_stx.clone(), &completion_pos) {
+            trie_calls::to_array::<Name>(trie)
+                .iter()
+                .map(|n| {
+                    item(LString::new(&format!(
+                        "import {}",
+                        support::name_to_string(n).as_str()
+                    )))
+                })
+                .collect()
+        } else {
+            compute_partial_import_completions(header_stx, &completion_pos, trie)
+                .iter()
+                .map(|n| item(support::name_to_string(n)))
+                .collect()
+        };
+    add_completion_item_data(uri, pos, CompletionList::mk(false, LArray::from_vec(items)))
+}
+
+/// `Lean.Lsp.ImportCompletion.computeCompletions uri pos text headerStx` (IO).
+pub fn compute_completions(
+    uri: LString,
+    pos: Position,
+    text: &FileMap,
+    header_stx: TSyntax,
+) -> Result<CompletionList, IoError> {
+    let available_imports = collect_available_imports()?;
+    let completion_list = find(
+        uri.clone(),
+        pos.clone(),
+        text,
+        header_stx,
+        &available_imports,
+    );
+    Ok(add_completion_item_data(uri, pos, completion_list))
+}
+
+// ## The header's syntax (the quotation patterns `(Parser.Module.header| $[module]? $[prelude]?
+// $importsStx*)` and `(Parser.Module.«import»| $[public]? $[meta]? import $[all]? $importId
+// $[.%$trailingDotTk?$_]?)`, matched as compiled Lean matches them)
+
+fn module_kind(k: &str) -> Name {
+    support::name(&["Lean", "Parser", "Module", k])
+}
+
+/// `$[k]?`: an absent optional, or one node of kind `Lean.Parser.Module.k`.
+fn optional_of_kind(stx: &lean_types::init::prelude::Syntax, k: &str) -> bool {
+    lean_calls::init::meta::defs::is_none(stx)
+        || (prelude_calls::matches_null(stx.clone(), &Nat::small(1))
+            && prelude_calls::is_of_kind(
+                prelude_calls::get_arg(stx, &Nat::small(0)),
+                &module_kind(k),
+            ))
+}
+
+/// The header's imports, when `headerStx` matches the header pattern.
+fn header_imports(header_stx: &TSyntax) -> Option<LArray<lean_types::init::prelude::Syntax>> {
+    let stx = header_stx.raw();
+    if !prelude_calls::is_of_kind(stx.clone(), &module_kind("header")) {
+        return None;
+    }
+    let arg = |i: usize| prelude_calls::get_arg(stx, &Nat::small(i));
+    if !optional_of_kind(&arg(0), "moduleTk") || !optional_of_kind(&arg(1), "prelude") {
+        return None;
+    }
+    Some(prelude_calls::get_args(&arg(2)))
+}
+
+fn tail_pos(stx: &lean_types::init::prelude::Syntax) -> Option<PosRaw> {
+    prelude_calls::syntax_get_tail_pos_q(stx, false)
+        .get()
+        .cloned()
+}
+
+/// `Lean.Lsp.ImportCompletion.isImportNameCompletionRequest headerStx completionPos`: whether
+/// the position is one space past an import's keywords whose module name is missing.
+pub fn is_import_name_completion_request(header_stx: TSyntax, completion_pos: &PosRaw) -> bool {
+    let Some(imports) = header_imports(&header_stx) else {
+        return false;
+    };
+    imports.iter().any(|import_stx| {
+        // `importStx[0]` is `private`?, `importStx[1]` is `meta`?.
+        let arg = |i: usize| prelude_calls::get_arg(import_stx, &Nat::small(i));
+        let import_cmd = arg(2);
+        let all_tk_q = prelude_calls::get_optional_q(&arg(3)).get().cloned();
+        let import_id = arg(4);
+        let keywords_tail_pos = all_tk_q
+            .and_then(|t| tail_pos(&t))
+            .or_else(|| tail_pos(&import_cmd));
+        prelude_calls::is_missing(&import_id)
+            && keywords_tail_pos
+                .is_some_and(|p| completion_pos.byte_idx() == &p.byte_idx().add(&Nat::small(1)))
+    })
+}
+
+/// `Lean.Lsp.ImportCompletion.isImportCmdCompletionRequest headerStx completionPos`: whether
+/// the position is in free space of the header (inside no import's argument).
+pub fn is_import_cmd_completion_request(header_stx: TSyntax, completion_pos: &PosRaw) -> bool {
+    let Some(imports) = header_imports(&header_stx) else {
+        return false;
+    };
+    !imports.iter().any(|import_stx| {
+        prelude_calls::get_args(import_stx).iter().any(|arg| {
+            let pos = prelude_calls::syntax_get_pos_q(arg, false).get().cloned();
+            let tail = tail_pos(arg);
+            match (pos, tail) {
+                (Some(pos), Some(tail)) => {
+                    pos.byte_idx() <= completion_pos.byte_idx()
+                        && completion_pos.byte_idx() <= tail.byte_idx()
+                }
+                _ => false,
+            }
+        })
+    })
+}
+
+/// `unreachable!` in `computePartialImportCompletions` (an import not matching its pattern):
+/// Lean's panic message, then the default (`none`).
+fn unreachable_import() -> Option<(Name, LString)> {
+    let _: LOption<Obj> = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(LOption::none()),
+        LString::new(
+            "PANIC at Lean.Lsp.ImportCompletion.computePartialImportCompletions Lean.Server.Completion.ImportCompletion:60:10: unreachable code has been reached",
+        ),
+    );
+    None
+}
+
+/// The complete prefix and the incomplete suffix of the module name `completionPos` ends, in
+/// one import.
+fn partial_import_at(
+    import_stx: &lean_types::init::prelude::Syntax,
+    completion_pos: &PosRaw,
+) -> Option<(Name, LString)> {
+    use lean_types::init::prelude::NameView;
+    if !prelude_calls::is_of_kind(import_stx.clone(), &module_kind("import")) {
+        return unreachable_import();
+    }
+    let arg = |i: usize| prelude_calls::get_arg(import_stx, &Nat::small(i));
+    if !optional_of_kind(&arg(0), "public")
+        || !optional_of_kind(&arg(1), "meta")
+        || !optional_of_kind(&arg(3), "all")
+    {
+        return unreachable_import();
+    }
+    let import_id = arg(4);
+    let trailing = arg(5);
+    if lean_calls::init::meta::defs::is_none(&trailing) {
+        let tail = tail_pos(&import_id)?;
+        if tail.byte_idx() != completion_pos.byte_idx() {
+            return None;
+        }
+        return match prelude_calls::get_id(&import_id).view() {
+            NameView::Str { pre, str } => Some((pre.clone(), str.clone())),
+            _ => None,
+        };
+    }
+    if !prelude_calls::matches_null(trailing.clone(), &Nat::small(2)) {
+        return unreachable_import();
+    }
+    let trailing_dot_tk = prelude_calls::get_arg(&trailing, &Nat::small(0));
+    let tail = tail_pos(&trailing_dot_tk)?;
+    if tail.byte_idx() != completion_pos.byte_idx() {
+        return None;
+    }
+    Some((prelude_calls::get_id(&import_id), LString::new("")))
+}
+
+/// `Lean.Lsp.ImportCompletion.computePartialImportCompletions headerStx completionPos
+/// availableImports`: the available modules completing the partial module name at the position,
+/// sorted by `Name.quickLt`.
+pub fn compute_partial_import_completions(
+    header_stx: TSyntax,
+    completion_pos: &PosRaw,
+    available_imports: Obj,
+) -> LArray<Name> {
+    let Some(imports) = header_imports(&header_stx) else {
+        return LArray::new();
+    };
+    let Some((complete_prefix, incomplete_suffix)) = imports
+        .iter()
+        .find_map(|i| partial_import_at(i, completion_pos))
+    else {
+        return LArray::new();
+    };
+    let mut completions: Vec<Name> =
+        trie_calls::matching_to_array::<Name>(available_imports, &complete_prefix)
+            .iter()
+            .map(|n| {
+                lean_calls::init::meta::defs::replace_prefix(
+                    n.clone(),
+                    &complete_prefix,
+                    &Name::anonymous(),
+                )
+            })
+            .filter(|n| {
+                support::name_to_string(n)
+                    .as_str()
+                    .starts_with(incomplete_suffix.as_str())
+            })
+            .filter(|n| !matches!(n.view(), lean_types::init::prelude::NameView::Anonymous))
+            .collect();
+    support::qsort(&mut completions, &mut |a, b| {
+        lean_calls::lean::data::name::quick_lt(a, b)
+    });
+    LArray::from_vec(completions)
+}
+
+/// `Lean.Lsp.ImportCompletion.collectAvailableImportsFromSrcSearchPath` (IO): the modules under
+/// the source search path's directories, in walk order.
+pub fn collect_available_imports_from_src_search_path() -> Result<LArray<Name>, IoError> {
+    // The modules found so far, in an `IO.Ref` the closure captures (spec 003 FR13).
+    let mods: lean_types::init::system::st::Ref<Obj, LArray<Name>> =
+        lean_calls::init::system::st::prim_mk_ref(LArray::new());
+    for p in lean_calls::lean::util::path::get_src_search_path()?.iter() {
+        if !io_calls::is_dir(p) {
+            continue;
+        }
+        // `fun mod => modify (·.push mod)`.
+        let f = Closure::from_fn_with(vec![mods.clone().into_obj()], 2, |caps, a| {
+            let r = lean_types::init::system::st::Ref::<Obj, LArray<Name>>::cast_ref(&caps[0]);
+            let found: LArray<Name> = lean_calls::init::system::st::r_ref_take(r);
+            let _ = lean_calls::init::system::st::r_ref_put_(
+                r,
+                found.push(Name::from_obj(a[0].clone())),
+            );
+            lean_obj::Obj::new_ctor(0, [Obj::boxed(0)], 0).finish()
+        });
+        let act = lean_calls::lean::util::path::for_each_module_in_dir::<Obj>(
+            io_calls::inst_monad_eio(),
+            prelude_calls::inst_monad_lift_t(),
+            p.clone(),
+            f.into_obj(),
+        );
+        if let Err(e) = support::run_io(&act, vec![]) {
+            return Err(IoError::from_obj(e));
+        }
+    }
+    Ok(lean_calls::init::system::st::r_ref_get_(&mods))
+}

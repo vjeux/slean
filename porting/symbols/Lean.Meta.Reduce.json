@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Reduce", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Reduce","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Reduce"},
+{"boxed":"l_Lean_Meta_reduce___boxed","by_library":{"Lean":5,"Mathlib":1},"decl":"Lean.Meta.reduce","form":"call","modules":5,"references":6,"symbol":"l_Lean_Meta_reduce"},
+{"boxed":"l_Lean_Meta_reduceAll___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.reduceAll","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_reduceAll"}
+]}

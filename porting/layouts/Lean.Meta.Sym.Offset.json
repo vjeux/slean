@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Sym.Offset", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Sym.Offset":5},"ctor":"Lean.Meta.Sym.Offset.add","field_reads":{"e":{"Lean.Meta.Sym.Offset":2,"Lean.Meta.Sym.Pattern":7},"k":{"Lean.Meta.Sym.Offset":2,"Lean.Meta.Sym.Pattern":7}},"fields":["e","k"],"matched_by":{"Lean.Meta.Sym.Offset":2,"Lean.Meta.Sym.Pattern":7}},{"built_by":{"Lean.Meta.Sym.Offset":4},"ctor":"Lean.Meta.Sym.Offset.num","field_reads":{"k":{"Lean.Meta.Sym.Offset":2,"Lean.Meta.Sym.Pattern":2}},"fields":["k"],"matched_by":{"Lean.Meta.Sym.Offset":2,"Lean.Meta.Sym.Pattern":3}}],"type":"Lean.Meta.Sym.Offset"}
+]}

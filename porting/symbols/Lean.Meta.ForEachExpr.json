@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.ForEachExpr", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.ForEachExpr","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_ForEachExpr"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.forEachExpr'._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_forEachExpr_x27___redArg"},
+{"boxed":"l_Lean_Meta_mkForallFVars_x27___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.mkForallFVars'","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_mkForallFVars_x27"},
+{"boxed":"l_Lean_Meta_resetMVarUserNames___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.resetMVarUserNames","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_resetMVarUserNames"},
+{"boxed":"l_Lean_Meta_setMVarUserNamesAt___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.setMVarUserNamesAt","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_setMVarUserNamesAt"}
+]}

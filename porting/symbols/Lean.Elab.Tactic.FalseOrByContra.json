@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.FalseOrByContra", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.FalseOrByContra","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Tactic_FalseOrByContra"},
+{"boxed":"l_Lean_MVarId_falseOrByContra___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.falseOrByContra","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_falseOrByContra"}
+]}

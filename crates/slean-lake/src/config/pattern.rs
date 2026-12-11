@@ -1,0 +1,282 @@
+//! Port of Lake's `Lake.Config.Pattern` (`src/lake/Lake/Config/Pattern.lean`): matching values
+//! against patterns. The builders that make closures (`Pattern.ofDescr`, `not`, `all`, `any`,
+//! `empty`, `star`, the string and path patterns, `StrPat.verLike`, `defaultVersionTags`,
+//! `versionTagPresets`) and the instances are the original's. Lake code is not under a heartbeat
+//! budget.
+//!
+//! A `Pattern` is the structure `filter` (a closure), `name`, `descr?`; `PatternDescr`: 0 `not p`,
+//! 1 `all ps`, 2 `any ps`, 3 `coe p`; `StrPatDescr`: 0 `mem xs`, 1 `startsWith affix`,
+//! 2 `endsWith affix`; `PathPatDescr`: 0 `path p`, 1 `extension p`, 2 `fileName p`.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
+use lean_types::init::prelude::Name;
+use lean_types::init::system::file_path::FilePath;
+
+lean_obj::import! {
+    /// `System.FilePath.normalize`
+    fn normalize(p: FilePath) -> FilePath = "l_System_FilePath_normalize";
+    /// `System.FilePath.extension` (its path owned)
+    fn extension(p: FilePath) -> LOption<LString> = "l_System_FilePath_extension";
+    /// `System.FilePath.fileName` (its path owned)
+    fn file_name(p: FilePath) -> LOption<LString> = "l_System_FilePath_fileName";
+}
+
+/// `Lake.Pattern.matches a self`: the pattern's `filter` applied to the value.
+pub fn pattern_matches(a: Obj, p: Obj) -> bool {
+    pattern_satisfies(&p, &a)
+}
+
+/// A `Bool` a closure returned.
+fn bool_of(o: Obj) -> bool {
+    o.unbox().is_some_and(|b| b != 0)
+}
+
+/// `p =~ val` for a `Pattern`: its `filter` applied to the value.
+fn pattern_satisfies(p: &Obj, val: &Obj) -> bool {
+    let filter = p.ctor().expect("a Pattern is a structure").field(0).clone();
+    bool_of(Closure::from_obj(filter).apply1(val.clone()))
+}
+
+/// `Lake.PatternDescr.matches [IsPattern β α] val self`: `IsPattern` has one method, so its
+/// instance is `satisfies`'s closure.
+pub fn pattern_descr_matches(inst: Obj, val: Obj, d: Obj) -> bool {
+    let c = d.ctor().expect("a PatternDescr is a constructor");
+    match c.tag() {
+        0 => !pattern_satisfies(c.field(0), &val),
+        1 => LArray::<Obj>::cast_ref(c.field(0))
+            .iter()
+            .all(|p| pattern_satisfies(p, &val)),
+        2 => LArray::<Obj>::cast_ref(c.field(0))
+            .iter()
+            .any(|p| pattern_satisfies(p, &val)),
+        _ => bool_of(Closure::from_obj(inst).apply2(c.field(0).clone(), val)),
+    }
+}
+
+/// `Lake.Pattern.ofFn f name`: the predicate as a pattern, without a description.
+pub fn pattern_of_fn(f: Obj, name: Name) -> Obj {
+    let none = LOption::<Obj>::none().into_obj();
+    Obj::new_ctor(0, [f, name.into_obj(), none], 0).finish()
+}
+
+/// `Lake.PatternDescr.empty`: `any #[]`, matching nothing.
+pub fn pattern_descr_empty() -> Obj {
+    Obj::new_ctor(2, [LArray::<Obj>::new().into_obj()], 0).finish()
+}
+
+/// `Lake.PatternDescr.star`: `all #[]`, matching everything.
+pub fn pattern_descr_star() -> Obj {
+    Obj::new_ctor(1, [LArray::<Obj>::new().into_obj()], 0).finish()
+}
+
+/// `Lake.StrPatDescr.matches s self`.
+pub fn str_pat_descr_matches(s: &LString, d: &Obj) -> bool {
+    let c = d.ctor().expect("a StrPatDescr is a constructor");
+    let s = s.as_bytes();
+    match c.tag() {
+        0 => LArray::<Obj>::cast_ref(c.field(0))
+            .iter()
+            .any(|x| LString::cast_ref(x).as_bytes() == s),
+        1 => s.starts_with(LString::cast_ref(c.field(0)).as_bytes()),
+        _ => s.ends_with(LString::cast_ref(c.field(0)).as_bytes()),
+    }
+}
+
+/// `Lake.StrPatDescr.beq s`: `mem #[s]`.
+pub fn str_pat_descr_beq(s: LString) -> Obj {
+    Obj::new_ctor(0, [LArray::from_vec(vec![s]).into_obj()], 0).finish()
+}
+
+/// `Lake.PathPatDescr.matches path self`: the string pattern on the normalized path, its
+/// extension or its file name.
+pub fn path_pat_descr_matches(path: FilePath, d: Obj) -> bool {
+    let c = d.ctor().expect("a PathPatDescr is a constructor");
+    let p = c.field(0);
+    match c.tag() {
+        0 => {
+            let s = normalize(path).into_obj();
+            // A `FilePath` is its string (a one-field structure).
+            pattern_satisfies(p, &s)
+        }
+        1 => extension(path)
+            .get()
+            .is_some_and(|e| pattern_satisfies(p, e.as_obj())),
+        _ => file_name(path)
+            .get()
+            .is_some_and(|n| pattern_satisfies(p, n.as_obj())),
+    }
+}
+
+/// `isVerLike` of a string slice.
+fn ver_like(s: &str) -> bool {
+    let b = s.as_bytes();
+    // After an ASCII `v`, byte 1 starts a character.
+    b.len() >= 2 && b[0] == b'v' && s[1..].chars().next().is_some_and(|c| c.is_ascii_digit())
+}
+
+/// `Lake.isVerLike s`: a `v` followed by a digit.
+pub fn is_ver_like(s: &LString) -> bool {
+    ver_like(s.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `isVerLike` as Lake's: a `v` and a digit start the string.
+    #[test]
+    fn version_like_strings_are_lakes() {
+        for (s, want) in [
+            ("v1", true),
+            ("v4.36.0", true),
+            ("v", false),
+            ("va", false),
+            ("1.0", false),
+            ("", false),
+            ("vé", false),
+            ("V1", false),
+        ] {
+            assert_eq!(ver_like(s), want, "{s}");
+        }
+    }
+}
+
+/// `Lake.Pattern.ofFn._redArg f name`: [`pattern_of_fn`] on untyped objects.
+pub fn pattern_of_fn_red_arg(f: Obj, name: Obj) -> Obj {
+    pattern_of_fn(f, Name::from_obj(name))
+}
+
+/// `Lake.Pattern.matches._redArg a p`: [`pattern_matches`] without the erased types.
+pub fn pattern_matches_red_arg(a: Obj, p: Obj) -> u8 {
+    u8::from(pattern_matches(a, p))
+}
+
+/// `Lake.PatternDescr.empty._redArg`: [`pattern_descr_empty`] without the erased types.
+pub fn pattern_descr_empty_red_arg() -> Obj {
+    pattern_descr_empty()
+}
+
+/// `Lake.PatternDescr.star._redArg`: [`pattern_descr_star`] without the erased types.
+pub fn pattern_descr_star_red_arg() -> Obj {
+    pattern_descr_star()
+}
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn is_ver_like_pap() -> lean_obj::closure::Closure = "l_Lake_isVerLike___boxed" / 1;
+    pap fn str_pat_mem_pap() -> lean_obj::closure::Closure = "l_Lake_StrPat_mem" / 1;
+    pap fn coe_array_string_descr_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeArrayStringStrPatDescr___lam__0" / 1;
+    pap fn str_pat_beq_pap() -> lean_obj::closure::Closure = "l_Lake_StrPat_beq" / 1;
+    pap fn str_pat_descr_beq_pap() -> lean_obj::closure::Closure = "l_Lake_StrPatDescr_beq" / 1;
+    pap fn path_pat_descr_matches_pap() -> lean_obj::closure::Closure = "l_Lake_PathPatDescr_matches___boxed" / 2;
+    pap fn str_pat_descr_matches_pap() -> lean_obj::closure::Closure = "l_Lake_StrPatDescr_matches___boxed" / 2;
+    pap fn flip_pap(alpha: Obj, beta: Obj, phi: Obj, f: Obj) -> lean_obj::closure::Closure = "l_flip" / 6;
+    pap fn default_filter_pap() -> lean_obj::closure::Closure = "l_Lake_instInhabitedPattern_default__1___redArg___lam__0___boxed" / 1;
+}
+
+fn name1(s: &str) -> Obj {
+    crate::util::insts::dotted(s).into_obj()
+}
+
+/// `Pattern.mk filter name none`.
+fn pattern(filter: Obj, name: Obj) -> Obj {
+    Obj::new_ctor(0, [filter, name, Obj::boxed(0)], 0).finish()
+}
+
+/// `Lake.StrPat.verLike`: `.ofFn isVerLike `verLike`.
+pub fn str_pat_ver_like() -> Obj {
+    pattern(is_ver_like_pap().into_obj(), name1("verLike"))
+}
+
+/// `Lake.defaultVersionTags`: `.ofFn isVerLike `default`.
+pub fn default_version_tags() -> Obj {
+    pattern(is_ver_like_pap().into_obj(), name1("default"))
+}
+
+/// `Lake.versionTagPresets`: `verLike` and `default` by name.
+pub fn version_tag_presets() -> Obj {
+    let m = lean_calls::lean::data::name_map::basic::name_map_insert(
+        Obj::boxed(1),
+        crate::util::insts::dotted("verLike"),
+        str_pat_ver_like(),
+    );
+    lean_calls::lean::data::name_map::basic::name_map_insert(
+        m.into_obj(),
+        crate::util::insts::dotted("default"),
+        default_version_tags(),
+    )
+    .into_obj()
+}
+
+/// `Lake.instCoeArrayStringStrPat`: `⟨.mem⟩`.
+pub fn inst_coe_array_string_str_pat() -> Obj {
+    str_pat_mem_pap().into_obj()
+}
+
+/// `Lake.instCoeArrayStringStrPatDescr`: `⟨.mem⟩`.
+pub fn inst_coe_array_string_str_pat_descr() -> Obj {
+    coe_array_string_descr_pap().into_obj()
+}
+
+/// `Lake.instCoeStringStrPat`: `⟨.beq⟩`.
+pub fn inst_coe_string_str_pat() -> Obj {
+    str_pat_beq_pap().into_obj()
+}
+
+/// `Lake.instCoeStringStrPatDescr`: `⟨.beq⟩`.
+pub fn inst_coe_string_str_pat_descr() -> Obj {
+    str_pat_descr_beq_pap().into_obj()
+}
+
+/// `Lake.instIsPatternPathPatDescrFilePath`: `⟨flip PathPatDescr.matches⟩`.
+pub fn inst_is_pattern_path_pat_descr_file_path() -> Obj {
+    let e = || Obj::boxed(0);
+    flip_pap(e(), e(), e(), path_pat_descr_matches_pap().into_obj()).into_obj()
+}
+
+/// `Lake.instIsPatternStrPatDescrString`: `⟨flip StrPatDescr.matches⟩`.
+pub fn inst_is_pattern_str_pat_descr_string() -> Obj {
+    let e = || Obj::boxed(0);
+    flip_pap(e(), e(), e(), str_pat_descr_matches_pap().into_obj()).into_obj()
+}
+
+/// `Lake.instInhabitedStrPatDescr.default` and `Lake.instInhabitedStrPatDescr`: the derived
+/// `.mem #[]`.
+pub fn inst_inhabited_str_pat_descr() -> Obj {
+    Obj::new_ctor(0, [lean_obj::LArray::<Obj>::new().into_obj()], 0).finish()
+}
+
+/// `Lake.instInhabitedPathPatDescr.default` and `Lake.instInhabitedPathPatDescr`: the derived
+/// `.path default`, the default pattern matching nothing.
+pub fn inst_inhabited_path_pat_descr() -> Obj {
+    Obj::new_ctor(
+        0,
+        [pattern(default_filter_pap().into_obj(), Obj::boxed(0))],
+        0,
+    )
+    .finish()
+}
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `Lake.instCoeArrayStringStrPatDescr._lam_0`: `StrPatDescr.mem`.
+pub fn inst_coe_array_string_str_pat_descr_lam_0(xs: Obj) -> Obj {
+    Obj::new_ctor(0, [xs], 0).finish()
+}
+
+/// `Lake.instInhabitedPattern.default_1._redArg._lam_0`: the default filter (`default`:
+/// `false`).
+pub fn inst_inhabited_pattern_default_1_lam_0(_a: &Obj) -> u8 {
+    0
+}
+
+/// `Lake.PathPatDescr.eq p`: `.path p.toString` (a path is its string).
+pub fn path_pat_descr_eq(p: lean_types::init::system::file_path::FilePath) -> Obj {
+    Obj::new_ctor(0, [p.into_obj()], 0).finish()
+}
