@@ -983,3 +983,6 @@ Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas = bv_decide::normalize:
 # pending: Lean.Meta.Sym.Simp.mkSymSimpExt._lam_1 = simp::theorems::entry_mk_sym_simp_ext_lam_1
 # Batch U (kernel-perf): Sym.Simp.Attr's registerSymSimpAttr (mkSymSimpAttr waits for handle glue on AttrM lambdas).
 # pending: Lean.Meta.Sym.Simp.registerSymSimpAttr = simp::attr::entry_register_sym_simp_attr
+# Batch U (kernel-perf): Sym.InferType's uncached inferType and getLevel.
+# pending: _private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.inferTypeWithoutCache = infer_type::infer_type_without_cache
+# pending: _private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.getLevelWithoutCache = infer_type::get_level_without_cache
