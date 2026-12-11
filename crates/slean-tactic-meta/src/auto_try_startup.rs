@@ -4,6 +4,7 @@
 
 slean_data::builtin_options! {
     namespace "Lean.Elab.Tactic.AutoTry";
+    private "Lean.Elab.Tactic.AutoTry";
     init_fn_auto_try_on_empty_proof = "autoTry.onEmptyProof": Bool = false,
         "run `try?` on empty proofs and empty subproofs and report any suggestions";
     init_fn_auto_try_on_unsolved_goal = "autoTry.onUnsolvedGoal": Bool = false,

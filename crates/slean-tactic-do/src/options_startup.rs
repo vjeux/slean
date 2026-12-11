@@ -11,7 +11,8 @@ slean_data::builtin_options! {
 
 // src/Lean/Elab/Tactic/VCGen/Frontend.lean
 slean_data::builtin_options! {
-    namespace "initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4";
+    namespace "";
+    private "Lean.Elab.Tactic.VCGen.Frontend";
     init_fn_experimental_vcgen = "experimental.vcgen": Bool = false,
         "acknowledge that the `vcgen` tactic is experimental and subject to change; `true` silences the warning that each `vcgen` call reports";
 }

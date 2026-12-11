@@ -12,6 +12,7 @@ slean_data::builtin_options! {
 // src/Lean/Elab/DocString.lean
 slean_data::builtin_options! {
     namespace "Lean.Doc";
+    private "Lean.Elab.DocString";
     init_fn_doc_verso_suggestions = "doc.verso.suggestions": Bool = true,
         "whether to provide suggestions for code elements";
 }

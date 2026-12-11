@@ -5,6 +5,7 @@
 // src/Lean/Meta/Constructions/CtorIdx.lean
 slean_data::builtin_options! {
     namespace "Lean";
+    private "Lean.Meta.Constructions.CtorIdx";
     init_fn_gen_ctor_idx = "genCtorIdx": Bool = true,
         "generate the `CtorIdx` functions for inductive datatypes";
 }
@@ -12,6 +13,7 @@ slean_data::builtin_options! {
 // src/Lean/Meta/Constructions/NoConfusion.lean
 slean_data::builtin_options! {
     namespace "Lean";
+    private "Lean.Meta.Constructions.NoConfusion";
     init_fn_backward_linear_no_confusion_type = "backward.linearNoConfusionType": Bool = true,
         "use the linear-size construction for the `noConfusionType` declaration of an inductive type. Set to false to use the previous, simpler but quadratic-size construction. ";
 }

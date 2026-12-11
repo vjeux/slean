@@ -41,6 +41,21 @@ pub fn name(s: &str) -> Name {
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
 
+/// `mkPrivateName` in module `module`: `_private.<module>.0.<decl>`, the name of a declaration a
+/// `module` file declares outside a `public section` (src/Lean/Modifiers.lean, `privateHeader`).
+pub fn private_name(module: &str, decl: &str) -> Name {
+    let header = module.split('.').fold(
+        Name::str(Name::anonymous(), LString::new("_private")),
+        |n, p| Name::str(n, LString::new(p)),
+    );
+    // An option in the root namespace (`namespace ""`) has no namespace component.
+    decl.split('.')
+        .filter(|p| !p.is_empty())
+        .fold(Name::num(header, lean_obj::Nat::from_u64(0)), |n, p| {
+            Name::str(n, LString::new(p))
+        })
+}
+
 /// `Options.empty`.
 pub fn empty() -> Options {
     Options::mk(Map::empty().into_obj(), false)
@@ -768,6 +783,20 @@ pub fn register_builtin_string_option(
 /// `Nat` (a `u64` literal), `Int` (an `i64` literal), `String` (a `&str`).
 #[macro_export]
 macro_rules! builtin_options {
+    // `private "<M>";`: options declared outside a `public section` of module `M`, whose
+    // declarations (the `ref`) are private: `_private.<M>.0.<ns>.<name>` (spec 002 FR24).
+    (namespace $ns:literal; private $module:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
+        $(#[$doc])*
+        #[doc = concat!("`register_builtin_option ", $name, " : ", stringify!($ty), "` (`namespace ", $ns, "`, private to `", $module, "`): its `initFn`.")]
+        pub fn $init() -> Result<
+            ::lean_types::lean::data::options::Option<::lean_obj::Obj>,
+            ::lean_types::init::system::io_error::Error,
+        > {
+            let n = $crate::data::options::name($name);
+            let r = $crate::data::options::private_name($module, concat!($ns, ".", $name));
+            $crate::builtin_options!(@register $ty, n, $def, $descr, r)
+        }
+    )*};
     (namespace $ns:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
         $(#[$doc])*
         #[doc = concat!("`register_builtin_option ", $name, " : ", stringify!($ty), "` (`namespace ", $ns, "`): its `initFn`.")]
