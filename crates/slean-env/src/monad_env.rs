@@ -78,16 +78,19 @@ pub fn is_inductive_core_q(env: LeanEnvironment, n: Name) -> LOption<InductiveVa
 fn bool_obj(b: bool) -> Obj {
     Obj::boxed(b as usize)
 }
-/// `return f (← getEnv)`.
+/// `return f (← getEnv)`: `f` reads the environment and the Lean values `caps`, held as the
+/// continuation's fixed arguments (spec 003 FR13: no Rust capture of a Lean value).
 fn with_env(
     monad: &Monad<Obj>,
     menv: &MonadEnv<Obj>,
-    f: impl Fn(LeanEnvironment) -> Obj + 'static,
+    caps: Vec<Obj>,
+    f: fn(LeanEnvironment, &[Obj]) -> Obj,
 ) -> Obj {
     let d = Dict::new(monad);
-    let k = d.clone();
-    d.bind(menv.get_env().clone(), move |e| {
-        k.pure(f(LeanEnvironment::from_obj(e)))
+    let mut all = vec![d.inst()];
+    all.extend(caps);
+    d.bind_with(menv.get_env().clone(), all, move |c, e| {
+        Dict::of(&c[0]).pure(f(LeanEnvironment::from_obj(e), &c[1..]))
     })
 }
 /// `setEnv env`: `modifyEnv fun _ => env`.
@@ -95,47 +98,66 @@ pub fn set_env(menv: MonadEnv<Obj>, env: LeanEnvironment) -> Obj {
     let f = Closure::from_fn_local(1, move |_| env.clone().into_obj());
     Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
 }
+fn name_cap(c: &[Obj], i: usize) -> Name {
+    Name::cast_ref(&c[i]).clone()
+}
 /// `isInductive declName`.
 pub fn is_inductive(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    with_env(&monad, &menv, move |env| {
-        bool_obj(is_inductive_core(env, n.clone()))
+    with_env(&monad, &menv, vec![n.into_obj()], |env, c| {
+        bool_obj(is_inductive_core(env, name_cap(c, 0)))
     })
 }
 /// `isRec declName`.
 pub fn is_rec(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    with_env(&monad, &menv, move |env| {
-        bool_obj(is_rec_core(env, n.clone()))
+    with_env(&monad, &menv, vec![n.into_obj()], |env, c| {
+        bool_obj(is_rec_core(env, name_cap(c, 0)))
     })
 }
 /// `hasConst constName skipRealize`.
 pub fn has_const(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name, skip_realize: bool) -> Obj {
-    with_env(&monad, &menv, move |env| {
-        bool_obj(contains(env, n.clone(), skip_realize))
-    })
+    with_env(
+        &monad,
+        &menv,
+        vec![n.into_obj(), bool_obj(skip_realize)],
+        |env, c| bool_obj(contains(env, name_cap(c, 0), c[1].unbox() == Some(1))),
+    )
 }
 /// `isInductive? declName`.
 pub fn is_inductive_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    with_env(&monad, &menv, move |env| {
-        is_inductive_core_q(env, n.clone()).into_obj()
+    with_env(&monad, &menv, vec![n.into_obj()], |env, c| {
+        is_inductive_core_q(env, name_cap(c, 0)).into_obj()
     })
 }
-/// The found value, or `throwUnknownConstant constName`.
+/// The value `find` gives, or `throwUnknownConstant constName`; `find` reads the environment,
+/// the name and the Lean values `extra`, held as the continuation's fixed arguments.
 fn or_unknown(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
     merr: MonadError<Obj>,
     n: Name,
-    find: impl Fn(LeanEnvironment, Name) -> Option<Obj> + 'static,
+    extra: Vec<Obj>,
+    find: fn(LeanEnvironment, Name, &[Obj]) -> Option<Obj>,
 ) -> Obj {
     let d = Dict::new(&monad);
-    let k = d.clone();
     let get = menv.get_env().clone();
-    d.bind(get, move |e| {
-        match find(LeanEnvironment::from_obj(e), n.clone()) {
-            Some(v) => k.pure(v),
-            None => {
-                exc::throw_unknown_constant(monad.clone(), menv.clone(), merr.clone(), n.clone())
-            }
+    let mut caps = vec![
+        d.inst(),
+        monad.into_obj(),
+        menv.into_obj(),
+        merr.into_obj(),
+        n.into_obj(),
+    ];
+    caps.extend(extra);
+    d.bind_with(get, caps, move |c, e| {
+        let n = name_cap(c, 4);
+        match find(LeanEnvironment::from_obj(e), n.clone(), &c[5..]) {
+            Some(v) => Dict::of(&c[0]).pure(v),
+            None => exc::throw_unknown_constant(
+                Monad::<Obj>::cast_ref(&c[1]).clone(),
+                MonadEnv::<Obj>::cast_ref(&c[2]).clone(),
+                MonadError::<Obj>::cast_ref(&c[3]).clone(),
+                n,
+            ),
         }
     })
 }
@@ -146,7 +168,7 @@ pub fn get_const_info(
     merr: MonadError<Obj>,
     n: Name,
 ) -> Obj {
-    or_unknown(monad, menv, merr, n, |env, n| {
+    or_unknown(monad, menv, merr, n, Vec::new(), |env, n, _| {
         find_q(env, n, false).get().map(|c| c.clone().into_obj())
     })
 }
@@ -157,7 +179,7 @@ pub fn get_const_val(
     merr: MonadError<Obj>,
     n: Name,
 ) -> Obj {
-    or_unknown(monad, menv, merr, n, |env, n| {
+    or_unknown(monad, menv, merr, n, Vec::new(), |env, n, _| {
         find_const_val_q(env, n, false)
             .get()
             .map(|c| c.clone().into_obj())
@@ -171,11 +193,18 @@ pub fn get_async_const_info(
     n: Name,
     skip_realize: bool,
 ) -> Obj {
-    or_unknown(monad, menv, merr, n, move |env, n| {
-        find_async_q(env, n, skip_realize)
-            .get()
-            .map(|c| c.clone().into_obj())
-    })
+    or_unknown(
+        monad,
+        menv,
+        merr,
+        n,
+        vec![bool_obj(skip_realize)],
+        |env, n, c| {
+            find_async_q(env, n, c[0].unbox() == Some(1))
+                .get()
+                .map(|c| c.clone().into_obj())
+        },
+    )
 }
 fn defn_of(v: &ConstantInfoView<'_>) -> Option<DefinitionVal> {
     match v {
@@ -195,33 +224,59 @@ fn rec_of(v: &ConstantInfoView<'_>) -> Option<RecursorVal> {
         _ => None,
     }
 }
+/// The instances and name `isDefn?`/`isCtor?`/`isRec?` keep for their fallback to the original.
+fn kind_caps(monad: &Monad<Obj>, menv: &MonadEnv<Obj>, n: Name) -> Vec<Obj> {
+    vec![
+        n.into_obj(),
+        monad.clone().into_obj(),
+        menv.clone().into_obj(),
+    ]
+}
+fn kind_insts(c: &[Obj]) -> (Monad<Obj>, MonadEnv<Obj>) {
+    (
+        Monad::<Obj>::cast_ref(&c[1]).clone(),
+        MonadEnv::<Obj>::cast_ref(&c[2]).clone(),
+    )
+}
 /// `isDefn? constName`; a kind and info that disagree panic as the original does.
 pub fn is_defn_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    let (m, e) = (monad.clone(), menv.clone());
-    with_env(&monad, &menv, move |env| {
+    let caps = kind_caps(&monad, &menv, n);
+    with_env(&monad, &menv, caps, |env, c| {
+        let n = name_cap(c, 0);
         match info_of_kind(env, n.clone(), ConstantKind::Defn, defn_of) {
             Ok(v) => LOption::from_option(v).into_obj(),
-            Err(()) => orig!(is_defn_q(m.clone(), e.clone(), n.clone())),
+            Err(()) => {
+                let (m, e) = kind_insts(c);
+                orig!(is_defn_q(m, e, n))
+            }
         }
     })
 }
 /// `isCtor? constName`.
 pub fn is_ctor_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    let (m, e) = (monad.clone(), menv.clone());
-    with_env(&monad, &menv, move |env| {
+    let caps = kind_caps(&monad, &menv, n);
+    with_env(&monad, &menv, caps, |env, c| {
+        let n = name_cap(c, 0);
         match info_of_kind(env, n.clone(), ConstantKind::Ctor, ctor_of) {
             Ok(v) => LOption::from_option(v).into_obj(),
-            Err(()) => orig!(is_ctor_q(m.clone(), e.clone(), n.clone())),
+            Err(()) => {
+                let (m, e) = kind_insts(c);
+                orig!(is_ctor_q(m, e, n))
+            }
         }
     })
 }
 /// `isRec? constName`.
 pub fn is_rec_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    let (m, e) = (monad.clone(), menv.clone());
-    with_env(&monad, &menv, move |env| {
+    let caps = kind_caps(&monad, &menv, n);
+    with_env(&monad, &menv, caps, |env, c| {
+        let n = name_cap(c, 0);
         match info_of_kind(env, n.clone(), ConstantKind::Recursor, rec_of) {
             Ok(v) => LOption::from_option(v).into_obj(),
-            Err(()) => orig!(is_rec_q(m.clone(), e.clone(), n.clone())),
+            Err(()) => {
+                let (m, e) = kind_insts(c);
+                orig!(is_rec_q(m, e, n))
+            }
         }
     })
 }
@@ -233,16 +288,15 @@ pub fn mk_const_with_level_params(
     n: Name,
 ) -> Obj {
     let d = Dict::new(&monad);
-    let k = d.clone();
     let info = get_const_val(monad, menv, merr, n.clone());
-    d.bind(info, move |v| {
+    d.bind_with(info, vec![d.inst(), n.into_obj()], |c, v| {
         let v = lean_types::lean::declaration::ConstantVal::from_obj(v);
         let us: Vec<Level> = v
             .level_params()
             .iter()
             .map(|p| Level::param(p.clone()))
             .collect();
-        k.pure(Expr::r#const(n.clone(), List::from_vec(us)).into_obj())
+        Dict::of(&c[0]).pure(Expr::r#const(name_cap(c, 1), List::from_vec(us)).into_obj())
     })
 }
 
