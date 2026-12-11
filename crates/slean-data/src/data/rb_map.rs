@@ -316,6 +316,120 @@ pub fn for_m(inst: Monad<Obj>, f: Obj, t: Node) -> Obj {
     Dict::new(&inst).fold_with(items, 0, Obj::boxed(0), vec![f], crate::monad::step_kv_unit)
 }
 
+/// `ForInStep.yield b`.
+fn yield_step(b: Obj) -> Obj {
+    Obj::new_ctor(1, [b], 0).finish()
+}
+
+/// The value of a `ForInStep.yield` (`None` for `done`).
+fn yield_value(step: &Obj) -> Option<Obj> {
+    let c = step.ctor().expect("a ForInStep");
+    (c.tag() == 1).then(|| c.field(0).clone())
+}
+
+/// `RBNode.forIn.visit f t b` (`let rec visit`): `f k v b` over the pairs in key order until a step
+/// is `done`.
+pub fn visit(inst: Monad<Obj>, f: Obj, t: Node, b: Obj) -> Obj {
+    visit_in(&Dict::new(&inst), f, t.as_obj(), b)
+}
+
+fn visit_in(d: &Dict, f: Obj, t: &Obj, b: Obj) -> Obj {
+    if raw::is_leaf(t) {
+        return d.pure(yield_step(b));
+    }
+    let (_, l, k, v, r) = raw::node_ref(t);
+    let left = visit_in(d, f.clone(), l, b);
+    d.bind_with(
+        left,
+        vec![d.inst(), f, k.clone(), v.clone(), r.clone()],
+        |c, step| {
+            let d = Dict::of(&c[0]);
+            let Some(b) = yield_value(&step) else {
+                return d.pure(step);
+            };
+            let x = Closure::cast_ref(&c[1]).apply3(c[2].clone(), c[3].clone(), b);
+            d.bind_with(
+                x,
+                vec![c[0].clone(), c[1].clone(), c[4].clone()],
+                |c, step| {
+                    let d = Dict::of(&c[0]);
+                    match yield_value(&step) {
+                        None => d.pure(step),
+                        Some(b) => visit_in(&d, c[1].clone(), &c[2], b),
+                    }
+                },
+            )
+        },
+    )
+}
+
+/// `visit f t init`'s final state, done or not.
+fn for_in_value(d: &Dict, f: Obj, t: &Obj, init: Obj) -> Obj {
+    let x = visit_in(d, f, t, init);
+    d.bind_with(x, vec![d.inst()], |c, step| {
+        Dict::of(&c[0]).pure(step.ctor().expect("a ForInStep").field(0).clone())
+    })
+}
+
+/// `RBNode.forIn as init f`: `f k v` over the pairs in key order from `init` until a step is
+/// `done`.
+pub fn rb_node_for_in(inst: Monad<Obj>, r#as: Node, init: Obj, f: Obj) -> Obj {
+    for_in_value(&Dict::new(&inst), f, r#as.as_obj(), init)
+}
+
+/// `fun a b acc => f (a, b) acc`: an `RBMap` step as an `RBNode` one.
+fn pair_step(f: Obj) -> Obj {
+    Closure::from_fn_with(vec![f], 3, |c, args| {
+        let p = Prod::<Obj, Obj>::new(args[0].clone(), args[1].clone());
+        Closure::cast_ref(&c[0]).apply2(p.into_obj(), args[2].clone())
+    })
+    .into_obj()
+}
+
+/// `RBNode.mapM f t`: `f k v` on each value, left subtree, value and right subtree in that order
+/// (`pure (node color · key · ·) <*> l.mapM f <*> f _ val <*> r.mapM f`).
+pub fn map_m(inst: lean_types::init::prelude::Applicative<Obj>, f: Obj, t: Node) -> Obj {
+    map_m_in(inst.as_obj(), &f, t.as_obj())
+}
+
+fn map_m_in(inst: &Obj, f: &Obj, t: &Obj) -> Obj {
+    let app = inst.ctor().expect("an Applicative");
+    let pure = Closure::cast_ref(app.field(1));
+    if raw::is_leaf(t) {
+        return pure.apply2(Obj::boxed(0), raw::leaf());
+    }
+    let seq = Closure::cast_ref(app.field(2));
+    let (color, l, k, v, r) = raw::node_ref(t);
+    let mk = Closure::from_fn_with(vec![Obj::boxed(color as usize), k.clone()], 3, |c, args| {
+        let color = c[0].unbox().unwrap_or(0) as u8;
+        raw::node(
+            color,
+            args[0].clone(),
+            c[1].clone(),
+            args[1].clone(),
+            args[2].clone(),
+        )
+    });
+    let sub = |n: &Obj| {
+        Closure::from_fn_with(vec![inst.clone(), f.clone(), n.clone()], 1, |c, _| {
+            map_m_in(&c[0], &c[1], &c[2])
+        })
+        .into_obj()
+    };
+    let value = Closure::from_fn_with(vec![f.clone(), k.clone(), v.clone()], 1, |c, _| {
+        Closure::cast_ref(&c[0]).apply2(c[1].clone(), c[2].clone())
+    });
+    let x = pure.apply2(Obj::boxed(0), mk.into_obj());
+    let x = seq.apply4(Obj::boxed(0), Obj::boxed(0), x, sub(l));
+    let x = seq.apply4(Obj::boxed(0), Obj::boxed(0), x, value.into_obj());
+    seq.apply4(Obj::boxed(0), Obj::boxed(0), x, sub(r))
+}
+
+/// `instance : EmptyCollection (RBNode α β)`: `leaf`.
+pub fn inst_empty_collection() -> Obj {
+    raw::leaf()
+}
+
 // ----- RBMap -----
 
 /// `mkRBMap α β cmp`.
@@ -327,6 +441,59 @@ pub fn mk_rb_map(_cmp: &Obj) -> Obj {
 pub fn empty(_cmp: &Obj) -> Obj {
     let _cmp = Closure::cast_ref(_cmp);
     raw::leaf()
+}
+/// `instance : EmptyCollection (RBMap α β cmp)`: `RBMap.empty`.
+pub fn inst_empty_collection_rb_map(_cmp: &Obj) -> Obj {
+    raw::leaf()
+}
+/// `instance : Inhabited (RBMap α β cmp)`: `∅`.
+pub fn inst_inhabited_rb_map(_cmp: &Obj) -> Obj {
+    raw::leaf()
+}
+/// `RBMap.forIn t init f`: `t.val.forIn init (fun a b acc => f (a, b) acc)`.
+pub fn rb_map_for_in(_cmp: &Obj, inst: Monad<Obj>, t: Obj, init: Obj, f: Obj) -> Obj {
+    for_in_value(&Dict::new(&inst), pair_step(f), &t, init)
+}
+/// `instance [Monad m] : ForIn m (RBMap α β cmp) (α × β)`: `RBMap.forIn`.
+pub fn inst_for_in_prod_of_monad(_cmp: &Obj, inst: Monad<Obj>) -> Obj {
+    Closure::from_fn_with(vec![inst.into_obj()], 4, |c, args| {
+        for_in_value(
+            &Dict::of(&c[0]),
+            pair_step(args[3].clone()),
+            &args[1],
+            args[2].clone(),
+        )
+    })
+    .into_obj()
+}
+lean_obj::import! {
+    pap fn prod_repr_pap(alpha: Obj, beta: Obj, inst_a: Obj, inst_b: Obj) -> Closure = "l_Prod_repr___boxed" / 6;
+    pap fn inst_repr_tuple_of_repr_pap(inst: Obj) -> Closure = "l_instReprTupleOfRepr___redArg___lam__0" / 3;
+    fn list_repr(inst: Obj, l: Obj) -> Obj = "l_List_repr___redArg";
+    fn repr_add_app_paren(f: Obj, prec: Obj) -> Obj = "l_Repr_addAppParen";
+}
+/// `instance [Repr α] [Repr β] : Repr (RBMap α β cmp)`: `Repr.addAppParen ("Lean.rbmapOf " ++
+/// repr m.toList) prec`, the pairs' instance `Prod.repr` over `instReprTupleOfRepr` as compiled
+/// code builds it.
+pub fn inst_repr(
+    cmp: &Obj,
+    inst_a: lean_types::init::data::repr::Repr<Obj>,
+    inst_b: lean_types::init::data::repr::Repr<Obj>,
+) -> Obj {
+    let inst_b = inst_repr_tuple_of_repr_pap(inst_b.into_obj()).into_obj();
+    let pair = prod_repr_pap(Obj::boxed(0), Obj::boxed(0), inst_a.into_obj(), inst_b);
+    Closure::from_fn_with(vec![pair.into_obj(), cmp.clone()], 2, |c, args| {
+        let list = map_to_list(&c[1], args[0].clone());
+        let fmt = lean_types::init::data::format::basic::Format::append(
+            lean_types::init::data::format::basic::Format::text(LString::new("Lean.rbmapOf ")),
+            lean_types::init::data::format::basic::Format::from_obj(list_repr(
+                c[0].clone(),
+                list.into_obj(),
+            )),
+        );
+        repr_add_app_paren(fmt.into_obj(), args[1].clone())
+    })
+    .into_obj()
 }
 /// `RBMap.depth f t`.
 pub fn map_depth(_cmp: &Obj, f: Obj, t: &Obj) -> Nat {

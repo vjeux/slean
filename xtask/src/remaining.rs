@@ -268,7 +268,8 @@ fn noncomputable(c: &crate::port_context::Chunk) -> bool {
         .any(|w| w == "noncomputable")
 }
 
-/// Whether an instance is of a Prop-valued class (`instance : Nonempty (RpcEncodable α)`): erased,
+/// Whether an instance is of a Prop-valued class (`instance : Nonempty (RpcEncodable α)`, an
+/// iterator's `Finite` or `Productive`): erased,
 /// no compiled code (server, Dec 10).
 fn prop_instance(c: &crate::port_context::Chunk) -> bool {
     let Some(at) = c.text.find("instance") else {
@@ -283,7 +284,7 @@ fn prop_instance(c: &crate::port_context::Chunk) -> bool {
     let class = class.rsplit('.').next().unwrap_or(class);
     matches!(
         class,
-        "Nonempty" | "Subsingleton" | "IsEmpty" | "Fact" | "Nontrivial"
+        "Nonempty" | "Subsingleton" | "IsEmpty" | "Fact" | "Nontrivial" | "Finite" | "Productive"
     ) || class.starts_with("Lawful")
 }
 
@@ -1244,6 +1245,11 @@ mod tests {
         )));
         assert!(!no_code(&inst(
             "instance : Inhabited (RpcEncodable α) :=\n  ⟨default⟩"
+        )));
+        // Std.Iterators.Finite and Productive are Prop-valued (server, Dec 10: the persistent hash
+        // map iterator's `instFinite`).
+        assert!(no_code(&inst(
+            "instance instFinite : Finite (Zipper α β) Id :=\n  .of_finitenessRelation instFinitenessRelation"
         )));
     }
 
