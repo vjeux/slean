@@ -41,36 +41,45 @@ pub fn get_pos(m: &DelabM<'_>) -> Nat {
     m.ctx().sub_expr().pos().clone()
 }
 
+/// The delaborator keys and node kinds this module names (closed terms in compiled Lean).
+mod kinds {
+    slean_core::static_name! {
+        BVAR = "bvar"; FVAR = "fvar"; MVAR = "mvar"; SORT = "sort"; APP = "app"; LAM = "lam";
+        FORALL_E = "forallE"; LET_E = "letE"; LIT = "lit"; MDATA = "mdata"; PROJ = "proj";
+        DELAB = "Delab"; OMISSION = "Lean.Parser.Term.omission";
+    }
+}
+
 /// `getExprKind`: the key the delaborators of the current expression are registered under.
 pub fn expr_kind(e: &Expr) -> Name {
     match e.view() {
-        ExprView::Bvar { .. } => name(&["bvar"]),
-        ExprView::Fvar { .. } => name(&["fvar"]),
-        ExprView::Mvar { .. } => name(&["mvar"]),
-        ExprView::Sort { .. } => name(&["sort"]),
-        ExprView::Const { decl_name, .. } => append(name(&["app"]), decl_name),
+        ExprView::Bvar { .. } => kinds::BVAR.get().clone(),
+        ExprView::Fvar { .. } => kinds::FVAR.get().clone(),
+        ExprView::Mvar { .. } => kinds::MVAR.get().clone(),
+        ExprView::Sort { .. } => kinds::SORT.get().clone(),
+        ExprView::Const { decl_name, .. } => append(kinds::APP.get().clone(), decl_name),
         ExprView::App { r#fn, .. } => {
             let f = lean_calls::lean::expr::get_app_fn(r#fn);
             match f.view() {
-                ExprView::Const { decl_name, .. } => append(name(&["app"]), decl_name),
-                _ => name(&["app"]),
+                ExprView::Const { decl_name, .. } => append(kinds::APP.get().clone(), decl_name),
+                _ => kinds::APP.get().clone(),
             }
         }
-        ExprView::Lam { .. } => name(&["lam"]),
-        ExprView::ForallE { .. } => name(&["forallE"]),
-        ExprView::LetE { .. } => name(&["letE"]),
-        ExprView::Lit { .. } => name(&["lit"]),
+        ExprView::Lam { .. } => kinds::LAM.get().clone(),
+        ExprView::ForallE { .. } => kinds::FORALL_E.get().clone(),
+        ExprView::LetE { .. } => kinds::LET_E.get().clone(),
+        ExprView::Lit { .. } => kinds::LIT.get().clone(),
         ExprView::Mdata { data_0, .. } => {
             // `m.entries`: a one-entry map names its key
             let entries =
                 lean_types::List::<lean_types::Prod<Name, Obj>>::cast_ref(data_0.as_obj());
             let mut it = entries.iter();
             match (it.next(), it.next()) {
-                (Some(kv), None) => append(name(&["mdata"]), kv.fst()),
-                _ => name(&["mdata"]),
+                (Some(kv), None) => append(kinds::MDATA.get().clone(), kv.fst()),
+                _ => kinds::MDATA.get().clone(),
             }
         }
-        ExprView::Proj { .. } => name(&["proj"]),
+        ExprView::Proj { .. } => kinds::PROJ.get().clone(),
     }
 }
 
@@ -247,7 +256,7 @@ pub fn omission(m: &mut DelabM<'_>, reason: &OmissionReason) -> Result<TSyntax, 
     let dots = Syntax::atom(info.clone(), LString::new("⋯"));
     let stx = Syntax::node(
         info,
-        name(&["Lean", "Parser", "Term", "omission"]),
+        kinds::OMISSION.get().clone(),
         lean_obj::LArray::from_vec(vec![dots]),
     );
     let stx = annotate_cur_pos(m, TSyntax::mk(stx))?;
@@ -303,7 +312,9 @@ pub fn lctx(m: &DelabM<'_>) -> lean_types::lean::local_context::LocalContext {
 /// `modify fun s => { s with infos := s.infos.insert pos info }`.
 fn insert_info(m: &mut DelabM<'_>, pos: Nat, info: Info) {
     m.state().update(|s| {
+        // take the map out (a scalar placeholder in its field) so the insert updates it in place
         let infos: TreeMap<Nat, Info> = TreeMap::from_obj(s.infos().clone());
+        let s = s.with_infos(lean_obj::Obj::boxed(0));
         let infos = infos.insert(|a: &Nat, b: &Nat| a.cmp(b), pos, info);
         s.with_infos(infos.into_obj())
     });
@@ -312,7 +323,7 @@ fn insert_info(m: &mut DelabM<'_>, pos: Nat, info: Info) {
 /// `addTermInfo.mkTermInfo stx e isBinder`.
 fn mk_term_info(m: &DelabM<'_>, stx: Syntax, e: Expr, is_binder: bool) -> TermInfo {
     TermInfo::mk(
-        ElabInfo::mk(name(&["Delab"]), stx),
+        ElabInfo::mk(kinds::DELAB.get().clone(), stx),
         lctx(m),
         lean_types::Option::none(),
         e,
