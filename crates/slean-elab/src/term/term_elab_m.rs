@@ -5483,7 +5483,7 @@ pub fn meta_throw_error_spec(m: &mut lean_types::monad::MetaM<'_>, msg: Obj) -> 
 }
 
 /// `panic msg` in `TermElabM`: the message reported, then `default`, which is `throw default`.
-fn term_panic<T>(msg: LString) -> TermResult<T> {
+pub(crate) fn term_panic<T>(msg: LString) -> TermResult<T> {
     Err(lean_calls::init::prelude::panic_core::<Exception>(
         lean_calls::lean::exception::INST_INHABITED_EXCEPTION.get(),
         msg,

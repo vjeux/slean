@@ -1642,3 +1642,92 @@ pub fn elab_include_str(
 ) -> Result<Expr> {
     elab_include_str_core(m, stx)
 }
+
+/// `withMacroExpansion before after k` specialized in `elabWithDeclName` (`TermElabM`; called
+/// through lean-calls).
+pub fn with_macro_expansion_spec(
+    m: &mut lean_types::monad::TermM<'_>,
+    before: lean_obj::Obj,
+    after: lean_obj::Obj,
+    k: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::term::term_elab_m::with_macro_expansion(
+        m,
+        Syntax::from_obj(before),
+        Syntax::from_obj(after),
+        k,
+    )
+}
+
+/// `withSaveInfoContext x` specialized in `elabOpen` (`TermElabM`; called through lean-calls).
+pub fn with_save_info_context_spec(
+    m: &mut lean_types::monad::TermM<'_>,
+    x: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::info_tree::main::with_save_info_context_meta(
+        m,
+        |t| t.inner_mut(),
+        |m| crate::term::term_elab_m::run_action(m, &x),
+    )
+}
+
+/// `mvarId.isDelayedAssigned` specialized in `elabSyntheticHole` (`TermElabM`; called through
+/// lean-calls): whether the metavariable context has a delayed assignment for it.
+pub fn is_delayed_assigned_spec(
+    m: &mut lean_types::monad::TermM<'_>,
+    mvar_id: &lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    let mvar_id = lean_types::lean::expr::MVarId::cast_ref(mvar_id);
+    let r = m
+        .inner()
+        .with_state(|s| s.mctx().d_assignment().contains(mvar_id));
+    Ok(lean_obj::Obj::boxed(r as usize))
+}
+
+/// `getExprMVarAssignment? mvarId` specialized in `elabSyntheticHole` (`TermElabM`; called through
+/// lean-calls).
+pub fn get_expr_mvar_assignment_spec(
+    m: &mut lean_types::monad::TermM<'_>,
+    mvar_id: &lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use slean_meta::basic::MetaOps as _;
+    let r = m
+        .inner()
+        .get_expr_mvar_assignment(lean_types::lean::expr::MVarId::cast_ref(mvar_id));
+    Ok(match r {
+        Some(e) => lean_types::Option::some(e),
+        None => lean_types::Option::none(),
+    }
+    .into_obj())
+}
+
+/// `mvarId.assign val` specialized in `elabSyntheticHole` (`TermElabM`; called through lean-calls):
+/// the assignment inserted into the metavariable context.
+pub fn mvar_id_assign_spec(
+    m: &mut lean_types::monad::TermM<'_>,
+    mvar_id: lean_obj::Obj,
+    val: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    use slean_meta::basic::MetaOps as _;
+    let (mvar_id, val) = (
+        lean_types::lean::expr::MVarId::from_obj(mvar_id),
+        lean_types::lean::expr::Expr::from_obj(val),
+    );
+    m.inner_mut().modify_mctx(|mctx| {
+        let a = mctx.e_assignment().clone().insert(mvar_id, val);
+        mctx.with_e_assignment(a)
+    });
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// `panic msg` specialized in `elabValueOf` (`TermElabM`; called through lean-calls).
+pub fn panic_spec(
+    _m: &mut lean_types::monad::TermM<'_>,
+    msg: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::term::term_elab_m::term_panic(lean_obj::LString::from_obj(msg))
+}
