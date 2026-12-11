@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b10e208f600e7d72
+//! ports.txt fingerprint: ca0dff9cae50c50a
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -654,26 +654,9 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_instReprCtorInfo_repr(O, O) -> O; // Lean.Compiler.LCNF.instReprCtorInfo.repr def (Object, @& TObject) : TObject
         l_Lean_Compiler_LCNF_instReprCtorInfo_repr___boxed(O, O) -> O; // Lean.Compiler.LCNF.instReprCtorInfo.repr (boxed)
         l_Lean_Compiler_LCNF_instReprCtorInfo_repr___redArg(O) -> O; // Lean.Compiler.LCNF.instReprCtorInfo.repr._redArg def (Object) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateFVarImp___redArg(O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Arg.updateFVarImp._redArg def (TObject, TObject) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateTypeImp(u8, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Arg.updateTypeImp def (UInt8, TObject, Object) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateTypeImp___boxed(O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Arg.updateTypeImp (boxed)
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateArgsImp___redArg(O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateArgsImp._redArg def (TObject, Object) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateBoxImp___redArg(O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateBoxImp._redArg def (TObject, Object, TObject) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateFVarImp___redArg(O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp._redArg def (TObject, TObject, Object) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateIsSharedImp___redArg(O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateIsSharedImp._redArg def (TObject, TObject) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updatePapImp___redArg(O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp._redArg def (TObject, TObject, Object) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateProjImp(u8, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateProjImp def (UInt8, TObject, TObject) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateProjImp___boxed(O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateProjImp (boxed)
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateResetImp___redArg(O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateResetImp._redArg def (TObject, TObject, TObject) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateReuseImp___redArg(O, O, O, u8, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateReuseImp._redArg def (TObject, TObject, Object, UInt8, Object) : TObject
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateReuseImp___redArg___boxed(O, O, O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateReuseImp._redArg (boxed)
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateUnboxImp___redArg(O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateUnboxImp._redArg def (TObject, TObject) : TObject
         l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_collectType(O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectType def (Object, Object) : Object
         l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqFunDecl(u8, O, O) -> u8; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqFunDecl def (UInt8, @& Object, @& Object) : UInt8
         l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqFunDecl___boxed(O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqFunDecl (boxed)
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltCodeImp___redArg(O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltCodeImp._redArg def (Object, Object) : Object
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltImp(u8, O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltImp def (UInt8, Object, Object, Object) : Object
-        l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltImp___boxed(O, O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltImp (boxed)
     ];
     aliases [l_Lean_Compiler_LCNF_instBEqCtorInfo, l_Lean_Compiler_LCNF_instBEqLitValue, l_Lean_Compiler_LCNF_instHashableCtorInfo, l_Lean_Compiler_LCNF_instHashableLitValue, l_Lean_Compiler_LCNF_instHashablePurity, l_Lean_Compiler_LCNF_instInhabitedCtorInfo, l_Lean_Compiler_LCNF_instInhabitedCtorInfo_default, l_Lean_Compiler_LCNF_instInhabitedLitValue, l_Lean_Compiler_LCNF_instReprCtorInfo, l_Lean_Compiler_LCNF_instToStringPurity];
     globals [];
@@ -742,6 +725,168 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.markRecDecls" = crate::lcnf::basic::mark_rec_decls {
         fn l_Lean_Compiler_LCNF_markRecDecls(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>;
         boxed l_Lean_Compiler_LCNF_markRecDecls___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Arg.updateTypeImp" = crate::lcnf::basic_ports::entries::arg_update_type_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateTypeImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Arg, x2: lean_types::lean::expr::Expr) -> lean_types::lean::compiler::lcnf::basic::Arg;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateTypeImp___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Arg.updateFVarImp" = crate::lcnf::basic_ports::entries::arg_update_fvar_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateFVarImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Arg, x2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::Arg;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateFVarImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_Arg_updateFVarImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateProjImp" = crate::lcnf::basic_ports::entries::let_value_update_proj_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateProjImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateProjImp___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateConstImp" = crate::lcnf::basic_ports::entries::let_value_update_const_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateConstImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_types::init::prelude::Name, x3: lean_types::List<lean_types::lean::level::Level>, x4: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateConstImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateConstImp___redArg(x1, x2, x3, x4);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp" = crate::lcnf::basic_ports::entries::let_value_update_fvar_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateFVarImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_types::lean::expr::FVarId, x3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateFVarImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateFVarImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateResetImp" = crate::lcnf::basic_ports::entries::let_value_update_reset_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateResetImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_obj::Nat, x3: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateResetImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateResetImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateReuseImp" = crate::lcnf::basic_ports::entries::let_value_update_reuse_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateReuseImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_types::lean::expr::FVarId, x3: lean_types::lean::compiler::lcnf::basic::CtorInfo, x4: bool, x5: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateReuseImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateReuseImp___redArg(x1, x2, x3, x4, x5) boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateReuseImp___redArg___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFapImp" = crate::lcnf::basic_ports::entries::let_value_update_fap_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateFapImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_types::init::prelude::Name, x3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateFapImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateFapImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp" = crate::lcnf::basic_ports::entries::let_value_update_pap_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updatePapImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_types::init::prelude::Name, x3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updatePapImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updatePapImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateBoxImp" = crate::lcnf::basic_ports::entries::let_value_update_box_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateBoxImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateBoxImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateBoxImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateUnboxImp" = crate::lcnf::basic_ports::entries::let_value_update_unbox_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateUnboxImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateUnboxImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateUnboxImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateIsSharedImp" = crate::lcnf::basic_ports::entries::let_value_update_is_shared_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateIsSharedImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateIsSharedImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateIsSharedImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateArgsImp" = crate::lcnf::basic_ports::entries::let_value_update_args_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateArgsImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetValue, x2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::LetValue;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateArgsImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_LetValue_updateArgsImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltCodeImp" = crate::lcnf::basic_ports::entries::update_alt_code_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltCodeImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Alt, x2: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Alt;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltCodeImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltCodeImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltImp" = crate::lcnf::basic_ports::entries::update_alt_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Alt, x2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, x3: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Alt;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltImp___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltsImp" = crate::lcnf::basic_ports::entries::update_alts_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltsImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltsImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltsImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateCasesImp" = crate::lcnf::basic_ports::entries::update_cases_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateCasesImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::FVarId, x4: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateCasesImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateCasesImp___redArg(x1, x2, x3, x4);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateLetImp" = crate::lcnf::basic_ports::entries::update_let_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateLetImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::compiler::lcnf::basic::LetDecl, x3: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateLetImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateLetImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateContImp" = crate::lcnf::basic_ports::entries::update_cont_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateContImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateContImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateContImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunImp" = crate::lcnf::basic_ports::entries::update_fun_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateFunImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::compiler::lcnf::basic::FunDecl, x3: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateFunImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateFunImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateReturnImp" = crate::lcnf::basic_ports::entries::update_return_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateReturnImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateReturnImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateReturnImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp" = crate::lcnf::basic_ports::entries::update_jmp_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateJmpImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::FVarId, x3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateJmpImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateJmpImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUnreachImp" = crate::lcnf::basic_ports::entries::update_unreach_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateUnreachImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::Expr) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateUnreachImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateUnreachImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSsetImp" = crate::lcnf::basic_ports::entries::update_sset_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateSsetImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::FVarId, x3: lean_obj::Nat, x4: lean_obj::Nat, x5: lean_types::lean::expr::FVarId, x6: lean_types::lean::expr::Expr, x7: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateSsetImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateSsetImp___redArg(x1, x2, x3, x4, x5, x6, x7);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateOsetImp" = crate::lcnf::basic_ports::entries::update_oset_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateOsetImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::FVarId, x3: lean_obj::Nat, x4: lean_types::lean::compiler::lcnf::basic::Arg, x5: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateOsetImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateOsetImp___redArg(x1, x2, x3, x4, x5);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUsetImp" = crate::lcnf::basic_ports::entries::update_uset_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateUsetImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::FVarId, x3: lean_obj::Nat, x4: lean_types::lean::expr::FVarId, x5: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateUsetImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateUsetImp___redArg(x1, x2, x3, x4, x5);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSetTagImp" = crate::lcnf::basic_ports::entries::update_set_tag_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateSetTagImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::FVarId, x3: lean_obj::Nat, x4: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateSetTagImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateSetTagImp___redArg(x1, x2, x3, x4);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateIncImp" = crate::lcnf::basic_ports::entries::update_inc_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateIncImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::FVarId, x3: lean_obj::Nat, x4: bool, x5: bool, x6: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateIncImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateIncImp___redArg(x1, x2, x3, x4, x5, x6) boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateIncImp___redArg___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDecImp" = crate::lcnf::basic_ports::entries::update_dec_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateDecImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::FVarId, x3: lean_obj::Nat, x4: bool, x5: bool, x6: lean_types::Option<lean_obj::Nat>, x7: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateDecImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateDecImp___redArg(x1, x2, x3, x4, x5, x6, x7) boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateDecImp___redArg___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDelImp" = crate::lcnf::basic_ports::entries::update_del_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateDelImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean::expr::FVarId, x3: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::Code;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateDelImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateDelImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateParamCoreImp" = crate::lcnf::basic_ports::entries::update_param_core_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateParamCoreImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Param, x2: lean_types::lean::expr::Expr) -> lean_types::lean::compiler::lcnf::basic::Param;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateParamCoreImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateParamCoreImp___redArg(x1, x2);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateLetDeclCoreImp" = crate::lcnf::basic_ports::entries::update_let_decl_core_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateLetDeclCoreImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::LetDecl, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::compiler::lcnf::basic::LetValue) -> lean_types::lean::compiler::lcnf::basic::LetDecl;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateLetDeclCoreImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateLetDeclCoreImp___redArg(x1, x2, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunDeclCoreImp" = crate::lcnf::basic_ports::entries::update_fun_decl_core_imp {
+        fn l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateFunDeclCoreImp(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::FunDecl, x2: lean_types::lean::expr::Expr, x3: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, x4: lean_types::lean::compiler::lcnf::basic::Code) -> lean_types::lean::compiler::lcnf::basic::FunDecl;
+        boxed l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateFunDeclCoreImp___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateFunDeclCoreImp___redArg(x1, x2, x3, x4);
     }
     port "Lean.Compiler.LCNF.instantiateRangeArgs" = crate::lcnf::basic::instantiate_range_args {
         fn l_Lean_Compiler_LCNF_instantiateRangeArgs(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: &lean_types::lean::expr::Expr, x2: &lean_obj::Nat, x3: &lean_obj::Nat, x4: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>) -> lean_types::lean::expr::Expr;
