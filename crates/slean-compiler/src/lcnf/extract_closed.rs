@@ -79,7 +79,8 @@ fn extract_from(m: &mut CompilerM<'_>, fvars: Vec<FVarId>) -> Res<Vec<CodeDecl>>
 /// `isIrrelevantArg`.
 pub mod entries {
     use super::*;
-    use lean_types::monad::ExtractM;
+    use lean_containers::hash_map::HashMapExt;
+    use lean_types::monad::{ExtractClosedM, ExtractM};
 
     /// The walk's declarations pushed onto the state, in order.
     fn push_all(m: &mut ExtractM<'_>, decls: Vec<CodeDecl>) {
@@ -121,6 +122,129 @@ pub mod entries {
     pub fn is_irrelevant_arg_entry(arg: &Arg) -> bool {
         is_irrelevant_arg(arg)
     }
+
+    /// `f` on an [`Extract`] over the handle's context and Lean's state, taken out of the cell
+    /// and put back afterwards, also after an error.
+    fn with_extract<T>(
+        m: &mut ExtractClosedM<'_>,
+        f: impl FnOnce(&mut Extract<'_>, &mut CompilerM<'_>) -> Res<T>,
+    ) -> Res<T> {
+        let (base_name, scc_decls) = {
+            let ctx = m.ctx();
+            (ctx.base_name().clone(), ctx.scc_decls().clone())
+        };
+        let mut taken = None;
+        m.state().update(|s| {
+            taken = Some((s.decls().clone(), s.fvar_decision_cache().clone()));
+            s.with_decls(LArray::new())
+                .with_fvar_decision_cache(HashMapExt::empty())
+        });
+        let (decls, cache) = taken.expect("ExtractClosed: the state");
+        let mut ex = Extract {
+            base_name,
+            scc_decls: &scc_decls,
+            decls: Decls::Lean(decls),
+            fvar_decision_cache: DecisionCache::Lean(cache),
+        };
+        let r = f(&mut ex, m.inner_mut());
+        let decls = match std::mem::replace(&mut ex.decls, Decls::Native(Vec::new())) {
+            Decls::Lean(a) => a,
+            Decls::Native(v) => LArray::from_vec(v),
+        };
+        let cache = match std::mem::replace(
+            &mut ex.fvar_decision_cache,
+            DecisionCache::Native(FxHashMap::default()),
+        ) {
+            DecisionCache::Lean(c) => c,
+            DecisionCache::Native(_) => unreachable!("ExtractClosed: Lean's cache"),
+        };
+        m.state()
+            .update(|s| s.with_decls(decls).with_fvar_decision_cache(cache));
+        r
+    }
+
+    /// `ExtractClosed.shouldExtractLetValue isRoot v`.
+    pub fn should_extract_let_value_entry(
+        m: &mut ExtractClosedM<'_>,
+        is_root: bool,
+        v: LetValue,
+    ) -> Res<bool> {
+        with_extract(m, |ex, m| ex.should_extract_let_value(m, is_root, &v))
+    }
+
+    /// `ExtractClosed.shouldExtractArg arg`.
+    pub fn should_extract_arg_entry(m: &mut ExtractClosedM<'_>, arg: Arg) -> Res<bool> {
+        with_extract(m, |ex, m| ex.should_extract_arg(m, &arg))
+    }
+
+    /// `ExtractClosed.shouldExtractFVar fvarId`.
+    pub fn should_extract_fvar_entry(m: &mut ExtractClosedM<'_>, fvar_id: FVarId) -> Res<bool> {
+        with_extract(m, |ex, m| ex.should_extract_fvar(m, &fvar_id))
+    }
+
+    /// `shouldExtractFVar.go` (its `fvarId` captured).
+    pub fn should_extract_fvar_go(m: &mut ExtractClosedM<'_>, fvar_id: &FVarId) -> Res<bool> {
+        with_extract(m, |ex, m| ex.should_extract_fvar_go(m, fvar_id))
+    }
+
+    fn pair(r: Option<(LetDecl, Code)>) -> lean_types::Option<lean_types::Prod<LetDecl, Code>> {
+        match r {
+            Some((d, k)) => lean_types::Option::some(lean_types::Prod::new(d, k)),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    /// `ExtractClosed.searchArrayLiteral decl k`.
+    pub fn search_array_literal_entry(
+        m: &mut ExtractClosedM<'_>,
+        decl: LetDecl,
+        k: Code,
+    ) -> Res<lean_types::Option<lean_types::Prod<LetDecl, Code>>> {
+        with_extract(m, |ex, m| ex.search_array_literal(m, &decl, &k)).map(pair)
+    }
+
+    /// `searchArrayLiteral.identifyChain prevArrayId decl k illegalSet size`.
+    pub fn identify_chain_entry(
+        m: &mut ExtractClosedM<'_>,
+        prev_array_id: FVarId,
+        decl: LetDecl,
+        k: Code,
+        illegal_set: lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+        size: Nat,
+    ) -> Res<lean_types::Option<lean_types::Prod<LetDecl, Code>>> {
+        use lean_containers::tree_set::TreeSetExt;
+        let illegal: FVarSet = illegal_set.foldl(FxHashSet::default(), |mut s, f| {
+            s.insert(FKey(f.clone()));
+            s
+        });
+        let size = size.to_u64().unwrap_or(u64::MAX);
+        with_extract(m, |ex, m| {
+            ex.identify_chain(m, prev_array_id, decl, k, illegal, size)
+        })
+        .map(pair)
+    }
+
+    /// `ExtractClosed.visitCode code`.
+    pub fn visit_code_entry(m: &mut ExtractClosedM<'_>, code: Code) -> Res<Code> {
+        with_extract(m, |ex, m| ex.visit_code(m, &code))
+    }
+
+    /// `visitCode.performExtraction decl`.
+    pub fn perform_extraction_entry(m: &mut ExtractClosedM<'_>, decl: LetDecl) -> Res<Name> {
+        with_extract(m, |ex, m| ex.perform_extraction(m, &decl))
+    }
+
+    /// `ExtractClosed.visitDecl decl`: `decl.value.mapCodeM visitCode`.
+    pub fn visit_decl_entry(m: &mut ExtractClosedM<'_>, decl: Decl) -> Res<Decl> {
+        let value = match decl.value().view() {
+            DeclValueView::Code { code } => {
+                let code = code.clone();
+                DeclValue::code(with_extract(m, |ex, m| ex.visit_code(m, &code))?)
+            }
+            DeclValueView::Extern { .. } => decl.value().clone(),
+        };
+        Ok(decl.with_value(value))
+    }
 }
 
 /// `isIrrelevantArg`.
@@ -140,8 +264,63 @@ fn code_decl_fvar_id(d: &CodeDecl) -> FVarId {
 struct Extract<'d> {
     base_name: Name,
     scc_decls: &'d LArray<Decl>,
-    decls: Vec<Decl>,
-    fvar_decision_cache: FxHashMap<FKey, bool>,
+    decls: Decls,
+    fvar_decision_cache: DecisionCache,
+}
+
+/// `State.decls`: the port's own array when the pass runs a declaration (spec 019 FR3), or
+/// Lean's for an exported entry called with its state.
+enum Decls {
+    Native(Vec<Decl>),
+    Lean(LArray<Decl>),
+}
+
+impl Decls {
+    fn len(&self) -> usize {
+        match self {
+            Decls::Native(v) => v.len(),
+            Decls::Lean(a) => a.len(),
+        }
+    }
+
+    fn push(&mut self, d: Decl) {
+        match self {
+            Decls::Native(v) => v.push(d),
+            Decls::Lean(a) => {
+                let old = std::mem::replace(a, LArray::new());
+                *a = old.push(d);
+            }
+        }
+    }
+}
+
+/// `State.fvarDecisionCache`, the port's map or Lean's `Std.HashMap FVarId Bool`.
+enum DecisionCache {
+    Native(FxHashMap<FKey, bool>),
+    Lean(lean_types::lean_std::data::hash_map::basic::HashMap<FVarId, Boxed<bool>>),
+}
+
+impl DecisionCache {
+    fn get(&self, f: &FVarId) -> Option<bool> {
+        use lean_containers::hash_map::HashMapExt;
+        match self {
+            DecisionCache::Native(c) => c.get(&FKey(f.clone())).copied(),
+            DecisionCache::Lean(c) => c.get(f).map(|b| b.get()),
+        }
+    }
+
+    fn insert(&mut self, f: FVarId, b: bool) {
+        use lean_containers::hash_map::HashMapExt;
+        match self {
+            DecisionCache::Native(c) => {
+                c.insert(FKey(f), b);
+            }
+            DecisionCache::Lean(c) => {
+                let old = std::mem::replace(c, HashMapExt::empty());
+                *c = old.insert(f, Boxed::new(b));
+            }
+        }
+    }
 }
 
 impl Extract<'_> {
@@ -240,15 +419,20 @@ impl Extract<'_> {
 
     /// `shouldExtractFVar`, cached.
     fn should_extract_fvar(&mut self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<bool> {
-        if let Some(r) = self.fvar_decision_cache.get(&FKey(f.clone())) {
-            return Ok(*r);
+        if let Some(r) = self.fvar_decision_cache.get(f) {
+            return Ok(r);
         }
-        let result = match compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned() {
-            Some(ld) => self.should_extract_let_value(m, false, ld.value())?,
-            None => false,
-        };
-        self.fvar_decision_cache.insert(FKey(f.clone()), result);
+        let result = self.should_extract_fvar_go(m, f)?;
+        self.fvar_decision_cache.insert(f.clone(), result);
         Ok(result)
+    }
+
+    /// `shouldExtractFVar.go`: the variable's `let` value, not a root.
+    fn should_extract_fvar_go(&mut self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<bool> {
+        match compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned() {
+            Some(ld) => self.should_extract_let_value(m, false, ld.value()),
+            None => Ok(false),
+        }
     }
 
     /// `searchArrayLiteral`: an `Array.push` chain from an initializer of its exact size, whose
@@ -302,6 +486,7 @@ impl Extract<'_> {
             parent.fvar_id().clone(),
             decl.clone(),
             k.clone(),
+            FxHashSet::default(),
             size.to_u64().unwrap_or(u64::MAX),
         )
     }
@@ -314,9 +499,10 @@ impl Extract<'_> {
         mut prev_array_id: FVarId,
         mut decl: LetDecl,
         mut k: Code,
+        illegal: FVarSet,
         mut size: u64,
     ) -> Res<Option<(LetDecl, Code)>> {
-        let mut illegal: FVarSet = FxHashSet::default();
+        let mut illegal = illegal;
         loop {
             if size == 0 {
                 return Ok(None);
@@ -595,15 +781,18 @@ pub fn decl_extract_closed(
     let mut s = Extract {
         base_name: decl.to_signature().name().clone(),
         scc_decls: &scc_decls,
-        decls: Vec::new(),
-        fvar_decision_cache: FxHashMap::default(),
+        decls: Decls::Native(Vec::new()),
+        fvar_decision_cache: DecisionCache::Native(FxHashMap::default()),
     };
     let value = match decl.value().view() {
         DeclValueView::Code { code } => DeclValue::code(s.visit_code(m, code)?),
         DeclValueView::Extern { .. } => decl.value().clone(),
     };
     let mut decl = decl.clone().with_value(value);
-    let mut decls = std::mem::take(&mut s.decls);
+    let mut decls = match std::mem::replace(&mut s.decls, Decls::Native(Vec::new())) {
+        Decls::Native(v) => v,
+        Decls::Lean(a) => a.iter().cloned().collect(),
+    };
     if !decls.is_empty() {
         decl = crate::lcnf::elim_dead::decl_elim_dead_vars(m, Purity::Pure, decl)?;
     }
