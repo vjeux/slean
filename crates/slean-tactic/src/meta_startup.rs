@@ -549,11 +549,15 @@ pub fn init_fn_norm_cast_attr() -> Result<lean_obj::Obj, lean_types::init::syste
         "attribute for norm_cast",
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
         norm_cast_attr_add_pap(
+            lean_obj::Value::into_obj(
+                lean_obj::Shared::new(lean_obj::LString::new("Lean")).into_inner(),
+            ),
+            lean_obj::Value::into_obj(
+                lean_obj::Shared::new(lean_obj::LString::new("norm_cast")).into_inner(),
+            ),
             lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(1),
+            lean_obj::Obj::boxed(2),
         ),
         norm_cast_attr_erase_pap(lean_obj::Value::into_obj(
             lean_obj::Shared::new(name).into_inner(),

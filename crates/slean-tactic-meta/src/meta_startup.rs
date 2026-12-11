@@ -292,7 +292,15 @@ pub fn init_fn_cbv_opaque_attr() -> Result<lean_obj::Obj, lean_types::init::syst
         "Mark declarations that should not be unfolded by the `cbv` tactic",
         lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
         cbv_opaque_attr_add_pap(),
-        cbv_opaque_attr_erase_pap(lean_obj::Obj::boxed(0)),
+        cbv_opaque_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new({
+                use lean_containers::HashSetExt as _;
+                lean_types::lean_std::data::hash_set::basic::HashSet::<
+                    lean_types::init::prelude::Name,
+                >::empty()
+            })
+            .into_inner(),
+        )),
     )
 }
 
@@ -366,8 +374,16 @@ pub fn init_fn_cbv_eval_attr() -> Result<lean_obj::Obj, lean_types::init::system
         slean_core::rt::names::name(&["cbv_eval"]),
         "Register a theorem as a rewrite rule for `cbv` evaluation of a given definition.",
         lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
-        cbv_eval_attr_add_pap(lean_obj::Obj::boxed(0)),
-        cbv_eval_attr_erase_pap(lean_obj::Obj::boxed(0)),
+        cbv_eval_attr_add_pap(lean_obj::Obj::boxed(1)),
+        cbv_eval_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new({
+                use lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{
+                    CbvEvalState, CbvEvalStateApi as _,
+                };
+                CbvEvalState::mk(lean_obj::Obj::boxed(1), lean_obj::Obj::boxed(1))
+            })
+            .into_inner(),
+        )),
     )
 }
 

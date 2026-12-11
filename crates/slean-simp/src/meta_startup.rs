@@ -132,7 +132,7 @@ pub fn init_fn_congr_attr() -> Result<lean_obj::Obj, lean_types::init::system::i
         name.clone(),
         "congruence theorem",
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
-        congr_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)),
+        congr_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(1)),
         congr_attr_erase_pap(lean_obj::Value::into_obj(
             lean_obj::Shared::new(name).into_inner(),
         )),
