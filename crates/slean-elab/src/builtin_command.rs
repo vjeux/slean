@@ -65,9 +65,9 @@ pub fn add_scope(
         let scopes = List::cons(scope, s.scopes().clone());
         s.with_env(env).with_scopes(scopes)
     });
-    lean_calls::lean::elab::builtin_command::push_scope_at_add_scope(m)?;
+    crate::log::push_scope(m);
     if is_new_namespace {
-        lean_calls::lean::elab::builtin_command::activate_scoped_at_add_scope(m, new_namespace)?;
+        crate::log::activate_scoped(m, &new_namespace);
     }
     Ok(())
 }
@@ -148,7 +148,7 @@ pub fn pop_scopes(m: &mut CommandM<'_>, num_scopes: &Nat) -> CommandResult<()> {
     // A count past `u64` never finishes in Lean either.
     let n = num_scopes.to_u64().unwrap_or(u64::MAX);
     for _ in 0..n {
-        lean_calls::lean::elab::builtin_command::pop_scope_at_pop_scopes(m)?;
+        crate::log::pop_scope(m);
     }
     Ok(())
 }
@@ -366,7 +366,7 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     match header_q {
         None => {
             let info = CompletionInfo::end_section(stx.clone(), LOption::none(), false, headers());
-            lean_calls::lean::elab::builtin_command::add_completion_info_at_elab_end(m, info)?;
+            crate::info_tree::main::add_completion_info(m, info);
             if let Some(name) = innermost_scope_name_q(scopes.clone()).get().cloned() {
                 throw_missing_name(m, name)?;
                 return Ok(());
@@ -383,7 +383,7 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                 dangling_dot,
                 headers(),
             );
-            lean_calls::lean::elab::builtin_command::add_completion_info_at_elab_end(m, info)?;
+            crate::info_tree::main::add_completion_info(m, info);
             let scopes_name = name_of_scopes(scopes.clone(), &end_size);
             if !lean_calls::init::prelude::name_beq(&scopes_name, &header) {
                 if lean_calls::init::prelude::name_beq(&scopes_name, &Name::anonymous()) {
@@ -450,27 +450,26 @@ pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 /// `elabSetOption`: `set_option name value`: the scope's options (and the recursion depth
 /// limit) updated, after the deprecation check.
 pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
-    use lean_types::ProdApi;
     let (a1, a3) = (
         get_arg(stx, &Nat::from_u64(1)),
         get_arg(stx, &Nat::from_u64(3)),
     );
-    let r = lean_calls::lean::elab::builtin_command::elab_set_option_at_elab_set_option(
-        m,
-        a1.clone(),
-        a3,
-    )?;
-    let (options, decl) = (r.fst().clone(), r.snd().clone());
+    let (options, decl) = crate::set_option::elab_set_option(m, &a1, &a3)?;
     let id = lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(&a1));
     with_ref_cmd(m, &a1, move |m| {
-        lean_calls::lean::elab::builtin_command::check_deprecated_option_at_elab_set_option(
-            m, id, decl,
-        )
+        crate::set_option::check_deprecated_option(m, &id, &decl)
     })?;
-    let depth = lean_calls::lean::elab::builtin_command::option_get_at_elab_set_option(
-        &options,
-        lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get(),
-    );
+    // `maxRecDepth.get options`.
+    let depth = {
+        use lean_types::lean::data::options::OptionApi as _;
+        let o = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+        lean_calls::lean::data::options::options_get(
+            lean_calls::lean::data::kv_map::INST_VALUE_NAT.get().clone(),
+            &options,
+            o.name(),
+            o.def_value(),
+        )
+    };
     m.state().update(|s| s.with_max_rec_depth(depth));
     modify_scope_r(m, move |scope| scope.with_opts(options));
     Ok(())
@@ -481,10 +480,13 @@ pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> 
 pub fn elab_unlock_limits(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let opts = crate::command::get_scope(m)?.opts().clone();
     let zero = || Nat::from_u64(0);
+    // `opt.set o 0`.
     let set = |o, opt: &lean_types::lean::data::options::Option<Nat>| {
-        lean_calls::lean::elab::builtin_command::option_set_at_elab_unlock_limits(
+        use lean_types::lean::data::options::OptionApi as _;
+        lean_calls::lean::data::options::options_set(
+            lean_calls::lean::data::kv_map::INST_VALUE_NAT.get().clone(),
             o,
-            opt.clone(),
+            opt.name().clone(),
             zero(),
         )
     };
@@ -507,7 +509,7 @@ pub fn has_no_error_messages(m: &mut CommandM<'_>) -> CommandResult<bool> {
 /// `elabEndLocalScope`: the internal `end_local_scope n` (of `cmd in cmd`).
 pub fn elab_end_local_scope(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let depth = lean_calls::init::meta::defs::to_nat(&get_arg(stx, &Nat::from_u64(1)));
-    lean_calls::lean::elab::builtin_command::set_delimits_local_at_elab_end_local_scope(m, depth)?;
+    crate::log::set_delimits_local(m, &depth);
     Ok(())
 }
 
@@ -521,7 +523,7 @@ pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let msg = lean_calls::lean::message::string_to_message_data(LString::new(
         "using 'exit' to interrupt Lean",
     ));
-    lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(m, msg)?;
+    crate::log::log_warning(m, msg)?;
     Ok(())
 }
 
@@ -574,7 +576,7 @@ pub fn throw_no_scope(m: &mut CommandM<'_>) -> CommandResult<()> {
             "Scopes are introduced using `namespace` and `section`",
         )),
     );
-    lean_calls::lean::elab::builtin_command::throw_error_at_elab_module_doc(m, msg)?;
+    crate::log::throw_error::<lean_obj::Obj>(m, msg)?;
     Ok(())
 }
 
@@ -647,7 +649,7 @@ pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                 .into_iter()
                 .reduce(MessageData::compose)
                 .expect("nonempty");
-                lean_calls::lean::elab::builtin_command::throw_error_at_elab_module_doc(m, msg)?;
+                crate::log::throw_error::<lean_obj::Obj>(m, msg)?;
                 return Ok(());
             }
         }
@@ -683,11 +685,7 @@ pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<(
                 .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
-        m,
-        lean_obj::Value::into_obj(k),
-        true,
-    )?;
+    crate::log::with_exporting(m, lean_obj::Value::into_obj(k), true)?;
     Ok(())
 }
 
@@ -703,7 +701,7 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     }
     let ns = get_arg(&stx, &Nat::from_u64(1));
     let ids = lean_calls::init::prelude::get_args(&get_arg(&stx, &Nat::from_u64(3)));
-    let nss = lean_calls::lean::elab::builtin_command::resolve_namespace_at_elab_export(m, ns)?;
+    let nss = crate::log::resolve_namespace(m, &ns)?;
     let curr = get_scope(m)?.curr_namespace().clone();
     let self_export = {
         let v: Vec<&Name> = nss.iter().collect();
@@ -713,7 +711,7 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         let msg = lean_calls::lean::message::string_to_message_data(LString::new(
             "invalid 'export', self export",
         ));
-        lean_calls::lean::elab::builtin_command::throw_error_at_elab_module_doc(m, msg)?;
+        crate::log::throw_error::<lean_obj::Obj>(m, msg)?;
         return Ok(());
     }
     let mut aliases: Vec<(Name, Name)> = Vec::new();
@@ -721,12 +719,7 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         let id = lean_calls::init::prelude::get_id(id_stx);
         let decl_name = crate::open::resolve_name_using_namespaces(m, &nss, id_stx)?;
         if m.get_info_state().enabled() {
-            lean_calls::lean::elab::builtin_command::add_const_info_at_elab_docs_to_verso(
-                m,
-                id_stx.clone(),
-                decl_name.clone(),
-                LOption::none(),
-            )?;
+            crate::log::add_const_info(m, &id_stx, &decl_name, LOption::none())?;
         }
         aliases.push((
             lean_calls::init::prelude::name_append(curr.clone(), id),
@@ -772,10 +765,7 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
                     inst,
                     LOption::none(),
                 )?;
-                lean_calls::lean::elab::builtin_command::log_info_at_elab_synth(
-                    m,
-                    lean_calls::lean::message::of_expr(val),
-                )?;
+                crate::log::core_log_info(m, lean_calls::lean::message::of_expr(val))?;
                 Ok(())
             })()
             .map(|()| Obj::boxed(0))
@@ -803,7 +793,7 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
         },
     );
     let env = m.with_state(|s| s.env().clone());
-    lean_calls::lean::elab::builtin_command::with_env_at_elab_check_core(
+    crate::log::with_env(
         m,
         lean_calls::lean::environment::unlock_async(env),
         lean_obj::Value::into_obj(run),
@@ -849,7 +839,7 @@ pub fn elab_check_core(
                                 LOption::none(),
                             );
                             crate::info_tree::main::add_completion_info(m, info);
-                            lean_calls::lean::elab::builtin_command::log_info_at_elab_check_core(
+                            crate::log::core_log_info_at(
                                 m,
                                 &tk,
                                 lean_calls::lean::pretty_printer::signature(c),
@@ -904,7 +894,7 @@ pub fn elab_check_core(
                     ),
                     lean_calls::lean::message::of_expr(ty),
                 );
-                lean_calls::lean::elab::builtin_command::log_info_at_elab_check_core(m, &tk, msg)?;
+                crate::log::core_log_info_at(m, &tk, msg)?;
                 Ok(())
             })()
             .map(|()| Obj::boxed(0))
@@ -928,7 +918,7 @@ pub fn elab_check_core(
         },
     );
     let env = m.with_state(|s| s.env().clone());
-    lean_calls::lean::elab::builtin_command::with_env_at_elab_check_core(
+    crate::log::with_env(
         m,
         lean_calls::lean::environment::unlock_async(env),
         lean_obj::Value::into_obj(run),
@@ -972,13 +962,7 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxView;
     use lean_types::lean::doc_string::add::{VersoDocstringMarkupView, VersoDocstringViewApi as _};
     use lean_types::lean::doc_string::extension::{ModuleDoc, ModuleDocApi as _};
-    let Some(range) =
-        lean_calls::lean::elab::builtin_command::get_declaration_range_q_at_elab_module_doc(
-            m, &stx,
-        )?
-        .get()
-        .cloned()
-    else {
+    let Some(range) = crate::log::get_declaration_range_q(m, &stx).get().cloned() else {
         return Ok(());
     };
     let body = arg(&stx, 1);
@@ -1542,12 +1526,7 @@ pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<(
                 lean_calls::lean::doc_string::add::make_doc_string_verso(m, dn.get().clone())
             })
         })?;
-        lean_calls::lean::elab::builtin_command::add_const_info_at_elab_docs_to_verso(
-            m,
-            x.clone(),
-            decl_name,
-            LOption::none(),
-        )?;
+        crate::log::add_const_info(m, &x, &decl_name, LOption::none())?;
     }
     Ok(())
 }
@@ -1579,23 +1558,12 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
         Ok(b) => Ok(b),
         Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) => Err(ex),
         Err(ex) => match ex.view() {
-            ExceptionView::Error { .. } => {
-                lean_calls::lean::elab::builtin_command::log_exception_at_fail_if_succeeds(
-                    m,
-                    ex.clone(),
-                )
-                .map(|_| false)
-            }
+            ExceptionView::Error { .. } => crate::log::log_exception(m, ex.clone()).map(|_| false),
             ExceptionView::Internal { id, .. } => {
                 let id = id.clone();
                 match lean_calls::lean::internal_exception_id::get_name(&id) {
-                    Ok(name) => {
-                        lean_calls::lean::elab::builtin_command::log_error_at_fail_if_succeeds(
-                            m,
-                            lean_calls::lean::message::of_name(name),
-                        )
-                        .map(|_| false)
-                    }
+                    Ok(name) => crate::log::log_error(m, lean_calls::lean::message::of_name(name))
+                        .map(|_| false),
                     Err(e) => {
                         use lean_types::init::data::format::basic::FormatApi as _;
                         use lean_types::lean::elab::command::ContextApi as _;
@@ -1657,7 +1625,7 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
         ),
         sm(&platforms.concat()),
     );
-    lean_calls::lean::elab::builtin_command::log_info_at_elab_version(m, msg)?;
+    crate::log::log_info(m, msg)?;
     Ok(())
 }
 
@@ -1700,19 +1668,11 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
         );
     }
     throw_if_has_doc_string(m, &decl_name)?;
-    if lean_calls::lean::elab::builtin_command::find_declaration_ranges_core_q_at_elab_add_decl_doc(
-        m,
-        decl_name.clone(),
-    )?
-    .get()
-    .is_none()
+    if crate::log::find_declaration_ranges_core_q(m, &decl_name)
+        .get()
+        .is_none()
     {
-        lean_calls::lean::elab::builtin_command::add_declaration_ranges_from_syntax_at_elab_add_decl_doc(
-            m,
-            decl_name.clone(),
-            &stx,
-            &id,
-        )?;
+        crate::log::add_declaration_ranges_from_syntax(m, decl_name.clone(), &stx, &id);
     }
     let doc = lean_obj::Shared::new(TSyntax::from_obj(doc.into_obj()));
     let decl_name = lean_obj::Shared::new(decl_name);
@@ -1739,11 +1699,7 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     let k = lean_obj::Shared::new(lean_calls::init::prelude::get_id(&id));
     let ns = lean_obj::Shared::new(ns);
     let kind: Name = lift_core_r(m, move |m| {
-        lean_calls::lean::elab::builtin_command::check_syntax_node_kind_at_namespaces_at_elab_deprecated_syntax(
-            m,
-            k.get().clone(),
-            ns.get().clone(),
-        )
+        crate::log::check_syntax_node_kind_at_namespaces(m, k.get(), ns.get())
     })?;
     let str_lit = |s: &Syntax| lean_calls::init::meta::defs::is_str_lit_q(s);
     let a2 = arg(&stx, 2);
@@ -1769,7 +1725,7 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
             ),
             hint,
         );
-        lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(m, msg)?;
+        crate::log::log_warning(m, msg)?;
     }
     let entry = SyntaxDeprecationEntry::mk(kind, text_q, since_q);
     m.state().update(move |s| {
@@ -1796,7 +1752,7 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
 
 /// The `MonadLift IO CommandElabM` conversion of an I/O error: an error at the current
 /// reference with the error's text.
-fn io_error_exception(
+pub(crate) fn io_error_exception(
     m: &mut CommandM<'_>,
     e: lean_types::init::system::io_error::Error,
 ) -> lean_types::lean::exception::Exception {
@@ -1815,7 +1771,7 @@ fn io_error_exception(
 pub fn elab_dump_async_env_state(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let env = m.with_state(|s| s.env().clone());
     let s = lean_calls::lean::environment::dbg_format_async_state(env);
-    match lean_calls::lean::elab::builtin_command::io_eprintln_at_elab_dump_async_env_state(s) {
+    match lean_calls::init::system::io::eprintln_aux(s) {
         Ok(_) => Ok(()),
         Err(e) => Err(io_error_exception(m, e)),
     }
@@ -1914,7 +1870,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
     let msg = lean_calls::lean::message::of_format(
         lean_types::init::data::format::basic::Format::text(LString::new(&text)),
     );
-    lean_calls::lean::elab::builtin_command::log_info_at_elab_version(m, msg)?;
+    crate::log::log_info(m, msg)?;
     Ok(())
 }
 
@@ -1964,10 +1920,7 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         false,
     ));
     if st.get().is_some() {
-        lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(
-            m,
-            str_coe("module is already marked as deprecated"),
-        )?;
+        crate::log::log_warning(m, str_coe("module is already marked as deprecated"))?;
     }
     if since_q.get().is_none() {
         let s = lean_obj::Shared::new(stx.clone());
@@ -1980,7 +1933,7 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
             ),
             hint,
         );
-        lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(m, msg)?;
+        crate::log::log_warning(m, msg)?;
     }
     let entry = DeprecatedModuleEntry::mk(message_q, since_q);
     m.state().update(move |s| {
@@ -3007,7 +2960,7 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     } else {
         lean_calls::lean::message::join_sep(lean_types::List::from_vec(msg), fmt_msg("\n\n"))
     };
-    lean_calls::lean::elab::builtin_command::log_info_at_elab_version(m, out)?;
+    crate::log::log_info(m, out)?;
     Ok(())
 }
 
@@ -3304,7 +3257,7 @@ fn elab_reduce_go(
                                 !cfg.proofs(),
                             )
                         })?;
-                        lean_calls::lean::elab::builtin_command::log_info_at_elab_check_core(
+                        crate::log::core_log_info_at(
                             t,
                             &tk,
                             lean_calls::lean::message::of_expr(e),
@@ -3333,7 +3286,7 @@ fn elab_reduce_go(
         },
     );
     let env = m.with_state(|s| s.env().clone());
-    lean_calls::lean::elab::builtin_command::with_env_at_elab_check_core(
+    crate::log::with_env(
         m,
         lean_calls::lean::environment::unlock_async(env),
         run.into_obj(),
