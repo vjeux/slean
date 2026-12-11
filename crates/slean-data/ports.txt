@@ -3218,7 +3218,6 @@ _private.Lean.Level.0.Lean.Level.substParams.go = vocab::level::subst_params_go
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instToFormatProdNameDataValue
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instToFormatKVMap
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.KVMap.instBEq
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instToStringNamePart
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedNameTrie
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedNameTrie._redArg
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionNameTrie
@@ -3257,3 +3256,8 @@ _private.Lean.Level.0.Lean.Level.substParams.go = vocab::level::subst_params_go
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.SCC.0.Lean.SCC.getDataOf
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.SCC.0.Lean.SCC.resetOnStack
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.SCC.0.Lean.SCC.updateLowLinkOf
+# pending (batch off until the landing gate): Lean.instBEqNamePart = data::name_trie::inst_beq_name_part
+# pending (batch off until the landing gate): Lean.instInhabitedNamePart.default = data::name_trie::inst_inhabited_name_part_default
+# pending (batch off until the landing gate): Lean.instInhabitedNamePart = data::name_trie::inst_inhabited_name_part
+# pending (batch off until the landing gate): Lean.instToStringNamePart._lam_0 = data::name_trie::inst_to_string_name_part_lam_0
+# pending (batch off until the landing gate): Lean.instToStringNamePart = data::name_trie::inst_to_string_name_part

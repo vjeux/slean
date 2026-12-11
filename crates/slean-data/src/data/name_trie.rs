@@ -152,3 +152,46 @@ pub fn matching_to_array(t: Obj, k: &Name) -> LArray<Obj> {
 pub fn to_array(t: Obj) -> LArray<Obj> {
     collect(&t, &[])
 }
+
+// ----- NamePart's instance objects (Lean/Data/NameTrie.lean: `deriving BEq, Inhabited` and the
+// hand-written `ToString`). The module's other ports made these aliases of the compiled
+// originals; the all-Rust link has none, so they are globals here (spec 016 FR16: built from
+// exported functions). -----
+
+lean_obj::import! {
+    pap fn name_part_beq_pap() -> lean_obj::closure::Closure = "l_Lean_instBEqNamePart_beq___boxed" / 2;
+    pap fn name_part_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_instToStringNamePart___lam__0" / 1;
+}
+
+/// `instBEqNamePart`: the one-field class's object is the native closure of the derived `beq`.
+pub fn inst_beq_name_part() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(name_part_beq_pap())
+}
+
+/// `instInhabitedNamePart.default` (derived): `NamePart.str ""`.
+pub fn inst_inhabited_name_part_default() -> lean_obj::Obj {
+    lean_obj::Obj::new_ctor(0, [lean_obj::LString::new("").into_obj()], 0).finish()
+}
+
+/// `instInhabitedNamePart`: the one-field class's object is its default.
+pub fn inst_inhabited_name_part() -> lean_obj::Obj {
+    inst_inhabited_name_part_default()
+}
+
+/// `instToStringNamePart`'s `toString` (its `_lam_0`): a string part as is, a numeric one in
+/// decimal (`Nat.reprFast`).
+pub fn inst_to_string_name_part_lam_0(p: lean_obj::Obj) -> lean_obj::Obj {
+    let c = p.ctor().expect("a NamePart");
+    if c.tag() == 0 {
+        c.field(0).clone()
+    } else {
+        lean_obj::Value::into_obj(lean_calls::init::data::repr::repr_fast(
+            lean_obj::Nat::from_obj(c.field(0).clone()),
+        ))
+    }
+}
+
+/// `instToStringNamePart`: the native closure of its `toString`.
+pub fn inst_to_string_name_part() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(name_part_to_string_pap())
+}
