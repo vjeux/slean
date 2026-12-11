@@ -1233,6 +1233,9 @@ _private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Co
 _private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_3._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_lam_3
 _private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_4._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_lam_4
 _private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_5._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_lam_5
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2 = passes_startup::init_fn_cpass_attr
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2 = passes_startup::init_fn_cpass_lam_0 (via Lean.Core.CoreM)
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2 = passes_startup::init_fn_cpass_lam_1 (via Lean.Core.CoreM)
 
 # LCNF passes' trace classes (kernel, for compiler-ir's startup work): their registerTraceClass initFns
 _private.Lean.Compiler.LCNF.CSE.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.CSE.527537415._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_cse

@@ -5,6 +5,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Shared, Value as _};
 use lean_types::containers::ListApi as _;
+use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::{List, Prod, ProdApi as _};
 
@@ -119,4 +120,90 @@ pub fn init_fn_lam_4(nil: Obj, ns: Obj, ctx: &Obj) -> Obj {
 /// `EST.Out` the compiled lambda returns.
 pub fn init_fn_lam_5(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
+}
+
+slean_core::static_name! {
+    CPASS = "cpass";
+}
+
+lean_obj::import! {
+    /// The `cpass` attribute's `add` (`initFn._lam_0`, over the attribute's name).
+    pap fn cpass_add(attr: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Passes_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_Passes_3159741348____hygCtx___hyg_2____boxed" / 7;
+    /// Its `erase`, `AttributeImpl`'s default (`initFn._lam_1`, over the attribute's name).
+    pap fn cpass_erase(attr: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Passes_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_Passes_3159741348____hygCtx___hyg_2____boxed" / 5;
+}
+
+/// `builtin_initialize registerBuiltinAttribute { name := `cpass, descr := "compiler passes for
+/// the code generator", add, applicationTime := .afterCompilation }`: its `initFn` (`ref` is the
+/// `initFn`'s own name, `decl_name%`).
+pub fn init_fn_cpass_attr() -> Result<Obj, IoError> {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Compiler", "LCNF", "Passes"],
+        &["Lean", "Compiler", "LCNF", "initFn"],
+        3159741348,
+        2,
+    );
+    let name = CPASS.get().clone();
+    let core = AttributeImplCore::mk(
+        r,
+        name.clone(),
+        lean_obj::LString::new("compiler passes for the code generator"),
+        AttributeApplicationTime::AfterCompilation,
+    );
+    let attr = AttributeImpl::mk(
+        core,
+        cpass_add(name.clone().into_obj()).into_obj(),
+        cpass_erase(name.into_obj()).into_obj(),
+    );
+    lean_calls::lean::attributes::register_builtin_attribute(Shared::new(attr).into_inner())
+        .map(|_| Obj::boxed(0))
+}
+
+/// The `cpass` attribute's `add declName stx kind` (`initFn._lam_0`, over the attribute's name):
+/// no arguments, a global attribute on a `meta` declaration, then `addPass declName`.
+pub fn init_fn_cpass_lam_0(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    decl: Obj,
+    stx: Obj,
+    kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::attributes::AttributeKind;
+    let attr = Name::from_obj(attr);
+    slean_env::attributes::ensure_no_args(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
+    if AttributeKind::from_repr(kind) != AttributeKind::Global {
+        return slean_env::attributes::throw_attr_must_be_global(m, &attr, kind);
+    }
+    let decl = Name::from_obj(decl);
+    slean_env::attributes::ensure_attr_decl_is_meta(
+        m,
+        attr,
+        decl.clone(),
+        AttributeKind::from_repr(kind),
+    )?;
+    crate::lcnf::passes::add_pass(m, decl)?;
+    Ok(Obj::boxed(0))
+}
+
+/// `AttributeImpl`'s default `erase`: ``throwError m!"Attribute `[{attr}]` cannot be erased"``
+/// (`initFn._lam_1`, over the attribute's name).
+pub fn init_fn_cpass_lam_1(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let s = |x: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(x));
+    let msg = MessageData::compose(
+        MessageData::compose(
+            s("Attribute `["),
+            lean_calls::lean::message::of_name(Name::from_obj(attr)),
+        ),
+        s("]` cannot be erased"),
+    );
+    slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)
 }
