@@ -626,7 +626,7 @@ mod process {
     use lean_types::lean::elab::deriving::basic::{DerivingClassView, DerivingClassViewApi as _};
     use lean_types::lean::exception::Exception;
     use lean_types::lean::expr::{Expr, ExprView};
-    use lean_types::monad::{CoreM, MetaM, TermM};
+    use lean_types::monad::{CoreM, TermM};
     use lean_types::prelude::*;
     use slean_core::m;
     use slean_core::rt::core_m::CoreOps as _;
@@ -635,19 +635,24 @@ mod process {
     type R<T> = Result<T, Exception>;
 
     lean_obj::import! {
-        /// `logInfoAt ref msg` at `TermElabM` (compiled `processDefDeriving`'s specialization).
-        fn log_info_at(m: &mut MetaM<'_>, r#ref: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<Obj, Exception> =
-            "l_Lean_logInfoAt___at___00Lean_Elab_Term_processDefDeriving_spec__14___redArg"(r#ref, msg, m..4);
         /// `addDeclarationRangesFromSyntax declName rangeStx selectionRangeStx` at `TermElabM`.
         fn add_declaration_ranges_from_syntax(m: &mut TermM<'_>, decl: Name, stx: &Syntax, sel: &Syntax) -> Result<Obj, Exception> =
             "l_Lean_Elab_addDeclarationRangesFromSyntax___at___00Lean_Elab_Term_processDefDeriving_spec__11"(decl, stx, sel, m..6);
         /// `addDecl decl forceExpose`.
         fn add_decl(m: &mut CoreM<'_>, d: Declaration, force_expose: bool) -> Result<Obj, Exception> =
             "l_Lean_addDecl"(d, force_expose, m..2);
-        /// `backward.inferInstanceAs.wrap.get opts`.
-        fn infer_instance_as_wrap_get(opts: &lean_types::lean::data::options::Options, opt: &Obj) -> bool =
-            "l_Lean_Option_get___at___00__private_Lean_Elab_Deriving_Basic_0__Lean_Elab_Term_mkInst_go_spec__6";
     }
+    /// `backward.inferInstanceAs.wrap.get opts`: `opts.getBool opt.name opt.defValue`.
+    fn infer_instance_as_wrap_get(
+        opts: &lean_types::lean::data::options::Options,
+        opt: &Obj,
+    ) -> bool {
+        use lean_obj::Value as _;
+        let o = lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::cast_ref(opt);
+        let (name, default) = slean_core::rt::imports::bool_option(o);
+        slean_core::rt::options::get_bool(opts, &name, default)
+    }
+
     lean_obj::global! {
         /// `backward.inferInstanceAs.wrap : Lean.Option Bool`.
         pub static INFER_INSTANCE_AS_WRAP: Obj = "l_Lean_Meta_backward_inferInstanceAs_wrap";
@@ -1047,7 +1052,11 @@ mod process {
                                     "deriving instance ",
                                     "deriving noncomputable instance ",
                                 );
-                                log_info_at(m.inner_mut(), cmd_ref, m!("Try this: ", new_text))?;
+                                crate::log::log_info_at(
+                                    m.inner_mut(),
+                                    cmd_ref,
+                                    m!("Try this: ", new_text),
+                                )?;
                             }
                         }
                         let msg = m!(

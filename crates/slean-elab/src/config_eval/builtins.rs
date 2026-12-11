@@ -15,9 +15,6 @@ type R<T> = Result<T, Exception>;
 lean_obj::import! {
     /// `Term.elabTermAndSynthesize stx expectedType?`, as a TermElabM closure.
     pap fn elab_term_and_synthesize_pap(stx: Syntax, expected: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_elabTermAndSynthesize___boxed" / 9;
-    /// `Term.withoutErrToSorry x` (its type argument erased), as a TermElabM closure.
-    pap fn without_err_to_sorry_pap(erased: Obj, x: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Elab_Term_withoutErrToSorry___at___00Lean_Elab_ConfigEval_elabEnsureEvalTermInstance_spec__1___boxed" / 9;
     /// `ensureEvalTerm vis? kind tk t type` (CommandElabM).
     fn ensure_eval_term(m: &mut CommandM<'_>, vis: Obj, kind: Syntax, tk: Syntax, t: Syntax, ty: Obj) -> Result<Obj, Exception> =
         "l_Lean_Elab_ConfigEval_ensureEvalTerm"(vis, kind, tk, t, ty, m..2);
@@ -67,7 +64,14 @@ fn elab_with_type(
     };
     let elab =
         elab_term_and_synthesize_pap(t.clone(), lean_types::Option::<Obj>::none().into_obj());
-    let x = without_err_to_sorry_pap(Obj::boxed(0), elab.into_obj());
+    // `withoutErrToSorry elab` through the Rust `withoutErrToSorryImp`.
+    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _| {
+            crate::term::term_elab_m::without_err_to_sorry_imp(m, elab.clone().into_obj())
+                .map_err(lean_obj::Value::into_obj)
+        },
+    );
     let ty = crate::macro_arg_util::imports::lift_term_elab_m(m, x.into_obj())?;
     f(
         m,
