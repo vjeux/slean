@@ -47,6 +47,10 @@ Lean.Compiler.LCNF.CompilerM	CompilerM	4	-c-c
 Lean.PrettyPrinter.FormatterM	FormatterM	4	-c-c
 # `ReaderT Context (StateRefT State MetaM)` (runtime's request).
 Lean.PrettyPrinter.Delaborator.DelabM	DelabM	6	-c-c-c
+# `ReaderT Context $ StateRefT State MetaM`: SynthInstance's tabled resolution and isDefEq's
+# assignment check (elaborator core's requests).
+Lean.Meta.SynthInstance.SynthM	SynthM	6	-c-c-c
+Lean.Meta.CheckAssignment.CheckAssignmentM	CheckAssignmentM	6	-c-c-c
 # `ReaderT Context (StateRefT State CompilerM)` (the ToLCNF port).
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.M	ToLcnfM	6	-c-c-c
 Lean.PrettyPrinter.ParenthesizerM	ParenthesizerM	4	-c-c

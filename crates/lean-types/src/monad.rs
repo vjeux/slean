@@ -898,3 +898,21 @@ pub type FloatDecisionsM<'a> = StateLayer<
 /// (`Lean/Compiler/LCNF/Simp/InlineProj.lean`).
 pub type InlineProjM<'a> =
     StateLayer<'a, lean_obj::LArray<crate::lean::compiler::lcnf::basic::CodeDecl>, LcnfSimpM<'a>>;
+
+/// `Lean.Meta.SynthInstance.SynthM := ReaderT Context $ StateRefT State MetaM`
+/// (`Lean/Meta/SynthInstance.lean`).
+pub type SynthM<'a> = Layer<
+    'a,
+    crate::lean::meta::synth_instance::SynthInstanceContext,
+    crate::lean::meta::synth_instance::SynthInstanceState,
+    MetaM<'a>,
+>;
+
+/// `Lean.Meta.CheckAssignment.CheckAssignmentM := ReaderT Context $ StateRefT State MetaM`
+/// (`Lean/Meta/ExprDefEq.lean`).
+pub type CheckAssignmentM<'a> = Layer<
+    'a,
+    crate::lean::meta::expr_def_eq::Context,
+    crate::lean::meta::expr_def_eq::State,
+    MetaM<'a>,
+>;
