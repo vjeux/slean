@@ -133,6 +133,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .position(|a| a == "--module")
         .and_then(|i| args.get(i + 1))
         .cloned();
+    // --calls [--list]: compiled Lean code hand-written Rust calls through lean-calls.
+    if args.iter().any(|a| a == "--calls") {
+        return calls(&root, args.iter().any(|a| a == "--list"));
+    }
     // --verify: every `# unreferenced (…)` line in the crates' ports.txt re-judged now.
     if args.iter().any(|a| a == "--verify") {
         return verify(&root, &lean_c, &mathlib);
@@ -934,4 +938,205 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
             live_lines.len()
         ))
     }
+}
+
+/// `refscan --calls [--list]` (the coordinator, Dec 10): the compiled Lean code (outside Init and
+/// Std) that hand-written Rust still calls through lean-calls, per owner of its module: each
+/// lean-calls binding used by a crate's Rust (a full `lean_calls::…::f` path, a `use` of it, or a
+/// `use`d module alias), whose C symbol no On port provides. In the all-Rust binary those
+/// symbols are gone (call-site specializations, `_redArg`, compiled lambdas, unported
+/// declarations).
+pub fn calls(root: &Path, list: bool) -> Result<(), String> {
+    use std::collections::{BTreeMap, BTreeSet, HashMap};
+    // The bindings: (module path, name) -> (Lean module, Lean name, C symbol).
+    let mut index: HashMap<(String, String), (String, String, String)> = HashMap::new();
+    let src = root.join("crates/lean-calls/src");
+    let mut files = vec![];
+    rust_files(&src, &mut files);
+    for f in &files {
+        let rel = f.strip_prefix(&src).unwrap_or(f).with_extension("");
+        let modpath = rel.to_string_lossy().replace('/', "::");
+        if modpath.starts_with("init") || modpath.starts_with("lean_std") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        let mut module = String::new();
+        let mut doc = String::new();
+        for l in text.lines() {
+            let t = l.trim();
+            if let Some(r) = t.strip_prefix("// `")
+                && let Some((m, _)) = r.split_once('`')
+            {
+                module = m.to_string();
+            } else if let Some(r) = t.strip_prefix("/// `")
+                && let Some((n, _)) = r.split_once('`')
+            {
+                doc = n.to_string();
+            } else if let Some(r) = t
+                .strip_prefix("pub fn ")
+                .or_else(|| t.strip_prefix("pub static "))
+            {
+                let name: String = r
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                // `= "SYM";` or, for a monadic binding, `= "SYM"(args…);`.
+                let sym = t
+                    .rsplit_once("= \"")
+                    .and_then(|(_, s)| s.split('"').next())
+                    .unwrap_or_default()
+                    .to_string();
+                if !name.is_empty() && !sym.is_empty() && !module.is_empty() {
+                    index.insert((modpath.clone(), name), (module.clone(), doc.clone(), sym));
+                }
+            }
+        }
+    }
+    // The uses in every other crate's Rust.
+    let mut rs = vec![];
+    rust_files(&root.join("crates"), &mut rs);
+    let mut used: BTreeSet<(String, String)> = BTreeSet::new();
+    for f in rs
+        .iter()
+        .filter(|f| !f.starts_with(root.join("crates/lean-calls")))
+    {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        if !text.contains("lean_calls::") {
+            continue;
+        }
+        let mut aliases: Vec<(String, String)> = vec![];
+        // `use` statements, joined to their `;`.
+        let mut i = 0;
+        while let Some(p) = text[i..].find("use lean_calls::") {
+            let start = i + p + "use lean_calls::".len();
+            let end = text[start..].find(';').map_or(text.len(), |e| start + e);
+            let body: String = text[start..end]
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            i = end;
+            if let Some((path, items)) = body.split_once("::{") {
+                for it in items.trim_end_matches('}').split(',') {
+                    let it = it.trim();
+                    let (name, alias) = it.split_once(" as ").unwrap_or((it, it));
+                    if name.is_empty() {
+                        continue;
+                    }
+                    used.insert((path.replace(' ', ""), name.trim().to_string()));
+                    // A module brought in by a brace import (`use lean_calls::lean::{expr}`).
+                    aliases.push((
+                        alias.trim().to_string(),
+                        format!("{}::{}", path.replace(' ', ""), name.trim()),
+                    ));
+                }
+            } else {
+                let (path, alias) = body.split_once(" as ").unwrap_or((&body, ""));
+                let path = path.replace(' ', "");
+                let last = path.rsplit("::").next().unwrap_or(&path).to_string();
+                let alias = if alias.is_empty() {
+                    last.clone()
+                } else {
+                    alias.trim().to_string()
+                };
+                if let Some((m, n)) = path.rsplit_once("::") {
+                    used.insert((m.to_string(), n.to_string()));
+                }
+                aliases.push((alias, path));
+            }
+        }
+        // Full paths.
+        let mut j = 0;
+        while let Some(p) = text[j..].find("lean_calls::") {
+            let start = j + p + "lean_calls::".len();
+            let path: String = text[start..]
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == ':')
+                .collect();
+            j = start;
+            if let Some((m, n)) = path.trim_end_matches(':').rsplit_once("::") {
+                used.insert((m.to_string(), n.to_string()));
+            }
+        }
+        // `alias::name` through a `use`d module.
+        for (alias, path) in &aliases {
+            let pat = format!("{alias}::");
+            let mut k = 0;
+            while let Some(p) = text[k..].find(&pat) {
+                let at = k + p;
+                k = at + pat.len();
+                if at > 0 {
+                    let prev = text.as_bytes()[at - 1];
+                    if prev.is_ascii_alphanumeric() || prev == b'_' || prev == b':' {
+                        continue;
+                    }
+                }
+                let name: String = text[k..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !name.is_empty() {
+                    used.insert((path.clone(), name));
+                }
+            }
+        }
+    }
+    let on = on_symbols(root);
+    let mut per: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut rows = vec![];
+    for key in &used {
+        let Some((module, lean, sym)) = index.get(key) else {
+            continue;
+        };
+        if on.contains(sym) {
+            continue;
+        }
+        let owner = crate::porting::owner(module).to_string();
+        if per.entry(owner.clone()).or_default().insert(sym.clone()) {
+            rows.push(format!("{owner}\t{module}\t{lean}\t{sym}"));
+        }
+    }
+    let head = std::process::Command::new("git")
+        .args(["rev-parse", "--short=8", "HEAD"])
+        .current_dir(root)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    println!(
+        "refscan --calls at {head}: compiled Lean.* code (Init and Std aside) that hand-written Rust calls through lean-calls and no On port provides, per owner of its module (aux: call-site specializations, `_redArg`, compiled lambdas, boxed wrappers):\n\n| owner | symbols | aux | declarations |\n|---|--:|--:|--:|"
+    );
+    let aux = |s: &String| {
+        [
+            "___at___",
+            "___redArg",
+            "___lam",
+            "___elam",
+            "___boxed",
+            "___closed",
+        ]
+        .iter()
+        .any(|m| s.contains(m))
+    };
+    let mut sorted: Vec<(&String, usize, usize)> = per
+        .iter()
+        .map(|(o, s)| (o, s.len(), s.iter().filter(|x| aux(x)).count()))
+        .collect();
+    sorted.sort_by_key(|(_, n, _)| std::cmp::Reverse(*n));
+    for (o, n, a) in &sorted {
+        println!("| {o} | {n} | {a} | {} |", n - a);
+    }
+    let (n, a) = sorted
+        .iter()
+        .fold((0usize, 0usize), |(n, a), (_, x, y)| (n + x, a + y));
+    println!("| **all** | {n} | {a} | {} |", n - a);
+    if list {
+        rows.sort();
+        for r in rows {
+            println!("{r}");
+        }
+    }
+    Ok(())
 }
