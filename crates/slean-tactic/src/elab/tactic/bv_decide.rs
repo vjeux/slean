@@ -881,3 +881,295 @@ lean_obj::import! {
     fn throw_error_meta_bv_trace(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> =
         "l_Lean_throwError___at___00Lean_Elab_Tactic_BVDecide_BVTrace_evalBvTrace_spec__0___redArg"(msg, m..4);
 }
+
+/// `node info kind args`.
+fn stx_node(info: &lean_types::init::prelude::SourceInfo, kind: &str, args: Vec<Syntax>) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    Syntax::node(info.clone(), name(kind), LArray::from_vec(args))
+}
+
+/// `atom info val`.
+fn stx_atom(info: &lean_types::init::prelude::SourceInfo, val: &str) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    Syntax::atom(info.clone(), LString::new(val))
+}
+
+/// `` `(tactic| have : $lemmaStx := by $proofStx) `` as the quotation in `withHaves` builds it, at
+/// the current reference: its `this` a hygiene-info identifier scoped by the current macro scope,
+/// resolving in the namespaces open where the quotation is written.
+fn have_stx(m: &MetaM<'_>, lemma_stx: Syntax, proof_stx: Syntax) -> Syntax {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    let ctx = m.inner().ctx();
+    let info = lean_calls::init::prelude::from_ref(ctx.r#ref(), false);
+    let cold = ctx.to_cold();
+    let null = stx_node(&info, "null", Vec::new());
+    let val = lean_calls::init::prelude::lean_add_macro_scope(
+        cold.quot_context().clone(),
+        Name::anonymous(),
+        cold.curr_macro_scope().clone(),
+    );
+    let preresolved: Vec<Preresolved> = [
+        "Lean.Elab.Tactic.BVDecide",
+        "Lean.Meta.Tactic",
+        "Lean.Meta.Tactic.BVDecide",
+        "Lean.Elab.Tactic.BVDecide",
+        "Lean.Meta",
+    ]
+    .iter()
+    .map(|ns| Preresolved::namespace(name(ns)))
+    .collect();
+    let this = Syntax::ident(
+        info.clone(),
+        lean_calls::init::prelude::to_raw_substring_prime(LString::new("")),
+        val,
+        List::from_vec(preresolved),
+    );
+    let let_id = stx_node(
+        &info,
+        "Lean.Parser.Term.letId",
+        vec![stx_node(&info, "hygieneInfo", vec![this])],
+    );
+    let type_spec = stx_node(
+        &info,
+        "Lean.Parser.Term.typeSpec",
+        vec![stx_atom(&info, ":"), lemma_stx],
+    );
+    let by_tactic = stx_node(
+        &info,
+        "Lean.Parser.Term.byTactic",
+        vec![stx_atom(&info, "by"), proof_stx],
+    );
+    let let_id_decl = stx_node(
+        &info,
+        "Lean.Parser.Term.letIdDecl",
+        vec![
+            let_id,
+            null.clone(),
+            stx_node(&info, "null", vec![type_spec]),
+            stx_atom(&info, ":="),
+            by_tactic,
+        ],
+    );
+    stx_node(
+        &info,
+        "Lean.Parser.Tactic.tacticHave__",
+        vec![
+            stx_atom(&info, "have"),
+            stx_node(&info, "Lean.Parser.Term.letConfig", vec![null]),
+            stx_node(&info, "Lean.Parser.Term.letDecl", vec![let_id_decl]),
+        ],
+    )
+}
+
+/// `evalBvTraceTactic`'s final tactic: `bv_normalize`, `bv_check "<file>"` or `bv_decide`, with
+/// the call's configuration and types.
+fn bv_trace_final_tac(
+    ref_: &Syntax,
+    action: &lean_types::lean::elab::tactic::bv_decide::TraceAction,
+    cfg_stx: &Syntax,
+    types: Option<Syntax>,
+) -> Syntax {
+    use lean_types::lean::elab::tactic::bv_decide::TraceActionView;
+    let info = lean_calls::init::prelude::from_ref(ref_, false);
+    let types = stx_node(&info, "null", types.into_iter().collect());
+    match action.view() {
+        TraceActionView::Normalize => stx_node(
+            &info,
+            "Lean.Parser.Tactic.bvNormalize",
+            vec![stx_atom(&info, "bv_normalize"), cfg_stx.clone(), types],
+        ),
+        TraceActionView::Check { path } => {
+            use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
+            let lit = lean_calls::init::meta::defs::mk_str_lit(
+                FilePathApi::to_string(path).clone(),
+                SourceInfo::none(),
+            );
+            stx_node(
+                &info,
+                "Lean.Parser.Tactic.bvCheck",
+                vec![
+                    stx_atom(&info, "bv_check"),
+                    cfg_stx.clone(),
+                    types,
+                    Syntax::from_obj(lit.into_obj()),
+                ],
+            )
+        }
+        TraceActionView::Decide => stx_node(
+            &info,
+            "Lean.Parser.Tactic.bvDecide",
+            vec![stx_atom(&info, "bv_decide"), cfg_stx.clone(), types],
+        ),
+    }
+}
+
+/// `evalBvTraceTactic`: `bv_decide? config types?`, a suggestion of the tactics that close the
+/// goal without a SAT solver call: the CEGAR loop's lemmas as `have`s, then `bv_normalize`,
+/// `bv_check` on a recorded LRAT file, or `bv_decide`.
+pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let unsupported = crate::elab::tactic::elab_term::throw_unsupported_syntax::<()>;
+    if !syntax::is_of_kind(stx, &name("Lean.Parser.Tactic.bvTrace")) {
+        return unsupported();
+    }
+    let cfg_stx = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(&cfg_stx, &name("Lean.Parser.Tactic.optConfig")) {
+        return unsupported();
+    }
+    let tk = syntax::arg(stx, 0);
+    let opt = syntax::arg(stx, 2);
+    let types_stx = if syntax::is_none(&opt) {
+        None
+    } else {
+        let ty = syntax::arg(&opt, 0);
+        if !syntax::is_of_kind(&ty, &name("Lean.Parser.Tactic.bvTypes")) {
+            return unsupported();
+        }
+        Some(ty)
+    };
+    ensure_bv_decide(core(t))?;
+    let cfg = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_config(
+        t,
+        cfg_stx.clone(),
+        default_bv_decide_config(),
+        true,
+    )?;
+    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
+        core(t),
+        opt_tsyntax(types_stx.clone()),
+        &cfg,
+    )?;
+    let ctx = bv_trace_mk_context(t.inner_mut(), cfg, types)?;
+    let g = crate::elab::tactic::basic::get_main_goal(t)?;
+    let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+        meta(t),
+        default_grind_config(),
+    )?;
+    let types_obj = match types_stx {
+        Some(s) => lean_types::Option::some(s),
+        None => lean_types::Option::none(),
+    };
+    let x = Closure::from_monadic_fn_with::<GrindFamily>(
+        vec![
+            g.into_obj(),
+            ctx.into_obj(),
+            tk.into_obj(),
+            cfg_stx.into_obj(),
+            types_obj.into_obj(),
+        ],
+        0,
+        |gm, caps, _| {
+            let types = lean_types::Option::<Syntax>::from_obj(caps[4].clone())
+                .get()
+                .cloned();
+            bv_trace_run(
+                gm,
+                MVarId::from_obj(caps[0].clone()),
+                TacticContext::from_obj(caps[1].clone()),
+                &Syntax::from_obj(caps[2].clone()),
+                &Syntax::from_obj(caps[3].clone()),
+                types,
+            )
+            .map(|_| Obj::boxed(0))
+            .map_err(Value::into_obj)
+        },
+    );
+    lean_calls::lean::meta::tactic::grind::main::run::<Obj>(
+        meta(t),
+        x.into_obj(),
+        params,
+        lean_types::Option::none(),
+    )?;
+    Ok(())
+}
+
+/// The `GrindM` part of `evalBvTraceTactic`.
+fn bv_trace_run(
+    g: &mut lean_types::monad::GrindM<'_>,
+    goal: MVarId,
+    ctx: TacticContext,
+    tk: &Syntax,
+    cfg_stx: &Syntax,
+    types: Option<Syntax>,
+) -> TacticResult<()> {
+    use lean_types::lean::core_m::ContextApi;
+    use lean_types::lean::elab::tactic::bv_decide::TraceResultApi;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi as _;
+    use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHypApi;
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
+    };
+    let r = eval_bv_trace(g, Target::mvar_id_target(goal.clone()), ctx)?;
+    let lemmas = r.lemmas().clone();
+    let haves = grind_with_mvar_context(g, &goal, |g| {
+        let m = g.inner_mut().inner_mut().inner_mut();
+        let mut haves: Vec<Syntax> = Vec::with_capacity(lemmas.len());
+        for lemma in lemmas.iter() {
+            let lemma_stx =
+                lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+                    m,
+                    lemma.hyp().r#type().clone(),
+                    <lean_types::lean_std::data::tree_map::basic::TreeMap<
+                        lean_obj::Nat,
+                        lean_types::lean::data::options::Options,
+                    > as lean_containers::tree_map::TreeMapExt<_, _>>::empty(),
+                )?;
+            let proof_stx = <Closure as Value>::from_obj(lemma.tactic_proof().clone())
+                .call(m, Vec::new())
+                .map_err(Exception::from_obj)?;
+            haves.push(have_stx(
+                m,
+                Syntax::from_obj(lemma_stx.into_obj()),
+                Syntax::from_obj(proof_stx),
+            ));
+        }
+        Ok(haves)
+    })?;
+    let ref_ = g.inner().inner().inner().inner().ctx().r#ref().clone();
+    let final_tac = bv_trace_final_tac(&ref_, r.action(), cfg_stx, types);
+    // `withHaves`: `(tacticSeq| $(haves.push finalTac)*)`.
+    let mut seq = haves;
+    seq.push(final_tac);
+    let info = lean_calls::init::prelude::from_ref(&ref_, false);
+    let elems = lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(seq), {
+        use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
+        Syntax::atom(SourceInfo::none(), LString::new(""))
+    });
+    let tac_seq = stx_node(
+        &info,
+        "Lean.Parser.Tactic.tacticSeq",
+        vec![stx_node(
+            &info,
+            "Lean.Parser.Tactic.tacticSeq1Indented",
+            vec![stx_node(&info, "null", elems.iter().cloned().collect())],
+        )],
+    );
+    let s = Suggestion::mk(
+        SuggestionText::tsyntax(
+            name("Lean.Parser.Tactic.tacticSeq"),
+            TSyntax::from_obj(tac_seq.into_obj()),
+        ),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    );
+    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+        g.inner_mut().inner_mut().inner_mut().inner_mut(),
+        tk.clone(),
+        s,
+        lean_types::Option::some(ref_),
+        LString::new("Try this:"),
+        lean_types::Option::none(),
+        4,
+        lean_calls::lean::message::NIL.get().clone(),
+    )?;
+    Ok(())
+}
+
+/// `evalBvTraceTactic`.
+pub fn entry_eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    crate::init_ports();
+    eval_bv_trace_tactic(t, &stx)
+}
