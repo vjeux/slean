@@ -78,6 +78,8 @@ struct Check {
     vars: FVarSet,
     all: FVarSet,
     check_types: bool,
+    /// The variables `addFVarId` adds, in order (for a Lean `State` to replay them).
+    log: Option<Vec<FVarId>>,
 }
 
 impl Check {
@@ -268,6 +270,9 @@ impl Check {
             );
         }
         self.all.insert(FKey(f.clone()));
+        if let Some(log) = &mut self.log {
+            log.push(f.clone());
+        }
         Ok(())
     }
 
@@ -540,6 +545,7 @@ pub fn decl_check(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<()> {
         vars: FVarSet::default(),
         all: FVarSet::default(),
         check_types,
+        log: None,
     };
     let sig = decl.to_signature();
     match decl.value().view() {
@@ -566,5 +572,196 @@ pub mod entries {
     fn _a(c: &Code) -> &Code {
         let _ = alt_code;
         c
+    }
+}
+
+/// `Check.Pure`'s `CheckM` functions at Lean's ABI. Each runs this module's checker from Lean's
+/// `Context` (the scopes) and `State` (the variables seen), then adds the variables it saw to the
+/// Lean state in the order it saw them (also on errors); `withFVarId`, `withJp` and `withParams`
+/// run their continuation under Lean's extended context.
+pub mod check_m_entries {
+    use super::*;
+    use lean_containers::hash_set::HashSetExt;
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value as _};
+    use lean_types::lean::compiler::lcnf::basic::{Cases, FunDecl};
+    use lean_types::lean::compiler::lcnf::check::{Context, ContextApi, State, StateApi};
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    use lean_types::monad::LcnfCheckM;
+
+    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    fn to_set(t: &TreeSet<FVarId>) -> FVarSet {
+        t.foldl(FVarSet::default(), |mut acc, k| {
+            acc.insert(FKey(k.clone()));
+            acc
+        })
+    }
+
+    fn compiler<'a, 'b>(c: &'a mut LcnfCheckM<'b>) -> &'a mut CompilerM<'b> {
+        c.inner_mut().inner_mut()
+    }
+
+    fn with_check<R>(
+        c: &mut LcnfCheckM<'_>,
+        f: impl FnOnce(&mut Check, &mut CompilerM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi as _;
+        let ctx = c.ctx().clone();
+        let all = c.with_state(|s| {
+            s.all().fold(FVarSet::default(), |mut acc, k| {
+                acc.insert(FKey(k.clone()));
+                acc
+            })
+        });
+        let check_types =
+            lean_calls::lean::compiler::lcnf::compiler_m::get_config(compiler(c))?.check_types();
+        let mut chk = Check {
+            jps: to_set(ctx.jps()),
+            vars: to_set(ctx.vars()),
+            all,
+            check_types,
+            log: Some(Vec::new()),
+        };
+        let r = f(&mut chk, compiler(c));
+        let log = chk.log.take().unwrap_or_default();
+        if !log.is_empty() {
+            c.state().update(|s| {
+                let mut a = s.all().clone();
+                for f in log {
+                    a = a.insert(f);
+                }
+                State::mk(a)
+            });
+        }
+        r
+    }
+
+    fn run(c: &mut LcnfCheckM<'_>, ctx: &Context, x: &Obj) -> Res<Obj> {
+        c.with_ctx(ctx, |c| {
+            Closure::cast_ref(x)
+                .call(c, vec![])
+                .map_err(Exception::from_obj)
+        })
+    }
+
+    /// `Check.Pure.run x`: `x |>.run {} |>.run' {} |>.run {}` from `CompilerM`.
+    pub fn run_entry(m: &mut CompilerM<'_>, x: Obj) -> Res<Obj> {
+        use lean_obj::monad::MonadHandle as _;
+        let lctx = crate::lcnf::infer_type::empty_lctx();
+        let mut r = lean_obj::monad::ReaderLayer::new(&lctx, m.reborrow());
+        let ctx = Context::mk(TreeSet::empty(), TreeSet::empty());
+        let st = State::mk(lean_types::lean_std::data::hash_set::basic::HashSet::empty());
+        let (res, _) = lean_obj::monad::Layer::run(&ctx, st, r.reborrow(), |c| {
+            let mut c = c.reborrow();
+            Closure::cast_ref(&x)
+                .call(&mut c, vec![])
+                .map_err(Exception::from_obj)
+        });
+        res
+    }
+
+    /// `checkTypes`.
+    pub fn check_types(c: &mut LcnfCheckM<'_>) -> Res<bool> {
+        use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi as _;
+        Ok(lean_calls::lean::compiler::lcnf::compiler_m::get_config(compiler(c))?.check_types())
+    }
+
+    /// `checkFVar fvarId`.
+    pub fn check_fvar(c: &mut LcnfCheckM<'_>, f: FVarId) -> Res<()> {
+        with_check(c, |k, m| k.fvar(m, &f))
+    }
+
+    /// `checkAppArgs f args`.
+    pub fn check_app_args(c: &mut LcnfCheckM<'_>, f: Expr, args: LArray<Arg>) -> Res<()> {
+        with_check(c, |k, m| k.app_args(m, &f, &args))
+    }
+
+    /// `checkLetValue e`.
+    pub fn check_let_value(c: &mut LcnfCheckM<'_>, e: LetValue) -> Res<()> {
+        with_check(c, |k, m| k.let_value(m, &e))
+    }
+
+    /// `checkJpInScope jp`.
+    pub fn check_jp_in_scope(c: &mut LcnfCheckM<'_>, jp: FVarId) -> Res<()> {
+        with_check(c, |k, m| k.jp_in_scope(m, &jp))
+    }
+
+    /// `checkParam param`.
+    pub fn check_param(c: &mut LcnfCheckM<'_>, p: Param) -> Res<()> {
+        with_check(c, |k, m| k.param(m, &p))
+    }
+
+    /// `checkParams params`.
+    pub fn check_params(c: &mut LcnfCheckM<'_>, ps: &LArray<Param>) -> Res<()> {
+        with_check(c, |k, m| k.params(m, ps))
+    }
+
+    /// `checkLetDecl letDecl`.
+    pub fn check_let_decl(c: &mut LcnfCheckM<'_>, d: LetDecl) -> Res<()> {
+        with_check(c, |k, m| k.let_decl(m, &d))
+    }
+
+    /// `addFVarId fvarId`.
+    pub fn add_fvar_id(c: &mut LcnfCheckM<'_>, f: FVarId) -> Res<()> {
+        with_check(c, |k, m| k.add_fvar_id(m, &f))
+    }
+
+    /// `withFVarId fvarId x`.
+    pub fn with_fvar_id(c: &mut LcnfCheckM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
+        add_fvar_id(c, f.clone())?;
+        let ctx = c.ctx().clone();
+        let ctx = Context::mk(ctx.jps().clone(), ctx.vars().clone().insert(fcmp, f));
+        run(c, &ctx, &x)
+    }
+
+    /// `withJp fvarId x`.
+    pub fn with_jp(c: &mut LcnfCheckM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
+        add_fvar_id(c, f.clone())?;
+        let ctx = c.ctx().clone();
+        let ctx = Context::mk(ctx.jps().clone().insert(fcmp, f), ctx.vars().clone());
+        run(c, &ctx, &x)
+    }
+
+    /// `withParams params x`.
+    pub fn with_params(c: &mut LcnfCheckM<'_>, ps: LArray<Param>, x: Obj) -> Res<Obj> {
+        for p in ps.iter() {
+            add_fvar_id(c, p.fvar_id().clone())?;
+        }
+        let ctx = c.ctx().clone();
+        let vars = ps.iter().fold(ctx.vars().clone(), |v, p| {
+            v.insert(fcmp, p.fvar_id().clone())
+        });
+        let ctx = Context::mk(ctx.jps().clone(), vars);
+        run(c, &ctx, &x)
+    }
+
+    /// `checkFunDeclCore declName params type value`.
+    pub fn check_fun_decl_core(
+        c: &mut LcnfCheckM<'_>,
+        n: Name,
+        ps: LArray<Param>,
+        ty: Expr,
+        value: Code,
+    ) -> Res<()> {
+        with_check(c, |k, m| k.fun_decl_core(m, &n, &ps, &ty, &value))
+    }
+
+    /// `checkFunDecl funDecl`.
+    pub fn check_fun_decl(c: &mut LcnfCheckM<'_>, d: FunDecl) -> Res<()> {
+        with_check(c, |k, m| k.fun_decl(m, &d))
+    }
+
+    /// `checkCases c`.
+    pub fn check_cases(c: &mut LcnfCheckM<'_>, cs: Cases) -> Res<()> {
+        with_check(c, |k, m| k.cases(m, &cs))
+    }
+
+    /// `check code`.
+    pub fn check(c: &mut LcnfCheckM<'_>, code: Code) -> Res<()> {
+        with_check(c, |k, m| k.code(m, &code))
     }
 }

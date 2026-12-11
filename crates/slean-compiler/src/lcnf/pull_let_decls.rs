@@ -319,3 +319,153 @@ pub mod entries {
         lean_types::Prod::<Code, LArray<LetDecl>>::new(code, LArray::from_vec(keep)).into_obj()
     }
 }
+
+/// `PullLetDecls`' `PullM` functions at Lean's ABI. The walks run this module's `Pull` from Lean's
+/// `Context` (its candidate predicate, called with the scope as a Lean `FVarIdSet`) and `State`
+/// (the pulled declarations, written back in order, also on errors); the scope combinators run
+/// their continuation under Lean's updated context.
+pub mod pull_m_entries {
+    use super::*;
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value as _};
+    use lean_types::lean::compiler::lcnf::pull_let_decls::{Context, ContextApi, State, StateApi};
+    use lean_types::lean::expr::FVarId;
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    use lean_types::monad::LcnfPullM;
+
+    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+        use lean_types::lean::expr::FVarIdApi;
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    fn lean_set(s: &FVarSet) -> TreeSet<FVarId> {
+        let mut ids: Vec<&FKey> = s.iter().collect();
+        ids.sort_by(|a, b| fcmp(&a.0, &b.0));
+        ids.into_iter()
+            .fold(TreeSet::empty(), |t, k| t.insert(fcmp, k.0.clone()))
+    }
+
+    fn with_pull<R>(
+        p: &mut LcnfPullM<'_>,
+        f: impl FnOnce(&mut Pull<'_>, &mut CompilerM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        let ctx = p.ctx().clone();
+        let cand = Closure::from_obj(ctx.is_candidate_fn().clone());
+        let is_candidate = |m: &mut CompilerM<'_>, d: &LetDecl, included: &FVarSet| -> Res<bool> {
+            let r = cand
+                .call(m, vec![d.clone().into_obj(), lean_set(included).into_obj()])
+                .map_err(Exception::from_obj)?;
+            Ok(r.unbox() == Some(1))
+        };
+        let included = ctx.included().foldl(FVarSet::default(), |mut acc, k| {
+            acc.insert(FKey(k.clone()));
+            acc
+        });
+        let to_pull: Vec<LetDecl> = p.with_state(|s| s.to_pull().iter().cloned().collect());
+        let mut pull = Pull {
+            is_candidate: &is_candidate,
+            included,
+            to_pull,
+        };
+        let r = f(&mut pull, p.inner_mut());
+        let to_pull = LArray::from_vec(std::mem::take(&mut pull.to_pull));
+        p.state().update(|_| State::mk(to_pull));
+        r
+    }
+
+    fn run(p: &mut LcnfPullM<'_>, ctx: &Context, x: &Obj) -> Res<Obj> {
+        p.with_ctx(ctx, |p| {
+            Closure::cast_ref(x)
+                .call(p, vec![])
+                .map_err(Exception::from_obj)
+        })
+    }
+
+    fn with_included(p: &mut LcnfPullM<'_>, included: TreeSet<FVarId>, x: &Obj) -> Res<Obj> {
+        let ctx = Context::mk(p.ctx().is_candidate_fn().clone(), included);
+        run(p, &ctx, x)
+    }
+
+    /// `withFVar fvarId x`.
+    pub fn with_fvar(p: &mut LcnfPullM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
+        let s = p.ctx().included().clone().insert(fcmp, f);
+        with_included(p, s, &x)
+    }
+
+    /// `withParams ps x`.
+    pub fn with_params(p: &mut LcnfPullM<'_>, ps: LArray<Param>, x: Obj) -> Res<Obj> {
+        let s = ps.iter().fold(p.ctx().included().clone(), |s, q| {
+            s.insert(fcmp, q.fvar_id().clone())
+        });
+        with_included(p, s, &x)
+    }
+
+    /// `withNewScope x`.
+    pub fn with_new_scope(p: &mut LcnfPullM<'_>, x: Obj) -> Res<Obj> {
+        with_included(p, TreeSet::empty(), &x)
+    }
+
+    /// `withCheckpoint x`.
+    pub fn with_checkpoint(p: &mut LcnfPullM<'_>, x: Obj) -> Res<Code> {
+        let saved = p.with_state(|s| s.to_pull().len());
+        let c = Code::from_obj(with_new_scope(p, x)?);
+        let to_pull = p.with_state(|s| s.to_pull().clone());
+        let included = p.ctx().included().clone();
+        let r = lean_types::Prod::<Code, LArray<LetDecl>>::from_obj(entries::with_checkpoint_go(
+            c,
+            &to_pull,
+            lean_obj::Nat::from_u64(saved as u64),
+            included,
+            LArray::from_vec(Vec::new()),
+        ));
+        use lean_types::ProdApi as _;
+        let (c, keep) = (r.fst().clone(), r.snd().clone());
+        p.state().update(|s| {
+            // `s.toPull.shrink toPullSizeSaved ++ keep`.
+            let mut v: Vec<LetDecl> = s.to_pull().iter().take(saved).cloned().collect();
+            v.extend(keep.iter().cloned());
+            State::mk(LArray::from_vec(v))
+        });
+        Ok(c)
+    }
+
+    /// `attachToPull c`.
+    pub fn attach_to_pull(p: &mut LcnfPullM<'_>, c: Code) -> Res<Code> {
+        let to_pull: Vec<LetDecl> = p.with_state(|s| s.to_pull().iter().cloned().collect());
+        Ok(to_pull.into_iter().rev().fold(c, |k, d| Code::r#let(d, k)))
+    }
+
+    /// `shouldPull decl`.
+    pub fn should_pull(p: &mut LcnfPullM<'_>, decl: LetDecl) -> Res<bool> {
+        with_pull(p, |q, m| q.should_pull(m, &decl))
+    }
+
+    /// `pullAlt alt`.
+    pub fn pull_alt(p: &mut LcnfPullM<'_>, alt: Alt) -> Res<Alt> {
+        with_pull(p, |q, m| q.pull_alt(m, &alt))
+    }
+
+    /// `pullDecls code`.
+    pub fn pull_decls(p: &mut LcnfPullM<'_>, code: Code) -> Res<Code> {
+        with_pull(p, |q, m| q.pull_decls(m, &code))
+    }
+
+    /// `PullM.run x isCandidateFn`: `x { isCandidateFn } |>.run' {}`.
+    pub fn pull_m_run(m: &mut CompilerM<'_>, x: Obj, is_candidate_fn: Obj) -> Res<Obj> {
+        use lean_obj::monad::MonadHandle as _;
+        let ctx = Context::mk(is_candidate_fn, TreeSet::empty());
+        let (r, _) = lean_obj::monad::Layer::run(
+            &ctx,
+            State::mk(LArray::from_vec(Vec::new())),
+            m.reborrow(),
+            |p| {
+                let mut p = p.reborrow();
+                Closure::cast_ref(&x)
+                    .call(&mut p, vec![])
+                    .map_err(Exception::from_obj)
+            },
+        );
+        r
+    }
+}

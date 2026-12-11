@@ -215,23 +215,35 @@ pub mod entries {
     pub fn compatible_types_quick(a: Expr, b: Expr) -> bool {
         super::compatible_types_quick(&a, &b)
     }
-    /// `InferType.Pure.compatibleTypesFull` (InferTypeM).
+    /// `InferType.Pure.compatibleTypesFull a b` (the handle's reader is the local context).
     pub fn compatible_types_full(
-        m: &mut CompilerM<'_>,
+        r: &mut lean_types::monad::LcnfInferTypeM<'_>,
         a: Expr,
         b: Expr,
-        lctx: &LocalContext,
     ) -> Res<bool> {
-        super::compatible_types_full(m, lctx, &a, &b)
+        let l = r.ctx().clone();
+        super::compatible_types_full(r.inner_mut(), &l, &a, &b)
     }
-    /// `InferType.Pure.compatibleTypes` (InferTypeM).
+    /// `compatibleTypesFull.etaExpand? e`.
+    pub fn eta_expand_q(
+        r: &mut lean_types::monad::LcnfInferTypeM<'_>,
+        e: Expr,
+    ) -> Res<lean_types::Option<Expr>> {
+        let l = r.ctx().clone();
+        Ok(lean_types::Option::from_option(super::eta_expand_q(
+            r.inner_mut(),
+            &l,
+            &e,
+        )?))
+    }
+    /// `InferType.Pure.compatibleTypes a b`.
     pub fn compatible_types(
-        m: &mut CompilerM<'_>,
+        r: &mut lean_types::monad::LcnfInferTypeM<'_>,
         a: Expr,
         b: Expr,
-        lctx: &LocalContext,
     ) -> Res<bool> {
-        super::compatible_types(m, lctx, &a, &b)
+        let l = r.ctx().clone();
+        super::compatible_types(r.inner_mut(), &l, &a, &b)
     }
     #[allow(dead_code)]
     fn _e() -> LocalContext {

@@ -974,3 +974,162 @@ pub mod entries {
         super::infer_lit_value_type(v)
     }
 }
+
+/// `InferType.Pure`'s `InferTypeM` functions at Lean's ABI: the handle's reader is the local
+/// context this module's functions take.
+pub mod infer_m_entries {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value as _};
+    use lean_types::monad::LcnfInferTypeM;
+
+    fn lctx(r: &LcnfInferTypeM<'_>) -> LocalContext {
+        r.ctx().clone()
+    }
+
+    /// `getBinderName fvarId`.
+    pub fn get_binder_name(r: &mut LcnfInferTypeM<'_>, fvar_id: FVarId) -> Res<Name> {
+        let l = lctx(r);
+        super::get_binder_name(r.inner_mut(), &l, &fvar_id)
+    }
+
+    /// `getType fvarId`.
+    pub fn get_type(r: &mut LcnfInferTypeM<'_>, fvar_id: FVarId) -> Res<Expr> {
+        let l = lctx(r);
+        super::get_type(r.inner_mut(), &l, &fvar_id)
+    }
+
+    /// `mkForallFVars xs type`.
+    pub fn mk_forall_fvars(r: &mut LcnfInferTypeM<'_>, xs: &LArray<Expr>, ty: &Expr) -> Res<Expr> {
+        let l = lctx(r);
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        super::mk_forall_fvars(r.inner_mut(), &l, &xs, ty.clone())
+    }
+
+    /// `mkForallParams params type`: `mkForallFVars … |>.run {}` (an empty local context).
+    pub fn pure_mk_forall_params(
+        r: &mut LcnfInferTypeM<'_>,
+        params: LArray<Param>,
+        ty: &Expr,
+    ) -> Res<Expr> {
+        super::mk_forall_params(r.inner_mut(), &params, ty.clone())
+    }
+
+    /// `withLocalDecl binderName type binderInfo k`.
+    pub fn with_local_decl(
+        r: &mut LcnfInferTypeM<'_>,
+        n: Name,
+        ty: Expr,
+        bi: BinderInfo,
+        k: Obj,
+    ) -> Res<Obj> {
+        let fvar_id = crate::lcnf::compiler_m::mk_fresh_fvar_id(r.inner_mut());
+        let l2 = lean_calls::lean::local_context::mk_local_decl(
+            lctx(r),
+            fvar_id.clone(),
+            n,
+            ty,
+            bi as u8,
+            0,
+        );
+        r.with_ctx(&l2, |r| {
+            Closure::cast_ref(&k)
+                .call(r, vec![Expr::fvar(fvar_id).into_obj()])
+                .map_err(Exception::from_obj)
+        })
+    }
+
+    /// `getLevel? type`.
+    pub fn get_level_q(r: &mut LcnfInferTypeM<'_>, ty: Expr) -> Res<lean_types::Option<Level>> {
+        let l = lctx(r);
+        Ok(lean_types::Option::from_option(super::get_level_q(
+            r.inner_mut(),
+            &l,
+            &ty,
+        )?))
+    }
+
+    /// `inferAppType e`.
+    pub fn pure_infer_app_type(r: &mut LcnfInferTypeM<'_>, e: Expr) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_app_type(r.inner_mut(), &l, &e)
+    }
+
+    /// `inferAppTypeCore fType args`.
+    pub fn infer_app_type_core(
+        r: &mut LcnfInferTypeM<'_>,
+        f_type: Expr,
+        args: LArray<Arg>,
+    ) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_app_type_core(r.inner_mut(), &l, f_type, &args)
+    }
+
+    /// `inferArgType arg`.
+    pub fn infer_arg_type(r: &mut LcnfInferTypeM<'_>, arg: Arg) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_arg_type(r.inner_mut(), &l, &arg)
+    }
+
+    /// `inferForallType e`.
+    pub fn infer_forall_type(r: &mut LcnfInferTypeM<'_>, e: Expr) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_forall_type(r.inner_mut(), &l, &e)
+    }
+
+    /// `inferForallType.go e fvars`.
+    pub fn infer_forall_type_go(
+        r: &mut LcnfInferTypeM<'_>,
+        e: Expr,
+        fvars: LArray<Expr>,
+    ) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_forall_go(r.inner_mut(), &l, e, fvars.iter().cloned().collect())
+    }
+
+    /// `inferLambdaType e`.
+    pub fn infer_lambda_type(r: &mut LcnfInferTypeM<'_>, e: Expr) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_lambda_type(r.inner_mut(), &l, &e)
+    }
+
+    /// `inferLambdaType.go e fvars all`.
+    pub fn infer_lambda_type_go(
+        r: &mut LcnfInferTypeM<'_>,
+        e: Expr,
+        fvars: LArray<Expr>,
+        all: LArray<Expr>,
+    ) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_lambda_go(
+            r.inner_mut(),
+            &l,
+            e,
+            fvars.iter().cloned().collect(),
+            all.iter().cloned().collect(),
+        )
+    }
+
+    /// `inferLetValueType e`.
+    pub fn infer_let_value_type(r: &mut LcnfInferTypeM<'_>, v: LetValue) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_let_value_type(r.inner_mut(), &l, &v)
+    }
+
+    /// `inferProjType structName idx s`.
+    pub fn infer_proj_type(
+        r: &mut LcnfInferTypeM<'_>,
+        struct_name: Name,
+        idx: Nat,
+        s: FVarId,
+    ) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_proj_type(r.inner_mut(), &l, &struct_name, &idx, &s)
+    }
+
+    /// `inferType e`.
+    pub fn pure_infer_type(r: &mut LcnfInferTypeM<'_>, e: Expr) -> Res<Expr> {
+        let l = lctx(r);
+        super::infer_type_in(r.inner_mut(), &l, &e)
+    }
+}
