@@ -13,6 +13,12 @@ use lean_types::lean::local_context::LocalDecl;
 use slean_core::rt::views::*;
 use slean_leanobj::fx::FxHashSet;
 
+slean_core::static_name! {
+    N_EQ = "Eq";
+    N_EQ_REFL = "Eq.refl";
+    N_EQ_TRANS = "Eq.trans";
+}
+
 /// `HaveInfo`.
 pub struct HaveInfo {
     pub type_back_deps: FxHashSet<usize>,
@@ -315,6 +321,280 @@ pub fn zeta_unused(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
 
 /// The compiled entries.
 pub mod exports {
+
+    use lean_types::lean::meta::have_telescope::{
+        HaveInfo as LeanHaveInfo, HaveTelescopeInfo as LeanInfo, SimpHaveResult,
+    };
+    use lean_types::lean_std::data::hash_set::basic::HashSet as LeanHashSet;
+
+    lean_obj::import! {
+        /// `Lean.Expr.collectLooseBVars e offset` (Lean.Util.CollectLooseBVars, compiled).
+        fn collect_loose_bvars_lean(e: Expr, offset: Nat) -> LeanHashSet<Nat> =
+            "l_Lean_Expr_collectLooseBVars";
+        pap fn dec_eq_nat() -> lean_obj::closure::Closure = "l_instDecidableEqNat___boxed" / 2;
+    }
+
+    /// `BEq Nat` (from `instDecidableEqNat`) and `Hashable Nat`, for Lean's `Std.HashSet Nat`.
+    fn nat_instances() -> (
+        lean_types::init::prelude::BEq<Nat>,
+        lean_types::init::prelude::Hashable<Nat>,
+    ) {
+        (
+            lean_calls::init::prelude::inst_b_eq_of_decidable_eq(lean_obj::Value::into_obj(
+                dec_eq_nat(),
+            )),
+            lean_calls::init::data::hashable::INST_HASHABLE_NAT
+                .get()
+                .clone(),
+        )
+    }
+
+    fn nat_set_empty() -> LeanHashSet<Nat> {
+        let (beq, h) = nat_instances();
+        lean_calls::lean_std::data::hash_set::basic::empty_with_capacity(&beq, &h, &Nat::small(8))
+    }
+
+    fn nat_set_insert(s: LeanHashSet<Nat>, n: usize) -> LeanHashSet<Nat> {
+        let (beq, h) = nat_instances();
+        lean_calls::lean_std::data::hash_set::basic::insert(beq, h, s, Nat::small(n))
+    }
+
+    /// `getBackDeps a`: `a.collectLooseBVars.fold (init := {}) fun deps vidx => deps.insert
+    /// (numHaves - vidx - 1)`, in the order Lean's own set yields them.
+    fn back_deps_lean(a: &Expr, num_haves: usize) -> LeanHashSet<Nat> {
+        let (beq, h) = nat_instances();
+        let bvars = collect_loose_bvars_lean(a.clone(), Nat::small(0));
+        let f = lean_obj::closure::Closure::from_fn_with(
+            vec![lean_obj::Obj::boxed(num_haves)],
+            2,
+            |caps, args| {
+                let mut args = args.into_iter();
+                let deps = LeanHashSet::<Nat>::from_obj(args.next().expect("the set"));
+                let vidx = Nat::from_obj(args.next().expect("the index"));
+                let n = caps[0].unbox().unwrap_or(0);
+                let v = vidx.to_small().unwrap_or(usize::MAX);
+                nat_set_insert(deps, n.saturating_sub(v).saturating_sub(1)).into_obj()
+            },
+        );
+        lean_calls::lean_std::data::hash_set::basic::fold(
+            &beq,
+            &h,
+            f.into_obj(),
+            nat_set_empty(),
+            bvars,
+        )
+    }
+
+    /// `getHaveTelescopeInfo e` as Lean's structure (its sets built in Lean's insertion order).
+    pub fn get_have_telescope_info_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanInfo> {
+        let mut lctx = m.lctx().clone();
+        let mut fvars: Vec<Expr> = Vec::new();
+        let mut have_info: Vec<LeanHaveInfo> = Vec::new();
+        let mut e = e;
+        let mut num_haves = 0usize;
+        loop {
+            if let ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                nondep: true,
+            } = e.view()
+            {
+                let type_back_deps = back_deps_lean(r#type, num_haves);
+                let value_back_deps = back_deps_lean(value, num_haves);
+                let xs = LArray::from_vec(fvars.clone());
+                let t = lc::expr::instantiate_rev(r#type, &xs);
+                let v = lc::expr::instantiate_rev(value, &xs);
+                let level = m.with_lctx(lctx.clone(), |m| crate::infer_type::get_level(m, &t))?;
+                let fvar_id = m.mk_fresh_fvar_id();
+                let decl = LocalDecl::ldecl(
+                    Nat::small(0),
+                    fvar_id.clone(),
+                    decl_name.clone(),
+                    t,
+                    v,
+                    true,
+                    lean_types::lean::local_context::LocalDeclKind::Default,
+                );
+                have_info.push(LeanHaveInfo::mk(
+                    type_back_deps,
+                    value_back_deps,
+                    decl.clone(),
+                    level,
+                ));
+                lctx = lc::local_context::add_decl(lctx, decl);
+                fvars.push(Expr::fvar(fvar_id));
+                let b = body.clone();
+                e = b;
+                num_haves += 1;
+                continue;
+            }
+            let body_deps = back_deps_lean(&e, num_haves);
+            return m.with_lctx(lctx, |m| {
+                let xs = LArray::from_vec(fvars.clone());
+                let body = lc::expr::instantiate_rev(&e, &xs);
+                let body_type = m.infer_type(body.clone())?;
+                let level = crate::infer_type::get_level(m, &body_type)?;
+                let mut fvar_set = FxHashSet::default();
+                super::collect_fvars(&body_type, &mut fvar_set);
+                let mut body_type_deps = nat_set_empty();
+                for (idx, f) in fvars.iter().enumerate() {
+                    if fvar_set.contains(f.fvar_id()) {
+                        body_type_deps = nat_set_insert(body_type_deps, idx);
+                    }
+                }
+                Ok(LeanInfo::mk(
+                    LArray::from_vec(have_info),
+                    body_deps,
+                    body_type_deps,
+                    body,
+                    body_type,
+                    level,
+                ))
+            });
+        }
+    }
+
+    /// The members of a Lean `Std.HashSet Nat`, in no particular order.
+    fn nat_set_members(s: &LeanHashSet<Nat>) -> Vec<usize> {
+        let (beq, h) = nat_instances();
+        lean_calls::lean_std::data::hash_set::basic::to_list(&beq, &h, s.clone())
+            .iter()
+            .map(|n| n.to_small().unwrap_or(usize::MAX))
+            .collect()
+    }
+
+    /// `info.computeFixedUsed keepUnused` on Lean's structure (setting array entries from the
+    /// sets does not depend on their order).
+    pub fn compute_fixed_used_e(
+        _m: &mut MetaM<'_>,
+        info: &LeanInfo,
+        keep_unused: bool,
+    ) -> MetaResult<
+        lean_types::Prod<LArray<lean_types::Boxed<bool>>, LArray<lean_types::Boxed<bool>>>,
+    > {
+        let n = info.have_info().len();
+        let infos: Vec<(Vec<usize>, Vec<usize>)> = info
+            .have_info()
+            .iter()
+            .map(|h| {
+                (
+                    nat_set_members(h.type_back_deps()),
+                    nat_set_members(h.value_back_deps()),
+                )
+            })
+            .collect();
+        let go = |init: &LeanHashSet<Nat>| -> LArray<lean_types::Boxed<bool>> {
+            let mut used = vec![false; n];
+            let set = |used: &mut Vec<bool>, s: &[usize]| {
+                for &i in s {
+                    // `arr.set! idx true` (out of range: Lean's set! panics; no have index is).
+                    if i < used.len() {
+                        used[i] = true;
+                    }
+                }
+            };
+            set(&mut used, &nat_set_members(init));
+            for i in 0..n {
+                let idx = n - i - 1;
+                if used[idx] {
+                    set(&mut used, &infos[idx].0);
+                    set(&mut used, &infos[idx].1);
+                }
+            }
+            LArray::from_vec(used.into_iter().map(lean_types::Boxed::new).collect())
+        };
+        let fixed = go(info.body_type_deps());
+        if keep_unused {
+            Ok(lean_types::Prod::new(fixed, LArray::new()))
+        } else {
+            let used = go(info.body_deps());
+            Ok(lean_types::Prod::new(fixed, used))
+        }
+    }
+
+    /// `SimpHaveResult.toResult u source result keepUnused` (private): a modified telescope's
+    /// proof wrapped in the two `Eq` type hints, then (unless `keepUnused`) its unused `have`s
+    /// zeta-reduced with `Eq.trans` to an `Eq.refl`; an unmodified one is `.rfl` unless zeta
+    /// reduction removes something.
+    pub fn simp_have_result_to_result(
+        m: &mut MetaM<'_>,
+        u: Level,
+        source: Expr,
+        result: SimpHaveResult,
+        keep_unused: bool,
+    ) -> MetaResult<lean_types::lean::meta::monad_simp::Result> {
+        use lean_types::lean::meta::monad_simp::{Result as SResult, ResultApi as _};
+        let eq = |a: Expr, b: Expr, c: Expr| {
+            lc::expr::mk_app3(
+                Expr::r#const(
+                    N_EQ.get().clone(),
+                    lean_types::List::from_vec(vec![u.clone()]),
+                ),
+                a,
+                b,
+                c,
+            )
+        };
+        let expr_type = result.expr_type().clone();
+        if result.modified() {
+            let inner = crate::app_builder::mk_expected_prop_hint(
+                result.proof().clone(),
+                eq(
+                    expr_type.clone(),
+                    result.expr_init().clone(),
+                    result.expr().clone(),
+                ),
+            );
+            let proof = crate::app_builder::mk_expected_prop_hint(
+                inner,
+                eq(
+                    expr_type.clone(),
+                    source.clone(),
+                    result.expr_result().clone(),
+                ),
+            );
+            let expr_result = result.expr_result().clone();
+            if keep_unused {
+                return Ok(SResult::step(expr_result, proof));
+            }
+            let expr_result2 = super::zeta_unused(m, &expr_result)?;
+            if expr_result2 == expr_result {
+                return Ok(SResult::step(expr_result, proof));
+            }
+            let us = lean_types::List::from_vec(vec![u.clone()]);
+            let refl = lc::expr::mk_app2(
+                Expr::r#const(N_EQ_REFL.get().clone(), us.clone()),
+                expr_type.clone(),
+                expr_result2.clone(),
+            );
+            let proof = [
+                expr_type,
+                source,
+                expr_result,
+                expr_result2.clone(),
+                proof,
+                refl,
+            ]
+            .into_iter()
+            .fold(Expr::r#const(N_EQ_TRANS.get().clone(), us), Expr::app);
+            return Ok(SResult::step(expr_result2, proof));
+        }
+        if keep_unused {
+            return Ok(SResult::rfl());
+        }
+        let expr_result = super::zeta_unused(m, &source)?;
+        if expr_result == source {
+            return Ok(SResult::rfl());
+        }
+        let proof = lc::expr::mk_app2(
+            Expr::r#const(N_EQ_REFL.get().clone(), lean_types::List::from_vec(vec![u])),
+            expr_type,
+            expr_result.clone(),
+        );
+        Ok(SResult::step(expr_result, proof))
+    }
     use super::*;
 
     /// `Lean.Meta.zetaUnused`.

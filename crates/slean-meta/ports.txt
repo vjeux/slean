@@ -1151,3 +1151,6 @@ Lean.Meta.withLocalDeclNoLocalInstanceUpdate = basic_misc::exports::with_local_d
 # pending (batch off until the landing gate): Lean.Meta.Instances.erase = generic::instances_erase
 # pending (batch off until the landing gate): Lean.Meta.forEachSorryM = generic::for_each_sorry_m
 # pending (batch off until the landing gate): Lean.Declaration.forEachSorryM = generic::declaration_for_each_sorry_m
+# pending (batch off until the landing gate): Lean.Meta.getHaveTelescopeInfo = have_telescope::exports::get_have_telescope_info_e
+# pending (batch off until the landing gate): Lean.Meta.HaveTelescopeInfo.computeFixedUsed = have_telescope::exports::compute_fixed_used_e
+# pending (batch off until the landing gate): _private.Lean.Meta.HaveTelescope.0.Lean.Meta.SimpHaveResult.toResult = have_telescope::exports::simp_have_result_to_result
