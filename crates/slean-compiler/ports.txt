@@ -941,3 +941,5 @@ Lean.Compiler.LCNF.Specialize.addEntry = lcnf::specialize::cache_entries::add_en
 # pending (runtime, reached batch 15): Lean.Compiler.LCNF.instLEPhase = lcnf::pass_manager::instance_entries::inst_le_phase
 # pending (runtime, reached batch 15): Lean.Compiler.LCNF.instInhabitedPass = lcnf::pass_manager::instance_entries::inst_inhabited_pass
 # pending (runtime, reached batch 15): _private.Lean.Compiler.LCNF.PassManager.0.Lean.Compiler.LCNF.PassInstaller.getPassInstallerUnsafe = lcnf::pass_manager::instance_entries::get_pass_installer_unsafe
+# pending (runtime, reached batch 15): Lean.Compiler.LCNF.instToStringPhase._lam_0 = lcnf::pass_manager::instance_entries::to_string_phase_lam_0
+# pending (runtime, reached batch 15): Lean.Compiler.LCNF.instInhabitedPass._lam_0 = lcnf::pass_manager::inhabited_pass_lam_0 (via Lean.Compiler.LCNF.CompilerM)

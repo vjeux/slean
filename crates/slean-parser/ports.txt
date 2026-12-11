@@ -993,6 +993,7 @@ Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_19 = safe::doc_quo
 Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_20 = safe::doc_quot::inst_coe_t_syntax
 Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_21 = safe::doc_quot::inst_coe_t_syntax
 Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_22 = safe::doc_quot::inst_coe_t_syntax
+# pending (runtime, reached batch 15): Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean._lam_0 = safe::doc_syntax::kind_entries::coe_element_lam_0
 Lean.Doc.instCoeVersoDocumentTSyntaxArrayConsSyntaxNodeKindMkStr4Nil = safe::doc_quot::inst_coe_verso_document
 # docstring batch 9: the rest of Lean.DocString.Parser
 _private.Lean.DocString.Parser.0.Lean.Doc.Parser.OrderedListType.all = safe::doc_parser_rest::ordered_list_type_all

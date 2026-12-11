@@ -293,18 +293,24 @@ pub mod kind_entries {
         crate::safe::doc_constants::get_verso_delimiter(delim)
     }
 
+    lean_obj::import! {
+        pap fn coe_element_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4__lean___lam__0___boxed" / 1;
+        pap fn get_verso_blocks_pap() -> lean_obj::closure::Closure = "l_Lean_TSyntax_getVersoBlocks___boxed" / 1;
+    }
+
+    /// The element-to-category coercions' `coe s := ⟨s⟩` (the first instance's `_lam_0`, which
+    /// every one of them shares).
+    pub fn coe_element_lam_0(s: &lean_obj::Obj) -> lean_obj::Obj {
+        s.clone()
+    }
     /// The element-to-category coercions (`instance : Coe (TSyntax ``Parser.Inline.text)
-    /// (TSyntax ``Parser.inline) where coe s := ⟨s⟩` and the rest): the identity's closure.
+    /// (TSyntax ``Parser.inline) where coe s := ⟨s⟩` and the rest): the shared `_lam_0`'s closure.
     pub fn inst_coe_element() -> lean_obj::Obj {
-        lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, a| a[0].clone()).into_obj()
+        coe_element_lam_0_pap().into_obj()
     }
     /// `instance : Coe VersoDocument (TSyntaxArray ``Parser.block) where coe doc :=
-    /// doc.getVersoBlocks`: its closure.
+    /// doc.getVersoBlocks`: `getVersoBlocks`'s closure.
     pub fn inst_coe_verso_document() -> lean_obj::Obj {
-        lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, a| {
-            crate::safe::doc_constants::get_verso_blocks(&TSyntax::from_obj(a[0].clone()))
-                .into_obj()
-        })
-        .into_obj()
+        get_verso_blocks_pap().into_obj()
     }
 }

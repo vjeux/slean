@@ -444,17 +444,23 @@ pub mod phase_order_entries {
 pub mod instance_entries {
     use super::*;
 
-    /// `instance : ToString Phase`: its `toString` closure (`base`, `mono`, `impure`).
-    pub fn inst_to_string_phase() -> Obj {
-        Closure::from_fn_with(vec![], 1, |_, a| {
-            let s = match a[0].unbox() {
-                Some(0) => "base",
-                Some(1) => "mono",
-                _ => "impure",
-            };
-            LString::new(s).into_obj()
+    lean_obj::import! {
+        pap fn to_string_phase_lam_0_pap() -> Closure = "l_Lean_Compiler_LCNF_instToStringPhase___lam__0___boxed" / 1;
+        pap fn inhabited_pass_lam_0_pap() -> Closure = "l_Lean_Compiler_LCNF_instInhabitedPass___lam__0___boxed" / 6;
+    }
+
+    /// `instance : ToString Phase`'s `toString` (`instToStringPhase._lam_0`).
+    pub fn to_string_phase_lam_0(p: u8) -> LString {
+        LString::new(match p {
+            0 => "base",
+            1 => "mono",
+            _ => "impure",
         })
-        .into_obj()
+    }
+
+    /// `instance : ToString Phase`: its `toString`'s closure.
+    pub fn inst_to_string_phase() -> Obj {
+        to_string_phase_lam_0_pap().into_obj()
     }
 
     /// `instance : LT Phase` (a proposition: erased).
@@ -470,11 +476,7 @@ pub mod instance_entries {
     /// `instance : Inhabited Pass`: `{ phase := .base, name := default, run := fun decls =>
     /// return decls }` (`occurrence` 0, `phaseOut` `.base`, `shouldAlwaysRunCheck` false).
     pub fn inst_inhabited_pass() -> Obj {
-        let run = Closure::from_monadic_fn_with::<lean_types::monad::CompilerFamily>(
-            vec![],
-            1,
-            |_, _, a| Ok(a[0].clone()),
-        );
+        let run = inhabited_pass_lam_0_pap();
         // the scalars (`phase`, `phaseOut`, `shouldAlwaysRunCheck`) are zero
         Obj::new_ctor(0, [Obj::boxed(0), Obj::boxed(0), run.into_obj()], 8).finish()
     }
@@ -505,4 +507,12 @@ pub mod instance_entries {
         let msg = m.add_message_context(msg)?;
         Err(Exception::error(m.ref_(), msg))
     }
+}
+
+/// `instance : Inhabited Pass`'s `run := fun decls => return decls` (`instInhabitedPass._lam_0`).
+pub fn inhabited_pass_lam_0(
+    _m: &mut lean_types::monad::CompilerM<'_>,
+    decls: Obj,
+) -> Result<Obj, Exception> {
+    Ok(decls)
 }
