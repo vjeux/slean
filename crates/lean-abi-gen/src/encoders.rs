@@ -305,14 +305,6 @@ impl Gen<'_> {
                 sc,
                 *args.last().ok_or_else(|| format!("{cname}: unapplied"))?,
             )?;
-            if let Some(tr) = self.db.trivial.get(&s) {
-                // A structure with one relevant field is that field.
-                return Ok(if tr.field_idx == i {
-                    x
-                } else {
-                    "lean_obj::Obj::boxed(0)".to_string()
-                });
-            }
             return self.read(&format!("({x})"), &s, i);
         };
         let sym = self.env.symbol(&ir);
@@ -453,8 +445,16 @@ impl Gen<'_> {
     }
 
     /// The Rust expression reading a structure's field `i` from the object expression `o`, boxed
-    /// when it is a scalar.
+    /// when it is a scalar. A structure with one relevant field is that field at runtime
+    /// (WorkspaceConfig is its `packagesDir`).
     fn read(&self, o: &str, s: &str, i: u32) -> Result<String, String> {
+        if let Some(tr) = self.db.trivial.get(s) {
+            return Ok(if tr.field_idx == i {
+                format!("{o}.clone()")
+            } else {
+                "lean_obj::Obj::boxed(0)".to_string()
+            });
+        }
         let ind = self
             .db
             .inductive(s)

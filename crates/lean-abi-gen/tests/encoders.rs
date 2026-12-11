@@ -53,4 +53,11 @@ fn lake_encoders_follow_the_elaborated_chains() {
         lib_cfg.contains("\"buildType\", rt::scalar_u8(&(rt::field(&cfg, "),
         "{lib_cfg}"
     );
+    // A parent with one relevant field is that field at runtime: PackageConfig's WorkspaceConfig
+    // is its `packagesDir` (Dec 11: reading it as a constructor aborted every package test).
+    let pkg = code("package_config_to_toml");
+    assert!(
+        pkg.contains("\"packagesDir\", (rt::field(&cfg, 0)).clone()"),
+        "{pkg}"
+    );
 }
