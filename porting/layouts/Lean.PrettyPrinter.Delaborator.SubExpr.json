@@ -1,0 +1,3 @@
+{"module": "Lean.PrettyPrinter.Delaborator.SubExpr", "types": [
+{"ctors":[{"built_by":{"Lean.PrettyPrinter.Delaborator.Basic":2,"Lean.PrettyPrinter.Delaborator.SubExpr":4},"ctor":"Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.mk","field_reads":{"curr":{"Lean.PrettyPrinter.Delaborator.Basic":1,"Lean.PrettyPrinter.Delaborator.Builtins":1,"Lean.PrettyPrinter.Delaborator.SubExpr":3,"Qq.Delab":1},"top":{"Lean.PrettyPrinter.Delaborator.SubExpr":1}},"fields":["curr","top"],"matched_by":{"Lean.PrettyPrinter.Delaborator.Basic":1,"Lean.PrettyPrinter.Delaborator.Builtins":1,"Lean.PrettyPrinter.Delaborator.SubExpr":3,"Qq.Delab":1}}],"type":"Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator"}
+]}

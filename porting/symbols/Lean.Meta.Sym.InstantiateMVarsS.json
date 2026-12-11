@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Sym.InstantiateMVarsS", "symbols": [
+{"boxed":null,"by_library":{"Lean":16},"decl":"Lean.Meta.Sym.InstantiateMVarsS","form":"init","modules":16,"references":16,"symbol":"initialize_Lean_Meta_Sym_InstantiateMVarsS"},
+{"boxed":"l_Lean_Meta_Sym_instantiateMVarsIfMVarAppS___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.Sym.instantiateMVarsIfMVarAppS","form":"call","modules":3,"references":8,"symbol":"l_Lean_Meta_Sym_instantiateMVarsIfMVarAppS"},
+{"boxed":"l_Lean_Meta_Sym_instantiateMVarsS___boxed","by_library":{"Lean":17},"decl":"Lean.Meta.Sym.instantiateMVarsS","form":"call","modules":9,"references":17,"symbol":"l_Lean_Meta_Sym_instantiateMVarsS"}
+]}

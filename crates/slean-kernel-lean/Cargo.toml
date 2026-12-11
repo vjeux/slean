@@ -1,0 +1,17 @@
+[package]
+name = "slean-kernel-lean"
+description = "Lean's C++ kernel ported to Rust over Lean objects: the kernel the elaborator calls, with identical allocations, timeouts and exceptions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+libc = "0.2"
+rustc-hash = "2"
+slean-leanobj = { path = "../slean-leanobj" }
+slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

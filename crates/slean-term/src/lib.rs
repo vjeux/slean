@@ -1,0 +1,73 @@
+//! Interned names, universe levels and expressions.
+//!
+//! Every name, level and expression is identified by a 32-bit id and stored once
+//! (hash-consing), with cached metadata: a 64-bit structural hash computed from content
+//! (never from ids), the loose bound variable range and `has_fvar` / `has_expr_mvar` /
+//! `has_level_mvar` / `has_level_param` flags. Shared by the kernel, the olean reader,
+//! the knowledge database and the frontend.
+//!
+//! # Stores
+//!
+//! - [`Store`]: concurrent and append-only. Any number of threads intern into it, each
+//!   through its own [`Builder`] (`store.builder()`); reads never lock.
+//! - [`Frozen`]: a store that no longer grows (`store.freeze()`); lookups are lock-free.
+//! - [`Local`]: a single-threaded overlay on a `Frozen` base (`frozen.local()`), one per
+//!   worker thread. Objects already in the base keep their base ids; new ones get local
+//!   ids (top bit set) until [`Local::clear`].
+//!
+//! All of them implement [`Terms`] (reading) and all but `Store` and `Frozen` implement
+//! [`TermsMut`] (interning). Two equal ids denote identical objects, and within one
+//! base-plus-overlay view two identical objects have the same id, so structural equality
+//! is id equality.
+//!
+//! ```
+//! use slean_term::*;
+//! let store = Store::new();
+//! let mut b = store.builder();
+//! let nat = b.mk_name_from_dotted("Nat");
+//! let nat_ty = b.mk_const(nat, LevelsId::EMPTY);
+//! let x = b.mk_name_from_dotted("x");
+//! let body = b.mk_bvar(0);
+//! let id = b.mk_lam(x, nat_ty, body, BinderInfo::Default);
+//! assert_eq!(id, b.mk_lam(x, nat_ty, body, BinderInfo::Default));
+//! assert_eq!(b.expr(id).loose_bvar_range(), 0);
+//! let frozen = store.freeze();
+//! let mut local = frozen.local();
+//! assert_eq!(local.mk_lam(x, nat_ty, body, BinderInfo::Default), id);
+//! ```
+//!
+//! Memory safety (SAFETY.md, spec 003 FR2): a tier-1 crate with an `unsafe` budget
+//! (`cargo xtask unsafe-report --check`). Its `unsafe` is the store's own memory: chunk
+//! allocation and reads, the contiguous expression block, mapped files, and the boxed
+//! entries the store owns; every block states its invariant in a `SAFETY:` comment.
+
+#![warn(missing_docs)]
+#![deny(unsafe_op_in_unsafe_fn)]
+
+mod bulk;
+mod chunked;
+pub mod decl;
+pub mod hash;
+mod ids;
+mod local;
+mod mapped;
+mod mdata;
+mod node;
+mod store;
+mod terms;
+
+pub use bulk::RawExpr;
+pub use ids::*;
+pub use local::Local;
+pub use mapped::{Backing, TermCounts};
+pub use mdata::{DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
+pub use node::{
+    ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
+    LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView,
+};
+pub use num_bigint::BigUint;
+pub use store::{Builder, ExprTable, Frozen, Store};
+pub use terms::{Terms, TermsMut, nat_from_limbs};
+
+#[cfg(test)]
+mod tests;

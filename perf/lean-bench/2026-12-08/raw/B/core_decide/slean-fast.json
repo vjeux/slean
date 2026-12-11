@@ -1,0 +1,59 @@
+{
+  "suite": "lean-bench",
+  "format": 1,
+  "toolchain": {
+    "spec": "~/slean-work/tc/slean-a92-fast",
+    "dir": "~/slean-work/tc/slean-a92-fast",
+    "version": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+    "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  },
+  "machine": {
+    "id": "epyc-genoa-40c",
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "started_utc": "2026-12-08T17:29:55Z",
+  "runs": 3,
+  "elapsed_s": 99.586745157,
+  "total_wall_s": 14.174713933,
+  "benchmarks": [
+    {
+      "name": "core/decide",
+      "category": "kernel",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 14.174713933,
+      "user_s": 13.794744,
+      "sys_s": 0.284727,
+      "max_rss_mib": 1644.8,
+      "samples": [
+        {
+          "wall_s": 15.302246946,
+          "user_s": 14.69026,
+          "sys_s": 0.504034,
+          "max_rss_mib": 1642.8,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 14.294159487,
+          "user_s": 13.910721,
+          "sys_s": 0.295167,
+          "max_rss_mib": 1644.1,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 14.174713933,
+          "user_s": 13.794744,
+          "sys_s": 0.284727,
+          "max_rss_mib": 1644.8,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    }
+  ]
+}

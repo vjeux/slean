@@ -1,0 +1,709 @@
+//! The C entry points of Lean's interpreter (`src/library/ir_interpreter.cpp`, Lean v4.36.0), so
+//! that a binary linking Lean's compiled frontend can use slean-ir instead of the C++
+//! interpreter: `lean_eval_const`, `lean_eval_main`, `lean_run_init` and `lean_run_mod_init_core`.
+//!
+//! [`LeanEnv`] answers the interpreter's questions about a Lean `Environment` object by calling
+//! the same `@[export]`ed Lean functions as the C++ interpreter, through lean-calls, with objects
+//! as lean-obj handles. Code compiled from persistent (imported) IR declarations is shared by all
+//! environments; code of the current module's declarations lives as long as its `LeanEnv`. The
+//! raw boundary with the interpreter core (the entry points' arguments and results, closure
+//! contexts and stub declarations) is the few audited blocks left.
+use std::sync::{Arc, OnceLock, RwLock};
+
+use lean_calls::init::prelude as lprelude;
+use lean_calls::lean::compiler::ir::compiler_m as ir_compiler_m;
+use lean_calls::lean::compiler::{export_attr, init_attr, mod_pkg_ext, name_mangling};
+use lean_obj::ffi::{as_raw, into_raw};
+use lean_obj::{LString, Nat, Obj as LObj, Value};
+use lean_types::init::prelude::Name as LName;
+use lean_types::lean::data::options::Options;
+use lean_types::lean::environment::LeanEnvironment;
+
+use crate::abi::{self, Obj};
+use crate::code::{Code, FnId, FxMap, intern, name_of};
+use crate::decode::{Decoder, LiveObj};
+use crate::interp::{self, Env, Interp, catch, run_boxed, type_returns_uint32, with_interpreter};
+use crate::name::{Comp, Name};
+use lean_types::prelude::*;
+
+/// A lean-obj object pointer as the interpreter's (`abi::Obj`, the same layout).
+fn raw<T: Value>(v: &T) -> Obj {
+    as_raw(v) as Obj
+}
+
+/// lean-obj's object pointer type.
+type RawLean = *mut lean_obj::ffi::lean_object;
+
+/// A Lean object held by a process-wide cache or by code compiled from it, and only read or
+/// reference-counted, which Lean does from any thread.
+struct Held<T>(T);
+// SAFETY: as above.
+unsafe impl<T> Send for Held<T> {}
+// SAFETY: as above.
+unsafe impl<T> Sync for Held<T> {}
+
+/// Whether `o` is persistent (imported, or marked so): never freed, reference-count free.
+fn is_persistent(o: &LObj) -> bool {
+    // SAFETY: reading the header of a live object.
+    !o.is_scalar() && unsafe { abi::lean_is_persistent(raw(o)) }
+}
+
+/// The bytes of the string object `s` (borrowed for as long as `s`).
+fn str_bytes(s: &LObj) -> &[u8] {
+    // SAFETY: a live string object (a name component), read while `s` is borrowed.
+    unsafe { abi::lean_string_bytes(raw(s)) }
+}
+
+/// Persistent Lean `Name` objects of function ids.
+fn name_obj(f: FnId) -> LName {
+    static C: OnceLock<RwLock<FxMap<FnId, Held<LName>>>> = OnceLock::new();
+    let c = C.get_or_init(Default::default);
+    if let Some(n) = c.read().unwrap().get(&f) {
+        return n.0.clone();
+    }
+    let n = lean_name(&name_of(f));
+    c.write().unwrap().insert(f, Held(n.clone()));
+    n
+}
+
+/// A new persistent Lean `Name`. Lean's C++ interpreter passes the IR's own name objects to the
+/// environment queries, so building these is not counted in heartbeats.
+fn lean_name(n: &Name) -> LName {
+    abi::without_heartbeats(|| {
+        let mut o: LName = Value::from_obj(LObj::boxed(0));
+        // Lean's constructors compute the cached hash.
+        for c in n.comps() {
+            o = match c {
+                Comp::Str(s) => lprelude::mk_str(o, LString::new(s)),
+                Comp::Num(i) => lprelude::mk_num(o, Nat::small(*i as usize)),
+            };
+        }
+        if !o.as_obj().is_scalar() {
+            // SAFETY: an object this function owns, made immortal.
+            unsafe { abi::lean_mark_persistent(raw(&o)) };
+        }
+        o
+    })
+}
+
+/// The name of the (borrowed) Lean `Name` object `n`.
+fn decode_name(n: &LObj) -> Name {
+    Decoder::new()
+        .name(LiveObj(raw(n)))
+        .unwrap_or_else(|e| interp::throw(format!("decoding a name: {e}")))
+}
+
+/// Code compiled from `Decl` objects, by object address. Persistent (imported) declarations stay
+/// for the process; the current module's declarations are kept alive by a reference while cached,
+/// so that their address cannot be reused, and the cache of those is emptied when it grows past
+/// [`LOCAL_CODES_MAX`].
+struct DeclCodes {
+    persistent: FxMap<usize, Arc<Code>>,
+    local: FxMap<usize, (Arc<Code>, Held<LObj>)>,
+}
+
+const LOCAL_CODES_MAX: usize = 10_000;
+
+fn decl_codes() -> &'static RwLock<DeclCodes> {
+    static C: OnceLock<RwLock<DeclCodes>> = OnceLock::new();
+    C.get_or_init(|| {
+        RwLock::new(DeclCodes {
+            persistent: FxMap::default(),
+            local: FxMap::default(),
+        })
+    })
+}
+
+/// Interned function ids by the hash Lean caches in `Name` objects (its `hash` computed field).
+fn ids_by_lean_hash() -> &'static RwLock<FxMap<u64, Vec<FnId>>> {
+    static C: OnceLock<RwLock<FxMap<u64, Vec<FnId>>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// The hash Lean caches in the name object `o` (`Name.hash`: the scalar field after the two object
+/// fields of `str` and `num`, at offset 0 of the scalar area; 1723 for `anonymous`).
+fn lean_name_hash(o: &LObj) -> u64 {
+    o.ctor().map_or(1723, |c| c.u64(0))
+}
+
+/// Whether the name object `o` has the components `comps`, compared without allocating: `str`
+/// (tag 1) and `num` (tag 2) have the prefix in field 0 and the component in field 1.
+fn name_obj_eq(o: &LObj, comps: &[Comp]) -> bool {
+    let mut o = o;
+    for c in comps.iter().rev() {
+        let Some(ctor) = o.ctor() else {
+            return false;
+        };
+        let v = ctor.field(1);
+        let same = match (ctor.tag(), c) {
+            (1, Comp::Str(s)) => str_bytes(v) == s.as_bytes(),
+            (2, Comp::Num(n)) => v.unbox().is_some_and(|x| x as u64 == *n),
+            _ => false,
+        };
+        if !same {
+            return false;
+        }
+        o = ctor.field(0);
+    }
+    o.is_scalar()
+}
+
+/// The function id of the (borrowed) Lean `Name` object `o`. Persistent names (those of
+/// imported declarations) are cached by address; others are found by Lean's cached hash and
+/// compared, and decoded only the first time their name is seen.
+fn name_id(o: &LObj) -> FnId {
+    static C: OnceLock<RwLock<FxMap<usize, FnId>>> = OnceLock::new();
+    let c = C.get_or_init(Default::default);
+    let persistent = is_persistent(o);
+    if persistent && let Some(&f) = c.read().unwrap().get(&o.addr()) {
+        return f;
+    }
+    let h = lean_name_hash(o);
+    let found = ids_by_lean_hash().read().unwrap().get(&h).and_then(|ids| {
+        ids.iter()
+            .copied()
+            .find(|&f| name_obj_eq(o, name_of(f).comps()))
+    });
+    let f = match found {
+        Some(f) => f,
+        None => {
+            let f = intern(&decode_name(o));
+            ids_by_lean_hash()
+                .write()
+                .unwrap()
+                .entry(h)
+                .or_default()
+                .push(f);
+            f
+        }
+    };
+    if persistent {
+        c.write().unwrap().insert(o.addr(), f);
+    }
+    f
+}
+
+/// The name object of the `Decl` object `d` (its field 0).
+fn decl_name_obj(d: &LObj) -> &LObj {
+    match d.ctor() {
+        Some(c) => c.field(0),
+        None => interp::throw("an IR declaration that is not a constructor"),
+    }
+}
+
+/// The code of the (borrowed) `Decl` object `d`: its signature now, its body when first run.
+fn lazy_code(d: &LObj) -> Result<Code, String> {
+    let name = name_of(name_id(decl_name_obj(d)));
+    let sig = Decoder::new()
+        .decl_signature(LiveObj(raw(d)), Some(name))
+        .map_err(|e| e.to_string())?;
+    let r = Held(d.clone());
+    let source: crate::code::BodySource = Box::new(move || {
+        // The whole `Held` (`Send`), not its field.
+        let r = &r;
+        let decl = Decoder::new()
+            .decl(LiveObj(raw(&r.0)))
+            .map_err(|e| e.to_string())?;
+        crate::code::compile_body(&decl)
+    });
+    Code::lazy(
+        sig.name,
+        &sig.params,
+        &sig.ty,
+        sig.sorry_dep,
+        sig.is_extern,
+        sig.body_is_unreachable,
+        d.addr(),
+        source,
+    )
+}
+
+/// The code of the (borrowed) `Decl` object `d`, compiling it on first use.
+fn decl_code(d: &LObj) -> Arc<Code> {
+    let persistent = is_persistent(d);
+    let addr = d.addr();
+    {
+        let c = decl_codes().read().unwrap();
+        let found = if persistent {
+            c.persistent.get(&addr)
+        } else {
+            c.local.get(&addr).map(|(code, _)| code)
+        };
+        if let Some(code) = found {
+            return code.clone();
+        }
+    }
+    let code = Arc::new(lazy_code(d).unwrap_or_else(|e| {
+        interp::throw(format!(
+            "decoding the IR of {}: {e}",
+            name_of(name_id(decl_name_obj(d)))
+        ))
+    }));
+    let mut c = decl_codes().write().unwrap();
+    if persistent {
+        c.persistent.insert(addr, code.clone());
+    } else {
+        if c.local.len() >= LOCAL_CODES_MAX {
+            c.local.clear();
+        }
+        c.local
+            .entry(addr)
+            .or_insert_with(|| (code.clone(), Held(d.clone())));
+    }
+    code
+}
+
+/// An interpreter environment over a Lean `Environment` and `Options`. Its queries call Lean
+/// exactly where `ir_interpreter.cpp` does (once per interpreter and function, ...), since what
+/// they allocate counts in heartbeats; only slean-ir's own work (decoding and compiling IR) is
+/// cached across interpreters.
+pub struct LeanEnv {
+    env: RawLean,
+    opts: RawLean,
+    /// References to both, for an environment that outlives its creating call
+    /// ([`LeanEnv::new_owned`]).
+    _held: Option<(LeanEnvironment, Options)>,
+}
+
+// SAFETY: the objects are only read and reference-counted, which Lean does from any thread.
+unsafe impl Send for LeanEnv {}
+// SAFETY: as above.
+unsafe impl Sync for LeanEnv {}
+
+impl LeanEnv {
+    /// Borrows `env` and `opts` for the call that creates this environment (an entry point or a
+    /// stub closure's invocation), as the C++ interpreter refers to its caller's objects: holding
+    /// references longer would make them shared, and Lean's in-place updates of the environment
+    /// copy shared objects (allocations that count in heartbeats).
+    ///
+    /// # Safety
+    /// `env` and `opts` are a valid Lean `Environment` and `Options` that outlive this value.
+    pub unsafe fn new(env: Obj, opts: Obj) -> LeanEnv {
+        LeanEnv {
+            env: env as RawLean,
+            opts: opts as RawLean,
+            _held: None,
+        }
+    }
+
+    /// Like [`LeanEnv::new`], holding references: for code compiled just in time, which outlives
+    /// the call that compiled it (its calls into the interpreter run in this environment when
+    /// no interpreter of the thread can take them).
+    ///
+    /// # Safety
+    /// `env` and `opts` are a valid Lean `Environment` and `Options`.
+    pub unsafe fn new_owned(env: Obj, opts: Obj) -> LeanEnv {
+        // SAFETY: valid objects, per the contract.
+        let e = unsafe { LeanEnv::new(env, opts) };
+        e.owned_copy()
+    }
+
+    /// This environment holding its own references.
+    fn owned_copy(&self) -> LeanEnv {
+        LeanEnv {
+            env: self.env,
+            opts: self.opts,
+            _held: Some((self.env().clone(), self.opts().clone())),
+        }
+    }
+
+    fn env(&self) -> &LeanEnvironment {
+        // SAFETY: a valid `Environment` for this value's life (`new`'s contract, or `held`).
+        unsafe { lean_obj::ffi::borrow(&self.env) }
+    }
+
+    fn opts(&self) -> &Options {
+        // SAFETY: valid `Options` for this value's life (`new`'s contract, or `held`).
+        unsafe { lean_obj::ffi::borrow(&self.opts) }
+    }
+
+    /// `find_ir_decl` / `find_ir_decl_boxed`: the `Option Decl` of `f`.
+    fn find_decl(&self, f: FnId, boxed: bool) -> lean_types::Option<IrDecl> {
+        let find = if boxed {
+            ir_compiler_m::find_interp_decl_boxed
+        } else {
+            ir_compiler_m::find_interp_decl
+        };
+        find(self.env().clone(), name_obj(f))
+    }
+
+    fn find(&self, f: FnId, boxed: bool) -> Option<Arc<Code>> {
+        let opt = self.find_decl(f, boxed);
+        opt.get().map(|d| decl_code(d.as_obj()))
+    }
+
+    /// An `Option Name` query of `f`, decoded.
+    fn name_query(
+        &self,
+        q: fn(LeanEnvironment, LName) -> lean_types::Option<LName>,
+        f: &Name,
+    ) -> Option<Name> {
+        q(self.env().clone(), name_obj(intern(f)))
+            .get()
+            .map(|n| decode_name(n.as_obj()))
+    }
+}
+
+type IrDecl = lean_types::lean::compiler::ir::basic::Decl;
+
+impl Env for LeanEnv {
+    fn code(&self, f: FnId) -> Option<Arc<Code>> {
+        self.find(f, false)
+    }
+
+    fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
+        self.find(f, true)
+    }
+
+    fn symbol_stem(&self, f: &Name) -> String {
+        mod_pkg_ext::get_symbol_stem(self.env().clone(), name_obj(intern(f)))
+            .as_str()
+            .to_string()
+    }
+
+    fn native_names(&self, f: &Name) -> (String, String) {
+        let s = mod_pkg_ext::get_symbol_stem(self.env().clone(), name_obj(intern(f)));
+        // `mk_mangled_boxed_name(mangled)` takes a new reference to the stem, which C++ keeps:
+        // the stem is shared, so the append copies it, as in C++.
+        let b = name_mangling::mk_mangled_boxed_name(s.clone());
+        (s.as_str().to_string(), b.as_str().to_string())
+    }
+
+    fn export_name(&self, f: &Name) -> Option<String> {
+        // `name::get_string`: the last string component.
+        self.name_query(export_attr::get_export_name_for_q, f)
+            .map(|n| n.last_str().unwrap_or_default().to_string())
+    }
+
+    fn has_init_attr(&self, f: &Name) -> bool {
+        self.name_query(init_attr::get_init_fn_name_for_q, f)
+            .is_some()
+    }
+
+    fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
+        self.name_query(init_attr::get_regular_init_fn_name_for_q, f)
+    }
+
+    fn sorry_dep(&self, f: &Name) -> Option<Name> {
+        self.name_query(ir_compiler_m::get_sorry_dep, f)
+    }
+
+    fn start_interpreter(&self) -> bool {
+        use lean_calls::lean::util::profile;
+        // `time_task t("interpretation", opts, fn)` in `with_interpreter`.
+        if profile::get_profiler(self.opts().clone()) {
+            profile::get_secs(self.opts().clone());
+        }
+        // The interpreter's constructor: `opts.get_bool(interpreter.prefer_native, true)`.
+        static PREFER: OnceLock<FnId> = OnceLock::new();
+        let prefer = name_obj(
+            *PREFER.get_or_init(|| intern(&Name::from_dotted("interpreter.prefer_native"))),
+        );
+        lean_calls::lean::data::options::option_get_bool(self.opts().clone(), prefer, true)
+    }
+
+    fn closure_decl(&self, code: &Code) -> Obj {
+        // SAFETY: the code keeps its `Decl` object alive; the closure takes a new reference.
+        unsafe { abi::lean_inc(code.origin as Obj) };
+        code.origin as Obj
+    }
+
+    unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
+        let p = o as RawLean;
+        // SAFETY: a `Decl` object stored by `closure_decl`, alive while the closure is.
+        decl_code(unsafe { lean_obj::ffi::borrow::<LObj>(&p) })
+    }
+
+    fn main_returns_uint32(&self) -> bool {
+        use lean_calls::lean::environment as lenv;
+        // Reading the `ConstantInfo` of `main` in the kernel environment.
+        let kenv = lenv::to_kernel_env(self.env().clone());
+        let o = lenv::environment_find_q(kenv, name_obj(intern(&Name::from_dotted("main"))));
+        o.get()
+            .is_some_and(|ci| type_returns_uint32(LiveObj(raw(ci))).unwrap_or(false))
+    }
+
+    fn identity(&self) -> (usize, usize) {
+        (self.env as usize, self.opts as usize)
+    }
+
+    fn closure_ctx(&self) -> (Obj, Obj) {
+        // New references for the closure.
+        (
+            into_raw(self.env().clone()) as Obj,
+            into_raw(self.opts().clone()) as Obj,
+        )
+    }
+
+    fn jit_compile(&self, code: &Code) {
+        // The environment of the interpreter running `code`; the compiled code holds references
+        // to it.
+        crate::jit::compile_hot(Arc::new(self.owned_copy()), code);
+    }
+}
+
+impl crate::jit::JitEnv for LeanEnv {
+    fn decl(&self, f: &Name) -> Option<Arc<crate::types::Decl>> {
+        let opt = self.find_decl(intern(f), false);
+        opt.get().and_then(|d| decoded_decl(d.as_obj()))
+    }
+}
+
+/// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects).
+fn decoded_decl(d: &LObj) -> Option<Arc<crate::types::Decl>> {
+    static CACHE: OnceLock<RwLock<FxMap<usize, Arc<crate::types::Decl>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    let persistent = is_persistent(d);
+    if persistent && let Some(x) = cache.read().unwrap().get(&d.addr()) {
+        return Some(x.clone());
+    }
+    let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d))).ok()?);
+    if persistent {
+        cache.write().unwrap().insert(d.addr(), decl.clone());
+    }
+    Some(decl)
+}
+
+fn make_lean_env(env: Obj, opts: Obj) -> Arc<dyn Env> {
+    // SAFETY: objects of a stub closure's invocation or of a C entry point's arguments, which
+    // outlive the interpreter using this environment.
+    Arc::new(unsafe { LeanEnv::new(env, opts) })
+}
+
+fn init() {
+    static INIT: OnceLock<()> = OnceLock::new();
+    INIT.get_or_init(|| {
+        abi::load_process().expect("the Lean runtime symbols of this process");
+        interp::set_lean_env_factory(make_lean_env);
+    });
+}
+
+/// `with_interpreter` on a Lean environment: reuse this thread's interpreter if it runs on the
+/// same environment and options.
+fn with_lean_env<R>(env: Obj, opts: Obj, f: impl FnOnce(&Interp) -> R) -> R {
+    init();
+    with_interpreter(make_lean_env(env, opts), f)
+}
+
+/// `SLEAN_IR_CPP=1`: the entry points forward to Lean's C++ interpreter (`ir_interpreter.cpp`),
+/// which binaries that link it keep as `slean_cpp_<symbol>`, for comparing the two interpreters
+/// in one binary (heartbeats, speed).
+fn use_cpp() -> bool {
+    static C: OnceLock<bool> = OnceLock::new();
+    *C.get_or_init(|| std::env::var_os("SLEAN_IR_CPP").is_some_and(|v| v != "0"))
+}
+
+/// The C++ original of entry point `symbol` (`slean_cpp_<symbol>`); exits when the binary lacks
+/// it, as the switch must not fall back silently.
+///
+/// # Safety
+/// `F` is the entry point's `extern "C-unwind"` function pointer type.
+unsafe fn cpp_original<F: Copy>(symbol: &str) -> F {
+    let p = abi::lookup_symbol(&format!("slean_cpp_{symbol}"));
+    if p.is_null() {
+        abi::print_error(&format!(
+            "slean: SLEAN_IR_CPP: this binary has no C++ original of {symbol}"
+        ));
+        std::process::exit(1);
+    }
+    // SAFETY: the C++ function of the same signature (the caller's contract).
+    unsafe { std::mem::transmute_copy::<*mut std::ffi::c_void, F>(&p) }
+}
+
+/// `Name.str .anonymous s` built as C++'s `name(char const *)` does: `ir_interpreter.cpp` builds
+/// such names (for `main`), and what they allocate counts in heartbeats.
+fn cpp_name(s: &str) -> LName {
+    lprelude::mk_str(Value::from_obj(LObj::boxed(0)), LString::new(s))
+}
+
+/// `evalConstCore (α) (env : @& Environment) (opts : @& Options) (constName : @& Name) :
+/// Except String α`.
+///
+/// # Safety
+/// Called by Lean's compiled code with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> Obj {
+    // SAFETY: valid borrowed arguments (the C++ original has the same signature); the result is an
+    // owned `Except String α` holding the value `run_boxed` returned.
+    unsafe {
+        if use_cpp() {
+            type F = unsafe extern "C-unwind" fn(Obj, Obj, Obj) -> Obj;
+            return cpp_original::<F>("lean_eval_const")(env, opts, c);
+        }
+        let cp = c as RawLean;
+        let c = lean_obj::ffi::borrow::<LObj>(&cp);
+        let r = catch(|| name_id(c))
+            .and_then(|f| with_lean_env(env, opts, |i| i.catch(|| run_boxed(i, f, &mut []))));
+        match r {
+            Ok(v) => {
+                let o = abi::lean_alloc_ctor(1, 1, 0);
+                abi::lean_ctor_set(o, 0, v);
+                o
+            }
+            Err(msg) => {
+                let o = abi::lean_alloc_ctor(0, 1, 0);
+                abi::lean_ctor_set(o, 0, abi::mk_string(&msg));
+                o
+            }
+        }
+    }
+}
+
+/// `interpreter::run_main`, with `main`'s arguments as Lean's `List String` (borrowed).
+///
+/// # Safety
+/// `args` is a valid `List String`.
+unsafe fn run_main(i: &Interp, args: Obj) -> u32 {
+    let f = intern(&Name::from_dotted("main"));
+    // `get_decl("main")`
+    let n = cpp_name("main");
+    let code = i.env().code(f);
+    drop(n);
+    let Some(code) = code else {
+        interp::throw("(interpreter) unknown declaration 'main'");
+    };
+    // SAFETY: Lean objects as `run_main` builds and passes them; `w` is the owned IO result.
+    unsafe {
+        let mut call_args = Vec::new();
+        if code.params.len() == 2 {
+            // `List String → IO _`
+            abi::lean_inc(args);
+            call_args.push(args);
+        }
+        call_args.push(abi::lean_io_mk_world());
+        // `call_boxed("main", ...)`
+        let n = cpp_name("main");
+        let w = i.call_boxed(f, &mut call_args);
+        drop(n);
+        if abi::lean_io_result_is_ok(w) {
+            // `m_env.get("main").get_type()`
+            let n = cpp_name("main");
+            let ret = if i.env().main_returns_uint32() {
+                abi::lean_unbox_uint32(abi::lean_io_result_get_value(w))
+            } else {
+                0
+            };
+            drop(n);
+            abi::lean_dec_ref(w);
+            ret
+        } else {
+            abi::lean_io_result_show_error(w);
+            abi::lean_dec_ref(w);
+            1
+        }
+    }
+}
+
+/// `runMain (env : @& Environment) (opts : @& Options) (args : @& List String) : BaseIO UInt32`.
+///
+/// An error escapes Lean's `runMain` in C++ and ends the process after printing it; here it is
+/// printed the same way and `runMain` returns 1.
+///
+/// # Safety
+/// Called by Lean's compiled code with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_eval_main(env: Obj, opts: Obj, args: Obj) -> u32 {
+    // SAFETY: valid borrowed arguments (the C++ original has the same signature).
+    unsafe {
+        if use_cpp() {
+            type F = unsafe extern "C-unwind" fn(Obj, Obj, Obj) -> u32;
+            return cpp_original::<F>("lean_eval_main")(env, opts, args);
+        }
+        init();
+        // `run_main(env, opts, args)` passes `name("main")` to `with_interpreter`.
+        let n = cpp_name("main");
+        let r = with_lean_env(env, opts, |i| i.catch(|| run_main(i, args)));
+        drop(n);
+        match r {
+            Ok(code) => code,
+            Err(msg) => {
+                abi::print_error(&msg);
+                1
+            }
+        }
+    }
+}
+
+/// `runInit (env : @& Environment) (opts : @& Options) (decl initDecl : @& Name) : IO Unit`.
+///
+/// # Safety
+/// Called by Lean's compiled code with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_run_init(
+    env: Obj,
+    opts: Obj,
+    decl: Obj,
+    init_decl: Obj,
+    _world: Obj,
+) -> Obj {
+    // SAFETY: valid borrowed arguments (the C++ original has the same signature); the result is an
+    // owned IO result.
+    unsafe {
+        if use_cpp() {
+            type F = unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj, Obj) -> Obj;
+            return cpp_original::<F>("lean_run_init")(env, opts, decl, init_decl, _world);
+        }
+        let (dp, ip) = (decl as RawLean, init_decl as RawLean);
+        let (d, i) = (
+            lean_obj::ffi::borrow::<LObj>(&dp),
+            lean_obj::ffi::borrow::<LObj>(&ip),
+        );
+        match catch(|| (name_id(d), name_id(i))) {
+            Ok((decl, init_decl)) => {
+                with_lean_env(env, opts, |i| interp::run_init(i, decl, init_decl))
+            }
+            Err(msg) => {
+                abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))
+            }
+        }
+    }
+}
+
+/// `runModInitCore (sym : @& String) : IO Bool`: runs the native initializer `sym` if this
+/// process has it.
+///
+/// # Safety
+/// Called by Lean's compiled code with a valid borrowed string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
+    // Imports are read: load the ahead-of-time libraries of the imported modules, if current.
+    crate::jit::aot::ensure_loaded();
+    // SAFETY: a valid borrowed string (the C++ original has the same signature); the symbol is a
+    // module initializer `lean_object *(uint8_t)` returning an owned IO result.
+    unsafe {
+        if use_cpp() {
+            type F = unsafe extern "C-unwind" fn(Obj) -> Obj;
+            return cpp_original::<F>("lean_run_mod_init_core")(sym);
+        }
+        init();
+        let sp = sym as RawLean;
+        let name = lean_obj::ffi::borrow::<LString>(&sp).as_str().to_string();
+        let p = abi::lookup_symbol(&name);
+        if p.is_null() {
+            return abi::lean_io_result_mk_ok(abi::lean_box(0));
+        }
+        let f =
+            std::mem::transmute::<*mut std::ffi::c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(p);
+        let r = f(0);
+        if abi::lean_io_result_is_ok(r) {
+            abi::lean_dec(r);
+            abi::lean_io_result_mk_ok(abi::lean_box(1))
+        } else {
+            r
+        }
+    }
+}
+
+/// The addresses of the C entry points, for binaries that link Lean's C code statically: a
+/// reference from code the binary uses makes the linker keep them (they replace the C++
+/// definitions, which the link renames out of the way).
+pub fn entry_points() -> [*const (); 5] {
+    [
+        lean_eval_const as *const (),
+        lean_eval_main as *const (),
+        lean_run_init as *const (),
+        lean_run_mod_init_core as *const (),
+        // Called by object code (`--aot` libraries) only.
+        crate::interp::slean_ir_throw as *const (),
+    ]
+}

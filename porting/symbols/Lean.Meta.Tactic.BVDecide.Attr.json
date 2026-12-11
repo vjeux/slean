@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.Tactic.BVDecide.Attr", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.BVDecide.Attr","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_BVDecide_Attr"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.bvNormalizeExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt"},
+{"boxed":"l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.BVDecide.elabBVDecideConfig._redArg","form":"call","modules":2,"references":5,"symbol":"l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___redArg"},
+{"boxed":"l_Lean_Meta_Tactic_BVDecide_elabBVDecideTypes___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.Tactic.BVDecide.elabBVDecideTypes","form":"call","modules":2,"references":8,"symbol":"l_Lean_Meta_Tactic_BVDecide_elabBVDecideTypes"},
+{"boxed":"l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.sat.solver","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_BVDecide_sat_solver"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.symIntToBitVecExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt"}
+]}

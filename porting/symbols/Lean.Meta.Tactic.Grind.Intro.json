@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Grind.Intro", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Tactic.Grind.Intro","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Tactic_Grind_Intro"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Grind.Action.assertAll._boxed","form":"closure","modules":3,"references":3,"symbol":"l_Lean_Meta_Grind_Action_assertAll___boxed"},
+{"boxed":"l_Lean_Meta_Grind_Action_assertAll___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Action.assertAll._redArg","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_Grind_Action_assertAll___redArg"},
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Grind.Action.intros._boxed","form":"closure","modules":6,"references":7,"symbol":"l_Lean_Meta_Grind_Action_intros___boxed"},
+{"boxed":"l_Lean_Meta_Grind_Solvers_mkAction___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Solvers.mkAction","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Solvers_mkAction"},
+{"boxed":"l_Lean_Meta_Grind_preprocessHypothesis___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.preprocessHypothesis","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_preprocessHypothesis"}
+]}

@@ -1,0 +1,22 @@
+{"module": "Lean.Meta.Tactic.Apply", "symbols": [
+{"boxed":null,"by_library":{"Aesop":3,"Lean":10,"Mathlib":3},"decl":"Lean.Meta.Tactic.Apply","form":"init","modules":16,"references":16,"symbol":"initialize_Lean_Meta_Tactic_Apply"},
+{"boxed":"l_Lean_MVarId_apply___boxed","by_library":{"Aesop":3,"Batteries":2,"Lean":32,"Mathlib":58},"decl":"Lean.MVarId.apply","form":"call","modules":33,"references":95,"symbol":"l_Lean_MVarId_apply"},
+{"boxed":"l_Lean_MVarId_applyConst___boxed","by_library":{"Lean":8,"Mathlib":16},"decl":"Lean.MVarId.applyConst","form":"call","modules":11,"references":24,"symbol":"l_Lean_MVarId_applyConst"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.MVarId.applyConst._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_MVarId_applyConst___boxed"},
+{"boxed":"l_Lean_MVarId_applyN___boxed","by_library":{"Lean":2},"decl":"Lean.MVarId.applyN","form":"call","modules":2,"references":2,"symbol":"l_Lean_MVarId_applyN"},
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.MVarId.apply._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_MVarId_apply___boxed"},
+{"boxed":"l_Lean_MVarId_exfalso___boxed","by_library":{"Lean":11,"Mathlib":3},"decl":"Lean.MVarId.exfalso","form":"call","modules":10,"references":14,"symbol":"l_Lean_MVarId_exfalso"},
+{"boxed":"l_Lean_MVarId_iffOfEq___boxed","by_library":{"Mathlib":2},"decl":"Lean.MVarId.iffOfEq","form":"call","modules":2,"references":2,"symbol":"l_Lean_MVarId_iffOfEq"},
+{"boxed":"l_Lean_MVarId_nthConstructor___boxed","by_library":{"Lean":2,"Mathlib":2},"decl":"Lean.MVarId.nthConstructor","form":"call","modules":2,"references":4,"symbol":"l_Lean_MVarId_nthConstructor"},
+{"boxed":"l_Lean_MVarId_proofIrrelHeq___boxed","by_library":{"Mathlib":3},"decl":"Lean.MVarId.proofIrrelHeq","form":"call","modules":2,"references":3,"symbol":"l_Lean_MVarId_proofIrrelHeq"},
+{"boxed":"l_Lean_MVarId_propext___boxed","by_library":{"Mathlib":1},"decl":"Lean.MVarId.propext","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_propext"},
+{"boxed":"l_Lean_MVarId_splitAndCore___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.splitAndCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_splitAndCore"},
+{"boxed":"l_Lean_MVarId_subsingletonElim___boxed","by_library":{"Mathlib":1},"decl":"Lean.MVarId.subsingletonElim","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_subsingletonElim"},
+{"boxed":"l_Lean_Meta_appendParentTag___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.appendParentTag","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_appendParentTag"},
+{"boxed":"l_Lean_Meta_postprocessAppMVars___boxed","by_library":{"Lean":1,"Mathlib":2},"decl":"Lean.Meta.postprocessAppMVars","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_postprocessAppMVars"},
+{"boxed":"l_Lean_Meta_synthAppInstances___boxed","by_library":{"Aesop":2,"Mathlib":8},"decl":"Lean.Meta.synthAppInstances","form":"call","modules":7,"references":10,"symbol":"l_Lean_Meta_synthAppInstances"},
+{"boxed":"l_Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0___redArg___boxed","by_library":{"Mathlib":1},"decl":"Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0___redArg"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1___redArg"},
+{"boxed":"l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_MVarId_applyN_spec__1_spec__1___boxed","by_library":{"Mathlib":1},"decl":"Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.MVarId.applyN.spec_1.spec_1","form":"call","modules":1,"references":1,"symbol":"l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_MVarId_applyN_spec__1_spec__1"},
+{"boxed":"l___private_Lean_Meta_Tactic_Apply_0__Lean_Meta_reorderGoals___boxed","by_library":{"Mathlib":1},"decl":"_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.reorderGoals","form":"call","modules":1,"references":1,"symbol":"l___private_Lean_Meta_Tactic_Apply_0__Lean_Meta_reorderGoals"}
+]}

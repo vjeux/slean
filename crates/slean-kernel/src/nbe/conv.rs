@@ -1,0 +1,838 @@
+//! Definitional equality of values. Follows Lean 4's `is_def_eq_core` (v4.36.0, as ported
+//! in [`crate::tc`]): quick checks, an argument probe for a common head, `whnf_core`,
+//! proof irrelevance, lazy delta reduction by definitional height, then congruence, eta,
+//! structure eta, string literal expansion and unit-like types.
+
+use slean_term::decl::*;
+use slean_term::*;
+
+use super::Vk;
+use super::value::*;
+use crate::tc::{R, reject};
+
+enum Status {
+    Continue,
+    Unknown,
+    Equal,
+    Diff,
+}
+
+/// Lean's `compare` on reducibility hints: negative unfolds the left side.
+fn compare_hints(h1: ReducibilityHints, h2: ReducibilityHints) -> i32 {
+    use ReducibilityHints::*;
+    match (h1, h2) {
+        (Regular(a), Regular(b)) => {
+            if a == b {
+                0
+            } else if a > b {
+                -1
+            } else {
+                1
+            }
+        }
+        (Opaque, Opaque) | (Abbrev, Abbrev) => 0,
+        (Opaque, _) => 1,
+        (_, Opaque) => -1,
+        (Abbrev, _) => -1,
+        (_, Abbrev) => 1,
+    }
+}
+
+#[inline]
+fn pair(a: V, b: V) -> (u32, u32) {
+    if a.0 <= b.0 { (a.0, b.0) } else { (b.0, a.0) }
+}
+
+/// Steps for comparing the arguments of two applications of the same abbreviation or
+/// opaque constant before unfolding them.
+const ABBREV_PROBE: u64 = 1024;
+
+/// Steps for comparing the arguments of two applications of the same regular definition
+/// before reducing either side ([`Vk::def_eq_core`]).
+const EARLY_PROBE: u64 = 16384;
+
+/// Forms lazy delta keeps from the side it unfolds, to meet the other side on a shared
+/// head (nano-lean's `met_past`).
+const PAST: usize = 4;
+
+/// Steps for comparing the arguments of a form lazy delta unfolded through with the other
+/// side, when it lands on the same head.
+const PAST_PROBE: u64 = 1 << 10;
+
+/// The forms one lazy delta run unfolded through, with the side each came from
+/// (`true`: the right).
+type Past = smallvec::SmallVec<[(bool, V); PAST]>;
+
+impl Vk<'_> {
+    /// Definitional equality.
+    pub(super) fn def_eq(&mut self, t: V, s: V) -> R<bool> {
+        if t == s {
+            return Ok(true);
+        }
+        let key = pair(t, s);
+        stat!(self.def_eqs);
+        if let Some(&r) = self.deq_memo.get(&key)
+            && (r || !self.eager)
+        {
+            return Ok(r);
+        }
+        stat!(self.def_eq_misses);
+        self.guard()?;
+        self.tick()?;
+        let r = self.def_eq_core(t, s)?;
+        if !self.eager {
+            self.deq_memo.insert(key, r);
+        }
+        Ok(r)
+    }
+
+    fn quick(&mut self, t: V, s: V) -> R<Option<bool>> {
+        if t == s {
+            return Ok(Some(true));
+        }
+        if let Some(&true) = self.deq_memo.get(&pair(t, s)) {
+            return Ok(Some(true));
+        }
+        // No structural comparison of the two values (Lean's `==` with its equivalence
+        // manager): applications go to lazy delta, which compares the arguments of a
+        // common definition and meets the forms it unfolded through ([`Vk::met_past`]),
+        // and to `def_eq_app`, whose argument comparisons are remembered; two closures go
+        // to `def_eq_binding`.
+        let (nt, ns) = (self.node(t), self.node(s));
+        let binder = |g: Tag| matches!(g, Tag::Pi | Tag::PiTyped);
+        let lit = |g: Tag| matches!(g, Tag::Nat | Tag::NatBig | Tag::Str);
+        Ok(match (nt.tag, ns.tag) {
+            (Tag::Lam, Tag::Lam) => Some(self.def_eq_binding(t, s)?),
+            (a, b) if binder(a) && binder(b) => Some(self.def_eq_binding(t, s)?),
+            (Tag::Sort, Tag::Sort) => Some(self.level_equiv(LevelId(nt.a), LevelId(ns.a))),
+            (a, b) if lit(a) && lit(b) => Some(false),
+            _ => None,
+        })
+    }
+
+    /// Both sides are lambdas, or both are `Pi`s: domains, then bodies under a shared
+    /// free variable.
+    fn def_eq_binding(&mut self, mut t: V, mut s: V) -> R<bool> {
+        let lam = self.tag(t) == Tag::Lam;
+        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let r = loop {
+            let dt = self.dom(t)?;
+            let ds = self.dom(s)?;
+            if dt != ds && !self.def_eq(dt, ds)? {
+                break Ok(false);
+            }
+            let x = if self.uses_arg(t) || self.uses_arg(s) {
+                let x = self.open_local(ds, V::NONE);
+                opened.push(x);
+                x
+            } else {
+                self.w.dummy
+            };
+            t = self.inst(t, x)?;
+            s = self.inst(s, x)?;
+            let same = if lam {
+                self.tag(t) == Tag::Lam && self.tag(s) == Tag::Lam
+            } else {
+                matches!(self.tag(t), Tag::Pi | Tag::PiTyped)
+                    && matches!(self.tag(s), Tag::Pi | Tag::PiTyped)
+            };
+            if !same {
+                break self.def_eq(t, s);
+            }
+        };
+        for x in opened {
+            self.close(x);
+        }
+        r
+    }
+
+    fn def_eq_core(&mut self, t: V, s: V) -> R<bool> {
+        if let Some(r) = self.quick(t, s)? {
+            return Ok(r);
+        }
+        if (!self.open(t) || self.eager) && self.is_const(s, self.names.bool_true) {
+            if self.debug {
+                self.debug_ctx.push("bool-true");
+            }
+            let w = self.whnf(t)?;
+            if self.debug {
+                self.debug_ctx.pop();
+            }
+            if self.is_const(w, self.names.bool_true) {
+                return Ok(true);
+            }
+        }
+        // Two applications of the same definition: their arguments first, within a budget
+        // (nano-lean's early argument probe), before reducing either side.
+        if let (Some((a, la, ka)), Some((b, lb, kb))) = (self.const_head(t), self.const_head(s))
+            && a == b
+            && ka == kb
+            && ka > 0
+            && let Some((_, h)) = self.delta_info(t)
+            && self.levels_equiv(la, lb)
+        {
+            let key = pair(t, s);
+            if !self.deq_fail.contains(&key) {
+                let budget = match h {
+                    ReducibilityHints::Regular(_) => EARLY_PROBE,
+                    _ => ABBREV_PROBE,
+                };
+                if self.probe(budget, |k| k.def_eq_args(t, s))? == Some(true) {
+                    return Ok(true);
+                }
+                self.deq_fail.insert(key);
+            }
+        }
+        let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core(t))?;
+        let mut s_n = self.whnf_core(s)?;
+        if (t_n != t || s_n != s)
+            && let Some(r) = self.quick(t_n, s_n)?
+        {
+            return Ok(r);
+        }
+        if let Some(r) = self.proof_irrel(t_n, s_n)? {
+            return Ok(r);
+        }
+        if let Some(r) = self.lazy_delta(&mut t_n, &mut s_n)? {
+            return Ok(r);
+        }
+        let (nt, ns) = (self.node(t_n), self.node(s_n));
+        if nt.tag == Tag::Const
+            && ns.tag == Tag::Const
+            && nt.a == ns.a
+            && self.levels_equiv(LevelsId(nt.b), LevelsId(ns.b))
+        {
+            return Ok(true);
+        }
+        if nt.tag == Tag::FVar && ns.tag == Tag::FVar && nt.a == ns.a {
+            return Ok(true);
+        }
+        if nt.tag == Tag::Proj
+            && ns.tag == Tag::Proj
+            && nt.a == ns.a
+            && nt.b == ns.b
+            && self.lazy_delta_proj(V(nt.c), V(ns.c), NameId(nt.a), nt.b)?
+        {
+            return Ok(true);
+        }
+        let t_nn = super::dbg_scope!(self, "whnf_core2", self.whnf_core(t_n))?;
+        let s_nn = self.whnf_core(s_n)?;
+        if t_nn != t_n || s_nn != s_n {
+            return self.def_eq_core(t_nn, s_nn);
+        }
+        if self.def_eq_app(t_n, s_n)? {
+            return Ok(true);
+        }
+        if self.eta(t_n, s_n)? || self.eta(s_n, t_n)? {
+            return Ok(true);
+        }
+        if self.eta_struct(t_n, s_n)? || self.eta_struct(s_n, t_n)? {
+            return Ok(true);
+        }
+        if let Some(r) = self.string_lit_expansion(t_n, s_n)? {
+            return Ok(r);
+        }
+        if let Some(r) = self.string_lit_expansion(s_n, t_n)? {
+            return Ok(r);
+        }
+        self.unit_like(t_n, s_n)
+    }
+
+    /// Whether a value is certainly not a proof, so that proof irrelevance needs no type
+    /// inference (nano-lean's `statically_not_proof`): a sort, a Pi type or a literal; an
+    /// application of a constant whose type, past its arguments, is a sort (a type); or
+    /// one whose type's head is a constant of a sort above `Prop` (data); or a local of
+    /// such a type.
+    fn statically_not_proof(&self, v: V) -> bool {
+        match self.tag(v) {
+            Tag::Sort | Tag::Pi | Tag::PiTyped | Tag::Nat | Tag::NatBig | Tag::Str => true,
+            Tag::Const | Tag::App => {
+                let Some((c, _, k)) = self.const_head(v) else {
+                    return false;
+                };
+                let Some(d) = self.decl(c) else {
+                    return false;
+                };
+                let Some(ty) = self.strip_pis(d.cval().ty, k) else {
+                    return false;
+                };
+                if self.ex(ty).kind() == ExprKind::Sort {
+                    return true;
+                }
+                self.type_of_data(ty)
+            }
+            Tag::FVar => {
+                let ty = self.lctx[self.node(v).a as usize].ty;
+                match self.tag(ty) {
+                    Tag::Sort => true,
+                    Tag::Const | Tag::App => self.const_head(ty).is_some_and(|(c, _, k)| {
+                        self.decl(c).is_some_and(|d| {
+                            self.strip_pis(d.cval().ty, k)
+                                .is_some_and(|s| self.positive_sort(s))
+                        })
+                    }),
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether term `ty` is an application of a constant whose type, past its arguments,
+    /// is a sort above `Prop` (so a value of type `ty` is data, not a proof).
+    fn type_of_data(&self, ty: ExprId) -> bool {
+        let mut h = ty;
+        let mut k = 0u32;
+        while let ExprView::App(f, _) = self.ex(h).view() {
+            h = f;
+            k += 1;
+        }
+        let ExprView::Const(n, _) = self.ex(h).view() else {
+            return false;
+        };
+        self.decl(n).is_some_and(|d| {
+            self.strip_pis(d.cval().ty, k)
+                .is_some_and(|s| self.positive_sort(s))
+        })
+    }
+
+    /// Term `ty` past `k` Pi binders, if it has them.
+    fn strip_pis(&self, mut ty: ExprId, k: u32) -> Option<ExprId> {
+        for _ in 0..k {
+            let ExprView::Pi(_, _, b, _) = self.ex(ty).view() else {
+                return None;
+            };
+            ty = b;
+        }
+        Some(ty)
+    }
+
+    /// Whether term `s` is a sort whose level is never zero.
+    fn positive_sort(&self, s: ExprId) -> bool {
+        let ExprView::Sort(l) = self.ex(s).view() else {
+            return false;
+        };
+        self.positive_level(l)
+    }
+
+    fn positive_level(&self, l: LevelId) -> bool {
+        match self.st.level_view(l) {
+            LevelView::Succ(_) => true,
+            LevelView::Max(a, b) => self.positive_level(a) || self.positive_level(b),
+            LevelView::IMax(_, b) => self.positive_level(b),
+            _ => false,
+        }
+    }
+
+    fn proof_irrel(&mut self, t: V, s: V) -> R<Option<bool>> {
+        if self.statically_not_proof(t) {
+            return Ok(None);
+        }
+        let tt = super::dbg_scope!(self, "proof-irrel", self.type_of(t))?;
+        if !self.is_prop(tt)? {
+            return Ok(None);
+        }
+        let st = self.type_of(s)?;
+        Ok(Some(self.def_eq(tt, st)?))
+    }
+
+    fn is_nat_zero(&self, v: V) -> bool {
+        v == self.w.nat_zero || self.nat_small(v) == Some(0)
+    }
+
+    fn nat_pred(&mut self, v: V) -> Option<V> {
+        let n = self.node(v);
+        match n.tag {
+            Tag::Nat => {
+                let x = u64::from(n.a) | (u64::from(n.b) << 32);
+                (x > 0).then(|| self.mk_nat_small(x - 1))
+            }
+            Tag::NatBig => {
+                let x = self.big(n.a).clone() - 1u32;
+                Some(self.mk_nat(&x))
+            }
+            Tag::App if n.c == 1 && V(n.a) == self.w.nat_succ => Some(self.arg(v, 0)),
+            _ => None,
+        }
+    }
+
+    fn def_eq_offset(&mut self, t: V, s: V) -> R<Option<bool>> {
+        if self.is_nat_zero(t) && self.is_nat_zero(s) {
+            return Ok(Some(true));
+        }
+        let pt = self.nat_pred(t);
+        let ps = self.nat_pred(s);
+        if let (Some(a), Some(b)) = (pt, ps) {
+            return Ok(Some(self.def_eq_core(a, b)?));
+        }
+        Ok(None)
+    }
+
+    /// `try_unfold_proj_app`: a projection (applied or not) at the head reduces.
+    fn unfold_proj_app(&mut self, v: V) -> R<Option<V>> {
+        let (h, _) = self.head(v);
+        if self.tag(h) == Tag::Proj {
+            let n = self.whnf_core(v)?;
+            return Ok((n != v).then_some(n));
+        }
+        Ok(None)
+    }
+
+    fn unfold_whnf_core(&mut self, v: V) -> R<V> {
+        match self.unfold(v)? {
+            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core(u)),
+            None => reject("internal error: a delta head that does not unfold"),
+        }
+    }
+
+    fn lazy_delta_step(&mut self, t_n: &mut V, s_n: &mut V, past: &mut Past) -> R<Status> {
+        if self.debug {
+            self.debug_pairs.push((*t_n, *s_n));
+        }
+        let r = self.lazy_delta_step_in(t_n, s_n, past);
+        if self.debug {
+            self.debug_pairs.pop();
+        }
+        r
+    }
+
+    /// Remembers `v`, a side about to be unfolded, for [`Vk::met_past`]: only an
+    /// application of a regular definition (the ones whose arguments Lean compares).
+    fn remember(&self, past: &mut Past, right: bool, v: V, h: ReducibilityHints) {
+        if past.len() < PAST
+            && matches!(h, ReducibilityHints::Regular(_))
+            && self.const_head(v).is_some_and(|(_, _, k)| k > 0)
+        {
+            past.push((right, v));
+        }
+    }
+
+    /// A side that lands on the head of a form the other side unfolded through meets that
+    /// earlier form, which reduces to the other side, so equal arguments there settle the
+    /// comparison (compared within a budget, and remembered when they differ).
+    #[cold]
+    #[inline(never)]
+    fn met_past(&mut self, t: V, s: V, past: &Past) -> R<bool> {
+        for &(right, p) in past.iter() {
+            let cur = if right { t } else { s };
+            if let (Some((a, la, ka)), Some((b, lb, kb))) =
+                (self.const_head(cur), self.const_head(p))
+                && a == b
+                && ka == kb
+                && self.levels_equiv(la, lb)
+            {
+                let key = pair(cur, p);
+                if self.deq_fail.contains(&key) {
+                    continue;
+                }
+                if self.probe(PAST_PROBE, |k| k.def_eq_args(cur, p))? == Some(true) {
+                    return Ok(true);
+                }
+                self.deq_fail.insert(key);
+            }
+        }
+        Ok(false)
+    }
+
+    fn lazy_delta_step_in(&mut self, t_n: &mut V, s_n: &mut V, past: &mut Past) -> R<Status> {
+        if crate::trace_delta() {
+            let h = |c: &Self, v: V| {
+                let (hd, k) = c.head(v);
+                let n = c.node(hd);
+                let name = if n.tag == Tag::Const {
+                    c.name_str(NameId(n.a))
+                } else {
+                    format!("{:?}", n.tag)
+                };
+                format!("{name} {k}")
+            };
+            let hint = |c: &Self, v: V| c.delta_info(v).map(|(_, h)| format!("{h:?}"));
+            eprintln!(
+                "delta {} =?= {} [{:?} {:?}] #{} #{}",
+                h(self, *t_n),
+                h(self, *s_n),
+                hint(self, *t_n),
+                hint(self, *s_n),
+                t_n.0,
+                s_n.0
+            );
+            if std::env::var_os("SLEAN_TRACE_PP").is_some() {
+                eprintln!("    {}\n    {}", self.pp(*t_n, 6), self.pp(*s_n, 6));
+            }
+        }
+        let ht = self.delta_info(*t_n).map(|(_, h)| h);
+        let hs = self.delta_info(*s_n).map(|(_, h)| h);
+        if !past.is_empty() && self.met_past(*t_n, *s_n, past)? {
+            return Ok(Status::Equal);
+        }
+        match (ht, hs) {
+            (None, None) => return Ok(Status::Unknown),
+            (Some(_), None) => {
+                if let Some(s2) = self.unfold_proj_app(*s_n)? {
+                    *s_n = s2;
+                } else {
+                    *t_n = self.unfold_whnf_core(*t_n)?;
+                }
+            }
+            (None, Some(_)) => {
+                if let Some(t2) = self.unfold_proj_app(*t_n)? {
+                    *t_n = t2;
+                } else {
+                    *s_n = self.unfold_whnf_core(*s_n)?;
+                }
+            }
+            (Some(ht), Some(hs)) => {
+                let c = compare_hints(ht, hs);
+                if c < 0 {
+                    self.remember(past, false, *t_n, ht);
+                    *t_n = self.unfold_whnf_core(*t_n)?;
+                } else if c > 0 {
+                    self.remember(past, true, *s_n, hs);
+                    *s_n = self.unfold_whnf_core(*s_n)?;
+                } else {
+                    // Lean compares the arguments of a common head first only for regular
+                    // definitions.
+                    if let (Some((ct, lt, kt)), Some((cs, ls, ks))) =
+                        (self.const_head(*t_n), self.const_head(*s_n))
+                        && kt > 0
+                        && ks > 0
+                        && ct == cs
+                    {
+                        let regular = matches!(ht, ReducibilityHints::Regular(_));
+                        let key = pair(*t_n, *s_n);
+                        if regular && !self.deq_fail.contains(&key) {
+                            if self.levels_equiv(lt, ls) && self.def_eq_args(*t_n, *s_n)? {
+                                return Ok(Status::Equal);
+                            }
+                            self.deq_fail.insert(key);
+                        } else if !regular
+                            && !self.deq_fail.contains(&key)
+                            && self.levels_equiv(lt, ls)
+                        {
+                            // Lean unfolds abbreviations and opaque heads without looking at
+                            // their arguments; comparing them first, on a small budget, finds
+                            // the common case where they are equal before both sides are
+                            // unfolded (nano-lean's argument probe).
+                            let (t0, s0) = (*t_n, *s_n);
+                            let r = self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))?;
+                            if r == Some(true) {
+                                return Ok(Status::Equal);
+                            }
+                            self.deq_fail.insert(key);
+                        }
+                    }
+                    *t_n = self.unfold_whnf_core(*t_n)?;
+                    *s_n = self.unfold_whnf_core(*s_n)?;
+                }
+            }
+        }
+        Ok(match self.quick(*t_n, *s_n)? {
+            Some(true) => Status::Equal,
+            Some(false) => Status::Diff,
+            None => Status::Continue,
+        })
+    }
+
+    /// `lazy_delta_reduction`; updates both sides even when it returns `None`.
+    fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V) -> R<Option<bool>> {
+        let mut past = Past::new();
+        loop {
+            if let Some(r) = self.def_eq_offset(*t_n, *s_n)? {
+                return Ok(Some(r));
+            }
+            if (!self.open(*t_n) && !self.open(*s_n)) || self.eager {
+                if self.debug {
+                    self.debug_ctx.push("lazy-nat");
+                }
+                let rt = self.reduce_nat(*t_n);
+                if self.debug {
+                    self.debug_ctx.pop();
+                }
+                if let Some(tv) = rt? {
+                    return Ok(Some(self.def_eq_core(tv, *s_n)?));
+                } else if let Some(sv) = self.reduce_nat(*s_n)? {
+                    return Ok(Some(self.def_eq_core(*t_n, sv)?));
+                }
+            }
+            match self.lazy_delta_step(t_n, s_n, &mut past)? {
+                Status::Continue => {}
+                Status::Unknown => return Ok(None),
+                Status::Equal => return Ok(Some(true)),
+                Status::Diff => return Ok(Some(false)),
+            }
+        }
+    }
+
+    /// `lazy_delta_proj_reduction`: `t.i =?= s.i` by unfolding the structures lazily.
+    fn lazy_delta_proj(&mut self, mut t_n: V, mut s_n: V, sname: NameId, idx: u32) -> R<bool> {
+        let mut past = Past::new();
+        loop {
+            match self.lazy_delta_step(&mut t_n, &mut s_n, &mut past)? {
+                Status::Continue => {}
+                Status::Equal => return Ok(true),
+                Status::Unknown | Status::Diff => {
+                    if let Some(t) = self.reduce_proj_core(sname, idx, t_n)?
+                        && let Some(s) = self.reduce_proj_core(sname, idx, s_n)?
+                    {
+                        return self.def_eq_core(t, s);
+                    }
+                    return self.def_eq_core(t_n, s_n);
+                }
+            }
+        }
+    }
+
+    /// The arguments of two applications with the same number of arguments, pairwise, first
+    /// to last (Lean goes last to first; this order lets a function argument be found equal,
+    /// and remembered, before the structures built from it are compared).
+    fn def_eq_args(&mut self, t: V, s: V) -> R<bool> {
+        let ta = self.args(t);
+        let sa = self.args(s);
+        if ta.len() != sa.len() {
+            return Ok(false);
+        }
+        let mask = match self.const_head(t) {
+            Some((c, _, k)) => self.relevant_args(c, k),
+            None => u64::MAX,
+        };
+        for (i, (&a, &b)) in ta.iter().zip(&sa).enumerate() {
+            if i < 64 && mask >> i & 1 == 0 {
+                continue;
+            }
+            if !self.def_eq(a, b)? {
+                if crate::trace_delta() {
+                    eprintln!(
+                        "args: arg {i} differs: {} =?= {}",
+                        self.pp(a, 3),
+                        self.pp(b, 3)
+                    );
+                }
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The arguments (of the first 64) that two applications of constant `c` to `k`
+    /// arguments must agree on to be equal, as a mask (nano-lean's `relevant`). An
+    /// argument the definition's body does not mention is not one: both sides unfold to
+    /// the same term whatever it is. Nor is a proof whose proposition mentions only
+    /// arguments that are compared: equal propositions have equal proofs. Comparing only
+    /// these arguments decides equality when they agree and decides nothing when they
+    /// do not.
+    pub(super) fn relevant_args(&mut self, c: NameId, k: u32) -> u64 {
+        if let Some(&m) = self.arg_masks.get(&(c.0, k)) {
+            return m;
+        }
+        let k64 = k.min(64);
+        let all = if k64 == 64 {
+            u64::MAX
+        } else {
+            (1u64 << k64) - 1
+        };
+        let mut mask = all;
+        let Some(d) = self.decl(c) else {
+            return mask;
+        };
+        let value = match d {
+            ConstantInfo::Defn(x) if self.nat_op(c).is_none() => Some(x.value),
+            ConstantInfo::Thm(x) => Some(x.value),
+            _ => None,
+        };
+        if let Some(mut body) = value {
+            let mut consumed = 0u32;
+            while consumed < k64
+                && let ExprView::Lam(_, _, b, _) = self.ex(body).view()
+            {
+                body = b;
+                consumed += 1;
+            }
+            let sup = self.support(body);
+            if sup != u64::MAX {
+                let mut used = 0u64;
+                let mut m = sup;
+                while m != 0 {
+                    let j = m.trailing_zeros();
+                    m &= m - 1;
+                    if j < consumed {
+                        used |= 1 << (consumed - 1 - j);
+                    }
+                }
+                let lams = if consumed == 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << consumed) - 1
+                };
+                mask = (mask & !lams) | used;
+            }
+        }
+        let mut ty = d.cval().ty;
+        let mut doms: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
+        for i in 0..k64 {
+            let ExprView::Pi(_, dom, b, _) = self.ex(ty).view() else {
+                break;
+            };
+            if mask >> i & 1 == 1 && self.is_prop_type(dom, &mut doms) {
+                // The proposition's variables: arguments `i - 1 - j`, all compared.
+                let s = self.support(dom);
+                let compared = s != u64::MAX && {
+                    let mut ok = true;
+                    let mut m = s;
+                    while m != 0 {
+                        let j = m.trailing_zeros();
+                        m &= m - 1;
+                        if j >= i || mask >> (i - 1 - j) & 1 == 0 {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    ok
+                };
+                if compared {
+                    mask &= !(1 << i);
+                }
+            }
+            doms.push(dom);
+            ty = b;
+        }
+        self.arg_masks.insert((c.0, k), mask);
+        mask
+    }
+
+    /// Whether term `e` (under binders whose types are `doms`, innermost last) is a
+    /// proposition, judging by its head's declared type (nano-lean's `prop_type`).
+    fn is_prop_type(&self, e: ExprId, doms: &mut smallvec::SmallVec<[ExprId; 16]>) -> bool {
+        if let ExprView::Pi(_, d, b, _) = self.ex(e).view() {
+            doms.push(d);
+            let r = self.is_prop_type(b, doms);
+            doms.pop();
+            return r;
+        }
+        let mut h = e;
+        let mut nargs = 0u32;
+        while let ExprView::App(f, _) = self.ex(h).view() {
+            h = f;
+            nargs += 1;
+        }
+        let ty = match self.ex(h).view() {
+            ExprView::Const(n, _) => match self.decl(n) {
+                Some(d) => d.cval().ty,
+                None => return false,
+            },
+            ExprView::BVar(idx) => match doms.len().checked_sub(idx as usize + 1) {
+                Some(i) => doms[i],
+                None => return false,
+            },
+            _ => return false,
+        };
+        self.strip_pis(ty, nargs).is_some_and(|s| {
+            matches!(self.ex(s).view(), ExprView::Sort(l) if matches!(self.st.level_view(l), LevelView::Zero))
+        })
+    }
+
+    /// `is_def_eq_app`: same head and pairwise equal arguments.
+    fn def_eq_app(&mut self, t: V, s: V) -> R<bool> {
+        let (nt, ns) = (self.node(t), self.node(s));
+        if nt.tag != Tag::App || ns.tag != Tag::App || nt.c != ns.c {
+            return Ok(false);
+        }
+        let (ht, hs) = (V(nt.a), V(ns.a));
+        if !self.def_eq(ht, hs)? {
+            return Ok(false);
+        }
+        let ta = self.args(t);
+        let sa = self.args(s);
+        let mask = match self.const_head(t) {
+            Some((c, _, k)) => self.relevant_args(c, k),
+            None => u64::MAX,
+        };
+        for (i, (&a, &b)) in ta.iter().zip(&sa).enumerate() {
+            if i < 64 && mask >> i & 1 == 0 {
+                continue;
+            }
+            if !self.def_eq(a, b)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Lambda eta: `t` a lambda, `s` not.
+    fn eta(&mut self, t: V, s: V) -> R<bool> {
+        if self.tag(t) != Tag::Lam || self.tag(s) == Tag::Lam {
+            return Ok(false);
+        }
+        let st = self.type_of(s)?;
+        let s_type = self.whnf(st)?;
+        if !matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
+            return Ok(false);
+        }
+        let d = V(self.node(s_type).d);
+        let dt = self.dom(t)?;
+        if dt != d && !self.def_eq(dt, d)? {
+            return Ok(false);
+        }
+        let x = self.open_local(d, V::NONE);
+        let r = (|| {
+            let a = self.inst(t, x)?;
+            let b = self.apply(s, &[x])?;
+            self.def_eq(a, b)
+        })();
+        self.close(x);
+        r
+    }
+
+    /// Structure eta: `s` a constructor application of a non-recursive structure.
+    fn eta_struct(&mut self, t: V, s: V) -> R<bool> {
+        let Some((c, _, k)) = self.const_head(s) else {
+            return Ok(false);
+        };
+        let Some(ConstantInfo::Ctor(cv)) = self.decl(c) else {
+            return Ok(false);
+        };
+        if k != cv.num_params + cv.num_fields || self.structure_ctor(cv.induct).is_none() {
+            return Ok(false);
+        }
+        let (np, induct) = (cv.num_params as usize, cv.induct);
+        let tt = self.type_of(t)?;
+        let ts = self.type_of(s)?;
+        if !self.def_eq(tt, ts)? {
+            return Ok(false);
+        }
+        let args = self.args(s);
+        for (i, &a) in args.iter().enumerate().skip(np) {
+            let p = self.proj(induct, (i - np) as u32, t);
+            if !self.def_eq(p, a)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn string_lit_expansion(&mut self, t: V, s: V) -> R<Option<bool>> {
+        if self.tag(t) == Tag::Str
+            && let Some((c, _, 1)) = self.const_head(s)
+            && c == self.names.string_of_list
+        {
+            let e = self.str_to_ctor(t)?;
+            let w = self.whnf(e)?;
+            return Ok(Some(self.def_eq_core(w, s)?));
+        }
+        Ok(None)
+    }
+
+    /// `is_def_eq_unit_like`: values of a structure without fields are equal.
+    fn unit_like(&mut self, t: V, s: V) -> R<bool> {
+        let tt = self.type_of(t)?;
+        let t_type = self.whnf(tt)?;
+        let Some((i, _, _)) = self.const_head(t_type) else {
+            return Ok(false);
+        };
+        match self.structure_ctor(i) {
+            Some(cv) if cv.num_fields == 0 => {}
+            _ => return Ok(false),
+        }
+        let ts = self.type_of(s)?;
+        self.def_eq_core(t_type, ts)
+    }
+}

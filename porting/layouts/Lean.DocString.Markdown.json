@@ -1,0 +1,4 @@
+{"module": "Lean.DocString.Markdown", "types": [
+{"ctors":[{"built_by":{"Lean.DocString.Markdown":17,"Lean.Elab.DocString":4,"Lean.Elab.Tactic.Doc":8},"ctor":"Lean.Doc.MarkdownM.InlineCtx.mk","field_reads":{"inBold":{"Lean.DocString.Markdown":6,"Lean.Elab.DocString":3,"Lean.Elab.Tactic.Doc":3},"inEmph":{"Lean.DocString.Markdown":6,"Lean.Elab.DocString":3,"Lean.Elab.Tactic.Doc":3},"inLink":{"Lean.DocString.Markdown":6,"Lean.Elab.DocString":3,"Lean.Elab.Tactic.Doc":3}},"fields":["inEmph","inBold","inLink"],"matched_by":{"Lean.DocString.Markdown":6,"Lean.Elab.DocString":3,"Lean.Elab.Tactic.Doc":3}}],"type":"Lean.Doc.MarkdownM.InlineCtx"},
+{"ctors":[{"built_by":{"Lean.DocString.Markdown":6},"ctor":"Lean.Doc.MdRendererState.mk","field_reads":{"current":{"Lean.DocString.Markdown":5},"imported":{"Lean.DocString.Markdown":3}},"fields":["imported","current"],"matched_by":{"Lean.DocString.Markdown":5}}],"type":"Lean.Doc.MdRendererState"}
+]}

@@ -1,0 +1,102 @@
+//! Tests of the generated safe views: constructors take owned values and
+//! read back through checked views; a wrong shape panics instead of reading out of bounds.
+
+use lean_obj::{LArray, LString, Lean, Nat, Obj, Value};
+use lean_types::init::prelude::{SourceInfo, Syntax, SyntaxView};
+use lean_types::lean::data::position::Position;
+use lean_types::prelude::*;
+use lean_types::{Boxed, List, Option, Prod};
+
+// Init is not linked: the runtime's panic path needs this symbol.
+#[unsafe(no_mangle)]
+pub extern "C" fn lean_io_eprintln(
+    _s: *mut slean_rt::lean::lean_object,
+) -> *mut slean_rt::lean::lean_object {
+    slean_rt::lean::lean_box(0)
+}
+
+/// spec 026 FR2, FR5: owned-only constructors, getters, and updates that leave other holders' values alone.
+#[test]
+fn structure_constructor_getters_and_updates() {
+    let p = Position::mk(Nat::small(3), Nat::small(14));
+    assert_eq!(
+        (p.line().to_small(), p.column().to_small()),
+        (Some(3), Some(14))
+    );
+    let shared = p.clone();
+    let q = p.with_column(Nat::small(15));
+    assert_eq!(q.column().to_small(), Some(15));
+    // The other holder of the shared object keeps its value.
+    assert_eq!(shared.column().to_small(), Some(14));
+    let v = q.view();
+    assert_eq!(v.line.to_small(), Some(3));
+}
+
+/// spec 026 FR3: views destructure by checked shape.
+#[test]
+fn inductive_constructors_and_views() {
+    let a = Syntax::atom(SourceInfo::none(), LString::new("by"));
+    match a.view() {
+        SyntaxView::Atom { val, .. } => assert_eq!(val.as_str(), "by"),
+        _ => panic!("not an atom"),
+    }
+    assert!(matches!(Syntax::missing().view(), SyntaxView::Missing));
+    let args = LArray::from_vec(vec![a.clone(), Syntax::missing()]);
+    let n = Syntax::node(SourceInfo::none(), Lean::from_obj(Obj::boxed(0)), args);
+    match n.view() {
+        SyntaxView::Node { args, .. } => assert_eq!(args.len(), 2),
+        _ => panic!("not a node"),
+    }
+}
+
+/// spec 026 FR4: a wrong shape panics with the type's name.
+#[test]
+#[should_panic(expected = "Position: not a Position")]
+fn a_wrong_shape_panics() {
+    let s = LString::new("not a position").into_obj();
+    let _ = Lean::<lean_types::lean::data::position::kinds::Position>::from_obj(s).line();
+}
+
+/// spec 026 FR1: the hand-written containers.
+#[test]
+fn containers() {
+    let l: List<LString> = List::from_vec(vec![LString::new("a"), LString::new("b")]);
+    assert_eq!(l.iter().map(|s| s.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+    assert!(List::<LString>::nil().is_nil());
+    let o: Option<Nat> = Option::some(Nat::small(5));
+    assert_eq!(o.get().and_then(|n| n.to_small()), Some(5));
+    assert!(Option::<Nat>::none().get().is_none());
+    let p: Prod<Nat, LString> = Prod::new(Nat::small(1), LString::new("x"));
+    assert_eq!((p.fst().to_small(), p.snd().as_str()), (Some(1), "x"));
+    assert!(Boxed::<bool>::new(true).get());
+    assert_eq!(Boxed::<u64>::new(u64::MAX).get(), u64::MAX);
+    assert_eq!(Boxed::<f64>::new(2.5).get(), 2.5);
+    assert_eq!(Boxed::<u32>::new(7).get(), 7);
+    let _ = Obj::boxed(0);
+}
+
+/// spec 026 FR3: a structure whose fields are all erased (a `Prop`-valued class such as `LE`) is
+/// the boxed scalar of its constructor at runtime, which its view and `matches` accept.
+#[test]
+fn fieldless_structures_are_boxed_scalars() {
+    use lean_obj::Kind;
+    use lean_types::init::prelude::{LE, kinds};
+    let le: LE<lean_obj::Obj> = LE::mk();
+    assert_eq!(le.obj().unbox(), Some(0));
+    let _ = le.view();
+    assert!(kinds::LE::<lean_obj::Obj>::matches(le.obj()));
+}
+
+/// spec 026 FR10: a scalar field of a constructor with a `usize` field sits past it, where
+/// compiled Lean reads it (`GetGoToLocationParams` is a `GoToKind` and a `USize`).
+#[test]
+fn scalars_follow_usize_fields() {
+    use lean_types::lean::server::go_to::GoToKind;
+    use lean_types::lean::server::test::runner::GetGoToLocationParams;
+    let p = GetGoToLocationParams::mk(GoToKind::Type, 2);
+    assert_eq!((p.kind(), p.info()), (GoToKind::Type, 2));
+    let c = p.obj().ctor().expect("a constructor object");
+    assert_eq!((c.usize(0), c.u8(8)), (2, GoToKind::Type as u8));
+    let q = p.with_kind(GoToKind::Definition);
+    assert_eq!((q.kind(), q.info()), (GoToKind::Definition, 2));
+}
