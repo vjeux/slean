@@ -217,15 +217,25 @@ fn has_never_extract(m: &CompilerM<'_>, v: &LetValue) -> bool {
 pub fn decl_cse(m: &mut CompilerM<'_>, should_elim_fun_decls: bool, decl: Decl) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => {
-            let mut s = Cse {
-                should_elim_fun_decls,
-                map: FxHashMap::default(),
-                undo: Vec::new(),
-                subst: HashMapExt::empty(),
-            };
-            DeclValue::code(s.go(m, code)?)
+            DeclValue::code(code_cse(m, should_elim_fun_decls, code.clone())?)
         }
         DeclValueView::Extern { .. } => decl.value().clone(),
     };
     Ok(decl.with_value(value))
+}
+
+/// `Lean.Compiler.LCNF.Code.cse shouldElimFunDecls code`: `go code |>.run' {}`.
+pub fn code_cse(m: &mut CompilerM<'_>, should_elim_fun_decls: bool, code: Code) -> Res<Code> {
+    let mut s = Cse {
+        should_elim_fun_decls,
+        map: FxHashMap::default(),
+        undo: Vec::new(),
+        subst: HashMapExt::empty(),
+    };
+    s.go(m, &code)
+}
+
+/// `CSE.hasNeverExtract v`, exported.
+pub fn has_never_extract_entry(m: &mut CompilerM<'_>, v: LetValue) -> Res<bool> {
+    Ok(has_never_extract(m, &v))
 }
