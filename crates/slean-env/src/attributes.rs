@@ -1744,3 +1744,41 @@ pub mod rest_entries {
         })
     }
 }
+
+/// Port entries of the lambdas src/Lean/Attributes.lean's instances close over (aux decls), so
+/// their constants are native.
+pub mod instance_lams {
+    use lean_obj::{Obj, Value};
+
+    /// `instMonadLiftImportMAttrM._lam_0`: `liftM (m := IO) (x { env := ← getEnv, opts := ←
+    /// getOptions })`, the `IO` error lifted as `CoreM`'s `liftIOCore` does (at the current
+    /// reference, `↑(toString err)`).
+    pub fn monad_lift_import_m_attr_m_lam_0(
+        m: &mut lean_types::monad::CoreM<'_>,
+        x: Obj,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        use lean_types::lean::environment::ContextApi as _;
+        use slean_core::rt::core_m::CoreOps as _;
+        let env = m.env();
+        let opts = m.ctx().to_cold().options().clone();
+        let ctx = lean_types::lean::environment::Context::mk(env, opts);
+        // an `ImportM` action: `ReaderT ImportM.Context IO`, applied to its context and the world
+        let r = lean_obj::closure::Closure::from_obj(x).apply2(ctx.into_obj(), Obj::boxed(0));
+        match lean_obj::closure::decode_est_out(r) {
+            Ok(v) => Ok(v),
+            Err(e) => {
+                use lean_types::init::data::format::basic::{Format, FormatApi as _};
+                let s = lean_calls::init::system::io_error::to_string(
+                    lean_types::init::system::io_error::Error::from_obj(e),
+                );
+                let r = m.ctx().r#ref().clone();
+                use lean_types::lean::exception::ExceptionApi as _;
+                Err(lean_types::lean::exception::Exception::error(
+                    r,
+                    lean_calls::lean::message::of_format(Format::text(s)),
+                ))
+            }
+        }
+    }
+}
