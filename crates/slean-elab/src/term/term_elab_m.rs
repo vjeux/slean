@@ -5583,8 +5583,8 @@ impl crate::util::MacroLiftM for TermM<'_> {
             .clone()
     }
     fn macro_quot_context(&mut self) -> Name {
-        let env = self.macro_env();
-        lean_calls::lean::environment::main_module(&env)
+        // CoreM's `MonadQuotation.getContext`: the context's `quotContext`.
+        self.inner().inner().ctx().to_cold().quot_context().clone()
     }
     fn macro_rec_depth(&mut self) -> lean_obj::Nat {
         self.inner().inner().ctx().curr_rec_depth().clone()
