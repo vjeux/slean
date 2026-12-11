@@ -937,3 +937,4 @@ Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck = elab::tactic::bv_decide::exports::bv
 Lean.Elab.Tactic.BVDecide.BVCheck.evalBvCheck = elab::tactic::bv_decide::exports::eval_bv_check
 Lean.Elab.Tactic.BVDecide.evalBvDecide = elab::tactic::bv_decide::exports::eval_bv_decide
 Lean.Elab.Tactic.BVDecide.evalBVNormalize = elab::tactic::bv_decide::exports::eval_bv_normalize
+# pending (bv batch 5): Lean.Elab.Tactic.BVDecide.evalBvCheckTactic = elab::tactic::bv_decide::entry_eval_bv_check_tactic

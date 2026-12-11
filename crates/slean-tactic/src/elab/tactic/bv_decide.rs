@@ -532,3 +532,162 @@ fn default_grind_config() -> lean_types::init::grind::config::Config {
         lean_types::Option::none(), // maxSuggestions
     )
 }
+
+lean_obj::import! {
+    /// `logWarning msg` at `MetaM`, as compiled `evalBvCheckTactic` specializes it.
+    fn log_warning_meta(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_logWarning___at___00Lean_Elab_Tactic_BVDecide_evalBvCheckTactic_spec__0"(msg, m..4);
+}
+
+/// `` `(tactic| bv_normalize $cfgStx $[$typesStx:bvTypes]?) ``, at the current reference.
+fn bv_normalize_stx(ref_: &Syntax, cfg_stx: &Syntax, types: Option<Syntax>) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    let info = lean_calls::init::prelude::from_ref(ref_, false);
+    let types: Vec<Syntax> = types.into_iter().collect();
+    Syntax::node(
+        info.clone(),
+        name("Lean.Parser.Tactic.bvNormalize"),
+        LArray::from_vec(vec![
+            Syntax::atom(info.clone(), LString::new("bv_normalize")),
+            cfg_stx.clone(),
+            Syntax::node(info, name("null"), LArray::from_vec(types)),
+        ]),
+    )
+}
+
+/// `evalBvCheckTactic`'s `warn`: the goal closes by preprocessing alone, so a warning and a
+/// `bv_normalize` suggestion.
+fn bv_check_warn(
+    m: &mut MetaM<'_>,
+    tk: &Syntax,
+    cfg_stx: &Syntax,
+    types: Option<Syntax>,
+) -> TacticResult<()> {
+    use lean_types::lean::core_m::ContextApi;
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
+    };
+    let ref_ = m.inner().ctx().r#ref().clone();
+    let stx = bv_normalize_stx(&ref_, cfg_stx, types);
+    log_warning_meta(
+        m,
+        lean_calls::lean::message::string_to_message_data(LString::new(
+            "This goal can be closed by only applying bv_normalize, no need to keep the LRAT proof around.",
+        )),
+    )?;
+    let s = Suggestion::mk(
+        SuggestionText::tsyntax(name("tactic"), TSyntax::from_obj(stx.into_obj())),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    );
+    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+        m.inner_mut(),
+        tk.clone(),
+        s,
+        lean_types::Option::some(ref_),
+        LString::new("Try this:"),
+        lean_types::Option::none(),
+        4,
+        lean_calls::lean::message::NIL.get().clone(),
+    )?;
+    Ok(())
+}
+
+/// `evalBvCheckTactic`: `bv_check config types? "file.lrat"`, the main goal closed by the LRAT
+/// proof in that file (next to the source file), or a `bv_normalize` suggestion when the
+/// preprocessing alone closes it.
+pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let unsupported = crate::elab::tactic::elab_term::throw_unsupported_syntax::<()>;
+    if !syntax::is_of_kind(stx, &name("Lean.Parser.Tactic.bvCheck")) {
+        return unsupported();
+    }
+    let cfg_stx = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(&cfg_stx, &name("Lean.Parser.Tactic.optConfig")) {
+        return unsupported();
+    }
+    let tk = syntax::arg(stx, 0);
+    let opt = syntax::arg(stx, 2);
+    let types_stx = if syntax::is_none(&opt) {
+        None
+    } else {
+        let ty = syntax::arg(&opt, 0);
+        if !syntax::is_of_kind(&ty, &name("Lean.Parser.Tactic.bvTypes")) {
+            return unsupported();
+        }
+        Some(ty)
+    };
+    let path = syntax::arg(stx, 3);
+    if !syntax::is_of_kind(&path, &name("str")) {
+        return unsupported();
+    }
+    ensure_bv_decide(core(t))?;
+    let cfg = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_config(
+        t,
+        cfg_stx.clone(),
+        default_bv_decide_config(),
+        true,
+    )?;
+    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
+        core(t),
+        opt_tsyntax(types_stx.clone()),
+        &cfg,
+    )?;
+    let lrat = lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(path.into_obj()));
+    let ctx = bv_check_mk_context(t.inner_mut(), FilePath::mk(lrat), cfg, types)?;
+    let g = crate::elab::tactic::basic::get_main_goal(t)?;
+    let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+        meta(t),
+        default_grind_config(),
+    )?;
+    let types_obj = match types_stx {
+        Some(s) => lean_types::Option::some(s),
+        None => lean_types::Option::none(),
+    };
+    let warn = Closure::from_monadic_fn_with::<MetaFamily>(
+        vec![tk.into_obj(), cfg_stx.into_obj(), types_obj.into_obj()],
+        0,
+        |m, caps, _| {
+            let types = lean_types::Option::<Syntax>::from_obj(caps[2].clone())
+                .get()
+                .cloned();
+            bv_check_warn(
+                m,
+                &Syntax::from_obj(caps[0].clone()),
+                &Syntax::from_obj(caps[1].clone()),
+                types,
+            )
+            .map(|_| Obj::boxed(0))
+            .map_err(Value::into_obj)
+        },
+    );
+    let x = Closure::from_monadic_fn_with::<GrindFamily>(
+        vec![g.into_obj(), ctx.into_obj(), warn.into_obj()],
+        0,
+        |gm, caps, _| {
+            eval_bv_check(
+                gm,
+                Target::mvar_id_target(MVarId::from_obj(caps[0].clone())),
+                TacticContext::from_obj(caps[1].clone()),
+                caps[2].clone(),
+            )
+            .map(|_| Obj::boxed(0))
+            .map_err(Value::into_obj)
+        },
+    );
+    lean_calls::lean::meta::tactic::grind::main::run::<Obj>(
+        meta(t),
+        x.into_obj(),
+        params,
+        lean_types::Option::none(),
+    )?;
+    Ok(())
+}
+
+/// `evalBvCheckTactic`.
+pub fn entry_eval_bv_check_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    crate::init_ports();
+    eval_bv_check_tactic(t, &stx)
+}
