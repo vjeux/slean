@@ -29,3 +29,19 @@ pub fn init_fn_auto_try_trace_class()
         r,
     )
 }
+
+/// `register_builtin_option tactic.tryOnEmptyBy : Bool` (`namespace Lean.Elab.Tactic.AutoTry`;
+/// deprecated since 2026-06-29): its `initFn`.
+pub fn init_fn_tactic_try_on_empty_by() -> Result<
+    lean_types::lean::data::options::Option<lean_obj::Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    slean_data::data::options::register_builtin_bool_option_deprecated(
+        slean_data::data::options::name("tactic.tryOnEmptyBy"),
+        false,
+        "deprecated alias for `autoTry.onEmptyProof`",
+        slean_data::data::options::name("Lean.Elab.Tactic.AutoTry.tactic.tryOnEmptyBy"),
+        "2026-06-29",
+        Some("use `autoTry.onEmptyProof` instead"),
+    )
+}

@@ -813,6 +813,11 @@ Lean.Meta.SynthInstance.getMaxHeartbeats = synth_instance::exports::get_max_hear
 # pending (startup, off until its landing gate): _private.Lean.Meta.WHNF.0.Lean.Meta.initFn._@.Lean.Meta.WHNF.4215588442._hygCtx._hyg.2 = startup_options::init_fn_whnf_trace_classes
 # pending (own constants, off until their landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig = synth_instance_startup::synth_instance_config
 # pending (own constants, off until their landing gate): _private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility = synth_instance_startup::warn_class_def_reducibility
+# Eqns' startup code (compiler-ir, for elaborator core): deprecated option and IO.Ref initFns
+# pending (startup, off until its landing gate): _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.1128896756._hygCtx._hyg.4 = eqns_startup::init_fn_backward_eqns_nonrecursive
+# pending (startup, off until its landing gate): _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.1234379183._hygCtx._hyg.4 = eqns_startup::init_fn_backward_eqns_deep_recursive_split
+# pending (startup, off until its landing gate): _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.3508565914._hygCtx._hyg.2 = eqns_startup::init_fn_get_eqns_fns_ref
+# pending (startup, off until its landing gate): _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.408789758._hygCtx._hyg.2 = eqns_startup::init_fn_get_unfold_eqn_fns_ref
 # SynthInstance's startup code (compiler-ir, for elaborator core): the option and trace-class initFns
 # pending (startup, off until its landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.2211077559._hygCtx._hyg.4 = synth_instance_startup::init_fn_synth_instance_max_heartbeats
 # pending (startup, off until its landing gate): _private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.3057115917._hygCtx._hyg.4 = synth_instance_startup::init_fn_debug_synth_instance_check_cache_hits

@@ -46,6 +46,7 @@ pub mod dicts;
 pub mod discr_tree;
 pub mod discr_tree_util;
 pub mod eqns;
+pub mod eqns_startup;
 pub mod eval;
 pub mod expr_def_eq;
 pub mod expr_match;
