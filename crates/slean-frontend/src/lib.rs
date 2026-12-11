@@ -96,6 +96,7 @@ pub fn parser_entry_points() -> Vec<*const ()> {
     let mut v = slean_parser::entry_points();
     v.extend(slean_grammar::exports::entry_points());
     v.extend(slean_pp::exports::entry_points());
+    v.extend(slean_pp::selftest::probes());
     v.extend(slean_linter::exports::entry_points());
     v.extend(slean_doc::exports::entry_points());
     v

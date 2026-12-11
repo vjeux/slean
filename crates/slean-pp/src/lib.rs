@@ -23,3 +23,5 @@ pub mod parenthesizer;
 pub mod parser_compiler;
 pub mod pp_hand;
 pub mod pretty_printer;
+pub mod selftest;
+pub mod sub_expr_generic;
