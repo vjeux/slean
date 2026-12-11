@@ -313,3 +313,36 @@ pub fn log_at(
         })
     })
 }
+
+/// `log msgData severity isSilent` (src/Lean/Log.lean), monad-generic: `logAt (← getRef) msgData
+/// severity isSilent`.
+pub fn log(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    msg: MessageData,
+    severity: lean_types::lean::message::MessageSeverity,
+    is_silent: bool,
+) -> Obj {
+    let d = Dict::new(&monad);
+    let caps = vec![
+        d.inst(),
+        mlog.clone().into_obj(),
+        ctx.into_obj(),
+        opts.into_obj(),
+        msg.into_obj(),
+    ];
+    d.bind_with(field(&mlog, 1), caps, move |c, r| {
+        log_at(
+            Monad::from_obj(c[0].clone()),
+            MonadLog::from_obj(c[1].clone()),
+            AddMessageContext::from_obj(c[2].clone()),
+            MonadOptions::from_obj(c[3].clone()),
+            Syntax::from_obj(r),
+            MessageData::from_obj(c[4].clone()),
+            severity,
+            is_silent,
+        )
+    })
+}
