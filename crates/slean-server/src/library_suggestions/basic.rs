@@ -93,23 +93,46 @@ struct State {
     kinds: Kinds,
 }
 
-/// `State.kinds`: `Std.HashMap (Expr × Nat) (Array ArgKind)`.
-#[derive(Default, Clone)]
-struct Kinds(HashMap<(u64, usize), Vec<(Expr, Vec<ArgKind>)>>);
+/// `State.kinds`: `Std.HashMap (Expr × Nat) (Array ArgKind)`, with a journal of the entries added
+/// since the last [`Kinds::commit`], so that a traversal whose state Lean discards (it threw) is
+/// undone in place ([`Kinds::rollback`]) instead of each traversal running on a copy.
+#[derive(Default)]
+struct Kinds {
+    map: HashMap<(u64, usize), Vec<(Expr, Vec<ArgKind>)>>,
+    added: Vec<(u64, usize)>,
+}
 
 impl Kinds {
     fn get(&self, f: &Expr, n: usize) -> Option<&Vec<ArgKind>> {
-        self.0
+        self.map
             .get(&(expr_hash(f), n))?
             .iter()
             .find(|(g, _)| expr_beq(g, f))
             .map(|(_, k)| k)
     }
+    /// `kinds.insert (f, n) ks` for a key [`Kinds::get`] did not find (as `headKinds` inserts).
     fn insert(&mut self, f: Expr, n: usize, ks: Vec<ArgKind>) {
-        let v = self.0.entry((expr_hash(&f), n)).or_default();
-        match v.iter_mut().find(|(g, _)| expr_beq(g, &f)) {
-            Some(slot) => slot.1 = ks,
-            None => v.push((f, ks)),
+        let key = (expr_hash(&f), n);
+        debug_assert!(
+            self.get(&f, n).is_none(),
+            "headKinds inserts only missing keys"
+        );
+        self.map.entry(key).or_default().push((f, ks));
+        self.added.push(key);
+    }
+    /// Keeps the entries added so far.
+    fn commit(&mut self) {
+        self.added.clear();
+    }
+    /// Removes the entries added since the last commit, newest first.
+    fn rollback(&mut self) {
+        while let Some(key) = self.added.pop() {
+            if let Some(v) = self.map.get_mut(&key) {
+                v.pop();
+                if v.is_empty() {
+                    self.map.remove(&key);
+                }
+            }
         }
     }
 }
@@ -288,7 +311,7 @@ pub fn relevant_constants_of_each_unsafe(
             return Err(Exception::internal(id, Value::from_obj(Obj::boxed(0))));
         }
         let mut st = State {
-            kinds: kinds.clone(),
+            kinds: std::mem::take(&mut kinds),
             ..State::default()
         };
         let mut consts: Vec<Name> = Vec::new();
@@ -305,10 +328,13 @@ pub fn relevant_constants_of_each_unsafe(
             // private part is not imported.
             |_, _| Ok(false),
         )?;
+        // A traversal that threw leaves the state as it was (`try … catch`): its entries undone.
+        kinds = std::mem::take(&mut st.kinds);
         if r {
-            kinds = st.kinds;
+            kinds.commit();
             out.push(LArray::from_vec(consts));
         } else {
+            kinds.rollback();
             out.push(LArray::from_vec(vec![]));
         }
     }
