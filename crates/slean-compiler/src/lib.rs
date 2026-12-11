@@ -66,6 +66,7 @@ pub mod lcnf {
     pub mod visibility;
 }
 
+pub mod config_options_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
 

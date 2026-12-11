@@ -16,6 +16,8 @@ lean-containers = { path = "../lean-containers" }
 rustc-hash = "2"
 # Lean's pointer-preserving `Expr` updates (`ExprUpdate`).
 slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
 # Keyed recording for incremental reuse (PhaseExt's lookups and saves).
 slean-record = { path = "../slean-record", features = ["keyed"] }
 # The swap and check machinery the generated export! entries call.

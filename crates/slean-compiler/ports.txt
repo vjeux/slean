@@ -943,3 +943,12 @@ Lean.Compiler.LCNF.instInhabitedPass = lcnf::pass_manager::instance_entries::ins
 _private.Lean.Compiler.LCNF.PassManager.0.Lean.Compiler.LCNF.PassInstaller.getPassInstallerUnsafe = lcnf::pass_manager::instance_entries::get_pass_installer_unsafe
 Lean.Compiler.LCNF.instToStringPhase._lam_0 = lcnf::pass_manager::instance_entries::to_string_phase_lam_0
 Lean.Compiler.LCNF.instInhabitedPass._lam_0 = lcnf::pass_manager::inhabited_pass_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+
+# ConfigOptions' startup code (compiler-ir, for meta-match): its option initFns
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2418604597._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_small
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.966831148._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_inline
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2649851602._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_inline_if_reduce
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.1257955899._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_check_types
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.840336701._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_extract_closed
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2867675980._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_specialize
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.583794373._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_reuse
