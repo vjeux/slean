@@ -16,6 +16,7 @@ lean-containers = { path = "../lean-containers" }
 slean-core = { path = "../slean-core" }
 slean-data = { path = "../slean-data" }
 slean-meta = { path = "../slean-meta" }
+slean-meta-match = { path = "../slean-meta-match" }
 slean-elab = { path = "../slean-elab" }
 slean-tactic = { path = "../slean-tactic" }
 slean-sym = { path = "../slean-sym" }

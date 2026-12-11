@@ -2145,19 +2145,6 @@ pub fn save_alt_vars_info(
     })
 }
 
-mod alts_imports {
-    lean_obj::import! {
-        /// `Term.withNarrowedTacticReuse split act stx` at `TacticM`, with `act` the
-        /// `withAltsOfOptInductionAlts` dispatch on `optInductionAlts` and `cont` (the module's
-        /// specialization).
-        pub fn with_narrowed_tactic_reuse_alts(m: &mut lean_types::monad::TacticM<'_>, opt: lean_types::init::prelude::Syntax, cont: lean_obj::Obj, split: lean_obj::Obj, stx: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_Term_withNarrowedTacticReuse___at___00Lean_Elab_Term_withNarrowedArgTacticReuse___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_applyAltStx_spec__7_spec__10___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts_spec__0___redArg"(opt, cont, split, stx, m..8);
-        /// `withAltsOfOptInductionAlts`' split (the exported Rust one).
-        pub pap fn split_pap() -> lean_obj::closure::Closure =
-            "l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts___redArg___lam__0___boxed" / 1;
-    }
-}
-
 /// `withAltsOfOptInductionAlts optInductionAlts cont`: `cont` on the alternatives (`none` without
 /// a `with` clause), under incremental reuse narrowed to them.
 pub fn with_alts_of_opt_induction_alts(
@@ -2166,12 +2153,24 @@ pub fn with_alts_of_opt_induction_alts(
     cont: lean_obj::Obj,
 ) -> TacticResult<lean_obj::Obj> {
     use lean_obj::Value;
-    alts_imports::with_narrowed_tactic_reuse_alts(
+    // `Term.withNarrowedTacticReuse (stx := optInductionAlts) split (fun alts? => …)`.
+    let none = syntax::is_none(opt_induction_alts);
+    crate::elab::tactic::builtin_tactic::with_narrowed_tactic_reuse(
         t,
-        opt_induction_alts.clone(),
-        cont,
-        alts_imports::split_pap().into_obj(),
-        opt_induction_alts.clone(),
+        with_alts_of_opt_induction_alts_split,
+        move |t, alts| {
+            let arg: lean_types::Option<lean_obj::LArray<Syntax>> = if none {
+                lean_types::Option::none()
+            } else if syntax::is_of_kind(alts, syntax::null_kind()) {
+                lean_types::Option::some(syntax::args(alts))
+            } else {
+                lean_types::Option::some(lean_obj::LArray::from_vec(Vec::new()))
+            };
+            lean_obj::closure::Closure::cast_ref(&cont)
+                .call(t, vec![arg.into_obj()])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        },
+        opt_induction_alts,
     )
 }
 
@@ -2187,14 +2186,6 @@ struct EvalAltsEnv<'e> {
     generalized: &'e [FVarId],
     to_clear: &'e [FVarId],
     to_tag: &'e [(Syntax, FVarId)],
-}
-
-mod eval_alts_imports {
-    lean_obj::import! {
-        /// `addConstInfo stx n expectedType?` at `TermElabM` (the module's specialization).
-        pub fn add_const_info(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::Syntax, n: lean_types::init::prelude::Name, expected_type_q: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_addConstInfo___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_applyAltStx_spec__2"(stx, n, expected_type_q, m..6);
-    }
 }
 
 /// `decl_name%` of the snapshot structure instances in `evalAlts.goWithInfo`.
@@ -2687,11 +2678,11 @@ fn eval_alts_apply_alt_stx(
                         .with_state(|s| s.info_state().enabled());
                     if enabled {
                         if let Some(decl_name) = &decl_name_q {
-                            eval_alts_imports::add_const_info(
-                                t,
-                                get_alt_name_stx(&alt_stx),
-                                decl_name.clone(),
-                                lean_types::Option::none(),
+                            slean_elab::info_tree::main::add_const_info(
+                                t.inner_mut().inner_mut(),
+                                &get_alt_name_stx(&alt_stx),
+                                decl_name,
+                                None,
                             )?;
                         }
                         save_alt_vars_info(t, &g, &alt_stx, &fvars)?;

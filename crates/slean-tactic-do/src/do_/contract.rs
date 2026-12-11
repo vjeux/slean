@@ -205,7 +205,6 @@ pub fn elab_contract_e_posts(
 ) -> Result<Expr, Exception> {
     use lean_obj::Value;
     use lean_obj::closure::Closure;
-    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
     use lean_types::monad::TermFamily;
     use slean_meta::basic::MetaOps;
     lean_calls::lean::elab::term::term_elab_m::try_postpone_if_none_or_m_var(
@@ -233,25 +232,20 @@ pub fn elab_contract_e_posts(
     let e: Expr =
         lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp(m, k.into_obj(), 1)?;
     let e = m.inner_mut().instantiate_mvars(e);
-    let pre = Closure::from_monadic_fn::<TermFamily>(1, |_m, _args| {
-        Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj())
-    });
-    let post = Closure::from_monadic_fn::<TermFamily>(1, |m, args| {
-        let e = <Expr as Value>::from_obj(args[0].clone());
-        if lean_calls::lean::expr::is_app_of(&e, EPOST_SLOT_SET.get()) {
-            let r = lean_calls::lean::meta::whnf::unfold_proj_inst_q(m.inner_mut(), e.clone())
-                .map_err(Value::into_obj)?;
-            if let Some(e2) = r.get() {
-                return Ok(TransformStep::visit(e2.clone()).into_obj());
+    // `Meta.transform e (post := …)`: MetaM's transform (the post step reads only MetaM).
+    let e2 = slean_meta::transform::transform(
+        m.inner_mut(),
+        &e,
+        &mut slean_meta::transform::meta_continue,
+        &mut |m, e| {
+            if lean_calls::lean::expr::is_app_of(e, EPOST_SLOT_SET.get()) {
+                let r = lean_calls::lean::meta::whnf::unfold_proj_inst_q(m, e.clone())?;
+                if let Some(e2) = r.get() {
+                    return Ok(slean_meta::transform::Step::Visit(e2.clone()));
+                }
             }
-        }
-        Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj())
-    });
-    let e2 = lean_calls::lean::elab::tactic::r#do::contract::transform_term_contract(
-        m,
-        e.clone(),
-        pre.into_obj(),
-        post.into_obj(),
+            Ok(slean_meta::transform::Step::Continue(None))
+        },
         false,
         false,
     )?;

@@ -1162,12 +1162,12 @@ fn with_reuse_context<R>(
 /// `Term.withNarrowedTacticReuse split act stx` at `TacticM`: `act` on the inner syntax, the old
 /// snapshot narrowed to the old inner syntax when the outer parts are identical (cancelled when
 /// they are not).
-fn with_narrowed_tactic_reuse(
+pub(crate) fn with_narrowed_tactic_reuse<R>(
     t: &mut TacticM<'_>,
     split: impl Fn(&Syntax) -> (Syntax, Syntax),
-    act: impl FnOnce(&mut TacticM<'_>, &Syntax) -> TacticResult<()>,
+    act: impl FnOnce(&mut TacticM<'_>, &Syntax) -> TacticResult<R>,
     stx: &Syntax,
-) -> TacticResult<()> {
+) -> TacticResult<R> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
     let (outer, inner) = split(stx);

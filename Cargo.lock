@@ -1664,6 +1664,7 @@ dependencies = [
  "slean-elab",
  "slean-leanobj",
  "slean-meta",
+ "slean-meta-match",
  "slean-pp",
  "slean-rt",
  "slean-sym",

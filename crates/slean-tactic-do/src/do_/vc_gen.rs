@@ -550,11 +550,31 @@ pub fn on_split(
         .map_err(Value::into_obj)
     })
     .into_obj();
-    lean_calls::lean::elab::tactic::r#do::vc_gen::split_with_at_gen_vcs(
-        v,
-        info.clone(),
-        goal_expr,
-        on_alt,
+    // `info.splitWith goal onAlt (useSplitter := true)` at `VCGenM`: MetaM's, with `onAlt` run
+    // on this layer's context and state reference over each alternative's `MetaM`.
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = v.ctx().clone();
+    let st = v.state_ref();
+    crate::do_::vc_gen::split::split_with(
+        v.inner_mut(),
+        info,
+        &goal_expr,
+        &|m, name, ty, idx, fvars| {
+            lean_obj::monad::Layer::with_state_ref(&ctx, &st, m.reborrow(), |v| {
+                lean_obj::closure::Closure::cast_ref(&on_alt)
+                    .call(
+                        v,
+                        vec![
+                            name.into_obj(),
+                            ty.into_obj(),
+                            lean_obj::Nat::small(idx).into_obj(),
+                            fvars.into_obj(),
+                        ],
+                    )
+                    .map(Expr::from_obj)
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
+            })
+        },
         true,
     )
 }

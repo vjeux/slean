@@ -754,30 +754,24 @@ pub fn mk_backward_rule_for_split(
     split_info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
     info: &WPApp,
 ) -> MetaResult<BackwardRule> {
-    use lean_obj::Value;
     // The split value type is the goal's, so reuse the goal's program type and `WP` instance.
     let a = value(info);
     let ma = prog_ty(info);
-    let (si, inf, a2, ma2) = (split_info.clone(), info.clone(), a.clone(), ma.clone());
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
-        2,
-        move |m, args| {
-            let mut it = args.into_iter();
-            let abstract_info =
-                lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo::from_obj(
-                    it.next().expect("abstractInfo"),
-                );
-            let split_fvars = LArray::<Expr>::from_obj(it.next().expect("splitFVars"));
-            split_rule_body(m, &si, &inf, &a2, &ma2, &abstract_info, &split_fvars)
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-        },
-    );
-    let prf = lean_calls::lean::elab::tactic::vc_gen::rule_construction::with_abstract_at_mk_backward_rule_for_split(
+    let prf = crate::do_::vc_gen::split::with_abstract(
         m,
-        split_info.clone(),
-        ma,
-        k.into_obj(),
+        split_info,
+        &ma,
+        |m, abstract_info, split_fvars| {
+            split_rule_body(
+                m,
+                split_info,
+                info,
+                &a,
+                &ma,
+                &abstract_info,
+                &LArray::from_vec(split_fvars),
+            )
+        },
     )?;
     let prf = m.instantiate_mvars(prf);
     let res = slean_meta::abstract_mvars::abstract_mvars(m, prf, true)?;
@@ -909,13 +903,29 @@ fn split_rule_body(
                                         .map_err(Value::into_obj)
                                     },
                                 );
-                                let prf = lean_calls::lean::elab::tactic::vc_gen::rule_construction::split_with_at_mk_backward_rule_for_split(
-                            m,
-                            abstract_info.clone(),
-                            mk_goal(&abstract_prog),
-                            on_alt.into_obj(),
-                            true,
-                        )?;
+                                let on_alt = on_alt.into_obj();
+                                let prf = crate::do_::vc_gen::split::split_with(
+                                    m,
+                                    &abstract_info,
+                                    &mk_goal(&abstract_prog),
+                                    &|m, name, ty, idx, fvars| {
+                                        lean_obj::closure::Closure::cast_ref(&on_alt)
+                                            .call(
+                                                m,
+                                                vec![
+                                                    name.into_obj(),
+                                                    ty.into_obj(),
+                                                    Nat::small(idx).into_obj(),
+                                                    fvars.into_obj(),
+                                                ],
+                                            )
+                                            .map(Expr::from_obj)
+                                            .map_err(
+                                                lean_types::lean::exception::Exception::from_obj,
+                                            )
+                                    },
+                                    true,
+                                )?;
                                 let prf = m.instantiate_mvars(prf);
                                 let mut xs: Vec<Expr> = split_fvars.iter().cloned().collect();
                                 xs.extend(ss.iter().cloned());
