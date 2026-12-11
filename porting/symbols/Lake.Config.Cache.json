@@ -1,0 +1,11 @@
+{"module": "Lake.Config.Cache", "symbols": [
+{"boxed":null,"by_library":{"Lake":5},"decl":"Lake.Config.Cache","form":"init","modules":5,"references":5,"symbol":"initialize_Lake_Config_Cache"},
+{"boxed":"l_Lake_CacheMap_writeFile___boxed","by_library":{"Lake":2},"decl":"Lake.CacheMap.writeFile","form":"call","modules":1,"references":2,"symbol":"l_Lake_CacheMap_writeFile"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.CacheServiceScope.ofString","form":"call","modules":1,"references":1,"symbol":"l_Lake_CacheServiceScope_ofString"},
+{"boxed":"l_Lake_CacheService_artifactUrl___boxed","by_library":{"Lake":1},"decl":"Lake.CacheService.artifactUrl","form":"call","modules":1,"references":1,"symbol":"l_Lake_CacheService_artifactUrl"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Cache.getArtifact?._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_Cache_getArtifact_x3f___boxed"},
+{"boxed":"l_Lake_Cache_readOutputs_x3f___boxed","by_library":{"Lake":3},"decl":"Lake.Cache.readOutputs?","form":"call","modules":2,"references":3,"symbol":"l_Lake_Cache_readOutputs_x3f"},
+{"boxed":"l_Lake_downloadArtifactCore___boxed","by_library":{"Lake":1},"decl":"Lake.downloadArtifactCore","form":"call","modules":1,"references":1,"symbol":"l_Lake_downloadArtifactCore"},
+{"boxed":"l___private_Lake_Config_Cache_0__Lake_CacheMap_insertCore___boxed","by_library":{"Lake":3},"decl":"_private.Lake.Config.Cache.0.Lake.CacheMap.insertCore","form":"call","modules":2,"references":3,"symbol":"l___private_Lake_Config_Cache_0__Lake_CacheMap_insertCore"},
+{"boxed":"l___private_Lake_Config_Cache_0__Lake_Cache_writeOutputsCore___boxed","by_library":{"Lake":7},"decl":"_private.Lake.Config.Cache.0.Lake.Cache.writeOutputsCore","form":"call","modules":2,"references":7,"symbol":"l___private_Lake_Config_Cache_0__Lake_Cache_writeOutputsCore"}
+]}

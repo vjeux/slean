@@ -1,0 +1,8 @@
+{"module": "Lean.Linter.MissingDocs", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Linter.MissingDocs","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Linter_MissingDocs"},
+{"boxed":null,"by_library":{"Lean":8},"decl":"Lean.Linter.MissingDocs.SimpleHandler.toHandler._boxed","form":"closure","modules":3,"references":8,"symbol":"l_Lean_Linter_MissingDocs_SimpleHandler_toHandler___boxed"},
+{"boxed":"l_Lean_Linter_MissingDocs_addBuiltinHandler___boxed","by_library":{"Lean":8},"decl":"Lean.Linter.MissingDocs.addBuiltinHandler","form":"call","modules":3,"references":8,"symbol":"l_Lean_Linter_MissingDocs_addBuiltinHandler"},
+{"boxed":"l_Lean_Linter_MissingDocs_lint___boxed","by_library":{"Lean":1},"decl":"Lean.Linter.MissingDocs.lint","form":"call","modules":1,"references":1,"symbol":"l_Lean_Linter_MissingDocs_lint"},
+{"boxed":"l_Lean_Linter_MissingDocs_lintNamed___boxed","by_library":{"Lean":1},"decl":"Lean.Linter.MissingDocs.lintNamed","form":"call","modules":1,"references":1,"symbol":"l_Lean_Linter_MissingDocs_lintNamed"},
+{"boxed":"l_Lean_Linter_MissingDocs_mkSimpleHandler___boxed","by_library":{"Lean":7},"decl":"Lean.Linter.MissingDocs.mkSimpleHandler","form":"call","modules":2,"references":7,"symbol":"l_Lean_Linter_MissingDocs_mkSimpleHandler"}
+]}

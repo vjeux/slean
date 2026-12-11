@@ -1,0 +1,729 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Sym.lean` (Copyright Amazon.com, Inc. or
+//! its affiliates, Apache 2.0): the `sym =>` mode's tactics (`intro`, `intros`, `apply`,
+//! `internalize`, `internalize_all`, `by_contra`, `simp`), the backward-rule cache and the
+//! `Sym.simp` variants' methods (the closures Lean's compiled code builds).
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+use crate::basic::{ensure_sym, get_main_goal, lift_grind_m, lift_sym_m, replace_main_goal};
+use crate::runtime::{Res, core_ctx, get, meta, modify, throw_error};
+use lean_containers::PersistentHashMapExt;
+use lean_obj::{Nat, Obj, Value};
+use lean_types::List;
+use lean_types::init::grind::config::{Config, ConfigApi};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::core_m::ContextApi as CoreContextApi;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::elab::tactic::grind::basic::{CacheApi, StateApi};
+use lean_types::lean::meta::sym::apply::BackwardRule;
+use lean_types::lean::meta::sym::grind::{IntrosResult, IntrosResultView};
+use lean_types::lean::meta::tactic::grind::types::{ContextApi as GrindContextApi, Goal, GoalApi};
+use lean_types::lean::metavar_context::MetavarDeclApi;
+use lean_types::monad::{GrindM, GrindTacticM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_meta::basic::MetaOps;
+use slean_sym::name;
+use slean_tactic::syntax::{arg, get_id, is_ident, num_args};
+
+name! {
+    TACTIC_HYGIENIC = "tactic.hygienic",
+    H = "h",
+}
+
+/// `tactic.hygienic.get (← getOptions)` (default `true`).
+fn hygienic(t: &GrindTacticM<'_>) -> bool {
+    slean_core::rt::options::get_bool(core_ctx(t).to_cold().options(), TACTIC_HYGIENIC.get(), true)
+}
+
+/// The goal of an `IntrosResult`, or `msg` thrown.
+fn intro_goal(t: &mut GrindTacticM<'_>, r: IntrosResult, msg: &'static str) -> Res<Goal> {
+    match r.view() {
+        IntrosResultView::Goal { goal, .. } => Ok(goal.clone()),
+        IntrosResultView::Failed => throw_error(t, m!(msg)),
+    }
+}
+
+/// `evalIntroCore internalize ids`: one binder (or one per identifier, `_` getting a fresh
+/// name) introduced on the main goal, then the goal internalized when asked.
+pub fn eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: &[Syntax]) -> Res<()> {
+    ensure_sym(t)?;
+    let hyg = hygienic(t);
+    let goal = get_main_goal(t)?;
+    let goal = if ids.is_empty() {
+        let r = lift_sym_m(t, move |s| {
+            lean_calls::lean::meta::sym::grind::intro_n(s, goal, Nat::small(1), hyg)
+        })?;
+        intro_goal(t, r, "`intro` failed, no binders to introduce")?
+    } else {
+        let mut names = Vec::with_capacity(ids.len());
+        for id in ids {
+            // `binderIdent := ident <|> hole`.
+            let x = arg(id, 0);
+            if is_ident(&x) {
+                names.push(get_id(&x));
+            } else {
+                names.push(
+                    lean_calls::lean::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
+                        meta(t),
+                        H.get().clone(),
+                    )?,
+                );
+            }
+        }
+        let names = lean_obj::LArray::from_vec(names);
+        let r = lift_sym_m(t, move |s| {
+            lean_calls::lean::meta::sym::grind::intros(s, goal, names, hyg)
+        })?;
+        intro_goal(t, r, "`intro` failed")?
+    };
+    let goal = if internalize {
+        lift_grind_m(t, move |g| {
+            lean_calls::lean::meta::sym::grind::internalize_all(g, goal)
+        })?
+    } else {
+        goal
+    };
+    replace_main_goal(t, List::cons(goal, List::nil()))
+}
+
+/// The export of `evalIntroCore` (`ids`, a `TSyntaxArray`, as the compiled array object).
+pub fn entry_eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: Obj) -> Res<()> {
+    let ids = lean_obj::LArray::<Syntax>::from_obj(ids);
+    let ids: Vec<Syntax> = ids.iter().cloned().collect();
+    eval_intro_core(t, internalize, &ids)
+}
+
+/// `evalIntrosCore internalize`: every binder introduced, then the goal internalized when asked.
+pub fn eval_intros_core(t: &mut GrindTacticM<'_>, internalize: bool) -> Res<()> {
+    ensure_sym(t)?;
+    let hyg = hygienic(t);
+    let goal = get_main_goal(t)?;
+    let r = lift_sym_m(t, move |s| {
+        lean_calls::lean::meta::sym::grind::intros(s, goal, lean_obj::LArray::new(), hyg)
+    })?;
+    match r.view() {
+        IntrosResultView::Goal { goal, .. } => {
+            let goal = goal.clone();
+            let goal = if internalize {
+                lift_grind_m(t, move |g| {
+                    lean_calls::lean::meta::sym::grind::internalize_all(g, goal)
+                })?
+            } else {
+                goal
+            };
+            replace_main_goal(t, List::cons(goal, List::nil()))
+        }
+        IntrosResultView::Failed => throw_error(t, m!("`intros` failed")),
+    }
+}
+
+/// `getOrCreateBackwardRule declName`: the declaration's backward rule, cached by name.
+pub fn get_or_create_backward_rule(t: &mut GrindTacticM<'_>, decl_name: Name) -> Res<BackwardRule> {
+    let cache = get(t).cache().clone();
+    let by_name =
+        PersistentHashMap::<Name, BackwardRule>::cast_ref(cache.backward_rule_name()).clone();
+    if let Some(rule) = by_name.find(&decl_name) {
+        return Ok(rule.clone());
+    }
+    let rule = lean_calls::lean::meta::sym::apply::mk_backward_rule_from_decl(
+        meta(t),
+        decl_name.clone(),
+        &lean_types::Option::none(),
+    )?;
+    let r2 = rule.clone();
+    modify(t, move |s| {
+        let c = s.cache().clone();
+        let m = PersistentHashMap::<Name, BackwardRule>::cast_ref(c.backward_rule_name())
+            .clone()
+            .insert(decl_name, r2);
+        s.with_cache(c.with_backward_rule_name(m.into_obj()))
+    });
+    Ok(rule)
+}
+
+/// `evalSymInternalize`: the next `num` hypotheses (1 by default) internalized.
+pub fn eval_sym_internalize(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    ensure_sym(t)?;
+    let goal = get_main_goal(t)?;
+    let opt = arg(stx, 1);
+    let num = if num_args(&opt) == 0 {
+        Nat::small(1)
+    } else {
+        lean_calls::init::meta::defs::to_nat(&arg(&opt, 0))
+    };
+    let goal = lift_grind_m(t, move |g| {
+        lean_calls::lean::meta::sym::grind::internalize(g, goal, num)
+    })?;
+    replace_main_goal(t, List::cons(goal, List::nil()))
+}
+
+/// `evalSymInternalizeAll`.
+pub fn eval_sym_internalize_all(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    ensure_sym(t)?;
+    let goal = get_main_goal(t)?;
+    let goal = lift_grind_m(t, move |g| {
+        lean_calls::lean::meta::sym::grind::internalize_all(g, goal)
+    })?;
+    replace_main_goal(t, List::cons(goal, List::nil()))
+}
+
+/// `evalSymByContra`: `¬target` introduced (after `exfalso` when the target is not a
+/// proposition) and internalized, the goal becoming `False`.
+pub fn eval_sym_by_contra(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    ensure_sym(t)?;
+    let goal = get_main_goal(t)?;
+    let target = meta(t).get_mvar_decl(goal.mvar_id())?.r#type().clone();
+    if lean_calls::lean::expr::is_false(target.clone()) {
+        return throw_error(t, m!("`by_contra` failed, target is already `False`"));
+    }
+    let mvar_id = if lean_calls::lean::meta::infer_type::is_prop(meta(t), target)? {
+        goal.mvar_id().clone()
+    } else {
+        lean_calls::lean::meta::tactic::apply::exfalso(meta(t), goal.mvar_id().clone())?
+    };
+    let Some(mvar_id) = lean_calls::lean::meta::tactic::grind::util::by_contra_q(meta(t), mvar_id)?
+        .get()
+        .cloned()
+    else {
+        return throw_error(t, m!("`by_contra` failed"));
+    };
+    let r = lean_calls::lean::meta::tactic::intro::intro1(meta(t), mvar_id)?;
+    let goal = goal.with_mvar_id(r.snd().clone());
+    let goal = lift_grind_m(t, move |g| {
+        lean_calls::lean::meta::sym::grind::internalize_all(g, goal)
+    })?;
+    replace_main_goal(t, List::cons(goal, List::nil()))
+}
+
+/// `defaultDischargerConfig cfg`: one round of E-matching with few instances.
+pub fn default_discharger_config(cfg: Config) -> Config {
+    cfg.with_ematch(Nat::small(1))
+        .with_gen(Nat::small(1))
+        .with_gen_local(Nat::small(1))
+        .with_instances(Nat::small(20))
+}
+
+/// `mkDefaultDischarger goal`: `grind` on `goal` with `defaultDischargerConfig`.
+pub fn mk_default_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
+    let ctx = g.inner().ctx().clone();
+    let cfg = default_discharger_config(ctx.config().clone());
+    let ctx = ctx.with_config(cfg);
+    let mut g2 = g.map_inner(|gl| gl.rebind(&ctx));
+    lean_calls::lean::meta::sym::grind::goal_mk_sym_simp_discharger(&mut g2, goal)
+}
+
+name! {
+    K_SYM_INTRO = "Lean.Parser.Tactic.Grind.symIntro",
+    K_SYM_INTROS = "Lean.Parser.Tactic.Grind.symIntros",
+    ATOM_FALSE = "token.false",
+    ATOM_TRUE = "token.true",
+}
+
+/// The `(internalize := b)` option of `intro`/`intros`: `Some(true)` when absent, `None` when the
+/// syntax matches no pattern (the matcher compares the kind of the `token.false`/`token.true` node the
+/// non-reserved symbol parses to).
+fn internalize_option(opt: &Syntax) -> Option<bool> {
+    use crate::runtime::stx_is_of_kind;
+    // `matchesNull opt n`
+    let null = |n: usize| stx_is_of_kind(opt, NULL_KIND.get()) && num_args(opt) == n;
+    if null(0) {
+        return Some(true);
+    }
+    if null(5) {
+        let v = arg(opt, 3);
+        if stx_is_of_kind(&v, ATOM_FALSE.get()) {
+            return Some(false);
+        }
+        if stx_is_of_kind(&v, ATOM_TRUE.get()) {
+            return Some(true);
+        }
+    }
+    None
+}
+
+name! {
+    NULL_KIND = "null",
+}
+
+/// `evalSymIntro`: `intro ((internalize := b))? ids*`.
+pub fn eval_sym_intro(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    let stx = &stx;
+    if crate::runtime::stx_is_of_kind(stx, K_SYM_INTRO.get()) {
+        if let Some(internalize) = internalize_option(&arg(stx, 1)) {
+            let ids: Vec<Syntax> = slean_tactic::syntax::args(&arg(stx, 2))
+                .iter()
+                .cloned()
+                .collect();
+            return eval_intro_core(t, internalize, &ids);
+        }
+    }
+    slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax()
+}
+
+/// `evalSymIntros`: `intros ((internalize := b))?`.
+pub fn eval_sym_intros(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    let stx = &stx;
+    if crate::runtime::stx_is_of_kind(stx, K_SYM_INTROS.get()) {
+        if let Some(internalize) = internalize_option(&arg(stx, 1)) {
+            return eval_intros_core(t, internalize);
+        }
+    }
+    slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax()
+}
+
+name! {
+    K_SYM_APPLY = "Lean.Parser.Tactic.Grind.symApply",
+}
+
+/// `getOrCreateBackwardRuleFromTerm term`: the term's backward rule, cached by its source range.
+pub fn get_or_create_backward_rule_from_term(
+    t: &mut GrindTacticM<'_>,
+    term: Syntax,
+) -> Res<BackwardRule> {
+    let term = &term;
+    use lean_types::init::prelude::PosRawApi;
+    let pos_of = |p: lean_types::Option<lean_types::init::prelude::PosRaw>| {
+        p.get()
+            .map(|p| p.byte_idx().clone())
+            .unwrap_or_else(|| Nat::small(0))
+    };
+    let start = pos_of(lean_calls::init::prelude::syntax_get_pos_q(term, false));
+    let end = pos_of(lean_calls::init::prelude::syntax_get_tail_pos_q(
+        term, false,
+    ));
+    let pos = lean_types::Prod::new(start, end);
+    let cache = get(t).cache().clone();
+    let by_pos = PersistentHashMap::<lean_types::Prod<Nat, Nat>, BackwardRule>::cast_ref(
+        cache.backward_rule_syntax(),
+    )
+    .clone();
+    if let Some(rule) = by_pos.find(&pos) {
+        return Ok(rule.clone());
+    }
+    let term = term.clone();
+    let e = crate::basic::with_main_context(t, move |t| {
+        let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+            crate::runtime::term(t),
+            term,
+            lean_types::Option::none(),
+            true,
+            true,
+        )?;
+        // `postpone := .no`
+        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
+            crate::runtime::term(t),
+            1,
+            false,
+        )?;
+        Ok(meta(t).instantiate_mvars(e))
+    })?;
+    let rule = lean_calls::lean::meta::sym::apply::mk_backward_rule_from_expr(
+        meta(t),
+        e,
+        List::nil(),
+        &lean_types::Option::none(),
+    )?;
+    let r2 = rule.clone();
+    modify(t, move |s| {
+        let c = s.cache().clone();
+        let m = PersistentHashMap::<lean_types::Prod<Nat, Nat>, BackwardRule>::cast_ref(
+            c.backward_rule_syntax(),
+        )
+        .clone()
+        .insert(pos, r2);
+        s.with_cache(c.with_backward_rule_syntax(m.into_obj()))
+    });
+    Ok(rule)
+}
+
+/// `evalSymApply`: `apply term`, a declaration's rule cached by name, any other term's by range.
+pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    let stx = &stx;
+    use lean_types::lean::meta::sym::grind::ApplyResultView;
+    ensure_sym(t)?;
+    if !crate::runtime::stx_is_of_kind(stx, K_SYM_APPLY.get()) || num_args(stx) != 2 {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let term = arg(stx, 1);
+    let goal = get_main_goal(t)?;
+    let mvar_id = goal.mvar_id().clone();
+    crate::runtime::with_mvar_context(t, &mvar_id, move |t| {
+        let rule = if is_ident(&term) {
+            let term2 = term.clone();
+            crate::basic::try_catch_restore(
+                t,
+                |t| {
+                    let decl_name =
+                        lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                            crate::runtime::core(t),
+                            term.clone(),
+                        )?;
+                    get_or_create_backward_rule(t, decl_name)
+                },
+                move |t, _| get_or_create_backward_rule_from_term(t, term2),
+            )?
+        } else {
+            get_or_create_backward_rule_from_term(t, term.clone())?
+        };
+        let r = lift_sym_m(t, move |s| {
+            lean_calls::lean::meta::sym::grind::apply(s, goal, rule)
+        })?;
+        match r.view() {
+            ApplyResultView::Goals { subgoals } => replace_main_goal(t, subgoals.clone()),
+            ApplyResultView::Failed => throw_error(t, m!("`apply` failed, rule is not applicable")),
+            _ => unreachable!("an ApplyResult"),
+        }
+    })
+}
+
+/// `resolveExtraTheorems ids?`: the extra `simp` theorems, local hypotheses first by user name,
+/// then global declarations.
+pub fn resolve_extra_theorems(
+    t: &mut GrindTacticM<'_>,
+    ids: &lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>,
+) -> Res<
+    lean_types::Prod<
+        lean_obj::LArray<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem>,
+        lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    >,
+> {
+    use lean_types::lean::elab::tactic::grind::basic::{ExtraTheorem, ExtraTheoremApi};
+    use slean_meta::basic::LocalDeclExt;
+    let Some(ids) = ids.get().cloned() else {
+        return Ok(lean_types::Prod::new(
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+        ));
+    };
+    let mut extras = Vec::new();
+    let mut thms = Vec::new();
+    let lctx = meta(t).lctx().clone();
+    for id in ids.iter() {
+        let raw = Syntax::from_obj(id.clone().into_obj());
+        match lean_calls::lean::local_context::find_from_user_name_q(&lctx, &get_id(&raw)).get() {
+            Some(decl) => {
+                extras.push(ExtraTheorem::fvar(decl.fvar_id().clone()));
+                let e = lean_types::lean::expr::Expr::fvar(decl.fvar_id().clone());
+                thms.push(
+                    lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_expr(meta(t), e)?,
+                );
+            }
+            None => {
+                let decl_name =
+                    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                        crate::runtime::core(t),
+                        raw,
+                    )?;
+                extras.push(ExtraTheorem::r#const(decl_name.clone()));
+                let more = lean_calls::lean::meta::sym::simp::theorems::mk_theorems_from_decl(
+                    meta(t),
+                    decl_name,
+                )?;
+                thms.extend(more.iter().cloned());
+            }
+        }
+    }
+    Ok(lean_types::Prod::new(
+        lean_obj::LArray::from_vec(extras),
+        lean_obj::LArray::from_vec(thms),
+    ))
+}
+
+lean_obj::import! {
+    /// `trivialSimproc` as a closure.
+    pap fn trivial_simproc_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_trivialSimproc___boxed" / 11;
+    /// `dischargeNone` as a closure.
+    pap fn discharge_none_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
+    /// `post >> thms.rewrite d` (`addExtraTheorems._lam_0`).
+    pap fn add_extra_theorems_lam_0_pap(post: Obj, thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_addExtraTheorems___lam__0___boxed" / 14;
+    /// `simpArrowTelescope` over `simp` (`mkSimpDefaultMethods._lam_0`).
+    pap fn mk_simp_default_methods_lam_0_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_mkSimpDefaultMethods___lam__0___boxed" / 12;
+    /// `simpControl >> arrow` (`mkSimpDefaultMethods._lam_1`).
+    pap fn mk_simp_default_methods_lam_1_pap(arrow: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_mkSimpDefaultMethods___lam__1___boxed" / 12;
+    /// `evalGround config >> thms.rewrite d` (`mkSimpDefaultMethods._lam_2`).
+    pap fn mk_simp_default_methods_lam_2_pap(config: Obj, thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Sym_0__Lean_Elab_Tactic_Grind_mkSimpDefaultMethods___lam__2___boxed" / 14;
+}
+
+/// `elabOptSimproc stx?`: `trivialSimproc` without one.
+pub fn elab_opt_simproc(t: &mut GrindTacticM<'_>, stx: Option<Syntax>) -> Res<Obj> {
+    match stx {
+        None => Ok(trivial_simproc_pap().into_obj()),
+        Some(stx) => crate::simproc_dsl::elab_sym_simproc(t, stx),
+    }
+}
+
+/// `elabOptDischarger stx?`: `dischargeNone` without one.
+pub fn elab_opt_discharger(t: &mut GrindTacticM<'_>, stx: Option<Syntax>) -> Res<Obj> {
+    match stx {
+        None => Ok(discharge_none_pap().into_obj()),
+        Some(stx) => crate::simproc_dsl::elab_sym_discharger(t, stx),
+    }
+}
+
+/// `addExtraTheorems post extraThms d`: `post` followed by rewriting with the extra theorems.
+pub fn add_extra_theorems(
+    _t: &mut GrindTacticM<'_>,
+    post: Obj,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    d: Obj,
+) -> Res<Obj> {
+    if extra_thms.is_empty() {
+        return Ok(post);
+    }
+    let mut thms = lean_types::lean::meta::sym::simp::theorems::Theorems::from_obj(
+        lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    for thm in extra_thms.iter() {
+        thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm.clone());
+    }
+    Ok(add_extra_theorems_lam_0_pap(post, thms.into_obj(), d).into_obj())
+}
+
+/// `mkSimpDefaultMethods extraThms d`: the default variant's methods (control flow and arrow
+/// telescopes before, ground evaluation and the `Sym.simp` set after, then the extra theorems).
+pub fn mk_simp_default_methods(
+    t: &mut GrindTacticM<'_>,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    d: Obj,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+    use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
+    use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi};
+    let pre = mk_simp_default_methods_lam_1_pap(mk_simp_default_methods_lam_0_pap().into_obj());
+    let thms =
+        lean_calls::lean::meta::sym::simp::attr::get_sym_simp_theorems(crate::runtime::core(t))?;
+    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    let post0 = mk_simp_default_methods_lam_2_pap(config.into_obj(), thms.into_obj(), d.clone());
+    let post = add_extra_theorems(t, post0.into_obj(), extra_thms, d)?;
+    Ok(Methods::mk(pre.into_obj(), post))
+}
+
+/// `elabSimpVariant variantName extraThms`: the variant's methods and configuration (the
+/// default variant's for the anonymous name).
+pub fn elab_simp_variant(
+    t: &mut GrindTacticM<'_>,
+    variant_name: Name,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+) -> Res<(
+    lean_types::lean::meta::sym::simp::simp_m::Methods,
+    lean_types::lean::meta::sym::simp::simp_m::Config,
+)> {
+    use lean_types::lean::meta::sym::simp::simp_m::{Config, ConfigApi, Methods, MethodsApi};
+    use lean_types::lean::meta::sym::simp::variant::SymSimpVariantApi;
+    use slean_core::rt::core_m::CoreOps;
+    if matches!(
+        variant_name.view(),
+        lean_types::init::prelude::NameView::Anonymous
+    ) {
+        let goal = get_main_goal(t)?;
+        let d = lift_grind_m(t, move |g| mk_default_discharger(g, goal))?;
+        let methods = mk_simp_default_methods(t, extra_thms, d)?;
+        return Ok((
+            methods,
+            Config::mk(lean_obj::Nat::small(100_000), lean_obj::Nat::small(2)),
+        ));
+    }
+    let env = crate::runtime::core(t).env();
+    let Some(v) =
+        lean_calls::lean::meta::sym::simp::variant::get_sym_simp_variant_q(env, &variant_name)
+            .get()
+            .cloned()
+    else {
+        return throw_error(
+            t,
+            m!(
+                "unknown Sym.simp variant `",
+                slean_core::rt::message::of_name(&variant_name),
+                "`"
+            ),
+        );
+    };
+    let pre = elab_opt_simproc(t, v.pre_q().get().cloned())?;
+    let post0 = elab_opt_simproc(t, v.post_q().get().cloned())?;
+    let d = elab_opt_discharger(t, v.discharger_q().get().cloned())?;
+    let post = add_extra_theorems(t, post0, extra_thms, d)?;
+    Ok((Methods::mk(pre, post), v.config().clone()))
+}
+
+/// The export of `elabOptSimproc`.
+pub fn entry_elab_opt_simproc(
+    t: &mut GrindTacticM<'_>,
+    stx: lean_types::Option<Syntax>,
+) -> Res<Obj> {
+    elab_opt_simproc(t, stx.get().cloned())
+}
+
+/// The export of `elabOptDischarger`.
+pub fn entry_elab_opt_discharger(
+    t: &mut GrindTacticM<'_>,
+    stx: lean_types::Option<Syntax>,
+) -> Res<Obj> {
+    elab_opt_discharger(t, stx.get().cloned())
+}
+
+/// The export of `addExtraTheorems`.
+pub fn entry_add_extra_theorems(
+    t: &mut GrindTacticM<'_>,
+    post: Obj,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    d: Obj,
+) -> Res<Obj> {
+    add_extra_theorems(t, post, extra_thms, d)
+}
+
+/// The export of `mkSimpDefaultMethods`.
+pub fn entry_mk_simp_default_methods(
+    t: &mut GrindTacticM<'_>,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    d: Obj,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+    mk_simp_default_methods(t, extra_thms, d)
+}
+
+/// The export of `elabSimpVariant`.
+pub fn entry_elab_simp_variant(
+    t: &mut GrindTacticM<'_>,
+    variant_name: Name,
+    extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+) -> Res<
+    lean_types::Prod<
+        lean_types::lean::meta::sym::simp::simp_m::Methods,
+        lean_types::lean::meta::sym::simp::simp_m::Config,
+    >,
+> {
+    let (m, c) = elab_simp_variant(t, variant_name, extra_thms)?;
+    Ok(lean_types::Prod::new(m, c))
+}
+
+lean_obj::import! {
+    /// `Sym.Simp.simp e` as a `SimpM` closure.
+    pap fn simp_pap(e: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simp___boxed" / 11;
+}
+
+slean_sym::name! {
+    K_SYM_SIMP = "Lean.Parser.Tactic.Grind.symSimp",
+}
+
+/// `goal.withContext x` at `GrindM`: `x` in the goal's local context and instances.
+fn grind_with_mvar_context<R>(
+    g: &mut lean_types::monad::GrindM<'_>,
+    mvar_id: &lean_types::lean::expr::MVarId,
+    x: impl FnOnce(&mut lean_types::monad::GrindM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let d = g
+        .inner_mut()
+        .inner_mut()
+        .inner_mut()
+        .get_mvar_decl(mvar_id)?;
+    let ctx = slean_core::rt::core_m::copy_of(g.inner().inner().inner().ctx())
+        .with_lctx(d.lctx().clone())
+        .with_local_instances(d.local_instances().clone());
+    let mut g2 = g.map_inner(|l| l.map_inner(|s| s.map_inner(|meta| meta.rebind(&ctx))));
+    x(&mut g2)
+}
+
+/// `evalSymSimp`: `simp variant? [extras,*]?` in `sym =>` mode, the main goal simplified by the
+/// variant (its simp state cached per variant and extra theorems).
+pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::lean::elab::tactic::grind::basic::{
+        CacheApi, SimpCacheKey, SimpCacheKeyApi, StateApi,
+    };
+    use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
+    use lean_types::lean::meta::sym::simp::simp_m::{State as SimpState, StateApi as SimpStateApi};
+    use lean_types::lean::meta::tactic::grind::types::GoalApi;
+    crate::basic::with_main_context(t, move |t| {
+        ensure_sym(t)?;
+        if &crate::runtime::stx_kind(&stx) != K_SYM_SIMP.get() {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        }
+        // `$[$variantId?]?`
+        let variant_opt = arg(&stx, 1);
+        let variant_name = if crate::runtime::stx_is_none(&variant_opt) {
+            Name::anonymous()
+        } else {
+            slean_tactic::syntax::get_id(&arg(&variant_opt, 0))
+        };
+        // `$[[ $[$extraIds],* ]]?`
+        let extra_opt = arg(&stx, 2);
+        let extra_ids: lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>> =
+            if crate::runtime::stx_is_none(&extra_opt) {
+                lean_types::Option::none()
+            } else {
+                let ids: Vec<lean_types::init::prelude::TSyntax> =
+                    slean_tactic::syntax::args(&arg(&extra_opt, 1))
+                        .iter()
+                        .step_by(2)
+                        .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.clone().into_obj()))
+                        .collect();
+                lean_types::Option::some(lean_obj::LArray::from_vec(ids))
+            };
+        let r = resolve_extra_theorems(t, &extra_ids)?;
+        let (extras, thms) = (r.fst().clone(), r.snd().clone());
+        let cache_key = SimpCacheKey::mk(variant_name.clone(), extras);
+        let cache = get(t).cache().clone();
+        let cached = {
+            use lean_containers::HashMapExt;
+            cache.simp_state().get(&cache_key).cloned()
+        };
+        let simp_state = match cached {
+            Some(s) => s,
+            None => {
+                let phm = || {
+                    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty().into_obj()
+                };
+                SimpState::mk(Nat::small(0), phm(), phm(), phm())
+            }
+        };
+        let (methods, config) = elab_simp_variant(t, variant_name, &thms)?;
+        let goal = get_main_goal(t)?;
+        let mvar_id = goal.mvar_id().clone();
+        let (mv, ms) = (mvar_id.clone(), methods.clone());
+        let res: lean_types::Prod<lean_types::lean::meta::sym::simp::simp_m::Result, SimpState> =
+            lift_grind_m(t, move |g| {
+                let mv2 = mv.clone();
+                grind_with_mvar_context(g, &mv, move |g| {
+                    let target = lean_calls::lean::meta::tactic::util::get_type(
+                        g.inner_mut().inner_mut().inner_mut(),
+                        mv2,
+                    )?;
+                    lean_calls::lean::meta::sym::simp::simp_m::run(
+                        g.inner_mut().inner_mut(),
+                        simp_pap(target.into_obj()).into_obj(),
+                        ms,
+                        config,
+                        simp_state,
+                    )
+                })
+            })?;
+        let (simp_result, simp_state) = (res.fst().clone(), res.snd().clone());
+        let key = cache_key.clone();
+        modify(t, move |s| {
+            let c = s.cache().clone();
+            use lean_containers::HashMapExt;
+            let m = c.simp_state().clone().insert(key, simp_state);
+            s.with_cache(c.with_simp_state(m))
+        });
+        let mv = mvar_id.clone();
+        let gr = lift_grind_m(t, move |g| {
+            lean_calls::lean::meta::sym::simp::goal::to_simp_goal_result(
+                g.inner_mut().inner_mut(),
+                simp_result,
+                mv,
+            )
+        })?;
+        match gr.view() {
+            SimpGoalResultView::Closed => replace_main_goal(t, List::nil()),
+            SimpGoalResultView::Goal { mvar_id } => replace_main_goal(
+                t,
+                List::cons(goal.with_mvar_id(mvar_id.clone()), List::nil()),
+            ),
+            SimpGoalResultView::NoProgress => throw_error(t, m!("`Sym.simp` made no progress")),
+            _ => unreachable!("a SimpGoalResult"),
+        }
+    })
+}

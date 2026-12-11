@@ -1,0 +1,4 @@
+{"module": "Lake.Config.OutFormat", "types": [
+{"ctors":[{"built_by":{"Lake.Build.Package":6,"Lake.Config.OutFormat":2},"ctor":"Lake.FormatQuery.mk","field_reads":{"toQueryJson":{"Lake.Config.OutFormat":1},"toQueryText":{"Lake.Config.OutFormat":1}},"fields":["toQueryText","toQueryJson"],"matched_by":{"Lake.Config.OutFormat":1}}],"type":"Lake.FormatQuery"},
+{"ctors":[{"built_by":{},"ctor":"Lake.OutFormat.json","field_reads":{},"fields":[],"matched_by":{"Lake.Build.Executable":1,"Lake.Build.ExternLib":2,"Lake.Build.InputFile":2,"Lake.Build.Library":4,"Lake.Build.Module":16,"Lake.Build.Package":4,"Lake.Config.OutFormat":2}},{"built_by":{},"ctor":"Lake.OutFormat.text","field_reads":{},"fields":[],"matched_by":{"Lake.Build.Executable":1,"Lake.Build.ExternLib":2,"Lake.Build.InputFile":2,"Lake.Build.Library":4,"Lake.Build.Module":16,"Lake.Build.Package":4,"Lake.Config.OutFormat":2}}],"type":"Lake.OutFormat"}
+]}

@@ -1,0 +1,12 @@
+{"module": "Lean.Meta.Sym.Pattern", "symbols": [
+{"boxed":null,"by_library":{"Lean":8},"decl":"Lean.Meta.Sym.Pattern","form":"init","modules":8,"references":8,"symbol":"initialize_Lean_Meta_Sym_Pattern"},
+{"boxed":"l_Lean_Meta_Sym_Pattern_match_x3f___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Pattern.match?","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Sym_Pattern_match_x3f"},
+{"boxed":"l_Lean_Meta_Sym_Pattern_unify_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Pattern.unify?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Pattern_unify_x3f"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.instInhabitedPattern.default","form":"global","modules":3,"references":3,"symbol":"l_Lean_Meta_Sym_instInhabitedPattern_default"},
+{"boxed":"l_Lean_Meta_Sym_isDefEqS___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.isDefEqS","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_isDefEqS"},
+{"boxed":"l_Lean_Meta_Sym_mkPatternFromDecl___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.mkPatternFromDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_mkPatternFromDecl"},
+{"boxed":"l_Lean_Meta_Sym_mkPatternFromExpr___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.mkPatternFromExpr","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_mkPatternFromExpr"},
+{"boxed":"l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___boxed","by_library":{"Lean":5},"decl":"_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go","form":"call","modules":2,"references":5,"symbol":"l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go"},
+{"boxed":"l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_preprocessDeclPattern___boxed","by_library":{"Lean":2},"decl":"_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.preprocessDeclPattern","form":"call","modules":2,"references":2,"symbol":"l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_preprocessDeclPattern"},
+{"boxed":"l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_preprocessExprPattern___boxed","by_library":{"Lean":3},"decl":"_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.preprocessExprPattern","form":"call","modules":2,"references":3,"symbol":"l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_preprocessExprPattern"}
+]}

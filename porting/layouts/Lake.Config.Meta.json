@@ -1,0 +1,4 @@
+{"module": "Lake.Config.Meta", "types": [
+{"ctors":[{"built_by":{"Lake.Config.Meta":10},"ctor":"_private.Lake.Config.Meta.0.Lake.FieldMetadata.mk","field_reads":{"cmds":{"Lake.Config.Meta":5},"fields":{"Lake.Config.Meta":5}},"fields":["cmds","fields"],"matched_by":{"Lake.Config.Meta":5}}],"type":"_private.Lake.Config.Meta.0.Lake.FieldMetadata"},
+{"ctors":[{"built_by":{"Lake.Config.Meta":2},"ctor":"_private.Lake.Config.Meta.0.Lake.FieldView.mk","field_reads":{"decl?":{"Lake.Config.Meta":1},"defVal":{"Lake.Config.Meta":2},"id":{"Lake.Config.Meta":3},"ids":{"Lake.Config.Meta":2},"parent":{"Lake.Config.Meta":2},"type":{"Lake.Config.Meta":2}},"fields":["ref","mods","id","ids","type","defVal","decl?","parent"],"matched_by":{"Lake.Config.Meta":4}}],"type":"_private.Lake.Config.Meta.0.Lake.FieldView"}
+]}

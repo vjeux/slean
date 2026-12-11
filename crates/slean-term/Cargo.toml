@@ -1,0 +1,11 @@
+[package]
+name = "slean-term"
+description = "Interned names, universe levels and expressions for slean (32-bit ids, hash-consed)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hashbrown = "0.17"
+num-bigint = "0.5"

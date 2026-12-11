@@ -1,0 +1,5 @@
+{"module": "Lean.Linter.PersistentLintLog", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Linter.PersistentLintLog","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Linter_PersistentLintLog"},
+{"boxed":null,"by_library":{"Lean":9},"decl":"Lean.Linter.codeQualityLogExt","form":"global","modules":2,"references":9,"symbol":"l_Lean_Linter_codeQualityLogExt"},
+{"boxed":"l_Lean_Linter_recordLints___boxed","by_library":{"Lean":1},"decl":"Lean.Linter.recordLints","form":"call","modules":1,"references":1,"symbol":"l_Lean_Linter_recordLints"}
+]}

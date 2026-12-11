@@ -1,0 +1,8 @@
+{"module": "Lean.Compiler.ModPkgExt", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Compiler.ModPkgExt","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Compiler_ModPkgExt"},
+{"boxed":"l_Lean_Environment_getModulePackageByIdx_x3f___boxed","by_library":{"Lean":4},"decl":"Lean.Environment.getModulePackageByIdx?","form":"call","modules":3,"references":4,"symbol":"l_Lean_Environment_getModulePackageByIdx_x3f"},
+{"boxed":"l_Lean_ModuleEnvExtension_getStateByIdx_x3f___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.ModuleEnvExtension.getStateByIdx?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_ModuleEnvExtension_getStateByIdx_x3f___redArg"},
+{"boxed":"l_Lean_registerModuleEnvExtension___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.registerModuleEnvExtension._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_registerModuleEnvExtension___redArg"},
+{"boxed":null,"by_library":{"Lean":11},"decl":"_private.Lean.Compiler.ModPkgExt.0.Lean.modPkgExt","form":"global","modules":4,"references":11,"symbol":"l___private_Lean_Compiler_ModPkgExt_0__Lean_modPkgExt"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.getSymbolStem","form":"call","modules":2,"references":4,"symbol":"lean_get_symbol_stem"}
+]}

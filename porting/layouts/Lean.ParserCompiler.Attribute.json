@@ -1,0 +1,3 @@
+{"module": "Lean.ParserCompiler.Attribute", "types": [
+{"ctors":[{"built_by":{"Lean.ParserCompiler.Attribute":3},"ctor":"Lean.ParserCompiler.CombinatorAttribute.mk","field_reads":{"ext":{"Lean.ParserCompiler.Attribute":2},"impl":{"Lean.ParserCompiler.Attribute":1}},"fields":["impl","ext"],"matched_by":{"Lean.ParserCompiler.Attribute":3}}],"type":"Lean.ParserCompiler.CombinatorAttribute"}
+]}

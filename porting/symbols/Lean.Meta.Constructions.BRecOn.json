@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Constructions.BRecOn", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Constructions.BRecOn","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Constructions_BRecOn"},
+{"boxed":"l_Lean_mkBRecOn___boxed","by_library":{"Lean":1},"decl":"Lean.mkBRecOn","form":"call","modules":1,"references":1,"symbol":"l_Lean_mkBRecOn"},
+{"boxed":"l_Lean_mkBelow___boxed","by_library":{"Lean":1},"decl":"Lean.mkBelow","form":"call","modules":1,"references":1,"symbol":"l_Lean_mkBelow"}
+]}

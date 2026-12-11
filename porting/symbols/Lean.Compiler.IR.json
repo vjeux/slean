@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.IR", "symbols": [
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Compiler.IR","form":"init","modules":2,"references":2,"symbol":"initialize_Lean_Compiler_IR"},
+{"boxed":"l_Lean_IR_compile___boxed","by_library":{"Lean":1},"decl":"Lean.IR.compile","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_compile"}
+]}

@@ -1,0 +1,253 @@
+//! `Lean.Elab.Tactic.Change` (`Lean/Elab/Tactic/Change.lean`): `elabChange` and the `change`
+//! tactic.
+
+use crate::calls;
+use crate::elab::tactic::basic::{get_main_tag, get_main_target, lift_meta_tactic};
+use crate::elab::tactic::elab_term::{
+    run_term_elab, throw_unsupported_syntax, with_collecting_new_goals_from,
+};
+use crate::elab::tactic::location::{expand_opt_location, with_location};
+use crate::meta::tactic::util::throw_error;
+use crate::names;
+use crate::runtime::TacticResult;
+use crate::syntax;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LeanStatic, Value};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::message::MessageData;
+use lean_types::monad::{MetaFamily, MetaM, TacticM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+use slean_meta::basic::MetaOps;
+use slean_meta::imports::MetaResult;
+
+static KIND_CHANGE: LeanStatic<Name> = LeanStatic::new();
+static NAME_CHANGE: LeanStatic<Name> = LeanStatic::new();
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    KIND_CHANGE.set(
+        ["Lean", "Parser", "Tactic", "change"]
+            .iter()
+            .fold(names::anonymous(), |n, s| {
+                lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+            }),
+    );
+    NAME_CHANGE.set(names::simple("change"));
+}
+
+fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
+    t.inner_mut().inner_mut()
+}
+
+/// The error a failed `elabChange` reports, given the pattern and target with their differences
+/// exposed (`mkDefeqError`).
+#[derive(Clone, Copy)]
+pub enum DefeqError {
+    /// `elabChangeDefaultError`.
+    Change,
+    /// `show`'s `simpleError`.
+    ShowSimple,
+    /// `show`'s `manyError`.
+    ShowMany,
+}
+
+impl DefeqError {
+    fn message(self, p: &Expr, tgt: &Expr) -> MessageData {
+        match self {
+            DefeqError::Change => m!(
+                "'change' tactic failed, pattern",
+                indent_expr(p),
+                "\nis not definitionally equal to target",
+                indent_expr(tgt)
+            ),
+            DefeqError::ShowSimple => m!(
+                "`show` tactic failed, pattern",
+                indent_expr(p),
+                "\nis not definitionally equal to target",
+                indent_expr(tgt)
+            ),
+            DefeqError::ShowMany => m!(
+                "`show` tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern",
+                indent_expr(p),
+                "\nis not definitionally equal to the target",
+                indent_expr(tgt),
+                "\n(Errors for other goals omitted)"
+            ),
+        }
+    }
+}
+
+/// `elabChange e p mkDefeqError`: the pattern `p` elaborated against `e`'s type and unified with
+/// `e` (synthetic opaque metavariables assignable); the error is lazy, as Lean's.
+pub fn elab_change(
+    t: &mut TacticM<'_>,
+    e: &Expr,
+    p: &Syntax,
+    err: DefeqError,
+) -> TacticResult<Expr> {
+    elab_change_with(t, e, p, Vec::new(), move |_, _, p, e| Ok(err.message(p, e)))
+}
+
+/// `elabChange e p mkDefeqError` with any `mkDefeqError`: `err` gets the Lean values `extra` (the
+/// lazy message closure's captures) and the pattern and target with their differences exposed.
+pub fn elab_change_with(
+    t: &mut TacticM<'_>,
+    e: &Expr,
+    p: &Syntax,
+    extra: Vec<lean_obj::Obj>,
+    err: impl Fn(&mut MetaM<'_>, &[lean_obj::Obj], &Expr, &Expr) -> MetaResult<MessageData>
+    + Send
+    + Sync
+    + 'static,
+) -> TacticResult<Expr> {
+    let e2 = e.clone();
+    let p_stx = p.clone();
+    let p = run_term_elab(
+        t,
+        |term| {
+            let ty = term.inner_mut().infer_type(e2.clone())?;
+            let p = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+                term,
+                p_stx.clone(),
+                lean_types::Option::some(ty),
+                true,
+                true,
+                lean_types::Option::none(),
+            )?;
+            if !term.inner_mut().is_def_eq(p.clone(), e2.clone())? {
+                // `PostponeBehavior.partial`.
+                lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
+                    term, 2, false,
+                )?;
+                let _ = term.inner_mut().is_def_eq(p.clone(), e2.clone())?;
+            }
+            Ok(p)
+        },
+        false,
+    )?;
+    calls::with_assignable_synthetic_opaque(meta(t), |m| -> MetaResult<Expr> {
+        if !m.is_def_eq(p.clone(), e.clone())? {
+            let mut caps = vec![
+                calls::meta_config(m).into_obj(),
+                p.clone().into_obj(),
+                e.clone().into_obj(),
+            ];
+            caps.extend(extra);
+            let lazy = Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, move |m, c, _| {
+                let config = lean_types::lean::meta::basic::Config::cast_ref(&c[0]);
+                let r = calls::with_meta_config(m, config, |m| {
+                    let pair = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                        m,
+                        Expr::cast_ref(&c[1]).clone(),
+                        Expr::cast_ref(&c[2]).clone(),
+                    )?;
+                    err(m, &c[3..], pair.fst(), pair.snd())
+                });
+                r.map(|msg: MessageData| msg.into_obj())
+                    .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
+            });
+            let msg = lean_calls::lean::meta::basic::of_lazy_m(
+                lazy.into_obj(),
+                LArray::from_vec(vec![p.clone(), e.clone()]),
+            );
+            return throw_error(m, msg);
+        }
+        Ok(m.instantiate_mvars(p.clone()))
+    })
+}
+
+/// `evalChange`: `change p` or `change p at loc`.
+pub fn eval_change(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_CHANGE.get(), 3) {
+        return throw_unsupported_syntax();
+    }
+    let new_type = syntax::arg(stx, 1);
+    let loc = expand_opt_location(&syntax::arg(stx, 2));
+    let (nt1, nt2) = (new_type.clone(), new_type);
+    with_location(
+        t,
+        &loc,
+        move |t, h| {
+            let h_type = meta(t).get_fvar_decl(&h)?;
+            let h_type = match h_type.view() {
+                lean_types::lean::local_context::LocalDeclView::Cdecl { r#type, .. }
+                | lean_types::lean::local_context::LocalDeclView::Ldecl { r#type, .. } => {
+                    r#type.clone()
+                }
+                _ => unreachable!(),
+            };
+            let tag = get_main_tag(t)?;
+            let (h_ty2, mvars) = with_collecting_new_goals_from(
+                t,
+                |t| elab_change(t, &h_type, &nt1, DefeqError::Change),
+                &tag,
+                NAME_CHANGE.get(),
+                false,
+            )?;
+            lift_meta_tactic(t, |m, g| {
+                let g2 = crate::meta::tactic::replace::change_local_decl(m, &g, &h, h_ty2, true)?;
+                Ok(List::cons(g2, mvars))
+            })
+        },
+        move |t| {
+            let target = get_main_target(t)?;
+            let tag = get_main_tag(t)?;
+            let (tgt2, mvars) = with_collecting_new_goals_from(
+                t,
+                |t| elab_change(t, &target, &nt2, DefeqError::Change),
+                &tag,
+                NAME_CHANGE.get(),
+                false,
+            )?;
+            lift_meta_tactic(t, |m, g| {
+                let g2 = crate::meta::tactic::replace::replace_target_def_eq(m, &g, tgt2)?;
+                Ok(List::cons(g2, mvars))
+            })
+        },
+        |t, _| {
+            throw_error(
+                meta(t),
+                calls::string_to_message_data("`change` tactic failed"),
+            )
+        },
+    )
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn elab_change(
+        t: &mut TacticM<'_>,
+        e: Expr,
+        p: lean_types::init::prelude::TSyntax,
+        mk_defeq_error: lean_obj::Obj,
+    ) -> TacticResult<Expr> {
+        crate::init_ports();
+        let p = Syntax::from_obj(p.into_obj());
+        super::elab_change_with(t, &e, &p, vec![mk_defeq_error], |m, extra, a, b| {
+            Closure::from_obj(extra[0].clone())
+                .call(m, vec![a.clone().into_obj(), b.clone().into_obj()])
+                .map(MessageData::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
+    pub fn elab_change_default_error(
+        _m: &mut lean_types::monad::MetaM<'_>,
+        p: Expr,
+        tgt: Expr,
+    ) -> slean_meta::imports::MetaResult<MessageData> {
+        crate::init_ports();
+        Ok(DefeqError::Change.message(&p, &tgt))
+    }
+
+    pub fn eval_change(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_change(t, &stx)
+    }
+}

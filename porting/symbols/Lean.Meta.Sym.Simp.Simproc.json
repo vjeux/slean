@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Sym.Simp.Simproc", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Simp.Simproc","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Sym_Simp_Simproc"}
+]}

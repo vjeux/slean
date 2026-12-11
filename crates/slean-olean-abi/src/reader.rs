@@ -1,0 +1,509 @@
+//! Loading a region file: the file handling of `lean_compacted_region_read` (lean4
+//! `src/library/module.cpp`) and `region_reader` (`src/runtime/compact.cpp`), v4.36.0.
+//!
+//! The file is mapped copy-on-write at the base address its header names; when that fails it is
+//! read into a heap buffer. Unless the region and all its dependency regions sit at their base
+//! addresses, every object is then walked and its pointers fixed.
+
+use crate::RegionView;
+use crate::archive::FileId;
+use crate::libs::loaded_libs;
+use slean_rt::lean::*;
+use std::collections::HashMap;
+use std::ffi::{CStr, CString};
+use std::sync::OnceLock;
+
+/// `olean_header`: 5-byte marker, version, flags, 33-byte Lean version, 40-byte githash, base
+/// address.
+pub const HEADER_SIZE: usize = 88;
+
+/// A loaded region: the whole file's bytes at `buffer` (a mapping at `base_addr` when
+/// `is_mmap`), and its root object.
+#[derive(Debug)]
+pub struct Loaded {
+    pub root: *mut lean_object,
+    pub buffer: *mut u8,
+    pub size: usize,
+    pub base_addr: usize,
+    pub is_mmap: bool,
+}
+
+fn strerror() -> String {
+    // SAFETY: `strerror` returns a valid C string.
+    unsafe {
+        CStr::from_ptr(libc::strerror(*libc::__errno_location()))
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+/// `readn`: read until `buf` is full, end of file or an error (then -1).
+fn readn(fd: libc::c_int, buf: &mut [u8]) -> isize {
+    let mut done = 0usize;
+    while done < buf.len() {
+        // SAFETY: the destination range is inside `buf`.
+        let r = unsafe {
+            libc::read(
+                fd,
+                buf.as_mut_ptr().add(done) as *mut libc::c_void,
+                buf.len() - done,
+            )
+        };
+        if r < 0 {
+            // SAFETY: errno is thread-local.
+            if unsafe { *libc::__errno_location() } == libc::EINTR {
+                continue;
+            }
+            return -1;
+        }
+        if r == 0 {
+            break;
+        }
+        done += r as usize;
+    }
+    done as isize
+}
+
+struct Fd(libc::c_int);
+
+impl Drop for Fd {
+    fn drop(&mut self) {
+        // SAFETY: our descriptor.
+        unsafe { libc::close(self.0) };
+    }
+}
+
+/// Free the bytes of a loaded region (`lean_compacted_region_free`'s second half).
+///
+/// # Safety
+/// `buffer`/`size`/`is_mmap` must come from one [`read_file`], and nothing may use the region's
+/// objects afterwards.
+pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
+    // SAFETY: see the caller's contract.
+    unsafe {
+        if is_mmap {
+            let r = libc::munmap(buffer as *mut libc::c_void, size);
+            assert!(r == 0, "munmap of a compacted region failed");
+        } else {
+            libc::free(buffer as *mut libc::c_void);
+        }
+    }
+}
+
+/// Load the region file `path`, whose pointers may refer to the regions `deps`. Errors carry
+/// the exact messages of Lean's C++ implementation.
+///
+/// # Safety
+/// `deps` must describe regions that stay loaded as long as the result is used.
+pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, String> {
+    // An archived region maps from the directory's archive, without opening its file.
+    if let Some((archive, e)) = crate::archive::lookup(path)
+        && let Some(buffer) = archive.map(&e)
+        // SAFETY: the mapping holds the region's bytes.
+        && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone()) }
+    {
+        return r;
+    }
+    let cpath =
+        CString::new(path).map_err(|_| format!("failed to open file '{path}': invalid path"))?;
+    // SAFETY: a valid C string.
+    let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
+    if fd < 0 {
+        return Err(format!("failed to open file '{path}': {}", strerror()));
+    }
+    let fd = Fd(fd);
+    // SAFETY: `st` is written by fstat.
+    let mut st: libc::stat = unsafe { std::mem::zeroed() };
+    if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
+        return Err(format!("failed to stat file '{path}': {}", strerror()));
+    }
+    identities()
+        .lock()
+        .unwrap()
+        .insert(path.to_owned(), FileId::of_stat(&st));
+    let size = st.st_size as usize;
+    let mut header = [0u8; HEADER_SIZE];
+    let n = readn(fd.0, &mut header);
+    if n < 0 {
+        return Err(format!("failed to read file '{path}': {}", strerror()));
+    }
+    if n as usize != HEADER_SIZE || &header[..5] != b"olean" {
+        return Err(format!("failed to read file '{path}', invalid header"));
+    }
+    let version = header[5];
+    if (version != 2 && version != 3) || header[6] != crate::FLAGS {
+        return Err(format!("failed to read file '{path}', incompatible header"));
+    }
+    let base_addr = u64::from_le_bytes(header[80..88].try_into().unwrap()) as usize;
+
+    // Map copy-on-write at the base address; the fixup walk may write into the mapping.
+    let mut buffer: *mut u8 = std::ptr::null_mut();
+    let mut is_mmap = false;
+    // SAFETY: a fresh private mapping of our file; MAP_FIXED_NOREPLACE never replaces an
+    // existing mapping.
+    unsafe {
+        let p = libc::mmap(
+            base_addr as *mut libc::c_void,
+            size,
+            libc::PROT_READ | libc::PROT_WRITE,
+            libc::MAP_PRIVATE | libc::MAP_FIXED_NOREPLACE,
+            fd.0,
+            0,
+        );
+        if p != libc::MAP_FAILED && p as usize == base_addr {
+            buffer = p as *mut u8;
+            is_mmap = true;
+        } else if p != libc::MAP_FAILED {
+            libc::munmap(p, size);
+        }
+    }
+    if buffer.is_null() {
+        // SAFETY: a heap buffer of `size` bytes, filled from the file.
+        unsafe {
+            buffer = libc::malloc(size.max(1)) as *mut u8;
+            if buffer.is_null() {
+                return Err(format!("failed to read file '{path}'"));
+            }
+            libc::lseek(fd.0, 0, libc::SEEK_SET);
+            let r = readn(fd.0, std::slice::from_raw_parts_mut(buffer, size));
+            if r < 0 || r as usize != size {
+                libc::free(buffer as *mut libc::c_void);
+                return Err(format!("failed to read file '{path}'"));
+            }
+        }
+    }
+    // SAFETY: the buffer holds the file's `size` bytes.
+    unsafe { finish(path, buffer, size, is_mmap, version, base_addr, deps) }
+}
+
+/// The identities of the region files read so far (from the `fstat` of the open file, or the
+/// `stat` that validated an archived region): the identity of the bytes this process mapped,
+/// which a heap image's key records.
+fn identities() -> &'static std::sync::Mutex<HashMap<String, FileId>> {
+    static I: OnceLock<std::sync::Mutex<HashMap<String, FileId>>> = OnceLock::new();
+    I.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
+
+/// The identity of the region file `path` when it was read, if it was.
+pub fn read_identity(path: &str) -> Option<FileId> {
+    identities().lock().unwrap().get(path).copied()
+}
+
+/// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
+/// checks of a file, then the same processing. `None` when the mapped bytes are not the region
+/// the entry describes (the caller reads the file instead).
+unsafe fn from_archive(
+    path: &str,
+    buffer: *mut u8,
+    e: &crate::archive::Entry,
+    deps: Vec<RegionView>,
+) -> Option<Result<Loaded, String>> {
+    unsafe {
+        let size = e.size as usize;
+        let header = std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE));
+        let ok = size >= HEADER_SIZE
+            && &header[..5] == b"olean"
+            && (header[5] == 2 || header[5] == 3)
+            && header[6] == crate::FLAGS
+            && u64::from_le_bytes(header[80..88].try_into().unwrap()) == e.base_addr;
+        if !ok {
+            libc::munmap(buffer as *mut libc::c_void, size);
+            return None;
+        }
+        identities()
+            .lock()
+            .unwrap()
+            .insert(path.to_owned(), e.source);
+        crate::archive::note_hit();
+        let version = header[5];
+        Some(finish(
+            path,
+            buffer,
+            size,
+            true,
+            version,
+            e.base_addr as usize,
+            deps,
+        ))
+    }
+}
+
+/// The processing common to a region read from its file and from an archive: the v3 closure
+/// and library tables, then the pointer fixup (`region_reader`).
+unsafe fn finish(
+    path: &str,
+    buffer: *mut u8,
+    size: usize,
+    is_mmap: bool,
+    version: u8,
+    base_addr: usize,
+    deps: Vec<RegionView>,
+) -> Result<Loaded, String> {
+    let fail = |m: String| -> Result<Loaded, String> {
+        // SAFETY: the buffer was set up above and nothing refers to it yet.
+        unsafe { release(buffer, size, is_mmap) };
+        Err(format!("failed to read '{path}': {m}"))
+    };
+
+    // SAFETY: `buffer` holds `size` bytes.
+    let bytes = unsafe { std::slice::from_raw_parts(buffer, size) };
+    let mut data_off = HEADER_SIZE;
+    let mut data_sz = size - HEADER_SIZE;
+    let mut closure_offsets: Vec<usize> = Vec::new();
+    let mut lib_relocs: Vec<(usize, isize)> = Vec::new();
+    if version == 3 {
+        let u32_at = |o: usize| {
+            bytes
+                .get(o..o + 4)
+                .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
+        };
+        let u64_at = |o: usize| {
+            bytes
+                .get(o..o + 8)
+                .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+        };
+        let Some(ds) = u64_at(HEADER_SIZE) else {
+            return fail("truncated v3 header".into());
+        };
+        data_off = HEADER_SIZE + 8;
+        data_sz = ds as usize;
+        let mut p = data_off + data_sz;
+        let Some(nc) = u32_at(p) else {
+            return fail("truncated closure table".into());
+        };
+        p += 4;
+        if nc > 0 {
+            for _ in 0..nc {
+                let Some(off) = u64_at(p) else {
+                    return fail("truncated closure table".into());
+                };
+                closure_offsets.push(off as usize);
+                p += 8;
+            }
+            let Some(nl) = u32_at(p) else {
+                return fail("truncated library table".into());
+            };
+            p += 4;
+            let current = loaded_libs();
+            for _ in 0..nl {
+                let (Some(old), Some(len)) = (u64_at(p), u32_at(p + 8)) else {
+                    return fail("truncated library table".into());
+                };
+                p += 12;
+                let Some(id) = bytes.get(p..p + len as usize) else {
+                    return fail("truncated library table".into());
+                };
+                let id = String::from_utf8_lossy(id).into_owned();
+                p += len as usize;
+                let Some(lib) = current.iter().find(|l| l.id == id) else {
+                    return fail(format!(
+                        "library required for closure relocation is not loaded in this process: '{id}'"
+                    ));
+                };
+                lib_relocs.push((old as usize, lib.base_addr as isize - old as isize));
+            }
+            lib_relocs.sort();
+        }
+    }
+    if data_off.checked_add(data_sz).is_none_or(|e| e > size) {
+        return fail("data section out of bounds".into());
+    }
+    let mut r = Reader {
+        size: data_sz,
+        // SAFETY: in bounds (checked above).
+        begin: unsafe { buffer.add(data_off) },
+        base: base_addr + data_off,
+        deps,
+    };
+    // SAFETY: the reader stays inside the data section.
+    match unsafe { r.read(&lib_relocs, &closure_offsets) } {
+        Ok(root) => Ok(Loaded {
+            root,
+            buffer,
+            size,
+            base_addr,
+            is_mmap,
+        }),
+        Err(m) => fail(m),
+    }
+}
+
+/// `region_reader` over one data section.
+struct Reader {
+    size: usize,
+    begin: *mut u8,
+    base: usize,
+    deps: Vec<RegionView>,
+}
+
+impl Reader {
+    fn fix(&self, o: *mut lean_object) -> Result<*mut lean_object, String> {
+        if lean_is_scalar(o) {
+            return Ok(o);
+        }
+        let a = o as usize;
+        if a >= self.base && a < self.base + self.size {
+            return Ok(self.begin.wrapping_add(a - self.base) as *mut lean_object);
+        }
+        let i = self.deps.partition_point(|d| d.base_addr <= a);
+        if let Some(d) = i.checked_sub(1).map(|i| &self.deps[i])
+            && a < d.base_addr + d.size
+        {
+            return Ok((d.begin + (a - d.base_addr)) as *mut lean_object);
+        }
+        Err(format!(
+            "pointer {a:#x} is outside the region and its dependencies"
+        ))
+    }
+
+    unsafe fn read(
+        &mut self,
+        lib_relocs: &[(usize, isize)],
+        closure_offsets: &[usize],
+    ) -> Result<*mut lean_object, String> {
+        if self.size == 0 {
+            return Ok(std::ptr::null_mut());
+        }
+        // Closure code pointers first, through the offset table.
+        if lib_relocs.iter().any(|r| r.1 != 0) {
+            for &off in closure_offsets {
+                if off + 8 > self.size {
+                    return Err("closure offset out of bounds".into());
+                }
+                // SAFETY: in bounds (checked above).
+                unsafe {
+                    let field = self.begin.add(off) as *mut usize;
+                    let f = field.read_unaligned();
+                    let i = lib_relocs.partition_point(|r| r.0 <= f);
+                    if i > 0 && lib_relocs[i - 1].1 != 0 {
+                        field.write_unaligned((f as isize + lib_relocs[i - 1].1) as usize);
+                    }
+                }
+            }
+        }
+        // Fast path: the region and every dependency are at their base addresses.
+        if self.begin as usize == self.base && self.deps.iter().all(|d| d.begin == d.base_addr) {
+            // SAFETY: the root slot is the first word of the data section.
+            return Ok(unsafe { (self.begin as *const *mut lean_object).read() });
+        }
+        // Slow path: fix every pointer, object by object.
+        self.deps.sort_by_key(|d| d.base_addr);
+        for w in self.deps.windows(2) {
+            if w[0].base_addr + w[0].size > w[1].base_addr {
+                return Err(
+                    "region_reader: dep regions have overlapping `base_addr` ranges".into(),
+                );
+            }
+        }
+        for d in &self.deps {
+            if self.base < d.base_addr + d.size && d.base_addr < self.base + self.size {
+                return Err(
+                    "region_reader: own region overlaps a dep region's `base_addr` range".into(),
+                );
+            }
+        }
+        // SAFETY: the root slot is in bounds; every object is checked to lie inside the data
+        // section before it is fixed.
+        unsafe {
+            let root = self.fix((self.begin as *const *mut lean_object).read())?;
+            let end = self.size;
+            let mut next = 8usize;
+            while next < end {
+                if next + 8 > end {
+                    return Err("truncated object".into());
+                }
+                let o = self.begin.add(next) as *mut lean_object;
+                let tag = lean_ptr_tag(o);
+                let sz = match tag {
+                    0..=LeanMaxCtorTag => {
+                        let n = lean_ctor_num_objs(o) as usize;
+                        let sz = (*o).m_cs_sz as usize;
+                        if sz < 8 + 8 * n || next + sz > end {
+                            return Err("bad constructor size".into());
+                        }
+                        let fields = lean_ctor_obj_cptr(o);
+                        for i in 0..n {
+                            *fields.add(i) = self.fix(*fields.add(i))?;
+                        }
+                        sz
+                    }
+                    LeanClosure => {
+                        let n = lean_closure_num_fixed(o) as usize;
+                        let sz = 24 + 8 * n;
+                        if next + sz > end {
+                            return Err("bad closure size".into());
+                        }
+                        let args = lean_closure_arg_cptr(o);
+                        for i in 0..n {
+                            *args.add(i) = self.fix(*args.add(i))?;
+                        }
+                        sz
+                    }
+                    LeanArray => {
+                        let cap = (*lean_to_array(o)).m_capacity;
+                        let n = (*lean_to_array(o)).m_size;
+                        let sz = 24usize.saturating_add(cap.saturating_mul(8));
+                        if n > cap || next.saturating_add(sz) > end {
+                            return Err("bad array size".into());
+                        }
+                        let p = lean_array_cptr(o);
+                        for i in 0..n {
+                            *p.add(i) = self.fix(*p.add(i))?;
+                        }
+                        sz
+                    }
+                    LeanScalarArray => {
+                        let cap = (*lean_to_sarray(o)).m_capacity;
+                        24usize.saturating_add(cap.saturating_mul(lean_ptr_other(o) as usize))
+                    }
+                    LeanString => 32usize.saturating_add((*lean_to_string(o)).m_capacity),
+                    LeanMPZ => {
+                        let m = &mut *(o as *mut mpz_object);
+                        let n = m.m_size.unsigned_abs() as usize;
+                        let d = m.m_digits as usize;
+                        m.m_digits = self.begin.wrapping_add(d.wrapping_sub(self.base)) as *mut u64;
+                        24 + 8 * n
+                    }
+                    LeanThunk => {
+                        let t = &*lean_to_thunk(o);
+                        let v = t.m_value.load(std::sync::atomic::Ordering::Relaxed);
+                        if v.is_null() {
+                            // an unevaluated thunk (heap images): its closure
+                            let c = t.m_closure.load(std::sync::atomic::Ordering::Relaxed);
+                            t.m_closure
+                                .store(self.fix(c)?, std::sync::atomic::Ordering::Relaxed);
+                        } else {
+                            t.m_value
+                                .store(self.fix(v)?, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        24
+                    }
+                    LeanRef => {
+                        let r = &mut *lean_to_ref(o);
+                        r.m_value = self.fix(r.m_value)?;
+                        16
+                    }
+                    LeanTask => {
+                        let t = &*lean_to_task(o);
+                        let v = t.m_value.load(std::sync::atomic::Ordering::Relaxed);
+                        t.m_value
+                            .store(self.fix(v)?, std::sync::atomic::Ordering::Relaxed);
+                        24
+                    }
+                    LeanPromise => {
+                        let p = &mut *lean_to_promise(o);
+                        p.m_result =
+                            self.fix(p.m_result as *mut lean_object)? as *mut lean_task_object;
+                        16
+                    }
+                    t => return Err(format!("object with tag {t} in a compacted region")),
+                };
+                if next.saturating_add(sz) > end {
+                    return Err("object out of bounds".into());
+                }
+                next += sz.next_multiple_of(8);
+            }
+            Ok(root)
+        }
+    }
+}

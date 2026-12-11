@@ -1,0 +1,5 @@
+{"module": "Lean.Data.Lsp.CancelParams", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Data.Lsp.CancelParams","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Data_Lsp_CancelParams"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Lsp.instFromJsonCancelParams.fromJson","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Lsp_instFromJsonCancelParams_fromJson"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.instToJsonCancelParams.toJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_instToJsonCancelParams_toJson"}
+]}

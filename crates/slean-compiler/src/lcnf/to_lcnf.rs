@@ -1,0 +1,2319 @@
+//! Port of `Lean.Compiler.LCNF.ToLCNF` (`src/Lean/Compiler/LCNF/ToLCNF.lean`), first batch: the
+//! visitors of `toLCNF` that run no MetaM (`visitLit`, `visitMData`, `visitProj`,
+//! `mkOverApplication`, `etaIfUnderApplied`, `visitAppDefaultConst`). The rest of `toLCNF` stays
+//! Lean's and calls these through their C symbols; `ToLCNF.M`'s context and state are Lean's
+//! objects ([`ToLcnfM`]), so its caches behave as Lean's.
+
+use crate::exports::lean_compiler_lcnf_tolcnf::originals as orig;
+use lean_calls::lean::compiler::lcnf::to_lcnf as lt;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::{Arg, ArgView, LetValue, Param};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, FVarId, Literal};
+use lean_types::monad::ToLcnfM;
+use lean_types::prelude::*;
+use slean_core::rt::core_m::CoreOps;
+use slean_core::rt::views::ExprExt;
+
+type Res<T> = Result<T, Exception>;
+
+/// `letValueToArg`'s default binder prefix, `_x`.
+fn x() -> Name {
+    crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_x")))
+}
+
+/// `withoutExpectedType x`: `x` with the context's `expectedType` none.
+fn without_expected_type<R>(m: &mut ToLcnfM<'_>, f: impl FnOnce(&mut ToLcnfM<'_>) -> R) -> R {
+    let ctx = m
+        .ctx()
+        .clone()
+        .with_expected_type(lean_types::Option::none());
+    m.with_ctx(&ctx, f)
+}
+
+/// `toLCNF.visitLit`
+pub fn visit_lit(m: &mut ToLcnfM<'_>, lit: Literal) -> Res<Arg> {
+    lt::let_value_to_arg(m, LetValue::lit(lt::lit_to_value(lit)), x())
+}
+
+/// `toLCNF.visitMData`
+pub fn visit_m_data(
+    m: &mut ToLcnfM<'_>,
+    _mdata: &lean_types::lean::data::kv_map::KVMap,
+    e: Expr,
+) -> Res<Arg> {
+    lt::visit(m, e)
+}
+
+/// `toLCNF.visitProj`: a runtime builtin structure's projection becomes its projection
+/// function's application (`Meta.mkProjection`, the original's).
+pub fn visit_proj(m: &mut ToLcnfM<'_>, s: Name, i: Nat, e: Expr) -> Res<Arg> {
+    if lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(&s) {
+        return orig::visit_proj(m, s, i, e);
+    }
+    let r = without_expected_type(m, |m| lt::visit(m, e))?;
+    match r.view() {
+        ArgView::Fvar { fvar_id } => {
+            let v = LetValue::proj(s, i, fvar_id.clone());
+            lt::let_value_to_arg(m, v, x())
+        }
+        _ => Ok(Arg::erased()),
+    }
+}
+
+/// `toLCNF.mkOverApplication`: `app` applied to the arguments past `arity`.
+pub fn mk_over_application(
+    m: &mut ToLcnfM<'_>,
+    app: Arg,
+    args: &LArray<Expr>,
+    arity: Nat,
+) -> Res<Arg> {
+    if Nat::small(args.len()) == arity {
+        return Ok(app);
+    }
+    match app.view() {
+        ArgView::Fvar { fvar_id } => {
+            let f = fvar_id.clone();
+            let from = arity.to_u64().map_or(usize::MAX, |a| a as usize);
+            let mut args_new = Vec::new();
+            for a in args.iter().skip(from) {
+                args_new.push(lt::visit_app_arg(m, a.clone())?);
+            }
+            lt::let_value_to_arg(m, LetValue::fvar(f, LArray::from_vec(args_new)), x())
+        }
+        _ => Ok(Arg::erased()),
+    }
+}
+
+/// `toLCNF.etaIfUnderApplied`: eta-expanded and visited when `e` has fewer than `arity`
+/// arguments, else `k` (an `M (Arg .pure)` action).
+pub fn eta_if_under_applied(m: &mut ToLcnfM<'_>, e: Expr, arity: &Nat, k: Obj) -> Res<Arg> {
+    let num_args = Nat::small(e.get_app_num_args());
+    if num_args < *arity {
+        let n = arity.sub(&num_args);
+        let e = lt::eta_expand_n(m, e, n)?;
+        return lt::visit(m, e);
+    }
+    Closure::from_obj(k)
+        .call(m, Vec::new())
+        .map(Arg::from_obj)
+        .map_err(Exception::from_obj)
+}
+
+/// `toLCNF.visitAppDefaultConst`: `.const declName us args'`, the arguments visited without the
+/// expected type; a `never_extract` constant turns caching off.
+pub fn visit_app_default_const(m: &mut ToLcnfM<'_>, f: Expr, args: LArray<Expr>) -> Res<Arg> {
+    let env = m.inner().inner().env();
+    let ExprView::Const { decl_name, us } = f.view() else {
+        unreachable!("visitAppDefaultConst: not a constant");
+    };
+    let (decl_name, us) = (decl_name.clone(), us.clone());
+    // `args.mapM`: the same (empty) array object when empty, else the visited arguments in place.
+    let args_new: LArray<Arg> = if args.is_empty() {
+        LArray::from_obj(args.into_obj())
+    } else {
+        let mut v = Vec::with_capacity(args.len());
+        for a in args.iter() {
+            v.push(without_expected_type(m, |m| {
+                lt::visit_app_arg(m, a.clone())
+            })?);
+        }
+        LArray::from_vec(v)
+    };
+    if lean_calls::lean::compiler::never_extract_attr::has_never_extract_attribute(
+        env,
+        decl_name.clone(),
+    ) {
+        m.state().update(|s| s.with_should_cache(false));
+    }
+    lt::let_value_to_arg(m, LetValue::r#const(decl_name, us, args_new), x())
+}
+
+/// `liftMetaM x`: `x.run' { lctx := (← get).lctx }` (ToLCNF.lean). `x` runs over the CompilerM's
+/// CoreM with a Meta context holding the ToLCNF state's local context and a fresh Meta state, with
+/// no closure. A structure's derived `Inhabited` is its structure instance with defaults
+/// (`struct_inst_default%`), so these defaults are Lean's `{}`.
+fn lift_meta<T: Value>(
+    m: &mut ToLcnfM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T, Exception>,
+) -> Res<T> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let lctx = m.with_state(|s| s.lctx().clone());
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone()
+        .with_lctx(lctx);
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let core = m.inner_mut().inner_mut();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
+
+/// `lcProof` as a name, and `mkConst ``lcProof []` (the module's closed term).
+fn lc_proof_name() -> Name {
+    crate::closed!(Name, Name::str(Name::anonymous(), LString::new("lcProof")))
+}
+
+/// `isLCProof e` (ToLCNF.lean): `e.isAppOfArity ``lcProof 1`.
+pub fn is_lc_proof(e: &Expr) -> bool {
+    use lean_containers::key::Key;
+    match e.view() {
+        ExprView::App { r#fn, .. } => {
+            matches!(r#fn.view(), ExprView::Const { decl_name, .. } if decl_name.key_eq(&lc_proof_name()))
+        }
+        _ => false,
+    }
+}
+
+/// `mkLcProof p`: `mkApp (mkConst ``lcProof []) p`.
+pub fn mk_lc_proof(p: Expr) -> Expr {
+    Expr::app(
+        crate::closed!(
+            Expr,
+            Expr::r#const(lc_proof_name(), lean_types::List::nil())
+        ),
+        p,
+    )
+}
+
+/// `etaReduceImplicit e`: an implicit lambda `fun {x} => f x`, `x` not free in `f`, becomes `f`,
+/// under any nesting of implicit lambdas. `bi.isImplicit` is `.implicit` only.
+pub fn eta_reduce_implicit(e: Expr) -> Expr {
+    use lean_types::lean::expr::BinderInfo;
+    use slean_core::rt::views::ExprUpdate;
+    let ExprView::Lam {
+        binder_type,
+        body,
+        binder_info,
+        ..
+    } = e.view()
+    else {
+        return e;
+    };
+    if binder_info != BinderInfo::Implicit {
+        return e;
+    }
+    let b2 = eta_reduce_implicit(body.clone());
+    if let ExprView::App { r#fn, arg } = b2.view()
+        && matches!(arg.view(), ExprView::Bvar { de_bruijn_index } if *de_bruijn_index == Nat::from_u64(0))
+        && !lean_calls::lean::expr::has_loose_b_var(r#fn, &Nat::from_u64(0))
+    {
+        return lean_calls::lean::expr::lower_loose_b_vars(
+            r#fn,
+            &Nat::from_u64(1),
+            &Nat::from_u64(1),
+        );
+    }
+    let d = binder_type.clone();
+    e.update_lambda(d, b2)
+}
+
+/// `isTypeFormerType.quick env type`: `true` for a sort under binders, `false` for a bound variable
+/// or an inductive type's application, `undef` otherwise (a `let`, anything else).
+pub fn is_type_former_type_quick(
+    env: lean_types::lean::environment::LeanEnvironment,
+    ty: &Expr,
+) -> lean_types::lean::data::l_bool::LBool {
+    use lean_types::lean::data::l_bool::LBool;
+    use lean_types::lean::declaration::ConstantInfoView;
+    let mut t = ty;
+    loop {
+        match t.view() {
+            ExprView::ForallE { body, .. } => t = body,
+            ExprView::Mdata { expr, .. } => t = expr,
+            ExprView::LetE { .. } => return LBool::Undef,
+            ExprView::Sort { .. } => return LBool::True,
+            ExprView::Bvar { .. } => return LBool::False,
+            _ => {
+                return match t.get_app_fn().view() {
+                    ExprView::Bvar { .. } => LBool::False,
+                    ExprView::Const { decl_name, .. } => {
+                        let info = lean_calls::lean::environment::environment_find_q_(
+                            env,
+                            decl_name.clone(),
+                            false,
+                        );
+                        if matches!(
+                            info.get().map(|c| c.view()),
+                            Some(ConstantInfoView::InductInfo { .. })
+                        ) {
+                            LBool::False
+                        } else {
+                            LBool::Undef
+                        }
+                    }
+                    _ => LBool::Undef,
+                };
+            }
+        }
+    }
+}
+
+/// `mustEtaExpand env e`: whether `e`'s head constant is a recursor, constructor or quotient, a
+/// `casesOn`-like or `noConfusion` declaration, a projection function or `Eq.ndrec` (Lean's `||`
+/// order).
+pub fn must_eta_expand(env: lean_types::lean::environment::LeanEnvironment, e: &Expr) -> bool {
+    use lean_containers::key::Key;
+    use lean_types::lean::declaration::ConstantInfoView;
+    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+        return false;
+    };
+    let info =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false);
+    match info.get().map(|c| c.view()) {
+        Some(
+            ConstantInfoView::RecInfo { .. }
+            | ConstantInfoView::CtorInfo { .. }
+            | ConstantInfoView::QuotInfo { .. },
+        ) => true,
+        _ => {
+            lean_calls::lean::aux_recursor::is_cases_on_like(env.clone(), decl_name.clone())
+                || lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl_name.clone())
+                || lean_calls::lean::proj_fns::environment_is_projection_fn(env, decl_name.clone())
+                || decl_name.key_eq(&crate::closed!(
+                    Name,
+                    Name::str(
+                        Name::str(Name::anonymous(), LString::new("Eq")),
+                        LString::new("ndrec")
+                    )
+                ))
+        }
+    }
+}
+
+/// `withExpectedType e x`
+fn with_expected_type<R>(
+    m: &mut ToLcnfM<'_>,
+    e: lean_types::Option<Expr>,
+    f: impl FnOnce(&mut ToLcnfM<'_>) -> R,
+) -> R {
+    let ctx = m.ctx().clone().with_expected_type(e);
+    m.with_ctx(&ctx, f)
+}
+
+fn infer_type(m: &mut ToLcnfM<'_>, e: &Expr) -> Res<Expr> {
+    let e = e.clone();
+    lift_meta(m, move |meta| {
+        lean_calls::lean::meta::basic::infer_type(meta, e.clone())
+    })
+}
+
+fn is_prop(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<bool> {
+    let ty = ty.clone();
+    let b: lean_types::Boxed<bool> = lift_meta(m, move |meta| {
+        lean_calls::lean::meta::infer_type::is_prop(meta, ty.clone()).map(lean_types::Boxed::new)
+    })?;
+    Ok(b.get())
+}
+
+/// `isTypeFormerType type` (ToLCNF.lean): `quick`'s answer when it has one, else the state's
+/// cache, else Meta's `isTypeFormerType` through `liftMetaM`, cached in the state.
+pub fn is_type_former_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<bool> {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_types::lean::data::l_bool::LBool;
+    let env = m.inner().inner().env().clone();
+    match is_type_former_type_quick(env, &ty) {
+        LBool::True => return Ok(true),
+        LBool::False => return Ok(false),
+        LBool::Undef => {}
+    }
+    if let Some(r) = m.with_state(|s| s.is_type_former_type_cache().get(&ty).map(|b| b.get())) {
+        return Ok(r);
+    }
+    let t = ty.clone();
+    let b: lean_types::Boxed<bool> = lift_meta(m, move |meta| {
+        lean_calls::lean::meta::infer_type::is_type_former_type(meta, t.clone())
+            .map(lean_types::Boxed::new)
+    })?;
+    let cached = b.clone();
+    m.state().update(|s| {
+        let cache = s.is_type_former_type_cache().clone().insert(ty, cached);
+        s.with_is_type_former_type_cache(cache)
+    });
+    Ok(b.get())
+}
+
+/// `applyToAny type`: the state's `toAny` variables replaced by `lcAny` (`Expr.replace`; a
+/// subterm without free variables is returned as it is, as the replacement only matches them).
+fn apply_to_any(m: &mut ToLcnfM<'_>, ty: Expr) -> Expr {
+    use lean_containers::tree_set::TreeSetExt;
+    use slean_core::rt::views::ExprUpdate;
+    fn go(to_any: &lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>, e: &Expr) -> Expr {
+        if !e.has_fvar() {
+            return e.clone();
+        }
+        match e.view() {
+            ExprView::Fvar { fvar_id } => {
+                if to_any.contains(
+                    |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name()),
+                    fvar_id,
+                ) {
+                    lean_calls::lean::compiler::lcnf::types::ANY_EXPR
+                        .get()
+                        .clone()
+                } else {
+                    e.clone()
+                }
+            }
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let (d, b) = (go(to_any, binder_type), go(to_any, body));
+                e.update_forall(d, b)
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                let (d, b) = (go(to_any, binder_type), go(to_any, body));
+                e.update_lambda(d, b)
+            }
+            ExprView::Mdata { expr, .. } => {
+                let b = go(to_any, expr);
+                e.update_mdata(b)
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let (t, v, b) = (go(to_any, r#type), go(to_any, value), go(to_any, body));
+                e.update_let(t, v, b)
+            }
+            ExprView::App { r#fn, arg } => {
+                let (f, a) = (go(to_any, r#fn), go(to_any, arg));
+                e.update_app(f, a)
+            }
+            ExprView::Proj { r#struct, .. } => {
+                let b = go(to_any, r#struct);
+                e.update_proj(b)
+            }
+            _ => e.clone(),
+        }
+    }
+    let to_any = m.with_state(|s| s.to_any().clone());
+    go(&to_any, &ty)
+}
+
+/// `applyToAny type`, exported.
+pub fn apply_to_any_entry(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<Expr> {
+    Ok(apply_to_any(m, ty.clone()))
+}
+
+lean_obj::import! {
+    /// `Lean.Compiler.isUnsafeRecName?` (Lean/Compiler/Old.lean).
+    fn is_unsafe_rec_name_q(n: &Name) -> lean_types::Option<Name> = "l_Lean_Compiler_isUnsafeRecName_x3f";
+}
+
+/// `constantReplacer.replaceUnsafeRecName fn args`: an `_unsafe_rec` constant applied, with the
+/// safe constant in its place.
+pub fn constant_replacer_replace_unsafe_rec_name(
+    _m: &mut ToLcnfM<'_>,
+    f: Expr,
+    args: &LArray<Expr>,
+) -> Res<lean_types::Option<Expr>> {
+    let ExprView::Const { decl_name, us } = f.view() else {
+        return Ok(lean_types::Option::none());
+    };
+    let safe = is_unsafe_rec_name_q(decl_name);
+    let Some(safe) = safe.get() else {
+        return Ok(lean_types::Option::none());
+    };
+    Ok(lean_types::Option::some(lean_calls::lean::expr::mk_app_n(
+        Expr::r#const(safe.clone(), us.clone()),
+        args,
+    )))
+}
+
+/// `constantReplacer.macroInline fn args`: a `@[macro_inline]` constant's value, its level
+/// parameters instantiated, beta-reduced with the arguments.
+pub fn constant_replacer_macro_inline(
+    m: &mut ToLcnfM<'_>,
+    f: Expr,
+    args: LArray<Expr>,
+) -> Res<lean_types::Option<Expr>> {
+    let ExprView::Const { decl_name, us } = f.view() else {
+        return Ok(lean_types::Option::none());
+    };
+    let env = m.inner().inner().env().clone();
+    if !lean_calls::lean::compiler::inline_attrs::has_macro_inline_attribute(
+        env.clone(),
+        decl_name.clone(),
+    ) {
+        return Ok(lean_types::Option::none());
+    }
+    let info = lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false);
+    let Some(info) = info.get() else {
+        // `getConstInfo`'s unknown-constant error, from the original.
+        return orig::constant_replacer_macro_inline(m, f.clone(), args);
+    };
+    let us = us.clone();
+    // `allowOpaque := false`, the default Lean's call takes.
+    let val = lean_calls::lean::core_m::instantiate_value_level_params(
+        m.inner_mut().inner_mut(),
+        info,
+        us,
+        false,
+    )?;
+    Ok(lean_types::Option::some(lean_calls::lean::expr::beta(
+        val, args,
+    )))
+}
+
+/// `constantReplacer.csimp fn args`: the `@[csimp]` replacement of `fn`, applied.
+pub fn constant_replacer_csimp(
+    m: &mut ToLcnfM<'_>,
+    f: &Expr,
+    args: &LArray<Expr>,
+) -> Res<lean_types::Option<Expr>> {
+    let env = m.inner().inner().env().clone();
+    let r = lean_calls::lean::compiler::c_simp_attr::replace_constant_q(
+        m.inner_mut().inner_mut(),
+        env,
+        f,
+    )?;
+    Ok(match r.get() {
+        Some(f2) => lean_types::Option::some(lean_calls::lean::expr::mk_app_n(f2.clone(), args)),
+        None => lean_types::Option::none(),
+    })
+}
+
+/// `constantReplacer e`: the first of `replaceUnsafeRecName`, `inlineMatcher` (compiled), `csimp`
+/// and `macroInline` that applies to `e`'s head and arguments.
+pub fn constant_replacer(m: &mut ToLcnfM<'_>, e: Expr) -> Res<lean_types::Option<Expr>> {
+    let f = e.get_app_fn().clone();
+    let args = LArray::from_vec(e.get_app_args());
+    let r = constant_replacer_replace_unsafe_rec_name(m, f.clone(), &args)?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    let r = lt::inline_matcher(m, e.clone(), f.clone(), args.clone())?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    let r = constant_replacer_csimp(m, &f, &args)?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    let r = constant_replacer_macro_inline(m, f, args)?;
+    if r.get().is_some() {
+        return Ok(r);
+    }
+    Ok(lean_types::Option::none())
+}
+
+/// `Expr.getNumHeadForalls`: the leading `forallE`s, through `mdata`.
+fn get_num_head_foralls(e: &Expr) -> u64 {
+    let (mut n, mut e) = (0u64, e);
+    loop {
+        match e.view() {
+            ExprView::Mdata { expr, .. } => e = expr,
+            ExprView::ForallE { body, .. } => {
+                n += 1;
+                e = body;
+            }
+            _ => return n,
+        }
+    }
+}
+
+/// `mkProofOverApp.go type n vars`: `n` more proofs, each `lcProof` of the next binder type
+/// instantiated with the proofs so far, then `e.beta vars`; `throwFunctionExpected` when the type
+/// runs out of binders.
+pub fn mk_proof_over_app_go(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+    ty: &Expr,
+    n: Nat,
+    vars: LArray<Expr>,
+) -> Res<Expr> {
+    let mut ty = ty.clone();
+    let mut n = n.to_u64().unwrap_or(u64::MAX);
+    let mut vars: Vec<Expr> = vars.iter().cloned().collect();
+    loop {
+        if n == 0 {
+            return Ok(lean_calls::lean::expr::beta(e, LArray::from_vec(vars)));
+        }
+        let next = match ty.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let t = lean_calls::lean::expr::instantiate_rev(
+                    binder_type,
+                    &LArray::from_vec(vars.clone()),
+                );
+                vars.push(mk_lc_proof(t));
+                n -= 1;
+                body.clone()
+            }
+            ExprView::Mdata { expr, .. } => expr.clone(),
+            _ => {
+                return lean_calls::lean::meta::infer_type::throw_function_expected(
+                    m,
+                    lean_calls::lean::expr::beta(e, LArray::from_vec(vars)),
+                );
+            }
+        };
+        ty = next;
+    }
+}
+
+/// `mkProofOverApp e n`: `e` applied to `n` proofs. A type with fewer head foralls than `n`
+/// needs `forallBoundedTelescope`, which the original runs (its `inferType` then hits Meta's
+/// cache).
+pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) -> Res<Expr> {
+    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    if get_num_head_foralls(&ty) < n.to_u64().unwrap_or(u64::MAX) {
+        return orig::mk_proof_over_app(m, e, n);
+    }
+    mk_proof_over_app_go(m, e, &ty, n, LArray::new())
+}
+
+/// `checkComputable ref` (ToLCNF.lean): nothing to report when noncomputable code is ignored, for
+/// `Quot.mk`, `Quot.lift` and `withPtrEq` (compiled specially), an extern or implemented_by
+/// declaration, or a computable one. The two errors (a noncomputable declaration or its
+/// `_unsafe_rec` implementation; an axiom, quotient, inductive or theorem) come from the original,
+/// whose messages are Lean's `m!`/`f!` interpolations.
+pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
+    use lean_types::lean::environment::{
+        ConstantKind, EnvExtensionApi as _, PersistentEnvExtensionApi as _,
+    };
+    if m.ctx().ignore_noncomputable() {
+        return Ok(());
+    }
+    let name_is = |parts: &[&str]| {
+        use lean_containers::key::Key;
+        let target = parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+        r.key_eq(&target)
+    };
+    if name_is(&["Quot", "mk"]) || name_is(&["Quot", "lift"]) || name_is(&["withPtrEq"]) {
+        return Ok(());
+    }
+    let env = m.inner().inner().env().clone();
+    if lean_calls::lean::compiler::extern_attr::is_extern(env.clone(), r.clone())
+        || lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(
+            env.clone(),
+            r.clone(),
+        )
+        .get()
+        .is_some()
+    {
+        return Ok(());
+    }
+    // `isNoncomputable env declName` at its default, `noncomputableExt.toEnvExtension.asyncMode`.
+    let ext = lean_calls::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT
+        .get()
+        .downcast::<lean_types::lean::environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
+        .expect("noncomputableExt is a PersistentEnvExtension");
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    let noncomputable = |n: Name| {
+        lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(
+            env.clone(),
+            n,
+            &async_mode,
+        )
+    };
+    let unsafe_rec = Name::str(r.clone(), LString::new("_unsafe_rec"));
+    if noncomputable(r.clone()) || noncomputable(unsafe_rec) {
+        return orig::check_computable(m, r).map(|_| ());
+    }
+    let kind = lean_calls::lean::original_const_kind::get_original_const_kind_q(env, r.clone());
+    if matches!(
+        kind.get().map(|k| k.get()),
+        Some(ConstantKind::Axiom | ConstantKind::Quot | ConstantKind::Induct | ConstantKind::Thm)
+    ) {
+        return orig::check_computable(m, r).map(|_| ());
+    }
+    Ok(())
+}
+
+/// `toLCNFType type`: the state's `typeCache` entry, else LCNF.toLCNFType through `liftMetaM` and
+/// `applyToAny`, cached.
+pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
+    use lean_containers::hash_map::HashMapExt;
+    if let Some(t) = m.with_state(|s| s.type_cache().get(&ty).cloned()) {
+        return Ok(t);
+    }
+    let t0 = ty.clone();
+    let t = lift_meta(m, move |meta| {
+        lean_calls::lean::compiler::lcnf::types::to_lcnf_type(meta, t0.clone())
+    })?;
+    let t = apply_to_any(m, t);
+    let cached = t.clone();
+    m.state().update(|s| {
+        let cache = s.type_cache().clone().insert(ty, cached);
+        s.with_type_cache(cache)
+    });
+    Ok(t)
+}
+
+/// `toLCNF.visitAppArg`: proofs and predicates erased, types and type formers as `.type`, the
+/// rest visited.
+pub fn visit_app_arg(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    if is_lc_proof(&e) {
+        return Ok(Arg::erased());
+    }
+    let ty = infer_type(m, &e)?;
+    if is_prop(m, &ty)? {
+        return Ok(Arg::erased());
+    }
+    if is_type_former_type(m, ty.clone())? {
+        let ty_lcnf = to_lcnf_type(m, ty)?;
+        if lean_calls::lean::compiler::lcnf::types::is_predicate_type(ty_lcnf) {
+            return Ok(Arg::erased());
+        }
+        return Ok(Arg::r#type(to_lcnf_type(m, e)?));
+    }
+    lt::visit_core(m, e)
+}
+
+/// `toLCNF.visitLet`: the `let` spine, proofs and type formers substituted, the other values
+/// bound (iteratively; Lean recurses on the body).
+pub fn visit_let(m: &mut ToLcnfM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Arg> {
+    let (mut e, mut xs) = (e, xs);
+    loop {
+        let ExprView::LetE {
+            decl_name,
+            r#type,
+            value,
+            body,
+            ..
+        } = e.view()
+        else {
+            let e = lean_calls::lean::expr::instantiate_rev(&e, &xs);
+            return lt::visit(m, e);
+        };
+        let (binder_name, body) = (decl_name.clone(), body.clone());
+        let ty = lean_calls::lean::expr::instantiate_rev(r#type, &xs);
+        let value = lean_calls::lean::expr::instantiate_rev(value, &xs);
+        if is_prop(m, &ty)? || is_type_former_type(m, ty.clone())? {
+            xs = xs.push(value);
+        } else {
+            let ty_lcnf = to_lcnf_type(m, ty.clone())?;
+            let v = with_expected_type(m, lean_types::Option::some(ty_lcnf.clone()), |m| {
+                lt::visit(m, value.clone())
+            })?;
+            let decl = lt::mk_let_decl(m, binder_name, ty, value, ty_lcnf, &v)?;
+            xs = xs.push(Expr::fvar(decl.fvar_id().clone()));
+        }
+        e = body;
+    }
+}
+
+/// `toLCNF.visitApp`: a replaced constant is visited again, the rest by `visitAppCore`.
+pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    match constant_replacer(m, e.clone())?.get() {
+        Some(e) => lt::visit_core(m, e.clone()),
+        None => lt::visit_app_core(m, e),
+    }
+}
+
+/// A two-component name (`Quot.lift`).
+fn n2(a: &str, b: &str) -> Name {
+    Name::str(
+        Name::str(Name::anonymous(), LString::new(a)),
+        LString::new(b),
+    )
+}
+
+/// `args.mapM (withoutExpectedType do visitAppArg ·)`: the same (empty) array object when empty.
+fn visit_app_args(m: &mut ToLcnfM<'_>, args: LArray<Expr>) -> Res<LArray<Arg>> {
+    if args.is_empty() {
+        return Ok(LArray::from_obj(args.into_obj()));
+    }
+    let mut v = Vec::with_capacity(args.len());
+    for a in args.iter() {
+        v.push(without_expected_type(m, |m| {
+            lt::visit_app_arg(m, a.clone())
+        })?);
+    }
+    Ok(LArray::from_vec(v))
+}
+
+/// `toLCNF.visitAppCore`: an application by its head: the recursors and constructs with their
+/// own translation (Lean's visitors), cases, constructors, `noConfusion`, projection functions,
+/// else a constant's application, or an application of a visited head.
+pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    let f = e.get_app_fn().clone();
+    if let ExprView::Const { decl_name, .. } = f.view() {
+        let decl_name = decl_name.clone();
+        check_computable(m, decl_name.clone())?;
+        let is = |n: &Name| &decl_name == n;
+        if is(&crate::closed!(Name, n2("Quot", "lift"))) {
+            return lt::visit_quot_lift(m, e);
+        }
+        if is(&crate::closed!(Name, n2("Quot", "mk"))) {
+            return lt::visit_ctor(m, &Nat::small(3), e);
+        }
+        if is(&crate::closed!(Name, n2("Eq", "rec")))
+            || is(&crate::closed!(Name, n2("Eq", "recOn")))
+            || is(&crate::closed!(Name, n2("Eq", "ndrec")))
+        {
+            return lt::visit_eq_rec(m, e);
+        }
+        if is(&crate::closed!(Name, n2("HEq", "rec")))
+            || is(&crate::closed!(Name, n2("HEq", "ndrec")))
+        {
+            return lt::visit_h_eq_rec(m, e);
+        }
+        if is(&crate::closed!(Name, n2("And", "rec")))
+            || is(&crate::closed!(Name, n2("Iff", "rec")))
+        {
+            return lt::visit_and_iff_rec_core(m, e, &Nat::small(3));
+        }
+        if is(&crate::closed!(Name, n2("False", "rec")))
+            || is(&crate::closed!(Name, n2("Empty", "rec")))
+        {
+            return lt::visit_false_rec(m, e);
+        }
+        if is(&crate::closed!(
+            Name,
+            Name::str(Name::anonymous(), LString::new("lcUnreachable"))
+        )) {
+            return lt::visit_lc_unreachable(m, e);
+        }
+        if is(&crate::closed!(
+            Name,
+            Name::str(Name::anonymous(), LString::new("withPtrEq"))
+        )) {
+            return lt::visit_with_ptr_eq(m, e);
+        }
+        let ci = lean_calls::lean::meta::cases_info::get_cases_info_q(
+            m.inner_mut().inner_mut(),
+            decl_name.clone(),
+        )?;
+        if let Some(ci) = ci.get() {
+            return lt::visit_cases(m, ci.clone(), e);
+        }
+        let arity = lean_calls::lean::compiler::lcnf::util::get_ctor_arity_q(
+            m.inner_mut().inner_mut(),
+            decl_name.clone(),
+        )?;
+        if let Some(arity) = arity.get() {
+            return lt::visit_ctor(m, arity, e);
+        }
+        let env = m.inner().inner().env();
+        if lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl_name.clone()) {
+            return lt::visit_no_confusion(m, e);
+        }
+        if let Some(pi) =
+            lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env, decl_name).get()
+        {
+            return lt::visit_proj_fn(m, pi, e);
+        }
+        let args = LArray::from_vec(e.get_app_args());
+        return visit_app_default_const(m, f, args);
+    }
+    let args = LArray::from_vec(e.get_app_args());
+    let r = without_expected_type(m, |m| lt::visit(m, f))?;
+    match r.view() {
+        ArgView::Fvar { fvar_id } => {
+            let fv = fvar_id.clone();
+            let args_new = visit_app_args(m, args)?;
+            lt::let_value_to_arg(m, LetValue::fvar(fv, args_new), x())
+        }
+        _ => Ok(Arg::erased()),
+    }
+}
+
+/// `mkAuxFunDecl`'s default binder prefix, `_f`.
+fn f_name() -> Name {
+    crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_f")))
+}
+
+/// `toLCNF.visitLambda`: an eta-reducible implicit lambda's body visited (unless it must be
+/// eta-expanded), else an auxiliary function declaration (built in a new scope) bound in the
+/// sequence.
+pub fn visit_lambda(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    let b = eta_reduce_implicit(e.clone());
+    let env = m.inner().inner().env();
+    if !matches!(b.view(), ExprView::Lam { .. }) && !must_eta_expand(env, &b) {
+        return lt::visit(m, b);
+    }
+    let scope = Closure::from_monadic_fn_with::<lean_types::monad::ToLcnfFamily>(
+        vec![e.into_obj()],
+        0,
+        |m, caps, _| {
+            (|| -> Res<Obj> {
+                let e = <Expr as Value>::cast_ref(&caps[0]).clone();
+                let r = visit_lambda_top(m, e)?;
+                let ps = r.fst().clone();
+                let (body, e_type) = (r.snd().fst().clone(), r.snd().snd().clone());
+                let arg = with_expected_type(m, e_type, |m| lt::visit(m, body))?;
+                let c = lt::to_code(m, arg)?;
+                let decl = lean_calls::lean::compiler::lcnf::infer_type::mk_aux_fun_decl(
+                    m.inner_mut(),
+                    ps,
+                    c,
+                    f_name(),
+                )?;
+                Ok(decl.into_obj())
+            })()
+            .map_err(Value::into_obj)
+        },
+    );
+    let decl: lean_types::lean::compiler::lcnf::basic::FunDecl =
+        lt::with_new_scope(m, scope.into_obj())?;
+    lt::push_element(
+        m,
+        lean_types::lean::compiler::lcnf::to_lcnf::Element::r#fun(decl.clone()),
+    )?;
+    Ok(Arg::fvar(decl.fvar_id().clone()))
+}
+
+/// A `Nat` index (an array position or count; small in practice).
+fn idx(n: &Nat) -> usize {
+    n.to_u64().map_or(usize::MAX, |n| n as usize)
+}
+
+/// `xs[i]!`, in bounds by construction at every use.
+fn at<T: Value + Clone>(xs: &LArray<T>, i: usize) -> T {
+    xs.get(i).cloned().expect("ToLCNF: an index in bounds")
+}
+
+/// `toLCNF.visitCases`: a `casesOn` application. Lean runs `isInductivePredicateVal` and the
+/// constructor telescope with `MetaM.run'` (the default context); `liftMetaM` differs only by the
+/// local context, which those closed terms and the telescope's own variables do not depend on.
+pub fn visit_cases(
+    m: &mut ToLcnfM<'_>,
+    cases_info: lean_types::lean::meta::cases_info::CasesInfo,
+    e: Expr,
+) -> Res<Arg> {
+    use lean_types::lean::meta::cases_info::{CasesAltInfoView, CasesInfoApi};
+    // `etaIfUnderApplied e casesInfo.arity do ...`
+    let arity0 = cases_info.arity().clone();
+    let num_args = Nat::small(e.get_app_num_args());
+    if num_args < arity0 {
+        let e = lt::eta_expand_n(m, e, arity0.sub(&num_args))?;
+        return lt::visit(m, e);
+    }
+    let args = LArray::from_vec(e.get_app_args());
+    let motive = at(&args, idx(cases_info.motive_pos()));
+    let max_args = Nat::small(args.len()).sub(&arity0);
+    let nproofs: Nat = lift_meta(m, move |meta| {
+        lt::count_proof_over_app(meta, motive.clone(), max_args.clone())
+    })?;
+    let arity = arity0.add(&nproofs);
+    let prefix = LArray::from_vec(args.iter().take(idx(&arity)).cloned().collect());
+    let app = lean_calls::lean::expr::mk_app_n(e.get_app_fn().clone(), &prefix);
+    let ty = infer_type(m, &app)?;
+    let mut result_type = to_lcnf_type(m, ty)?;
+    let type_name = cases_info.ind_name().clone();
+    let env = m.inner().inner().env();
+    let info =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), type_name.clone(), false);
+    let Some(lean_types::lean::declaration::ConstantInfoView::InductInfo { val: ind_val }) =
+        info.get().map(|c| c.view())
+    else {
+        unreachable!("visitCases: not an inductive type");
+    };
+    let ind_val = ind_val.clone();
+    if cases_info.alt_num_params().is_empty() {
+        // `casesOn` of an empty type.
+        return lt::mk_unreachable(m, result_type);
+    }
+    let iv = ind_val.clone();
+    let is_pred: lean_types::Boxed<bool> = lift_meta(m, move |meta| {
+        lean_calls::lean::meta::basic::is_inductive_predicate_val(meta, iv.clone())
+            .map(lean_types::Boxed::new)
+    })?;
+    if is_pred.get() {
+        let num_params = idx(ind_val.num_params());
+        let ctor0 = ind_val
+            .ctors()
+            .iter()
+            .next()
+            .cloned()
+            .expect("visitCases: an inductive predicate with one constructor");
+        let ctor_info = lean_calls::lean::environment::environment_find_q_(env, ctor0, false);
+        let Some(lean_types::lean::declaration::ConstantInfoView::CtorInfo { val: ctor_val }) =
+            ctor_info.get().map(|c| c.view())
+        else {
+            unreachable!("visitCases: not a constructor");
+        };
+        let ctor_type = ctor_val.to_constant_val().r#type().clone();
+        let alt0 = at(cases_info.alt_num_params(), 0);
+        let CasesAltInfoView::Ctor { num_fields, .. } = alt0.view() else {
+            unreachable!("visitCases: not a constructor alternative");
+        };
+        let num_ctor_fields = idx(num_fields);
+        let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            vec![args.clone().into_obj()],
+            2,
+            move |meta, caps, a| {
+                (|| -> Res<Obj> {
+                    let outer = <LArray<Expr> as Value>::cast_ref(&caps[0]);
+                    let params = LArray::<Expr>::from_obj(a[0].clone());
+                    let ind_app = Expr::from_obj(a[1].clone());
+                    let fa = lean_calls::lean::expr::get_app_fn_args(ind_app);
+                    let index_args: Vec<Expr> = fa.snd().iter().skip(num_params).cloned().collect();
+                    let mut field_args = Vec::with_capacity(num_ctor_fields);
+                    for i in 0..num_ctor_fields {
+                        let p = at(&params, num_params + i);
+                        let field = match index_args
+                            .iter()
+                            .position(|x| lean_calls::lean::expr::eqv(x, &p))
+                        {
+                            Some(j) => at(outer, num_params + 1 + j),
+                            None => {
+                                let ExprView::Fvar { fvar_id } = p.view() else {
+                                    unreachable!(
+                                        "visitCases: a telescope parameter is a free variable"
+                                    );
+                                };
+                                let ty =
+                                    lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+                                mk_lc_proof(ty)
+                            }
+                        };
+                        field_args.push(field);
+                    }
+                    Ok(LArray::from_vec(field_args).into_obj())
+                })()
+                .map_err(Value::into_obj)
+            },
+        );
+        let k = k.into_obj();
+        let field_args: LArray<Expr> = lift_meta(m, move |meta| {
+            lean_calls::lean::meta::basic::forall_telescope_imp(
+                meta,
+                ctor_type.clone(),
+                k.clone(),
+                false,
+                false,
+            )
+        })?;
+        let f = at(&args, idx(cases_info.alts_range().lower()));
+        let app = lean_calls::lean::expr::mk_app_n(f, &field_args);
+        if Nat::small(args.len()) == arity0 {
+            return lt::visit(m, app);
+        }
+        return without_expected_type(m, |m| {
+            let np = nproofs.clone();
+            let app = lift_meta(m, move |meta| {
+                mk_proof_over_app(meta, app.clone(), np.clone())
+            })?;
+            let result = lt::visit(m, app)?;
+            mk_over_application(m, result, &args, arity)
+        });
+    }
+    let discr_e = at(&args, idx(cases_info.discr_pos()));
+    let discr = without_expected_type(m, |m| lt::visit_app_arg(m, discr_e))?;
+    let discr_fvar = match discr.view() {
+        ArgView::Fvar { fvar_id } => fvar_id.clone(),
+        _ => lt::mk_aux_let_decl(m, LetValue::erased(), x())?,
+    };
+    let range = cases_info.alts_range();
+    let (lo, hi) = (idx(range.lower()), idx(range.upper()));
+    let mut alts = Vec::new();
+    for (i, alt_info) in (lo..hi).zip(cases_info.alt_num_params().iter()) {
+        let r = lt::visit_alt(m, alt_info.clone(), at(&args, i), nproofs.clone())?;
+        result_type =
+            lean_calls::lean::compiler::lcnf::types::join_types(r.fst().clone(), result_type);
+        alts.push(r.snd().clone());
+    }
+    let cases = lean_types::lean::compiler::lcnf::basic::Cases::mk(
+        type_name,
+        result_type.clone(),
+        discr_fvar,
+        LArray::from_vec(alts),
+    );
+    let aux = lean_calls::lean::compiler::lcnf::compiler_m::mk_aux_param(
+        m.inner_mut(),
+        0,
+        result_type,
+        false,
+    )?;
+    lt::push_element(
+        m,
+        lean_types::lean::compiler::lcnf::to_lcnf::Element::cases(aux.clone(), cases),
+    )?;
+    let result = Arg::fvar(aux.fvar_id().clone());
+    without_expected_type(m, |m| mk_over_application(m, result, &args, arity))
+}
+
+/// `etaIfUnderApplied e arity k` with a Rust continuation: `e` eta-expanded to `arity` arguments
+/// and visited when it has fewer, else `k`.
+fn eta_or(
+    m: &mut ToLcnfM<'_>,
+    e: &Expr,
+    arity: usize,
+    k: impl FnOnce(&mut ToLcnfM<'_>) -> Res<Arg>,
+) -> Res<Arg> {
+    let n = e.get_app_num_args();
+    if n < arity {
+        let e = lt::eta_expand_n(m, e.clone(), Nat::small(arity - n))?;
+        return lt::visit(m, e);
+    }
+    k(m)
+}
+
+/// `Name.getPrefix`
+fn name_prefix(n: &Name) -> Name {
+    match n.view() {
+        lean_types::init::prelude::NameView::Str { pre, .. }
+        | lean_types::init::prelude::NameView::Num { pre, .. } => pre.clone(),
+        _ => n.clone(),
+    }
+}
+
+/// `toLCNF.visitEqRec`: the minor premise, over-applied to the extra arguments.
+pub fn visit_eq_rec(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    without_expected_type(m, |m| {
+        eta_or(m, &e, 6, |m| {
+            let args = LArray::from_vec(e.get_app_args());
+            let ndrec =
+                lean_calls::lean::expr::is_app_of(&e, &crate::closed!(Name, n2("Eq", "rec")))
+                    || lean_calls::lean::expr::is_app_of(
+                        &e,
+                        &crate::closed!(Name, n2("Eq", "ndrec")),
+                    );
+            let minor = lt::visit(m, at(&args, if ndrec { 3 } else { 5 }))?;
+            mk_over_application(m, minor, &args, Nat::small(6))
+        })
+    })
+}
+
+/// `toLCNF.visitHEqRec`: as `visitEqRec`, for `HEq`.
+pub fn visit_h_eq_rec(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    without_expected_type(m, |m| {
+        eta_or(m, &e, 7, |m| {
+            let args = LArray::from_vec(e.get_app_args());
+            let ndrec =
+                lean_calls::lean::expr::is_app_of(&e, &crate::closed!(Name, n2("HEq", "rec")))
+                    || lean_calls::lean::expr::is_app_of(
+                        &e,
+                        &crate::closed!(Name, n2("HEq", "ndrec")),
+                    );
+            let minor = lt::visit(m, at(&args, if ndrec { 3 } else { 6 }))?;
+            mk_over_application(m, minor, &args, Nat::small(7))
+        })
+    })
+}
+
+/// `unreachable` at `e`'s LCNF type (`visitFalseRec`, `visitLcUnreachable`).
+fn unreachable_at(m: &mut ToLcnfM<'_>, e: &Expr, arity: usize) -> Res<Arg> {
+    without_expected_type(m, |m| {
+        eta_or(m, e, arity, |m| {
+            let ty = infer_type(m, e)?;
+            let ty = to_lcnf_type(m, ty)?;
+            lt::mk_unreachable(m, ty)
+        })
+    })
+}
+
+/// `toLCNF.visitFalseRec`
+pub fn visit_false_rec(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    unreachable_at(m, &e, 2)
+}
+
+/// `toLCNF.visitLcUnreachable`
+pub fn visit_lc_unreachable(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    unreachable_at(m, &e, 1)
+}
+
+/// `toLCNF.visitAndIffRecCore`: the minor premise applied to proofs of both sides, then to the
+/// extra arguments.
+pub fn visit_and_iff_rec_core(m: &mut ToLcnfM<'_>, e: Expr, minor_pos: &Nat) -> Res<Arg> {
+    without_expected_type(m, |m| {
+        eta_or(m, &e, 5, |m| {
+            let args = e.get_app_args();
+            let ha = mk_lc_proof(args[0].clone());
+            let hb = mk_lc_proof(args[1].clone());
+            let minor = args
+                .get(idx(minor_pos))
+                .cloned()
+                .expect("visitAndIffRecCore: the minor premise in bounds");
+            let minor = lean_calls::lean::expr::beta(minor, LArray::from_vec(vec![ha, hb]));
+            let rest = LArray::from_vec(args.iter().skip(5).cloned().collect());
+            lt::visit(m, lean_calls::lean::expr::mk_app_n(minor, &rest))
+        })
+    })
+}
+
+/// `toLCNF.visitQuotLift`: `f` applied to `Quot.lcInv`.
+pub fn visit_quot_lift(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    without_expected_type(m, |m| {
+        eta_or(m, &e, 6, |m| {
+            let args = LArray::from_vec(e.get_app_args());
+            let alpha = lt::visit_app_arg(m, at(&args, 0))?;
+            let r = lt::visit_app_arg(m, at(&args, 1))?;
+            let f = lt::visit_app_arg(m, at(&args, 3))?;
+            let q = lt::visit_app_arg(m, at(&args, 5))?;
+            let ExprView::Const { us, .. } = e.get_app_fn().view() else {
+                unreachable!("visitQuotLift: not a constant");
+            };
+            let u = us
+                .iter()
+                .next()
+                .cloned()
+                .expect("visitQuotLift: Quot.lift's two universes");
+            let inv = LetValue::r#const(
+                crate::closed!(Name, n2("Quot", "lcInv")),
+                lean_types::List::from_vec(vec![u]),
+                LArray::from_vec(vec![alpha, r, q]),
+            );
+            let invq = lt::mk_aux_let_decl(m, inv, x())?;
+            match f.view() {
+                ArgView::Fvar { fvar_id } => {
+                    let v =
+                        LetValue::fvar(fvar_id.clone(), LArray::from_vec(vec![Arg::fvar(invq)]));
+                    let app = lt::let_value_to_arg(m, v, x())?;
+                    mk_over_application(m, app, &args, Nat::small(6))
+                }
+                ArgView::Erased => Ok(Arg::erased()),
+                _ => unreachable!("visitQuotLift: a type as the lifted function"),
+            }
+        })
+    })
+}
+
+/// `toLCNF.visitProjFn`: a runtime builtin structure's projection function stays a constant's
+/// application; the others are unfolded (their value, beta-reduced) and visited.
+pub fn visit_proj_fn(
+    m: &mut ToLcnfM<'_>,
+    proj_info: &lean_types::lean::proj_fns::ProjectionFunctionInfo,
+    e: Expr,
+) -> Res<Arg> {
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
+    let type_name = name_prefix(proj_info.view().ctor_name);
+    if lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(&type_name) {
+        let num_args = e.get_app_num_args();
+        let arity = idx(proj_info.num_params()) + 1;
+        if num_args < arity {
+            let e = lt::eta_expand_n(m, e, Nat::small(arity - num_args))?;
+            return lt::visit(m, e);
+        }
+        return visit_app_default_const(
+            m,
+            e.get_app_fn().clone(),
+            LArray::from_vec(e.get_app_args()),
+        );
+    }
+    let ExprView::Const { decl_name, us } = e.get_app_fn().view() else {
+        unreachable!("visitProjFn: not a constant");
+    };
+    let (decl_name, us) = (decl_name.clone(), us.clone());
+    let env = m.inner().inner().env();
+    let info = lean_calls::lean::environment::environment_find_q_(env, decl_name, false);
+    let Some(info) = info.get().cloned() else {
+        unreachable!("visitProjFn: getProjectionFnInfo? found the constant");
+    };
+    let f = lean_calls::lean::core_m::instantiate_value_level_params(
+        m.inner_mut().inner_mut(),
+        &info,
+        us,
+        false,
+    )?;
+    lt::visit(
+        m,
+        lean_calls::lean::expr::beta(f, LArray::from_vec(e.get_app_args())),
+    )
+}
+
+/// `toLCNF.visitCtor`: a constructor's application, its parameters visited with
+/// `ignoreNoncomputable` on.
+pub fn visit_ctor(m: &mut ToLcnfM<'_>, arity: &Nat, e: Expr) -> Res<Arg> {
+    use lean_types::lean::declaration::ConstructorValApi;
+    let arity = idx(arity);
+    without_expected_type(m, |m| {
+        eta_or(m, &e, arity, |m| {
+            let f = e.get_app_fn().clone();
+            let args = LArray::from_vec(e.get_app_args());
+            let env = m.inner().inner().env();
+            let ExprView::Const { decl_name, us } = f.view() else {
+                unreachable!("visitCtor: not a constant");
+            };
+            let (decl_name, us) = (decl_name.clone(), us.clone());
+            let found = lean_calls::lean::environment::environment_find_q_(
+                env.clone(),
+                decl_name.clone(),
+                false,
+            );
+            let num_params = match found.get().map(|c| c.view()) {
+                Some(lean_types::lean::declaration::ConstantInfoView::CtorInfo { val }) => {
+                    Some(idx(val.num_params()))
+                }
+                _ => None,
+            };
+            // `args.mapIdxM`: the same (empty) array object when empty.
+            let args_new: LArray<Arg> = if args.is_empty() {
+                LArray::from_obj(args.into_obj())
+            } else {
+                let mut v = Vec::with_capacity(args.len());
+                for (i, a) in args.iter().enumerate() {
+                    let ignore =
+                        m.ctx().ignore_noncomputable() || num_params.is_some_and(|n| i < n);
+                    let ctx = m.ctx().clone().with_ignore_noncomputable(ignore);
+                    v.push(m.with_ctx(&ctx, |m| lt::visit_app_arg(m, a.clone()))?);
+                }
+                LArray::from_vec(v)
+            };
+            if lean_calls::lean::compiler::never_extract_attr::has_never_extract_attribute(
+                env,
+                decl_name.clone(),
+            ) {
+                m.state().update(|s| s.with_should_cache(false));
+            }
+            lt::let_value_to_arg(m, LetValue::r#const(decl_name, us, args_new), x())
+        })
+    })
+}
+
+/// `CacheKey`'s derived `Hashable` and `BEq` instances (Lean's own), for the translation cache.
+struct CacheKeyOps;
+
+impl lean_containers::key::KeyOps for CacheKeyOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        lt::hash(lean_types::lean::compiler::lcnf::to_lcnf::CacheKey::cast_ref(k))
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        use lean_types::lean::compiler::lcnf::to_lcnf::CacheKey;
+        lt::beq(CacheKey::cast_ref(a), CacheKey::cast_ref(b))
+    }
+}
+
+/// `withIncRecDepth x` at `ToLCNF.M`: `throwMaxRecDepthAt` at the limit, else `x` with the Core
+/// context one level deeper.
+fn with_inc_rec_depth(
+    m: &mut ToLcnfM<'_>,
+    f: impl FnOnce(&mut ToLcnfM<'_>) -> Res<Arg>,
+) -> Res<Arg> {
+    let core = m.inner().inner();
+    let ctx = core.ctx();
+    let curr = ctx.curr_rec_depth().to_small().unwrap_or(usize::MAX);
+    let max = ctx
+        .to_cold()
+        .max_rec_depth()
+        .to_small()
+        .unwrap_or(usize::MAX);
+    if curr == max {
+        return Err(slean_core::rt::core_m::max_rec_depth_error(core.ref_()));
+    }
+    let deeper = slean_core::rt::core_m::copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1));
+    m.with_inner(|cm| cm.map_inner(|core| core.reborrow_with_ctx(&deeper)), f)
+}
+
+/// `toLCNF.visit`: proofs and type formers erased, the rest through `visitCore`.
+pub fn visit(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    with_inc_rec_depth(m, |m| {
+        if is_lc_proof(&e) {
+            return Ok(Arg::erased());
+        }
+        let ty = infer_type(m, &e)?;
+        if is_prop(m, &ty)? {
+            return Ok(Arg::erased());
+        }
+        if is_type_former_type(m, ty)? {
+            return Ok(Arg::erased());
+        }
+        lt::visit_core(m, e)
+    })
+}
+
+/// `toLCNF.visitCore`: cached by expression, expected type and `ignoreNoncomputable` (Lean's
+/// `PHashMap` with the key's own instances), unless a `never_extract` constant turned caching off.
+pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    use lean_containers::phash_map::raw;
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::compiler::lcnf::to_lcnf::{CacheKey, CacheKeyApi, StateApi};
+    with_inc_rec_depth(m, |m| {
+        let key = CacheKey::mk(
+            e.clone(),
+            m.ctx().expected_type().clone(),
+            m.ctx().ignore_noncomputable(),
+        );
+        let h = lt::hash(&key);
+        let hit = m.with_state(|s| {
+            raw::find_entry_aux(&CacheKeyOps, s.cache(), h, key.obj())
+                .map(|(_, v)| Arg::from_obj(v.clone()))
+        });
+        if let Some(arg) = hit {
+            return Ok(arg);
+        }
+        let r = match e.view() {
+            ExprView::App { .. } | ExprView::Const { .. } => lt::visit_app(m, e.clone())?,
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => lt::visit_proj(m, type_name.clone(), idx.clone(), r#struct.clone())?,
+            ExprView::Mdata { data_0, expr } => lt::visit_m_data(m, data_0, expr.clone())?,
+            ExprView::Lam { .. } => lt::to_lcnf_visit_lambda(m, e.clone())?,
+            ExprView::LetE { .. } => lt::visit_let(m, e.clone(), LArray::from_vec(Vec::new()))?,
+            ExprView::Lit { a0 } => lt::visit_lit(m, a0.clone())?,
+            ExprView::Fvar { fvar_id } => {
+                let erased = m.with_state(|s| {
+                    s.to_any().contains(
+                        |a, b| lean_containers::name::quick_cmp(a.name(), b.name()),
+                        fvar_id,
+                    )
+                });
+                if erased {
+                    Arg::erased()
+                } else {
+                    Arg::fvar(fvar_id.clone())
+                }
+            }
+            _ => unreachable!("visitCore: a binder type, metavariable, bound variable or sort"),
+        };
+        let value = r.clone();
+        m.state().update(|s| {
+            if !s.should_cache() {
+                return s;
+            }
+            // The state's reference released first, so the insert updates the map in place.
+            let c = s.cache().clone();
+            let s = s.with_cache(Obj::boxed(0));
+            let c = raw::insert_aux(&CacheKeyOps, c, h, 1, key.into_obj(), value.into_obj());
+            s.with_cache(c)
+        });
+        Ok(r)
+    })
+}
+
+/// `ToLCNF.cleanupBinderName`: a name with macro scopes becomes a fresh binder name for its
+/// erasure.
+pub fn cleanup_binder_name(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    binder_name: Name,
+) -> Res<Name> {
+    if lean_calls::init::prelude::has_macro_scopes(&binder_name) {
+        let n = lean_calls::init::prelude::erase_macro_scopes(&binder_name);
+        return lean_calls::lean::compiler::lcnf::compiler_m::mk_fresh_binder_name(m, n);
+    }
+    Ok(binder_name)
+}
+
+/// A placeholder for a state field taken out for an in-place update (never seen by Lean).
+fn hole<T: Value>() -> T {
+    T::from_obj(Obj::boxed(0))
+}
+
+/// `ToLCNF.mkParam`: an LCNF parameter at the LCNF form of `type`, its Lean type recorded in the
+/// state's local context.
+pub fn mk_param(m: &mut ToLcnfM<'_>, binder_name: Name, ty: Expr, borrow: bool) -> Res<Param> {
+    use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
+    let binder_name = cleanup_binder_name(m.inner_mut(), binder_name)?;
+    let ty_lcnf = to_lcnf_type(m, ty.clone())?;
+    let p = lean_calls::lean::compiler::lcnf::compiler_m::mk_param(
+        m.inner_mut(),
+        0,
+        binder_name.clone(),
+        ty_lcnf,
+        borrow,
+    )?;
+    let fvar_id = p.fvar_id().clone();
+    m.state().update(|s| {
+        // The state's reference released first, so the local context is extended in place.
+        let lctx = s.lctx().clone();
+        let s = s.with_lctx(hole());
+        s.with_lctx(lean_calls::lean::local_context::mk_local_decl(
+            lctx,
+            fvar_id,
+            binder_name,
+            ty,
+            0,
+            0,
+        ))
+    });
+    Ok(p)
+}
+
+/// `ToLCNF.mkLetDecl`: an LCNF let declaration binding `arg` (a free variable's value, else
+/// erased), recorded in the local context and appended to the sequence.
+pub fn mk_let_decl(
+    m: &mut ToLcnfM<'_>,
+    binder_name: Name,
+    ty: Expr,
+    value: Expr,
+    ty_lcnf: Expr,
+    arg: &Arg,
+) -> Res<lean_types::lean::compiler::lcnf::basic::LetDecl> {
+    use lean_types::lean::compiler::lcnf::to_lcnf::{Element, StateApi};
+    let binder_name = cleanup_binder_name(m.inner_mut(), binder_name)?;
+    let value_lcnf = match arg.view() {
+        ArgView::Fvar { fvar_id } => LetValue::fvar(fvar_id.clone(), LArray::from_vec(Vec::new())),
+        _ => LetValue::erased(),
+    };
+    let decl = lean_calls::lean::compiler::lcnf::compiler_m::mk_let_decl(
+        m.inner_mut(),
+        0,
+        binder_name.clone(),
+        ty_lcnf,
+        value_lcnf,
+    )?;
+    let fvar_id = decl.fvar_id().clone();
+    let elem = Element::r#let(decl.clone());
+    m.state().update(|s| {
+        // The state's references released first, so both are extended in place.
+        let (lctx, seq) = (s.lctx().clone(), s.seq().clone());
+        let s = s.with_lctx(hole()).with_seq(hole());
+        let lctx = lean_calls::lean::local_context::mk_let_decl(
+            lctx,
+            fvar_id,
+            binder_name,
+            ty,
+            value,
+            false,
+            0,
+        );
+        s.with_lctx(lctx).with_seq(seq.push(elem))
+    });
+    Ok(decl)
+}
+
+/// `ToLCNF.visitBoundedLambda`: up to `n` leading binders of `e` as parameters, and the body.
+pub fn visit_bounded_lambda(
+    m: &mut ToLcnfM<'_>,
+    e: Expr,
+    n: Nat,
+) -> Res<lean_types::Prod<LArray<Param>, Expr>> {
+    visit_bounded_lambda_go(
+        m,
+        e,
+        n,
+        LArray::from_vec(Vec::new()),
+        LArray::from_vec(Vec::new()),
+    )
+}
+
+/// `ToLCNF.visitBoundedLambda.go e n xs ps`: from parameters `ps` (as expressions `xs`).
+pub fn visit_bounded_lambda_go(
+    m: &mut ToLcnfM<'_>,
+    e: Expr,
+    n: Nat,
+    xs: LArray<Expr>,
+    ps: LArray<Param>,
+) -> Res<lean_types::Prod<LArray<Param>, Expr>> {
+    let (mut e, mut n) = (e, n);
+    let mut xs = xs;
+    let mut ps = ps;
+    while n != Nat::small(0) {
+        let ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            ..
+        } = e.view()
+        else {
+            break;
+        };
+        let (binder_name, body) = (binder_name.clone(), body.clone());
+        let ty = lean_calls::lean::expr::instantiate_rev(binder_type, &xs);
+        let borrow = lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(&ty);
+        let p = mk_param(m, binder_name, ty, borrow)?;
+        xs = xs.push(Expr::fvar(p.fvar_id().clone()));
+        ps = ps.push(p);
+        e = body;
+        n = n.sub(&Nat::small(1));
+    }
+    Ok(lean_types::Prod::new(
+        ps,
+        lean_calls::lean::expr::instantiate_rev(&e, &xs),
+    ))
+}
+
+/// `ToLCNF.visitLambda`: the leading binders of `e` as parameters (borrowed also when the expected
+/// type's binder is), the body, and the body's expected type.
+pub fn visit_lambda_top(
+    m: &mut ToLcnfM<'_>,
+    e: Expr,
+) -> Res<lean_types::Prod<LArray<Param>, lean_types::Prod<Expr, lean_types::Option<Expr>>>> {
+    let e_type = m.ctx().expected_type().clone();
+    visit_lambda_go(
+        m,
+        e,
+        LArray::from_vec(Vec::new()),
+        LArray::from_vec(Vec::new()),
+        e_type,
+    )
+}
+
+/// `ToLCNF.visitLambda.go e xs ps eType?`: from parameters `ps` (as expressions `xs`) and the
+/// remaining expected type.
+pub fn visit_lambda_go(
+    m: &mut ToLcnfM<'_>,
+    e: Expr,
+    xs: LArray<Expr>,
+    ps: LArray<Param>,
+    e_type: lean_types::Option<Expr>,
+) -> Res<lean_types::Prod<LArray<Param>, lean_types::Prod<Expr, lean_types::Option<Expr>>>> {
+    use lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed;
+    let mut e_type: Option<Expr> = e_type.get().cloned();
+    let mut e = e;
+    let mut xs = xs;
+    let mut ps = ps;
+    loop {
+        let ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            ..
+        } = e.view()
+        else {
+            break;
+        };
+        let (binder_name, body) = (binder_name.clone(), body.clone());
+        let ty = lean_calls::lean::expr::instantiate_rev(binder_type, &xs);
+        let forall = e_type.as_ref().and_then(|t| match t.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => Some((binder_type.clone(), body.clone())),
+            _ => None,
+        });
+        let p = match forall {
+            Some((ty2, rest)) => {
+                let borrow = is_marked_borrowed(&ty) || is_marked_borrowed(&ty2);
+                e_type = Some(rest);
+                mk_param(m, binder_name, ty, borrow)?
+            }
+            None => {
+                let borrow = is_marked_borrowed(&ty);
+                e_type = None;
+                mk_param(m, binder_name, ty, borrow)?
+            }
+        };
+        xs = xs.push(Expr::fvar(p.fvar_id().clone()));
+        ps = ps.push(p);
+        e = body;
+    }
+    let body = lean_calls::lean::expr::instantiate_rev(&e, &xs);
+    let e_type = match e_type {
+        Some(t) => lean_types::Option::some(lean_calls::lean::expr::instantiate_rev(&t, &xs)),
+        None => lean_types::Option::none(),
+    };
+    Ok(lean_types::Prod::new(
+        ps,
+        lean_types::Prod::new(body, e_type),
+    ))
+}
+
+/// `toLCNF.visitAlt`: a `casesOn` alternative, built in a new scope (Lean's `withNewScope` running
+/// a Rust closure), with its LCNF type.
+pub fn visit_alt(
+    m: &mut ToLcnfM<'_>,
+    info: lean_types::lean::meta::cases_info::CasesAltInfo,
+    e: Expr,
+    nproofs: Nat,
+) -> Res<lean_types::Prod<Expr, lean_types::lean::compiler::lcnf::basic::Alt>> {
+    let scope = Closure::from_monadic_fn_with::<lean_types::monad::ToLcnfFamily>(
+        vec![info.into_obj(), e.into_obj(), nproofs.into_obj()],
+        0,
+        |m, caps, _| {
+            let info =
+                <lean_types::lean::meta::cases_info::CasesAltInfo as Value>::cast_ref(&caps[0]);
+            let e = <Expr as Value>::cast_ref(&caps[1]).clone();
+            let nproofs = <Nat as Value>::cast_ref(&caps[2]);
+            visit_alt_scoped(m, info, e, nproofs)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
+    lt::with_new_scope(m, scope.into_obj())
+}
+
+/// `toLCNF.visitAlt`'s body, inside the new scope.
+fn visit_alt_scoped(
+    m: &mut ToLcnfM<'_>,
+    info: &lean_types::lean::meta::cases_info::CasesAltInfo,
+    e: Expr,
+    nproofs: &Nat,
+) -> Res<lean_types::Prod<Expr, lean_types::lean::compiler::lcnf::basic::Alt>> {
+    use lean_calls::lean::compiler::lcnf::compiler_m::update_param_imp;
+    use lean_calls::lean::compiler::lcnf::infer_type::{code_infer_type, lcnf_infer_type};
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::compiler::lcnf::basic::Alt;
+    use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
+    use lean_types::lean::meta::cases_info::CasesAltInfoView;
+    match info.view() {
+        CasesAltInfoView::Default { num_hyps } => {
+            let n = num_hyps.add(nproofs);
+            let e = lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?;
+            let arg = lt::visit(m, e)?;
+            let c = lt::to_code(m, arg)?;
+            let alt_type = code_infer_type(m.inner_mut(), 0, c.clone())?;
+            Ok(lean_types::Prod::new(alt_type, Alt::default(c)))
+        }
+        CasesAltInfoView::Ctor {
+            ctor_name,
+            num_fields,
+        } => {
+            let (ctor_name, num_params) = (ctor_name.clone(), num_fields.clone());
+            let np = num_params.clone();
+            let r = without_expected_type(m, |m| visit_bounded_lambda(m, e, np))?;
+            let (mut ps, mut e) = (r.fst().clone(), r.snd().clone());
+            if Nat::small(ps.len()) < num_params {
+                e = lt::eta_expand_n(m, e, num_params.sub(&Nat::small(ps.len())))?;
+                let body = e.clone();
+                let r = without_expected_type(m, |m| visit_lambda_top(m, body))?;
+                // `ps ++ ps'`
+                for p in r.fst().iter() {
+                    ps = ps.push(p.clone());
+                }
+                e = r.snd().fst().clone();
+            }
+            // `ps.mapM`: the same (empty) array object when empty. Type-former fields join
+            // `toAny`; every field's type has them replaced by `◾`.
+            let ps = if ps.is_empty() {
+                ps
+            } else {
+                let mut v = Vec::with_capacity(ps.len());
+                for p in ps.iter() {
+                    let ty = lcnf_infer_type(m.inner_mut(), Expr::fvar(p.fvar_id().clone()))?;
+                    if is_type_former_type(m, ty)? {
+                        let fvar_id = p.fvar_id().clone();
+                        m.state().update(|s| {
+                            let to_any = s.to_any().clone();
+                            let s = s.with_to_any(hole());
+                            s.with_to_any(to_any.insert(
+                                |a, b| lean_containers::name::quick_cmp(a.name(), b.name()),
+                                fvar_id,
+                            ))
+                        });
+                    }
+                    let ty = lt::apply_to_any(m, p.r#type())?;
+                    v.push(update_param_imp(m.inner_mut(), 0, p.clone(), ty)?);
+                }
+                LArray::from_vec(v)
+            };
+            let n = nproofs.clone();
+            let e = lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?;
+            let arg = lt::visit(m, e)?;
+            let c = lt::to_code(m, arg)?;
+            let alt_type = code_infer_type(m.inner_mut(), 0, c.clone())?;
+            Ok(lean_types::Prod::new(alt_type, Alt::alt(ctor_name, ps, c)))
+        }
+        _ => unreachable!("visitAlt: a CasesAltInfo is a constructor or a default"),
+    }
+}
+
+/// `mkAuxJpDecl`'s default binder prefix, `_jp`.
+fn jp_name() -> Name {
+    crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_jp")))
+}
+
+/// `BindCasesM.State`: the `_alt.<idx>` variables' join points, in the order of Lean's
+/// `FVarIdMap` (`Name.quickCmp` on the variables' names).
+struct AltJps(
+    Vec<(
+        lean_types::lean::expr::FVarId,
+        lean_types::lean::compiler::lcnf::basic::FunDecl,
+    )>,
+);
+
+impl AltJps {
+    fn pos(&self, f: &lean_types::lean::expr::FVarId) -> Result<usize, usize> {
+        self.0
+            .binary_search_by(|(k, _)| lean_containers::name::quick_cmp(k.name(), f.name()))
+    }
+    fn get(
+        &self,
+        f: &lean_types::lean::expr::FVarId,
+    ) -> Option<lean_types::lean::compiler::lcnf::basic::FunDecl> {
+        self.pos(f).ok().map(|i| self.0[i].1.clone())
+    }
+    fn insert(
+        &mut self,
+        f: lean_types::lean::expr::FVarId,
+        d: lean_types::lean::compiler::lcnf::basic::FunDecl,
+    ) {
+        match self.pos(&f) {
+            Ok(i) => self.0[i].1 = d,
+            Err(i) => self.0.insert(i, (f, d)),
+        }
+    }
+    fn erase(&mut self, f: &lean_types::lean::expr::FVarId) {
+        if let Ok(i) = self.pos(f) {
+            self.0.remove(i);
+        }
+    }
+}
+
+/// `bindCases.findFun?`: the local function `f` names, directly or through `let` aliases.
+fn find_fun(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    f: &lean_types::lean::expr::FVarId,
+) -> Res<Option<lean_types::lean::compiler::lcnf::basic::FunDecl>> {
+    use lean_calls::lean::compiler::lcnf::compiler_m as cm;
+    use lean_types::lean::compiler::lcnf::basic::LetValueView;
+    let mut f = f.clone();
+    loop {
+        if let Some(d) = cm::find_fun_decl_q(m, 0, &f)?.get() {
+            return Ok(Some(d.clone()));
+        }
+        let v = cm::find_let_value_q(m, 0, &f)?;
+        match v.get().map(|v| v.view()) {
+            Some(LetValueView::Fvar { fvar_id, args }) if args.is_empty() => f = fvar_id.clone(),
+            _ => return Ok(None),
+        }
+    }
+}
+
+/// `bindCases.findFun? f`, exported.
+pub fn bind_cases_find_fun_q(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    f: FVarId,
+) -> Res<lean_types::Option<lean_types::lean::compiler::lcnf::basic::FunDecl>> {
+    Ok(match find_fun(m, &f)? {
+        Some(d) => lean_types::Option::some(d),
+        None => lean_types::Option::none(),
+    })
+}
+
+/// `bindCases.go`: `code` jumping to `jp` at its exits; a `let _x := _alt.<idx> args; return _x`
+/// becomes a jump to an auxiliary join point calling `_alt.<idx>` (one per `_alt.<idx>`), placed
+/// right after that variable's declaration.
+fn bind_go(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    jp: &lean_types::lean::compiler::lcnf::basic::FunDecl,
+    s: &mut AltJps,
+    code: lean_types::lean::compiler::lcnf::basic::Code,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    use lean_calls::lean::compiler::lcnf::{compiler_m as cm, infer_type as it};
+    use lean_containers::hash_map::HashMapExt;
+    use lean_types::lean::compiler::lcnf::basic::{AltView, Code, CodeView, LetValueView};
+    match code.view() {
+        CodeView::Let { decl, k } => {
+            let (decl, k) = (decl.clone(), k.clone());
+            if let CodeView::Return { fvar_id } = k.view()
+                && decl.fvar_id().name() == fvar_id.name()
+                && let LetValueView::Fvar { fvar_id: f, args } = decl.value().view()
+            {
+                let (f, args) = (f.clone(), args.clone());
+                let binder_name = cm::get_binder_name(m, f.clone())?;
+                if name_prefix(&binder_name)
+                    == crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_alt")))
+                    && let Some(fun_decl) = find_fun(m, &f)?
+                {
+                    cm::erase_let_decl(m, 0, &decl)?;
+                    if let Some(alt_jp) = s.get(&f) {
+                        return Ok(Code::jmp(alt_jp.fvar_id().clone(), args));
+                    }
+                    let mut jp_params = Vec::new();
+                    let mut subst = crate::lcnf::compiler_m::FVarSubst::empty();
+                    let mut jp_args = Vec::new();
+                    // `funDecl.params.size` may exceed `args.size`.
+                    for param in fun_decl.params().iter().take(args.len()) {
+                        let ty =
+                            crate::lcnf::compiler_m::norm_expr_imp(&subst, param.r#type(), true);
+                        let p = cm::mk_aux_param(m, 0, ty, false)?;
+                        subst =
+                            subst.insert(param.fvar_id().clone(), Arg::fvar(p.fvar_id().clone()));
+                        jp_args.push(Arg::fvar(p.fvar_id().clone()));
+                        jp_params.push(p);
+                    }
+                    let call = LetValue::fvar(f.clone(), LArray::from_vec(jp_args));
+                    let let_decl = it::mk_aux_let_decl(m, 0, call, x())?;
+                    let back = LArray::from_vec(vec![Arg::fvar(let_decl.fvar_id().clone())]);
+                    let jp_value = Code::r#let(let_decl, Code::jmp(jp.fvar_id().clone(), back));
+                    let alt_jp =
+                        it::mk_aux_jp_decl(m, 0, LArray::from_vec(jp_params), jp_value, jp_name())?;
+                    s.insert(f, alt_jp.clone());
+                    return Ok(Code::jmp(alt_jp.fvar_id().clone(), args));
+                }
+            }
+            let k = bind_go(m, jp, s, k)?;
+            if let Some(alt_jp) = s.get(decl.fvar_id()) {
+                s.erase(decl.fvar_id());
+                return Ok(Code::r#let(decl, Code::jp(alt_jp, k)));
+            }
+            Ok(Code::r#let(decl, k))
+        }
+        CodeView::Fun { decl, k } => {
+            let decl = decl.clone();
+            Ok(Code::r#fun(decl, bind_go(m, jp, s, k.clone())?))
+        }
+        CodeView::Jp { decl, k } => {
+            let (decl, k) = (decl.clone(), k.clone());
+            let value = bind_go(m, jp, s, decl.value().clone())?;
+            let ty = it::infer_param_type(m, 0, decl.params().clone(), value.clone())?;
+            let params = decl.params().clone();
+            let decl = cm::update_fun_decl_imp(m, 0, decl, ty, params, value)?;
+            Ok(Code::jp(decl, bind_go(m, jp, s, k)?))
+        }
+        CodeView::Cases { cases } => {
+            let c = cases.clone();
+            // `c.alts.mapM`: the same (empty) array object when empty.
+            let alts = if c.alts().is_empty() {
+                c.alts().clone()
+            } else {
+                let mut v = Vec::with_capacity(c.alts().len());
+                for alt in c.alts().iter() {
+                    v.push(match alt.view() {
+                        AltView::Alt {
+                            ctor_name,
+                            params,
+                            code,
+                        } => {
+                            let (n, ps) = (ctor_name.clone(), params.clone());
+                            lean_types::lean::compiler::lcnf::basic::Alt::alt(
+                                n,
+                                ps,
+                                bind_go(m, jp, s, code.clone())?,
+                            )
+                        }
+                        AltView::Default { code } => {
+                            lean_types::lean::compiler::lcnf::basic::Alt::default(bind_go(
+                                m,
+                                jp,
+                                s,
+                                code.clone(),
+                            )?)
+                        }
+                        _ => unreachable!("bindCases: a pure alternative"),
+                    });
+                }
+                LArray::from_vec(v)
+            };
+            if alts.is_empty() {
+                return crate::lcnf::compiler_m::throw_error(
+                    m,
+                    "`Code.bind` failed, empty `cases` found",
+                );
+            }
+            let ty = it::mk_cases_result_type(m, 0, alts.clone())?;
+            Ok(Code::cases(
+                lean_types::lean::compiler::lcnf::basic::Cases::mk(
+                    c.type_name().clone(),
+                    ty,
+                    c.discr().clone(),
+                    alts,
+                ),
+            ))
+        }
+        CodeView::Return { fvar_id } => {
+            let back = LArray::from_vec(vec![Arg::fvar(fvar_id.clone())]);
+            Ok(Code::jmp(jp.fvar_id().clone(), back))
+        }
+        _ => Ok(code),
+    }
+}
+
+/// `bindCases`: `cases` jumping to `jpDecl` at each exit, its `_alt.<idx>` pre join points
+/// promoted to proper join points.
+pub fn bind_cases(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    jp_decl: lean_types::lean::compiler::lcnf::basic::FunDecl,
+    cases: lean_types::lean::compiler::lcnf::basic::Cases,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    use lean_calls::lean::compiler::lcnf::infer_type as it;
+    use lean_types::lean::compiler::lcnf::basic::{AltView, Code};
+    let mut s = AltJps(Vec::new());
+    let alts = crate::lcnf::basic::map_mono_m(cases.alts(), |alt| {
+        let code = match alt.view() {
+            AltView::Alt { code, .. }
+            | AltView::Default { code }
+            | AltView::CtorAlt { code, .. } => code.clone(),
+            _ => unreachable!("bindCases: an alternative"),
+        };
+        let k = bind_go(m, &jp_decl, &mut s, code)?;
+        Ok::<_, Exception>(crate::lcnf::basic::alt_update_code(alt, k))
+    })?;
+    let result_type = it::mk_cases_result_type(m, 0, alts.clone())?;
+    let mut result = Code::cases(lean_types::lean::compiler::lcnf::basic::Cases::mk(
+        cases.type_name().clone(),
+        result_type,
+        cases.discr().clone(),
+        alts,
+    ));
+    for (_, alt_jp) in s.0 {
+        result = Code::jp(alt_jp, result);
+    }
+    Ok(Code::jp(jp_decl, result))
+}
+
+/// `seqToCode`: the sequence's elements wrapped around `k`, last innermost. An `unreach`
+/// element discards the rest; a `cases` element whose result `k` returns becomes the code itself,
+/// one producing a function becomes a local function, any other gets a join point for `k`.
+pub fn seq_to_code(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    seq: LArray<lean_types::lean::compiler::lcnf::to_lcnf::Element>,
+    k: lean_types::lean::compiler::lcnf::basic::Code,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    let n = Nat::from_u64(seq.len() as u64);
+    seq_to_code_go(m, seq, n, k)
+}
+
+/// `seqToCode.go seq i c`: the first `i` elements of `seq` around `c`, the last innermost.
+pub fn seq_to_code_go(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    seq: LArray<lean_types::lean::compiler::lcnf::to_lcnf::Element>,
+    i: Nat,
+    k: lean_types::lean::compiler::lcnf::basic::Code,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    use lean_calls::lean::compiler::lcnf::{compiler_m as cm, infer_type as it};
+    use lean_types::lean::compiler::lcnf::basic::{Code, CodeView, FunDecl};
+    use lean_types::lean::compiler::lcnf::to_lcnf::ElementView;
+    let mut c = k;
+    let mut i = i
+        .to_u64()
+        .and_then(|i| usize::try_from(i).ok())
+        .unwrap_or(usize::MAX)
+        .min(seq.len());
+    while i > 0 {
+        let el = at(&seq, i - 1);
+        c = match el.view() {
+            ElementView::Jp { decl } => Code::jp(decl.clone(), c),
+            ElementView::Fun { decl } => Code::r#fun(decl.clone(), c),
+            ElementView::Let { decl } => Code::r#let(decl.clone(), c),
+            ElementView::Unreach { .. } => {
+                let ty = it::code_infer_type(m, 0, c.clone())?;
+                cm::erase_code(m, 0, &c)?;
+                for e in seq.iter().take(i) {
+                    match e.view() {
+                        ElementView::Let { decl } => cm::erase_let_decl(m, 0, decl)?,
+                        ElementView::Jp { decl } | ElementView::Fun { decl } => {
+                            cm::erase_fun_decl(m, 0, decl, true)?
+                        }
+                        ElementView::Cases { cases, .. } => {
+                            cm::erase_code(m, 0, &Code::cases(cases.clone()))?
+                        }
+                        ElementView::Unreach { p } => cm::erase_param(m, 0, p)?,
+                        _ => unreachable!("seqToCode: an element"),
+                    };
+                }
+                return Ok(Code::unreach(ty));
+            }
+            ElementView::Cases { p, cases } => {
+                let (p, cases) = (p.clone(), cases.clone());
+                if let CodeView::Return { fvar_id } = c.view() {
+                    if p.fvar_id().name() == fvar_id.name() {
+                        cm::erase_param(m, 0, &p)?;
+                        Code::cases(cases)
+                    } else {
+                        c
+                    }
+                } else if matches!(
+                    lean_calls::lean::expr::head_beta(p.r#type().clone()).view(),
+                    ExprView::ForallE { .. }
+                ) {
+                    // `cases` produces a function: a local function holds the result instead of a
+                    // join point taking a closure.
+                    cm::erase_param(m, 0, &p)?;
+                    let aux = FunDecl::mk(
+                        p.fvar_id().clone(),
+                        p.binder_name().clone(),
+                        LArray::from_vec(Vec::new()),
+                        p.r#type().clone(),
+                        Code::cases(cases),
+                    );
+                    let added = aux.clone();
+                    crate::lcnf::compiler_m::modify_lctx(m, |lctx| {
+                        crate::lcnf::compiler_m::lctx_add_fun_decl(
+                            lctx,
+                            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+                            added,
+                        )
+                    });
+                    let aux = lean_calls::lean::compiler::lcnf::bind::fun_decl_eta_expand(m, aux)?;
+                    Code::r#fun(aux, c)
+                } else {
+                    let jp = it::mk_aux_jp_decl_prime(m, 0, p, c, jp_name())?;
+                    bind_cases(m, jp, cases)?
+                }
+            }
+            _ => unreachable!("seqToCode: an element"),
+        };
+        i -= 1;
+    }
+    Ok(c)
+}
+
+/// `ToLCNF.pushElement`: `elem` appended to the sequence (in place: the state's reference is
+/// released first).
+pub fn push_element(
+    m: &mut ToLcnfM<'_>,
+    elem: lean_types::lean::compiler::lcnf::to_lcnf::Element,
+) -> Res<Obj> {
+    use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
+    m.state().update(|s| {
+        let seq = s.seq().clone();
+        let s = s.with_seq(hole());
+        s.with_seq(seq.push(elem))
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `ToLCNF.mkUnreachable`: an auxiliary parameter of type `type` marking unreachable code.
+pub fn mk_unreachable(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Arg> {
+    let p =
+        lean_calls::lean::compiler::lcnf::compiler_m::mk_aux_param(m.inner_mut(), 0, ty, false)?;
+    let fvar_id = p.fvar_id().clone();
+    push_element(
+        m,
+        lean_types::lean::compiler::lcnf::to_lcnf::Element::unreach(p),
+    )?;
+    Ok(Arg::fvar(fvar_id))
+}
+
+/// `ToLCNF.mkAuxLetDecl`: a free variable for `e`: itself when `e` is one, else a fresh `let`
+/// appended to the sequence.
+pub fn mk_aux_let_decl(
+    m: &mut ToLcnfM<'_>,
+    e: LetValue,
+    prefix_name: Name,
+) -> Res<lean_types::lean::expr::FVarId> {
+    use lean_calls::lean::compiler::lcnf::{compiler_m as cm, infer_type as it};
+    use lean_types::lean::compiler::lcnf::basic::LetValueView;
+    if let LetValueView::Fvar { fvar_id, args } = e.view()
+        && args.is_empty()
+    {
+        return Ok(fvar_id.clone());
+    }
+    let binder_name = cm::mk_fresh_binder_name(m.inner_mut(), prefix_name)?;
+    let ty = it::let_value_infer_type(m.inner_mut(), 0, e.clone())?;
+    let decl = cm::mk_let_decl(m.inner_mut(), 0, binder_name, ty, e)?;
+    let fvar_id = decl.fvar_id().clone();
+    push_element(
+        m,
+        lean_types::lean::compiler::lcnf::to_lcnf::Element::r#let(decl),
+    )?;
+    Ok(fvar_id)
+}
+
+/// `ToLCNF.letValueToArg`
+pub fn let_value_to_arg(m: &mut ToLcnfM<'_>, e: LetValue, prefix_name: Name) -> Res<Arg> {
+    Ok(Arg::fvar(mk_aux_let_decl(m, e, prefix_name)?))
+}
+
+/// `ToLCNF.toCode`: the sequence's code returning `result` (an erased result through an erased
+/// `let`).
+pub fn to_code(
+    m: &mut ToLcnfM<'_>,
+    result: Arg,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    use lean_types::lean::compiler::lcnf::basic::Code;
+    use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
+    let fvar_id = match result.view() {
+        ArgView::Fvar { fvar_id } => fvar_id.clone(),
+        _ => mk_aux_let_decl(m, LetValue::erased(), x())?,
+    };
+    let seq = m.with_state(|s| s.seq().clone());
+    seq_to_code(m.inner_mut(), seq, Code::r#return(fvar_id))
+}
+
+/// `ToLCNF.litToValue`
+pub fn lit_to_value(lit: Literal) -> lean_types::lean::compiler::lcnf::basic::LitValue {
+    use lean_types::lean::compiler::lcnf::basic::LitValue;
+    use lean_types::lean::expr::LiteralView;
+    match lit.view() {
+        LiteralView::NatVal { val } => LitValue::nat(val.clone()),
+        LiteralView::StrVal { val } => LitValue::str(val.clone()),
+        _ => unreachable!("litToValue: a literal"),
+    }
+}
+
+/// `withPtrEqUnsafe`
+fn with_ptr_eq_unsafe() -> Name {
+    crate::closed!(
+        Name,
+        Name::str(Name::anonymous(), LString::new("withPtrEqUnsafe"))
+    )
+}
+
+/// `toLCNF.visitWithPtrEq`: the type at which `withPtrEq` is used checked, then `withPtrEqUnsafe`
+/// at the same universes over the same arguments visited. Expanding only the implicit type
+/// argument would be undone by `etaReduceImplicit`, hence the full arity 5.
+pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    eta_or(m, &e, 5, |m| {
+        let ExprView::Const { us, .. } = e.get_app_fn().view() else {
+            unreachable!("visitWithPtrEq: not a constant");
+        };
+        let us = us.clone();
+        let args = LArray::from_vec(e.get_app_args());
+        let ty = at(&args, 0);
+        lift_meta(m, move |meta| {
+            lean_calls::lean::compiler::lcnf::with_ptr_eq::check_with_ptr_eq_type(meta, ty.clone())
+        })?;
+        let f = Expr::r#const(with_ptr_eq_unsafe(), us);
+        lt::visit_core(m, lean_calls::lean::expr::mk_app_n(f, &args))
+    })
+}
+
+/// `toLCNF.expandNoConfusionMajor`: `major`'s first `numFields` binders instantiated with
+/// `lcProof`s, `major` eta-expanded to `numFields` arguments when it has fewer lambdas.
+pub fn expand_no_confusion_major(m: &mut ToLcnfM<'_>, major: Expr, num_fields: Nat) -> Res<Expr> {
+    let mut major = major;
+    let mut n = num_fields;
+    let zero = Nat::small(0);
+    while n != zero {
+        if let ExprView::Lam {
+            binder_type, body, ..
+        } = major.view()
+        {
+            let proof = mk_lc_proof(binder_type.clone());
+            let next = lean_calls::lean::expr::instantiate1(body, &proof);
+            major = next;
+            n = n.sub(&Nat::small(1));
+        } else {
+            major = lt::eta_expand_n(m, major, n.clone())?;
+        }
+    }
+    Ok(major)
+}
+
+/// `toLCNF.visitNoConfusion`: a `noConfusion` application, its major premise expanded over the
+/// non-propositional fields when both sides are the same constructor (or per constructor),
+/// `unreachable` when they are different constructors.
+pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    use lean_types::lean::aux_recursor::NoConfusionInfoView;
+    use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
+    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+        unreachable!("visitNoConfusion: not a constant");
+    };
+    let decl_name = decl_name.clone();
+    let env = m.inner().inner().env();
+    let info = lean_calls::lean::aux_recursor::get_no_confusion_info(env, decl_name.clone());
+    let arity = match info.view() {
+        NoConfusionInfoView::Regular { arity, .. } | NoConfusionInfoView::PerCtor { arity, .. } => {
+            idx(arity)
+        }
+        _ => unreachable!("NoConfusionInfo: regular or perCtor"),
+    };
+    without_expected_type(m, |m| {
+        eta_or(m, &e, arity, |m| {
+            let args = LArray::from_vec(e.get_app_args());
+            let visit_major = |m: &mut ToLcnfM<'_>, num_non_prop_fields: Nat| -> Res<Arg> {
+                eta_or(m, &e, arity + 1, |m| {
+                    let major = at(&args, arity);
+                    let major = lt::expand_no_confusion_major(m, major, num_non_prop_fields)?;
+                    let rest: Vec<Expr> = args.iter().skip(arity + 1).cloned().collect();
+                    let major = lean_calls::lean::expr::mk_app_n(major, &LArray::from_vec(rest));
+                    lt::visit(m, major)
+                })
+            };
+            match info.view() {
+                NoConfusionInfoView::Regular { lhs, rhs, .. } => {
+                    let (lhs, rhs) = (at(&args, idx(lhs)), at(&args, idx(rhs)));
+                    let lhs = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::basic::whnf(meta, lhs.clone())
+                    })?;
+                    let rhs = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::basic::whnf(meta, rhs.clone())
+                    })?;
+                    let lhs = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::whnf::to_ctor_if_lit(meta, lhs.clone())
+                    })?;
+                    let rhs = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::whnf::to_ctor_if_lit(meta, rhs.clone())
+                    })?;
+                    let lc = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(
+                            meta,
+                            lhs.clone(),
+                        )
+                    })?;
+                    let rc = lift_meta(m, move |meta| {
+                        lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(
+                            meta,
+                            rhs.clone(),
+                        )
+                    })?;
+                    match (lc.get(), rc.get()) {
+                        (Some(lv), Some(rv)) => {
+                            if lv.to_constant_val().name() == rv.to_constant_val().name() {
+                                let n = num_non_prop_fields(m, lv)?;
+                                visit_major(m, n)
+                            } else {
+                                let ty = infer_type(m, &e)?;
+                                let ty = to_lcnf_type(m, ty)?;
+                                lt::mk_unreachable(m, ty)
+                            }
+                        }
+                        _ => {
+                            use lean_types::lean::message::{MessageData, MessageDataApi};
+                            let msg = MessageData::compose(
+                                MessageData::compose(
+                                    slean_core::rt::message::ToMessageData::to_message_data(
+                                        "code generator failed, unsupported occurrence of `",
+                                    ),
+                                    lean_calls::lean::message::of_const_name(
+                                        decl_name.clone(),
+                                        false,
+                                    ),
+                                ),
+                                slean_core::rt::message::ToMessageData::to_message_data("`"),
+                            );
+                            crate::lcnf::compiler_m::throw_error(m.inner_mut(), msg)
+                        }
+                    }
+                }
+                NoConfusionInfoView::PerCtor { fields, .. } => visit_major(m, fields.clone()),
+                _ => unreachable!("NoConfusionInfo: regular or perCtor"),
+            }
+        })
+    })
+}
+
+/// `visitNoConfusion`'s count of a constructor's non-propositional fields: its type's binders after
+/// the parameters, in a `forallTelescope`.
+fn num_non_prop_fields(
+    m: &mut ToLcnfM<'_>,
+    ctor: &lean_types::lean::declaration::ConstructorVal,
+) -> Res<Nat> {
+    use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
+    let num_params = idx(ctor.num_params());
+    let ty = ctor.to_constant_val().r#type().clone();
+    let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        Vec::new(),
+        2,
+        move |meta, _, a| {
+            (|| -> Res<Obj> {
+                let params = LArray::<Expr>::from_obj(a[0].clone());
+                let mut n = Nat::small(0);
+                for p in params.iter().skip(num_params) {
+                    let ExprView::Fvar { fvar_id } = p.view() else {
+                        unreachable!("forallTelescope: a parameter is a free variable");
+                    };
+                    let ty = lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+                    if !lean_calls::lean::meta::infer_type::is_prop(meta, ty)? {
+                        n = n.add(&Nat::small(1));
+                    }
+                }
+                Ok(n.into_obj())
+            })()
+            .map_err(Value::into_obj)
+        },
+    );
+    let k = k.into_obj();
+    lift_meta(m, move |meta| {
+        lean_calls::lean::meta::basic::forall_telescope_imp(
+            meta,
+            ty.clone(),
+            k.clone(),
+            false,
+            false,
+        )
+    })
+}
+
+/// `toLCNF e eType`: `e` in LCNF, `run eType` over `toCode (← visit e)`.
+pub fn to_lcnf(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    e: Expr,
+    e_type: Expr,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    let k = Closure::from_monadic_fn_with::<lean_types::monad::ToLcnfFamily>(
+        vec![e.into_obj()],
+        0,
+        |m, caps, _| {
+            (|| -> Res<Obj> {
+                let a = lt::visit(m, <Expr as Value>::cast_ref(&caps[0]).clone())?;
+                Ok(lt::to_code(m, a)?.into_obj())
+            })()
+            .map_err(Value::into_obj)
+        },
+    );
+    lt::run(m, e_type, k.into_obj())
+}

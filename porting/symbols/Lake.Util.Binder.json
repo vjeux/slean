@@ -1,0 +1,7 @@
+{"module": "Lake.Util.Binder", "symbols": [
+{"boxed":null,"by_library":{"Lake":5},"decl":"Lake.Util.Binder","form":"init","modules":4,"references":5,"symbol":"initialize_Lake_Util_Binder"},
+{"boxed":null,"by_library":{"Lake":2},"decl":"Lake.BinderSyntaxView.mkArgument","form":"call","modules":2,"references":2,"symbol":"l_Lake_BinderSyntaxView_mkArgument"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.BinderSyntaxView.mkBinder","form":"call","modules":1,"references":1,"symbol":"l_Lake_BinderSyntaxView_mkBinder"},
+{"boxed":"l_Lake_expandBinders___boxed","by_library":{"Lake":3},"decl":"Lake.expandBinders","form":"call","modules":2,"references":3,"symbol":"l_Lake_expandBinders"},
+{"boxed":"l_Lake_mkDepArrow___boxed","by_library":{"Lake":1},"decl":"Lake.mkDepArrow","form":"call","modules":1,"references":1,"symbol":"l_Lake_mkDepArrow"}
+]}

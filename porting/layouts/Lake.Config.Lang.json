@@ -1,0 +1,3 @@
+{"module": "Lake.Config.Lang", "types": [
+{"ctors":[{"built_by":{"Lake.Config.Lang":3},"ctor":"Lake.ConfigLang.lean","field_reads":{},"fields":[],"matched_by":{"Lake.Config.Lang":2}},{"built_by":{"Lake.Config.Lang":5},"ctor":"Lake.ConfigLang.toml","field_reads":{},"fields":[],"matched_by":{"Lake.Config.Lang":2}}],"type":"Lake.ConfigLang"}
+]}

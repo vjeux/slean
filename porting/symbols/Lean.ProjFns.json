@@ -1,0 +1,10 @@
+{"module": "Lean.ProjFns", "symbols": [
+{"boxed":null,"by_library":{"Lean":8,"Mathlib":1},"decl":"Lean.ProjFns","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_ProjFns"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Environment.getAuxParentProjectionInfo?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Environment_getAuxParentProjectionInfo_x3f"},
+{"boxed":null,"by_library":{"Lean":21,"Mathlib":5},"decl":"Lean.Environment.getProjectionFnInfo?","form":"call","modules":25,"references":26,"symbol":"l_Lean_Environment_getProjectionFnInfo_x3f"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Environment.getProjectionStructureName?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Environment_getProjectionStructureName_x3f"},
+{"boxed":"l_Lean_Environment_isProjectionFn___boxed","by_library":{"Batteries":1,"Lean":8},"decl":"Lean.Environment.isProjectionFn","form":"call","modules":9,"references":9,"symbol":"l_Lean_Environment_isProjectionFn"},
+{"boxed":"l_Lean_addAuxParentProjectionInfo___boxed","by_library":{"Lean":2},"decl":"Lean.addAuxParentProjectionInfo","form":"call","modules":1,"references":2,"symbol":"l_Lean_addAuxParentProjectionInfo"},
+{"boxed":"l_Lean_addProjectionFnInfo___boxed","by_library":{"Lean":1},"decl":"Lean.addProjectionFnInfo","form":"call","modules":1,"references":1,"symbol":"l_Lean_addProjectionFnInfo"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.instInhabitedProjectionFunctionInfo.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_instInhabitedProjectionFunctionInfo_default"}
+]}

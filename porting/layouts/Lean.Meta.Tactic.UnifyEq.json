@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.UnifyEq", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.UnifyEq":7},"ctor":"Lean.Meta.UnifyEqResult.mk","field_reads":{"mvarId":{"Lean.Meta.Tactic.Cases":1,"Lean.Meta.Tactic.Simp.Rewrite":1},"numNewEqs":{"Lean.Meta.Tactic.Cases":1},"subst":{"Lean.Meta.Tactic.Cases":1}},"fields":["mvarId","subst","numNewEqs"],"matched_by":{"Lean.Meta.Tactic.Cases":1,"Lean.Meta.Tactic.Simp.Rewrite":1}}],"type":"Lean.Meta.UnifyEqResult"}
+]}

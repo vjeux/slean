@@ -1,0 +1,133 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/TacticContext.lean` (Copyright (c) 2024
+//! Lean FRO, LLC, Apache 2.0): the context of a `bv_decide` call (its auxiliary declaration
+//! names, the SAT solver, the LRAT proof path and the configuration).
+
+use lean_obj::{LArray, LString, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
+use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig;
+use lean_types::monad::{CoreM, TermM};
+use lean_types::prelude::*;
+use slean_core::rt::message::MessageData;
+
+type Res<T> = Result<T, Exception>;
+
+crate::name! {
+    EXPR_DEF = "_expr_def",
+    CERT_DEF = "_cert_def",
+    REFLECTION_DEF = "_reflection_def",
+    META_TACTIC_SAT = "Meta.Tactic.sat",
+}
+
+lean_obj::import! {
+    /// `sat.solver.get opts`, as compiled `determineSolver` specializes `Lean.Option.get`.
+    fn sat_solver_option(opts: &lean_types::lean::data::options::Options, opt: &lean_types::lean::data::options::Option<LString>) -> LString =
+        "l_Lean_Option_get___at___00__private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver_spec__0";
+}
+
+/// `TacticContext.new.determineSolver`: the `sat.solver` option, or the `cadical` next to the
+/// running binary when it exists, else `cadical` from the `PATH`.
+fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
+    let opts = lean_calls::lean::core_m::checked_options(c.ctx());
+    let option = sat_solver_option(
+        &opts,
+        lean_calls::lean::meta::tactic::bv_decide::attr::SOLVER.get(),
+    );
+    if !option.as_str().is_empty() {
+        return Ok(FilePath::mk(option));
+    }
+    let app = match lean_calls::init::system::io::app_path() {
+        Ok(p) => p,
+        Err(e) => {
+            // `IO` errors lift into `CoreM` as `throwError (toString e)` at the current ref.
+            let msg = slean_core::rt::message::of_text_string(
+                lean_calls::init::system::io_error::to_string(e),
+            );
+            return Err(lean_types::lean::exception::ExceptionApi::error(
+                c.ctx().r#ref().clone(),
+                msg,
+            ));
+        }
+    };
+    let parent = match lean_calls::init::system::file_path::parent(app)
+        .get()
+        .cloned()
+    {
+        Some(p) => p,
+        None => lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(FilePath::mk(LString::new(""))),
+            lean_calls::init::util::mk_panic_message_with_decl(
+                &LString::new("Init.Data.Option.BasicAux"),
+                &LString::new("Option.get!"),
+                Nat::small(14),
+                Nat::small(22),
+                &LString::new("value is none"),
+            ),
+        ),
+    };
+    let cadical = lean_calls::init::system::file_path::with_extension(
+        lean_calls::init::system::file_path::join(parent, FilePath::mk(LString::new("cadical"))),
+        lean_calls::init::system::file_path::EXE_EXTENSION.get(),
+    );
+    if lean_calls::init::system::io::path_exists(&cadical) {
+        Ok(cadical)
+    } else {
+        Ok(FilePath::mk(LString::new("cadical")))
+    }
+}
+
+/// `TacticContext.new lratPath config restrictedTypes`: fresh auxiliary names for the reflected
+/// expression, the certificate and the reflection proof, and the SAT solver to run.
+pub fn tactic_context_new(
+    t: &mut TermM<'_>,
+    lrat_path: FilePath,
+    config: BVDecideConfig,
+    restricted_types: lean_types::Option<LArray<Name>>,
+) -> Res<TacticContext> {
+    use slean_core::rt::trace::MetaStack;
+    let expr_def =
+        lean_calls::lean::elab::term::term_elab_m::mk_aux_name(t, EXPR_DEF.get().clone())?;
+    let cert_def =
+        lean_calls::lean::elab::term::term_elab_m::mk_aux_name(t, CERT_DEF.get().clone())?;
+    let reflection_def =
+        lean_calls::lean::elab::term::term_elab_m::mk_aux_name(t, REFLECTION_DEF.get().clone())?;
+    let solver = determine_solver(t.meta_m_mut().inner_mut())?;
+    let s = solver.to_string().clone();
+    slean_core::rt::trace::trace(t.meta_m_mut(), META_TACTIC_SAT.get(), move || {
+        MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(LString::new(
+                    "Using SAT solver at '",
+                )),
+                slean_core::rt::message::of_text_string(s),
+            ),
+            lean_calls::lean::message::string_to_message_data(LString::new("'")),
+        )
+    })?;
+    Ok(TacticContext::mk(
+        expr_def,
+        cert_def,
+        reflection_def,
+        solver,
+        lrat_path,
+        config,
+        restricted_types,
+    ))
+}
+
+/// `TacticContext.new lratPath config restrictedTypes`.
+pub fn entry_tactic_context_new(
+    t: &mut TermM<'_>,
+    lrat_path: FilePath,
+    config: BVDecideConfig,
+    restricted_types: lean_types::Option<LArray<Name>>,
+) -> Res<TacticContext> {
+    tactic_context_new(t, lrat_path, config, restricted_types)
+}
+
+/// `TacticContext.new.determineSolver`.
+pub fn entry_determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
+    determine_solver(c)
+}

@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Offset", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Offset","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Offset"},
+{"boxed":"l_Lean_Meta_evalNat___boxed","by_library":{"Lean":21,"Qq":2},"decl":"Lean.Meta.evalNat","form":"call","modules":8,"references":23,"symbol":"l_Lean_Meta_evalNat"},
+{"boxed":"l_Lean_Meta_isDefEqOffset___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.isDefEqOffset","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_isDefEqOffset"},
+{"boxed":"l_Lean_Meta_isOffset_x3f___boxed","by_library":{"Lean":5,"Mathlib":1},"decl":"Lean.Meta.isOffset?","form":"call","modules":5,"references":6,"symbol":"l_Lean_Meta_isOffset_x3f"},
+{"boxed":"l_Lean_Meta_matchesInstance___boxed","by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Meta.matchesInstance","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_matchesInstance"}
+]}

@@ -1,0 +1,10 @@
+{"module": "Lake.Config.LeanConfig", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Config.LeanConfig","form":"init","modules":4,"references":4,"symbol":"initialize_Lake_Config_LeanConfig"},
+{"boxed":"l_Lake_Backend_orPreferLeft___boxed","by_library":{"Lake":5},"decl":"Lake.Backend.orPreferLeft","form":"call","modules":3,"references":5,"symbol":"l_Lake_Backend_orPreferLeft"},
+{"boxed":"l_Lake_BuildType_leanArgs___redArg___boxed","by_library":{"Lake":3},"decl":"Lake.BuildType.leanArgs._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lake_BuildType_leanArgs___redArg"},
+{"boxed":"l_Lake_BuildType_leanOptions___boxed","by_library":{"Lake":7},"decl":"Lake.BuildType.leanOptions","form":"call","modules":3,"references":7,"symbol":"l_Lake_BuildType_leanOptions"},
+{"boxed":"l_Lake_BuildType_leancArgs___boxed","by_library":{"Lake":5},"decl":"Lake.BuildType.leancArgs","form":"call","modules":3,"references":5,"symbol":"l_Lake_BuildType_leancArgs"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.LeanConfig._fields","form":"global","modules":3,"references":3,"symbol":"l_Lake_LeanConfig___fields"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.instInhabitedLeanConfig.default","form":"global","modules":3,"references":3,"symbol":"l_Lake_instInhabitedLeanConfig_default"},
+{"boxed":"l_Lake_instOrdBuildType_ord___boxed","by_library":{"Lake":14},"decl":"Lake.instOrdBuildType.ord","form":"call","modules":3,"references":14,"symbol":"l_Lake_instOrdBuildType_ord"}
+]}

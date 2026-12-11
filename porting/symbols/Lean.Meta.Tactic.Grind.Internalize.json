@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.Tactic.Grind.Internalize", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.Grind.Internalize","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_Grind_Internalize"},
+{"boxed":"l_Lean_Meta_Grind_activateInjectiveTheorem___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.activateInjectiveTheorem","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_activateInjectiveTheorem"},
+{"boxed":"l_Lean_Meta_Grind_activateTheorem___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.Grind.activateTheorem","form":"call","modules":2,"references":8,"symbol":"l_Lean_Meta_Grind_activateTheorem"},
+{"boxed":"l_Lean_Meta_Grind_addCongrTable___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.addCongrTable","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_addCongrTable"},
+{"boxed":"l_Lean_Meta_Grind_isMorallyIff___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.isMorallyIff","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_isMorallyIff"},
+{"boxed":"l_Lean_Meta_Grind_preprocessTheorem___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.preprocessTheorem","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_preprocessTheorem"},
+{"boxed":"l_Lean_Meta_Grind_updateIndicesFound___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.updateIndicesFound._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_updateIndicesFound___redArg"}
+]}

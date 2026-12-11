@@ -1,0 +1,403 @@
+//! Parts of Lake's `Lake.Build.Module` (`src/lake/Lake/Build/Module.lean`) outside its fetch
+//! functions: a module's artifact checks and modification time, the maintenance of its output
+//! hashes, its output artifacts' times and Lean artifact paths, the empty import info, the meta
+//! export info's disambiguation hash and the package discriminant. The `FetchM`/`JobM` build
+//! functions, facet configurations and the import-info insertion stay compiled.
+//!
+//! A `ModuleOutputArtifacts` holds `olean`, `oleanServer?`, `oleanPrivate?`, `ilean`, `irSig?`,
+//! `ir?`, `c?`, `bc?` and `ltar?` (fields 0–8), then the byte `isModule`; an `Artifact` holds
+//! its description, path, name and modification time (field 3). A `ModuleArtifacts` (Lean's
+//! `Lean.ModuleArtifacts`) holds nine optional paths: `lean?`, `olean?`, `oleanServer?`,
+//! `oleanPrivate?`, `ilean?`, `irSig?`, `ir?`, `c?`, `bc?`.
+
+use crate::config::module as md;
+use lean_obj::{LString, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
+use lean_types::init::prelude::Name;
+use lean_types::init::system::file_path::FilePath;
+use lean_types::init::system::io::SystemTime;
+use lean_types::init::system::io_error::{Error as IoError, ErrorApi, ErrorView as IoErrorView};
+
+fn field(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("a structure").field(i)
+}
+
+/// `Lean.Internal.hasLLVMBackend ()`.
+fn has_llvm() -> bool {
+    lean_calls::init::meta::defs::has_llvm_backend(Obj::boxed(0))
+}
+
+fn exists(p: &FilePath) -> bool {
+    lean_calls::init::system::io::path_exists(p)
+}
+
+/// `Lake.Module.checkArtifactsExist self isModule skipIR`: whether every artifact the build
+/// produces is on disk (the IR and C ones only unless `skipIR`).
+pub fn check_artifacts_exist(m: Obj, is_module: bool, skip_ir: bool) -> bool {
+    if !exists(&md::olean_file(m.clone())) || !exists(&md::ilean_file(m.clone())) {
+        return false;
+    }
+    if has_llvm() && !exists(&md::module_bc_file(m.clone())) {
+        return false;
+    }
+    if is_module
+        && (!exists(&md::olean_server_file(m.clone()))
+            || !exists(&md::olean_private_file(m.clone())))
+    {
+        return false;
+    }
+    if !skip_ir {
+        if !exists(&md::c_file(m.clone())) {
+            return false;
+        }
+        if is_module && (!exists(&md::ir_sig_file(m.clone())) || !exists(&md::ir_file(m))) {
+            return false;
+        }
+    }
+    true
+}
+
+/// `Lake.Module.checkExists self isModule skipIR`: its `.ltar`, else every artifact.
+pub fn check_exists(m: Obj, is_module: bool, skip_ir: bool) -> bool {
+    exists(&md::module_ltar_file(m.clone())) || check_artifacts_exist(m, is_module, skip_ir)
+}
+
+lean_obj::import! {
+    /// `Lean.Name.toString n escape`.
+    fn name_to_string(n: Name, escape: u8) -> LString = "l_Lean_Name_toString";
+}
+
+fn mtime(p: FilePath) -> Result<SystemTime, IoError> {
+    crate::build::trace::get_file_m_time(&p)
+}
+
+/// `max a b` of modification times (`maxOfLe`: `b` unless `b < a`).
+fn later(a: SystemTime, b: SystemTime) -> SystemTime {
+    use lean_types::init::system::io::SystemTimeApi;
+    if a.sec().cmp(b.sec()).then(a.nsec().cmp(&b.nsec())).is_le() {
+        b
+    } else {
+        a
+    }
+}
+
+fn artifacts_m_time(m: &Obj, is_module: bool, skip_ir: bool) -> Result<SystemTime, IoError> {
+    let olean = mtime(md::olean_file(m.clone()))?;
+    let mut t = later(mtime(md::ilean_file(m.clone()))?, olean);
+    if has_llvm() {
+        t = later(t, mtime(md::module_bc_file(m.clone()))?);
+    }
+    if is_module {
+        t = later(mtime(md::olean_server_file(m.clone()))?, t);
+        t = later(mtime(md::olean_private_file(m.clone()))?, t);
+    }
+    if !skip_ir {
+        t = later(t, mtime(md::c_file(m.clone()))?);
+        if is_module {
+            t = later(mtime(md::ir_sig_file(m.clone()))?, t);
+            t = later(mtime(md::ir_file(m.clone()))?, t);
+        }
+    }
+    Ok(t)
+}
+
+/// `Lake.Module.getMTime self isModule skipIR`: the latest of the artifacts' times, else the
+/// `.ltar`'s (the first error stands when there is no `.ltar` either).
+pub fn get_m_time(m: Obj, is_module: bool, skip_ir: bool) -> Result<SystemTime, IoError> {
+    match artifacts_m_time(&m, is_module, skip_ir) {
+        Ok(t) => Ok(t),
+        Err(e) => match mtime(md::module_ltar_file(m)) {
+            Ok(t) => Ok(t),
+            Err(e2) if matches!(e2.view(), IoErrorView::NoFileOrDirectory { .. }) => Err(e),
+            Err(e2) => Err(e2),
+        },
+    }
+}
+
+/// `try … catch e => error s!"{msg}: {e}"`.
+fn wrap(r: Result<(), IoError>, msg: &str) -> Result<(), IoError> {
+    r.map_err(|e| {
+        let e = lean_calls::init::system::io_error::to_string(e);
+        IoError::user_error(LString::new(&format!("{msg}: {}", e.as_str())))
+    })
+}
+
+fn remove_all(files: &[FilePath]) -> Result<(), IoError> {
+    for f in files {
+        crate::util::io::remove_file_if_exists(f)?;
+    }
+    Ok(())
+}
+
+/// `Lake.Module.clearIROutputArtifacts`: the `.ltar`, `.ir.sig`, `.ir` and `.c` removed.
+pub fn clear_ir_output_artifacts(m: Obj) -> Result<(), IoError> {
+    let files = [
+        md::module_ltar_file(m.clone()),
+        md::ir_sig_file(m.clone()),
+        md::ir_file(m.clone()),
+        md::c_file(m),
+    ];
+    wrap(remove_all(&files), "failed to remove IR output artifacts")
+}
+
+fn clear_hashes(files: Vec<FilePath>) -> Result<(), IoError> {
+    for f in files {
+        crate::build::common::clear_file_hash(f)?;
+    }
+    Ok(())
+}
+
+fn all_outputs(m: &Obj) -> Vec<FilePath> {
+    vec![
+        md::module_ltar_file(m.clone()),
+        md::olean_file(m.clone()),
+        md::olean_server_file(m.clone()),
+        md::olean_private_file(m.clone()),
+        md::ilean_file(m.clone()),
+        md::ir_sig_file(m.clone()),
+        md::ir_file(m.clone()),
+        md::c_file(m.clone()),
+        md::module_bc_file(m.clone()),
+    ]
+}
+
+/// `Lake.Module.clearOutputHashes`: every output's `.hash` file removed.
+pub fn clear_output_hashes(m: Obj) -> Result<(), IoError> {
+    wrap(
+        clear_hashes(all_outputs(&m)),
+        "failed to remove output hashes",
+    )
+}
+
+/// `Lake.Module.clearIROutputHashes`: the IR outputs' `.hash` files removed.
+pub fn clear_ir_output_hashes(m: Obj) -> Result<(), IoError> {
+    let files = vec![
+        md::module_ltar_file(m.clone()),
+        md::ir_sig_file(m.clone()),
+        md::ir_file(m.clone()),
+        md::c_file(m),
+    ];
+    wrap(clear_hashes(files), "failed to remove IR output hashes")
+}
+
+/// `Lake.Module.cacheOutputHashes`: a `.hash` file for every output that exists.
+pub fn cache_output_hashes(m: Obj) -> Result<(), IoError> {
+    let r = (|| {
+        for f in all_outputs(&m) {
+            crate::build::common::cache_file_hash_if_exists(f, false)?;
+        }
+        Ok(())
+    })();
+    wrap(r, "failed to save output hashes")
+}
+
+/// An `Artifact` with its modification time replaced.
+fn with_mtime(art: &Obj, t: &SystemTime) -> Obj {
+    let c = art.ctor().expect("an Artifact");
+    Obj::new_ctor(
+        0,
+        [
+            c.field(0).clone(),
+            c.field(1).clone(),
+            c.field(2).clone(),
+            t.as_obj().clone(),
+        ],
+        0,
+    )
+    .finish()
+}
+
+fn opt_with_mtime(art: &Obj, t: &SystemTime) -> Obj {
+    match LOption::<Obj>::cast_ref(art).get() {
+        Some(a) => LOption::some(with_mtime(a, t)).into_obj(),
+        None => art.clone(),
+    }
+}
+
+/// `_private.Lake.Build.Module.0.Lake.ModuleOutputArtifacts.setMTime self mtime`: every artifact
+/// but the `.ltar` at that time.
+pub fn set_m_time(arts: Obj, t: SystemTime) -> Obj {
+    let c = arts.ctor().expect("a ModuleOutputArtifacts");
+    let fields = [
+        with_mtime(c.field(0), &t),
+        opt_with_mtime(c.field(1), &t),
+        opt_with_mtime(c.field(2), &t),
+        with_mtime(c.field(3), &t),
+        opt_with_mtime(c.field(4), &t),
+        opt_with_mtime(c.field(5), &t),
+        opt_with_mtime(c.field(6), &t),
+        opt_with_mtime(c.field(7), &t),
+        c.field(8).clone(),
+    ];
+    Obj::new_ctor(0, fields, 1).u8(0, c.u8(0)).finish()
+}
+
+/// `_private.Lake.Build.Module.0.Lake.Module.mkArtifacts mod srcFile isModule`: the paths Lean
+/// writes the module's artifacts to.
+pub fn mk_artifacts(m: Obj, src: FilePath, is_module: bool) -> Obj {
+    let some = |p: FilePath| LOption::some(p).into_obj();
+    let when = |b: bool, p: FilePath| {
+        if b {
+            some(p)
+        } else {
+            LOption::<FilePath>::none().into_obj()
+        }
+    };
+    let fields = [
+        some(src),
+        some(md::olean_file(m.clone())),
+        when(is_module, md::olean_server_file(m.clone())),
+        when(is_module, md::olean_private_file(m.clone())),
+        some(md::ilean_file(m.clone())),
+        when(is_module, md::ir_sig_file(m.clone())),
+        when(is_module, md::ir_file(m.clone())),
+        some(md::c_file(m.clone())),
+        when(has_llvm(), md::module_bc_file(m)),
+    ];
+    Obj::new_ctor(0, fields, 0).finish()
+}
+
+/// `_private.Lake.Build.Module.0.Lake.ModuleImportInfo.nil modName`: no direct artifacts and
+/// empty traces captioned after the module.
+pub fn import_info_nil(n: Name) -> Obj {
+    let name = name_to_string(n, 1);
+    let name = name.as_str();
+    let nil = |s: String| crate::build::trace::build_trace_nil(LString::new(&s));
+    let fields = [
+        crate::util::name::name_map_empty(),
+        nil("imports".into()),
+        nil(format!("{name} transitive imports (public)")),
+        nil(format!("{name} transitive imports (meta)")),
+        nil(format!("{name} transitive imports (all)")),
+        nil(format!("{name} transitive imports (legacy)")),
+        nil("imports (leanir)".into()),
+        nil(format!("{name} transitive imports (leanir)")),
+    ];
+    Obj::new_ctor(0, fields, 0).finish()
+}
+
+/// `_private.Lake.Build.Module.0.Lake.Package.discriminant self`: the pretty name, with
+/// `@<version>` unless the version is `0.0.0`.
+pub fn discriminant(pkg: Obj) -> LString {
+    let pretty = crate::config::package::pretty_name(pkg.clone());
+    let version = field(field(&pkg, 6), 16);
+    let shown = crate::util::version::std_ver_to_string(version.clone());
+    if is_default_std_ver(version) {
+        pretty
+    } else {
+        LString::new(&format!("{}@{}", pretty.as_str(), shown.as_str()))
+    }
+}
+
+/// `ver == {}` for a `StdVer` (its core and special descriptor fields): `0.0.0` without a
+/// descriptor.
+fn is_default_std_ver(v: &Obj) -> bool {
+    let core = field(v, 0);
+    let zero = |i: usize| lean_obj::Nat::cast_ref(field(core, i)).is_zero();
+    zero(0) && zero(1) && zero(2) && LString::cast_ref(field(v, 1)).as_str().is_empty()
+}
+
+/// A `BuildTrace`'s hash.
+fn trace_hash(t: &Obj) -> u64 {
+    crate::build::trace::fields(t).3
+}
+
+/// `_private.Lake.Build.Module.0.Lake.ModuleMetaExportInfo.disambiguationHash self nonModule
+/// imp`: the transitive and artifact traces' hashes mixed for the kind of import. The info
+/// extends its `ModuleExportInfo` (field 0: `srcTrace`, `arts`, `artsTrace`, `transTrace`) with
+/// `metaArtsTrace` (1), `irSigArtsTrace`, `allArts`, `allArtsTrace` (4), `metaTransTrace` (5),
+/// `allTransTrace` (6), `legacyTransTrace` (7) and `irSigTransTrace`; an `Import` holds its module,
+/// then the bytes `importAll`, `isExported` and `isMeta`.
+pub fn disambiguation_hash(
+    info: &Obj,
+    non_module: bool,
+    imp: &lean_types::lean::setup::Import,
+) -> u64 {
+    let c = imp.as_obj().ctor().expect("an Import");
+    let (import_all, is_meta) = (c.u8(0) != 0, c.u8(2) != 0);
+    let h = |i: usize| trace_hash(field(info, i));
+    let base = field(info, 0);
+    let mix = crate::build::trace::mix;
+    if non_module {
+        mix(h(7), h(4))
+    } else if import_all {
+        mix(h(6), h(4))
+    } else if is_meta {
+        mix(h(5), h(1))
+    } else {
+        mix(trace_hash(field(base, 3)), trace_hash(field(base, 2)))
+    }
+}
+
+/// `_private.Lake.Build.Module.0.Lake.ModuleImportInfo.addImport info nonModule imp expInfo`:
+/// the import's artifacts in `directArts` (its full artifacts for a non-module importer or
+/// `import all`; never demoting an `import all`) and its traces mixed into the importer's. A
+/// `ModuleImportInfo` holds `directArts`, `trace`, `transTrace`, `metaTransTrace`,
+/// `allTransTrace`, `legacyTransTrace`, `irSigTrace` and `irSigTransTrace`.
+pub fn add_import(
+    info: Obj,
+    non_module: bool,
+    imp: lean_types::lean::setup::Import,
+    exp: Obj,
+) -> Obj {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let c = info.ctor().expect("a ModuleImportInfo");
+    let mut f: [Obj; 8] = std::array::from_fn(|i| c.field(i).clone());
+    let ic = imp.as_obj().ctor().expect("an Import");
+    let module = Name::cast_ref(ic.field(0)).clone();
+    let (import_all, is_exported, is_meta) = (ic.u8(0) != 0, ic.u8(1) != 0, ic.u8(2) != 0);
+    let e = |i: usize| field(&exp, i).clone();
+    let base = |i: usize| field(field(&exp, 0), i).clone();
+    let mix = crate::build::trace::build_trace_mix;
+    let wo = crate::build::trace::without_inputs;
+    let cmp = lean_containers::name::quick_cmp;
+    let dir = || TreeMap::<Name, Obj>::from_obj(f[0].clone());
+    if non_module || import_all {
+        f[0] = dir().insert(cmp, module.clone(), e(3)).into_obj();
+        let trans = if non_module { e(7) } else { e(6) };
+        f[1] = mix(mix(f[1].clone(), trans), wo(e(4)));
+    } else {
+        if !dir().contains(cmp, &module) {
+            f[0] = dir().insert(cmp, module.clone(), base(1)).into_obj();
+        }
+        f[1] = if is_meta {
+            mix(mix(f[1].clone(), e(5)), wo(e(1)))
+        } else {
+            mix(mix(f[1].clone(), base(3)), wo(base(2)))
+        };
+    }
+    f[5] = wo(mix(mix(f[5].clone(), e(7)), wo(e(4))));
+    f[4] = if import_all {
+        wo(mix(mix(f[4].clone(), e(6)), wo(e(4))))
+    } else if is_meta {
+        wo(mix(mix(f[4].clone(), e(5)), wo(e(1))))
+    } else {
+        wo(mix(mix(f[4].clone(), base(3)), wo(base(2))))
+    };
+    f[3] = wo(mix(mix(f[3].clone(), e(5)), wo(e(1))));
+    f[6] = if non_module || import_all {
+        mix(mix(f[6].clone(), e(6)), wo(e(4)))
+    } else {
+        mix(mix(f[6].clone(), e(8)), wo(e(2)))
+    };
+    if is_exported {
+        f[2] = if is_meta {
+            wo(mix(mix(f[2].clone(), e(5)), wo(e(1))))
+        } else {
+            wo(mix(mix(f[2].clone(), base(3)), wo(base(2))))
+        };
+        f[7] = wo(mix(mix(f[7].clone(), e(8)), wo(e(2))));
+    }
+    Obj::new_ctor(0, f, 0).finish()
+}
+
+/// `Lake.Module.clearOutputArtifacts mod`: every output file removed (the archive, oleans,
+/// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>".
+pub fn clear_output_artifacts(m: Obj) -> Result<(), IoError> {
+    wrap(
+        remove_all(&all_outputs(&m)),
+        "failed to remove output artifacts",
+    )
+}

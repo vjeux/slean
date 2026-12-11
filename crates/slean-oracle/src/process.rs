@@ -1,0 +1,669 @@
+//! Running one process: a timeout that kills its whole process group, its output captured to
+//! a file, and its resource usage (wall time, CPU time and peak RSS from `wait4`, major faults
+//! from `/proc/<pid>/stat` just before the child is reaped, and optionally retired
+//! instructions from `perf stat`). The crate has no `unsafe` (SAFETY.md tier 3): limits and
+//! namespaces a child needs are applied by a helper (`exec_helper_if_requested`) that the
+//! child runs before `exec`ing the program, instead of a `pre_exec` hook.
+//!
+//! Adapted from lean-bench's `runner/src/measure.rs` (https://github.com/vjeux/lean-bench,
+//! Apache-2.0, Copyright 2026 Christopher Chedeau).
+
+use nix::sys::signal::{Signal, killpg};
+use nix::unistd::Pid;
+use serde::{Deserialize, Serialize};
+use std::ffi::{OsStr, OsString};
+use std::fs::File;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+/// Process groups of the programs running now, so that a signal to the oracle stops them.
+static RUNNING: Mutex<Vec<i32>> = Mutex::new(Vec::new());
+
+/// Callbacks run when a signal stops the oracle, before it exits (`cargo xtask push` releases
+/// its push lock there).
+#[allow(clippy::type_complexity)]
+static AT_SIGNAL: Mutex<Vec<Box<dyn Fn() + Send>>> = Mutex::new(Vec::new());
+
+/// Runs `f` when SIGINT, SIGTERM or SIGHUP stops the process (with [`install_signal_handlers`]).
+pub fn at_signal(f: impl Fn() + Send + 'static) {
+    AT_SIGNAL.lock().unwrap().push(Box::new(f));
+}
+
+/// Tracks a child that leads its own process group (`process_group(0)`), so a signal that stops
+/// the oracle stops it too.
+pub fn track_group(pgid: i32) {
+    RUNNING.lock().unwrap().push(pgid);
+}
+
+/// Stops tracking a process group (its leader exited).
+pub fn untrack_group(pgid: i32) {
+    RUNNING.lock().unwrap().retain(|&p| p != pgid);
+}
+
+/// A deadline for every process this oracle starts from now on (`None`: none): a process
+/// running at the deadline is killed and counts as timed out, and none starts after it. The
+/// landing gate's check pass uses it as its wall-time budget (spec 004 FR2).
+static DEADLINE: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Sets or clears the run-wide deadline.
+pub fn set_deadline(d: Option<Instant>) {
+    *DEADLINE.lock().unwrap() = d;
+}
+
+/// The run-wide deadline, if any.
+pub fn deadline() -> Option<Instant> {
+    *DEADLINE.lock().unwrap()
+}
+
+/// Kills a process group (the group a child leads: `process_group(0)`).
+pub fn kill_group(pgid: i32) {
+    let _ = killpg(Pid::from_raw(pgid), Signal::SIGKILL);
+}
+
+/// Makes SIGINT, SIGTERM and SIGHUP stop the running programs along with the oracle: a thread
+/// waits for them, kills every running group and exits with 128 + the signal.
+pub fn install_signal_handlers() {
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP]) else {
+        return;
+    };
+    std::thread::spawn(move || {
+        if let Some(sig) = signals.forever().next() {
+            if let Ok(groups) = RUNNING.lock() {
+                for &pgid in groups.iter() {
+                    kill_group(pgid);
+                }
+            }
+            if let Ok(callbacks) = AT_SIGNAL.lock() {
+                for f in callbacks.iter() {
+                    f();
+                }
+            }
+            std::process::exit(128 + sig);
+        }
+    });
+}
+
+/// The first argument that makes a binary act as the exec helper.
+pub const EXEC_HELPER: &str = "__slean-oracle-exec";
+
+/// This process's executable, to start again as a helper or subcommand. When the file was
+/// replaced while running (a rebuild during a long run), Linux names it `<path> (deleted)`:
+/// the new file at `<path>` is used then.
+pub fn self_exe() -> std::io::Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    let s = exe.to_string_lossy();
+    if let Some(original) = s.strip_suffix(" (deleted)") {
+        let p = PathBuf::from(original);
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+    Ok(exe)
+}
+
+/// Acts as the exec helper when the process was started as one (call it first in `main`, while
+/// the process has a single thread): applies `--stack BYTES` (RLIMIT_STACK) and `--hosts FILE`
+/// (a private user and mount namespace with FILE bound on /etc/hosts), then `exec`s the
+/// program after `--`. Returns when the process is not a helper.
+pub fn exec_helper_if_requested() {
+    let args: Vec<OsString> = std::env::args_os().collect();
+    if args.get(1).map(|a| a.as_os_str()) != Some(OsStr::new(EXEC_HELPER)) {
+        return;
+    }
+    let e = exec_helper(&args[2..]);
+    eprintln!("slean-oracle exec helper: {e}");
+    std::process::exit(127);
+}
+
+fn exec_helper(args: &[OsString]) -> String {
+    let mut i = 0;
+    let mut stack: Option<u64> = None;
+    let mut hosts: Option<PathBuf> = None;
+    while i < args.len() {
+        match args[i].to_str() {
+            Some("--stack") => {
+                match args
+                    .get(i + 1)
+                    .and_then(|a| a.to_str())
+                    .and_then(|s| s.parse().ok())
+                {
+                    Some(n) => stack = Some(n),
+                    None => return "--stack needs a number of bytes".into(),
+                }
+                i += 2;
+            }
+            Some("--hosts") => {
+                match args.get(i + 1) {
+                    Some(p) => hosts = Some(PathBuf::from(p)),
+                    None => return "--hosts needs a file".into(),
+                }
+                i += 2;
+            }
+            Some("--") => {
+                i += 1;
+                break;
+            }
+            _ => return format!("unexpected argument {:?}", args[i]),
+        }
+    }
+    let Some(program) = args.get(i) else {
+        return "no program after --".into();
+    };
+    if let Some(limit) = stack {
+        use nix::sys::resource::{RLIM_INFINITY, Resource, getrlimit, setrlimit};
+        let (_, max) = match getrlimit(Resource::RLIMIT_STACK) {
+            Ok(r) => r,
+            Err(e) => return format!("getrlimit: {e}"),
+        };
+        let cur = if max == RLIM_INFINITY {
+            limit
+        } else {
+            limit.min(max)
+        };
+        if let Err(e) = setrlimit(Resource::RLIMIT_STACK, cur, max) {
+            return format!("setrlimit: {e}");
+        }
+    }
+    if let Some(hosts) = hosts {
+        use nix::mount::{MsFlags, mount};
+        use nix::sched::{CloneFlags, unshare};
+        let (uid, gid) = (nix::unistd::getuid(), nix::unistd::getgid());
+        if let Err(e) = unshare(CloneFlags::CLONE_NEWUSER | CloneFlags::CLONE_NEWNS) {
+            return format!("unshare: {e}");
+        }
+        for (path, text) in [
+            ("/proc/self/setgroups", "deny".to_string()),
+            ("/proc/self/uid_map", format!("{uid} {uid} 1")),
+            ("/proc/self/gid_map", format!("{gid} {gid} 1")),
+        ] {
+            if let Err(e) = std::fs::write(path, text) {
+                return format!("{path}: {e}");
+            }
+        }
+        if let Err(e) = mount(
+            None::<&str>,
+            "/",
+            None::<&str>,
+            MsFlags::MS_REC | MsFlags::MS_PRIVATE,
+            None::<&str>,
+        ) {
+            return format!("mount --make-rprivate /: {e}");
+        }
+        if let Err(e) = mount(
+            Some(&hosts),
+            "/etc/hosts",
+            None::<&str>,
+            MsFlags::MS_BIND,
+            None::<&str>,
+        ) {
+            return format!("mount --bind {} /etc/hosts: {e}", hosts.display());
+        }
+    }
+    let e = Command::new(program).args(&args[i + 1..]).exec();
+    format!("exec {}: {e}", Path::new(program).display())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Exit {
+    Code(i32),
+    Signal(i32),
+    Timeout,
+}
+
+impl Exit {
+    pub fn code(&self) -> Option<i32> {
+        match self {
+            Exit::Code(c) => Some(*c),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for Exit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Exit::Code(c) => write!(f, "exit code {c}"),
+            Exit::Signal(s) => write!(f, "killed by signal {s}"),
+            Exit::Timeout => write!(f, "timed out"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Usage {
+    pub wall_s: f64,
+    pub user_s: f64,
+    pub sys_s: f64,
+    pub max_rss_kb: u64,
+    /// Page faults that had to read from disk (`ru_majflt`).
+    pub major_faults: u64,
+    /// Retired user-space instructions, when measured with `perf stat`.
+    pub instructions: Option<u64>,
+    /// User-space cycles, measured with the instructions.
+    #[serde(default)]
+    pub cycles: Option<u64>,
+    /// The 1-minute load average when the run started (spec 004 FR7: timing records the load of
+    /// every run).
+    #[serde(default)]
+    pub load1: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Outcome {
+    pub exit: Exit,
+    pub usage: Usage,
+}
+
+/// How to run a program.
+pub struct Spec {
+    pub program: PathBuf,
+    pub args: Vec<OsString>,
+    pub cwd: PathBuf,
+    /// Variables to set (`Some`) or remove (`None`), on top of the oracle's environment.
+    pub env: Vec<(OsString, Option<OsString>)>,
+    pub timeout: Duration,
+    /// Soft limit of the stack size in bytes (`ulimit -S -s`), if any.
+    pub stack_limit: Option<u64>,
+    /// Count instructions and cycles with `perf stat -e instructions:u,cycles:u`.
+    pub perf: bool,
+    /// Run with this file as `/etc/hosts`: in a new user namespace (with the same user id) and
+    /// mount namespace, where it is bind-mounted over `/etc/hosts`.
+    pub hosts_file: Option<PathBuf>,
+}
+
+impl Spec {
+    pub fn new(program: impl Into<PathBuf>, cwd: impl Into<PathBuf>) -> Spec {
+        Spec {
+            program: program.into(),
+            args: vec![],
+            cwd: cwd.into(),
+            env: vec![],
+            timeout: Duration::from_secs(3600),
+            stack_limit: None,
+            perf: false,
+            hosts_file: None,
+        }
+    }
+
+    pub fn arg(mut self, a: impl Into<OsString>) -> Spec {
+        self.args.push(a.into());
+        self
+    }
+
+    pub fn args<I, S>(mut self, args: I) -> Spec
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<OsString>,
+    {
+        self.args.extend(args.into_iter().map(Into::into));
+        self
+    }
+
+    pub fn env(mut self, k: impl Into<OsString>, v: impl Into<OsString>) -> Spec {
+        self.env.push((k.into(), Some(v.into())));
+        self
+    }
+
+    pub fn env_remove(mut self, k: impl Into<OsString>) -> Spec {
+        self.env.push((k.into(), None));
+        self
+    }
+
+    pub fn timeout(mut self, t: Duration) -> Spec {
+        self.timeout = t;
+        self
+    }
+
+    /// The command line, for messages.
+    pub fn display(&self) -> String {
+        let mut s = self.program.display().to_string();
+        for a in &self.args {
+            s.push(' ');
+            s.push_str(&a.to_string_lossy());
+        }
+        s
+    }
+}
+
+/// Runs `spec` with stdin closed and stdout and stderr both written to `log` (like
+/// `> log 2>&1`), in its own process group so that a timeout kills the whole tree.
+pub fn run(spec: &Spec, log: &Path) -> Result<Outcome, String> {
+    let out = File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    run_with(spec, out, err, &log.with_extension("perf"))
+}
+
+/// Like [`run`], with stdout written to `out` and stderr to `err`.
+pub fn run_split(spec: &Spec, out: &Path, err: &Path) -> Result<Outcome, String> {
+    let o = File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let e = File::create(err).map_err(|e| format!("{}: {e}", err.display()))?;
+    run_with(spec, o, e, &err.with_extension("perf"))
+}
+
+/// Major page faults of a child that exited and is not reaped yet (its own and those of the
+/// children it waited for: `/proc/<pid>/stat` fields 12 and 13, what `wait4` reports).
+fn zombie_major_faults(pid: i32) -> u64 {
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
+        return 0;
+    };
+    // The command name (field 2) is parenthesized and may hold spaces: count after it.
+    let Some((_, rest)) = stat.rsplit_once(')') else {
+        return 0;
+    };
+    let fields: Vec<&str> = rest.split_whitespace().collect();
+    // `rest` starts at field 3 (state): majflt is field 12, cmajflt field 13.
+    let field = |n: usize| {
+        fields
+            .get(n - 3)
+            .and_then(|f| f.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    field(12) + field(13)
+}
+
+fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outcome, String> {
+    // The program and its arguments, under `perf stat` when counting instructions.
+    let (program, mut args): (OsString, Vec<OsString>) = if spec.perf {
+        let mut a: Vec<OsString> = ["stat", "-x,", "-e", "instructions:u,cycles:u", "-o"]
+            .iter()
+            .map(OsString::from)
+            .collect();
+        a.push(perf_file.as_os_str().to_owned());
+        a.push("--".into());
+        a.push(spec.program.as_os_str().to_owned());
+        a.extend(spec.args.iter().cloned());
+        ("perf".into(), a)
+    } else {
+        (spec.program.as_os_str().to_owned(), spec.args.clone())
+    };
+    // A stack limit or a private /etc/hosts: the exec helper applies them in the child, then
+    // runs the program (outside `perf stat`, so that its instructions aren't counted).
+    let mut cmd = if spec.stack_limit.is_some() || spec.hosts_file.is_some() {
+        let exe = self_exe().map_err(|e| format!("the oracle's binary: {e}"))?;
+        let mut helper: Vec<OsString> = vec![EXEC_HELPER.into()];
+        if let Some(limit) = spec.stack_limit {
+            helper.push("--stack".into());
+            helper.push(limit.to_string().into());
+        }
+        if let Some(hosts) = &spec.hosts_file {
+            helper.push("--hosts".into());
+            helper.push(hosts.as_os_str().to_owned());
+        }
+        helper.push("--".into());
+        helper.push(program);
+        helper.append(&mut args);
+        let mut c = Command::new(exe);
+        c.args(helper);
+        c
+    } else {
+        let mut c = Command::new(program);
+        c.args(args);
+        c
+    };
+    cmd.current_dir(&spec.cwd)
+        .stdin(Stdio::null())
+        .stdout(out)
+        .stderr(err)
+        .process_group(0);
+    for (k, v) in &spec.env {
+        match v {
+            Some(v) => cmd.env(k, v),
+            None => cmd.env_remove(k),
+        };
+    }
+    // Past the run-wide deadline, nothing more starts: the run counts as timed out.
+    if deadline().is_some_and(|d| Instant::now() >= d) {
+        return Ok(Outcome {
+            exit: Exit::Timeout,
+            usage: Usage {
+                wall_s: 0.0,
+                user_s: 0.0,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: None,
+            },
+        });
+    }
+    let load1 = crate::machine::load_average();
+    let start = Instant::now();
+    let child = cmd
+        .spawn()
+        .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
+    let pid = child.id() as i32;
+    RUNNING.lock().unwrap().push(pid);
+    let (done_tx, done_rx) = mpsc::channel::<()>();
+    let (fired_tx, fired_rx) = mpsc::channel::<()>();
+    // A run-wide deadline (the landing gate's check-pass budget) shortens the timeout.
+    let timeout = match deadline() {
+        Some(d) => spec
+            .timeout
+            .min(d.saturating_duration_since(Instant::now())),
+        None => spec.timeout,
+    };
+    let watchdog = std::thread::spawn(move || {
+        if let Err(mpsc::RecvTimeoutError::Timeout) = done_rx.recv_timeout(timeout) {
+            let _ = fired_tx.send(());
+            kill_group(pid);
+        }
+    });
+    // Wait for the exit without reaping, to read the major faults the child is done with, then
+    // reap it with its resource usage.
+    loop {
+        use nix::sys::wait::{Id, WaitPidFlag, waitid};
+        match waitid(
+            Id::Pid(Pid::from_raw(pid)),
+            WaitPidFlag::WEXITED | WaitPidFlag::WNOWAIT,
+        ) {
+            Ok(_) => break,
+            Err(nix::errno::Errno::EINTR) => continue,
+            Err(e) => {
+                RUNNING.lock().unwrap().retain(|&p| p != pid);
+                return Err(format!("waitid: {e}"));
+            }
+        }
+    }
+    let major_faults = zombie_major_faults(pid);
+    let reaped = {
+        use wait4::Wait4;
+        child.wait4()
+    };
+    let wall = start.elapsed();
+    let _ = done_tx.send(());
+    let _ = watchdog.join();
+    // Make sure nothing the program left behind in its group keeps running.
+    kill_group(pid);
+    RUNNING.lock().unwrap().retain(|&p| p != pid);
+    let r = reaped.map_err(|e| format!("wait4: {e}"))?;
+    let exit = if fired_rx.try_recv().is_ok() {
+        Exit::Timeout
+    } else if let Some(code) = r.status.code() {
+        Exit::Code(code)
+    } else if let Some(sig) = r.status.signal() {
+        Exit::Signal(sig)
+    } else {
+        Exit::Code(-1)
+    };
+    let (instructions, cycles) = if spec.perf {
+        let text = std::fs::read_to_string(perf_file).unwrap_or_default();
+        let _ = std::fs::remove_file(perf_file);
+        (
+            parse_perf_count(&text, "instructions"),
+            parse_perf_count(&text, "cycles"),
+        )
+    } else {
+        (None, None)
+    };
+    if spec.perf && instructions.is_none() && exit != Exit::Timeout {
+        return Err(format!(
+            "perf stat gave no instruction count for {}",
+            spec.display()
+        ));
+    }
+    Ok(Outcome {
+        exit,
+        usage: Usage {
+            wall_s: wall.as_secs_f64(),
+            user_s: r.rusage.utime.as_secs_f64(),
+            sys_s: r.rusage.stime.as_secs_f64(),
+            max_rss_kb: r.rusage.maxrss / 1024,
+            major_faults,
+            instructions,
+            cycles,
+            load1,
+        },
+    })
+}
+
+/// The `instructions:u` count from `perf stat -x,` output.
+pub fn parse_perf_instructions(text: &str) -> Option<u64> {
+    parse_perf_count(text, "instructions")
+}
+
+/// The count of the event `event` (`instructions`, `cycles`) from `perf stat -x,` output.
+pub fn parse_perf_count(text: &str, event: &str) -> Option<u64> {
+    text.lines().filter(|l| !l.starts_with('#')).find_map(|l| {
+        let fields: Vec<&str> = l.split(',').collect();
+        if fields.len() >= 3 && fields[2].split(':').next() == Some(event) {
+            fields[0].parse::<u64>().ok()
+        } else {
+            None
+        }
+    })
+}
+
+/// Runs a command to completion and returns its output, failing with the output if it
+/// fails. For setup steps (git, lake), not for measured runs.
+pub fn run_checked(spec: &Spec, log: &Path, what: &str) -> Result<Outcome, String> {
+    let o = run(spec, log)?;
+    if o.exit != Exit::Code(0) {
+        return Err(format!(
+            "{what} failed ({}): {}\nlog {}:\n{}",
+            o.exit,
+            spec.display(),
+            log.display(),
+            tail(log, 40)
+        ));
+    }
+    Ok(o)
+}
+
+/// The last `n` lines of a file.
+pub fn tail(path: &Path, n: usize) -> String {
+    let text = std::fs::read(path).unwrap_or_default();
+    let text = String::from_utf8_lossy(&text);
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(n)..].join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Tests that run processes hold this lock: the run-wide deadline is global.
+    static PROCESS_TESTS: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn perf_output() {
+        let text =
+            "# started on Mon Dec  7 23:00:10 2026\n\n202302,,instructions:u,679540,100.00,,\n";
+        assert_eq!(parse_perf_instructions(text), Some(202302));
+        assert_eq!(
+            parse_perf_instructions("<not counted>,,instructions:u,0,0.00,,\n"),
+            None
+        );
+        let both = "202302,,instructions:u,679540,100.00,,\n99001,,cycles:u,679540,100.00,,\n";
+        assert_eq!(parse_perf_count(both, "instructions"), Some(202302));
+        assert_eq!(parse_perf_count(both, "cycles"), Some(99001));
+        assert_eq!(parse_perf_count(text, "cycles"), None);
+    }
+
+    #[test]
+    fn exit_codes_and_timeouts() {
+        let _lock = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir();
+        let log = dir.join(format!("slean-oracle-test-{}.log", std::process::id()));
+        let o = run(&Spec::new("/bin/false", &dir), &log).unwrap();
+        assert_eq!(o.exit, Exit::Code(1));
+        let o = run(
+            &Spec::new("/bin/sleep", &dir)
+                .arg("10")
+                .timeout(Duration::from_millis(200)),
+            &log,
+        )
+        .unwrap();
+        assert_eq!(o.exit, Exit::Timeout);
+        assert!(o.usage.wall_s < 5.0);
+        let _ = std::fs::remove_file(&log);
+    }
+
+    /// spec 040 FR9: a child's own resource usage is recorded: CPU time and peak memory from
+    /// wait4, and major page faults read before it is reaped. A copy of this test binary dropped
+    /// from the page cache must fault when it runs.
+    #[test]
+    fn major_faults_and_usage_are_measured_per_child() {
+        let _lock = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        use nix::fcntl::{PosixFadviseAdvice, posix_fadvise};
+        let dir = std::env::temp_dir().join(format!("slean-oracle-faults-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let copy = dir.join("program");
+        std::fs::copy(std::env::current_exe().unwrap(), &copy).unwrap();
+        let f = File::open(&copy).unwrap();
+        f.sync_all().unwrap();
+        posix_fadvise(&f, 0, 0, PosixFadviseAdvice::POSIX_FADV_DONTNEED).unwrap();
+        drop(f);
+        let log = dir.join("log");
+        let o = run(&Spec::new(&copy, &dir).arg("--list"), &log).unwrap();
+        assert_eq!(
+            o.exit,
+            Exit::Code(0),
+            "{}",
+            std::fs::read_to_string(&log).unwrap_or_default()
+        );
+        assert!(o.usage.major_faults > 0, "{:?}", o.usage);
+        assert!(
+            o.usage.max_rss_kb > 0 && o.usage.user_s + o.usage.sys_s > 0.0,
+            "{:?}",
+            o.usage
+        );
+        // Warm now: the same run reads (nearly) nothing from disk.
+        let warm = run(&Spec::new(&copy, &dir).arg("--list"), &log).unwrap();
+        assert!(
+            warm.usage.major_faults < o.usage.major_faults,
+            "{:?} then {:?}",
+            o.usage,
+            warm.usage
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR2: the run-wide deadline (the gate's check-pass budget) kills a process still
+    /// running at it, and nothing starts after it; both count as timed out.
+    #[test]
+    fn a_deadline_stops_processes() {
+        let _lock = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir();
+        let log = dir.join(format!("slean-oracle-deadline-{}.log", std::process::id()));
+        set_deadline(Some(Instant::now() + Duration::from_millis(300)));
+        let o = run(&Spec::new("/bin/sleep", &dir).arg("10"), &log).unwrap();
+        assert_eq!(o.exit, Exit::Timeout);
+        assert!(o.usage.wall_s < 5.0, "{:?}", o.usage);
+        // Past the deadline: not started at all.
+        let t = Instant::now();
+        let o = run(&Spec::new("/bin/true", &dir), &log).unwrap();
+        assert_eq!(o.exit, Exit::Timeout);
+        assert!(t.elapsed() < Duration::from_millis(100));
+        set_deadline(None);
+        let o = run(&Spec::new("/bin/true", &dir), &log).unwrap();
+        assert_eq!(o.exit, Exit::Code(0));
+        let _ = std::fs::remove_file(&log);
+    }
+}

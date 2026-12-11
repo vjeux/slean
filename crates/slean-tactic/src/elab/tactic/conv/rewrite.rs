@@ -1,0 +1,63 @@
+//! `Lean.Elab.Tactic.Conv.Rewrite` (`Lean/Elab/Tactic/Conv/Rewrite.lean`): `rw`/`rewrite` in
+//! `conv` mode.
+
+use crate::elab::tactic::basic::{get_main_goal, replace_main_goal, with_main_context};
+use crate::elab::tactic::conv::basic::{get_lhs, update_lhs};
+use crate::elab::tactic::rewrite::{
+    default_rewrite_config, elab_rewrite, finish_elab_rewrite, with_synthesize,
+};
+use crate::runtime::TacticResult;
+use crate::syntax;
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::meta::tactic::rewrite::RewriteResultApi;
+use lean_types::monad::{TacticFamily, TacticM};
+use lean_types::prelude::*;
+
+/// `evalRewrite`: `rewrite [rules]` on the left-hand side.
+pub fn eval_rewrite(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let config = lean_calls::lean::elab::tactic::rewrite::elab_rewrite_config(
+        t,
+        syntax::arg(stx, 1),
+        default_rewrite_config(),
+        true,
+    )?;
+    let x = Closure::from_monadic_fn::<TacticFamily>(2, move |t, mut args| {
+        let term = Syntax::from_obj(args.pop().expect("two arguments"));
+        let symm = args.pop().expect("two arguments").unbox() == Some(1);
+        let cfg = config.clone();
+        let r: TacticResult<()> = with_main_context(t, |t| {
+            let r = with_synthesize(t, |t| {
+                let g = get_main_goal(t)?;
+                let lhs = get_lhs(t)?;
+                elab_rewrite(t, &g, &lhs, &term, symm, &cfg)
+            })?;
+            let r = finish_elab_rewrite(t.inner_mut().inner_mut(), r)?;
+            update_lhs(t, r.e_new().clone(), r.eq_proof().clone())?;
+            let g = get_main_goal(t)?;
+            let mut gs = vec![g];
+            gs.extend(r.mvar_ids().iter().cloned());
+            replace_main_goal(t, &List::from_vec(gs))
+        });
+        r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::tactic::rewrite::with_rw_rules_seq(
+        t,
+        syntax::arg(stx, 0),
+        &syntax::arg(stx, 2),
+        x.into_obj(),
+    )
+    .map(drop)
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn eval_rewrite(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_rewrite(t, stx)
+    }
+}

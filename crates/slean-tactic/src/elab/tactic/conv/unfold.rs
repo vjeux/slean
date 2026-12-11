@@ -1,0 +1,80 @@
+//! `Lean.Elab.Tactic.Conv.Unfold` (`Lean/Elab/Tactic/Conv/Unfold.lean`): `unfold` in `conv`
+//! mode.
+
+use crate::elab::tactic::basic::with_main_context;
+use crate::elab::tactic::conv::basic::{change_lhs, get_lhs};
+use crate::elab::tactic::conv::simp::apply_simp_result;
+use crate::elab::tactic::elab_term::elab_term_for_apply;
+use crate::meta::tactic::util::throw_error;
+use crate::runtime::{TacticCtxOps, TacticOps, TacticResult};
+use crate::syntax;
+use lean_obj::LArray;
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::expr::{Expr, ExprApi, ExprView};
+use lean_types::monad::TacticM;
+use slean_core::m;
+use slean_meta::basic::MetaOps;
+
+/// `evalUnfold`: `unfold c₁ ... cₙ` on the left-hand side, a constant or a `let` variable each.
+pub fn eval_unfold(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        for id in syntax::args(&syntax::arg(stx, 1)).iter() {
+            t.with_ref_tactic(id, |t| {
+                let e = t.without_recover(|t| elab_term_for_apply(t, id, false))?;
+                match e.view() {
+                    ExprView::Const { decl_name, .. } => {
+                        let lhs = get_lhs(t)?;
+                        let r = lean_calls::lean::meta::tactic::unfold::unfold(
+                            t.inner_mut().inner_mut(),
+                            lhs,
+                            decl_name.clone(),
+                        )?;
+                        apply_simp_result(t, &r)
+                    }
+                    ExprView::Fvar { fvar_id } => {
+                        let fvar_id = fvar_id.clone();
+                        if !lean_calls::lean::meta::basic::is_let_var(
+                            t.inner_mut().inner_mut(),
+                            fvar_id.clone(),
+                            false,
+                        )? {
+                            let msg = m!(
+                                "conv tactic `unfold` failed, local variable `",
+                                Expr::fvar(fvar_id.clone()),
+                                "` has no definition"
+                            );
+                            return throw_error(t.inner_mut().inner_mut(), msg);
+                        }
+                        let lhs = get_lhs(t)?;
+                        let lhs = t.inner_mut().inner_mut().instantiate_mvars(lhs);
+                        let e2 = lean_calls::lean::meta::transform::zeta_delta_f_vars(
+                            t.inner_mut().inner_mut(),
+                            lhs,
+                            LArray::from_vec(vec![fvar_id]),
+                        )?;
+                        change_lhs(t, e2)
+                    }
+                    _ => {
+                        let msg = m!(
+                            "conv tactic `unfold` failed, expression ",
+                            e.clone(),
+                            " is not a global or local constant"
+                        );
+                        throw_error(t.inner_mut().inner_mut(), msg)
+                    }
+                }
+            })?;
+        }
+        Ok(())
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn eval_unfold(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_unfold(t, stx)
+    }
+}

@@ -1,0 +1,4 @@
+{"module": "Lean.Server.CodeActions.Attr", "types": [
+{"ctors":[{"built_by":{"Lean.Server.CodeActions.Attr":3},"ctor":"Lean.CodeAction.CommandCodeActionEntry.mk","field_reads":{"cmdKinds":{"Lean.Server.CodeActions.Attr":2},"declName":{"Lean.Server.CodeActions.Attr":1}},"fields":["declName","cmdKinds"],"matched_by":{"Lean.Server.CodeActions.Attr":2}}],"type":"Lean.CodeAction.CommandCodeActionEntry"},
+{"ctors":[{"built_by":{"Lean.Server.CodeActions.Attr":5},"ctor":"Lean.CodeAction.CommandCodeActions.mk","field_reads":{"onAnyCmd":{"Lean.Server.CodeActions.Attr":2,"Lean.Server.CodeActions.Provider":2},"onCmd":{"Lean.Server.CodeActions.Attr":2,"Lean.Server.CodeActions.Provider":2}},"fields":["onAnyCmd","onCmd"],"matched_by":{"Lean.Server.CodeActions.Attr":2,"Lean.Server.CodeActions.Provider":2}}],"type":"Lean.CodeAction.CommandCodeActions"}
+]}

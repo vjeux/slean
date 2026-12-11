@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Sym.Simp.Telescope", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Simp.Telescope","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Sym_Simp_Telescope"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.simpTelescope._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_simpTelescope___boxed"}
+]}

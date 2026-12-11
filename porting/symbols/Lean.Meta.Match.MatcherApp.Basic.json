@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Match.MatcherApp.Basic", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Match.MatcherApp.Basic","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Match_MatcherApp_Basic"},
+{"boxed":null,"by_library":{"Lean":14},"decl":"Lean.Meta.MatcherApp.altNumParams","form":"call","modules":10,"references":14,"symbol":"l_Lean_Meta_MatcherApp_altNumParams"},
+{"boxed":null,"by_library":{"Lean":25},"decl":"Lean.Meta.MatcherApp.toExpr","form":"call","modules":12,"references":25,"symbol":"l_Lean_Meta_MatcherApp_toExpr"}
+]}

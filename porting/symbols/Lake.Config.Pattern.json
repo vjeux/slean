@@ -1,0 +1,5 @@
+{"module": "Lake.Config.Pattern", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Config.Pattern","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Config_Pattern"},
+{"boxed":"l_Lake_Pattern_star___redArg___boxed","by_library":{"Lake":1},"decl":"Lake.Pattern.star._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_Pattern_star___redArg"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.defaultVersionTags","form":"global","modules":1,"references":3,"symbol":"l_Lake_defaultVersionTags"}
+]}

@@ -1,0 +1,55 @@
+//! `Lean.Elab.Tactic.Conv.Cbv` (`Lean/Elab/Tactic/Conv/Cbv.lean`): the `cbv` conv tactic, which
+//! rewrites the left-hand side with the cbv evaluator.
+
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::meta::sym::simp::simp_m::ResultView;
+use lean_types::monad::{MetaM, TacticM};
+use slean_core::rt::core_m::CoreOps;
+use slean_tactic::runtime::TacticResult;
+
+slean_sym::name! {
+    CBV_WARNING = "cbv.warning",
+}
+
+fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
+    t.inner_mut().inner_mut()
+}
+
+/// `evalCbv stx`: the goal's left-hand side evaluated by `cbv`, replaced by the result when it
+/// changed (warning first under `cbv.warning`).
+pub fn eval_cbv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+        let opts = meta(t).inner().options().clone();
+        if slean_core::rt::options::get_bool(&opts, CBV_WARNING.get(), false) {
+            slean_tactic::log::log_warning_at(
+                meta(t),
+                stx,
+                slean_core::rt::message::of_str(
+                    "The `cbv` usage warning option is enabled. Disable it by setting `set_option cbv.warning false`.",
+                ),
+            )?;
+        }
+        let lhs = slean_tactic::elab::tactic::conv::basic::get_lhs(t)?;
+        let eval_result = crate::meta::tactic::cbv::main::cbv_entry(meta(t), &lhs)?;
+        match eval_result.view() {
+            ResultView::Step { e_prime, proof, .. } => {
+                slean_tactic::elab::tactic::conv::basic::update_lhs(
+                    t,
+                    e_prime.clone(),
+                    proof.clone(),
+                )
+            }
+            _ => Ok(()),
+        }
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn eval_cbv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
+        crate::init_ports();
+        super::eval_cbv(t, &stx).map(|()| lean_obj::Obj::boxed(0))
+    }
+}

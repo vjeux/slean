@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.ConfigEval.Util", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Elab.ConfigEval.Util","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_ConfigEval_Util"},
+{"boxed":"l_Lean_Elab_ConfigEval_makeStringMatcher___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.ConfigEval.makeStringMatcher","form":"call","modules":3,"references":3,"symbol":"l_Lean_Elab_ConfigEval_makeStringMatcher"},
+{"boxed":"l_Lean_Elab_ConfigEval_withClassInstDeps___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.ConfigEval.withClassInstDeps","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_ConfigEval_withClassInstDeps"}
+]}

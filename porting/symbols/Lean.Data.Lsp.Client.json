@@ -1,0 +1,4 @@
+{"module": "Lean.Data.Lsp.Client", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Data.Lsp.Client","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Data_Lsp_Client"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.instToJsonRegistrationParams.toJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_instToJsonRegistrationParams_toJson"}
+]}

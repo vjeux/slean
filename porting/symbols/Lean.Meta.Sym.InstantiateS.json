@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Sym.InstantiateS", "symbols": [
+{"boxed":null,"by_library":{"Lean":16},"decl":"Lean.Meta.Sym.InstantiateS","form":"init","modules":16,"references":16,"symbol":"initialize_Lean_Meta_Sym_InstantiateS"},
+{"boxed":"l_Lean_Meta_Sym_betaRevS___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.betaRevS","form":"call","modules":5,"references":5,"symbol":"l_Lean_Meta_Sym_betaRevS"},
+{"boxed":"l_Lean_Meta_Sym_betaS___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.betaS","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_betaS"},
+{"boxed":"l_Lean_Meta_Sym_instantiateRevBetaS___boxed","by_library":{"Lean":16},"decl":"Lean.Meta.Sym.instantiateRevBetaS","form":"call","modules":8,"references":16,"symbol":"l_Lean_Meta_Sym_instantiateRevBetaS"},
+{"boxed":"l_Lean_Meta_Sym_instantiateRevRangeS___boxed","by_library":{"Lean":12},"decl":"Lean.Meta.Sym.instantiateRevRangeS","form":"call","modules":5,"references":12,"symbol":"l_Lean_Meta_Sym_instantiateRevRangeS"},
+{"boxed":"l_Lean_Meta_Sym_instantiateS___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.instantiateS","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_instantiateS"}
+]}

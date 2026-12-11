@@ -1,0 +1,3 @@
+{"module": "Lean.Util.CollectAxioms", "types": [
+{"ctors":[{"built_by":{"Lean.Util.CollectAxioms":7},"ctor":"_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.State.mk","field_reads":{"axioms":{"Lean.Util.CollectAxioms":3},"seen":{"Lean.Util.CollectAxioms":4}},"fields":["seen","axioms"],"matched_by":{"Lean.Util.CollectAxioms":5}}],"type":"_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.State"}
+]}

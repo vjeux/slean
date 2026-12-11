@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Assumption", "symbols": [
+{"boxed":null,"by_library":{"Lean":9,"Mathlib":3},"decl":"Lean.Meta.Tactic.Assumption","form":"init","modules":12,"references":12,"symbol":"initialize_Lean_Meta_Tactic_Assumption"},
+{"boxed":"l_Lean_MVarId_assumption___boxed","by_library":{"Lean":7,"Mathlib":1},"decl":"Lean.MVarId.assumption","form":"call","modules":5,"references":8,"symbol":"l_Lean_MVarId_assumption"},
+{"boxed":"l_Lean_MVarId_assumptionCore___boxed","by_library":{"Lean":4,"Mathlib":3},"decl":"Lean.MVarId.assumptionCore","form":"call","modules":6,"references":7,"symbol":"l_Lean_MVarId_assumptionCore"},
+{"boxed":"l_Lean_Meta_findLocalDeclWithType_x3f___boxed","by_library":{"Lean":11,"Mathlib":4},"decl":"Lean.Meta.findLocalDeclWithType?","form":"call","modules":8,"references":15,"symbol":"l_Lean_Meta_findLocalDeclWithType_x3f"}
+]}

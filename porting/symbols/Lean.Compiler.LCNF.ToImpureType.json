@@ -1,0 +1,12 @@
+{"module": "Lean.Compiler.LCNF.ToImpureType", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.ToImpureType","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Compiler_LCNF_ToImpureType"},
+{"boxed":"l_Lean_Compiler_LCNF_CtorFieldInfo_spillDepth___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.CtorFieldInfo.spillDepth","form":"call","modules":1,"references":2,"symbol":"l_Lean_Compiler_LCNF_CtorFieldInfo_spillDepth"},
+{"boxed":"l_Lean_Compiler_LCNF_compileInductives___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.compileInductives","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_compileInductives"},
+{"boxed":"l_Lean_Compiler_LCNF_getCtorLayout___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.getCtorLayout","form":"call","modules":1,"references":3,"symbol":"l_Lean_Compiler_LCNF_getCtorLayout"},
+{"boxed":"l_Lean_Compiler_LCNF_hasTrivialImpureStructure_x3f___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.hasTrivialImpureStructure?","form":"call","modules":1,"references":3,"symbol":"l_Lean_Compiler_LCNF_hasTrivialImpureStructure_x3f"},
+{"boxed":"l_Lean_Compiler_LCNF_nameToImpureType___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.nameToImpureType","form":"call","modules":1,"references":2,"symbol":"l_Lean_Compiler_LCNF_nameToImpureType"},
+{"boxed":"l_Lean_Compiler_LCNF_numSpillObjs___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.numSpillObjs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_numSpillObjs"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.spillCtorInfo","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_spillCtorInfo"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.spillLinkIdx","form":"global","modules":1,"references":2,"symbol":"l_Lean_Compiler_LCNF_spillLinkIdx"},
+{"boxed":"l_Lean_Compiler_LCNF_toImpureType___boxed","by_library":{"Lean":7},"decl":"Lean.Compiler.LCNF.toImpureType","form":"call","modules":1,"references":7,"symbol":"l_Lean_Compiler_LCNF_toImpureType"}
+]}

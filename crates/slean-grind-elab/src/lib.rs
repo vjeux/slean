@@ -1,0 +1,44 @@
+//! Rust ports of Lean v4.36.0's `grind` tactic front end (`src/Lean/Elab/Tactic/Grind`): the
+//! `GrindTacticM` monad, the tactic evaluators, `grind` parameters and configuration, one Rust
+//! module per Lean module, same names and order (PORTING.md; grind-elab track). Safe code on
+//! lean-types' handles; the entries replacing compiled functions come from export!
+//! (`ports.txt`), the rest of each module stays compiled.
+#![forbid(unsafe_code)]
+
+pub mod anchor;
+pub mod annotated;
+pub mod basic;
+pub mod builtin_tactic;
+pub mod bv_decide;
+pub mod cbv;
+pub mod config;
+pub mod d_simp;
+pub mod d_simproc_dsl_builtin;
+pub mod filter;
+pub mod have;
+pub mod let_to_have;
+pub mod lift_let;
+pub mod lint;
+pub mod log;
+pub mod main_;
+pub mod norm;
+pub mod param;
+pub mod quote;
+pub mod register_sym_d_simp;
+pub mod register_sym_simp;
+pub mod rewrite;
+pub mod runtime;
+pub mod show_state;
+pub mod simproc_dsl;
+pub mod simproc_dsl_builtin;
+pub mod sym;
+pub mod trace;
+pub mod with_grind_tactic_m;
+
+#[path = "gen/exports.rs"]
+pub mod exports;
+
+/// The entry points of every port, referenced from the binary so the linker keeps them.
+pub fn entry_points() -> Vec<*const ()> {
+    exports::entry_points()
+}

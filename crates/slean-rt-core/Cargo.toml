@@ -1,0 +1,30 @@
+[package]
+name = "slean-rt-core"
+description = "The Lean runtime's tier-1 core in Rust, with Lean's C ABI (lean.h): allocator, object headers and reference counts, layouts, closures and apply, thunks, tasks, libuv edges (SAFETY.md tier 1; spec 010)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+libc = "0.2"
+slean-rt-macros = { path = "../slean-rt-macros" }
+
+[features]
+# Define and export the runtime's C ABI (`#[no_mangle]` functions). Without it, slean-rt-core is the
+# Rust API only: `slean_rt::lean`'s out-of-line functions are imports bound to whichever Lean
+# runtime is linked (Lean's own C++ runtime, or slean-rt built with `abi`).
+abi = []
+# The parts of Lean's C++ outside the runtime proper that call into Lean's own library (libLean):
+# the `lean` executable's startup (`lean_main`, `lean_initialize`), `profileit` and the LLVM
+# backend's bindings; and no stand-ins for the CaDiCaL bindings, which such a binary links from
+# Lean (`src/runtime/cadical.cpp` with CaDiCaL). Only for binaries that link libLean (slean).
+lean-lib = ["abi"]
+# A debug mode that poisons and quarantines freed blocks and aborts with a report on reference
+# count operations on freed objects, double frees and writes after free (src/memcheck.rs; `cargo
+# xtask slean --memcheck`, which also compiles Lean's C with -DSLEAN_MEMCHECK).
+memcheck = ["abi"]
+# memcheck for an AddressSanitizer build (`cargo xtask slean --asan`): quarantined blocks are also
+# poisoned in ASan's shadow memory, so instrumented code reading or writing them is reported where it
+# happens.
+asan = ["memcheck"]

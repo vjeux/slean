@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_getNatStruct___boxed","by_library":{"Lean":11},"decl":"Lean.Meta.Grind.Arith.Linear.getNatStruct","form":"call","modules":3,"references":11,"symbol":"l_Lean_Meta_Grind_Arith_Linear_getNatStruct"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_inSameNatStruct_x3f___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Linear.inSameNatStruct?._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Linear_inSameNatStruct_x3f___redArg"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_normNatModuleDiseq___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Linear.normNatModuleDiseq","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Linear_normNatModuleDiseq"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_ofNatModule___boxed","by_library":{"Lean":19},"decl":"Lean.Meta.Grind.Arith.Linear.ofNatModule","form":"call","modules":4,"references":19,"symbol":"l_Lean_Meta_Grind_Arith_Linear_ofNatModule"}
+]}

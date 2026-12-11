@@ -1,0 +1,14 @@
+{"module": "Lean.Meta.Sym.Arith.SafePoly", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Arith.SafePoly","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Sym_Arith_SafePoly"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.PolyM.run._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_PolyM_run___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Arith_SafePoly_combine___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Sym.Arith.SafePoly.combine","form":"call","modules":3,"references":6,"symbol":"l_Lean_Meta_Sym_Arith_SafePoly_combine"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.SafePoly.combine._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_SafePoly_combine___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Arith_SafePoly_mul___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.SafePoly.mul","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_SafePoly_mul"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Arith.SafePoly.mulConst._boxed","form":"closure","modules":2,"references":3,"symbol":"l_Lean_Meta_Sym_Arith_SafePoly_mulConst___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Arith_SafePoly_mulConst___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Arith.SafePoly.mulConst._redArg","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_Sym_Arith_SafePoly_mulConst___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Arith_SafePoly_mulMon___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.SafePoly.mulMon._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_SafePoly_mulMon___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.SafePoly.mul._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_SafePoly_mul___boxed"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.SafePoly.numNode._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_SafePoly_numNode___boxed"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.SafePoly.powNode._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_SafePoly_powNode___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Arith_toPoly_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.toPoly?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_toPoly_x3f"}
+]}

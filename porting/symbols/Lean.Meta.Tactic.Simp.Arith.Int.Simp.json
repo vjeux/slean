@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Simp.Arith.Int.Simp", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Simp.Arith.Int.Simp","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp"},
+{"boxed":"l_Int_Internal_Linear_Poly_gcdCoeffs_x27___boxed","by_library":{"Lean":6},"decl":"Int.Internal.Linear.Poly.gcdCoeffs'","form":"call","modules":5,"references":6,"symbol":"l_Int_Internal_Linear_Poly_gcdCoeffs_x27"},
+{"boxed":"l_Lean_Meta_Simp_Arith_Int_simpDvd_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.Arith.Int.simpDvd?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_Arith_Int_simpDvd_x3f"},
+{"boxed":"l_Lean_Meta_Simp_Arith_Int_simpEq_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.Arith.Int.simpEq?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_Arith_Int_simpEq_x3f"},
+{"boxed":"l_Lean_Meta_Simp_Arith_Int_simpExpr_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.Arith.Int.simpExpr?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_Arith_Int_simpExpr_x3f"},
+{"boxed":"l_Lean_Meta_Simp_Arith_Int_simpRel_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.Arith.Int.simpRel?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_Arith_Int_simpRel_x3f"}
+]}

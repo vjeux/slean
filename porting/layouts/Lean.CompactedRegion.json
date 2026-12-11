@@ -1,0 +1,3 @@
+{"module": "Lean.CompactedRegion", "types": [
+{"ctors":[{"built_by":{},"ctor":"_private.Lean.CompactedRegion.0.Lean.CompactedRegion.mk","field_reads":{"filePath":{"Lean.Elab.Frontend":1},"isMemoryMapped":{"Lean.Environment":1},"size":{"Lean.Environment":1}},"fields":["filePath","size","isMemoryMapped","baseAddr","bufferOffset","root"],"matched_by":{"Lean.Elab.Frontend":1,"Lean.Environment":2}}],"type":"Lean.CompactedRegion"}
+]}

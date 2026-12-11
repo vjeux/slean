@@ -1,0 +1,11 @@
+{"module": "Lean.Compiler.ExternAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Compiler.ExternAttr","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Compiler_ExternAttr"},
+{"boxed":"l_Lean_expandExternPattern___boxed","by_library":{"Lean":1},"decl":"Lean.expandExternPattern","form":"call","modules":1,"references":1,"symbol":"l_Lean_expandExternPattern"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.getExternAttrData?","form":"call","modules":2,"references":2,"symbol":"l_Lean_getExternAttrData_x3f"},
+{"boxed":"l_Lean_getExternEntryFor___boxed","by_library":{"Lean":2},"decl":"Lean.getExternEntryFor","form":"call","modules":2,"references":2,"symbol":"l_Lean_getExternEntryFor"},
+{"boxed":"l_Lean_getExternNameFor___boxed","by_library":{"Lean":3},"decl":"Lean.getExternNameFor","form":"call","modules":2,"references":3,"symbol":"l_Lean_getExternNameFor"},
+{"boxed":"l_Lean_instBEqExternAttrData_beq___boxed","by_library":{"Lean":1},"decl":"Lean.instBEqExternAttrData.beq","form":"call","modules":1,"references":1,"symbol":"l_Lean_instBEqExternAttrData_beq"},
+{"boxed":"l_Lean_instHashableExternAttrData_hash___boxed","by_library":{"Lean":1},"decl":"Lean.instHashableExternAttrData.hash","form":"call","modules":1,"references":1,"symbol":"l_Lean_instHashableExternAttrData_hash"},
+{"boxed":"l_Lean_isExtern___boxed","by_library":{"ImportGraph":1,"Lean":9},"decl":"Lean.isExtern","form":"call","modules":8,"references":10,"symbol":"l_Lean_isExtern"},
+{"boxed":"l_Lean_isExternC___boxed","by_library":{"Lean":4},"decl":"Lean.isExternC","form":"call","modules":2,"references":4,"symbol":"l_Lean_isExternC"}
+]}

@@ -1,0 +1,7 @@
+{"module": "Lean.Data.Html.Spec", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Data.Html.Spec","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Data_Html_Spec"},
+{"boxed":"l_Lean_Html_isAsciiWhitespace___boxed","by_library":{"Lean":4},"decl":"Lean.Html.isAsciiWhitespace","form":"call","modules":2,"references":4,"symbol":"l_Lean_Html_isAsciiWhitespace"},
+{"boxed":"l_Lean_Html_isControl___boxed","by_library":{"Lean":3},"decl":"Lean.Html.isControl","form":"call","modules":2,"references":3,"symbol":"l_Lean_Html_isControl"},
+{"boxed":"l_Lean_Html_isNonCharacter___boxed","by_library":{"Lean":3},"decl":"Lean.Html.isNonCharacter","form":"call","modules":2,"references":3,"symbol":"l_Lean_Html_isNonCharacter"},
+{"boxed":"l_Lean_Html_isVoidElement___boxed","by_library":{"Lean":2},"decl":"Lean.Html.isVoidElement","form":"call","modules":2,"references":2,"symbol":"l_Lean_Html_isVoidElement"}
+]}

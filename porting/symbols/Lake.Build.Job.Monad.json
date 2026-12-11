@@ -1,0 +1,17 @@
+{"module": "Lake.Build.Job.Monad", "symbols": [
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.Build.Job.Monad","form":"init","modules":7,"references":7,"symbol":"initialize_Lake_Build_Job_Monad"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.FetchM.runJobM._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_FetchM_runJobM___boxed"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.JobM.runFetchM._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_JobM_runFetchM___boxed"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.JobM.runSpawnM._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_JobM_runSpawnM___boxed"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Job.add._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_Job_add___redArg"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Job.async._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_Job_async___boxed"},
+{"boxed":"l_Lake_Job_async___redArg___boxed","by_library":{"Lake":7},"decl":"Lake.Job.async._redArg","form":"call","modules":4,"references":7,"symbol":"l_Lake_Job_async___redArg"},
+{"boxed":"l_Lake_Job_await___redArg___boxed","by_library":{"Lake":26},"decl":"Lake.Job.await._redArg","form":"call","modules":3,"references":26,"symbol":"l_Lake_Job_await___redArg"},
+{"boxed":"l_Lake_Job_bindM___redArg___boxed","by_library":{"Lake":24},"decl":"Lake.Job.bindM._redArg","form":"call","modules":4,"references":24,"symbol":"l_Lake_Job_bindM___redArg"},
+{"boxed":"l_Lake_Job_collectArray___redArg___boxed","by_library":{"Lake":20},"decl":"Lake.Job.collectArray._redArg","form":"call","modules":4,"references":20,"symbol":"l_Lake_Job_collectArray___redArg"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Job.collectVector._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_Job_collectVector___redArg"},
+{"boxed":"l_Lake_Job_mapM___redArg___boxed","by_library":{"Lake":40},"decl":"Lake.Job.mapM._redArg","form":"call","modules":6,"references":40,"symbol":"l_Lake_Job_mapM___redArg"},
+{"boxed":"l_Lake_Job_mixArray___redArg___boxed","by_library":{"Lake":1},"decl":"Lake.Job.mixArray._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_Job_mixArray___redArg"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.Job.mix._redArg","form":"call","modules":2,"references":6,"symbol":"l_Lake_Job_mix___redArg"},
+{"boxed":"l_Lake_Job_waitUnlessCanceled_x3f___redArg___boxed","by_library":{"Lake":2},"decl":"Lake.Job.waitUnlessCanceled?._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lake_Job_waitUnlessCanceled_x3f___redArg"}
+]}

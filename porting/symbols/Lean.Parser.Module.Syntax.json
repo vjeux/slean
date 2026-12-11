@@ -1,0 +1,6 @@
+{"module": "Lean.Parser.Module.Syntax", "symbols": [
+{"boxed":null,"by_library":{"ImportGraph":1,"Lean":2},"decl":"Lean.Parser.Module.Syntax","form":"init","modules":2,"references":3,"symbol":"initialize_Lean_Parser_Module_Syntax"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Parser.Module.header","form":"global","modules":1,"references":2,"symbol":"l_Lean_Parser_Module_header"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Module.module.formatter._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Module_module_formatter___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Module.module.parenthesizer._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Module_module_parenthesizer___boxed"}
+]}

@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.Simp.InlineCandidate", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.Simp.InlineCandidate":2},"ctor":"Lean.Compiler.LCNF.Simp.InlineCandidateInfo.mk","field_reads":{"args":{"Lean.Compiler.LCNF.Simp.Main":2},"fType":{"Lean.Compiler.LCNF.Simp.Main":1},"params":{"Lean.Compiler.LCNF.Simp.InlineCandidate":1,"Lean.Compiler.LCNF.Simp.Main":2},"recursive":{"Lean.Compiler.LCNF.Simp.Main":1},"value":{"Lean.Compiler.LCNF.Simp.Main":2}},"fields":["isLocal","params","value","fType","args","ifReduce","recursive"],"matched_by":{"Lean.Compiler.LCNF.Simp.InlineCandidate":1,"Lean.Compiler.LCNF.Simp.Main":2}}],"type":"Lean.Compiler.LCNF.Simp.InlineCandidateInfo"}
+]}

@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.ReduceEval", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Qq":1},"decl":"Lean.Meta.ReduceEval","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_ReduceEval"},
+{"boxed":null,"by_library":{"Qq":1},"decl":"Lean.Meta.instReduceEvalName._private_1._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_instReduceEvalName___private__1___boxed"},
+{"boxed":null,"by_library":{"Qq":1},"decl":"Lean.Meta.instReduceEvalNat._lam_0._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_instReduceEvalNat___lam__0___boxed"},
+{"boxed":null,"by_library":{"Qq":1},"decl":"Lean.Meta.instReduceEvalString._lam_0._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_instReduceEvalString___lam__0___boxed"},
+{"boxed":"l_Lean_Meta_reduceEval___redArg___boxed","by_library":{"Qq":11},"decl":"Lean.Meta.reduceEval._redArg","form":"call","modules":1,"references":11,"symbol":"l_Lean_Meta_reduceEval___redArg"},
+{"boxed":"l___private_Lean_Meta_ReduceEval_0__Lean_Meta_evalName___boxed","by_library":{"Lean":2,"Qq":2},"decl":"_private.Lean.Meta.ReduceEval.0.Lean.Meta.evalName","form":"call","modules":2,"references":4,"symbol":"l___private_Lean_Meta_ReduceEval_0__Lean_Meta_evalName"},
+{"boxed":"l___private_Lean_Meta_ReduceEval_0__Lean_Meta_throwFailedToEval___boxed","by_library":{"Qq":6},"decl":"_private.Lean.Meta.ReduceEval.0.Lean.Meta.throwFailedToEval","form":"call","modules":1,"references":6,"symbol":"l___private_Lean_Meta_ReduceEval_0__Lean_Meta_throwFailedToEval"}
+]}

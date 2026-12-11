@@ -1,0 +1,28 @@
+//! Port of Lake's `LakeMain` (`src/lake/LakeMain.lean`, Copyright Microsoft Corporation; Apache
+//! 2.0, authors Gabriel Ebner, Sebastian Ullrich, Mac Malone): `lake`'s `main`, which slean's
+//! `lake` binary (`src/main.rs`) runs as Lean's generated C `main` does
+//! (`lean_obj::lean_main::run_lean_main_with_args`: the module initializers, the end of
+//! initialization, the task manager, `lean_run_main`'s thread). The compiled C of `LakeMain`
+//! supplies the module initializer only (its C `main` is renamed `slean_lake_main` and unused).
+#![forbid(unsafe_code)]
+
+use lean_obj::Obj;
+
+lean_obj::import! {
+    /// `Lake.cli args` (`BaseIO ExitCode`).
+    fn lake_cli(args: Obj) -> u32 = "l_Lake_cli";
+    /// `LakeMain`'s initializer: its imports' and its own, for every phase (the generated `main`
+    /// calls it with `builtin` = 1).
+    fn runtime_initialize_lake_main(builtin: u8) -> Obj = "runtime_initialize_LakeMain";
+}
+
+/// `main args : IO UInt32`: `Lake.cli args`, its exit code (a boxed `UInt32`).
+pub fn main(args: Obj) -> Result<Obj, Obj> {
+    Ok(Obj::boxed(lake_cli(args) as usize))
+}
+
+/// `lake` on the command line `args` (the program name first): `main`'s exit code, or 1 with the
+/// `IO` error shown, as the generated C `main` returns it.
+pub fn run(args: Vec<std::ffi::CString>) -> i32 {
+    lean_obj::lean_main::run_lean_main_with_args(args, runtime_initialize_lake_main, main)
+}

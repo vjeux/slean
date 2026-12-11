@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.IndPredBelow", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.IndPredBelow","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_IndPredBelow"},
+{"boxed":"l_Lean_Meta_IndPredBelow_mkBelow___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.IndPredBelow.mkBelow","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_IndPredBelow_mkBelow"},
+{"boxed":"l_Lean_Meta_IndPredBelow_mkBelowMatcher___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.IndPredBelow.mkBelowMatcher","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_IndPredBelow_mkBelowMatcher"}
+]}

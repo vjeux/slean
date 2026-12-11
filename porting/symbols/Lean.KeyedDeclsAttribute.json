@@ -1,0 +1,8 @@
+{"module": "Lean.KeyedDeclsAttribute", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.KeyedDeclsAttribute","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_KeyedDeclsAttribute"},
+{"boxed":"l_Lean_KeyedDeclsAttribute_addBuiltin___redArg___boxed","by_library":{"Lake":22,"Lean":1516},"decl":"Lean.KeyedDeclsAttribute.addBuiltin._redArg","form":"call","modules":174,"references":1538,"symbol":"l_Lean_KeyedDeclsAttribute_addBuiltin___redArg"},
+{"boxed":"l_Lean_KeyedDeclsAttribute_evalIdentKey___boxed","by_library":{"Lean":3},"decl":"Lean.KeyedDeclsAttribute.evalIdentKey","form":"call","modules":2,"references":3,"symbol":"l_Lean_KeyedDeclsAttribute_evalIdentKey"},
+{"boxed":"l_Lean_KeyedDeclsAttribute_getEntries___redArg___boxed","by_library":{"Batteries":2,"Lean":72},"decl":"Lean.KeyedDeclsAttribute.getEntries._redArg","form":"call","modules":13,"references":74,"symbol":"l_Lean_KeyedDeclsAttribute_getEntries___redArg"},
+{"boxed":"l_Lean_KeyedDeclsAttribute_getValues___redArg___boxed","by_library":{"Lean":7},"decl":"Lean.KeyedDeclsAttribute.getValues._redArg","form":"call","modules":6,"references":7,"symbol":"l_Lean_KeyedDeclsAttribute_getValues___redArg"},
+{"boxed":"l_Lean_KeyedDeclsAttribute_init___redArg___boxed","by_library":{"Lean":9},"decl":"Lean.KeyedDeclsAttribute.init._redArg","form":"call","modules":6,"references":9,"symbol":"l_Lean_KeyedDeclsAttribute_init___redArg"}
+]}

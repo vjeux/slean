@@ -1,0 +1,21 @@
+[package]
+name = "slean-grammar"
+description = "Lean's built-in grammars as safe Rust, generated from their definitions in the .olean files by `cargo xtask grammar-gen` (spec 024 FR4, SAFETY.md tier 3; runtime track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# spec 002 FR19: the builtin registry's runner, which the generated init! steps call.
+slean-core = { path = "../slean-core" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+# Hand-written formatters and parser functions some of its modules' ports name (`::slean_pp::…`).
+slean-pp = { path = "../slean-pp" }
+slean-parser = { path = "../slean-parser" }

@@ -1,0 +1,842 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/PP.lean`: the goal printers. The E-node
+//! printers (`Goal.ppENodeRef`, `ppENodeRef`, `ppENodeDeclValue`, `ppENodeDecl`), `Goal.ppState`,
+//! `ppGoals`, `ppExprArray`, the support-term filter (`isArithOfCastLike`, `isSupportApp`),
+//! `ppEqc`, and the diagnostics report (`ppEqcs`, the E-matching patterns, cutsat's assignment
+//! (`Arith.Cutsat.pp?`), the solvers' reports, the thresholds, the case analyses,
+//! `goalDiagToMessageData`, `goalToMessageData`).
+//!
+//! The private `M := ReaderT Goal (StateT (Array MessageData) MetaM)` is a `Vec` of messages
+//! passed along with the goal. Trace nodes are built as Lean builds them (`TraceData` defaults,
+//! the `cls` and `collapsed` flags).
+//!
+//! Safe code over MetaM and lean-types views; entries from export!.
+
+use crate::handles::Res;
+use lean_containers::persistent_array::PersistentArrayExt;
+use lean_containers::phash_map::PersistentHashMapExt;
+use lean_obj::{LArray, LString, Nat, Value};
+use lean_types::init::data::rat::basic::{Rat, RatApi};
+use lean_types::init::grind::config::{Config, ConfigApi};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
+use lean_types::lean::meta::tactic::grind::types::{
+    CaseTraceApi, EMatchStateApi, ENode, ENodeApi, Goal, GoalApi, GoalStateApi, SplitStateApi,
+};
+use lean_types::monad::{GoalM, MetaM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_core::m;
+use slean_core::rt::message::{of_expr, of_str};
+use slean_meta::basic::MetaOps;
+use slean_meta::expr_match::safe::app_args;
+use slean_sym::name;
+
+name! {
+    NODE_DEF = "Lean.Grind.node_def",
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
+    LEFT_INV = "Lean.Grind.leftInv",
+    ITE = "ite",
+    DITE = "dite",
+    CAST = "cast",
+    HADD = "HAdd.hAdd",
+    HSUB = "HSub.hSub",
+    HMUL = "HMul.hMul",
+    HDIV = "HDiv.hDiv",
+    HMOD = "HMod.hMod",
+    HPOW = "HPow.hPow",
+    NEG = "Neg.neg",
+    OF_NAT = "OfNat.ofNat",
+    CLS_EQC = "eqc",
+    CLS_PROP = "prop",
+    CLS_THM = "thm",
+    CLS_EMATCH = "ematch",
+    CLS_ASSIGN = "assign",
+    CLS_CUTSAT = "cutsat",
+    CLS_LIMIT = "limit",
+    CLS_LIMITS = "limits",
+    CLS_CASES = "cases",
+    CLS_FACTS = "facts",
+    CLS_GRIND = "grind",
+}
+
+/// `.trace { cls, collapsed } msg children` (the other `TraceData` fields at their defaults).
+/// `Array Sym.Arith.CommRing`.
+type Rings = LArray<lean_types::lean::meta::sym::arith::types::CommRing>;
+
+fn trace_node(
+    cls: &Name,
+    collapsed: bool,
+    msg: MessageData,
+    children: Vec<MessageData>,
+) -> MessageData {
+    let data = TraceData::mk(
+        cls.clone(),
+        LOption::none(),
+        0.0,
+        0.0,
+        collapsed,
+        LString::new(""),
+    );
+    MessageData::trace(data, msg, LArray::from_vec(children))
+}
+
+/// `toTraceElem e cls`.
+fn to_trace_elem(e: &Expr, cls: &Name) -> MessageData {
+    trace_node(cls, true, of_expr(e), Vec::new())
+}
+
+fn compose(a: MessageData, b: MessageData) -> MessageData {
+    MessageData::compose(a, b)
+}
+
+fn find_enode(goal: &Goal, e: &Expr) -> Option<ENode> {
+    let map = PersistentHashMap::<ExprPtr, ENode>::cast_ref(goal.to_goal_state().enode_map());
+    map.find(&ExprPtr::mk(e.clone())).cloned()
+}
+
+/// `Goal.getENode goal e`.
+fn goal_get_enode(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<ENode> {
+    crate::goal_types::goal_get_enode(m, goal, e.clone())
+}
+
+/// `Goal.ppENodeRef goal e`: `e` as `#n` (its E-node index, through `Grind.node_def`).
+pub fn goal_pp_enode_ref(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<MessageData> {
+    let Some(n) = find_enode(goal, e) else {
+        return Ok(of_str("_"));
+    };
+    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    let u = lean_calls::lean::meta::infer_type::get_level(m, ty.clone())?;
+    let c = Expr::r#const(NODE_DEF.get().clone(), List::from_vec(vec![u]));
+    let d = [
+        slean_sym::arith::to_expr::nat_to_expr(n.idx()),
+        ty,
+        e.clone(),
+    ]
+    .into_iter()
+    .fold(c, Expr::app);
+    Ok(m!(d))
+}
+
+/// `ppENodeRef e`.
+pub fn pp_enode_ref(g: &mut GoalM<'_>, e: Expr) -> Res<MessageData> {
+    let goal = crate::handles::get_goal(g);
+    goal_pp_enode_ref(crate::handles::meta(g), &goal, &e)
+}
+
+/// `Goal.ppENodeDeclValue goal e` (private): an application with its arguments as references.
+fn goal_pp_enode_decl_value(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<MessageData> {
+    if matches!(e.view(), ExprView::App { .. })
+        && !lean_calls::lean::meta::lit_values::is_lit_value(m, e.clone())?
+    {
+        let mut args = Vec::new();
+        let mut f = e;
+        while let ExprView::App { r#fn, arg } = f.view() {
+            args.push(arg.clone());
+            f = r#fn;
+        }
+        args.reverse();
+        let mut r = if matches!(f.view(), ExprView::Const { .. }) {
+            m!(f.clone())
+        } else {
+            goal_pp_enode_ref(m, goal, f)?
+        };
+        for arg in &args {
+            let a = goal_pp_enode_ref(m, goal, arg)?;
+            r = compose(compose(r, of_str(" ")), a);
+        }
+        Ok(r)
+    } else {
+        let f = lean_calls::lean::meta::basic::pp_expr(m, e.clone())?;
+        Ok(slean_core::rt::message::of_format(f))
+    }
+}
+
+fn grind_debug(m: &mut MetaM<'_>) -> bool {
+    let (name, default) = slean_core::rt::imports::bool_option(
+        lean_calls::lean::meta::tactic::grind::types::DEBUG.get(),
+    );
+    let opts = m.inner().ctx().to_cold().options().clone();
+    slean_core::rt::options::get_bool(&opts, &name, default)
+}
+
+/// `Goal.ppENodeDecl goal e` (private): `#n := value`, its root, flags and target.
+fn goal_pp_enode_decl(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<MessageData> {
+    let a = goal_pp_enode_ref(m, goal, e)?;
+    let b = goal_pp_enode_decl_value(m, goal, e)?;
+    let mut r = m!(a, " := ", b);
+    let n = goal_get_enode(m, goal, e)?;
+    if !e.ptr_eq(n.root()) {
+        let root = goal_pp_enode_ref(m, goal, n.root())?;
+        r = compose(r, m!(" ↦ ", root));
+    }
+    if n.interpreted() {
+        r = compose(r, of_str(", [val]"));
+    }
+    if n.ctor() {
+        r = compose(r, of_str(", [ctor]"));
+    }
+    if grind_debug(m) {
+        if let Some(target) = find_enode(goal, e).and_then(|n| n.target_q().get().cloned()) {
+            let t = goal_pp_enode_ref(m, goal, &target)?;
+            r = compose(r, m!(" ↝ ", t));
+        }
+    }
+    Ok(r)
+}
+
+fn goal_exprs(goal: &Goal) -> Vec<Expr> {
+    let a = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs());
+    (0..PersistentArrayExt::size(a))
+        .filter_map(|i| a.get(i).cloned())
+        .collect()
+}
+
+/// `Goal.ppState goal`: the E-nodes and the nontrivial equivalence classes.
+pub fn goal_pp_state(m: &mut MetaM<'_>, goal: &Goal) -> Res<MessageData> {
+    let mut r = m!("Goal:");
+    for e in goal_exprs(goal) {
+        let node = goal_get_enode(m, goal, &e)?;
+        let d = goal_pp_enode_decl(m, goal, node.self_())?;
+        r = compose(compose(r, of_str("\n")), d);
+    }
+    for eqc in crate::split_info::goal_get_eqcs(goal, true).iter() {
+        if eqc.len() > 1 {
+            let mut refs = Vec::new();
+            for e in eqc.iter() {
+                refs.push(goal_pp_enode_ref(m, goal, e)?);
+            }
+            let joined = lean_calls::lean::message::join_sep(List::from_vec(refs), of_str(", "));
+            r = compose(
+                compose(compose(compose(r, of_str("\n")), of_str("{")), joined),
+                of_str("}"),
+            );
+        }
+    }
+    Ok(r)
+}
+
+/// `ppGoals goals`.
+pub fn pp_goals(m: &mut MetaM<'_>, goals: &List<Goal>) -> Res<MessageData> {
+    let mut r = m!("");
+    for goal in goals.iter() {
+        let s = goal_pp_state(m, goal)?;
+        r = compose(
+            compose(
+                r,
+                slean_core::rt::message::of_format(
+                    lean_types::init::data::format::basic::Format::line(),
+                ),
+            ),
+            s,
+        );
+    }
+    Ok(r)
+}
+
+/// `ppExprArray cls header es clsElem collapsed`.
+pub fn pp_expr_array(
+    cls: &Name,
+    header: &str,
+    es: &[Expr],
+    cls_elem: &Name,
+    collapsed: bool,
+) -> MessageData {
+    let children = es.iter().map(|e| to_trace_elem(e, cls_elem)).collect();
+    trace_node(cls, collapsed, of_str(header), children)
+}
+
+/// The `Result` of `isArithOfCastLike.go`.
+#[derive(Clone, Copy, PartialEq)]
+enum ArithRes {
+    Num,
+    Cast,
+    No,
+}
+
+fn and(a: ArithRes, b: ArithRes) -> ArithRes {
+    match (a, b) {
+        (ArithRes::No, _) | (_, ArithRes::No) => ArithRes::No,
+        (ArithRes::Cast, _) | (_, ArithRes::Cast) => ArithRes::Cast,
+        _ => ArithRes::Num,
+    }
+}
+
+fn arith_go(e: &Expr) -> ArithRes {
+    for n in [HADD.get(), HSUB.get(), HMUL.get(), HDIV.get(), HMOD.get()] {
+        if let Some(a) = app_args(e, n, 6) {
+            return and(arith_go(&a[4]), arith_go(&a[5]));
+        }
+    }
+    if let Some(a) = app_args(e, HPOW.get(), 6) {
+        return arith_go(&a[4]);
+    }
+    if let Some(a) = app_args(e, NEG.get(), 3) {
+        return arith_go(&a[2]);
+    }
+    if app_args(e, OF_NAT.get(), 3).is_some() {
+        return ArithRes::Num;
+    }
+    if crate::cast_like::is_cast_like_app(e) {
+        ArithRes::Cast
+    } else {
+        ArithRes::No
+    }
+}
+
+/// `isArithOfCastLike e` (private): arithmetic over numerals and at least one cast.
+fn is_arith_of_cast_like(e: &Expr) -> bool {
+    arith_go(e) == ArithRes::Cast
+}
+
+/// `isSupportApp e`: a term printed with the supporting members of its class.
+pub fn is_support_app(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
+    if is_arith_of_cast_like(e) {
+        return Ok(true);
+    }
+    let mut f = e;
+    let mut num_args = 0usize;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+        num_args += 1;
+    }
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return Ok(false);
+    };
+    let env = slean_core::rt::core_m::CoreOps::env(m.inner());
+    if let Some(info) = lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(
+        env.clone(),
+        decl_name.clone(),
+    )
+    .get()
+    {
+        use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
+        if Nat::from_u64(num_args as u64) == info.num_params().add(&Nat::small(1)) {
+            let arg = lean_calls::lean::expr::app_arg_bang(e);
+            if lean_calls::lean::meta::ctor_recognizer::is_constructor_app(m, arg)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(crate::cast_like::is_cast_like_decl_name(decl_name)
+        || decl_name == NESTED_DECIDABLE.get()
+        || decl_name == LEFT_INV.get()
+        || decl_name == ITE.get()
+        || decl_name == DITE.get()
+        || decl_name == CAST.get()
+        || lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env, decl_name.clone()))
+}
+
+/// `ppEqc eqc children`.
+pub fn pp_eqc(eqc: &[Expr], children: Vec<MessageData>) -> MessageData {
+    let sep = compose(
+        of_str(","),
+        slean_core::rt::message::of_format(lean_types::init::data::format::basic::Format::line()),
+    );
+    let elems = List::from_vec(eqc.iter().map(of_expr).collect());
+    let body = compose(
+        compose(of_str("{"), lean_calls::lean::message::join_sep(elems, sep)),
+        of_str("}"),
+    );
+    trace_node(CLS_EQC.get(), true, MessageData::group(body), children)
+}
+
+fn expr_is_true(e: &Expr) -> bool {
+    lean_calls::lean::expr::is_true(e.clone())
+}
+
+fn expr_is_false(e: &Expr) -> bool {
+    lean_calls::lean::expr::is_false(e.clone())
+}
+
+/// `ppEqcs collapsedProps` (private).
+fn pp_eqcs(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    out: &mut Vec<MessageData>,
+    collapsed_props: bool,
+) -> Res<()> {
+    let mut true_eqc = None;
+    let mut false_eqc = None;
+    let mut regular = Vec::new();
+    let mut others = Vec::new();
+    for eqc in crate::split_info::goal_get_eqcs(goal, true).iter() {
+        let eqc: Vec<Expr> = eqc.iter().cloned().collect();
+        if eqc.iter().any(expr_is_true) {
+            let rest: Vec<Expr> = eqc.iter().filter(|e| !expr_is_true(e)).cloned().collect();
+            if !rest.is_empty() {
+                true_eqc = Some(pp_expr_array(
+                    CLS_EQC.get(),
+                    "True propositions",
+                    &rest,
+                    CLS_PROP.get(),
+                    collapsed_props,
+                ));
+            }
+        } else if eqc.iter().any(expr_is_false) {
+            let rest: Vec<Expr> = eqc.iter().filter(|e| !expr_is_false(e)).cloned().collect();
+            if !rest.is_empty() {
+                false_eqc = Some(pp_expr_array(
+                    CLS_EQC.get(),
+                    "False propositions",
+                    &rest,
+                    CLS_PROP.get(),
+                    collapsed_props,
+                ));
+            }
+        } else if eqc.len() >= 2 {
+            if lean_calls::lean::meta::infer_type::is_proof(m, eqc[0].clone())? {
+                continue;
+            }
+            let mut main = Vec::new();
+            for e in &eqc {
+                if !is_support_app(m, e)? {
+                    main.push(e.clone());
+                }
+            }
+            if main.len() <= 1 {
+                others.push(pp_eqc(&eqc, Vec::new()));
+            } else {
+                let mut support = Vec::new();
+                for e in &eqc {
+                    if is_support_app(m, e)? {
+                        support.push(e.clone());
+                    }
+                }
+                if support.is_empty() {
+                    regular.push(pp_eqc(&main, Vec::new()));
+                } else {
+                    regular.push(pp_eqc(&main, vec![pp_eqc(&support, Vec::new())]));
+                }
+            }
+        }
+    }
+    if !others.is_empty() {
+        regular.push(trace_node(CLS_EQC.get(), true, of_str("others"), others));
+    }
+    if let Some(t) = true_eqc {
+        out.push(t);
+    }
+    if let Some(f) = false_eqc {
+        out.push(f);
+    }
+    if !regular.is_empty() {
+        out.push(trace_node(
+            CLS_EQC.get(),
+            true,
+            of_str("Equivalence classes"),
+            regular,
+        ));
+    }
+    Ok(())
+}
+
+/// `ppEMatchTheorem thm` (private).
+fn pp_ematch_theorem(thm: &EMatchTheorem) -> MessageData {
+    let pats: Vec<MessageData> = thm
+        .patterns()
+        .iter()
+        .map(|p| lean_calls::lean::meta::tactic::grind::e_match_theorem::pp_pattern(p.clone()))
+        .collect();
+    let msg = m!(
+        crate::theorems::pp(thm.origin().clone()),
+        ": ",
+        slean_core::rt::message::of_list(List::from_vec(pats))
+    );
+    trace_node(CLS_THM.get(), true, msg, Vec::new())
+}
+
+/// `ppActiveTheoremPatterns` (private).
+fn pp_active_theorem_patterns(goal: &Goal, out: &mut Vec<MessageData>) {
+    let em = goal.to_goal_state().ematch().clone();
+    let mut ms = Vec::new();
+    for arr in [em.thms(), em.new_thms()] {
+        let a = PersistentArray::<EMatchTheorem>::cast_ref(arr);
+        for i in 0..PersistentArrayExt::size(a) {
+            if let Some(t) = a.get(i) {
+                ms.push(pp_ematch_theorem(t));
+            }
+        }
+    }
+    if !ms.is_empty() {
+        out.push(trace_node(
+            CLS_EMATCH.get(),
+            true,
+            of_str("E-matching patterns"),
+            ms,
+        ));
+    }
+}
+
+fn cutsat_state(
+    goal: &Goal,
+) -> Option<lean_types::lean::meta::tactic::grind::arith::cutsat::types::State> {
+    use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
+    let id = lean_calls::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT
+        .get()
+        .id()
+        .to_small()?;
+    goal.to_goal_state()
+        .sstates()
+        .get(id)
+        .cloned()
+        .map(lean_types::lean::meta::tactic::grind::arith::cutsat::types::State::from_obj)
+}
+
+/// `toString (v : Rat)`: the integer, or `num/den`.
+fn rat_to_string(v: &Rat) -> String {
+    if *v.den() == Nat::small(1) {
+        v.num().to_string()
+    } else {
+        format!("{}/{}", v.num(), v.den())
+    }
+}
+
+/// `Arith.Cutsat.pp? goal`: cutsat's satisfying assignment, when it is complete.
+pub fn cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> {
+    use lean_types::lean::meta::tactic::grind::arith::cutsat::types::StateApi;
+    let Some(s) = cutsat_state(goal) else {
+        return crate::handles::panic_m(
+            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
+        );
+    };
+    let nodes = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map());
+    if nodes.is_empty() {
+        return Ok(LOption::none());
+    }
+    let asz = PersistentArrayExt::size(PersistentArray::<Rat>::cast_ref(s.assignment()));
+    let vsz = PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(s.vars()));
+    if asz < vsz {
+        return Ok(LOption::none());
+    }
+    let model = lean_calls::lean::meta::tactic::grind::arith::cutsat::model::mk_model(m, goal)?;
+    if model.is_empty() {
+        return Ok(LOption::none());
+    }
+    let mut ms = Vec::new();
+    for p in model.iter() {
+        let (e, val) = (p.fst().clone(), p.snd().clone());
+        let msg = m!(
+            crate::arith::util::quote_if_arith_term(e),
+            " := ",
+            of_str(&rat_to_string(&val))
+        );
+        ms.push(trace_node(CLS_ASSIGN.get(), true, msg, Vec::new()));
+    }
+    Ok(LOption::some(trace_node(
+        CLS_CUTSAT.get(),
+        true,
+        of_str("Assignment satisfying linear constraints"),
+        ms,
+    )))
+}
+
+/// `ppThresholds c` (private).
+fn pp_thresholds(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    c: &Config,
+    out: &mut Vec<MessageData>,
+) -> Res<()> {
+    let gs = goal.to_goal_state();
+    let mut max_gen = Nat::small(0);
+    for e in goal_exprs(goal) {
+        if let Some(n) = find_enode(goal, &e) {
+            if n.generation() > &max_gen {
+                max_gen = n.generation().clone();
+            }
+        }
+    }
+    let lim = |text: MessageData| trace_node(CLS_LIMIT.get(), true, text, Vec::new());
+    let num = |n: &Nat| of_str(&n.to_string());
+    let mut msgs = Vec::new();
+    let em = gs.ematch();
+    if em.num_instances() >= c.instances() {
+        msgs.push(lim(m!(
+            "maximum number of instances generated by E-matching has been reached, threshold: `(instances := ",
+            num(c.instances()),
+            ")`"
+        )));
+    }
+    if em.num() >= c.ematch() {
+        msgs.push(lim(m!(
+            "maximum number of E-matching rounds has been reached, threshold: `(ematch := ",
+            num(c.ematch()),
+            ")`"
+        )));
+    }
+    if gs.split().num() >= c.splits() {
+        msgs.push(lim(m!(
+            "maximum number of case-splits has been reached, threshold: `(splits := ",
+            num(c.splits()),
+            ")`"
+        )));
+    }
+    if &max_gen >= c.r#gen() {
+        msgs.push(lim(m!(
+            "maximum term generation has been reached, threshold: `(gen := ",
+            num(c.r#gen()),
+            ")`"
+        )));
+    }
+    // `Arith.CommRing.addThresholdMessage goal c msgs` (CommRing/PP.lean).
+    {
+        use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::StateApi as RingStateApi;
+        use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
+        let id = lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            .get()
+            .id()
+            .to_small();
+        let Some(rs) = id.and_then(|id| gs.sstates().get(id).cloned()) else {
+            return crate::handles::panic_m(
+                "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
+            );
+        };
+        let rs =
+            lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State::from_obj(rs);
+        if rs.steps() >= c.ring_steps() {
+            msgs.push(lim(m!(
+                "maximum number of ring steps has been reached, threshold: `(ringSteps := ",
+                num(c.ring_steps()),
+                ")`"
+            )));
+        }
+    }
+    use lean_types::lean::meta::tactic::grind::arith::cutsat::types::StateApi;
+    let Some(cs) = cutsat_state(goal) else {
+        return crate::handles::panic_m(
+            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
+        );
+    };
+    if cs.steps() >= c.lia_steps() {
+        msgs.push(lim(m!(
+            "maximum number of steps performed by the `lia` solver has been reached, threshold: `(liaSteps := ",
+            num(c.lia_steps()),
+            ")`"
+        )));
+    }
+    if !msgs.is_empty() {
+        out.push(trace_node(
+            CLS_LIMITS.get(),
+            true,
+            of_str("Thresholds reached"),
+            msgs,
+        ));
+    }
+    let _ = m;
+    Ok(())
+}
+
+/// `ppCasesTrace` (private).
+fn pp_cases_trace(goal: &Goal, out: &mut Vec<MessageData>) {
+    let tr = goal.to_goal_state().split().trace().clone();
+    if tr.is_nil() {
+        return;
+    }
+    let mut items: Vec<_> = tr.iter().cloned().collect();
+    items.reverse();
+    let mut msgs = Vec::new();
+    for ct in items {
+        let i1 = ct.i().add(&Nat::small(1));
+        let head = m!(
+            "[",
+            of_str(&i1.to_string()),
+            "/",
+            of_str(&ct.num().to_string()),
+            "]: ",
+            ct.expr().clone()
+        );
+        let src = m!(
+            "source: ",
+            crate::types_misc::split_source_to_message_data(ct.source())
+        );
+        msgs.push(trace_node(
+            CLS_CASES.get(),
+            true,
+            head,
+            vec![trace_node(CLS_CASES.get(), true, src, Vec::new())],
+        ));
+    }
+    out.push(trace_node(
+        CLS_CASES.get(),
+        true,
+        of_str("Case analyses"),
+        msgs,
+    ));
+}
+
+/// `goalDiagToMessageData goal config rings header collapsedMain`.
+pub fn goal_diag_to_message_data(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    config: &Config,
+    rings: &Rings,
+    header: &str,
+    collapsed_main: bool,
+) -> Res<MessageData> {
+    let mut out = Vec::new();
+    let facts = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().facts());
+    let facts: Vec<Expr> = (0..PersistentArrayExt::size(facts))
+        .filter_map(|i| facts.get(i).cloned())
+        .collect();
+    out.push(pp_expr_array(
+        CLS_FACTS.get(),
+        "Asserted facts",
+        &facts,
+        CLS_PROP.get(),
+        collapsed_main,
+    ));
+    pp_eqcs(m, goal, &mut out, collapsed_main)?;
+    pp_cases_trace(goal, &mut out);
+    pp_active_theorem_patterns(goal, &mut out);
+    pp_cutsat(m, goal, &mut out)?;
+    pp_linarith(m, goal, &mut out)?;
+    pp_comm_ring(m, goal, rings, &mut out)?;
+    pp_ac(m, goal, &mut out)?;
+    pp_thresholds(m, goal, config, &mut out)?;
+    Ok(trace_node(CLS_GRIND.get(), false, of_str(header), out))
+}
+
+/// `goalToMessageData goal config rings`: the goal, with the diagnostics report in verbose mode.
+pub fn goal_to_message_data(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    config: &Config,
+    rings: &Rings,
+) -> Res<MessageData> {
+    let mvar_id = goal.mvar_id().clone();
+    m.with_mvar_context(&mvar_id, |m| {
+        if config.verbose() {
+            let gm = goal_diag_to_message_data(m, goal, config, rings, "Goal diagnostics", true)?;
+            let r = m!(MessageData::of_goal(goal.mvar_id().clone()), "\n", gm);
+            slean_core::rt::trace::TraceM::add_message_context(m, r)
+        } else {
+            Ok(MessageData::of_goal(goal.mvar_id().clone()))
+        }
+    })
+}
+
+// C entry signatures (owned arguments where the compiled code passes them owned).
+
+/// `Goal.ppENodeRef`'s C entry signature.
+pub fn entry_goal_pp_enode_ref(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<MessageData> {
+    goal_pp_enode_ref(m, goal, &e)
+}
+
+/// `Goal.ppState`'s C entry signature.
+pub fn entry_goal_pp_state(m: &mut MetaM<'_>, goal: &Goal) -> Res<MessageData> {
+    goal_pp_state(m, goal)
+}
+
+/// `ppGoals`'s C entry signature.
+pub fn entry_pp_goals(m: &mut MetaM<'_>, goals: &List<Goal>) -> Res<MessageData> {
+    pp_goals(m, goals)
+}
+
+/// `ppExprArray`'s C entry signature.
+pub fn entry_pp_expr_array(
+    cls: Name,
+    header: LString,
+    es: LArray<Expr>,
+    cls_elem: Name,
+    collapsed: bool,
+) -> MessageData {
+    let es: Vec<Expr> = es.iter().cloned().collect();
+    pp_expr_array(&cls, header.as_str(), &es, &cls_elem, collapsed)
+}
+
+/// `isSupportApp`'s C entry signature.
+pub fn entry_is_support_app(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
+    is_support_app(m, &e)
+}
+
+/// `ppEqc`'s C entry signature.
+pub fn entry_pp_eqc(eqc: List<Expr>, children: LArray<MessageData>) -> MessageData {
+    let eqc: Vec<Expr> = eqc.iter().cloned().collect();
+    pp_eqc(&eqc, children.iter().cloned().collect())
+}
+
+/// `Arith.Cutsat.pp?`'s C entry signature.
+pub fn entry_cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> {
+    cutsat_pp_q(m, goal)
+}
+
+/// `goalDiagToMessageData`'s C entry signature.
+pub fn entry_goal_diag_to_message_data(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    config: Config,
+    rings: &Rings,
+    header: LString,
+    collapsed_main: bool,
+) -> Res<MessageData> {
+    goal_diag_to_message_data(m, goal, &config, rings, header.as_str(), collapsed_main)
+}
+
+/// `goalToMessageData`'s C entry signature.
+pub fn entry_goal_to_message_data(
+    m: &mut MetaM<'_>,
+    goal: Goal,
+    config: Config,
+    rings: Rings,
+) -> Res<MessageData> {
+    goal_to_message_data(m, &goal, &config, &rings)
+}
+
+/// `isGadget declName` (private, `PP.lean`).
+pub fn is_gadget(decl_name: &lean_types::init::prelude::Name) -> bool {
+    decl_name == NESTED_DECIDABLE.get() || decl_name == LEFT_INV.get()
+}
+
+/// `isBuiltin declName` (private, `PP.lean`).
+pub fn is_builtin(decl_name: &lean_types::init::prelude::Name) -> bool {
+    decl_name == ITE.get() || decl_name == DITE.get() || decl_name == CAST.get()
+}
+
+/// `pushMsg m` (private): the report's next message.
+fn push_msg(out: &mut Vec<MessageData>, msg: MessageData) {
+    out.push(msg);
+}
+
+/// `ppCutsat` (private): cutsat's assignment, when complete.
+fn pp_cutsat(m: &mut MetaM<'_>, goal: &Goal, out: &mut Vec<MessageData>) -> Res<()> {
+    if let Some(msg) = cutsat_pp_q(m, goal)?.get() {
+        push_msg(out, msg.clone());
+    }
+    Ok(())
+}
+
+/// `ppLinarith` (private): linarith's report.
+fn pp_linarith(m: &mut MetaM<'_>, goal: &Goal, out: &mut Vec<MessageData>) -> Res<()> {
+    if let Some(msg) = crate::arith::linear::pp::pp_q(m, goal)? {
+        push_msg(out, msg);
+    }
+    Ok(())
+}
+
+/// `ppCommRing rings` (private): the rings' report.
+fn pp_comm_ring(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    rings: &Rings,
+    out: &mut Vec<MessageData>,
+) -> Res<()> {
+    if let Some(msg) =
+        lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(m, goal, rings)?.get()
+    {
+        push_msg(out, msg.clone());
+    }
+    Ok(())
+}
+
+/// `ppAC` (private): the AC solver's report.
+fn pp_ac(m: &mut MetaM<'_>, goal: &Goal, out: &mut Vec<MessageData>) -> Res<()> {
+    if let Some(msg) = crate::ac::pp::pp_q(m, goal)? {
+        push_msg(out, msg);
+    }
+    Ok(())
+}

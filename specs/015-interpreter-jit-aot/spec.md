@@ -1,0 +1,49 @@
+**ID**: `015-interpreter-jit-aot` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: IR · **Builds on**: spec 001
+
+# The IR interpreter, JIT and AOT
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpreter.cpp`): `#eval`, `[init]` declarations, macros and elaborators defined in the file being elaborated, Lake's lakefiles. A JIT (Cranelift) and ahead-of-time libraries can run the same IR as native code. Users see the interpreter only through results and error messages, so those must be Lean's. The JIT and AOT are speed options and must never change what a program prints.
+
+## Terms
+
+- **Interpreter mode**: the default; slean-ir interprets IR bodies and calls native code for compiled declarations.
+- **JIT**: `SLEAN_JIT=1`; hot declarations are compiled with Cranelift (`SLEAN_JIT_THRESHOLD` calls, default as documented in slean-ir).
+- **AOT library**: a shared library of compiled modules built by slean-build, loaded by default (`SLEAN_AOT=0` turns it off).
+
+## Requirements
+
+- **FR1 — Lean's results and errors.** In every mode, evaluation MUST produce the results, output and error messages that Lean's C++ interpreter produces, including its messages for missing native implementations (`Could not find native implementation of external declaration '<name>'`).
+- **FR2 — Heartbeats.** On a reference-stable command, evaluation MUST NOT charge more heartbeats than Lean does (spec 001 FR5); charging fewer is allowed. The JIT and AOT charge statically.
+- **FR3 — JIT is opt-in.** The JIT MUST run only when `SLEAN_JIT=1`. With it on, every result MUST be what interpreter mode gives (FR1). It becomes the default only once its Mathlib run is identical and not slower than without it (DEC-1).
+- **FR4 — AOT is on by default.** AOT libraries MUST be built and loaded unless `SLEAN_AOT=0`, and with `SLEAN_AOT=0` they MUST NOT be loaded. Every result MUST be what interpreter mode gives (FR1).
+- **FR5 — JIT constants by reference.** A constant the JIT loads from the interpreter's environment MUST be taken as a new reference and marked multi-threaded, never marked persistent: marking an object persistent while another thread holds it deadlocks.
+- **FR6 — Extern constants without a C entry.** A call of a nullary extern declaration that has no C entry for the native backend (an `[init]` or `meta` declaration) MUST go through the interpreter's constant evaluation, as interpreter mode does.
+- **FR7 — AOT updates never block a build.** Without `--aot`, `slean build` MUST return once its modules are built and leave the AOT library update to a background process; an update superseded by a newer build MUST stop before replacing anything, updates MUST run one at a time, and the library and its manifests MUST be replaced by renames, so that a process loading them sees a consistent library. A module changed since the library was built keeps it from being loaded where that module is imported, and such a process runs in the interpreter (FR1). An update relinks only an overlay of the objects that changed since the base library was linked, and relinks the base (whose identity import images key on) only when it is missing, was built by another compiler, or the overlay would hold more than a tenth of the objects (at least 64). `--aot` builds the libraries in the foreground.
+- **FR8 — Overlay libraries.** A package's AOT library MAY have an overlay: `library.overlay`, in `library`'s format, naming a small library of the modules relinked since the base. An imported module MUST use the overlay's object when its IR hash is the overlay's entry, else the base's; each library MUST be loaded only when one of its own members is imported and every imported member is current, the overlay before the base so that its symbols interpose.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `oracle lean-tests` | integration |
+| FR2 | `oracle heartbeats` | integration |
+| FR3 | slean-ir `interp::jit_switch_tests::jit_is_off_unless_slean_jit_is_one`; `oracle lean-tests` with `SLEAN_JIT=1`; `oracle mathlib-modules --strict` with `SLEAN_JIT=1` (Dec 9, main b060912a: 8,713/8,713, 0 regressions against the default, 2,719 s against 1,636 s) | unit, integration, corpus |
+| FR4 | slean-build `aot::tests::aot_is_on_unless_slean_aot_is_zero`; `oracle lean-tests`; `oracle mathlib-modules` | unit, integration, corpus |
+| FR5 | TODO: a unit test in which two threads use a JIT-loaded constant while another loads it | unit |
+| FR6 | `oracle lean-tests` (tests/pkg/user_attr, with `SLEAN_JIT=1 SLEAN_JIT_THRESHOLD=1`) | integration |
+| FR7 | slean-build `aot::tests::newer_generations_supersede_older_updates` and `aot::tests::edits_go_to_the_overlay_and_the_base_stays`; the touched-file and no-op `slean build` times on Mathlib, AOT on and off (commit of record) | unit, benchmark |
+| FR8 | slean-ir `jit::aot::tests::overlay_members_interpose_on_the_base` | unit |
+
+## Decision log
+
+### DEC-1 — AOT on by default, the JIT opt-in
+
+AOT libraries are on by default: vjeux, Dec 9: "Yes make it the default", after the AOT variant matched the default on all 8,713 Mathlib modules with 0 regressions, at 12% less CPU than the reference, and passed lean-bench item by item (spec 001 FR8). The JIT stays opt-in (`SLEAN_JIT=1`) until its Mathlib run is identical and not slower than without it, the bar ported code meets (more than 2% slower gets fixed or switched off). Its Dec 9 run (main b060912a, `--strict`) was identical, 8,713/8,713 with every one of the JIT log's 1,584,785 lines a success, but took 2,719 s against 1,636 s without it (+66%); it was the default for one commit (bf2a3783) and was switched back. Interpreter mode stays available (`SLEAN_AOT=0`) and is checked nightly. Dec 9, 2026.
+
+### DEC-2 — Unsafe stays only where machine code is involved
+
+Under SAFETY.md, the interpreter and the C API move onto lean-obj's safe API and tier-2 glue. Only the JIT/AOT code paths and one tier-1 primitive (calling a native symbol with a signature known at run time) keep `unsafe`. 2026-12-08.

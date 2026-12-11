@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.Cases", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.Cases":2},"ctor":"Lean.Meta.Grind.CasesEntry.mk","field_reads":{},"fields":["declName","eager"],"matched_by":{}}],"type":"Lean.Meta.Grind.CasesEntry"}
+]}

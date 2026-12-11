@@ -1,0 +1,25 @@
+[package]
+name = "slean-tactic"
+description = "Lean's tactic framework and built-in tactics (Lean.Elab.Tactic, Lean.Meta.Tactic) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; tactics track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-meta = { path = "../slean-meta" }
+slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
+slean-simp = { path = "../slean-simp" }
+slean-env = { path = "../slean-env" }
+slean-linter = { path = "../slean-linter" }
+# The shared configuration elaborator (`declare_config_elab`, spec 002 FR20).
+slean-elab = { path = "../slean-elab" }
+slean-parser = { path = "../slean-parser" }

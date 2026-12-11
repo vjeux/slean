@@ -1,0 +1,382 @@
+//! Lean/Util/Path.lean: module names and file paths (`modToFilePath`, `moduleNameOfFileName`),
+//! search path lookups (`SearchPath.findRootWithExt`/`findWithExt`/`findModuleWithExt`,
+//! `findLean`), the search paths read from the environment, and `getBuildDir`. The path
+//! operations are `System.FilePath`'s on Unix (one separator, `/`). `findOLean` and
+//! `initSearchPath` (the search path and cache references), `findAllWithExt`,
+//! `forEachModuleInDir`, `getLibDir` and `findSysroot` stay Lean's.
+
+use lean_calls::init::data::to_string::name::to_string as name_to_string;
+use lean_calls::init::system::io::{app_dir, current_dir, get_env, is_dir, path_exists, real_path};
+use lean_obj::LString;
+use lean_types::List;
+use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::prelude::*;
+
+type LOption<T> = lean_types::Option<T>;
+
+// `System.FilePath` on Unix.
+
+fn fp(s: &str) -> FilePath {
+    FilePath::mk(LString::new(s))
+}
+/// `p / sub`: `sub` when it is absolute.
+fn join(p: &str, sub: &str) -> String {
+    if sub.starts_with('/') {
+        sub.to_owned()
+    } else {
+        format!("{p}/{sub}")
+    }
+}
+/// `FilePath.parent p`.
+fn parent(s: &str) -> Option<&str> {
+    let last = s.rfind('/');
+    if s.starts_with('/') {
+        if s.len() == 1 {
+            None
+        } else if last == Some(0) {
+            Some("/")
+        } else {
+            last.map(|i| &s[..i])
+        }
+    } else {
+        last.map(|i| &s[..i])
+    }
+}
+/// `FilePath.fileName p`.
+fn file_name(s: &str) -> Option<&str> {
+    let last = match s.rfind('/') {
+        Some(i) => &s[i + 1..],
+        None => s,
+    };
+    if last.is_empty() || last == "." || last == ".." {
+        None
+    } else {
+        Some(last)
+    }
+}
+/// `FilePath.withFileName p fname`.
+fn with_file_name(s: &str, fname: &str) -> String {
+    match parent(s) {
+        None => fname.to_owned(),
+        Some(p) => join(p, fname),
+    }
+}
+/// `FilePath.addExtension p ext`.
+fn add_extension(s: &str, ext: &str) -> String {
+    match file_name(s) {
+        None => s.to_owned(),
+        Some(f) => with_file_name(
+            s,
+            &if ext.is_empty() {
+                f.to_owned()
+            } else {
+                format!("{f}.{ext}")
+            },
+        ),
+    }
+}
+/// `FilePath.fileStem p`.
+fn file_stem(s: &str) -> Option<&str> {
+    file_name(s).map(|f| match f.rfind('.') {
+        Some(0) | None => f,
+        Some(i) => &f[..i],
+    })
+}
+/// `FilePath.withExtension p ext`.
+fn with_extension(s: &str, ext: &str) -> String {
+    match file_stem(s) {
+        None => s.to_owned(),
+        Some(stem) => with_file_name(
+            s,
+            &if ext.is_empty() {
+                stem.to_owned()
+            } else {
+                format!("{stem}.{ext}")
+            },
+        ),
+    }
+}
+/// `SearchPath.parse s`: split at `:`, empty entries kept.
+fn parse_search_path(s: &str) -> Vec<FilePath> {
+    s.split(':').map(fp).collect()
+}
+
+// Names.
+
+/// `Name.getRoot n`.
+fn get_root(n: &Name) -> Name {
+    let mut n = n.clone();
+    loop {
+        let p = match n.view() {
+            NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
+            _ => return n,
+        };
+        if matches!(p.view(), NameView::Anonymous) {
+            return n;
+        }
+        n = p;
+    }
+}
+fn root_string(m: &Name) -> String {
+    name_to_string(get_root(m), false).as_str().to_owned()
+}
+/// `modToFilePath.go base mod`; `None` on a numeric component (the original panics).
+fn mod_path(base: &str, m: &Name) -> Option<String> {
+    match m.view() {
+        NameView::Anonymous => Some(base.to_owned()),
+        NameView::Str { pre, str } => Some(join(&mod_path(base, pre)?, str.as_str())),
+        _ => None,
+    }
+}
+
+/// `modToFilePath base mod ext`.
+pub fn mod_to_file_path(base: &FilePath, m: Name, ext: &LString) -> FilePath {
+    match mod_path(base.to_string().as_str(), &m) {
+        Some(p) => fp(&add_extension(&p, ext.as_str())),
+        None => crate::exports::lean_util_path::originals::mod_to_file_path(base, m, ext),
+    }
+}
+fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
+    let pkg = root_string(m);
+    sp.iter()
+        .find(|p| {
+            let d = join(p.to_string().as_str(), &pkg);
+            is_dir(&fp(&d)) || path_exists(&fp(&add_extension(&d, ext)))
+        })
+        .cloned()
+}
+/// `SearchPath.findRootWithExt sp ext mod`: the first entry with a directory or file for the
+/// module's root package.
+pub fn find_root_with_ext(
+    sp: List<FilePath>,
+    ext: &LString,
+    m: &Name,
+) -> Result<LOption<FilePath>, IoError> {
+    Ok(LOption::from_option(find_root(&sp, ext.as_str(), m)))
+}
+fn find_with(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<String> {
+    let root = find_root(sp, ext, m)?;
+    mod_path(root.to_string().as_str(), m).map(|p| add_extension(&p, ext))
+}
+/// `SearchPath.findWithExt sp ext mod` (the file need not exist).
+pub fn find_with_ext(
+    sp: List<FilePath>,
+    ext: &LString,
+    m: Name,
+) -> Result<LOption<FilePath>, IoError> {
+    match find_root(&sp, ext.as_str(), &m) {
+        None => Ok(LOption::none()),
+        Some(root) => Ok(LOption::some(mod_to_file_path(&root, m, ext))),
+    }
+}
+/// `SearchPath.findModuleWithExt sp ext mod`: `findWithExt` when the file exists.
+pub fn find_module_with_ext(
+    sp: List<FilePath>,
+    ext: &LString,
+    m: Name,
+) -> Result<LOption<FilePath>, IoError> {
+    let r = find_with_ext(sp, ext, m)?;
+    Ok(match r.get() {
+        Some(p) if path_exists(p) => LOption::some(p.clone()),
+        _ => LOption::none(),
+    })
+}
+/// `findLean sp mod`.
+pub fn find_lean(sp: List<FilePath>, m: Name) -> Result<FilePath, IoError> {
+    if let Some(p) = find_with(&sp, "lean", &m) {
+        return Ok(fp(&p));
+    }
+    let pkg = root_string(&m);
+    let entries: Vec<String> = sp
+        .iter()
+        .map(|p| p.to_string().as_str().to_owned())
+        .collect();
+    Err(IoError::user_error(LString::new(&format!(
+        "unknown module prefix '{pkg}'\n\nNo directory '{pkg}' or file '{pkg}.lean' in the search path entries:\n{}",
+        entries.join("\n")
+    ))))
+}
+/// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first.
+pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, IoError> {
+    match get_env(&LString::new("LEAN_PATH")).get() {
+        None => Ok(sp),
+        Some(v) => {
+            let mut all = parse_search_path(v.as_str());
+            all.extend(sp.iter().cloned());
+            Ok(List::from_vec(all))
+        }
+    }
+}
+/// `getSrcSearchPath`: `LEAN_SRC_PATH`, then `<appDir>/../src/lean/lake` and `<appDir>/../src/lean`.
+pub fn get_src_search_path() -> Result<List<FilePath>, IoError> {
+    let mut all = match get_env(&LString::new("LEAN_SRC_PATH")).get() {
+        Some(v) => parse_search_path(v.as_str()),
+        None => Vec::new(),
+    };
+    let dir = app_dir()?;
+    let src = join(&join(&join(dir.to_string().as_str(), ".."), "src"), "lean");
+    all.push(fp(&join(&src, "lake")));
+    all.push(fp(&src));
+    Ok(List::from_vec(all))
+}
+/// `getBuildDir`: the parent of the binary's directory; a root directory panics as the original
+/// does.
+pub fn get_build_dir() -> Result<FilePath, IoError> {
+    let dir = app_dir()?;
+    match parent(dir.to_string().as_str()) {
+        Some(p) => Ok(fp(p)),
+        // `get!` on a root directory: the original panics.
+        None => crate::exports::lean_util_path::originals::get_build_dir()
+            .map_err(|e| IoError::from_obj(e.into_obj())),
+    }
+}
+/// `realPathNormalized p` (`normalize` is the identity on Unix).
+pub fn real_path_normalized(p: FilePath) -> Result<FilePath, IoError> {
+    real_path(p)
+}
+fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name, IoError> {
+    let fname = real_path(fname.clone())?;
+    let root = match root_dir {
+        Some(r) => r.clone(),
+        None => current_dir()?,
+    };
+    let root = real_path(root)?;
+    let mut root = root.to_string().as_str().to_owned();
+    if !root.ends_with('/') {
+        root.push('/');
+    }
+    let f = fname.to_string().as_str();
+    if !f.starts_with(&root) {
+        return Err(IoError::user_error(LString::new(&format!(
+            "input file '{f}' must be contained in root directory ({root})"
+        ))));
+    }
+    let suffix = with_extension(&f[root.len()..], "");
+    Ok(suffix
+        .split('/')
+        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c))))
+}
+/// `moduleNameOfFileName fname rootDir`: the path below the root directory (the current one by
+/// default), without its extension, as a name.
+pub fn module_name_of_file_name(
+    fname: FilePath,
+    root_dir: LOption<FilePath>,
+) -> Result<Name, IoError> {
+    module_name_of(&fname, root_dir.get())
+}
+/// `searchModuleNameOfFileName fname rootDirs`: the first root directory containing the file.
+pub fn search_module_name_of_file_name(
+    fname: FilePath,
+    root_dirs: &List<FilePath>,
+) -> Result<LOption<Name>, IoError> {
+    for r in root_dirs.iter() {
+        if let Ok(n) = module_name_of(&fname, Some(r)) {
+            return Ok(LOption::some(n));
+        }
+    }
+    Ok(LOption::none())
+}
+/// `FilePath.addExtension p ext` on a `FilePath`.
+pub fn file_path_add_extension(p: &FilePath, ext: &str) -> FilePath {
+    fp(&add_extension(p.to_string().as_str(), ext))
+}
+/// `FilePath.withExtension p ext` on a `FilePath`.
+pub fn file_path_with_extension(p: &FilePath, ext: &str) -> FilePath {
+    fp(&with_extension(p.to_string().as_str(), ext))
+}
+
+// ----- The library directory, the search path reference and `findOLean` -----
+
+/// `Internal.isStage0 ()`: `lean_internal_is_stage0`, lean.h's inline constant `LEAN_IS_STAGE0`
+/// (as in slean-rt-core), false outside a stage-0 build.
+fn is_stage0(_u: lean_obj::Obj) -> bool {
+    false
+}
+
+fn search_path_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
+    lean_obj::monad::LeanRef::new(lean_calls::lean::util::path::SEARCH_PATH_REF.get().clone())
+        .expect("searchPathRef: an IO.Ref")
+}
+
+fn olean_root_cache_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
+    lean_obj::monad::LeanRef::new(
+        lean_calls::lean::util::path::OLEAN_ROOT_CACHE_REF
+            .get()
+            .clone(),
+    )
+    .expect("oleanRootCacheRef: an IO.Ref")
+}
+
+/// `getLibDir leanSysroot`: `<sysroot>/lib/lean` (`<sysroot>/../stage1/lib/lean` for a stage0
+/// executable).
+pub fn get_lib_dir(sysroot: FilePath) -> Result<FilePath, IoError> {
+    let mut build_dir = sysroot.to_string().as_str().to_owned();
+    if is_stage0(lean_obj::Obj::boxed(0)) {
+        build_dir = join(&join(&build_dir, ".."), "stage1");
+    }
+    Ok(fp(&join(&join(&build_dir, "lib"), "lean")))
+}
+
+/// `getBuiltinSearchPath leanSysroot`: `[← getLibDir leanSysroot]`.
+pub fn get_builtin_search_path(sysroot: FilePath) -> Result<List<FilePath>, IoError> {
+    Ok(List::from_vec(vec![get_lib_dir(sysroot)?]))
+}
+
+/// `initSearchPath leanSysroot sp`: `sp`, then `LEAN_PATH`'s entries, then the builtin path.
+pub fn init_search_path(sysroot: FilePath, sp: List<FilePath>) -> Result<lean_obj::Obj, IoError> {
+    let rest = add_search_path_from_env(get_builtin_search_path(sysroot)?)?;
+    let mut all: Vec<FilePath> = sp.iter().cloned().collect();
+    all.extend(rest.iter().cloned());
+    search_path_ref().set(List::from_vec(all).into_obj());
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// `initSearchPathInternal` (private, `lean_init_search_path`): from `getBuildDir`.
+pub fn init_search_path_internal() -> Result<lean_obj::Obj, IoError> {
+    init_search_path(get_build_dir()?, List::nil())
+}
+
+fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
+    let (mut a, mut b) = (a.iter(), b.iter());
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => return true,
+            (Some(x), Some(y)) if x.to_string().as_str() == y.to_string().as_str() => {}
+            _ => return false,
+        }
+    }
+}
+
+/// `findOLean mod`: through the root-package cache (`oleanRootCacheRef`), valid while the search
+/// path is the one it was resolved against; an unknown package is reported by the original.
+pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
+    use lean_types::{Prod, ProdApi};
+    type Cache = List<Prod<Name, FilePath>>;
+    let sp = List::<FilePath>::from_obj(search_path_ref().get());
+    let pkg = get_root(&m);
+    let cached = Prod::<List<FilePath>, Cache>::from_obj(olean_root_cache_ref().get());
+    let cache: Cache = if search_path_eq(cached.fst(), &sp) {
+        cached.snd().clone()
+    } else {
+        List::nil()
+    };
+    let ext = LString::new("olean");
+    if let Some(e) = cache
+        .iter()
+        .find(|e| lean_calls::init::prelude::name_beq(e.fst(), &pkg))
+    {
+        return Ok(mod_to_file_path(e.snd(), m, &ext));
+    }
+    match find_root(&sp, "olean", &m) {
+        Some(root) => {
+            let entry = Prod::new(pkg, root.clone());
+            let cache = List::cons(entry, cache);
+            olean_root_cache_ref().set(Prod::new(sp, cache).into_obj());
+            Ok(mod_to_file_path(&root, m, &ext))
+        }
+        None => crate::exports::lean_util_path::originals::find_olean(m)
+            .map_err(|e| IoError::from_obj(e.into_obj())),
+    }
+}

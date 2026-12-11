@@ -1,0 +1,23 @@
+[package]
+name = "slean-elab-do"
+description = "Lean's do-notation elaborator (Lean.Elab.Do, Lean.Elab.BuiltinDo) in Rust over lean-types (PORT-DESIGN.md; elab-do track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+# Traces (`trace[cls] msg`) on the monad handles.
+slean-core = { path = "../slean-core" }
+# MetaOps (mkFreshFVarId) for the local-context combinators.
+slean-meta = { path = "../slean-meta" }

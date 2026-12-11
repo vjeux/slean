@@ -1,0 +1,16 @@
+exit 0 stdout "hello world\n" stderr ""
+exit 3 stdout "out\n" stderr "err\n"
+exit 137 stdout "" stderr ""
+exit 0 stdout "[a][]\n" stderr ""
+exit 0 stdout "ONLY=1\n" stderr ""
+exit 0 stdout "/\n" stderr ""
+"through a pipe\nand a second line\n" exit 0
+running: true
+killed: exit 137
+group: "ready\n"
+killed group: exit 137
+exit 255 stdout "group: \"ready\\n\"\nkilled group: exit 137\n" stderr "could not execute external process 'slean-no-such-command'\n"
+exit 255 stdout "group: \"ready\\n\"\nkilled group: exit 137\nexit 255 stdout \"group: \\\"ready\\\\n\\\"\\nkilled group: exit 137\\n\" stderr \"could not execute external process 'slean-no-such-command'\\n\"\n" stderr "could not change directory to /slean-no-such-dir\n"
+run: process 'false' exited with code 1
+stderr:
+

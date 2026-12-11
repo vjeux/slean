@@ -1,0 +1,378 @@
+//! The on-disk layout of a database file.
+//!
+//! ```text
+//! header (4096 bytes)  magic "SLEANDB1", format version, Lean version and githash,
+//!                      section table: (id u32, 0 u32, offset u64, len u64) per section
+//! sections             4096-byte aligned, little-endian
+//! ```
+
+use crate::error::{Error, Result};
+
+pub const MAGIC: &[u8; 8] = b"SLEANDB1";
+pub const VERSION: u32 = 3;
+pub const HEADER_SIZE: usize = 4096;
+pub const ALIGN: usize = 4096;
+pub const NONE: u32 = u32::MAX;
+
+/// Section ids.
+pub mod sec {
+    /// A frozen slean-term store (`Frozen::to_bytes`): every name, and the terms of every
+    /// type and non-theorem value.
+    pub const TERMS: u32 = 1;
+    /// [`super::ModuleRec`] per module, in Lean's module order for the roots.
+    pub const MODULES: u32 = 2;
+    /// (module index, flags) per import, flags: 1 importAll, 2 isExported, 4 isMeta.
+    pub const IMPORTS: u32 = 3;
+    /// [`super::ConstRec`] per constant record.
+    pub const CONSTS: u32 = 4;
+    /// Variable-length constant data, `u32`s (see `ConstRec::extra`).
+    pub const EXTRA: u32 = 5;
+    /// Per `NameId`: first constant record with that name, plus one (0 = none).
+    pub const NAME_FIRST: u32 = 6;
+    /// `u64` byte offsets of the proof blobs, one more than the number of proofs.
+    pub const PROOF_OFFSETS: u32 = 7;
+    /// Proof blobs (see `crate::proof`).
+    pub const PROOFS: u32 = 8;
+    /// Root modules the database was built for (module indices, `u32`).
+    pub const ROOTS: u32 = 9;
+    /// Instance index (`Lean.Meta.instanceExtension`): [`super::InstRec`] per entry, in
+    /// module order then entry order.
+    pub const INST_ENTRIES: u32 = 20;
+    /// The keys of the entries ([`crate::dtree::KeyRec`]).
+    pub const INST_KEYS: u32 = 21;
+    /// `synthOrder` of the entries (`u32`).
+    pub const INST_SYNTH: u32 = 22;
+    /// The trie of the global entries ([`crate::dtree::NodeRec`]) and its arrays (`u32`).
+    pub const INST_NODES: u32 = 23;
+    pub const INST_CHILDREN: u32 = 24;
+    pub const INST_VALUES: u32 = 25;
+    pub const INST_MODS: u32 = 26;
+    pub const INST_ROOTS: u32 = 27;
+    /// Default instances (`Lean.Meta.defaultInstanceExtension`): [`super::DefaultRec`].
+    pub const INST_DEFAULTS: u32 = 28;
+    /// Simp sets: [`super::SimpSetRec`] per set (extensions whose entries are `SimpEntry`s).
+    pub const SIMP_SETS: u32 = 30;
+    /// [`super::SimpRec`] per entry, set by set, each in module order then entry order.
+    pub const SIMP_ENTRIES: u32 = 31;
+    pub const SIMP_KEYS: u32 = 32;
+    /// Universe parameter names of theorems, theorem names of `toUnfoldThms` (`u32`).
+    pub const SIMP_EXTRA: u32 = 33;
+    /// The pre and post tries of every set, in shared arrays.
+    pub const SIMP_NODES: u32 = 34;
+    pub const SIMP_CHILDREN: u32 = 35;
+    pub const SIMP_VALUES: u32 = 36;
+    pub const SIMP_MODS: u32 = 37;
+    pub const SIMP_ROOTS: u32 = 38;
+    /// 128-bit fingerprints (`u128`, little-endian) of every name, level and expression of the
+    /// term store, by id (0 for unused expression slots).
+    pub const FP_NAMES: u32 = 40;
+    pub const FP_LEVELS: u32 = 41;
+    pub const FP_EXPRS: u32 = 42;
+    /// Per constant record: interface fingerprint, then body fingerprint (`u128` each).
+    pub const FP_CONSTS: u32 = 43;
+    /// `u32`: the fingerprint serialization version (`fp::FP_VERSION`).
+    pub const FP_META: u32 = 44;
+    /// Extension names (`NameId`, `u32`), in order of first appearance.
+    pub const EXT_NAMES: u32 = 45;
+    /// Per module: first [`super::ExtArrayRec`] and count (`u32` pairs).
+    pub const EXT_MODS: u32 = 46;
+    /// [`super::ExtArrayRec`] per module and extension with entries (the module's private part).
+    pub const EXT_ARRAYS: u32 = 47;
+    /// Fingerprint of every entry (`u128`), array by array.
+    pub const EXT_FPS: u32 = 48;
+}
+
+/// A module.
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct ModuleRec {
+    pub name: u32,
+    pub imports_off: u32,
+    pub imports_len: u32,
+    pub consts_off: u32,
+    pub consts_len: u32,
+    /// Bit 0: `ModuleData.isModule`.
+    pub flags: u32,
+    pub _pad: [u32; 2],
+}
+
+/// Constant kinds (`ConstantInfo` constructor order).
+pub mod kind {
+    pub const AXIOM: u8 = 0;
+    pub const DEFN: u8 = 1;
+    pub const THM: u8 = 2;
+    pub const OPAQUE: u8 = 3;
+    pub const QUOT: u8 = 4;
+    pub const INDUCT: u8 = 5;
+    pub const CTOR: u8 = 6;
+    pub const REC: u8 = 7;
+}
+
+/// `ConstRec::flags`.
+pub mod flag {
+    pub const UNSAFE: u8 = 1;
+    pub const IS_REC: u8 = 2;
+    pub const IS_REFLEXIVE: u8 = 4;
+    pub const K: u8 = 8;
+}
+
+/// `ConstRec::vis`: which parts of its module hold this version of the constant.
+pub mod vis {
+    /// The private part (`.olean.private`, or the only part of a non-`module` file).
+    pub const PRIVATE: u8 = 1;
+    /// The exported part (`.olean` of a `module` file).
+    pub const EXPORTED: u8 = 2;
+}
+
+/// A constant (one version of it: a module's exported and private parts can differ).
+///
+/// `extra` points into the `EXTRA` section: the universe parameter names
+/// (`n, names...`), then per kind:
+/// - definition, theorem, opaque: `n, all...`
+/// - inductive: `numParams, numIndices, n, all..., n, ctors..., numNested`
+/// - constructor: `induct, cidx, numParams, numFields`
+/// - recursor: `n, all..., numParams, numIndices, numMotives, numMinors, n, (ctor, nfields, rhs)...`
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct ConstRec {
+    /// `NameId`.
+    pub name: u32,
+    pub module: u32,
+    /// `ExprId` of the type.
+    pub ty: u32,
+    /// Definitions and opaques: `ExprId` of the value; theorems: proof index; else `NONE`.
+    pub value: u32,
+    pub extra: u32,
+    /// Next record with the same name, or `NONE`.
+    pub next: u32,
+    /// `ReducibilityHints.regular` height.
+    pub hints: u32,
+    pub kind: u8,
+    pub flags: u8,
+    /// Definitions: safety (0 unsafe, 1 safe, 2 partial) | hints kind << 2 (0 opaque,
+    /// 1 abbrev, 2 regular). Quotients: kind.
+    pub misc: u8,
+    pub vis: u8,
+}
+
+const _: () = assert!(std::mem::size_of::<ConstRec>() == 32);
+const _: () = assert!(std::mem::size_of::<ModuleRec>() == 32);
+
+pub fn put_u32(out: &mut Vec<u8>, v: u32) {
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+pub fn put_u64(out: &mut Vec<u8>, v: u64) {
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+/// Raw bytes of plain `#[repr(C)]` records.
+pub fn records_bytes<T: Copy>(v: &[T]) -> Vec<u8> {
+    let size = std::mem::size_of_val(v);
+    // SAFETY: `T` is a padding-free `#[repr(C)]` record of integers (asserted sizes).
+    unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, size) }.to_vec()
+}
+
+/// View `b` as records of `T`.
+pub fn records<T: Copy>(b: &[u8]) -> Result<&[T]> {
+    let size = std::mem::size_of::<T>();
+    if b.len() % size != 0 || b.as_ptr() as usize % std::mem::align_of::<T>() != 0 {
+        return Err(Error::Corrupt("misaligned record section".into()));
+    }
+    // SAFETY: aligned, in bounds, and every bit pattern is a valid `T` (integers only).
+    Ok(unsafe { std::slice::from_raw_parts(b.as_ptr() as *const T, b.len() / size) })
+}
+
+/// Assemble a database file from its sections.
+pub fn assemble(lean_version: &str, githash: &str, sections: &[(u32, Vec<u8>)]) -> Vec<u8> {
+    let mut out =
+        Vec::with_capacity(HEADER_SIZE + sections.iter().map(|s| s.1.len() + ALIGN).sum::<usize>());
+    out.extend_from_slice(MAGIC);
+    put_u32(&mut out, VERSION);
+    put_u32(&mut out, 0);
+    let field = |s: &str, n: usize, out: &mut Vec<u8>| {
+        let b = s.as_bytes();
+        let k = b.len().min(n);
+        out.extend_from_slice(&b[..k]);
+        out.resize(out.len() + n - k, 0);
+    };
+    field(lean_version, 40, &mut out);
+    field(githash, 40, &mut out);
+    put_u32(&mut out, sections.len() as u32);
+    let table = out.len();
+    out.resize(table + 24 * sections.len(), 0);
+    assert!(out.len() <= HEADER_SIZE, "too many sections");
+    out.resize(HEADER_SIZE, 0);
+    for (i, (id, data)) in sections.iter().enumerate() {
+        out.resize(out.len().next_multiple_of(ALIGN), 0);
+        let off = out.len() as u64;
+        let t = table + 24 * i;
+        out[t..t + 4].copy_from_slice(&id.to_le_bytes());
+        out[t + 8..t + 16].copy_from_slice(&off.to_le_bytes());
+        out[t + 16..t + 24].copy_from_slice(&(data.len() as u64).to_le_bytes());
+        out.extend_from_slice(data);
+    }
+    out
+}
+
+/// The parsed header: Lean version, githash, and section ranges by id.
+pub struct Header {
+    pub lean_version: String,
+    pub githash: String,
+    pub sections: Vec<(u32, std::ops::Range<usize>)>,
+}
+
+pub fn parse_header(b: &[u8]) -> Result<Header> {
+    if b.len() < HEADER_SIZE || &b[..8] != MAGIC {
+        return Err(Error::Corrupt("not a slean database".into()));
+    }
+    let u32_at = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+    let u64_at = |o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+    if u32_at(8) != VERSION {
+        return Err(Error::Corrupt(format!(
+            "database format version {} (this build reads {VERSION})",
+            u32_at(8)
+        )));
+    }
+    let cstr = |s: &[u8]| {
+        let end = s.iter().position(|&c| c == 0).unwrap_or(s.len());
+        String::from_utf8_lossy(&s[..end]).into_owned()
+    };
+    let lean_version = cstr(&b[16..56]);
+    let githash = cstr(&b[56..96]);
+    let n = u32_at(96) as usize;
+    let table = 100;
+    if table + 24 * n > HEADER_SIZE {
+        return Err(Error::Corrupt("section table".into()));
+    }
+    let mut sections = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = table + 24 * i;
+        let id = u32_at(t);
+        let off = u64_at(t + 8) as usize;
+        let len = u64_at(t + 16) as usize;
+        if off % ALIGN != 0 || off.checked_add(len).is_none_or(|e| e > b.len()) {
+            return Err(Error::Corrupt(format!("section {id} out of bounds")));
+        }
+        sections.push((id, off..off + len));
+    }
+    Ok(Header {
+        lean_version,
+        githash,
+        sections,
+    })
+}
+
+/// An instance entry (`InstanceEntry`, with its module and position).
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct InstRec {
+    pub module: u32,
+    /// Position among the module's entries of the extension.
+    pub index: u32,
+    /// `ExprId` of `val`.
+    pub val: u32,
+    pub priority: u32,
+    /// `NameId` of `globalName?`, or `NONE`.
+    pub global_name: u32,
+    /// `NameId` of the namespace of a scoped entry, or `NONE` for a global one.
+    pub scoped: u32,
+    pub keys: u32,
+    pub nkeys: u32,
+    pub synth: u32,
+    pub nsynth: u32,
+    /// `AttributeKind`: 0 global, 1 local, 2 scoped.
+    pub attr_kind: u8,
+    /// [`vis`] bits: which parts of the module hold the entry.
+    pub vis: u8,
+    pub _pad: u16,
+    pub _pad2: u32,
+}
+
+/// A default instance (`DefaultInstanceEntry`, with its module and position).
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct DefaultRec {
+    pub module: u32,
+    pub index: u32,
+    pub class_name: u32,
+    pub instance_name: u32,
+    pub priority: u32,
+    pub vis: u32,
+}
+
+const _: () = assert!(std::mem::size_of::<InstRec>() == 48);
+const _: () = assert!(std::mem::size_of::<DefaultRec>() == 24);
+
+/// A simp set: its extension's name, its entries, and the root ranges of its tries.
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct SimpSetRec {
+    pub name: u32,
+    pub first: u32,
+    pub count: u32,
+    pub pre_roots: u32,
+    pub npre: u32,
+    pub post_roots: u32,
+    pub npost: u32,
+    pub _pad: u32,
+}
+
+/// `SimpRec::kind`.
+pub mod simp_kind {
+    pub const THM: u8 = 0;
+    pub const TO_UNFOLD: u8 = 1;
+    pub const TO_UNFOLD_THMS: u8 = 2;
+}
+
+/// `SimpRec::flags`.
+pub mod simp_flag {
+    pub const POST: u8 = 1;
+    pub const PERM: u8 = 2;
+    pub const RFL: u8 = 4;
+    pub const BACKWARD_RFL: u8 = 8;
+    /// `Origin.decl` fields.
+    pub const ORIGIN_POST: u8 = 16;
+    pub const ORIGIN_INV: u8 = 32;
+}
+
+/// A simp entry (`SimpEntry`). Theorems: proof, priority, flags, origin (kind 0 decl, 1 fvar,
+/// 3 other; `name` is its name), keys, universe parameters in `extra`. `toUnfold`: `name`.
+/// `toUnfoldThms`: `name` and the theorems in `extra`.
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct SimpRec {
+    pub set: u32,
+    pub module: u32,
+    pub index: u32,
+    pub kind: u8,
+    pub origin_kind: u8,
+    pub flags: u8,
+    pub _pad: u8,
+    pub proof: u32,
+    pub priority: u32,
+    pub name: u32,
+    pub scoped: u32,
+    pub keys: u32,
+    pub nkeys: u32,
+    pub extra: u32,
+    pub nextra: u32,
+}
+
+const _: () = assert!(std::mem::size_of::<SimpSetRec>() == 32);
+const _: () = assert!(std::mem::size_of::<SimpRec>() == 48);
+
+/// One module's entries of one extension: their fingerprints are
+/// `EXT_FPS[first..first + count]`; `hash` is `fp::ext_entries_fp` of them.
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct ExtArrayRec {
+    pub module: u32,
+    /// Index into `EXT_NAMES`.
+    pub ext: u32,
+    pub first: u32,
+    pub count: u32,
+    pub hash: u128,
+}
+
+const _: () = assert!(std::mem::size_of::<ExtArrayRec>() == 32);

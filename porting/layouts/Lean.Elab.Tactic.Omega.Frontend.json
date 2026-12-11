@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.Tactic.Omega.Frontend", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Omega.Frontend":11},"ctor":"Lean.Elab.Tactic.Omega.MetaProblem.mk","field_reads":{"disjunctions":{"Lean.Elab.Tactic.Omega.Frontend":5},"facts":{"Lean.Elab.Tactic.Omega.Frontend":6},"problem":{"Lean.Elab.Tactic.Omega.Frontend":6},"processedFacts":{"Lean.Elab.Tactic.Omega.Frontend":6}},"fields":["problem","facts","disjunctions","processedFacts"],"matched_by":{"Lean.Elab.Tactic.Omega.Frontend":7}}],"type":"Lean.Elab.Tactic.Omega.MetaProblem"}
+]}

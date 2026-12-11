@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.PreDefinition.Main", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.Elab.PreDefinition.Main","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_PreDefinition_Main"},
+{"boxed":"l_Lean_Elab_addPreDefinitions___boxed","by_library":{"Lean":1,"Mathlib":3},"decl":"Lean.Elab.addPreDefinitions","form":"call","modules":2,"references":4,"symbol":"l_Lean_Elab_addPreDefinitions"}
+]}

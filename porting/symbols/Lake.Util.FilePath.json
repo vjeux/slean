@@ -1,0 +1,6 @@
+{"module": "Lake.Util.FilePath", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Util.FilePath","form":"init","modules":4,"references":4,"symbol":"initialize_Lake_Util_FilePath"},
+{"boxed":null,"by_library":{"Lake":253},"decl":"Lake.joinRelative","form":"call","modules":14,"references":253,"symbol":"l_Lake_joinRelative"},
+{"boxed":null,"by_library":{"Lake":8},"decl":"Lake.mkRelPathString","form":"call","modules":7,"references":8,"symbol":"l_Lake_mkRelPathString"},
+{"boxed":"l_Lake_relPathFrom___boxed","by_library":{"Lake":6},"decl":"Lake.relPathFrom","form":"call","modules":2,"references":6,"symbol":"l_Lake_relPathFrom"}
+]}

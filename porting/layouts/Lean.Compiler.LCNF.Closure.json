@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.Closure", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.Closure":1},"ctor":"Lean.Compiler.LCNF.Closure.Context.mk","field_reads":{"abstract":{"Lean.Compiler.LCNF.Closure":1},"inScope":{"Lean.Compiler.LCNF.Closure":1}},"fields":["inScope","abstract"],"matched_by":{"Lean.Compiler.LCNF.Closure":1}}],"type":"Lean.Compiler.LCNF.Closure.Context"},
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.Closure":8},"ctor":"Lean.Compiler.LCNF.Closure.State.mk","field_reads":{"decls":{"Lean.Compiler.LCNF.Closure":7},"params":{"Lean.Compiler.LCNF.Closure":7},"visited":{"Lean.Compiler.LCNF.Closure":7}},"fields":["visited","params","decls"],"matched_by":{"Lean.Compiler.LCNF.Closure":8}}],"type":"Lean.Compiler.LCNF.Closure.State"}
+]}

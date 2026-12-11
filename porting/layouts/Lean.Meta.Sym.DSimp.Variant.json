@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Sym.DSimp.Variant", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Grind.RegisterSymDSimp":1,"Lean.Meta.Sym.DSimp.Variant":2},"ctor":"Lean.Meta.Sym.DSimp.SymDSimpVariant.mk","field_reads":{"config":{"Lean.Elab.Tactic.Grind.DSimp":1},"post?":{"Lean.Elab.Tactic.Grind.DSimp":1},"pre?":{"Lean.Elab.Tactic.Grind.DSimp":1}},"fields":["pre?","post?","config"],"matched_by":{"Lean.Elab.Tactic.Grind.DSimp":1}}],"type":"Lean.Meta.Sym.DSimp.SymDSimpVariant"},
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Grind.RegisterSymDSimp":1,"Lean.Meta.Sym.DSimp.Variant":2},"ctor":"Lean.Meta.Sym.DSimp.SymDSimpVariantEntry.mk","field_reads":{"name":{"Lean.Meta.Sym.DSimp.Variant":1},"variant":{"Lean.Meta.Sym.DSimp.Variant":1}},"fields":["name","variant"],"matched_by":{"Lean.Meta.Sym.DSimp.Variant":1}}],"type":"Lean.Meta.Sym.DSimp.SymDSimpVariantEntry"}
+]}

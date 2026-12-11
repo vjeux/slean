@@ -1,0 +1,228 @@
+//! What the native `lake build` must leave to Lean's Lake (spec 031): plans that slean-build does
+//! not build as Lake would are refused at plan time, before anything is built or written.
+//! Planning reads the workspace's configurations and module headers only, so no toolchain runs.
+
+use slean_build::lake::build::{Plan, Toolchain};
+use slean_build::lake::workspace::Workspace;
+use std::path::{Path, PathBuf};
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn fresh(tag: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("slean-plan-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    root
+}
+
+/// A toolchain that is never run (planning does not start `lean`).
+fn toolchain() -> Toolchain {
+    Toolchain {
+        sysroot: PathBuf::from("/nonexistent"),
+        lean: PathBuf::from("/nonexistent/bin/lean"),
+        lake: PathBuf::from("/nonexistent/bin/lake"),
+        version: "4.36.0".into(),
+        githash: String::new(),
+        target: String::new(),
+    }
+}
+
+fn plan(dir: &Path, targets: &[&str]) -> Result<Plan, String> {
+    let ws = Workspace::load(dir, Path::new("/nonexistent/bin/lake")).map_err(|e| e.0)?;
+    let targets: Vec<String> = targets.iter().map(|t| t.to_string()).collect();
+    Plan::new(ws, toolchain(), &targets)
+}
+
+/// spec 031 FR6: an import that several packages provide (tests/pkg/mod_clash) is refused: Lake
+/// builds every provider and compares their disambiguation hashes, slean-build would build one.
+#[test]
+fn imports_provided_by_several_packages_go_to_lake() {
+    let root = fresh("clash");
+    for dep in ["depA", "depB"] {
+        write(
+            &root.join(dep).join("lakefile.toml"),
+            "name = \"dep\"\n\n[[lean_lib]]\nname = \"Same\"\n",
+        );
+        write(&root.join(dep).join("Same.lean"), "def same := 1\n");
+    }
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"depA\"\npath = \"depA\"\n\n[[require]]\nname = \"depB\"\npath = \"depB\"\n",
+    );
+    write(&root.join("Test/ImportSame.lean"), "import Same\n");
+    let err = plan(&root, &["Test.ImportSame"]).err().expect("planned");
+    assert!(err.contains("provided by several packages"), "{err}");
+    // The same workspace with one provider plans.
+    std::fs::remove_dir_all(root.join("depB")).unwrap();
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"depA\"\npath = \"depA\"\n",
+    );
+    assert!(plan(&root, &["Test.ImportSame"]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR7: a library target whose `defaultFacets` are not `leanArts`
+/// (tests/pkg/user_plugin: shared libraries) is refused; with Lake's default it plans.
+#[test]
+fn libraries_with_other_default_facets_go_to_lake() {
+    let root = fresh("facets");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"user_plugin\"\ndefaultTargets = [\"UserPlugin\"]\n\n[[lean_lib]]\nname = \"UserPlugin\"\ndefaultFacets = [\"shared\"]\n",
+    );
+    write(&root.join("UserPlugin.lean"), "def x := 1\n");
+    let err = plan(&root, &[]).err().expect("planned");
+    assert!(err.contains("default facets shared"), "{err}");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"user_plugin\"\ndefaultTargets = [\"UserPlugin\"]\n\n[[lean_lib]]\nname = \"UserPlugin\"\ndefaultFacets = [\"leanArts\"]\n",
+    );
+    assert!(plan(&root, &[]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR8: Lake's job count for a plan: each package's `extraDep`, two jobs per module, a
+/// `default` job per library target and none for a module target (release lake: 8 jobs for a
+/// 3-module library, 6 for a module target importing a path dependency's module).
+#[test]
+fn job_counts_are_lakes() {
+    let root = fresh("jobs");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"archtest\"\ndefaultTargets = [\"Foo\"]\n\n[[lean_lib]]\nname = \"Foo\"\n",
+    );
+    write(&root.join("Foo.lean"), "import Foo.A\nimport Foo.B\n");
+    write(&root.join("Foo/A.lean"), "def a := 1\n");
+    write(&root.join("Foo/B.lean"), "def b := 2\n");
+    assert_eq!(plan(&root, &[]).unwrap().lake_job_count(), 8);
+    let _ = std::fs::remove_dir_all(&root);
+    let root = fresh("jobs-mod");
+    write(
+        &root.join("dep/lakefile.toml"),
+        "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    );
+    write(&root.join("dep/Dep.lean"), "def d := 1\n");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\nglobs = \"Test.+\"\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n",
+    );
+    write(&root.join("Test/Consumer.lean"), "import Dep\n");
+    assert_eq!(plan(&root, &["Test.Consumer"]).unwrap().lake_job_count(), 6);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR13: under `--no-build`, an out-of-date module's job fails (Lake's
+/// "target is out-of-date and needs to be rebuilt") and the run exits with `noBuildCode` 3; the
+/// failures Lake lists are the jobs that logged an error, not the modules skipped after a
+/// failed import (release lake lists `Foo.A` alone for a stale `Foo.A` imported by `Foo`).
+#[test]
+fn no_build_failures_are_lakes() {
+    use slean_build::lake::build::BuildOptions;
+    let root = fresh("nobuild");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"nb\"\ndefaultTargets = [\"Foo\"]\n\n[[lean_lib]]\nname = \"Foo\"\n",
+    );
+    write(&root.join("Foo.lean"), "import Foo.A\ndef b := a\n");
+    write(&root.join("Foo/A.lean"), "def a := 1\n");
+    let plan = plan(&root, &[]).unwrap();
+    let opts = BuildOptions {
+        jobs: 2,
+        rehash: false,
+        no_build: true,
+        verbose: false,
+        quiet: false,
+        dry_run: false,
+        lake_output: true,
+        lake_stderr: false,
+    };
+    let report = plan.build(&opts);
+    assert_eq!(report.failed.len(), 2);
+    let logged: Vec<String> = report
+        .logged_failures
+        .iter()
+        .map(|n| n.to_string())
+        .collect();
+    assert_eq!(logged, ["Foo.A"]);
+    assert_eq!(slean_build::cli::lake_summary(&plan, &opts, &report), 3);
+    assert_eq!(
+        slean_build::cli::lake_failures(&report),
+        "Some required targets logged failures:\n- Foo.A\n"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR15: plans whose imports form a cycle go to Lake, which reports `module imports
+/// itself` and the build cycle in the module's job (tests/lake/tests/badImport).
+#[test]
+fn import_cycles_go_to_lake() {
+    let root = fresh("cycle");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"cyc\"\n\n[[lean_lib]]\nname = \"Lib\"\n",
+    );
+    write(&root.join("Lib/S.lean"), "import Lib.S\n");
+    write(&root.join("Lib/T.lean"), "import Lib.U\n");
+    write(&root.join("Lib/U.lean"), "import Lib.T\n");
+    write(&root.join("Lib/V.lean"), "def v := 1\n");
+    for target in ["+Lib.S", "+Lib.T"] {
+        let err = plan(&root, &[target]).err().expect("planned");
+        assert!(err.contains("import cycle"), "{target}: {err}");
+    }
+    assert!(plan(&root, &["+Lib.V"]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR15: a dependency that prefers its cloud release (`preferReleaseBuild`) goes to
+/// Lake, whose `extraDep` job fetches the release first (tests/lake/tests/noRelease).
+#[test]
+fn release_builds_go_to_lake() {
+    let root = fresh("release");
+    write(
+        &root.join("dep/lakefile.toml"),
+        "name = \"dep\"\npreferReleaseBuild = true\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    );
+    write(&root.join("dep/Dep.lean"), "def d := 1\n");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n",
+    );
+    write(&root.join("Test.lean"), "import Dep\n");
+    let err = plan(&root, &["Test"]).err().expect("planned");
+    assert!(err.contains("preferReleaseBuild"), "{err}");
+    // The root's own preference fetches nothing.
+    write(
+        &root.join("dep/lakefile.toml"),
+        "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    );
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\npreferReleaseBuild = true\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n",
+    );
+    assert!(plan(&root, &["Test"]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR15: a library with `precompileLibrary` (its shared library for importers,
+/// tests/lake/tests/precompileLink) and a module with an artifact archive (`.ltar`, which Lake
+/// unpacks when the artifacts are missing, tests/lake/tests/ltar) go to Lake.
+#[test]
+fn precompiled_libraries_and_archives_go_to_lake() {
+    let root = fresh("precompile");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"pre\"\n\n[[lean_lib]]\nname = \"Lib\"\nprecompileLibrary = true\n\n[[lean_lib]]\nname = \"Other\"\n",
+    );
+    write(&root.join("Lib.lean"), "def l := 1\n");
+    write(&root.join("Other.lean"), "def o := 1\n");
+    let err = plan(&root, &["Lib"]).err().expect("planned");
+    assert!(err.contains("precompileLibrary"), "{err}");
+    assert!(plan(&root, &["Other"]).is_ok());
+    write(&root.join(".lake/build/ir/Other.ltar"), "archive");
+    let err = plan(&root, &["Other"]).err().expect("planned");
+    assert!(err.contains(".ltar"), "{err}");
+    let _ = std::fs::remove_dir_all(&root);
+}

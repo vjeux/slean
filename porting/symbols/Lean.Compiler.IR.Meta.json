@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.IR.Meta", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.IR.Meta","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_IR_Meta"},
+{"boxed":"l_Lean_IR_inferMeta___boxed","by_library":{"Lean":1},"decl":"Lean.IR.inferMeta","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_inferMeta"}
+]}

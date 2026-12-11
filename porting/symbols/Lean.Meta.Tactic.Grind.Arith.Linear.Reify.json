@@ -1,0 +1,11 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Linear.Reify", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.Grind.Arith.Linear.Reify","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_isAddInst___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Linear.isAddInst","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Linear_isAddInst"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_isHomoMulInst___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Linear.isHomoMulInst","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Linear_isHomoMulInst"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_isNegInst___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Linear.isNegInst","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Linear_isNegInst"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_isSMulIntInst___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Linear.isSMulIntInst","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Linear_isSMulIntInst"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_isSMulNatInst___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Linear.isSMulNatInst","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Linear_isSMulNatInst"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_isSubInst___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Linear.isSubInst","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Linear_isSubInst"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_isZeroInst___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Linear.isZeroInst","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Linear_isZeroInst"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_reify_x3f___boxed","by_library":{"Lean":21},"decl":"Lean.Meta.Grind.Arith.Linear.reify?","form":"call","modules":2,"references":21,"symbol":"l_Lean_Meta_Grind_Arith_Linear_reify_x3f"}
+]}

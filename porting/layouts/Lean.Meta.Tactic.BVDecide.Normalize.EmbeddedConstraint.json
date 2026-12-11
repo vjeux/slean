@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint":1},"ctor":"_private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.HypInfo.mk","field_reads":{"negated":{"Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint":1},"proof":{"Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint":1}},"fields":["proof","negated"],"matched_by":{"Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint":1}}],"type":"_private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.HypInfo"}
+]}

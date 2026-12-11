@@ -1,0 +1,251 @@
+//! Port of Lake's `Lake.DSL.VerLit` (`src/lake/Lake/DSL/VerLit.lean`): version literals'
+//! `ToExpr` functions (`SemVerCore`, `StdVer`, `ComparatorOp`, `VerComparator`, `VerRange`,
+//! `InputVer`), the `eval_ver%` elaborator and the `v!` macro. The `ToExpr` instances and generic
+//! `toResultExpr` stay the original's. Lake code is not under a heartbeat budget.
+//!
+//! Layouts: `SemVerCore`: major, minor, patch; `StdVer`: the `SemVerCore`, specialDescr;
+//! `VerComparator`: ver, then the bytes op and includeSuffixes; `VerRange`: toString, clauses (an
+//! `Array (Array VerComparator)`); `InputVer`: 0 `none`, 1 `git rev`, 2 `ver range`.
+
+#![forbid(unsafe_code)]
+
+use super::quote::name;
+use lean_calls::lean::expr::{mk_app, mk_app_b, mk_app3, mk_const, mk_nat_lit, mk_str_lit};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::level::{Level, LevelApi};
+use lean_types::{List, ListApi};
+
+/// `mkConst c []`.
+fn konst(c: &str) -> Expr {
+    mk_const(name(c), List::nil())
+}
+
+/// `mkConst c [levelZero]`.
+fn konst0(c: &str) -> Expr {
+    mk_const(name(c), List::from_vec(vec![Level::zero()]))
+}
+
+fn field(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("a structure").field(i)
+}
+
+/// `Lake.DSL.SemVerCore.toExpr`: `SemVerCore.mk major minor patch`.
+pub fn semver_core_to_expr(v: Obj) -> Expr {
+    let lit = |i: usize| mk_nat_lit(Nat::cast_ref(field(&v, i)).clone());
+    mk_app3(konst("Lake.SemVerCore.mk"), lit(0), lit(1), lit(2))
+}
+
+/// `Lake.DSL.StdVer.toExpr`: `StdVer.mk core specialDescr`.
+pub fn std_ver_to_expr(v: Obj) -> Expr {
+    let core = semver_core_to_expr(field(&v, 0).clone());
+    let descr = mk_str_lit(LString::cast_ref(field(&v, 1)).clone());
+    mk_app_b(konst("Lake.StdVer.mk"), core, descr)
+}
+
+/// `Lake.DSL.ComparatorOp.toExpr`: the operator's constructor.
+pub fn comparator_op_to_expr(op: u8) -> Expr {
+    konst(match op {
+        0 => "Lake.ComparatorOp.lt",
+        1 => "Lake.ComparatorOp.le",
+        2 => "Lake.ComparatorOp.gt",
+        3 => "Lake.ComparatorOp.ge",
+        4 => "Lake.ComparatorOp.eq",
+        _ => "Lake.ComparatorOp.ne",
+    })
+}
+
+/// `Lake.DSL.VerComparator.toExpr`: `VerComparator.mk ver op includeSuffixes`.
+pub fn ver_comparator_to_expr(v: Obj) -> Expr {
+    let c = v.ctor().expect("a VerComparator");
+    let ver = std_ver_to_expr(c.field(0).clone());
+    let op = comparator_op_to_expr(c.u8(0));
+    let suffixes = konst(if c.u8(1) != 0 {
+        "Bool.true"
+    } else {
+        "Bool.false"
+    });
+    mk_app3(konst("Lake.VerComparator.mk"), ver, op, suffixes)
+}
+
+/// `List.toExprAux nil cons xs` (`ToExpr (List α)`): `cons x₁ (cons x₂ … nil)`.
+fn list_to_expr(nil: &Expr, cons: &Expr, xs: &[Obj], f: &impl Fn(Obj) -> Expr) -> Expr {
+    xs.iter().rev().fold(nil.clone(), |rest, x| {
+        mk_app_b(cons.clone(), f(x.clone()), rest)
+    })
+}
+
+/// `ToExpr (Array α)`: `List.toArray (α) (toExpr a.toList)`.
+fn array_to_expr(ty: Expr, xs: &[Obj], f: &impl Fn(Obj) -> Expr) -> Expr {
+    let nil = mk_app(konst0("List.nil"), ty.clone());
+    let cons = mk_app(konst0("List.cons"), ty.clone());
+    mk_app_b(konst0("List.toArray"), ty, list_to_expr(&nil, &cons, xs, f))
+}
+
+/// `Lake.DSL.VerRange.toExpr`: `VerRange.mk toString clauses`.
+pub fn ver_range_to_expr(v: Obj) -> Expr {
+    let s = mk_str_lit(LString::cast_ref(field(&v, 0)).clone());
+    let comparator = konst("Lake.VerComparator");
+    let clause_ty = mk_app(konst0("Array"), comparator.clone());
+    let clauses: Vec<Obj> = LArray::<Obj>::cast_ref(field(&v, 1))
+        .iter()
+        .cloned()
+        .collect();
+    let clause = |c: Obj| {
+        let cs: Vec<Obj> = LArray::<Obj>::cast_ref(&c).iter().cloned().collect();
+        array_to_expr(comparator.clone(), &cs, &ver_comparator_to_expr)
+    };
+    let clauses = array_to_expr(clause_ty, &clauses, &clause);
+    mk_app_b(konst("Lake.VerRange.mk"), s, clauses)
+}
+
+/// `Lake.DSL.InputVer.toExpr`: `InputVer.none`, `InputVer.git rev` or `InputVer.ver range`.
+pub fn input_ver_to_expr(v: Obj) -> Expr {
+    match v.ctor() {
+        None => konst("Lake.InputVer.none"),
+        Some(c) if c.tag() == 1 => mk_app(
+            konst("Lake.InputVer.git"),
+            mk_str_lit(LString::cast_ref(c.field(0)).clone()),
+        ),
+        Some(c) => mk_app(
+            konst("Lake.InputVer.ver"),
+            ver_range_to_expr(c.field(0).clone()),
+        ),
+    }
+}
+
+lean_obj::import! {}
+
+type TermR<T> = Result<T, lean_types::lean::exception::Exception>;
+
+/// `MessageData.ofFormat (.text s)`.
+fn text_msg(s: LString) -> lean_types::lean::message::MessageData {
+    let fmt = lean_types::init::data::format::basic::Format::from_obj(
+        Obj::new_ctor(3, [s.into_obj()], 0).finish(),
+    );
+    lean_calls::lean::message::of_format(fmt)
+}
+
+/// `_private.Lake.DSL.VerLit.0.Lake.DSL.evalDecodeVersion stx expectedType`: the version
+/// `decodeVersion $stx` evaluates to, as an expression of `expectedType`.
+pub fn eval_decode_version(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: lean_types::init::prelude::TSyntax,
+    expected_type: Expr,
+) -> TermR<Expr> {
+    use lean_calls::lean::meta::app_builder::mk_app_m;
+    use lean_types::containers::OptionApi;
+    let of_ver_t = mk_app_m(
+        m.inner_mut(),
+        name("Except"),
+        LArray::from_vec(vec![konst("String"), expected_type]),
+    )?;
+    // ``(decodeVersion $stx)``
+    let q = super::config::term_quot(m);
+    let f = q.ident(
+        "decodeVersion",
+        &name("decodeVersion"),
+        super::quote::decl("Lake.DecodeVersion.decodeVersion"),
+    );
+    let stx = lean_types::init::prelude::Syntax::from_obj(stx.into_obj());
+    let app = q.node(&name("Lean.Parser.Term.app"), vec![f, q.null(vec![stx])]);
+    let of_ver_e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+        m,
+        app,
+        lean_types::Option::some(of_ver_t),
+        true,
+        true,
+        lean_types::Option::none(),
+    )?;
+    let res_t = mk_app_m(
+        m.inner_mut(),
+        name("Except"),
+        LArray::from_vec(vec![konst("String"), konst("Lean.Expr")]),
+    )?;
+    let res_e = mk_app_m(
+        m.inner_mut(),
+        name("Lake.DSL.toResultExpr"),
+        LArray::from_vec(vec![of_ver_e]),
+    )?;
+    // `unsafe evalExpr (Except String Expr) resT resE`
+    let r: Obj = lean_calls::lean::meta::eval::eval_expr(m.inner_mut(), res_t, res_e, 1, true)?;
+    let c = r.ctor().expect("an Except");
+    if c.tag() == 1 {
+        Ok(Expr::cast_ref(c.field(0)).clone())
+    } else {
+        throw_error(m, text_msg(LString::cast_ref(c.field(0)).clone())).map(Expr::from_obj)
+    }
+}
+
+/// `_private.Lake.DSL.VerLit.0.Lake.DSL.elabEvalVersion` (`@[builtin_term_elab evalVer]`):
+/// `eval_ver% $v` as the version `v` decodes to, of the expected type.
+pub fn elab_eval_version(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+    expected: lean_types::Option<Expr>,
+) -> TermR<Expr> {
+    use lean_types::containers::OptionApi;
+    if !super::quote::is_of_kind(&stx, &name("Lake.DSL.evalVer")) {
+        return throw_error(m, super::decl_util::msg("ill-formed `eval_ver%` syntax"))
+            .map(Expr::from_obj);
+    }
+    let v = super::quote::arg(&stx, 1);
+    super::config::try_postpone_if_none_or_mvar(m, expected.clone().into_obj())?;
+    match expected.get() {
+        Some(t) => eval_decode_version(
+            m,
+            lean_types::init::prelude::TSyntax::from_obj(v.into_obj()),
+            t.clone(),
+        ),
+        None => {
+            throw_error(m, super::decl_util::msg("expected type is not known")).map(Expr::from_obj)
+        }
+    }
+}
+
+/// `_private.Lake.DSL.VerLit.0.Lake.DSL.expandVerLit` (`@[builtin_macro verLit]`): `v!$v` as
+/// `eval_ver% s!$v`.
+pub fn expand_ver_lit(
+    stx: lean_types::init::prelude::Syntax,
+    ctx: &super::script::MacroContext,
+    state: super::script::MacroState,
+) -> super::script::MacroResult {
+    use lean_types::init::prelude::SyntaxApi;
+    let mctx = super::script::MacroCtx(ctx.as_obj());
+    if !super::quote::is_of_kind(&stx, &name("Lake.DSL.verLit")) {
+        return super::script::MacroResult::from_obj(macro_throw_error(
+            LString::new("ill-formed version literal"),
+            ctx.as_obj(),
+            state.into_obj(),
+        ));
+    }
+    let v = super::quote::arg(&stx, 1);
+    let info = lean_calls::init::prelude::from_ref(&mctx.r#ref(), false);
+    let atom = |s: &str| lean_types::init::prelude::Syntax::atom(info.clone(), LString::new(s));
+    let s = lean_types::init::prelude::Syntax::node(
+        info.clone(),
+        name("termS!_"),
+        LArray::from_vec(vec![atom("s!"), v]),
+    );
+    let out = lean_types::init::prelude::Syntax::node(
+        info.clone(),
+        name("Lake.DSL.evalVer"),
+        LArray::from_vec(vec![atom("eval_ver%"), s]),
+    );
+    super::script::MacroResult::from_obj(
+        Obj::new_ctor(0, [out.into_obj(), state.into_obj()], 0).finish(),
+    )
+}
+
+lean_obj::import! {
+    /// `Macro.throwError msg`
+    fn macro_throw_error(msg: LString, ctx: &Obj, state: Obj) -> Obj = "l_Lean_Macro_throwError___redArg";
+}
+
+/// `throwError msg` at `TermElabM`.
+fn throw_error(
+    m: &mut lean_types::monad::TermM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_elab::throw::throw_error(m, msg)
+}

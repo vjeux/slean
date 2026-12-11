@@ -1,0 +1,126 @@
+//! Lean's elaborator (`src/Lean/Elab`) and language processor (`src/Lean/Language`), ported to
+//! safe Rust over lean-types (PORT-DESIGN.md, SAFETY.md tier 3; owner: frontend): term and
+//! command elaborators, definitions and recursion, `do`, deriving, info trees, snapshots and the
+//! command driver. One Rust file per Lean file, one function per definition, same names and
+//! order. Ported declarations are listed in `ports.txt`; `cargo xtask abi-gen --exports`
+//! generates their C entries in `gen/exports.rs`.
+
+#![forbid(unsafe_code)]
+
+pub mod app;
+pub mod arg;
+pub mod assert_exists;
+pub mod auto_bound;
+pub mod binders;
+pub mod binders_util;
+pub mod builtin_command;
+pub mod builtin_eval_command;
+pub mod builtin_notation;
+pub mod builtin_term;
+pub mod calc;
+pub mod check_tactic;
+pub mod command;
+pub mod config;
+pub mod config_eval;
+pub mod decl_modifiers;
+pub mod decl_name_gen;
+pub mod decl_util;
+pub mod declaration;
+pub mod declaration_range;
+pub mod def_view;
+pub mod error_utils;
+pub mod eval;
+pub mod exception;
+pub mod extra;
+pub mod frontend;
+pub mod guard_msgs;
+pub mod import;
+pub mod info_trees;
+pub mod open;
+pub mod info_tree {
+    pub mod basic;
+    pub mod inlay_hints;
+    pub mod main;
+    pub mod types;
+    pub mod util;
+}
+pub mod isolated_streams;
+pub mod let_rec;
+pub mod level;
+pub mod log_at;
+pub mod match_elab;
+pub mod match_expr;
+pub mod mutual_closure;
+pub mod mutual_def;
+pub mod mutual_def_startup;
+pub(crate) mod options;
+pub mod options_startup;
+pub mod parallel;
+pub mod synthetic_m_vars;
+pub mod throw;
+pub mod language {
+    pub mod basic;
+    pub mod lean {
+        pub mod main;
+        pub mod types;
+        pub mod util;
+    }
+}
+pub mod parse_imports_fast;
+pub(crate) mod port_util;
+pub mod print;
+pub mod scoped;
+pub mod set_option;
+pub mod pre_definition {
+    pub mod basic;
+    pub mod eq_unfold;
+    pub mod eqns_utils;
+    pub mod fixed_params;
+    pub mod main;
+    pub mod mutual;
+    pub mod termination_hint;
+    pub mod wf {
+        pub mod float_rec_app;
+        pub mod main;
+    }
+    pub mod structural {
+        pub mod basic;
+        pub mod find_rec_arg;
+        pub mod ind_group_info;
+        pub mod ind_pred;
+        pub mod preprocess;
+    }
+}
+pub mod elab_rules;
+pub mod error_explanation;
+pub mod macro_arg_util;
+pub mod macro_elab;
+pub mod macro_m;
+pub mod macro_rules;
+pub mod mixfix;
+pub mod notation;
+pub mod quot;
+pub mod struct_inst_hint;
+pub mod quotation {
+    pub mod elab;
+    pub mod match_syntax;
+    pub mod precheck;
+    pub mod util;
+}
+pub mod rec_app_syntax;
+pub mod struct_inst;
+pub mod syntax;
+pub mod time;
+pub mod util;
+pub mod term {
+    pub mod term_elab_m;
+}
+pub mod where_finally;
+
+#[path = "gen/exports.rs"]
+pub mod exports;
+
+/// Every port's exported symbols, referenced from the binary so the linker keeps them.
+pub fn entry_points() -> Vec<*const ()> {
+    exports::entry_points()
+}

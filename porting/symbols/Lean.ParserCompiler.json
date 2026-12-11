@@ -1,0 +1,4 @@
+{"module": "Lean.ParserCompiler", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.ParserCompiler","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_ParserCompiler"},
+{"boxed":"l_Lean_ParserCompiler_registerParserCompiler___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.ParserCompiler.registerParserCompiler._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_ParserCompiler_registerParserCompiler___redArg"}
+]}

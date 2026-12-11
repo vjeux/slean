@@ -1,0 +1,25 @@
+[package]
+name = "slean-compiler-ir"
+description = "Lean's compiler backend in Rust on lean-obj's safe API: Lean.Compiler.IR, the impure-phase LCNF passes and C emission, and the compiler's attributes and name mangling (Lean.Compiler.*), exact output (PORT-DESIGN.md; compiler-ir track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+# Lean's containers (Std.HashMap, TreeMap & co.) with Lean's algorithms, for results that escape.
+lean-containers = { path = "../lean-containers" }
+# Pass-internal maps (spec 019 FR3).
+# The ported environment extensions and attribute lookups (TagAttribute.hasTag, getParam?).
+slean-env = { path = "../slean-env" }
+# TraceM (`trace[cls] msg`) and the message helpers over CoreM.
+slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }

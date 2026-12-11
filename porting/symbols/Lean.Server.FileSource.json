@@ -1,0 +1,4 @@
+{"module": "Lean.Server.FileSource", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.FileSource","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_FileSource"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.CompletionItem.getFileSource!","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_CompletionItem_getFileSource_x21"}
+]}

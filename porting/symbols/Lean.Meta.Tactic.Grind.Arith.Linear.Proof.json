@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Linear.Proof", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Arith.Linear.Proof","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_UnsatProof_collectDecVars___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Linear.UnsatProof.collectDecVars","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Linear_UnsatProof_collectDecVars"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_UnsatProof_toExprProof___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Linear.UnsatProof.toExprProof","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Linear_UnsatProof_toExprProof"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_propagateImpEq___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Linear.propagateImpEq","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Linear_propagateImpEq"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_setInconsistent___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Linear.setInconsistent","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Linear_setInconsistent"}
+]}

@@ -1,0 +1,22 @@
+[package]
+name = "slean-simp"
+description = "Lean's simp (Lean.Meta.Tactic.Simp) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; elaborator core track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# src/main.rs is the port of Simp/Main.lean, not a binary.
+autobins = false
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-env = { path = "../slean-env" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-meta = { path = "../slean-meta" }
+slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }

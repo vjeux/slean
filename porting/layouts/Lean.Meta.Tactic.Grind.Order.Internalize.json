@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.Order.Internalize", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.Order.Internalize":2},"ctor":"_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.OffsetTermResult.mk","field_reads":{"a":{"Lean.Meta.Tactic.Grind.Order.Internalize":1},"h":{"Lean.Meta.Tactic.Grind.Order.Internalize":1},"k":{"Lean.Meta.Tactic.Grind.Order.Internalize":1}},"fields":["a","k","h"],"matched_by":{"Lean.Meta.Tactic.Grind.Order.Internalize":1}}],"type":"_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.OffsetTermResult"}
+]}

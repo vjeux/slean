@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Cutsat.Norm", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.Arith.Cutsat.Norm","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_toLinearExpr___boxed","by_library":{"Lean":9},"decl":"Lean.Meta.Grind.Arith.Cutsat.toLinearExpr","form":"call","modules":3,"references":9,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_toLinearExpr"}
+]}

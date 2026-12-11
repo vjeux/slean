@@ -1,0 +1,826 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/LitValues.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0) on SAFETY.md's safe API: the literal recognizers (`getNatValue?`, `getIntValue?`,
+//! `getOfNatValue?`, `getCharValue?`, `getStringValue?`, `getUInt*Value?`, `getListLit?`,
+//! `getArrayLit?`) the builtin simprocs call on every candidate. The `Rat`, `Fin`, `BitVec` and
+//! float recognizers and `normLitValue`/`isLitValue`/`litToCtor` stay compiled.
+
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use lean_calls::lean as lc;
+use lean_obj::{Int, Nat};
+use lean_types::lean::expr::LiteralView;
+use slean_core::rt::views::*;
+
+slean_core::static_name! {
+    N_FLOAT = "Float";
+    N_FLOAT32 = "Float32";
+    N_OF_SCIENTIFIC = "OfScientific.ofScientific";
+    N_BIT_VEC = "BitVec";
+    N_BIT_VEC_OF_NAT = "BitVec.ofNat";
+    N_BIT_VEC_OF_NAT_LT = "BitVec.ofNatLT";
+    N_FIN = "Fin";
+    N_OF_NAT_OF_NAT = "OfNat.ofNat";
+    N_NAT = "Nat";
+    N_INT = "Int";
+    N_NEG_NEG = "Neg.neg";
+    N_CHAR_OF_NAT = "Char.ofNat";
+    N_UINT8 = "UInt8";
+    N_UINT16 = "UInt16";
+    N_UINT32 = "UInt32";
+    N_UINT64 = "UInt64";
+    N_LIST_NIL = "List.nil";
+    N_LIST_CONS = "List.cons";
+    N_LIST_TO_ARRAY = "List.toArray";
+    N_INT8 = "Int8";
+    N_INT16 = "Int16";
+    N_INT32 = "Int32";
+    N_INT64 = "Int64";
+    N_BOOL_TRUE = "Bool.true";
+    N_BOOL_FALSE = "Bool.false";
+    N_NAT_ZERO = "Nat.zero";
+    N_NAT_SUCC = "Nat.succ";
+    N_INT_NEG_SUCC = "Int.negSucc";
+    N_INT_OF_NAT = "Int.ofNat";
+    N_LT_LT = "LT.lt";
+    N_INST_LT_NAT = "instLTNat";
+    N_OF_DECIDE_EQ_TRUE = "of_decide_eq_true";
+    N_NAT_DEC_LT = "Nat.decLt";
+    N_FIN_MK = "Fin.mk";
+}
+
+fn consume_mdata(e: &Expr) -> &Expr {
+    crate::infer_type::consume_mdata(e)
+}
+
+/// `let_expr c a₁ … aₙ ← e`: `instantiateMVarsIfMVarApp e`, then as `match_expr`.
+fn let_expr_m(m: &mut MetaM<'_>, e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
+    if e.get_app_fn().is_mvar() {
+        let e = m.instantiate_mvars(e.clone());
+        let_expr(&e, c, n)
+    } else {
+        let_expr(e, c, n)
+    }
+}
+
+/// `match_expr e with | c a₁ … aₙ => …` (`e.cleanupAnnotations`, then `e.isAppOfArity c n`): the
+/// arguments.
+fn let_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
+    crate::expr_match::safe::app_args(e, c, n)
+}
+
+/// `getRawNatValue? e`.
+pub fn get_raw_nat_value_q(e: &Expr) -> Option<Nat> {
+    match consume_mdata(e).view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::NatVal { val } => Some(val.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `getOfNatValue? e typeDeclName`.
+pub fn get_of_nat_value_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    type_decl_name: &Name,
+) -> MetaResult<Option<(Nat, Expr)>> {
+    let Some(args) = let_expr_m(m, e, N_OF_NAT_OF_NAT.get(), 3) else {
+        return Ok(None);
+    };
+    let ty = m.whnf_d(args[0].clone())?;
+    if !lc::expr::is_const_of(&ty.get_app_fn(), type_decl_name) {
+        return Ok(None);
+    }
+    let Some(n) = get_raw_nat_value_q(&args[1]) else {
+        return Ok(None);
+    };
+    Ok(Some((n, ty)))
+}
+
+/// `getNatValue? e`.
+pub fn get_nat_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
+    let e = consume_mdata(e);
+    if let Some(n) = get_raw_nat_value_q(e) {
+        return Ok(Some(n));
+    }
+    Ok(get_of_nat_value_q(m, e, N_NAT.get())?.map(|(n, _)| n))
+}
+
+/// `getIntValue? e`.
+pub fn get_int_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Int>> {
+    if let Some((n, _)) = get_of_nat_value_q(m, e, N_INT.get())? {
+        return Ok(Some(Int::of_nat(&n)));
+    }
+    let Some(args) = let_expr_m(m, e, N_NEG_NEG.get(), 3) else {
+        return Ok(None);
+    };
+    let Some((n, _)) = get_of_nat_value_q(m, &args[2], N_INT.get())? else {
+        return Ok(None);
+    };
+    Ok(Some(Int::of_nat(&n).neg()))
+}
+
+/// `Char.ofNat n`: the scalar value when `n` is a valid code point, else `'\0'`.
+fn char_of_nat(n: &Nat) -> u32 {
+    match n.to_u64() {
+        Some(v) if v < 0xd800 || (0xdfff < v && v < 0x110000) => v as u32,
+        _ => 0,
+    }
+}
+
+/// `getCharValue? e`.
+pub fn get_char_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<u32>> {
+    let Some(args) = let_expr_m(m, e, N_CHAR_OF_NAT.get(), 1) else {
+        return Ok(None);
+    };
+    Ok(get_nat_value_q(m, &args[0])?.map(|n| char_of_nat(&n)))
+}
+
+/// `getStringValue? e`.
+pub fn get_string_value_q(e: &Expr) -> Option<LString> {
+    match e.view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::StrVal { val } => Some(val.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The low 64 bits of a natural number (`UInt64.ofNat` and the narrower `ofNat`s truncate them).
+fn low_bits(n: &Nat) -> u64 {
+    match n.to_u64() {
+        Some(v) => v,
+        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
+    }
+}
+
+fn get_uint_value_q(m: &mut MetaM<'_>, e: &Expr, ty: &Name) -> MetaResult<Option<u64>> {
+    Ok(get_of_nat_value_q(m, e, ty)?.map(|(n, _)| low_bits(&n)))
+}
+
+/// `getUInt8Value? e`.
+pub fn get_uint8_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<u8>> {
+    Ok(get_uint_value_q(m, e, N_UINT8.get())?.map(|v| v as u8))
+}
+
+/// `getUInt16Value? e`.
+pub fn get_uint16_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<u16>> {
+    Ok(get_uint_value_q(m, e, N_UINT16.get())?.map(|v| v as u16))
+}
+
+/// `getUInt32Value? e`.
+pub fn get_uint32_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<u32>> {
+    Ok(get_uint_value_q(m, e, N_UINT32.get())?.map(|v| v as u32))
+}
+
+/// `getUInt64Value? e`.
+pub fn get_uint64_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<u64>> {
+    get_uint_value_q(m, e, N_UINT64.get())
+}
+
+/// `getFinValue? e`: `⟨n, v⟩` when `e` is an `OfNat.ofNat` literal of type `Fin n` (`n ≠ 0`, `v`
+/// reduced modulo `n`).
+pub fn get_fin_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Nat, Nat)>> {
+    let Some((v, ty)) = get_of_nat_value_q(m, e, N_FIN.get())? else {
+        return Ok(None);
+    };
+    let arg = lc::expr::app_arg_bang(&ty);
+    let arg = m.whnf_d(arg)?;
+    let Some(n) = get_nat_value_q(m, &arg)? else {
+        return Ok(None);
+    };
+    if n.is_zero() {
+        return Ok(None);
+    }
+    let v = v.modulo(&n);
+    Ok(Some((n, v)))
+}
+
+/// `BitVec.ofNat n v`: `v` modulo `2^n`.
+pub fn bit_vec_of_nat(n: &Nat, v: &Nat) -> Nat {
+    v.modulo(&lean_calls::init::prelude::pow(&Nat::small(2), n))
+}
+
+/// `getBitVecValue? e`: `⟨n, v⟩` for `BitVec.ofNat n v`, `BitVec.ofNatLT n v _`, or an
+/// `OfNat.ofNat` literal of type `BitVec n` (the value reduced modulo `2^n`).
+pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Nat, Nat)>> {
+    // `match_expr e with` as a `do` element: matched after `instantiateMVarsIfMVarApp e`.
+    let ei = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+    let lits = if let Some(args) = let_expr(&ei, N_BIT_VEC_OF_NAT.get(), 2) {
+        Some((args[0].clone(), args[1].clone()))
+    } else {
+        let_expr(&ei, N_BIT_VEC_OF_NAT_LT.get(), 3).map(|args| (args[0].clone(), args[1].clone()))
+    };
+    if let Some((ne, ve)) = lits {
+        let Some(n) = get_nat_value_q(m, &ne)? else {
+            return Ok(None);
+        };
+        let Some(v) = get_nat_value_q(m, &ve)? else {
+            return Ok(None);
+        };
+        let v = bit_vec_of_nat(&n, &v);
+        return Ok(Some((n, v)));
+    }
+    let Some((v, ty)) = get_of_nat_value_q(m, e, N_BIT_VEC.get())? else {
+        return Ok(None);
+    };
+    let arg = m.whnf_d(lc::expr::app_arg_bang(&ty))?;
+    let Some(n) = get_nat_value_q(m, &arg)? else {
+        return Ok(None);
+    };
+    let v = bit_vec_of_nat(&n, &v);
+    Ok(Some((n, v)))
+}
+
+fn pow2(bits: &Nat) -> Nat {
+    lean_calls::init::prelude::pow(&Nat::small(2), bits)
+}
+
+/// `getLitValueModulus? α`: the number of values of a fixed-width literal type (`Fin n`,
+/// `BitVec w`, the `UInt`s and `Int`s), as a `match_expr` in a `do` block.
+pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: &Expr) -> MetaResult<Option<Nat>> {
+    let a = crate::offset::instantiate_mvars_if_mvar_app(m, alpha);
+    if let Some(args) = let_expr(&a, N_FIN.get(), 1) {
+        return get_nat_value_q(m, &args[0]);
+    }
+    if let Some(args) = let_expr(&a, N_BIT_VEC.get(), 1) {
+        let Some(w) = get_nat_value_q(m, &args[0])? else {
+            return Ok(None);
+        };
+        return Ok(Some(pow2(&w)));
+    }
+    for (n, bits) in [
+        (N_UINT8.get(), 8),
+        (N_UINT16.get(), 16),
+        (N_UINT32.get(), 32),
+        (N_UINT64.get(), 64),
+        (N_INT8.get(), 8),
+        (N_INT16.get(), 16),
+        (N_INT32.get(), 32),
+        (N_INT64.get(), 64),
+    ] {
+        if let_expr(&a, n, 0).is_some() {
+            return Ok(Some(pow2(&Nat::small(bits))));
+        }
+    }
+    Ok(None)
+}
+
+/// `getBoolLit? e`.
+pub fn get_bool_lit_q(e: &Expr) -> Option<bool> {
+    match consume_mdata(e).view() {
+        ExprView::Const { decl_name, .. } if decl_name == N_BOOL_TRUE.get() => Some(true),
+        ExprView::Const { decl_name, .. } if decl_name == N_BOOL_FALSE.get() => Some(false),
+        _ => None,
+    }
+}
+
+fn cnst(n: &Name) -> Expr {
+    Expr::r#const(n.clone(), List::nil())
+}
+
+/// `litToCtor e`: a `Nat`, `Int` or `Fin` literal as its constructor application, the proof of
+/// `Fin.mk`'s bound built by hand (`of_decide_eq_true` over `Nat.decLt` and `eagerReflBoolTrue`).
+pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    let e = m.instantiate_mvars(e);
+    if let Some(n) = get_nat_value_q(m, &e)? {
+        if n.is_zero() {
+            return Ok(cnst(N_NAT_ZERO.get()));
+        }
+        return Ok(Expr::app(
+            cnst(N_NAT_SUCC.get()),
+            lc::expr::mk_nat_lit(n.sub(&Nat::small(1))),
+        ));
+    }
+    if let Some(n) = get_int_value_q(m, &e)? {
+        if n < Int::from_i64(0) {
+            let k = n.add(&Int::from_i64(1)).neg().to_nat();
+            return Ok(Expr::app(
+                cnst(N_INT_NEG_SUCC.get()),
+                lc::expr::mk_nat_lit(k),
+            ));
+        }
+        return Ok(Expr::app(
+            cnst(N_INT_OF_NAT.get()),
+            lc::expr::mk_nat_lit(n.to_nat()),
+        ));
+    }
+    if let Some((n, v)) = get_fin_value_q(m, &e)? {
+        let i = lc::expr::mk_nat_lit(v);
+        let n = lc::expr::mk_nat_lit(n);
+        let lt = Expr::r#const(
+            N_LT_LT.get().clone(),
+            List::cons(Level::zero(), List::nil()),
+        );
+        let p = [
+            cnst(N_NAT.get()),
+            cnst(N_INST_LT_NAT.get()),
+            i.clone(),
+            n.clone(),
+        ]
+        .into_iter()
+        .fold(lt, Expr::app);
+        let dec = Expr::app(Expr::app(cnst(N_NAT_DEC_LT.get()), i.clone()), n.clone());
+        let h = [p, dec, lc::expr::EAGER_REFL_BOOL_TRUE.get().clone()]
+            .into_iter()
+            .fold(cnst(N_OF_DECIDE_EQ_TRUE.get()), Expr::app);
+        return Ok([n, i, h].into_iter().fold(cnst(N_FIN_MK.get()), Expr::app));
+    }
+    Ok(e)
+}
+
+/// `getListLit? e` (`getListLitOf? e (return some ·)`).
+pub fn get_list_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Expr>>> {
+    let mut e = m.instantiate_mvars(consume_mdata(e).clone());
+    let mut r = Vec::new();
+    loop {
+        if let_expr(&e, N_LIST_NIL.get(), 1).is_some() {
+            break;
+        }
+        let Some(args) = let_expr(&e, N_LIST_CONS.get(), 3) else {
+            return Ok(None);
+        };
+        r.push(args[1].clone());
+        e = args[2].clone();
+    }
+    Ok(Some(r))
+}
+
+/// `getListLitOf? e f`: the elements of a `List.cons`/`List.nil` chain (after
+/// `instantiateMVars e.consumeMData`) each recognized by `f`, in order; `none` as soon as `f` gives
+/// `none` or the chain is not a literal.
+pub fn get_list_lit_of_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    f: &mut dyn FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Option<lean_obj::Obj>>,
+) -> MetaResult<Option<Vec<lean_obj::Obj>>> {
+    let mut e = m.instantiate_mvars(consume_mdata(e).clone());
+    let mut r = Vec::new();
+    loop {
+        if let_expr(&e, N_LIST_NIL.get(), 1).is_some() {
+            break;
+        }
+        let Some(args) = let_expr(&e, N_LIST_CONS.get(), 3) else {
+            return Ok(None);
+        };
+        let Some(a) = f(m, &args[1])? else {
+            return Ok(None);
+        };
+        r.push(a);
+        e = args[2].clone();
+    }
+    Ok(Some(r))
+}
+
+/// `getArrayLitOf? e f`: `getListLitOf?` of a `List.toArray` argument.
+pub fn get_array_lit_of_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    f: &mut dyn FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Option<lean_obj::Obj>>,
+) -> MetaResult<Option<Vec<lean_obj::Obj>>> {
+    let e = m.instantiate_mvars(consume_mdata(e).clone());
+    let Some(args) = let_expr(&e, N_LIST_TO_ARRAY.get(), 2) else {
+        return Ok(None);
+    };
+    get_list_lit_of_q(m, &args[1], f)
+}
+
+/// `getArrayLit? e`.
+pub fn get_array_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Expr>>> {
+    let e = m.instantiate_mvars(consume_mdata(e).clone());
+    let Some(args) = let_expr(&e, N_LIST_TO_ARRAY.get(), 2) else {
+        return Ok(None);
+    };
+    get_list_lit_q(m, &args[1])
+}
+
+lean_obj::import! {
+    /// `Float.ofNat` (`@[export lean_float_of_nat]`).
+    fn float_of_nat(n: Nat) -> f64 = "lean_float_of_nat";
+    fn float_of_scientific(m: Nat, s: u8, e: Nat) -> f64 = "l_Float_ofScientific";
+    /// `Float32.ofNat` (`@[export lean_float32_of_nat]`).
+    fn float32_of_nat(n: Nat) -> f32 = "lean_float32_of_nat";
+    fn float32_of_scientific(m: Nat, s: u8, e: Nat) -> f32 = "l_Float32_ofScientific";
+}
+
+/// `getFloatLit?`/`getFloat32Lit?` (private): an `OfScientific.ofScientific` application whose
+/// type reduces (whnfD) to `ty`, with a `Bool` literal sign and natural-number mantissa and
+/// exponent, or an `OfNat` literal of `ty` (`match_expr` as a `do` element: matched after
+/// `instantiateMVarsIfMVarApp`).
+fn get_float_lit_q<F>(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    ty: &Name,
+    of_scientific: impl FnOnce(Nat, bool, Nat) -> F,
+    of_nat: impl FnOnce(Nat) -> F,
+) -> MetaResult<Option<F>> {
+    let ei = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+    if let Some(args) = let_expr(&ei, N_OF_SCIENTIFIC.get(), 5) {
+        let t = m.whnf_d(args[0].clone())?;
+        if !lc::expr::is_const_of(&t, ty) {
+            return Ok(None);
+        }
+        let Some(s) = get_bool_lit_q(&args[3]) else {
+            return Ok(None);
+        };
+        let Some(mant) = get_nat_value_q(m, &args[2])? else {
+            return Ok(None);
+        };
+        let Some(exp) = get_nat_value_q(m, &args[4])? else {
+            return Ok(None);
+        };
+        return Ok(Some(of_scientific(mant, s, exp)));
+    }
+    Ok(get_of_nat_value_q(m, e, ty)?.map(|(n, _)| of_nat(n)))
+}
+
+slean_core::static_name! {
+    N_RAT = "Rat";
+    N_HDIV_HDIV = "HDiv.hDiv";
+}
+
+/// `(n : Rat)`: Rat's `NatCast` instance (the instance object is the function).
+fn nat_to_rat(n: Nat) -> lean_types::init::data::rat::basic::Rat {
+    let f = lean_obj::closure::Closure::from_obj(lean_obj::Value::into_obj(
+        lean_calls::init::data::rat::basic::INST_NAT_CAST
+            .get()
+            .clone(),
+    ));
+    lean_obj::Value::from_obj(f.apply1(n.into_obj()))
+}
+
+/// `getRatValue?.getRatValueNum? e`: an `OfNat` literal of `Rat`, or `Neg.neg` of one.
+fn get_rat_value_num_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> MetaResult<Option<lean_types::init::data::rat::basic::Rat>> {
+    if let Some((n, _)) = get_of_nat_value_q(m, e, N_RAT.get())? {
+        return Ok(Some(nat_to_rat(n)));
+    }
+    let Some(args) = let_expr_m(m, e, N_NEG_NEG.get(), 3) else {
+        return Ok(None);
+    };
+    let Some((n, _)) = get_of_nat_value_q(m, &args[2], N_RAT.get())? else {
+        return Ok(None);
+    };
+    Ok(Some(lean_calls::init::data::rat::basic::neg(nat_to_rat(n))))
+}
+
+/// `getRatValue? e`: a `Rat` numeral, its negation, or a numeral divided by a natural literal
+/// (`match_expr` as a `do` element: matched after `instantiateMVarsIfMVarApp`).
+pub fn get_rat_value_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> MetaResult<Option<lean_types::init::data::rat::basic::Rat>> {
+    let ei = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+    if let Some(args) = let_expr(&ei, N_HDIV_HDIV.get(), 6) {
+        let Some(n) = get_rat_value_num_q(m, &args[4])? else {
+            return Ok(None);
+        };
+        let Some((d, _)) = get_of_nat_value_q(m, &args[5], N_RAT.get())? else {
+            return Ok(None);
+        };
+        return Ok(Some(lean_calls::init::data::rat::basic::div(
+            &n,
+            nat_to_rat(d),
+        )));
+    }
+    get_rat_value_num_q(m, e)
+}
+
+/// `getFloatValue? e`: a `Float` literal, or `Neg.neg` of one.
+pub fn get_float_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<f64>> {
+    let lit = |m: &mut MetaM<'_>, e: &Expr| {
+        get_float_lit_q(
+            m,
+            e,
+            N_FLOAT.get(),
+            |mant, s, exp| float_of_scientific(mant, s as u8, exp),
+            float_of_nat,
+        )
+    };
+    if let Some(v) = lit(m, e)? {
+        return Ok(Some(v));
+    }
+    let Some(args) = let_expr_m(m, e, N_NEG_NEG.get(), 3) else {
+        return Ok(None);
+    };
+    Ok(lit(m, &args[2])?.map(|v| -v))
+}
+
+/// `getFloat32Value? e`: a `Float32` literal, or `Neg.neg` of one.
+pub fn get_float32_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<f32>> {
+    let lit = |m: &mut MetaM<'_>, e: &Expr| {
+        get_float_lit_q(
+            m,
+            e,
+            N_FLOAT32.get(),
+            |mant, s, exp| float32_of_scientific(mant, s as u8, exp),
+            float32_of_nat,
+        )
+    };
+    if let Some(v) = lit(m, e)? {
+        return Ok(Some(v));
+    }
+    let Some(args) = let_expr_m(m, e, N_NEG_NEG.get(), 3) else {
+        return Ok(None);
+    };
+    Ok(lit(m, &args[2])?.map(|v| -v))
+}
+
+/// `toExpr v` through a `ToExpr` instance object (its `toExpr` closure).
+fn to_expr_via<T: lean_obj::Value>(inst: &lean_types::lean::to_expr::ToExpr<T>, v: T) -> Expr {
+    use lean_types::lean::to_expr::ToExprApi as _;
+    Expr::from_obj(lean_obj::closure::Closure::cast_ref(inst.to_expr()).apply1(v.into_obj()))
+}
+
+/// `normLitValue e`: a recognized literal (after instantiating `e`) rebuilt in its standard
+/// encoding by its `ToExpr` instance; anything else, `Float`/`Float32` literals included, as is.
+pub fn norm_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+    use lean_calls::lean::to_expr as te;
+    let e = m.instantiate_mvars(e.clone());
+    if let Some(n) = get_nat_value_q(m, &e)? {
+        return Ok(to_expr_via(te::INST_TO_EXPR_NAT.get(), n));
+    }
+    if let Some(i) = get_int_value_q(m, &e)? {
+        return Ok(to_expr_via(te::INST_TO_EXPR_INT.get(), i));
+    }
+    if let Some((n, v)) = get_fin_value_q(m, &e)? {
+        let inst = te::inst_to_expr_fin(n);
+        return Ok(to_expr_via(
+            &inst,
+            lean_types::init::prelude::Fin::from_obj(v.into_obj()),
+        ));
+    }
+    if let Some((n, v)) = get_bit_vec_value_q(m, &e)? {
+        let inst = te::inst_to_expr_bit_vec(n);
+        return Ok(to_expr_via(
+            &inst,
+            lean_types::init::prelude::BitVec::from_obj(v.into_obj()),
+        ));
+    }
+    if let Some(s) = get_string_value_q(&e) {
+        return Ok(to_expr_via(te::INST_TO_EXPR_STRING.get(), s));
+    }
+    if let Some(c) = get_char_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_CHAR.get(),
+            lean_types::Boxed::new(c),
+        ));
+    }
+    if let Some(n) = get_uint8_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_U_INT8.get(),
+            lean_types::Boxed::new(n),
+        ));
+    }
+    if let Some(n) = get_uint16_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_U_INT16.get(),
+            lean_types::Boxed::new(n),
+        ));
+    }
+    if let Some(n) = get_uint32_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_U_INT32.get(),
+            lean_types::Boxed::new(n),
+        ));
+    }
+    if let Some(n) = get_uint64_value_q(m, &e)? {
+        return Ok(to_expr_via(
+            te::INST_TO_EXPR_U_INT64.get(),
+            lean_types::Boxed::new(n),
+        ));
+    }
+    Ok(e)
+}
+
+/// `isLitValue e`: a literal of one of the recognized types, after instantiating `e`.
+pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    let e = m.instantiate_mvars(e.clone());
+    Ok(get_nat_value_q(m, &e)?.is_some()
+        || get_int_value_q(m, &e)?.is_some()
+        || get_fin_value_q(m, &e)?.is_some()
+        || get_bit_vec_value_q(m, &e)?.is_some()
+        || get_string_value_q(&e).is_some()
+        || get_char_value_q(m, &e)?.is_some()
+        || get_uint8_value_q(m, &e)?.is_some()
+        || get_uint16_value_q(m, &e)?.is_some()
+        || get_uint32_value_q(m, &e)?.is_some()
+        || get_uint64_value_q(m, &e)?.is_some()
+        || get_float_value_q(m, &e)?.is_some()
+        || get_float32_value_q(m, &e)?.is_some())
+}
+
+/// The compiled entries (signatures as the IR has them).
+pub mod exports {
+
+    /// A Lean `Expr → MetaM (Option α)` recognizer.
+    fn lean_recognizer(
+        f: lean_obj::Obj,
+    ) -> impl FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Option<lean_obj::Obj>> {
+        move |m, e| {
+            let r = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&f)
+                .call(m, vec![lean_obj::Value::into_obj(e.clone())])
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            Ok(lean_types::Option::<lean_obj::Obj>::from_obj(r)
+                .get()
+                .cloned())
+        }
+    }
+    /// `getListLitOf? e f`.
+    pub fn get_list_lit_of_q(
+        m: &mut MetaM<'_>,
+        e: &Expr,
+        f: lean_obj::Obj,
+    ) -> R<lean_types::Option<LArray<lean_obj::Obj>>> {
+        let r = super::get_list_lit_of_q(m, e, &mut lean_recognizer(f))?;
+        Ok(lean_types::Option::from_option(r.map(LArray::from_vec)))
+    }
+    /// `getArrayLitOf? e f`.
+    pub fn get_array_lit_of_q(
+        m: &mut MetaM<'_>,
+        e: &Expr,
+        f: lean_obj::Obj,
+    ) -> R<lean_types::Option<LArray<lean_obj::Obj>>> {
+        let r = super::get_array_lit_of_q(m, e, &mut lean_recognizer(f))?;
+        Ok(lean_types::Option::from_option(r.map(LArray::from_vec)))
+    }
+
+    /// `getRatValue? e`.
+    pub fn get_rat_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<lean_types::init::data::rat::basic::Rat>> {
+        Ok(lean_types::Option::from_option(super::get_rat_value_q(
+            m, &e,
+        )?))
+    }
+
+    pub fn norm_lit_value(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+        super::norm_lit_value(m, &e)
+    }
+
+    pub fn get_float_lit_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<f64>>> {
+        let r = super::get_float_lit_q(
+            m,
+            &e,
+            N_FLOAT.get(),
+            |mant, s, exp| super::float_of_scientific(mant, s as u8, exp),
+            super::float_of_nat,
+        )?;
+        Ok(lean_types::Option::from_option(
+            r.map(lean_types::Boxed::new),
+        ))
+    }
+    pub fn get_float32_lit_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<f32>>> {
+        let r = super::get_float_lit_q(
+            m,
+            &e,
+            N_FLOAT32.get(),
+            |mant, s, exp| super::float32_of_scientific(mant, s as u8, exp),
+            super::float32_of_nat,
+        )?;
+        Ok(lean_types::Option::from_option(
+            r.map(lean_types::Boxed::new),
+        ))
+    }
+    pub fn get_float_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<f64>>> {
+        Ok(lean_types::Option::from_option(
+            super::get_float_value_q(m, &e)?.map(lean_types::Boxed::new),
+        ))
+    }
+    pub fn get_float32_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<f32>>> {
+        Ok(lean_types::Option::from_option(
+            super::get_float32_value_q(m, &e)?.map(lean_types::Boxed::new),
+        ))
+    }
+    pub fn is_lit_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
+        super::is_lit_value(m, &e)
+    }
+
+    // The module's sweep.
+
+    fn sigma(
+        p: Option<(Nat, Nat)>,
+    ) -> lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>> {
+        use lean_types::init::core::{Sigma, SigmaApi as _};
+        // `Fin n` and `BitVec n` are represented by their value.
+        lean_types::Option::from_option(p.map(|(n, v)| Sigma::mk(n, lean_obj::Value::into_obj(v))))
+    }
+    pub fn get_raw_nat_value_q_e(e: &Expr) -> lean_types::Option<Nat> {
+        opt(super::get_raw_nat_value_q(e))
+    }
+    pub fn get_string_value_q_e(e: Expr) -> lean_types::Option<LString> {
+        opt(super::get_string_value_q(&e))
+    }
+    pub fn get_fin_value_q_e(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>>> {
+        Ok(sigma(super::get_fin_value_q(m, &e)?))
+    }
+    pub fn get_bit_vec_value_q_e(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>>> {
+        Ok(sigma(super::get_bit_vec_value_q(m, &e)?))
+    }
+    pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: Expr) -> R<lean_types::Option<Nat>> {
+        Ok(opt(super::get_lit_value_modulus_q(m, &alpha)?))
+    }
+    pub fn get_bool_lit_q(e: &Expr) -> lean_types::Option<lean_types::Boxed<bool>> {
+        opt(super::get_bool_lit_q(e).map(lean_types::Boxed::new))
+    }
+    pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+        super::lit_to_ctor(m, e)
+    }
+    use super::*;
+    use lean_obj::LArray;
+    type R<T> = MetaResult<T>;
+    fn opt<T: lean_obj::Value>(v: Option<T>) -> lean_types::Option<T> {
+        lean_types::Option::from_option(v)
+    }
+
+    pub fn get_raw_nat_value_q(e: &Expr) -> lean_types::Option<Nat> {
+        opt(super::get_raw_nat_value_q(e))
+    }
+    pub fn get_of_nat_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        n: &Name,
+    ) -> R<lean_types::Option<lean_types::Prod<Nat, Expr>>> {
+        Ok(opt(
+            super::get_of_nat_value_q(m, &e, n)?.map(|(a, b)| lean_types::Prod::new(a, b))
+        ))
+    }
+    pub fn get_nat_value_q(m: &mut MetaM<'_>, e: &Expr) -> R<lean_types::Option<Nat>> {
+        Ok(opt(super::get_nat_value_q(m, e)?))
+    }
+    pub fn get_int_value_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Int>> {
+        Ok(opt(super::get_int_value_q(m, &e)?))
+    }
+    pub fn get_char_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<u32>>> {
+        Ok(opt(
+            super::get_char_value_q(m, &e)?.map(lean_types::Boxed::new)
+        ))
+    }
+    pub fn get_string_value_q(e: &Expr) -> lean_types::Option<LString> {
+        opt(super::get_string_value_q(e))
+    }
+    pub fn get_uint8_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<u8>>> {
+        Ok(opt(
+            super::get_uint8_value_q(m, &e)?.map(lean_types::Boxed::new)
+        ))
+    }
+    pub fn get_uint16_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<u16>>> {
+        Ok(opt(
+            super::get_uint16_value_q(m, &e)?.map(lean_types::Boxed::new)
+        ))
+    }
+    pub fn get_uint32_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<u32>>> {
+        Ok(opt(
+            super::get_uint32_value_q(m, &e)?.map(lean_types::Boxed::new)
+        ))
+    }
+    pub fn get_uint64_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<u64>>> {
+        Ok(opt(
+            super::get_uint64_value_q(m, &e)?.map(lean_types::Boxed::new)
+        ))
+    }
+    pub fn get_list_lit_q(m: &mut MetaM<'_>, e: &Expr) -> R<lean_types::Option<LArray<Expr>>> {
+        Ok(opt(super::get_list_lit_q(m, e)?.map(LArray::from_vec)))
+    }
+    pub fn get_array_lit_q(m: &mut MetaM<'_>, e: &Expr) -> R<lean_types::Option<LArray<Expr>>> {
+        Ok(opt(super::get_array_lit_q(m, e)?.map(LArray::from_vec)))
+    }
+}

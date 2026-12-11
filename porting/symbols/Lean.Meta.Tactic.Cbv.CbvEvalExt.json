@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Cbv.CbvEvalExt", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Cbv.CbvEvalExt","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Cbv_CbvEvalExt"},
+{"boxed":"l_Lean_Meta_Tactic_Cbv_getCbvEvalLemmas___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Cbv.getCbvEvalLemmas._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_Cbv_getCbvEvalLemmas___redArg"}
+]}

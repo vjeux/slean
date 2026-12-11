@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.DecLevel", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.DecLevel","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_DecLevel"},
+{"boxed":"l_Lean_Meta_decLevel___boxed","by_library":{"Lean":9},"decl":"Lean.Meta.decLevel","form":"call","modules":4,"references":9,"symbol":"l_Lean_Meta_decLevel"},
+{"boxed":"l_Lean_Meta_decLevel_x3f___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.decLevel?","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_decLevel_x3f"},
+{"boxed":"l_Lean_Meta_getDecLevel___boxed","by_library":{"Lean":24,"Mathlib":9,"Qq":1},"decl":"Lean.Meta.getDecLevel","form":"call","modules":17,"references":34,"symbol":"l_Lean_Meta_getDecLevel"},
+{"boxed":"l_Lean_Meta_getDecLevel_x3f___boxed","by_library":{"Lean":10},"decl":"Lean.Meta.getDecLevel?","form":"call","modules":4,"references":10,"symbol":"l_Lean_Meta_getDecLevel_x3f"}
+]}

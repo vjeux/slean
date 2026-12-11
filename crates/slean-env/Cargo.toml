@@ -1,0 +1,21 @@
+[package]
+name = "slean-env"
+description = "Lean's environment extensions (Lean.ScopedEnvExtension, ...) ported to Rust on lean-obj's safe API, lean-types' views and lean-containers (SAFETY.md tier 3; olean/db track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# The ported Lean.Data containers (NameTrie) the environment's lookups use.
+slean-data = { path = "../slean-data" }
+# Keyed recording of declaration-keyed lookups (INCREMENTAL.md 11).
+slean-record = { path = "../slean-record", features = ["keyed"] }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }

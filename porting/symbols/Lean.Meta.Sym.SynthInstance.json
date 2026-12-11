@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Sym.SynthInstance", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Sym.SynthInstance","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Sym_SynthInstance"},
+{"boxed":"l_Lean_Meta_Sym_registerInstance___redArg___boxed","by_library":{"Lean":22},"decl":"Lean.Meta.Sym.registerInstance._redArg","form":"call","modules":2,"references":22,"symbol":"l_Lean_Meta_Sym_registerInstance___redArg"},
+{"boxed":"l_Lean_Meta_Sym_synthInstance___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Sym.synthInstance","form":"call","modules":2,"references":6,"symbol":"l_Lean_Meta_Sym_synthInstance"},
+{"boxed":"l_Lean_Meta_Sym_synthInstanceAndAssign___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.synthInstanceAndAssign._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_synthInstanceAndAssign___redArg"},
+{"boxed":"l_Lean_Meta_Sym_synthInstanceMeta_x3f___boxed","by_library":{"Lean":12},"decl":"Lean.Meta.Sym.synthInstanceMeta?","form":"call","modules":5,"references":12,"symbol":"l_Lean_Meta_Sym_synthInstanceMeta_x3f"},
+{"boxed":"l_Lean_Meta_Sym_synthInstance_x3f___redArg___boxed","by_library":{"Lean":112},"decl":"Lean.Meta.Sym.synthInstance?._redArg","form":"call","modules":20,"references":112,"symbol":"l_Lean_Meta_Sym_synthInstance_x3f___redArg"}
+]}

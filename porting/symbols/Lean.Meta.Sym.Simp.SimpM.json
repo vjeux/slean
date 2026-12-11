@@ -1,0 +1,13 @@
+{"module": "Lean.Meta.Sym.Simp.SimpM", "symbols": [
+{"boxed":null,"by_library":{"Lean":34},"decl":"Lean.Meta.Sym.Simp.SimpM","form":"init","modules":34,"references":34,"symbol":"initialize_Lean_Meta_Sym_Simp_SimpM"},
+{"boxed":null,"by_library":{"Lean":84},"decl":"Lean.Meta.Sym.Simp.Result.withContextDependent","form":"call","modules":18,"references":84,"symbol":"l_Lean_Meta_Sym_Simp_Result_withContextDependent"},
+{"boxed":"l_Lean_Meta_Sym_Simp_SimpM_run___redArg___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.Sym.Simp.SimpM.run._redArg","form":"call","modules":7,"references":8,"symbol":"l_Lean_Meta_Sym_Simp_SimpM_run___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Simp_SimpM_run_x27___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Simp.SimpM.run'._redArg","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_Sym_Simp_SimpM_run_x27___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Simp_getConfig___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.getConfig._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_getConfig___redArg"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Sym.Simp.instInhabitedResult.default","form":"global","modules":3,"references":6,"symbol":"l_Lean_Meta_Sym_Simp_instInhabitedResult_default"},
+{"boxed":"l_Lean_Meta_Sym_Simp_instInhabitedSimpM___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Simp.instInhabitedSimpM._redArg","form":"call","modules":5,"references":5,"symbol":"l_Lean_Meta_Sym_Simp_instInhabitedSimpM___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Simp_mkRflResult___boxed","by_library":{"Lean":17},"decl":"Lean.Meta.Sym.Simp.mkRflResult","form":"call","modules":5,"references":17,"symbol":"l_Lean_Meta_Sym_Simp_mkRflResult"},
+{"boxed":"l_Lean_Meta_Sym_Simp_mkRflResultCD___boxed","by_library":{"Lean":22},"decl":"Lean.Meta.Sym.Simp.mkRflResultCD","form":"call","modules":8,"references":22,"symbol":"l_Lean_Meta_Sym_Simp_mkRflResultCD"},
+{"boxed":null,"by_library":{"Lean":18},"decl":"Lean.Meta.Sym.Simp.simp._boxed","form":"closure","modules":14,"references":18,"symbol":"l_Lean_Meta_Sym_Simp_simp___boxed"},
+{"boxed":null,"by_library":{"Lean":37},"decl":"Lean.Meta.Sym.Simp.simp","form":"extern","modules":9,"references":37,"symbol":"lean_sym_simp"}
+]}

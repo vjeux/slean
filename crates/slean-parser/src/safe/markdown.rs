@@ -1,0 +1,1154 @@
+//! Port of Lean v4.36.0's `src/Lean/DocString/Markdown.lean` (Copyright Lean FRO, LLC, Apache
+//! 2.0): the string helpers (escaping, code fences, line prefixes and joins) and the renderer
+//! ([`render`]: `MarkdownM`, the inline/block/part renderers generic over the extension instances,
+//! the custom-element renderer registry, `findSimpleDocString?`). `runMarkdown`, the
+//! `mk*MdRenderer` wrappers and the `ElabInline`/`ElabBlock` instance globals stay compiled.
+
+#![forbid(unsafe_code)]
+
+/// `trimEndSpaces s`.
+pub fn trim_end_spaces(s: &str) -> String {
+    s.trim_end_matches(' ').to_owned()
+}
+
+/// `prefixLines p lines`.
+pub fn prefix_lines(p: &str, lines: &[String]) -> Vec<String> {
+    let p_trim = trim_end_spaces(p);
+    lines
+        .iter()
+        .map(|l| {
+            if l.is_empty() {
+                p_trim.clone()
+            } else {
+                format!("{p}{l}")
+            }
+        })
+        .collect()
+}
+
+/// `prefixListLines head rest lines`.
+pub fn prefix_list_lines(head: &str, rest: &str, lines: &[String]) -> Vec<String> {
+    let (head_trim, rest_trim) = (trim_end_spaces(head), trim_end_spaces(rest));
+    lines
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            let (p, p_trim) = if i == 0 {
+                (head, &head_trim)
+            } else {
+                (rest, &rest_trim)
+            };
+            if l.is_empty() {
+                p_trim.clone()
+            } else {
+                format!("{p}{l}")
+            }
+        })
+        .collect()
+}
+
+/// `joinBlocks blocks`: non-empty blocks separated by an empty line.
+pub fn join_blocks(blocks: &[Vec<String>]) -> Vec<String> {
+    let mut acc: Vec<String> = Vec::new();
+    for b in blocks {
+        if b.is_empty() {
+            continue;
+        }
+        if acc.is_empty() {
+            acc = b.clone();
+        } else {
+            acc.push(String::new());
+            acc.extend(b.iter().cloned());
+        }
+    }
+    acc
+}
+
+/// `glueInlineBoundary l r`: a zero-width space between two backticks.
+pub fn glue_inline_boundary(l: &str, r: &str) -> String {
+    if l.ends_with('`') && r.starts_with('`') {
+        format!("{l}\u{200b}{r}")
+    } else {
+        format!("{l}{r}")
+    }
+}
+
+/// `joinInlines parts`: the last line of each part glued to the first of the next.
+pub fn join_inlines(parts: &[Vec<String>]) -> Vec<String> {
+    let mut acc: Vec<String> = Vec::new();
+    for next in parts {
+        if next.is_empty() {
+            continue;
+        }
+        if acc.is_empty() {
+            acc = next.clone();
+        } else {
+            let last = acc.len() - 1;
+            acc[last] = glue_inline_boundary(&acc[last], &next[0]);
+            acc.extend(next[1..].iter().cloned());
+        }
+    }
+    acc
+}
+
+/// `midLineSpecial c next?`.
+pub fn mid_line_special(c: char, next: Option<char>) -> bool {
+    match c {
+        '!' => next == Some('['),
+        _ => "*_`<[]{}()#".contains(c),
+    }
+}
+
+/// `markerPrefixSpecial prev? c next?`.
+pub fn marker_prefix_special(prev: Option<char>, c: char, next: Option<char>) -> bool {
+    let ends_marker = next == Some(' ') || next.is_none();
+    match c {
+        '>' => true,
+        '-' | '+' => ends_marker,
+        '.' => prev.is_some_and(|p| p.is_ascii_digit()) && ends_marker,
+        _ => mid_line_special(c, next),
+    }
+}
+
+/// `escape s`: Markdown's special characters escaped (line-start markers in the leading run).
+pub fn escape(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    let mut prev: Option<char> = None;
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        if marker_prefix_special(prev, c, next) {
+            out.push('\\');
+        }
+        out.push(c);
+        prev = Some(c);
+        i += 1;
+        if !(c.is_ascii_digit() || "> -+. \t".contains(c)) {
+            break;
+        }
+    }
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        if mid_line_special(c, next) {
+            out.push('\\');
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+/// `longestBacktickRun str`.
+pub fn longest_backtick_run(s: &str) -> usize {
+    let (mut longest, mut current) = (0, 0);
+    for c in s.chars() {
+        if c == '`' {
+            current += 1;
+        } else {
+            longest = longest.max(current);
+            current = 0;
+        }
+    }
+    longest.max(current)
+}
+
+/// `fenceFor atLeast str`.
+pub fn fence_for(at_least: usize, s: &str) -> String {
+    "`".repeat(at_least.max(longest_backtick_run(s)) + 1)
+}
+
+/// `quoteCode str`.
+pub fn quote_code(s: &str) -> String {
+    let ticks = fence_for(0, s);
+    let body = if s.starts_with('`') || s.ends_with('`') {
+        format!(" {s} ")
+    } else {
+        s.to_owned()
+    };
+    format!("{ticks}{body}{ticks}")
+}
+
+/// `splitNewlines str`.
+pub fn split_newlines(s: &str) -> Vec<String> {
+    s.split('\n').map(str::to_owned).collect()
+}
+
+/// `codeBlockLines str`: a fenced code block.
+pub fn code_block_lines(s: &str) -> Vec<String> {
+    let fence = fence_for(2, s);
+    let mut body = split_newlines(s);
+    if body.last().is_some_and(|l| l.is_empty()) {
+        body.pop();
+    }
+    let mut v = vec![fence.clone()];
+    v.extend(body);
+    v.push(fence);
+    v
+}
+
+/// Port entries of `Lean.DocString.Markdown`, with abi-gen's signatures.
+pub mod entries {
+    use lean_obj::{LArray, LString, Nat};
+
+    fn strings(a: &LArray<LString>) -> Vec<String> {
+        a.iter().map(|s| s.as_str().to_owned()).collect()
+    }
+
+    fn larray(v: Vec<String>) -> LArray<LString> {
+        LArray::from_vec(v.iter().map(|s| LString::new(s)).collect())
+    }
+
+    /// `trimEndSpaces`.
+    pub fn trim_end_spaces(s: LString) -> LString {
+        LString::new(&super::trim_end_spaces(s.as_str()))
+    }
+    /// `prefixLines`.
+    pub fn prefix_lines(p: LString, lines: LArray<LString>) -> LArray<LString> {
+        larray(super::prefix_lines(p.as_str(), &strings(&lines)))
+    }
+    /// `prefixListLines`.
+    pub fn prefix_list_lines(
+        head: LString,
+        rest: LString,
+        lines: LArray<LString>,
+    ) -> LArray<LString> {
+        larray(super::prefix_list_lines(
+            head.as_str(),
+            rest.as_str(),
+            &strings(&lines),
+        ))
+    }
+    /// `joinBlocks`.
+    pub fn join_blocks(blocks: &LArray<LArray<LString>>) -> LArray<LString> {
+        let v: Vec<Vec<String>> = blocks.iter().map(strings).collect();
+        larray(super::join_blocks(&v))
+    }
+    /// `glueInlineBoundary`.
+    pub fn glue_inline_boundary(l: LString, r: &LString) -> LString {
+        LString::new(&super::glue_inline_boundary(l.as_str(), r.as_str()))
+    }
+    /// `joinInlines`.
+    pub fn join_inlines(parts: &LArray<LArray<LString>>) -> LArray<LString> {
+        let v: Vec<Vec<String>> = parts.iter().map(strings).collect();
+        larray(super::join_inlines(&v))
+    }
+    /// `escape`.
+    pub fn escape(s: &LString) -> LString {
+        LString::new(&super::escape(s.as_str()))
+    }
+    /// `longestBacktickRun`.
+    pub fn longest_backtick_run(s: &LString) -> Nat {
+        Nat::small(super::longest_backtick_run(s.as_str()))
+    }
+    /// `fenceFor`.
+    pub fn fence_for(at_least: Nat, s: &LString) -> LString {
+        LString::new(&super::fence_for(
+            at_least.to_small().unwrap_or(usize::MAX),
+            s.as_str(),
+        ))
+    }
+    /// `quoteCode`.
+    pub fn quote_code(s: LString) -> LString {
+        LString::new(&super::quote_code(s.as_str()))
+    }
+    /// `splitNewlines`.
+    pub fn split_newlines(s: LString) -> LArray<LString> {
+        larray(super::split_newlines(s.as_str()))
+    }
+    /// `codeBlockLines`.
+    pub fn code_block_lines(s: LString) -> LArray<LString> {
+        larray(super::code_block_lines(s.as_str()))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Whitespace around inline trees, renderer registries
+
+use lean_containers::TreeMapExt as _;
+use lean_obj::{LArray, LString, Obj};
+use lean_types::init::prelude::Name;
+use lean_types::lean::doc_string::types::{Inline, InlineApi, InlineView};
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+
+type Inl = Inline<Obj>;
+
+fn is_ws(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+fn concat_items(i: &Inl) -> Option<Vec<Inl>> {
+    match i.view() {
+        InlineView::Concat { content } => Some(content.iter().cloned().collect()),
+        _ => None,
+    }
+}
+
+/// `Inline.empty`.
+fn empty() -> Inl {
+    Inline::concat(LArray::new())
+}
+
+/// `x ++ y` on inlines (`instance : Append (Inline i)`).
+pub fn inline_append(x: Inl, y: Inl) -> Inl {
+    match (concat_items(&x), concat_items(&y)) {
+        (Some(xs), _) if xs.is_empty() => y,
+        (_, Some(ys)) if ys.is_empty() => x,
+        (Some(mut xs), Some(ys)) => {
+            xs.extend(ys);
+            Inline::concat(LArray::from_vec(xs))
+        }
+        (Some(mut xs), None) => {
+            xs.push(y);
+            Inline::concat(LArray::from_vec(xs))
+        }
+        (None, Some(ys)) => {
+            let mut v = vec![x];
+            v.extend(ys);
+            Inline::concat(LArray::from_vec(v))
+        }
+        (None, None) => Inline::concat(LArray::from_vec(vec![x, y])),
+    }
+}
+
+/// `trimLeft.go`: the leading whitespace of a list of inlines, and the rest.
+pub fn trim_left_go(items: &[Inl]) -> (String, Inl) {
+    let Some((head, more)) = items.split_first() else {
+        return (String::new(), empty());
+    };
+    match head.view() {
+        InlineView::Text { string } => {
+            let s = string.as_str();
+            if s.chars().all(is_ws) {
+                let (pre, post) = trim_left_go(more);
+                (format!("{s}{pre}"), post)
+            } else {
+                let cut = s.find(|c: char| !is_ws(c)).unwrap_or(s.len());
+                let rest = Inline::concat(LArray::from_vec(more.to_vec()));
+                (
+                    s[..cut].to_owned(),
+                    inline_append(Inline::text(LString::new(&s[cut..])), rest),
+                )
+            }
+        }
+        InlineView::Concat { content } => {
+            let mut v: Vec<Inl> = content.iter().cloned().collect();
+            v.extend(more.iter().cloned());
+            trim_left_go(&v)
+        }
+        _ => (
+            String::new(),
+            inline_append(
+                head.clone(),
+                Inline::concat(LArray::from_vec(more.to_vec())),
+            ),
+        ),
+    }
+}
+
+/// `trimLeft inline`.
+pub fn trim_left(inline: Inl) -> (String, Inl) {
+    trim_left_go(&[inline])
+}
+
+/// `trimRight.go`: the trailing whitespace of an array of inlines, and the rest.
+pub fn trim_right_go(mut xs: Vec<Inl>) -> (Inl, String) {
+    let Some(last) = xs.last().cloned() else {
+        return (empty(), String::new());
+    };
+    match last.view() {
+        InlineView::Text { string } => {
+            let s = string.as_str();
+            xs.pop();
+            if s.chars().all(is_ws) {
+                let (pre, post) = trim_right_go(xs);
+                (pre, format!("{post}{s}"))
+            } else {
+                let cut = s
+                    .rfind(|c: char| !is_ws(c))
+                    .map(|i| i + s[i..].chars().next().map_or(1, char::len_utf8))
+                    .unwrap_or(0);
+                xs.push(Inline::text(LString::new(&s[..cut])));
+                (Inline::concat(LArray::from_vec(xs)), s[cut..].to_owned())
+            }
+        }
+        InlineView::Concat { content } => {
+            xs.pop();
+            xs.extend(content.iter().cloned());
+            trim_right_go(xs)
+        }
+        _ => (Inline::concat(LArray::from_vec(xs)), String::new()),
+    }
+}
+
+/// `trimRight inline`.
+pub fn trim_right(inline: Inl) -> (Inl, String) {
+    trim_right_go(vec![inline])
+}
+
+/// `foldEntries init es`: every `(tag, renderer)` pair inserted in order.
+pub fn fold_entries(
+    init: TreeMap<Name, Name>,
+    es: &LArray<LArray<lean_types::Prod<Name, Name>>>,
+) -> TreeMap<Name, Name> {
+    use lean_types::ProdApi;
+    es.iter().fold(init, |m, arr| {
+        arr.iter().fold(m, |m, p| {
+            m.insert(
+                lean_containers::name::quick_cmp,
+                p.fst().clone(),
+                p.snd().clone(),
+            )
+        })
+    })
+}
+
+/// Port entries of the whitespace and registry helpers, with abi-gen's signatures.
+pub mod entries2 {
+    use super::*;
+    use lean_types::prelude::*;
+    use lean_types::{Prod, ProdApi};
+
+    /// `midLineSpecial`.
+    pub fn mid_line_special(c: char, next: &lean_types::Option<lean_types::Boxed<u32>>) -> bool {
+        super::mid_line_special(c, opt_char(next))
+    }
+    /// `markerPrefixSpecial`.
+    pub fn marker_prefix_special(
+        prev: &lean_types::Option<lean_types::Boxed<u32>>,
+        c: char,
+        next: &lean_types::Option<lean_types::Boxed<u32>>,
+    ) -> bool {
+        super::marker_prefix_special(opt_char(prev), c, opt_char(next))
+    }
+    fn opt_char(o: &lean_types::Option<lean_types::Boxed<u32>>) -> Option<char> {
+        use lean_types::BoxedApi;
+        o.get().and_then(|b| char::from_u32(b.get()))
+    }
+    /// `trimLeft.go`.
+    pub fn trim_left_go(items: lean_types::List<Inl>) -> Prod<LString, Inl> {
+        let v: Vec<Inl> = items.iter().cloned().collect();
+        let (s, i) = super::trim_left_go(&v);
+        Prod::new(LString::new(&s), i)
+    }
+    /// `trimLeft`.
+    pub fn trim_left(inline: Inl) -> Prod<LString, Inl> {
+        let (s, i) = super::trim_left(inline);
+        Prod::new(LString::new(&s), i)
+    }
+    /// `trimRight.go`.
+    pub fn trim_right_go(xs: LArray<Inl>) -> Prod<Inl, LString> {
+        let (i, s) = super::trim_right_go(xs.iter().cloned().collect());
+        Prod::new(i, LString::new(&s))
+    }
+    /// `trimRight`.
+    pub fn trim_right(inline: Inl) -> Prod<Inl, LString> {
+        let (i, s) = super::trim_right(inline);
+        Prod::new(i, LString::new(&s))
+    }
+    /// `trim`.
+    pub fn trim(inline: Inl) -> Prod<LString, Prod<Inl, LString>> {
+        let (pre, more) = super::trim_left(inline);
+        let (mid, post) = super::trim_right(more);
+        Prod::new(LString::new(&pre), Prod::new(mid, LString::new(&post)))
+    }
+    /// `foldEntries`.
+    pub fn fold_entries(init: Obj, es: &LArray<LArray<Prod<Name, Name>>>) -> Obj {
+        super::fold_entries(TreeMap::from_obj(init), es).into_obj()
+    }
+    #[allow(dead_code)]
+    fn _p(p: &Prod<Name, Name>) -> &Name {
+        p.fst()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The renderer
+
+/// The renderer: `MarkdownM`'s footnotes and run, the inline/block/part renderers (generic over
+/// the `MarkdownInline`/`MarkdownBlock` instances, whose `other` nodes the instance renders with
+/// the renderer passed back as a closure), and the custom-element renderers' budget and fallback.
+pub mod render {
+    use lean_obj::closure::{Closure, MonadFamily};
+    use lean_obj::monad::MonadHandle as _;
+    use lean_obj::monad::StateLayer;
+    use lean_obj::{LArray, LString, Nat, Obj, Value};
+    use lean_types::Option as LOption;
+    use lean_types::Prod;
+    use lean_types::init::prelude::Name;
+    use lean_types::init::system::io_error::Error as IoError;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::doc_string::markdown::{
+        InlineCtx, InlineCtxApi, MarkdownBlock, MarkdownBlockApi as _, MarkdownInline,
+        MarkdownInlineApi as _, State, StateApi,
+    };
+    use lean_types::lean::doc_string::markdown::{
+        MdRendererState, MdRendererStateApi as _, ToMarkdown,
+    };
+    use lean_types::lean::doc_string::types::{
+        Block, BlockView, DescItemApi as _, Inline, InlineApi as _, InlineView, ListItemApi as _,
+        MathMode, Part, PartApi as _,
+    };
+    use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::{CoreM, MarkdownM};
+    use lean_types::prelude::*;
+
+    type Res<T> = Result<T, Exception>;
+    type Lines = LArray<LString>;
+    type Inl = Inline<Obj>;
+    type Blk = Block<Obj, Obj>;
+
+    /// `MarkdownM` as a closure monad.
+    pub struct MarkdownFamily;
+    impl MonadFamily for MarkdownFamily {
+        type Handle<'a> = MarkdownM<'a>;
+    }
+
+    fn strings(a: &Lines) -> Vec<String> {
+        a.iter().map(|s| s.as_str().to_owned()).collect()
+    }
+
+    fn lines(v: Vec<String>) -> Lines {
+        LArray::from_vec(v.iter().map(|s| LString::new(s)).collect())
+    }
+
+    fn one(s: String) -> Vec<String> {
+        vec![s]
+    }
+
+    fn join_inlines(parts: &[Vec<String>]) -> Vec<String> {
+        super::join_inlines(parts)
+    }
+
+    fn join_blocks(blocks: &[Vec<String>]) -> Vec<String> {
+        super::join_blocks(blocks)
+    }
+
+    /// `MarkdownM.addFootnote name body`.
+    pub fn add_footnote(m: &mut MarkdownM<'_>, name: LString, body: LString) {
+        m.state()
+            .update(|s| State::mk(s.footnotes().clone().push(Prod::new(name, body))));
+    }
+
+    /// The export of `MarkdownM.addFootnote`.
+    pub fn entry_add_footnote(m: &mut MarkdownM<'_>, name: LString, body: LString) -> Res<Obj> {
+        add_footnote(m, name, body);
+        Ok(Obj::boxed(0))
+    }
+
+    /// Runs the `MarkdownM` action `act` (a closure) on `m`.
+    fn run_action(m: &mut MarkdownM<'_>, act: &Obj, args: Vec<Obj>) -> Res<Obj> {
+        Closure::cast_ref(act)
+            .call(m, args)
+            .map_err(Exception::from_obj)
+    }
+
+    /// `MarkdownM.run' act`: the lines joined, then the footnotes collected while rendering.
+    pub fn run_prime(m: &mut CoreM<'_>, act: Obj) -> Res<LString> {
+        let (r, st) = StateLayer::run(
+            State::mk(LArray::from_vec(Vec::new())),
+            m.reborrow(),
+            |md| {
+                let mut md = md.reborrow();
+                run_action(&mut md, &act, Vec::new())
+            },
+        );
+        let main = strings(&Lines::from_obj(r?)).join("\n");
+        if st.footnotes().is_empty() {
+            return Ok(LString::new(&main));
+        }
+        let foots: Vec<String> = st
+            .footnotes()
+            .iter()
+            .map(|p| format!("[^{}]:{}", p.fst().as_str(), p.snd().as_str()))
+            .collect();
+        Ok(LString::new(&format!("{main}\n\n{}", foots.join("\n\n"))))
+    }
+
+    mod core_io {
+        lean_obj::import! {
+            /// `Lean.Core.CoreM.toIO x ctx s` (Lean.CoreM's): `x` run with the current heartbeats as
+            /// the context's initial ones, an exception as a user error.
+            pub fn core_m_to_io(x: lean_obj::Obj, ctx: lean_types::lean::core_m::Context, s: lean_types::lean::core_m::State) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Core_CoreM_toIO___redArg";
+        }
+    }
+
+    /// `runMarkdown env act options currNamespace openDecls cancelTk?`: the `CoreM` action `act`
+    /// run against `env` under a minimal context (`fileName := "<docstring>"`, `fileMap :=
+    /// default`) through `CoreM.toIO'`.
+    pub fn run_markdown(
+        env: LeanEnvironment,
+        act: Obj,
+        options: lean_types::lean::data::options::Options,
+        curr_namespace: Name,
+        open_decls: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>,
+        cancel_tk_q: LOption<lean_types::init::system::cancel_token::CancelToken>,
+    ) -> Result<Obj, IoError> {
+        use lean_containers::{HashSetExt as _, PersistentHashMapExt as _};
+        use lean_types::lean::core_m::{Cache, Cold, Context, DeclNameGenerator, RecordedDeps};
+        use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+        let cold = Cold::mk(
+            LString::new("<docstring>"),
+            lean_calls::lean::data::position::INST_INHABITED_FILE_MAP
+                .get()
+                .default()
+                .clone(),
+            options.clone(),
+            Nat::small(1000),
+            curr_namespace,
+            open_decls,
+            Nat::small(0),
+            lean_calls::lean::core_m::get_max_heartbeats(&options),
+            Name::anonymous(),
+            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                .get()
+                .clone(),
+            cancel_tk_q,
+            lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
+        );
+        let ctx = Context::mk(
+            cold,
+            Nat::small(0),
+            lean_types::init::prelude::Syntax::missing(),
+            lean_calls::lean::core_m::of_options(&options),
+            false,
+            false,
+        );
+        let s = lean_types::lean::core_m::State::mk(
+            env,
+            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                .get()
+                .add(&Nat::small(1)),
+            lean_types::init::meta_types::NameGenerator::mk(
+                Name::str(Name::anonymous(), LString::new("_uniq")),
+                Nat::small(1),
+            ),
+            DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil()),
+            lean_types::lean::util::trace::TraceState::mk(
+                0,
+                lean_calls::lean::data::persistent_array::empty(),
+            ),
+            Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
+            RecordedDeps::mk(
+                LArray::new(),
+                lean_calls::lean::data::options::EMPTY.get().clone(),
+                LArray::new(),
+                Nat::small(0),
+                Nat::small(0),
+                Nat::small(0),
+            ),
+            lean_calls::lean::message::EMPTY.get().clone(),
+            lean_types::lean::elab::info_tree::types::InfoState::mk(
+                true,
+                PersistentHashMap::empty(),
+                PersistentHashMap::empty(),
+                lean_calls::lean::data::persistent_array::empty(),
+            ),
+            LArray::new(),
+        );
+        let r = core_io::core_m_to_io(act, ctx, s)?;
+        Ok(Prod::<Obj, Obj>::cast_ref(&r).fst().clone())
+    }
+
+    /// `inlineMarkdown ctx` as the closure an instance's `toMarkdown` gets.
+    fn inline_go(inst: &MarkdownInline<Obj>, ctx: &InlineCtx) -> Obj {
+        Closure::from_monadic_fn_with::<MarkdownFamily>(
+            vec![inst.clone().into_obj(), ctx.clone().into_obj()],
+            1,
+            |m, caps, mut args| {
+                let inst = MarkdownInline::<Obj>::cast_ref(&caps[0]);
+                let ctx = InlineCtx::cast_ref(&caps[1]).clone();
+                let x = Inl::from_obj(args.remove(0));
+                inline_markdown(m, inst, ctx, &x)
+                    .map(|r| r.into_obj())
+                    .map_err(|e| e.into_obj())
+            },
+        )
+        .into_obj()
+    }
+
+    /// `blockMarkdown` as the closure an instance's `toMarkdown` gets.
+    fn block_go(inst_i: &MarkdownInline<Obj>, inst_b: &MarkdownBlock<Obj, Obj>) -> Obj {
+        Closure::from_monadic_fn_with::<MarkdownFamily>(
+            vec![inst_i.clone().into_obj(), inst_b.clone().into_obj()],
+            1,
+            |m, caps, mut args| {
+                let inst_i = MarkdownInline::<Obj>::cast_ref(&caps[0]);
+                let inst_b = MarkdownBlock::<Obj, Obj>::cast_ref(&caps[1]);
+                let b = Blk::from_obj(args.remove(0));
+                block_markdown(m, inst_i, inst_b, &b)
+                    .map(|r| r.into_obj())
+                    .map_err(|e| e.into_obj())
+            },
+        )
+        .into_obj()
+    }
+
+    fn concat(xs: &LArray<Inl>) -> Inl {
+        Inl::concat(xs.clone())
+    }
+
+    /// `inlineMarkdown ctx inline` (private): the inline's lines, `ctx` the delimiters already
+    /// open around it.
+    pub fn inline_markdown(
+        m: &mut MarkdownM<'_>,
+        inst: &MarkdownInline<Obj>,
+        ctx: InlineCtx,
+        inline: &Inl,
+    ) -> Res<Lines> {
+        let map =
+            |m: &mut MarkdownM<'_>, xs: &LArray<Inl>, ctx: &InlineCtx| -> Res<Vec<Vec<String>>> {
+                let mut parts = Vec::with_capacity(xs.len());
+                for x in xs.iter() {
+                    parts.push(strings(&inline_markdown(m, inst, ctx.clone(), x)?));
+                }
+                Ok(parts)
+            };
+        Ok(match inline.view() {
+            InlineView::Text { string } => lines(one(super::escape(string.as_str()))),
+            InlineView::Linebreak { .. } => lines(vec![String::new(), String::new()]),
+            InlineView::Emph { content } => {
+                let (pre, rest) = super::trim_left(concat(content));
+                let (mid, post) = super::trim_right(rest);
+                let inner = inline_markdown(m, inst, ctx.clone().with_in_emph(true), &mid)?;
+                let mut pieces: Vec<Vec<String>> = Vec::new();
+                if !pre.is_empty() {
+                    pieces.push(one(pre));
+                }
+                if !ctx.in_emph() {
+                    pieces.push(one("*".to_owned()));
+                }
+                pieces.push(strings(&inner));
+                if !ctx.in_emph() {
+                    pieces.push(one("*".to_owned()));
+                }
+                if !post.is_empty() {
+                    pieces.push(one(post));
+                }
+                lines(join_inlines(&pieces))
+            }
+            InlineView::Bold { content } => {
+                let (pre, rest) = super::trim_left(concat(content));
+                let (mid, post) = super::trim_right(rest);
+                let inner = inline_markdown(m, inst, ctx.clone().with_in_bold(true), &mid)?;
+                let mut pieces: Vec<Vec<String>> = Vec::new();
+                if !pre.is_empty() {
+                    pieces.push(one(pre));
+                }
+                if !ctx.in_bold() {
+                    pieces.push(one("**".to_owned()));
+                }
+                pieces.push(strings(&inner));
+                if !ctx.in_bold() {
+                    pieces.push(one("**".to_owned()));
+                }
+                if !post.is_empty() {
+                    pieces.push(one(post));
+                }
+                lines(join_inlines(&pieces))
+            }
+            InlineView::Concat { content } => lines(join_inlines(&map(m, content, &ctx)?)),
+            InlineView::Link { content, url } => {
+                if ctx.in_link() {
+                    lines(join_inlines(&map(m, content, &ctx)?))
+                } else {
+                    let inner =
+                        inline_markdown(m, inst, ctx.clone().with_in_link(true), &concat(content))?;
+                    lines(join_inlines(&[
+                        one("[".to_owned()),
+                        strings(&inner),
+                        one(format!("]({})", url.as_str())),
+                    ]))
+                }
+            }
+            InlineView::Image { alt, url } => lines(one(format!(
+                "![{}]({})",
+                super::escape(alt.as_str()),
+                url.as_str()
+            ))),
+            InlineView::Footnote { name, content } => {
+                let parts = map(m, content, &ctx)?;
+                let body = join_inlines(&parts).join("\n");
+                add_footnote(m, name.clone(), LString::new(&body));
+                lines(one(format!("[^{}]", name.as_str())))
+            }
+            InlineView::Code { string } => lines(one(super::quote_code(string.as_str()))),
+            InlineView::Math { mode, string } => match mode {
+                MathMode::Display => lines(one(format!("$${}$$", string.as_str()))),
+                _ => lines(one(format!("${}$", string.as_str()))),
+            },
+            InlineView::Other { container, content } => {
+                let go = inline_go(inst, &ctx);
+                let r = run_action(
+                    m,
+                    inst.to_markdown(),
+                    vec![go, container.clone(), content.clone().into_obj()],
+                )?;
+                Lines::from_obj(r)
+            }
+            InlineView::_Phantom(..) => unreachable!(),
+        })
+    }
+
+    /// `blockMarkdown block` (private).
+    pub fn block_markdown(
+        m: &mut MarkdownM<'_>,
+        inst_i: &MarkdownInline<Obj>,
+        inst_b: &MarkdownBlock<Obj, Obj>,
+        block: &Blk,
+    ) -> Res<Lines> {
+        let top = || InlineCtx::mk(false, false, false);
+        let map = |m: &mut MarkdownM<'_>, bs: &LArray<Blk>| -> Res<Vec<Vec<String>>> {
+            let mut parts = Vec::with_capacity(bs.len());
+            for b in bs.iter() {
+                parts.push(strings(&block_markdown(m, inst_i, inst_b, b)?));
+            }
+            Ok(parts)
+        };
+        Ok(match block.view() {
+            BlockView::Para { contents } => inline_markdown(m, inst_i, top(), &concat(contents))?,
+            BlockView::Concat { content } => lines(join_blocks(&map(m, content)?)),
+            BlockView::Blockquote { items } => {
+                lines(super::prefix_lines("> ", &join_blocks(&map(m, items)?)))
+            }
+            BlockView::Ul { items } => {
+                let mut rendered = Vec::with_capacity(items.len());
+                for item in items.iter() {
+                    let inner = map(m, item.contents())?;
+                    rendered.push(super::prefix_list_lines("* ", "  ", &join_blocks(&inner)));
+                }
+                lines(join_blocks(&rendered))
+            }
+            BlockView::Ol { start, items } => {
+                let mut out: Vec<Vec<String>> = Vec::new();
+                // `max 1 start.toNat`
+                let mut n: Nat = {
+                    let s = start.to_nat();
+                    if s < Nat::small(1) { Nat::small(1) } else { s }
+                };
+                for item in items.iter() {
+                    let head = format!("{n}. ");
+                    let cont = " ".repeat(head.len());
+                    let inner = map(m, item.contents())?;
+                    out.push(super::prefix_list_lines(&head, &cont, &join_blocks(&inner)));
+                    n = n.add(&Nat::small(1));
+                }
+                lines(join_blocks(&out))
+            }
+            BlockView::Dl { items } => {
+                let mut rendered = Vec::with_capacity(items.len());
+                for item in items.iter() {
+                    let term = inline_markdown(m, inst_i, top(), &Inl::bold(item.term().clone()))?;
+                    let desc = map(m, item.desc())?;
+                    let term_with_colon = join_inlines(&[strings(&term), one(":".to_owned())]);
+                    let body = if item.desc().len() <= 1 {
+                        let mut v = term_with_colon;
+                        v.extend(join_blocks(&desc));
+                        v
+                    } else {
+                        let mut all = vec![term_with_colon];
+                        all.extend(desc);
+                        join_blocks(&all)
+                    };
+                    rendered.push(super::prefix_list_lines("* ", "  ", &body));
+                }
+                lines(join_blocks(&rendered))
+            }
+            BlockView::Code { content } => lines(super::code_block_lines(content.as_str())),
+            BlockView::Other { container, content } => {
+                let go_i = inline_go(inst_i, &top());
+                let go_b = block_go(inst_i, inst_b);
+                let r = run_action(
+                    m,
+                    inst_b.to_markdown(),
+                    vec![go_i, go_b, container.clone(), content.clone().into_obj()],
+                )?;
+                Lines::from_obj(r)
+            }
+            BlockView::_Phantom(..) => unreachable!(),
+        })
+    }
+
+    /// `partMarkdown level part`: the part's heading at `level` (`#` for 0), its content and its
+    /// subparts one level down.
+    pub fn part_markdown(
+        m: &mut MarkdownM<'_>,
+        inst_i: &MarkdownInline<Obj>,
+        inst_b: &MarkdownBlock<Obj, Obj>,
+        level: &Nat,
+        part: &Part<Obj, Obj, Obj>,
+    ) -> Res<Lines> {
+        let mut title_parts = Vec::with_capacity(part.title().len());
+        for t in part.title().iter() {
+            title_parts.push(strings(&inline_markdown(
+                m,
+                inst_i,
+                InlineCtx::mk(false, false, false),
+                t,
+            )?));
+        }
+        let hashes = level.to_small().map_or(usize::MAX, |l| l.saturating_add(1));
+        let header = format!("{} ", "#".repeat(hashes));
+        let mut title = vec![one(header)];
+        title.extend(title_parts);
+        let title_line = join_inlines(&title);
+        let mut content = Vec::with_capacity(part.content().len());
+        for b in part.content().iter() {
+            content.push(strings(&block_markdown(m, inst_i, inst_b, b)?));
+        }
+        let next = level.add(&Nat::small(1));
+        let mut subs = Vec::with_capacity(part.sub_parts().len());
+        for p in part.sub_parts().iter() {
+            subs.push(strings(&part_markdown(m, inst_i, inst_b, &next, p)?));
+        }
+        let mut all = vec![title_line];
+        all.extend(content);
+        all.extend(subs);
+        Ok(lines(join_blocks(&all)))
+    }
+
+    /// The `mdRendererHeartbeats` budget.
+    const MD_RENDERER_HEARTBEATS: u64 = 200000;
+
+    /// `withMdRendererBudget x`: `x` with a fresh `mdRendererHeartbeats` budget.
+    pub fn with_md_renderer_budget(m: &mut MarkdownM<'_>, x: &Obj) -> Res<Obj> {
+        let now = lean_calls::init::system::io::get_num_heartbeats();
+        let ctx = m.inner().ctx().clone();
+        let cold = ctx
+            .to_cold()
+            .clone()
+            .with_max_heartbeats(Nat::from_u64(MD_RENDERER_HEARTBEATS))
+            .with_init_heartbeats(now);
+        let ctx = ctx.with_to_cold(cold);
+        let mut md = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
+        run_action(&mut md, x, Vec::new())
+    }
+
+    /// The export of `withMdRendererBudget`.
+    pub fn entry_with_md_renderer_budget(m: &mut MarkdownM<'_>, x: Obj) -> Res<Obj> {
+        with_md_renderer_budget(m, &x)
+    }
+
+    /// `withRendererFallback fallback act`: `act` under the budget; when it fails (an error or a
+    /// runtime limit, not an interrupt) the state is restored and `fallback` renders instead.
+    pub fn with_renderer_fallback(m: &mut MarkdownM<'_>, fallback: Obj, act: Obj) -> Res<Lines> {
+        let saved = m.get_state();
+        match with_md_renderer_budget(m, &act) {
+            Ok(r) => Ok(Lines::from_obj(r)),
+            Err(ex) => {
+                if lean_calls::lean::exception::is_interrupt(&ex) {
+                    return Err(ex);
+                }
+                m.state().set(saved);
+                Ok(Lines::from_obj(run_action(m, &fallback, Vec::new())?))
+            }
+        }
+    }
+    /// The export of `partMarkdown` (and of its `_redArg`).
+    pub fn entry_part_markdown(
+        m: &mut MarkdownM<'_>,
+        inst_i: MarkdownInline<Obj>,
+        inst_b: MarkdownBlock<Obj, Obj>,
+        level: &Nat,
+        part: Part<Obj, Obj, Obj>,
+    ) -> Res<Lines> {
+        part_markdown(m, &inst_i, &inst_b, level, &part)
+    }
+
+    /// `instToMarkdownInlineOfMarkdownInline`: `toMarkdown := inlineMarkdown {}`.
+    pub fn inst_to_markdown_inline(inst: MarkdownInline<Obj>) -> ToMarkdown<Inl> {
+        ToMarkdown::from_obj(inline_go(&inst, &InlineCtx::mk(false, false, false)))
+    }
+
+    /// `instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock`: `toMarkdown := blockMarkdown`.
+    pub fn inst_to_markdown_block(
+        inst_i: MarkdownInline<Obj>,
+        inst_b: MarkdownBlock<Obj, Obj>,
+    ) -> ToMarkdown<Blk> {
+        ToMarkdown::from_obj(block_go(&inst_i, &inst_b))
+    }
+
+    /// `instToMarkdownPartOfMarkdownInlineOfMarkdownBlock`: `toMarkdown part := partMarkdown 0
+    /// part`.
+    pub fn inst_to_markdown_part(
+        inst_i: MarkdownInline<Obj>,
+        inst_b: MarkdownBlock<Obj, Obj>,
+    ) -> ToMarkdown<Part<Obj, Obj, Obj>> {
+        ToMarkdown::from_obj(
+            Closure::from_monadic_fn_with::<MarkdownFamily>(
+                vec![inst_i.into_obj(), inst_b.into_obj()],
+                1,
+                |m, caps, mut args| {
+                    let inst_i = MarkdownInline::<Obj>::cast_ref(&caps[0]);
+                    let inst_b = MarkdownBlock::<Obj, Obj>::cast_ref(&caps[1]);
+                    let part = Part::<Obj, Obj, Obj>::from_obj(args.remove(0));
+                    part_markdown(m, inst_i, inst_b, &Nat::small(0), &part)
+                        .map(|r| r.into_obj())
+                        .map_err(|e| e.into_obj())
+                },
+            )
+            .into_obj(),
+        )
+    }
+
+    /// The renderer registered for `ty` in `ext` (the current module's, else an imported one's),
+    /// evaluated; else the builtin one in `builtins`.
+    fn renderer_for(
+        m: &mut CoreM<'_>,
+        ext: &PersistentEnvExtension<Prod<Name, Name>, Prod<Name, Name>, MdRendererState>,
+        builtins: &Obj,
+        ty: &Name,
+    ) -> Res<LOption<Obj>> {
+        use lean_containers::TreeMapExt as _;
+        use lean_containers::name::quick_cmp;
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+        use lean_types::lean_std::data::tree_map::basic::TreeMap;
+        let env = m.with_state(|s| s.env().clone());
+        let am = ext.to_env_extension().async_mode().clone();
+        let s = lean_calls::lean::environment::get_state(
+            lean_calls::lean::doc_string::markdown::INST_INHABITED_MD_RENDERER_STATE
+                .get()
+                .clone(),
+            ext,
+            env.clone(),
+            &am,
+            Name::anonymous(),
+            false,
+        );
+        let find = |map: &Obj| {
+            TreeMap::<Name, Name>::cast_ref(map)
+                .get(quick_cmp, ty)
+                .cloned()
+        };
+        match find(s.current()).or_else(|| find(s.imported())) {
+            Some(d) => Ok(LOption::some(eval_const(m, &d)?)),
+            None => {
+                let r = lean_obj::monad::LeanRef::<Obj>::new(builtins.clone())
+                    .expect("a builtin renderer table")
+                    .get();
+                Ok(
+                    match TreeMap::<Name, Obj>::cast_ref(&r).get(quick_cmp, ty) {
+                        Some(f) => LOption::some(f.clone()),
+                        None => LOption::none(),
+                    },
+                )
+            }
+        }
+    }
+
+    /// `evalConst α d` in `CoreM` (Lean/MonadEnv.lean; the module's compiled specialization).
+    fn eval_const(m: &mut CoreM<'_>, d: &Name) -> Res<Obj> {
+        lean_calls::lean::doc_string::markdown::md_eval_const_inline(m, d.clone(), true)
+    }
+
+    /// `inlineRendererForUnsafe type` (private).
+    pub fn inline_renderer_for_unsafe(m: &mut CoreM<'_>, ty: &Name) -> Res<LOption<Obj>> {
+        renderer_for(
+            m,
+            lean_calls::lean::doc_string::markdown::DOC_INLINE_MD_EXT.get(),
+            lean_calls::lean::doc_string::markdown::BUILTIN_INLINE_MD_RENDERERS.get(),
+            ty,
+        )
+    }
+
+    /// `blockRendererForUnsafe typeName` (private).
+    pub fn block_renderer_for_unsafe(m: &mut CoreM<'_>, ty: &Name) -> Res<LOption<Obj>> {
+        renderer_for(
+            m,
+            lean_calls::lean::doc_string::markdown::DOC_BLOCK_MD_EXT.get(),
+            lean_calls::lean::doc_string::markdown::BUILTIN_BLOCK_MD_RENDERERS.get(),
+            ty,
+        )
+    }
+
+    /// `builtins.modify (·.insert type r)`.
+    fn add_builtin(builtins: &Obj, ty: Name, r: Obj) {
+        use lean_containers::TreeMapExt as _;
+        use lean_types::lean_std::data::tree_map::basic::TreeMap;
+        lean_obj::monad::LeanRef::<Obj>::new(builtins.clone())
+            .expect("a builtin renderer table")
+            .modify(|t| {
+                TreeMap::<Name, Obj>::from_obj(t)
+                    .insert(lean_containers::name::quick_cmp, ty, r)
+                    .into_obj()
+            });
+    }
+
+    /// `addBuiltinInlineMdRenderer type r`.
+    pub fn add_builtin_inline_md_renderer(ty: Name, r: Obj) -> Result<Obj, IoError> {
+        add_builtin(
+            lean_calls::lean::doc_string::markdown::BUILTIN_INLINE_MD_RENDERERS.get(),
+            ty,
+            r,
+        );
+        Ok(Obj::boxed(0))
+    }
+
+    /// `addBuiltinBlockMdRenderer type r`.
+    pub fn add_builtin_block_md_renderer(ty: Name, r: Obj) -> Result<Obj, IoError> {
+        add_builtin(
+            lean_calls::lean::doc_string::markdown::BUILTIN_BLOCK_MD_RENDERERS.get(),
+            ty,
+            r,
+        );
+        Ok(Obj::boxed(0))
+    }
+
+    /// `findSimpleDocString? env declName includeBuiltin options currNamespace openDecls
+    /// cancelTk?`: the declaration's docstring, a Verso one rendered as Markdown (in a minimal
+    /// `CoreM` over `env`, through `runMarkdown`).
+    pub fn find_simple_doc_string_q(
+        env: LeanEnvironment,
+        decl_name: Name,
+        include_builtin: bool,
+        options: lean_types::lean::data::options::Options,
+        curr_namespace: Name,
+        open_decls: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>,
+        cancel_tk: LOption<lean_types::init::system::cancel_token::CancelToken>,
+    ) -> Result<LOption<LString>, IoError> {
+        use lean_types::init::core::SumView;
+        let r = lean_calls::lean::doc_string::extension::find_internal_doc_string_q(
+            env.clone(),
+            decl_name,
+            include_builtin,
+        )?;
+        let Some(doc) = r.get().cloned() else {
+            return Ok(LOption::none());
+        };
+        match doc.view() {
+            SumView::Inl { val } => Ok(LOption::some(val.clone())),
+            SumView::Inr { val } => {
+                // `Doc.ToMarkdown.toMarkdown verso`, then `MarkdownM.run'` of it in `CoreM`.
+                let act = Closure::cast_ref(
+                    lean_calls::lean::doc_string::markdown::INST_TO_MARKDOWN_VERSO_DOC_STRING
+                        .get()
+                        .as_obj(),
+                )
+                .apply1(val.clone().into_obj());
+                let core_act = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+                    vec![act],
+                    0,
+                    |m, caps, _| {
+                        run_prime(m, caps[0].clone())
+                            .map(|s| s.into_obj())
+                            .map_err(|e| e.into_obj())
+                    },
+                );
+                let s = lean_calls::lean::doc_string::markdown::run_markdown::<LString>(
+                    env,
+                    core_act.into_obj(),
+                    options,
+                    curr_namespace,
+                    open_decls,
+                    cancel_tk,
+                )?;
+                Ok(LOption::some(s))
+            }
+            SumView::_Phantom(..) => unreachable!(),
+        }
+    }
+}

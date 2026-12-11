@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.Tactic.Ext", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":1,"Lean":1},"decl":"Lean.Elab.Tactic.Ext","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Tactic_Ext"},
+{"boxed":null,"by_library":{"Aesop":3},"decl":"Lean.Elab.Tactic.Ext.applyExtTheoremAt._boxed","form":"closure","modules":1,"references":3,"symbol":"l_Lean_Elab_Tactic_Ext_applyExtTheoremAt___boxed"},
+{"boxed":"l_Lean_Elab_Tactic_Ext_extCore___boxed","by_library":{"Batteries":1},"decl":"Lean.Elab.Tactic.Ext.extCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Ext_extCore"}
+]}

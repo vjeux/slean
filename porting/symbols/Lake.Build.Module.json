@@ -1,0 +1,5 @@
+{"module": "Lake.Build.Module", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Build.Module","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Build_Module"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Module.initFacetConfigs","form":"global","modules":1,"references":1,"symbol":"l_Lake_Module_initFacetConfigs"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.prepareLeanCommand._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_prepareLeanCommand___boxed"}
+]}

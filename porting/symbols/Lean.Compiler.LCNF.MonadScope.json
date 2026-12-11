@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.MonadScope", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.MonadScope","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Compiler_LCNF_MonadScope"}
+]}

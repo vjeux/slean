@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Acyclic", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Acyclic","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Acyclic"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.MVarId.acyclic._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_MVarId_acyclic___boxed"}
+]}

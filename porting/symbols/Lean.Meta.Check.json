@@ -1,0 +1,12 @@
+{"module": "Lean.Meta.Check", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":10,"Mathlib":1,"Qq":1},"decl":"Lean.Meta.Check","form":"init","modules":13,"references":13,"symbol":"initialize_Lean_Meta_Check"},
+{"boxed":"l_Lean_Meta_addPPExplicitToExposeDiff___boxed","by_library":{"Batteries":2,"Lean":16,"Mathlib":3},"decl":"Lean.Meta.addPPExplicitToExposeDiff","form":"call","modules":14,"references":21,"symbol":"l_Lean_Meta_addPPExplicitToExposeDiff"},
+{"boxed":"l_Lean_Meta_check___boxed","by_library":{"Lean":37,"Mathlib":7},"decl":"Lean.Meta.check","form":"call","modules":26,"references":44,"symbol":"l_Lean_Meta_check"},
+{"boxed":"l_Lean_Meta_checkApp___boxed","by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.Meta.checkApp","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_checkApp"},
+{"boxed":"l_Lean_Meta_checkWithKernel___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.checkWithKernel","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_checkWithKernel"},
+{"boxed":null,"by_library":{"Aesop":1,"Lean":13},"decl":"Lean.Meta.check._boxed","form":"closure","modules":5,"references":14,"symbol":"l_Lean_Meta_check___boxed"},
+{"boxed":"l_Lean_Meta_isTypeCorrect___boxed","by_library":{"Batteries":1,"Lean":22,"Mathlib":2},"decl":"Lean.Meta.isTypeCorrect","form":"call","modules":19,"references":25,"symbol":"l_Lean_Meta_isTypeCorrect"},
+{"boxed":"l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___boxed","by_library":{"Lean":19,"Mathlib":5,"Qq":1},"decl":"Lean.Meta.mkHasTypeButIsExpectedMsg._redArg","form":"call","modules":18,"references":25,"symbol":"l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg"},
+{"boxed":"l_Lean_Meta_mkUnfoldAxiomsNote___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkUnfoldAxiomsNote","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkUnfoldAxiomsNote"},
+{"boxed":"l_Lean_Meta_throwAppTypeMismatch___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.throwAppTypeMismatch._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_throwAppTypeMismatch___redArg"}
+]}

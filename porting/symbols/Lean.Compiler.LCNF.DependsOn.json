@@ -1,0 +1,8 @@
+{"module": "Lean.Compiler.LCNF.DependsOn", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Compiler.LCNF.DependsOn","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Compiler_LCNF_DependsOn"},
+{"boxed":"l_Lean_Compiler_LCNF_CodeDecl_dependsOn___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.CodeDecl.dependsOn","form":"call","modules":2,"references":2,"symbol":"l_Lean_Compiler_LCNF_CodeDecl_dependsOn"},
+{"boxed":"l_Lean_Compiler_LCNF_Code_dependsOn___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.Code.dependsOn","form":"call","modules":2,"references":2,"symbol":"l_Lean_Compiler_LCNF_Code_dependsOn"},
+{"boxed":"l___private_Lean_Compiler_LCNF_DependsOn_0__Lean_Compiler_LCNF_LetDecl_depOn___boxed","by_library":{"Lean":3},"decl":"_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.LetDecl.depOn","form":"call","modules":2,"references":3,"symbol":"l___private_Lean_Compiler_LCNF_DependsOn_0__Lean_Compiler_LCNF_LetDecl_depOn"},
+{"boxed":"l___private_Lean_Compiler_LCNF_DependsOn_0__Lean_Compiler_LCNF_argDepOn___boxed","by_library":{"Lean":3},"decl":"_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.argDepOn","form":"call","modules":2,"references":3,"symbol":"l___private_Lean_Compiler_LCNF_DependsOn_0__Lean_Compiler_LCNF_argDepOn"},
+{"boxed":"l___private_Lean_Compiler_LCNF_DependsOn_0__Lean_Compiler_LCNF_letValueDepOn___boxed","by_library":{"Lean":3},"decl":"_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.letValueDepOn","form":"call","modules":1,"references":3,"symbol":"l___private_Lean_Compiler_LCNF_DependsOn_0__Lean_Compiler_LCNF_letValueDepOn"}
+]}

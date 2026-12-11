@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.PushProj", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.PushProj","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_PushProj"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.pushProj","form":"call","modules":1,"references":2,"symbol":"l_Lean_Compiler_LCNF_pushProj"}
+]}

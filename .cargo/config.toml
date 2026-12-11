@@ -1,0 +1,3 @@
+[alias]
+# Release mode: the oracle parses multi-gigabyte exports and runs thousands of processes.
+xtask = "run --release --package xtask --"

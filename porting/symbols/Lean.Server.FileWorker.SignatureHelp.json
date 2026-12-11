@@ -1,0 +1,4 @@
+{"module": "Lean.Server.FileWorker.SignatureHelp", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.SignatureHelp","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_FileWorker_SignatureHelp"},
+{"boxed":"l_Lean_Server_FileWorker_SignatureHelp_findSignatureHelp_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.SignatureHelp.findSignatureHelp?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_SignatureHelp_findSignatureHelp_x3f"}
+]}

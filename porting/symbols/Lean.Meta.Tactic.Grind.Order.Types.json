@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.Order.Types", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.Order.Types","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_Order_Types"},
+{"boxed":"l_Lean_Meta_Grind_Order_get_x27___redArg___boxed","by_library":{"Lean":14},"decl":"Lean.Meta.Grind.Order.get'._redArg","form":"call","modules":3,"references":14,"symbol":"l_Lean_Meta_Grind_Order_get_x27___redArg"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Grind.Order.orderExt","form":"global","modules":3,"references":6,"symbol":"l_Lean_Meta_Grind_Order_orderExt"}
+]}

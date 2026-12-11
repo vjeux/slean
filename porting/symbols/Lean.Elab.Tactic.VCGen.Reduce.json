@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.Tactic.VCGen.Reduce", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.VCGen.Reduce","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Tactic_VCGen_Reduce"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_reduceHead___boxed","by_library":{"Lean":4},"decl":"Lean.Elab.Tactic.VCGen.reduceHead","form":"call","modules":3,"references":4,"symbol":"l_Lean_Elab_Tactic_VCGen_reduceHead"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_reduceHead_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Tactic.VCGen.reduceHead?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_Tactic_VCGen_reduceHead_x3f"}
+]}

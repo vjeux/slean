@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.FunIndCollect", "types": [
+{"ctors":[{"built_by":{},"ctor":"Lean.Meta.FunInd.Call.mk","field_reads":{"expr":{"Lean.Meta.Tactic.FunIndCollect":3},"relevantArgs":{"Lean.Meta.Tactic.FunIndCollect":3}},"fields":["expr","relevantArgs"],"matched_by":{"Lean.Meta.Tactic.FunIndCollect":3}}],"type":"Lean.Meta.FunInd.Call"},
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.FunIndCollect":4,"Lean.Meta.Tactic.Try.Collect":2},"ctor":"Lean.Meta.FunInd.SeenCalls.mk","field_reads":{"calls":{"Lean.Elab.Tactic.Try":1,"Lean.Meta.Tactic.FunIndCollect":3},"seen":{"Lean.Meta.Tactic.FunIndCollect":2}},"fields":["calls","seen"],"matched_by":{"Lean.Elab.Tactic.Try":1,"Lean.Meta.Tactic.FunIndCollect":4}}],"type":"Lean.Meta.FunInd.SeenCalls"}
+]}

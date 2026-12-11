@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.Injective", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.Injective","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_Injective"},
+{"boxed":"l_Lean_Meta_Grind_Extension_addInjectiveAttr___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Extension.addInjectiveAttr","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Extension_addInjectiveAttr"},
+{"boxed":"l_Lean_Meta_Grind_mkInjectiveTheorem___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.mkInjectiveTheorem","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_mkInjectiveTheorem"}
+]}

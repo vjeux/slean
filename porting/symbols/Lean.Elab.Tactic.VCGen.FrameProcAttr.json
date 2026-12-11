@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.VCGen.FrameProcAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.FrameProcAttr","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_Tactic_VCGen_FrameProcAttr"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.frameProcExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_frameProcExt"}
+]}

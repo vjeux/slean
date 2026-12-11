@@ -1,0 +1,21 @@
+[package]
+name = "slean-grind-elab"
+description = "Rust ports of Lean's `grind` tactic front end (Lean.Elab.Tactic.Grind), one Rust module per Lean module (grind-elab track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-core = { path = "../slean-core" }
+slean-elab = { path = "../slean-elab" }
+slean-grind = { path = "../slean-grind" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-meta = { path = "../slean-meta" }
+slean-rt = { path = "../slean-rt" }
+slean-sym = { path = "../slean-sym" }
+slean-tactic = { path = "../slean-tactic" }

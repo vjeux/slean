@@ -1,0 +1,3 @@
+{"module": "Lake.Util.OrderedTagAttribute", "types": [
+{"ctors":[{"built_by":{"Lake.Util.OrderedTagAttribute":3},"ctor":"Lake.OrderedTagAttribute.mk","field_reads":{"attr":{"Lake.DSL.Attributes":1},"ext":{"Lake.Util.OrderedTagAttribute":3}},"fields":["attr","ext"],"matched_by":{"Lake.DSL.Attributes":1,"Lake.Util.OrderedTagAttribute":3}}],"type":"Lake.OrderedTagAttribute"}
+]}

@@ -1,0 +1,71 @@
+//! The tier-1 core of SAFETY.md: the only place outside the runtime where Lean objects are
+//! touched through raw pointers. Everything built on it (generated views, ported modules) is
+//! safe Rust under `#![forbid(unsafe_code)]`.
+//!
+//! - [`Obj`]: an owned reference to a Lean object or boxed scalar (`Clone` retains, `Drop`
+//!   releases); `&Obj` is borrowed. Raw pointers never leave this crate except through the
+//!   hidden, `unsafe` doors of [`ffi`], which only the tier-2 macros use.
+//! - [`Lean<K>`]: an owned typed handle, `K` a marker type implementing [`Kind`] (generated per
+//!   Lean type). `view()` destructures through the kind, which checks the object's shape
+//!   ([`Obj::ctor`]: scalar vs object, object kind, tag, field counts and scalar size) before
+//!   handing out borrowed typed fields. Data of the wrong type with the same shape reads as
+//!   wrong data, never as memory corruption.
+//! - Construction takes owned values only ([`Obj::new_ctor`]); updates go through
+//!   [`Obj::make_mut`] (in place when exclusive, a copy otherwise: Lean's reset/reuse).
+//! - [`LeanStatic`]: the global compiled C reads by symbol, set once in initialization order and
+//!   read as `&T`.
+//! - Typed values: [`LArray`], [`LString`], [`Nat`].
+//! - Identity: [`Obj::ptr_eq`], [`Obj::addr`]; a shape-checked [`Obj::downcast`] replaces
+//!   `unsafeCast`.
+//! - Monad handles, state guards and exceptions ([`monad`], [`except`]) and safe closures
+//!   ([`closure`]): elaborator core's part.
+//!
+//! Rules for this crate: every `unsafe` block has a `SAFETY:` comment stating the invariant it
+//! relies on; the count of `unsafe` blocks only grows with review (`cargo xtask unsafe-report
+//! lean-obj`).
+
+#![deny(unsafe_op_in_unsafe_fn)]
+#![warn(clippy::undocumented_unsafe_blocks)]
+
+// The glue macros' expansions name this crate by its absolute path, from inside it too.
+extern crate self as lean_obj;
+
+/// The C entries of a swapped module (tier-2 glue; syntax by IR, spec 016's plan.md).
+pub use lean_obj_macros::export;
+/// Calls into compiled Lean (tier-2 glue; syntax by IR, spec 016's plan.md).
+pub use lean_obj_macros::import;
+pub use lean_obj_macros::{builtin_command_elab, builtin_doc, builtin_tactic, builtin_term_elab};
+
+pub mod builtin;
+pub mod closure;
+pub mod containers;
+pub mod except;
+pub mod ffi;
+pub mod graph;
+pub mod lean_main;
+pub mod monad;
+pub mod num;
+pub mod obj;
+pub mod ptrmap;
+pub mod sarray;
+pub mod slot;
+pub mod statics;
+pub mod threads;
+
+pub use containers::{ArrayMut, LArray, LString, LTask, Nat};
+pub use num::Int;
+pub use obj::{Ctor, CtorInit, CtorMut, HashEq, Kind, Lean, Obj, Value};
+pub use ptrmap::PtrMap;
+pub use sarray::{LByteArray, LFloat32Array, LFloatArray, LScalarArray};
+pub use statics::{LeanLazy, LeanStatic};
+pub use threads::{Persistent, Shared};
+
+/// Charges `n` heartbeats (Rust-native state at the Lean source's allocation points, never more
+/// than Lean: PORT-DESIGN.md).
+pub fn charge(n: u64) {
+    unsafe extern "C-unwind" {
+        fn lean_add_heartbeats(n: u64);
+    }
+    // SAFETY: the runtime's heartbeat counter, a plain add.
+    unsafe { lean_add_heartbeats(n) }
+}

@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.EMatchDiagnostics", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.EMatchDiagnostics":4},"ctor":"_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.NodeInfo.mk","field_reads":{"children":{"Lean.Meta.Tactic.Grind.EMatchDiagnostics":5},"lctx":{"Lean.Meta.Tactic.Grind.EMatchDiagnostics":4}},"fields":["children","lctx"],"matched_by":{"Lean.Meta.Tactic.Grind.EMatchDiagnostics":7}}],"type":"_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.NodeInfo"}
+]}

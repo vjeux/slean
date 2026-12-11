@@ -1,0 +1,6 @@
+{"module": "Lean.PrettyPrinter.Delaborator.FieldNotation", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.PrettyPrinter.Delaborator.FieldNotation","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_PrettyPrinter_Delaborator_FieldNotation"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_fieldNotationCandidate_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.PrettyPrinter.Delaborator.fieldNotationCandidate?","form":"call","modules":2,"references":2,"symbol":"l_Lean_PrettyPrinter_Delaborator_fieldNotationCandidate_x3f"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_isParentProj___boxed","by_library":{"Lean":1},"decl":"Lean.PrettyPrinter.Delaborator.isParentProj","form":"call","modules":1,"references":1,"symbol":"l_Lean_PrettyPrinter_Delaborator_isParentProj"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_parentProj_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.PrettyPrinter.Delaborator.parentProj?","form":"call","modules":1,"references":1,"symbol":"l_Lean_PrettyPrinter_Delaborator_parentProj_x3f"}
+]}

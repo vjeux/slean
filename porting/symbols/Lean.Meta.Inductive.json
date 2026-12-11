@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Inductive", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Meta.Inductive","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Inductive"},
+{"boxed":"l_Lean_Meta_compatibleCtors___boxed","by_library":{"Lean":1,"Mathlib":2},"decl":"Lean.Meta.compatibleCtors","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_compatibleCtors"}
+]}

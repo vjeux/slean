@@ -1,0 +1,7 @@
+{"module": "Lake.Build.Data", "symbols": [
+{"boxed":null,"by_library":{"Lake":5},"decl":"Lake.Build.Data","form":"init","modules":5,"references":5,"symbol":"initialize_Lake_Build_Data"},
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.instDataKindBool","form":"global","modules":1,"references":7,"symbol":"l_Lake_instDataKindBool"},
+{"boxed":null,"by_library":{"Lake":13},"decl":"Lake.instDataKindDynlib","form":"global","modules":4,"references":13,"symbol":"l_Lake_instDataKindDynlib"},
+{"boxed":null,"by_library":{"Lake":59},"decl":"Lake.instDataKindFilePath","form":"global","modules":6,"references":59,"symbol":"l_Lake_instDataKindFilePath"},
+{"boxed":null,"by_library":{"Lake":18},"decl":"Lake.instDataKindUnit","form":"global","modules":4,"references":18,"symbol":"l_Lake_instDataKindUnit"}
+]}

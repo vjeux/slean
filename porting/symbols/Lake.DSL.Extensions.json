@@ -1,0 +1,6 @@
+{"module": "Lake.DSL.Extensions", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.DSL.Extensions","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_DSL_Extensions"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.dirExt","form":"global","modules":1,"references":1,"symbol":"l_Lake_dirExt"},
+{"boxed":null,"by_library":{"Lake":2},"decl":"Lake.nameExt","form":"global","modules":2,"references":2,"symbol":"l_Lake_nameExt"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.optsExt","form":"global","modules":1,"references":1,"symbol":"l_Lake_optsExt"}
+]}

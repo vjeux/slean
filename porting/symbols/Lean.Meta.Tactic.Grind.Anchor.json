@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Grind.Anchor", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Anchor","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Anchor"},
+{"boxed":"l_Lean_Meta_Grind_AnchorRef_matches___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.Grind.AnchorRef.matches","form":"call","modules":3,"references":7,"symbol":"l_Lean_Meta_Grind_AnchorRef_matches"},
+{"boxed":"l_Lean_Meta_Grind_SplitInfo_getAnchor___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.SplitInfo.getAnchor","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_Grind_SplitInfo_getAnchor"},
+{"boxed":"l_Lean_Meta_Grind_getAnchor___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Grind.getAnchor","form":"call","modules":3,"references":6,"symbol":"l_Lean_Meta_Grind_getAnchor"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Grind.getAnchor._boxed","form":"closure","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_getAnchor___boxed"},
+{"boxed":"l_Lean_Meta_Grind_mkAnchorSyntax___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.mkAnchorSyntax._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Grind_mkAnchorSyntax___redArg"}
+]}

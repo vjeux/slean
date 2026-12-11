@@ -1,0 +1,298 @@
+//! `Lean.Elab.Tactic.LibrarySearch` (`Lean/Elab/Tactic/LibrarySearch.lean`): `exact?` and
+//! `apply?`.
+//!
+//! Not ported (the compiled originals run): the `declare_config_elab` elaborator and the
+//! `exact?%` term elaborator.
+
+use crate::calls;
+use crate::elab::tactic::basic::get_main_goal;
+use crate::elab::tactic::elab_term::throw_unsupported_syntax;
+use crate::meta::tactic::util::throw_error;
+use crate::names;
+use crate::runtime::{TacticOps, TacticResult};
+use crate::syntax;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::init::tactics::{LibrarySearchConfig, LibrarySearchConfigApi};
+use lean_types::lean::elab::term::term_elab_m::TacticSavedState;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, FVarId, MVarId};
+use lean_types::lean::metavar_context::MetavarContext;
+use lean_types::monad::{MetaFamily, MetaM, TacticM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_meta::basic::MetaOps;
+use slean_meta::imports::MetaResult;
+
+static KIND_EXACT_Q: LeanStatic<Name> = LeanStatic::new();
+static KIND_APPLY_Q: LeanStatic<Name> = LeanStatic::new();
+static NAME_APPLY_Q: LeanStatic<Name> = LeanStatic::new();
+
+fn dotted(parts: &[&str]) -> Name {
+    parts.iter().fold(names::anonymous(), |n, s| {
+        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    KIND_EXACT_Q.set(dotted(&["Lean", "Parser", "Tactic", "exact?"]));
+    KIND_APPLY_Q.set(dotted(&["Lean", "Parser", "Tactic", "apply?"]));
+    NAME_APPLY_Q.set(names::simple("apply?"));
+}
+
+fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
+    t.inner_mut().inner_mut()
+}
+
+/// `(e.instantiateMVars).headBeta` for the goal's value.
+fn mvar_value(m: &mut MetaM<'_>, mvar: &MVarId) -> Expr {
+    lean_calls::lean::expr::head_beta(m.instantiate_mvars(Expr::mvar(mvar.clone())))
+}
+
+fn with_mctx<T>(
+    m: &mut MetaM<'_>,
+    mctx: &MetavarContext,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    let saved = m.mctx();
+    m.set_mctx(mctx.clone());
+    let r = x(m);
+    m.set_mctx(saved);
+    r
+}
+
+/// `logError msg` for a message without expressions (so `CoreM`'s message context renders it as
+/// the tactic's would).
+fn log_error_text(t: &mut TacticM<'_>, msg: &str) -> TacticResult<()> {
+    use lean_calls::lean::core_m as core;
+    let core_m = meta(t).inner_mut();
+    let r = slean_core::rt::core_m::CoreOps::ref_(core_m);
+    let act = lean_calls::lean::log::log_at::<Obj>(
+        core::INST_MONAD_CORE_M.get().clone(),
+        core::INST_MONAD_LOG_CORE_M.get().clone(),
+        core::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
+        core::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        r,
+        calls::string_to_message_data(msg),
+        2,
+        false,
+    );
+    Closure::from_obj(act)
+        .call(core_m, vec![])
+        .map(drop)
+        .map_err(Exception::from_obj)
+}
+
+fn add_exact_suggestion(
+    t: &mut TacticM<'_>,
+    r#ref: &Syntax,
+    e: Expr,
+    initial_state: &TacticSavedState,
+    add_subgoals_msg: bool,
+    tactic_error_as_info: bool,
+) -> TacticResult<()> {
+    lean_calls::lean::meta::tactic::try_this::add_exact_suggestion(
+        t,
+        r#ref.clone(),
+        e,
+        lean_types::Option::none(),
+        add_subgoals_msg,
+        lean_types::Option::none(),
+        lean_types::Option::some(initial_state.clone()),
+        tactic_error_as_info,
+    )
+    .map(drop)
+}
+
+/// `exact? ref config required requireClose`.
+pub fn exact_q(
+    t: &mut TacticM<'_>,
+    r#ref: &Syntax,
+    config: &LibrarySearchConfig,
+    required: Option<Vec<Syntax>>,
+    require_close: bool,
+) -> TacticResult<()> {
+    let mvar = get_main_goal(t)?;
+    let initial_state = t.save_state()?;
+    let g0 = get_main_goal(t)?;
+    let (_, goal) = crate::meta::tactic::intro::intros(meta(t), &g0)?;
+    let goal2 = goal.clone();
+    let config = config.clone();
+    let r#ref = r#ref.clone();
+    t.with_mvar_context_tactic(&goal2, move |t| {
+        let mut req_fvars: Vec<FVarId> = Vec::new();
+        for s in required.clone().unwrap_or_default() {
+            req_fvars.push(crate::elab::tactic::elab_term::get_fvar_id(t, &s)?);
+        }
+        let required: Vec<Expr> = req_fvars.into_iter().map(Expr::fvar).collect();
+        let (grind, try_q) = (config.grind(), config.try_q());
+        let req1 = required.clone();
+        let tactic = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+            let goals = List::<MVarId>::from_obj(args.pop().expect("one argument"));
+            lean_calls::lean::meta::tactic::library_search::solve_by_elim(
+                m,
+                List::from_vec(req1.clone()),
+                false,
+                goals,
+                Nat::from_u64(6),
+                grind,
+                try_q,
+            )
+            .map(|l| l.into_obj())
+            .map_err(|e: Exception| e.into_obj())
+        });
+        let req2 = required.clone();
+        let allow_failure = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+            let g = MVarId::from_obj(args.pop().expect("one argument"));
+            let r: MetaResult<Expr> =
+                m.with_mvar_context(&g, |m| Ok(m.instantiate_mvars(Expr::mvar(g.clone()))));
+            r.map(|gv| {
+                let all = req2
+                    .iter()
+                    .all(|e| lean_calls::lean::util::find_expr::occurs(e.clone(), &gv));
+                Obj::boxed(all as usize)
+            })
+            .map_err(|e| e.into_obj())
+        });
+        let res = crate::meta::tactic::library_search::library_search(
+            meta(t),
+            &goal,
+            &tactic.into_obj(),
+            &allow_failure.into_obj(),
+            &Nat::from_u64(10),
+            config.star(),
+            config.all(),
+        )?;
+        let Some(suggestions) = res else {
+            let e = mvar_value(meta(t), &mvar);
+            return add_exact_suggestion(t, &r#ref, e, &initial_state, false, false);
+        };
+        let (complete, incomplete): (Vec<_>, Vec<_>) = suggestions
+            .iter()
+            .cloned()
+            .partition(|(gs, _)| gs.iter().next().is_none());
+        if require_close && !config.all() {
+            let hint = if suggestions.is_empty() {
+                ""
+            } else {
+                " Try `apply?` to see partial suggestions."
+            };
+            let msg = m!(
+                "`exact?` could not close the goal.",
+                calls::string_to_message_data(hint)
+            );
+            return throw_error(meta(t), msg);
+        }
+        if require_close && config.all() && complete.is_empty() {
+            let hint = if incomplete.is_empty() {
+                ""
+            } else {
+                " Try `apply?` to see partial suggestions."
+            };
+            let msg = m!(
+                "`exact?` could not close the goal.",
+                calls::string_to_message_data(hint)
+            );
+            return throw_error(meta(t), msg);
+        }
+        lean_calls::lean::util::heartbeats::report_out_of_heartbeats(
+            meta(t).inner_mut(),
+            NAME_APPLY_Q.get().clone(),
+            &r#ref,
+            &Nat::from_u64(10),
+        )?;
+        let mut complete_exprs = Vec::new();
+        for (_, mctx) in &complete {
+            complete_exprs.push(with_mctx(meta(t), mctx, |m| Ok(mvar_value(m, &mvar)))?);
+        }
+        if !complete_exprs.is_empty() {
+            lean_calls::lean::meta::tactic::try_this::add_exact_suggestions(
+                t,
+                r#ref.clone(),
+                LArray::from_vec(complete_exprs),
+                lean_types::Option::none(),
+                false,
+                lean_types::Option::none(),
+                lean_types::Option::some(initial_state.clone()),
+                false,
+            )?;
+        }
+        if !require_close {
+            for (_, mctx) in &incomplete {
+                let saved = meta(t).mctx();
+                meta(t).set_mctx(mctx.clone());
+                let e = mvar_value(meta(t), &mvar);
+                let r = add_exact_suggestion(t, &r#ref, e, &initial_state, true, true);
+                meta(t).set_mctx(saved);
+                r?;
+            }
+            if suggestions.is_empty() {
+                log_error_text(t, "apply? didn't find any relevant lemmas")?;
+            }
+        }
+        crate::elab::tactic::basic::admit_goal(meta(t), &goal, false)
+    })
+}
+
+/// The identifiers or terms of `using …` (`stx[2]`: optional, a separated list).
+fn required_of(stx: &Syntax) -> Option<Vec<Syntax>> {
+    // `(" using " term,+)?`: the optional node holds the atom and the list directly.
+    let opt = syntax::arg(stx, 2);
+    if syntax::args(&opt).is_empty() {
+        return None;
+    }
+    Some(
+        syntax::args(&syntax::arg(&opt, 1))
+            .iter()
+            .step_by(2)
+            .cloned()
+            .collect(),
+    )
+}
+
+/// `{} : LibrarySearchConfig`.
+fn default_config() -> LibrarySearchConfig {
+    LibrarySearchConfig::mk(false, false, true, false)
+}
+
+fn eval(t: &mut TacticM<'_>, stx: &Syntax, kind: &Name, require_close: bool) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, kind, 3) {
+        return throw_unsupported_syntax();
+    }
+    let config = lean_calls::lean::elab::tactic::library_search::elab_library_search_config(
+        t,
+        syntax::arg(stx, 1),
+        default_config(),
+        true,
+    )?;
+    let r = slean_core::rt::core_m::CoreOps::ref_(meta(t).inner());
+    exact_q(t, &r, &config, required_of(stx), require_close)
+}
+
+/// `evalExact`: `exact? (config)? (using …)?`.
+pub fn eval_exact(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    eval(t, stx, KIND_EXACT_Q.get(), true)
+}
+
+/// `evalApply`: `apply? (config)? (using …)?`.
+pub fn eval_apply(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    eval(t, stx, KIND_APPLY_Q.get(), false)
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn eval_exact(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_exact(t, &stx)
+    }
+
+    pub fn eval_apply(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_apply(t, &stx)
+    }
+}

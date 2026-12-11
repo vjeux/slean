@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.Omega.Frontend", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.Omega.Frontend","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_Tactic_Omega_Frontend"},
+{"boxed":"l_Lean_Elab_Tactic_Omega_omega___boxed","by_library":{"Mathlib":1},"decl":"Lean.Elab.Tactic.Omega.omega","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Omega_omega"}
+]}

@@ -1,0 +1,3 @@
+{"module": "Lean.Data.Trie", "types": [
+{"ctors":[{"built_by":{"Lean.Data.Trie":4},"ctor":"Lean.Data.Trie.leaf","field_reads":{"a._@._internal._hyg.0":{"Lean.Data.Trie":5}},"fields":["a._@._internal._hyg.0"],"matched_by":{"Lean.Data.Trie":7}},{"built_by":{"Lean.Data.Trie":4},"ctor":"Lean.Data.Trie.node","field_reads":{"a._@._internal._hyg.0":{"Lean.Data.Trie":7}},"fields":["a._@._internal._hyg.0","a._@._internal._hyg.0","a._@._internal._hyg.0"],"matched_by":{"Lean.Data.Trie":7}},{"built_by":{"Lean.Data.Trie":4},"ctor":"Lean.Data.Trie.node1","field_reads":{"a._@._internal._hyg.0":{"Lean.Data.Trie":7}},"fields":["a._@._internal._hyg.0","a._@._internal._hyg.0","a._@._internal._hyg.0"],"matched_by":{"Lean.Data.Trie":7}}],"type":"Lean.Data.Trie"}
+]}

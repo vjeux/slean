@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Cutsat.Var", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.Grind.Arith.Cutsat.Var","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_toPoly___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Arith.Cutsat.toPoly","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_toPoly"}
+]}

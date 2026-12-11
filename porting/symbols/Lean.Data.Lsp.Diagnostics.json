@@ -1,0 +1,8 @@
+{"module": "Lean.Data.Lsp.Diagnostics", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Data.Lsp.Diagnostics","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Data_Lsp_Diagnostics"},
+{"boxed":"l_Lean_Lsp_DiagnosticWith_fullRange___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Lsp.DiagnosticWith.fullRange._redArg","form":"call","modules":3,"references":5,"symbol":"l_Lean_Lsp_DiagnosticWith_fullRange___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Lsp.instFromJsonDiagnosticRelatedInformation.fromJson","form":"call","modules":3,"references":3,"symbol":"l_Lean_Lsp_instFromJsonDiagnosticRelatedInformation_fromJson"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson","form":"call","modules":3,"references":3,"symbol":"l_Lean_Lsp_instFromJsonPublishDiagnosticsParams_fromJson"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Lsp.instToJsonDiagnosticRelatedInformation.toJson","form":"call","modules":4,"references":4,"symbol":"l_Lean_Lsp_instToJsonDiagnosticRelatedInformation_toJson"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson","form":"call","modules":3,"references":3,"symbol":"l_Lean_Lsp_instToJsonPublishDiagnosticsParams_toJson"}
+]}

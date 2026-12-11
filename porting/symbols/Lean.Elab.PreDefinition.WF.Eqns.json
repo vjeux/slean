@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.PreDefinition.WF.Eqns", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Elab.PreDefinition.WF.Eqns","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_PreDefinition_WF_Eqns"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Elab.WF.eqnInfoExt","form":"global","modules":2,"references":4,"symbol":"l_Lean_Elab_WF_eqnInfoExt"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.WF.instInhabitedEqnInfo.default","form":"global","modules":2,"references":3,"symbol":"l_Lean_Elab_WF_instInhabitedEqnInfo_default"},
+{"boxed":"l_Lean_Elab_WF_registerEqnsInfo___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WF.registerEqnsInfo","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WF_registerEqnsInfo"}
+]}

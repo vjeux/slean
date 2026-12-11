@@ -1,0 +1,1653 @@
+//! The ported declarations of Lean.Parser.Types and Lean.Parser.Basic as abi-gen's `port` items call
+//! them (spec 016): each takes its declaration's parameters with Lean's ownership (borrowed `&T`,
+//! owned `T`, closures as `Obj`) and runs the safe port in `super::types` and `super::basic`. They
+//! are named in ports.pending.txt until the parser batch is switched on (spec 004 FR3).
+
+#![forbid(unsafe_code)]
+
+use super::basic::{self as b, LeadingIdentBehavior as Lib, OrElseOnAntiquotBehavior as Oeb};
+use super::imports as imp;
+use super::types::{self as t, pos_usize};
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{
+    Except, Name, PosRaw, SourceInfo, SubstringRaw, Syntax, SyntaxApi,
+};
+use lean_types::lean::data::position::FileMap;
+use lean_types::lean::data::trie::Trie;
+use lean_types::lean::parser::basic::{
+    LeadingIdentBehavior, OrElseOnAntiquotBehavior, PrattParsingTables,
+};
+use lean_types::lean::parser::types::*;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+
+fn cl(o: Obj) -> Closure {
+    Closure::from_obj(o)
+}
+
+fn u(n: &Nat) -> usize {
+    n.to_small().unwrap_or(usize::MAX)
+}
+
+fn p(x: &PosRaw) -> usize {
+    pos_usize(x)
+}
+
+fn lib(x: LeadingIdentBehavior) -> Lib {
+    Lib::of(x as u8)
+}
+
+fn oeb(x: OrElseOnAntiquotBehavior) -> Oeb {
+    Oeb::of(x as u8)
+}
+
+fn opt_syntax(x: &LOption<Syntax>) -> Option<&Syntax> {
+    x.get()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lean.Parser.Types
+
+/// `Lean.Parser.adaptCacheableContextFn`.
+pub fn adapt_cacheable_context_fn(
+    x0: Obj,
+    x1: Obj,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    t::adapt_cacheable_context_fn(&cl(x0), &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.adaptUncacheableContextFn`.
+pub fn adapt_uncacheable_context_fn(
+    x0: Obj,
+    x1: Obj,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    t::adapt_uncacheable_context_fn(&cl(x0), &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.adaptCacheableContext`.
+pub fn adapt_cacheable_context(x0: Obj, x1: Parser) -> Parser {
+    b::adapt_cacheable_context(cl(x0), x1)
+}
+
+/// `Lean.Parser.Error.merge`.
+pub fn error_merge(x0: Error, x1: Error) -> Error {
+    t::error_merge(&x0, &x1)
+}
+
+/// `Lean.Parser.Error.toString`.
+pub fn error_to_string(x0: Error) -> LString {
+    LString::new(&t::error_to_string(&x0))
+}
+
+/// `Lean.Parser.FirstTokens.merge`.
+pub fn first_tokens_merge(x0: FirstTokens, x1: FirstTokens) -> FirstTokens {
+    t::first_tokens_merge(&x0, &x1)
+}
+
+/// `Lean.Parser.FirstTokens.seq`.
+pub fn first_tokens_seq(x0: FirstTokens, x1: FirstTokens) -> FirstTokens {
+    t::first_tokens_seq(&x0, &x1)
+}
+
+/// `Lean.Parser.FirstTokens.toOptional`.
+pub fn first_tokens_to_optional(x0: FirstTokens) -> FirstTokens {
+    t::first_tokens_to_optional(&x0)
+}
+
+/// `Lean.Parser.FirstTokens.toStr`.
+pub fn first_tokens_to_str(x0: &FirstTokens) -> LString {
+    LString::new(&t::first_tokens_to_str(x0))
+}
+
+fn char_of(c: u32) -> char {
+    char::from_u32(c).unwrap_or('A')
+}
+
+/// `Lean.Parser.getNext input pos`: the character after `pos`.
+pub fn get_next(x0: &LString, x1: &PosRaw) -> char {
+    let next = slean_rt_std::string::utf8_next(x0, x1.byte_idx());
+    char_of(slean_rt_std::string::utf8_get(x0, &next))
+}
+
+/// `Lean.Parser.initCacheForInput`.
+pub fn init_cache_for_input(x0: &LString) -> ParserCache {
+    t::init_cache_for_input(x0)
+}
+
+/// `Lean.Parser.InputContext.atEnd`.
+pub fn input_context_at_end(x0: &InputContext, x1: &PosRaw) -> bool {
+    match x1.byte_idx().to_small() {
+        Some(i) => t::input_at_end(x0, i),
+        None => true,
+    }
+}
+
+/// `Lean.Parser.InputContext.extract`.
+pub fn input_context_extract(x0: &InputContext, x1: &PosRaw, x2: &PosRaw) -> LString {
+    slean_rt_std::string::utf8_extract(x0.input_string(), x1.byte_idx(), x2.byte_idx())
+}
+
+/// `Lean.Parser.InputContext.get`.
+pub fn input_context_get(x0: &InputContext, x1: &PosRaw) -> char {
+    char_of(slean_rt_std::string::utf8_get(
+        x0.input_string(),
+        x1.byte_idx(),
+    ))
+}
+
+/// `Lean.Parser.InputContext.get'`.
+pub fn input_context_get_prime(x0: &InputContext, x1: &PosRaw) -> char {
+    input_context_get(x0, x1)
+}
+
+/// `Lean.Parser.InputContext.getNext`.
+pub fn input_context_get_next(x0: &InputContext, x1: &PosRaw) -> char {
+    get_next(x0.input_string(), x1)
+}
+
+/// `Lean.Parser.InputContext.input`: the input up to `endPos`.
+pub fn input_context_input(x0: &InputContext) -> LString {
+    slean_rt_std::string::utf8_extract(x0.input_string(), &Nat::small(0), x0.end_pos().byte_idx())
+}
+
+/// `Lean.Parser.InputContext.mk input fileName endPos _ fileMap`.
+pub fn input_context_mk(x0: LString, x1: LString, x2: PosRaw, x4: FileMap) -> InputContext {
+    InputContext::mk(x0, x1, x4, x2)
+}
+
+/// `Lean.Parser.InputContext.next`.
+pub fn input_context_next(x0: &InputContext, x1: &PosRaw) -> PosRaw {
+    PosRaw::mk(slean_rt_std::string::utf8_next(
+        x0.input_string(),
+        x1.byte_idx(),
+    ))
+}
+
+/// `Lean.Parser.InputContext.next'`.
+pub fn input_context_next_prime(x0: &InputContext, x1: &PosRaw) -> PosRaw {
+    input_context_next(x0, x1)
+}
+
+/// `Lean.Parser.InputContext.prev`.
+pub fn input_context_prev(x0: &InputContext, x1: &PosRaw) -> PosRaw {
+    PosRaw::mk(slean_rt_std::string::utf8_prev(
+        x0.input_string(),
+        x1.byte_idx(),
+    ))
+}
+
+/// `Lean.Parser.InputContext.substring`.
+pub fn input_context_substring(x0: &InputContext, x1: PosRaw, x2: PosRaw) -> SubstringRaw {
+    use lean_types::init::prelude::SubstringRawApi;
+    let end = x0.end_pos();
+    let stop = if slean_rt_std::nat::big_le(x2.byte_idx(), end.byte_idx()) {
+        x2
+    } else {
+        end.clone()
+    };
+    SubstringRaw::mk(x0.input_string().clone(), x1, stop)
+}
+
+/// `instBEqCacheableParserContext`'s comparison: `forbiddenTks` by pointer first.
+pub fn inst_b_eq_cacheable_parser_context_unsafe_2(
+    x0: &CacheableParserContext,
+    x1: &CacheableParserContext,
+) -> bool {
+    x0.prec() == x1.prec()
+        && x0.quot_depth() == x1.quot_depth()
+        && x0.suppress_inside_quot() == x1.suppress_inside_quot()
+        && match (x0.saved_pos_q().get(), x1.saved_pos_q().get()) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.byte_idx() == b.byte_idx(),
+            _ => false,
+        }
+        && (Value::as_obj(x0.forbidden_tks()).ptr_eq(Value::as_obj(x1.forbidden_tks()))
+            || (x0.forbidden_tks().len() == x1.forbidden_tks().len()
+                && x0
+                    .forbidden_tks()
+                    .iter()
+                    .zip(x1.forbidden_tks().iter())
+                    .all(|(a, b)| a.as_bytes() == b.as_bytes())))
+}
+
+/// `instBEqError.beq` (derived).
+pub fn inst_b_eq_error_beq(x0: &Error, x1: &Error) -> bool {
+    lean_calls::init::meta::defs::struct_eq(x0.unexpected_tk(), x1.unexpected_tk())
+        && x0.unexpected().as_bytes() == x1.unexpected().as_bytes()
+        && x0.expected().iter().count() == x1.expected().iter().count()
+        && x0
+            .expected()
+            .iter()
+            .zip(x1.expected().iter())
+            .all(|(a, b)| a.as_bytes() == b.as_bytes())
+}
+
+/// `instBEqParserCacheKey.beq` (derived).
+pub fn inst_b_eq_parser_cache_key_beq(x0: &ParserCacheKey, x1: &ParserCacheKey) -> bool {
+    inst_b_eq_cacheable_parser_context_unsafe_2(
+        x0.to_cacheable_parser_context(),
+        x1.to_cacheable_parser_context(),
+    ) && x0.parser_name() == x1.parser_name()
+        && x0.pos().byte_idx() == x1.pos().byte_idx()
+}
+
+/// `Lean.Parser.mkAtom`.
+pub fn mk_atom(x0: SourceInfo, x1: LString) -> Syntax {
+    Syntax::atom(x0, x1)
+}
+
+/// `Lean.Parser.mkIdent`.
+pub fn mk_ident(x0: SourceInfo, x1: SubstringRaw, x2: Name) -> Syntax {
+    b::mk_ident(x0, x1, x2)
+}
+
+/// `Lean.Parser.ParserContext.setEndPos`.
+pub fn parser_context_set_end_pos(x0: ParserContext, x1: PosRaw) -> ParserContext {
+    let core = x0.to_parser_context_core().clone();
+    let input = core.to_input_context().clone().with_end_pos(x1);
+    ParserContext::mk(core.with_to_input_context(input))
+}
+
+/// `Lean.Parser.ParserFn.run p ictx pmctx tokens s`.
+pub fn parser_fn_run(
+    x0: Obj,
+    x1: InputContext,
+    x2: ParserModuleContext,
+    x3: Trie<LString>,
+    x4: ParserState,
+) -> ParserState {
+    let cc = CacheableParserContext::mk(
+        Nat::small(0),
+        Nat::small(0),
+        false,
+        LOption::none(),
+        LArray::new(),
+    );
+    let c = ParserContext::mk(ParserContextCore::mk(x1, x2, cc, x3));
+    t::run(&cl(x0), &c, x4)
+}
+
+/// `Lean.Parser.ParserState.allErrors`.
+pub fn parser_state_all_errors(x0: ParserState) -> LArray<Prod<PosRaw, Prod<SyntaxStack, Error>>> {
+    let mut a = x0.recovered_errors().clone();
+    if let Some(e) = x0.error_msg().get() {
+        a = a.push(Prod::new(
+            x0.pos().clone(),
+            Prod::new(x0.stx_stack().clone(), e.clone()),
+        ));
+    }
+    a
+}
+
+/// `Lean.Parser.ParserState.hasError`.
+pub fn parser_state_has_error(x0: ParserState) -> bool {
+    t::has_error(&x0)
+}
+
+/// `Lean.Parser.ParserState.mkEOIError`.
+pub fn parser_state_mk_eoi_error(x0: ParserState, x1: List<LString>) -> ParserState {
+    t::mk_eoi_error(x0, x1)
+}
+
+/// `Lean.Parser.ParserState.mkError`.
+pub fn parser_state_mk_error(x0: ParserState, x1: LString) -> ParserState {
+    t::mk_error(x0, x1.as_str())
+}
+
+/// `Lean.Parser.ParserState.mkErrorAt`.
+pub fn parser_state_mk_error_at(
+    x0: ParserState,
+    x1: LString,
+    x2: PosRaw,
+    x3: &LOption<Nat>,
+) -> ParserState {
+    t::mk_error_at(x0, x1.as_str(), p(&x2), x3.get().map(u))
+}
+
+/// `Lean.Parser.ParserState.mkErrorsAt`.
+pub fn parser_state_mk_errors_at(
+    x0: ParserState,
+    x1: List<LString>,
+    x2: PosRaw,
+    x3: &LOption<Nat>,
+) -> ParserState {
+    t::mk_errors_at(x0, x1, p(&x2), x3.get().map(u))
+}
+
+/// `Lean.Parser.ParserState.mkNode`.
+pub fn parser_state_mk_node(x0: ParserState, x1: Name, x2: &Nat) -> ParserState {
+    t::mk_node(x0, x1, u(x2))
+}
+
+/// `Lean.Parser.ParserState.mkTrailingNode`.
+pub fn parser_state_mk_trailing_node(x0: ParserState, x1: Name, x2: &Nat) -> ParserState {
+    t::mk_trailing_node(x0, x1, u(x2))
+}
+
+/// `Lean.Parser.ParserState.mkUnexpectedError`.
+pub fn parser_state_mk_unexpected_error(
+    x0: ParserState,
+    x1: LString,
+    x2: List<LString>,
+    x3: bool,
+) -> ParserState {
+    t::mk_unexpected_error(x0, x1, x2, x3)
+}
+
+/// `Lean.Parser.ParserState.mkUnexpectedErrorAt`.
+pub fn parser_state_mk_unexpected_error_at(
+    x0: ParserState,
+    x1: LString,
+    x2: PosRaw,
+) -> ParserState {
+    t::mk_unexpected_error_at(x0, x1.as_str(), p(&x2))
+}
+
+/// `Lean.Parser.ParserState.mkUnexpectedTokenError`.
+pub fn parser_state_mk_unexpected_token_error(
+    x0: ParserState,
+    x1: LString,
+    x2: PosRaw,
+) -> ParserState {
+    t::mk_unexpected_token_error(x0, x1.as_str(), p(&x2))
+}
+
+/// `Lean.Parser.ParserState.mkUnexpectedTokenErrors`.
+pub fn parser_state_mk_unexpected_token_errors(
+    x0: ParserState,
+    x1: List<LString>,
+    x2: PosRaw,
+) -> ParserState {
+    t::mk_unexpected_token_errors(x0, x1, p(&x2))
+}
+
+/// `Lean.Parser.ParserState.next`.
+pub fn parser_state_next(x0: ParserState, x1: &ParserContext, x2: &PosRaw) -> ParserState {
+    x0.with_pos(input_context_next(t::input_of(x1), x2))
+}
+
+/// `Lean.Parser.ParserState.next'`.
+pub fn parser_state_next_prime(x0: ParserState, x1: &ParserContext, x2: &PosRaw) -> ParserState {
+    parser_state_next(x0, x1, x2)
+}
+
+/// `Lean.Parser.ParserState.popSyntax`.
+pub fn parser_state_pop_syntax(x0: ParserState) -> ParserState {
+    t::pop_syntax(x0)
+}
+
+/// `Lean.Parser.ParserState.pushSyntax`.
+pub fn parser_state_push_syntax(x0: ParserState, x1: Syntax) -> ParserState {
+    t::push_syntax(x0, x1)
+}
+
+/// `Lean.Parser.ParserState.restore`.
+pub fn parser_state_restore(x0: ParserState, x1: &Nat, x2: PosRaw) -> ParserState {
+    t::restore(x0, u(x1), p(&x2))
+}
+
+/// `Lean.Parser.ParserState.setCache`.
+pub fn parser_state_set_cache(x0: ParserState, x1: ParserCache) -> ParserState {
+    x0.with_cache(x1)
+}
+
+/// `Lean.Parser.ParserState.setError`.
+pub fn parser_state_set_error(x0: ParserState, x1: Error) -> ParserState {
+    t::set_error(x0, x1)
+}
+
+/// `Lean.Parser.ParserState.setPos`.
+pub fn parser_state_set_pos(x0: ParserState, x1: PosRaw) -> ParserState {
+    x0.with_pos(x1)
+}
+
+/// `Lean.Parser.ParserState.shrinkStack`.
+pub fn parser_state_shrink_stack(x0: ParserState, x1: &Nat) -> ParserState {
+    t::shrink_stack(x0, u(x1))
+}
+
+/// `Lean.Parser.ParserState.stackSize`.
+pub fn parser_state_stack_size(x0: &ParserState) -> Nat {
+    Nat::small(t::state_stack_size(x0))
+}
+
+/// `Lean.Parser.ParserState.toErrorMsg`.
+pub fn parser_state_to_error_msg(x0: InputContext, x1: ParserState) -> LString {
+    t::to_error_msg(&x0, &x1)
+}
+
+/// `Lean.Parser.SyntaxNodeKindSet.insert`.
+pub fn syntax_node_kind_set_insert(
+    x0: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>,
+    x1: Name,
+) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj> {
+    use lean_containers::phash_map::PersistentHashMapExt;
+    x0.insert(x1, Obj::boxed(0))
+}
+
+/// `Lean.Parser.SyntaxStack.back`.
+pub fn syntax_stack_back(x0: &SyntaxStack) -> Syntax {
+    t::stack_back(x0)
+}
+
+/// `Lean.Parser.SyntaxStack.extract`.
+pub fn syntax_stack_extract(x0: &SyntaxStack, x1: &Nat, x2: &Nat) -> LArray<Syntax> {
+    t::stack_extract(x0, u(x1), u(x2))
+}
+
+/// `Lean.Parser.SyntaxStack.get!`.
+pub fn syntax_stack_get(x0: &SyntaxStack, x1: &Nat) -> Syntax {
+    t::stack_get(x0, u(x1))
+}
+
+/// `Lean.Parser.SyntaxStack.isEmpty`.
+pub fn syntax_stack_is_empty(x0: &SyntaxStack) -> bool {
+    t::stack_size(x0) == 0
+}
+
+/// `Lean.Parser.SyntaxStack.pop`.
+pub fn syntax_stack_pop(x0: SyntaxStack) -> SyntaxStack {
+    t::stack_pop(x0)
+}
+
+/// `Lean.Parser.SyntaxStack.push`.
+pub fn syntax_stack_push(x0: SyntaxStack, x1: Syntax) -> SyntaxStack {
+    t::stack_push(x0, x1)
+}
+
+/// `Lean.Parser.SyntaxStack.shrink`.
+pub fn syntax_stack_shrink(x0: SyntaxStack, x1: &Nat) -> SyntaxStack {
+    t::stack_shrink(x0, u(x1))
+}
+
+/// `Lean.Parser.SyntaxStack.size`.
+pub fn syntax_stack_size(x0: &SyntaxStack) -> Nat {
+    Nat::small(t::stack_size(x0))
+}
+
+/// `Lean.Parser.SyntaxStack.toSubarray`: `raw.toSubarray drop` (`⟨raw, min drop size, size⟩`).
+pub fn syntax_stack_to_subarray(x0: SyntaxStack) -> Obj {
+    let size = x0.raw().len();
+    let start = u(x0.drop()).min(size);
+    Obj::new_ctor(
+        0,
+        [
+            x0.raw().clone().into_obj(),
+            Nat::small(start).into_obj(),
+            Nat::small(size).into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// `Lean.Parser.withCache parserName p`.
+pub fn with_cache(x0: Name, x1: Parser) -> Parser {
+    b::with_fn(|f| imp::with_cache_fn_pap(x0.into_obj(), f.into_obj()), x1)
+}
+
+/// `Lean.Parser.withCacheFn`.
+pub fn with_cache_fn(x0: Name, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
+    let pf = cl(x1);
+    t::with_cache_fn(x0, |c, s| t::run(&pf, c, s), &x2, x3)
+}
+
+/// `Lean.Parser.withFn f p`.
+pub fn with_fn(x0: Obj, x1: Parser) -> Parser {
+    let f = cl(x0);
+    b::with_fn(|pf| cl(f.apply1(pf.into_obj())), x1)
+}
+
+/// `Lean.Parser.withResetCache p`.
+pub fn with_reset_cache(x0: Parser) -> Parser {
+    b::with_fn(|f| imp::with_reset_cache_fn_pap(f.into_obj()), x0)
+}
+
+/// `Lean.Parser.withResetCacheFn`.
+pub fn with_reset_cache_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
+    let pf = cl(x0);
+    t::with_reset_cache_fn(|c, s| t::run(&pf, c, s), &x1, x2)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lean.Parser.Basic: combinators
+
+/// `Lean.Parser.andthen`.
+pub fn andthen(x0: Parser, x1: Parser) -> Parser {
+    b::andthen(&x0, &x1)
+}
+
+/// `Lean.Parser.andthenFn`.
+pub fn andthen_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::andthen_fn(&cl(x0), &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.andthenInfo`.
+pub fn andthen_info(x0: ParserInfo, x1: ParserInfo) -> ParserInfo {
+    b::andthen_info(&x0, &x1)
+}
+
+/// `Lean.Parser.anyOfFn`.
+pub fn any_of_fn(x0: List<Parser>, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::any_of_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.atomic`.
+pub fn atomic(x0: Parser) -> Parser {
+    b::atomic(x0)
+}
+
+/// `Lean.Parser.atomicFn`.
+pub fn atomic_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::atomic_fn(&cl(x0), &x1, x2)
+}
+
+/// `Lean.Parser.binNumberFn`.
+pub fn bin_number_fn(x0: PosRaw, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::bin_number_fn(p(&x0), x1, &x2, x3)
+}
+
+/// `Lean.Parser.categoryParser`.
+pub fn category_parser(x0: Name, x1: Nat) -> Parser {
+    b::category_parser(x0, x1)
+}
+
+/// `Lean.Parser.categoryParserFn`.
+pub fn category_parser_fn(x0: Name, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::category_parser_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.charLitFn`.
+pub fn char_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::char_lit_fn(&x0, x1)
+}
+
+/// `Lean.Parser.charLitFnAux`.
+pub fn char_lit_fn_aux(x0: PosRaw, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::char_lit_fn_aux(p(&x0), &x1, x2)
+}
+
+/// `Lean.Parser.checkLhsPrec`.
+pub fn check_lhs_prec(x0: Nat) -> Parser {
+    b::check_lhs_prec(x0)
+}
+
+/// `Lean.Parser.checkLhsPrecFn`.
+pub fn check_lhs_prec_fn(x0: &Nat, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::check_lhs_prec_fn(x0, x2)
+}
+
+/// `Lean.Parser.checkPrec`.
+pub fn check_prec(x0: Nat) -> Parser {
+    b::check_prec(x0)
+}
+
+/// `Lean.Parser.checkPrecFn`.
+pub fn check_prec_fn(x0: &Nat, x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::check_prec_fn(x0, x1, x2)
+}
+
+/// `Lean.Parser.checkStackTop`.
+pub fn check_stack_top(x0: Obj, x1: LString) -> Parser {
+    b::check_stack_top(cl(x0), x1)
+}
+
+/// `Lean.Parser.checkStackTopFn`.
+pub fn check_stack_top_fn(
+    x0: Obj,
+    x1: LString,
+    _x2: &ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    b::check_stack_top_fn(&cl(x0), x1, x3)
+}
+
+/// `Lean.Parser.checkTailLinebreak`.
+pub fn check_tail_linebreak(x0: &Syntax) -> bool {
+    b::check_tail_linebreak(x0)
+}
+
+/// `Lean.Parser.checkTailNoWs`.
+pub fn check_tail_no_ws(x0: &Syntax) -> bool {
+    b::check_tail_no_ws(x0)
+}
+
+/// `Lean.Parser.checkTailWs`.
+pub fn check_tail_ws(x0: &Syntax) -> bool {
+    b::check_tail_ws(x0)
+}
+
+/// `Lean.Parser.chFn`.
+pub fn ch_fn(x0: char, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::ch_fn(x0 as u32, x1, &x2, x3)
+}
+
+/// `Lean.Parser.dbgTraceState`.
+pub fn dbg_trace_state(x0: LString, x1: Parser) -> Parser {
+    b::with_fn(
+        |f| imp::dbg_trace_state_fn_pap(x0.into_obj(), f.into_obj()),
+        x1,
+    )
+}
+
+/// `Lean.Parser.dbgTraceStateFn`.
+pub fn dbg_trace_state_fn(x0: LString, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::dbg_trace_state_fn(&x0, &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.decimalNumberFn`.
+pub fn decimal_number_fn(x0: PosRaw, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::decimal_number_fn(p(&x0), x1, &x2, x3)
+}
+
+/// `Lean.Parser.decQuotDepth`.
+pub fn dec_quot_depth(x0: Parser) -> Parser {
+    b::dec_quot_depth(x0)
+}
+
+/// `Lean.Parser.eoiFn`.
+pub fn eoi_fn(x0: &ParserContext, x1: ParserState) -> ParserState {
+    b::eoi_fn(x0, x1)
+}
+
+/// `Lean.Parser.errorAtSavedPos`.
+pub fn error_at_saved_pos(x0: LString, x1: bool) -> Parser {
+    b::error_at_saved_pos(x0, x1)
+}
+
+/// `Lean.Parser.errorAtSavedPosFn`.
+pub fn error_at_saved_pos_fn(
+    x0: LString,
+    x1: bool,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    b::error_at_saved_pos_fn(x0, x1, &x2, x3)
+}
+
+/// `Lean.Parser.expectTokenFn`.
+pub fn expect_token_fn(x0: &Name, x1: LString, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::expect_token_fn(x0, &x1, &x2, x3)
+}
+
+/// `Lean.Parser.fieldIdxFn`.
+pub fn field_idx_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::field_idx_fn(&x0, x1)
+}
+
+/// `Lean.Parser.finishCommentBlock`.
+pub fn finish_comment_block(x0: bool, x1: Nat, x2: &ParserContext, x3: ParserState) -> ParserState {
+    b::finish_comment_block(x0, u(&x1), x2, x3)
+}
+
+/// `Lean.Parser.hexDigitFn`.
+pub fn hex_digit_fn(x0: &ParserContext, x1: ParserState) -> ParserState {
+    b::hex_digit_fn(x0, x1)
+}
+
+/// `Lean.Parser.hexNumberFn`.
+pub fn hex_number_fn(
+    x0: PosRaw,
+    x1: bool,
+    x2: Name,
+    x3: ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    b::hex_number_fn(p(&x0), x1, &x2, &x3, x4)
+}
+
+/// `Lean.Parser.hexnumFn`.
+pub fn hexnum_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::hexnum_fn(&x0, x1)
+}
+
+/// `Lean.Parser.hygieneInfoFn`.
+pub fn hygiene_info_fn(x0: &ParserContext, x1: ParserState) -> ParserState {
+    b::hygiene_info_fn(x0, x1)
+}
+
+/// `Lean.Parser.identEq id`: `{ fn := identEqFn id, info := mkAtomicInfo "ident" }`.
+pub fn ident_eq(x0: Name) -> Parser {
+    b::mk_parser(
+        b::mk_atomic_info("ident"),
+        imp::ident_eq_fn_pap(x0.into_obj()),
+    )
+}
+
+/// `Lean.Parser.identEqFn`.
+pub fn ident_eq_fn(x0: Name, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::ident_eq_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.identFn`.
+pub fn ident_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::ident_fn(&x0, x1)
+}
+
+/// `Lean.Parser.identFnAux`.
+pub fn ident_fn_aux(
+    x0: PosRaw,
+    x1: &LOption<LString>,
+    x2: Name,
+    x3: bool,
+    x4: ParserContext,
+    x5: ParserState,
+) -> ParserState {
+    b::ident_fn_aux(p(&x0), x1, x2, x3, &x4, x5)
+}
+
+/// `Lean.Parser.incQuotDepth`.
+pub fn inc_quot_depth(x0: Parser) -> Parser {
+    b::inc_quot_depth(x0)
+}
+
+/// `Lean.Parser.indexed`.
+pub fn indexed(
+    x1: &Obj,
+    x2: ParserContext,
+    x3: ParserState,
+    x4: LeadingIdentBehavior,
+) -> Prod<ParserState, List<Obj>> {
+    let (s, ps) = b::indexed(x1, &x2, x3, lib(x4));
+    Prod::new(s, ps)
+}
+
+/// `Lean.Parser.invalidLongestMatchParser`.
+pub fn invalid_longest_match_parser(x0: ParserState) -> ParserState {
+    b::invalid_longest_match_parser(x0)
+}
+
+/// `Lean.Parser.isIdCont`.
+pub fn is_id_cont(x0: &ParserContext, x1: &ParserState) -> bool {
+    b::is_id_cont(x0, x1)
+}
+
+/// `Lean.Parser.isRawStrLitStart`.
+pub fn is_raw_str_lit_start(x0: &ParserContext, x1: PosRaw) -> bool {
+    b::is_raw_str_lit_start(x0, p(&x1))
+}
+
+/// `Lean.Parser.leadingNode`.
+pub fn leading_node(x0: Name, x1: Nat, x2: Parser) -> Parser {
+    b::leading_node(&x0, &x1, &x2)
+}
+
+/// `Lean.Parser.leadingParser`.
+pub fn leading_parser(
+    x0: Name,
+    x1: PrattParsingTables,
+    x2: LeadingIdentBehavior,
+    x3: Obj,
+    x4: ParserContext,
+    x5: ParserState,
+) -> ParserState {
+    b::leading_parser(&x0, &x1, lib(x2), &cl(x3), &x4, x5)
+}
+
+/// `Lean.Parser.leadingParserAux`.
+pub fn leading_parser_aux(
+    x0: Name,
+    x1: PrattParsingTables,
+    x2: LeadingIdentBehavior,
+    x3: ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    b::leading_parser_aux(&x0, &x1, lib(x2), &x3, x4)
+}
+
+/// `Lean.Parser.longestMatchFn`.
+pub fn longest_match_fn(
+    x0: LOption<Syntax>,
+    x1: List<Prod<Parser, Nat>>,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    b::longest_match_fn(opt_syntax(&x0), &x1, &x2, x3)
+}
+
+/// `Lean.Parser.longestMatchFnAux`.
+#[allow(clippy::too_many_arguments)]
+pub fn longest_match_fn_aux(
+    x0: LOption<Syntax>,
+    x1: &Nat,
+    x2: Nat,
+    x3: PosRaw,
+    x4: Nat,
+    x5: List<Prod<Parser, Nat>>,
+    x6: ParserContext,
+    x7: ParserState,
+) -> ParserState {
+    let ps: Vec<&Prod<Parser, Nat>> = x5.iter().collect();
+    b::longest_match_fn_aux(opt_syntax(&x0), u(x1), &x2, p(&x3), &x4, &ps, &x6, x7)
+}
+
+/// `Lean.Parser.longestMatchMkResult`.
+pub fn longest_match_mk_result(x0: &Nat, x1: ParserState) -> ParserState {
+    b::longest_match_mk_result(u(x0), x1)
+}
+
+/// `Lean.Parser.longestMatchStep`.
+#[allow(clippy::too_many_arguments)]
+pub fn longest_match_step(
+    x0: LOption<Syntax>,
+    x1: &Nat,
+    x2: Nat,
+    x3: PosRaw,
+    x4: Nat,
+    x5: Nat,
+    x6: Obj,
+    x7: ParserContext,
+    x8: ParserState,
+) -> Prod<ParserState, Nat> {
+    let (s, prio) = b::longest_match_step(
+        opt_syntax(&x0),
+        u(x1),
+        &x2,
+        p(&x3),
+        &x4,
+        &x5,
+        &cl(x6),
+        &x7,
+        x8,
+    );
+    Prod::new(s, prio)
+}
+
+/// `Lean.Parser.lookahead`.
+pub fn lookahead(x0: Parser) -> Parser {
+    b::lookahead(x0)
+}
+
+/// `Lean.Parser.lookaheadFn`.
+pub fn lookahead_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::lookahead_fn(&cl(x0), &x1, x2)
+}
+
+/// `Lean.Parser.many1Fn`.
+pub fn many1_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::many1_fn(&cl(x0), &x1, x2)
+}
+
+/// `Lean.Parser.many1NoAntiquot`.
+pub fn many1_no_antiquot(x0: Parser) -> Parser {
+    b::many1_no_antiquot(x0)
+}
+
+/// `Lean.Parser.many1Unbox`.
+pub fn many1_unbox(x0: Parser) -> Parser {
+    b::many1_unbox(x0)
+}
+
+/// `Lean.Parser.manyAux`.
+pub fn many_aux(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::many_aux(&cl(x0), &x1, x2)
+}
+
+/// `Lean.Parser.manyFn`.
+pub fn many_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::many_fn(&cl(x0), &x1, x2)
+}
+
+/// `Lean.Parser.manyNoAntiquot`.
+pub fn many_no_antiquot(x0: Parser) -> Parser {
+    b::many_no_antiquot(&x0)
+}
+
+/// `Lean.Parser.mergeOrElseErrors`.
+pub fn merge_or_else_errors(x0: ParserState, x1: Error, x2: &PosRaw, x3: bool) -> ParserState {
+    b::merge_or_else_errors(x0, &x1, p(x2), x3)
+}
+
+/// `Lean.Parser.mkAntiquot`.
+pub fn mk_antiquot(x0: LString, x1: Name, x2: bool, x3: bool) -> Parser {
+    b::mk_antiquot(&x0, &x1, x2, x3)
+}
+
+/// `Lean.Parser.mkAntiquotSplice`.
+pub fn mk_antiquot_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
+    b::mk_antiquot_splice(&x0, &x1, &x2)
+}
+
+/// `Lean.Parser.mkAtomicInfo`.
+pub fn mk_atomic_info(x0: LString) -> ParserInfo {
+    b::mk_atomic_info(x0.as_str())
+}
+
+/// `Lean.Parser.mkIdResult`.
+pub fn mk_id_result(
+    x0: PosRaw,
+    x1: &LOption<LString>,
+    x2: Name,
+    x3: bool,
+    x4: ParserContext,
+    x5: ParserState,
+) -> ParserState {
+    b::mk_id_result(p(&x0), x1, x2, x3, &x4, x5)
+}
+
+/// `Lean.Parser.mkNodeToken`.
+pub fn mk_node_token(
+    x0: Name,
+    x1: PosRaw,
+    x2: bool,
+    x3: ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    b::mk_node_token(&x0, p(&x1), x2, &x3, x4)
+}
+
+/// `Lean.Parser.mkTokenAndFixPos`.
+pub fn mk_token_and_fix_pos(
+    x0: PosRaw,
+    x1: &LOption<LString>,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    b::mk_token_and_fix_pos(p(&x0), x1, &x2, x3)
+}
+
+/// `Lean.Parser.nameLitFn`.
+pub fn name_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::name_lit_fn(&x0, x1)
+}
+
+/// `Lean.Parser.node`.
+pub fn node(x0: Name, x1: Parser) -> Parser {
+    b::node(&x0, &x1)
+}
+
+/// `Lean.Parser.nodeFn`.
+pub fn node_fn(x0: Name, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::node_fn(&x0, &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.nodeInfo`.
+pub fn node_info(x0: Name, x1: ParserInfo) -> ParserInfo {
+    b::node_info(&x0, &x1)
+}
+
+/// `Lean.Parser.nodeWithAntiquot`.
+pub fn node_with_antiquot(x0: LString, x1: Name, x2: Parser, x3: bool) -> Parser {
+    b::node_with_antiquot(&x0, &x1, &x2, x3)
+}
+
+/// `Lean.Parser.noFirstTokenInfo`.
+pub fn no_first_token_info(x0: ParserInfo) -> ParserInfo {
+    b::no_first_token_info(&x0)
+}
+
+/// `Lean.Parser.nonReservedSymbol`.
+pub fn non_reserved_symbol(x0: LString, x1: bool) -> Parser {
+    b::non_reserved_symbol(&x0, x1)
+}
+
+/// `Lean.Parser.nonReservedSymbolFn`.
+pub fn non_reserved_symbol_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::non_reserved_symbol_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.nonReservedSymbolFnAux`.
+pub fn non_reserved_symbol_fn_aux(
+    x0: LString,
+    x1: LString,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    b::non_reserved_symbol_fn_aux(&x0, &x1, &x2, x3)
+}
+
+/// `Lean.Parser.nonReservedSymbolInfo`.
+pub fn non_reserved_symbol_info(x0: LString, x1: bool) -> ParserInfo {
+    b::non_reserved_symbol_info(&x0, x1)
+}
+
+/// `Lean.Parser.nonReservedSymbolNoAntiquot`.
+pub fn non_reserved_symbol_no_antiquot(x0: LString, x1: bool) -> Parser {
+    b::non_reserved_symbol_no_antiquot(&x0, x1)
+}
+
+/// `Lean.Parser.notFollowedBy`.
+pub fn not_followed_by(x0: Parser, x1: LString) -> Parser {
+    b::not_followed_by(&x0, x1)
+}
+
+/// `Lean.Parser.notFollowedByFn`.
+pub fn not_followed_by_fn(
+    x0: Obj,
+    x1: &LString,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    b::not_followed_by_fn(&cl(x0), x1, &x2, x3)
+}
+
+/// `Lean.Parser.numberFnAux`.
+pub fn number_fn_aux(x0: bool, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::number_fn_aux(x0, &x1, x2)
+}
+
+/// `Lean.Parser.numLitFn`.
+pub fn num_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::num_lit_fn(&x0, x1)
+}
+
+/// `Lean.Parser.octalNumberFn`.
+pub fn octal_number_fn(x0: PosRaw, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::octal_number_fn(p(&x0), x1, &x2, x3)
+}
+
+/// `Lean.Parser.optionalFn`.
+pub fn optional_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::optional_fn(&cl(x0), &x1, x2)
+}
+
+/// `Lean.Parser.optionalInfo`.
+pub fn optional_info(x0: ParserInfo) -> ParserInfo {
+    b::optional_info(&x0)
+}
+
+/// `Lean.Parser.optionalNoAntiquot`.
+pub fn optional_no_antiquot(x0: Parser) -> Parser {
+    b::optional_no_antiquot(&x0)
+}
+
+/// `Lean.Parser.orelse`.
+pub fn orelse(x0: Parser, x1: Parser) -> Parser {
+    b::orelse(&x0, &x1)
+}
+
+/// `Lean.Parser.orelseFn`.
+pub fn orelse_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::orelse_fn(&cl(x0), &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.orelseFnCore`.
+pub fn orelse_fn_core(
+    x0: Obj,
+    x1: Obj,
+    x2: OrElseOnAntiquotBehavior,
+    x3: ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    b::orelse_fn_core(&cl(x0), &cl(x1), oeb(x2), &x3, x4)
+}
+
+/// `Lean.Parser.orelseInfo`.
+pub fn orelse_info(x0: ParserInfo, x1: ParserInfo) -> ParserInfo {
+    b::orelse_info(&x0, &x1)
+}
+
+/// `Lean.Parser.ParserContext.mkEmptySubstringAt`.
+pub fn parser_context_mk_empty_substring_at(x0: &ParserContext, x1: PosRaw) -> SubstringRaw {
+    t::mk_empty_substring_at(t::input_of(x0), p(&x1))
+}
+
+/// `Lean.Parser.ParserState.keepLatest`.
+pub fn parser_state_keep_latest(x0: ParserState, x1: &Nat) -> ParserState {
+    b::keep_latest(x0, u(x1))
+}
+
+/// `Lean.Parser.ParserState.keepNewError`.
+pub fn parser_state_keep_new_error(x0: ParserState, x1: &Nat) -> ParserState {
+    b::keep_new_error(x0, u(x1))
+}
+
+/// `Lean.Parser.ParserState.keepPrevError`.
+pub fn parser_state_keep_prev_error(
+    x0: ParserState,
+    x1: &Nat,
+    x2: PosRaw,
+    x3: LOption<Error>,
+    x4: Nat,
+) -> ParserState {
+    b::keep_prev_error(x0, u(x1), x2, x3, x4)
+}
+
+/// `Lean.Parser.ParserState.keepTop`: the stack's top kept above its first `startStackSize`.
+pub fn parser_state_keep_top(x0: SyntaxStack, x1: &Nat) -> SyntaxStack {
+    let node = t::stack_back(&x0);
+    t::stack_push(t::stack_shrink(x0, u(x1)), node)
+}
+
+/// `Lean.Parser.ParserState.mergeErrors`.
+pub fn parser_state_merge_errors(x0: ParserState, x1: &Nat, x2: Error) -> ParserState {
+    b::merge_errors(x0, u(x1), &x2)
+}
+
+/// `Lean.Parser.ParserState.replaceLongest`: `s.keepLatest startStackSize`.
+pub fn parser_state_replace_longest(x0: ParserState, x1: &Nat) -> ParserState {
+    b::keep_latest(x0, u(x1))
+}
+
+/// `Lean.Parser.peekToken`.
+pub fn peek_token(
+    x0: ParserContext,
+    x1: ParserState,
+) -> Prod<ParserState, Except<ParserState, Syntax>> {
+    b::peek_result(b::peek_token(&x0, x1))
+}
+
+/// `Lean.Parser.peekTokenAux`.
+pub fn peek_token_aux(
+    x0: ParserContext,
+    x1: ParserState,
+) -> Prod<ParserState, Except<ParserState, Syntax>> {
+    b::peek_result(b::peek_token_aux(&x0, x1))
+}
+
+/// `Lean.Parser.prattParser`.
+pub fn pratt_parser(
+    x0: Name,
+    x1: PrattParsingTables,
+    x2: LeadingIdentBehavior,
+    x3: Obj,
+    x4: ParserContext,
+    x5: ParserState,
+) -> ParserState {
+    b::pratt_parser(&x0, &x1, lib(x2), &cl(x3), &x4, x5)
+}
+
+/// `Lean.Parser.quotedCharCoreFn`.
+pub fn quoted_char_core_fn(x0: Obj, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
+    let q = cl(x0);
+    b::quoted_char_core_fn(b::CharPred::Lean(&q), x1, &x2, x3)
+}
+
+/// `Lean.Parser.quotedCharFn`.
+pub fn quoted_char_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::quoted_char_fn(&x0, x1)
+}
+
+/// `Lean.Parser.quotedStringFn`.
+pub fn quoted_string_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::quoted_string_fn(&x0, x1)
+}
+
+/// `Lean.Parser.rawCh`.
+pub fn raw_ch(x0: char, x1: bool) -> Parser {
+    b::raw_ch(x0 as u32, x1)
+}
+
+/// `Lean.Parser.rawFn`.
+pub fn raw_fn(x0: Obj, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::raw_fn(&cl(x0), x1, &x2, x3)
+}
+
+/// `Lean.Parser.rawIdentFn`.
+pub fn raw_ident_fn(x0: bool, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::raw_ident_fn(x0, &x1, x2)
+}
+
+/// `Lean.Parser.rawStrLitFnAux`.
+pub fn raw_str_lit_fn_aux(x0: PosRaw, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::raw_str_lit_fn_aux(p(&x0), &x1, x2)
+}
+
+/// `Lean.Parser.recover`.
+pub fn recover(x0: Parser, x1: Parser) -> Parser {
+    b::recover(&x0, x1)
+}
+
+/// `Lean.Parser.recover'`.
+pub fn recover_prime(x0: Parser, x1: Obj) -> Parser {
+    b::recover_prime(&x0, cl(x1))
+}
+
+/// `Lean.Parser.recoverFn`.
+pub fn recover_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::recover_fn(&cl(x0), &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.runLongestMatchParser`.
+pub fn run_longest_match_parser(
+    x0: LOption<Syntax>,
+    x1: Nat,
+    x2: Obj,
+    x3: ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    b::run_longest_match_parser(opt_syntax(&x0), &x1, &cl(x2), &x3, x4)
+}
+
+/// `Lean.Parser.satisfyFn`.
+pub fn satisfy_fn(x0: Obj, x1: LString, x2: &ParserContext, x3: ParserState) -> ParserState {
+    let q = cl(x0);
+    b::satisfy_fn(b::CharPred::Lean(&q), &x1, x2, x3)
+}
+
+/// `Lean.Parser.satisfySymbolFn`.
+pub fn satisfy_symbol_fn(
+    x0: Obj,
+    x1: List<LString>,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    let q = cl(x0);
+    b::satisfy_symbol_fn(b::SymPred::Lean(&q), &x1, &x2, x3)
+}
+
+/// `Lean.Parser.scientificLitFn`.
+pub fn scientific_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::scientific_lit_fn(&x0, x1)
+}
+
+/// `Lean.Parser.sepBy`.
+pub fn sep_by(x0: Parser, x1: LString, x2: Parser, x3: bool) -> Parser {
+    b::sep_by(&x0, &x1, &x2, x3)
+}
+
+/// `Lean.Parser.sepBy1`.
+pub fn sep_by1(x0: Parser, x1: LString, x2: Parser, x3: bool) -> Parser {
+    b::sep_by1(&x0, &x1, &x2, x3)
+}
+
+/// `Lean.Parser.sepBy1Fn`.
+pub fn sep_by1_fn(x0: bool, x1: Obj, x2: Obj, x3: ParserContext, x4: ParserState) -> ParserState {
+    b::sep_by1_fn(x0, &cl(x1), &cl(x2), &x3, x4)
+}
+
+/// `Lean.Parser.sepBy1Info`.
+pub fn sep_by1_info(x0: ParserInfo, x1: ParserInfo) -> ParserInfo {
+    b::sep_by1_info(&x0, &x1)
+}
+
+/// `Lean.Parser.sepBy1NoAntiquot`.
+pub fn sep_by1_no_antiquot(x0: Parser, x1: Parser, x2: bool) -> Parser {
+    b::sep_by1_no_antiquot(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.sepByElemParser`.
+pub fn sep_by_elem_parser(x0: Parser, x1: LString) -> Parser {
+    b::sep_by_elem_parser(&x0, &x1)
+}
+
+/// `Lean.Parser.sepByFn`.
+pub fn sep_by_fn(x0: bool, x1: Obj, x2: Obj, x3: ParserContext, x4: ParserState) -> ParserState {
+    b::sep_by_fn(x0, &cl(x1), &cl(x2), &x3, x4)
+}
+
+/// `Lean.Parser.sepByInfo`.
+pub fn sep_by_info(x0: ParserInfo, x1: ParserInfo) -> ParserInfo {
+    b::sep_by_info(&x0, &x1)
+}
+
+/// `Lean.Parser.sepByNoAntiquot`.
+pub fn sep_by_no_antiquot(x0: Parser, x1: Parser, x2: bool) -> Parser {
+    b::sep_by_no_antiquot(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.setExpected`.
+pub fn set_expected(x0: List<LString>, x1: Parser) -> Parser {
+    b::set_expected(x0, x1)
+}
+
+/// `Lean.Parser.setExpectedFn`.
+pub fn set_expected_fn(
+    x0: List<LString>,
+    x1: Obj,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    b::set_expected_fn(&x0, &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.setLhsPrec`.
+pub fn set_lhs_prec(x0: Nat) -> Parser {
+    b::set_lhs_prec(x0)
+}
+
+/// `Lean.Parser.setLhsPrecFn`.
+pub fn set_lhs_prec_fn(x0: Nat, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::set_lhs_prec_fn(x0, x2)
+}
+
+/// `Lean.Parser.strAux`.
+pub fn str_aux(
+    x0: &LString,
+    x1: LString,
+    x2: PosRaw,
+    x3: &ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    b::str_aux(x0, &x1, p(&x2), x3, x4)
+}
+
+/// `Lean.Parser.stringGapFn`.
+pub fn string_gap_fn(x0: bool, x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::string_gap_fn(x0, x1, x2)
+}
+
+/// `Lean.Parser.strLitFn`.
+pub fn str_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::str_lit_fn(&x0, x1)
+}
+
+/// `Lean.Parser.strLitFnAux`.
+pub fn str_lit_fn_aux(x0: PosRaw, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::str_lit_fn_aux(p(&x0), x1, &x2, x3)
+}
+
+/// `Lean.Parser.suppressInsideQuot`.
+pub fn suppress_inside_quot(x0: Parser) -> Parser {
+    b::adapt_cacheable_context(imp::suppress_inside_quot_lam_0_pap(), x0)
+}
+
+/// `Lean.Parser.symbol`.
+pub fn symbol(x0: LString) -> Parser {
+    b::symbol(&x0)
+}
+
+/// `Lean.Parser.symbolFn`.
+pub fn symbol_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::symbol_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.symbolFnAux`.
+pub fn symbol_fn_aux(x0: LString, x1: LString, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::symbol_fn_aux(&x0, &x1, &x2, x3)
+}
+
+/// `Lean.Parser.symbolInfo`.
+pub fn symbol_info(x0: LString) -> ParserInfo {
+    b::symbol_info(&x0)
+}
+
+/// `Lean.Parser.symbolNoAntiquot`.
+pub fn symbol_no_antiquot(x0: LString) -> Parser {
+    b::symbol_no_antiquot(&x0)
+}
+
+/// `Lean.Parser.takeDigitsFn`.
+pub fn take_digits_fn(
+    x0: Obj,
+    x1: LString,
+    x2: bool,
+    x3: &ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    let q = cl(x0);
+    b::take_digits_fn(b::CharPred::Lean(&q), x1.as_str(), x2, x3, x4)
+}
+
+/// `Lean.Parser.takeUntilFn`.
+pub fn take_until_fn(x0: Obj, x1: &ParserContext, x2: ParserState) -> ParserState {
+    let q = cl(x0);
+    b::take_until_fn(b::CharPred::Lean(&q), x1, x2)
+}
+
+/// `Lean.Parser.takeWhile1Fn`.
+pub fn take_while1_fn(x0: Obj, x1: LString, x2: ParserContext, x3: ParserState) -> ParserState {
+    let q = cl(x0);
+    b::take_while1_fn(b::CharPred::Lean(&q), &x1, &x2, x3)
+}
+
+/// `Lean.Parser.takeWhileFn`.
+pub fn take_while_fn(x0: Obj, x1: &ParserContext, x2: ParserState) -> ParserState {
+    let q = cl(x0);
+    b::take_while_fn(b::CharPred::Lean(&q), x1, x2)
+}
+
+/// `Lean.Parser.termParser`.
+pub fn term_parser(x0: Nat) -> Parser {
+    b::term_parser(x0)
+}
+
+/// `Lean.Parser.tokenAntiquotFn`.
+pub fn token_antiquot_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::token_antiquot_fn(&x0, x1)
+}
+
+/// `Lean.Parser.tokenFn`.
+pub fn token_fn(x0: List<LString>, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::token_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.TokenMap.insert map k v`.
+pub fn token_map_insert(x1: Obj, x2: Name, x3: Obj) -> Obj {
+    b::token_map_insert(x1, x2, x3)
+}
+
+/// `Lean.Parser.tokenWithAntiquot`.
+pub fn token_with_antiquot(x0: Parser) -> Parser {
+    b::token_with_antiquot(x0)
+}
+
+/// `Lean.Parser.trailingLoop`.
+pub fn trailing_loop(x0: PrattParsingTables, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::trailing_loop(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.trailingLoopStep`.
+pub fn trailing_loop_step(
+    x0: PrattParsingTables,
+    x1: Syntax,
+    x2: List<Prod<Parser, Nat>>,
+    x3: ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    b::trailing_loop_step(&x0, &x1, x2, &x3, x4)
+}
+
+/// `Lean.Parser.trailingNode`.
+pub fn trailing_node(x0: Name, x1: Nat, x2: Nat, x3: Parser) -> Parser {
+    b::trailing_node(&x0, &x1, &x2, &x3)
+}
+
+/// `Lean.Parser.trailingNodeAux`.
+pub fn trailing_node_aux(x0: Name, x1: Parser) -> Parser {
+    b::trailing_node_aux(&x0, &x1)
+}
+
+/// `Lean.Parser.trailingNodeFn`.
+pub fn trailing_node_fn(x0: Name, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::trailing_node_fn(&x0, &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.unicodeSymbol sym asciiSym preserveForPP`.
+pub fn unicode_symbol(x0: LString, x1: LString, _x2: bool) -> Parser {
+    b::unicode_symbol(&x0, &x1)
+}
+
+/// `Lean.Parser.unicodeSymbolFn`.
+pub fn unicode_symbol_fn(
+    x0: LString,
+    x1: LString,
+    x2: ParserContext,
+    x3: ParserState,
+) -> ParserState {
+    b::unicode_symbol_fn(&x0, &x1, &x2, x3)
+}
+
+/// `Lean.Parser.unicodeSymbolFnAux`.
+pub fn unicode_symbol_fn_aux(
+    x0: LString,
+    x1: LString,
+    x2: List<LString>,
+    x3: ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    b::unicode_symbol_fn_aux(&x0, &x1, &x2, &x3, x4)
+}
+
+/// `Lean.Parser.unicodeSymbolInfo`.
+pub fn unicode_symbol_info(x0: LString, x1: LString) -> ParserInfo {
+    b::unicode_symbol_info(&x0, &x1)
+}
+
+/// `Lean.Parser.unicodeSymbolNoAntiquot sym asciiSym preserveForPP`.
+pub fn unicode_symbol_no_antiquot(x0: LString, x1: LString, _x2: bool) -> Parser {
+    b::unicode_symbol_no_antiquot(&x0, &x1)
+}
+
+/// `Lean.Parser.whitespace`.
+pub fn whitespace(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::whitespace(&x0, x1)
+}
+
+/// `Lean.Parser.withAntiquot`.
+pub fn with_antiquot(x0: Parser, x1: Parser) -> Parser {
+    b::with_antiquot(&x0, &x1)
+}
+
+/// `Lean.Parser.withAntiquotAcceptLhs`.
+pub fn with_antiquot_accept_lhs(x0: Parser, x1: Parser) -> Parser {
+    b::with_antiquot_accept_lhs(&x0, &x1)
+}
+
+/// `Lean.Parser.withAntiquotFn`.
+pub fn with_antiquot_fn(
+    x0: Obj,
+    x1: Obj,
+    x2: OrElseOnAntiquotBehavior,
+    x3: ParserContext,
+    x4: ParserState,
+) -> ParserState {
+    b::with_antiquot_fn(&cl(x0), &cl(x1), oeb(x2), &x3, x4)
+}
+
+/// `Lean.Parser.withAntiquotSpliceAndSuffix`.
+pub fn with_antiquot_splice_and_suffix(x0: Name, x1: Parser, x2: Parser) -> Parser {
+    b::with_antiquot_splice_and_suffix(&x0, &x1, &x2)
+}
+
+/// `Lean.Parser.withAntiquotSuffixSplice`.
+pub fn with_antiquot_suffix_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
+    b::with_antiquot_suffix_splice(&x0, &x1, &x2)
+}
+
+/// `Lean.Parser.withForbidden`.
+pub fn with_forbidden(x0: LString, x1: Parser) -> Parser {
+    b::with_forbidden(x0, x1)
+}
+
+/// `Lean.Parser.withForbiddens`.
+pub fn with_forbiddens(x0: LArray<LString>, x1: Parser) -> Parser {
+    b::with_forbiddens(x0, x1)
+}
+
+/// `Lean.Parser.withoutForbidden`.
+pub fn without_forbidden(x0: Parser) -> Parser {
+    b::without_forbidden(x0)
+}
+
+/// `Lean.Parser.withoutInfo`.
+pub fn without_info(x0: Parser) -> Parser {
+    b::without_info(&x0)
+}
+
+/// `Lean.Parser.withoutPosition`.
+pub fn without_position(x0: Parser) -> Parser {
+    b::without_position(x0)
+}
+
+/// `Lean.Parser.withPosition`.
+pub fn with_position(x0: Parser) -> Parser {
+    b::with_position(x0)
+}
+
+/// `Lean.Parser.withPositionAfterLinebreak`.
+pub fn with_position_after_linebreak(x0: Parser) -> Parser {
+    b::with_position_after_linebreak(x0)
+}
+
+/// `Lean.Parser.withResultOf`.
+pub fn with_result_of(x0: Parser, x1: Obj) -> Parser {
+    b::with_result_of(&x0, cl(x1))
+}
+
+/// `Lean.Parser.withResultOfFn`.
+pub fn with_result_of_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
+    b::with_result_of_fn(&cl(x0), &cl(x1), &x2, x3)
+}
+
+/// `Lean.Parser.withResultOfInfo`.
+pub fn with_result_of_info(x0: ParserInfo) -> ParserInfo {
+    b::with_result_of_info(&x0)
+}
+
+// The position and whitespace checks and `error` (Basic.lean), listed after the parser batch.
+
+/// `Lean.Parser.checkColEq`.
+pub fn check_col_eq(x0: LString) -> Parser {
+    b::check_col_eq(x0)
+}
+
+/// `Lean.Parser.checkColEqFn`.
+pub fn check_col_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::check_col_eq_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.checkColGe`.
+pub fn check_col_ge(x0: LString) -> Parser {
+    b::check_col_ge(x0)
+}
+
+/// `Lean.Parser.checkColGeFn`.
+pub fn check_col_ge_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::check_col_ge_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.checkColGt`.
+pub fn check_col_gt(x0: LString) -> Parser {
+    b::check_col_gt(x0)
+}
+
+/// `Lean.Parser.checkColGtFn`.
+pub fn check_col_gt_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::check_col_gt_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.checkLineEq`.
+pub fn check_line_eq(x0: LString) -> Parser {
+    b::check_line_eq(x0)
+}
+
+/// `Lean.Parser.checkLineEqFn`.
+pub fn check_line_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::check_line_eq_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.checkLinebreakBefore`.
+pub fn check_linebreak_before(x0: LString) -> Parser {
+    b::check_linebreak_before(x0)
+}
+
+/// `Lean.Parser.checkLinebreakBeforeFn`.
+pub fn check_linebreak_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::check_linebreak_before_fn(&x0, x2)
+}
+
+/// `Lean.Parser.checkNoWsBefore`.
+pub fn check_no_ws_before(x0: LString) -> Parser {
+    b::check_no_ws_before(x0)
+}
+
+/// `Lean.Parser.checkNoWsBeforeFn`.
+pub fn check_no_ws_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::check_no_ws_before_fn(&x0, x2)
+}
+
+/// `Lean.Parser.checkWsBefore`.
+pub fn check_ws_before(x0: LString) -> Parser {
+    b::check_ws_before(x0)
+}
+
+/// `Lean.Parser.checkWsBeforeFn`.
+pub fn check_ws_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::check_ws_before_fn(&x0, x2)
+}
+
+/// `Lean.Parser.error`.
+pub fn error(x0: LString) -> Parser {
+    b::error(x0)
+}
+
+/// `Lean.Parser.errorFn`.
+pub fn error_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::error_fn(x0, x2)
+}

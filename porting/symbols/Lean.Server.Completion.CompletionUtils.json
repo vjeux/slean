@@ -1,0 +1,9 @@
+{"module": "Lean.Server.Completion.CompletionUtils", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Server.Completion.CompletionUtils","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Server_Completion_CompletionUtils"},
+{"boxed":"l_Lean_Server_Completion_getDotCompletionTypeNames___boxed","by_library":{"Lean":2},"decl":"Lean.Server.Completion.getDotCompletionTypeNames","form":"call","modules":2,"references":2,"symbol":"l_Lean_Server_Completion_getDotCompletionTypeNames"},
+{"boxed":"l_Lean_Server_Completion_getDotIdCompletionTypeNames___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.getDotIdCompletionTypeNames","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_getDotIdCompletionTypeNames"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.getDotIdCompletionTypeNames._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_getDotIdCompletionTypeNames___boxed"},
+{"boxed":"l_Lean_Server_Completion_minimizeGlobalIdentifierInContext___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Completion.minimizeGlobalIdentifierInContext","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_minimizeGlobalIdentifierInContext"},
+{"boxed":"l_Lean_Server_Completion_unfoldDefinitionGuarded_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Server.Completion.unfoldDefinitionGuarded?","form":"call","modules":1,"references":2,"symbol":"l_Lean_Server_Completion_unfoldDefinitionGuarded_x3f"},
+{"boxed":"l_Lean_String_charactersIn___boxed","by_library":{"Lean":9},"decl":"Lean.String.charactersIn","form":"call","modules":2,"references":9,"symbol":"l_Lean_String_charactersIn"}
+]}

@@ -1,0 +1,48 @@
+//! Port of Lean v4.36.0's `Lean.Meta.Tactic.Grind.Normalizer`
+//! (Lean/Meta/Tactic/Grind/Normalizer.lean): the `grind` normalizer at attribute time
+//! (`lean_grind_normalize`), the legacy `simp` one or the `Sym.simp` one by
+//! `backward.grind.normalizer`.
+
+use crate::handles::Res;
+use lean_obj::{Nat, Obj};
+use lean_types::init::grind::config::Config;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::sym::simp::simp_m::{Config as SymSimpConfig, ConfigApi, ResultView};
+use lean_types::lean::meta::tactic::simp::types::ResultApi;
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+
+/// `normalizeImp e config`: `e` normalized for E-matching patterns.
+pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
+    if crate::simp::is_legacy_normalizer(m.inner_mut())? {
+        let ctx = crate::simp_util::get_simp_context(m, &config)?;
+        let simprocs = crate::simp_util::get_simprocs(m)?;
+        let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get();
+        let r = lean_calls::lean::meta::tactic::simp::main::simp(
+            m,
+            e,
+            ctx,
+            simprocs,
+            lean_types::Option::<Obj>::none(),
+            stats,
+        )?;
+        return Ok(r.fst().expr().clone());
+    }
+    slean_sym::sym_m::sym_m_run(m, |s| {
+        let e = lean_calls::lean::meta::sym::util::preprocess_expr(s, e)?;
+        let thms =
+            lean_calls::lean::meta::tactic::grind::norm_sym::mk_norm_sym_theorems(s.inner_mut())?;
+        let methods =
+            lean_calls::lean::meta::tactic::grind::norm_sym::mk_norm_sym_methods(&config, thms);
+        // `{ maxSteps := 100000, maxDischargeDepth := 2 }`, the defaults.
+        let sym_config = SymSimpConfig::mk(Nat::small(100000), Nat::small(2));
+        let target = e.clone();
+        let r = slean_sym::simp::simp_m::simp_m_run_prime(s, &methods, sym_config, move |d| {
+            lean_calls::lean::meta::sym::simp::simp_m::simp_simp(d, target)
+        })?;
+        Ok(match r.view() {
+            ResultView::Step { e_prime, .. } => e_prime.clone(),
+            _ => e,
+        })
+    })
+}

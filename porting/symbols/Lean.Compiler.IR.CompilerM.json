@@ -1,0 +1,13 @@
+{"module": "Lean.Compiler.IR.CompilerM", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":8,"Mathlib":2},"decl":"Lean.Compiler.IR.CompilerM","form":"init","modules":11,"references":11,"symbol":"initialize_Lean_Compiler_IR_CompilerM"},
+{"boxed":"l_Lean_IR_addDecls___boxed","by_library":{"Lean":1},"decl":"Lean.IR.addDecls","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_addDecls"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.IR.declMapExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_IR_declMapExt"},
+{"boxed":"l_Lean_IR_findDecl___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.IR.findDecl._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_findDecl___redArg"},
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.IR.findEnvDecl","form":"call","modules":2,"references":2,"symbol":"l_Lean_IR_findEnvDecl"},
+{"boxed":"l_Lean_IR_findEnvDecl_x27___boxed","by_library":{"Lean":1},"decl":"Lean.IR.findEnvDecl'","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_findEnvDecl_x27"},
+{"boxed":"l_Lean_IR_findLocalDecl___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.IR.findLocalDecl._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_findLocalDecl___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.IR.getDecls","form":"call","modules":1,"references":4,"symbol":"l_Lean_IR_getDecls"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.IR.tracePrefixOptionName","form":"global","modules":1,"references":2,"symbol":"l_Lean_IR_tracePrefixOptionName"},
+{"boxed":"l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_logDeclsAux___boxed","by_library":{"Lean":2},"decl":"_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logDeclsAux","form":"call","modules":1,"references":2,"symbol":"l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_logDeclsAux"},
+{"boxed":null,"by_library":{"Batteries":3,"Lean":4,"Mathlib":11},"decl":"Lean.IR.getSorryDep","form":"call","modules":10,"references":18,"symbol":"lean_decl_get_sorry_dep"}
+]}

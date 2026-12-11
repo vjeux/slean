@@ -1,0 +1,13 @@
+{"module": "Lean.Log", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Plausible":1},"decl":"Lean.Log","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Log"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.errorDescriptionWidget","form":"global","modules":1,"references":1,"symbol":"l_Lean_errorDescriptionWidget"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.getRefPos._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_getRefPos___redArg"},
+{"boxed":null,"by_library":{"Aesop":6,"Lean":13},"decl":"Lean.instMonadLogOfMonadLift._redArg","form":"call","modules":6,"references":19,"symbol":"l_Lean_instMonadLogOfMonadLift___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.logErrorAt._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_logErrorAt___redArg"},
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.logError._redArg","form":"call","modules":4,"references":7,"symbol":"l_Lean_logError___redArg"},
+{"boxed":null,"by_library":{"Mathlib":1,"Plausible":1},"decl":"Lean.logInfo._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_logInfo___redArg"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.logWarningAt._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_logWarningAt___redArg"},
+{"boxed":null,"by_library":{"Aesop":3,"Lean":3,"Mathlib":3,"Plausible":1},"decl":"Lean.logWarning._redArg","form":"call","modules":7,"references":10,"symbol":"l_Lean_logWarning___redArg"},
+{"boxed":null,"by_library":{"Aesop":4,"Batteries":16,"ImportGraph":7,"Lake":4,"Lean":175,"LeanSearchClient":5,"Mathlib":101,"ProofWidgets":1},"decl":"Lean.warningAsError","form":"global","modules":242,"references":313,"symbol":"l_Lean_warningAsError"},
+{"boxed":null,"by_library":{"Aesop":4,"Batteries":16,"ImportGraph":7,"Lake":4,"Lean":175,"LeanSearchClient":5,"Mathlib":99,"ProofWidgets":1},"decl":"_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed","form":"call","modules":242,"references":311,"symbol":"l___private_Lean_Log_0__Lean_MessageData_appendDescriptionWidgetIfNamed"}
+]}

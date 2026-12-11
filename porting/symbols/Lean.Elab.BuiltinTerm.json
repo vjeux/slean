@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.BuiltinTerm", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":4},"decl":"Lean.Elab.BuiltinTerm","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Elab_BuiltinTerm"}
+]}

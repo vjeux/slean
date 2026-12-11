@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.AC.Eq", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.AC.Eq","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_AC_Eq"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.AC.check._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_AC_check___boxed"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Grind.AC.check'._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_AC_check_x27___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.AC.processNewDiseq._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_AC_processNewDiseq___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.AC.processNewEq._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_AC_processNewEq___boxed"}
+]}

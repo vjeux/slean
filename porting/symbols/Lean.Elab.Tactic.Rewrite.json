@@ -1,0 +1,11 @@
+{"module": "Lean.Elab.Tactic.Rewrite", "symbols": [
+{"boxed":null,"by_library":{"Lean":5,"Mathlib":3},"decl":"Lean.Elab.Tactic.Rewrite","form":"init","modules":8,"references":8,"symbol":"initialize_Lean_Elab_Tactic_Rewrite"},
+{"boxed":"l_Lean_Elab_Tactic_elabRewrite___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.elabRewrite","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_elabRewrite"},
+{"boxed":"l_Lean_Elab_Tactic_elabRewriteConfig___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.elabRewriteConfig._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_elabRewriteConfig___redArg"},
+{"boxed":"l_Lean_Elab_Tactic_finishElabRewrite___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.finishElabRewrite","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_finishElabRewrite"},
+{"boxed":"l_Lean_Elab_Tactic_foldRWRulesSeq___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.foldRWRulesSeq._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_foldRWRulesSeq___redArg"},
+{"boxed":"l_Lean_Elab_Tactic_rewriteLocalDecl___boxed","by_library":{"Mathlib":1},"decl":"Lean.Elab.Tactic.rewriteLocalDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_rewriteLocalDecl"},
+{"boxed":"l_Lean_Elab_Tactic_rewriteLocalDeclCore___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.rewriteLocalDeclCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_rewriteLocalDeclCore"},
+{"boxed":"l_Lean_Elab_Tactic_rewriteTarget___boxed","by_library":{"Mathlib":1},"decl":"Lean.Elab.Tactic.rewriteTarget","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_rewriteTarget"},
+{"boxed":"l_Lean_Elab_Tactic_withRWRulesSeq___boxed","by_library":{"Lean":1,"Mathlib":6},"decl":"Lean.Elab.Tactic.withRWRulesSeq","form":"call","modules":4,"references":7,"symbol":"l_Lean_Elab_Tactic_withRWRulesSeq"}
+]}

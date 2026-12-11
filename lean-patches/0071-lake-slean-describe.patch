@@ -1,0 +1,126 @@
+diff --git a/src/lake/Lake/CLI/Main.lean b/src/lake/Lake/CLI/Main.lean
+index fc1334b..51cddba 100644
+--- a/src/lake/Lake/CLI/Main.lean
++++ b/src/lake/Lake/CLI/Main.lean
+@@ -92,6 +92,9 @@ public structure LakeOptions where
+   paranoid : Bool := false
+   /-- Whether `lake check` and `lake comparator` should disable their sandbox (very insecure) -/
+   inadvisablyNoSandbox : Bool := false
++  /-- slean: the directory through which `build` and `setup-file` offer the loaded workspace to
++  slean's native build (`--slean-describe`, lean-patches/0071). -/
++  sleanDescribe? : Option FilePath := none
+   builtinLint : BuiltinLint.Args := {}
+   /-- Whether `lake lint` should also run builtin lints (via `--builtin-lint`). -/
+   runBuiltinLint : Bool := false
+@@ -371,6 +374,9 @@ def lakeLongOption : (opt : String) → CliM PUnit
+ | "--file"        => do
+   let configFile ← takeOptArg "--file" "path"
+   modifyThe LakeOptions ({· with configFile})
++| "--slean-describe" => do
++  let dir ← takeOptArg "--slean-describe" "path"
++  modifyThe LakeOptions ({· with sleanDescribe? := some dir})
+ | "--help"        => modifyThe LakeOptions ({· with wantsHelp := true})
+ | "--"            => do
+   let subArgs ← takeArgs
+@@ -979,6 +985,8 @@ protected def build : CliM PUnit := do
+   let opts ← getThe LakeOptions
+   let config ← mkLoadConfig opts
+   let ws ← loadWorkspace config
++  if let some dir := opts.sleanDescribe? then
++    sleanDescribe ws dir none
+   let targetSpecs ← takeArgs
+   let specs ← parseTargetSpecs ws targetSpecs
+   if specs.isEmpty && !opts.allowEmpty then
+@@ -1096,7 +1104,7 @@ protected def setupFile : CliM PUnit := do
+     match Json.parse header >>= fromJson? with
+     | .ok header => pure header
+     | .error e => error s!"failed to parse header JSON: {e}"
+-  exit <| ← setupFile loadConfig filePath header buildConfig
++  exit <| ← setupFile loadConfig filePath header buildConfig opts.sleanDescribe?
+ 
+ protected def test : CliM PUnit := do
+   processOptions lakeOption
+diff --git a/src/lake/Lake/CLI/Serve.lean b/src/lake/Lake/CLI/Serve.lean
+index 27d3e89..77913ee 100644
+--- a/src/lake/Lake/CLI/Serve.lean
++++ b/src/lake/Lake/CLI/Serve.lean
+@@ -9,12 +9,15 @@ prelude
+ public import Lake.Load.Config
+ public import Lake.Build.Context
+ public import Lake.Util.Exit
++public import Lake.Config.Workspace
+ import Lake.Build.Run
+ import Lake.Build.Module
+ import Lake.Load.Package
+ import Lake.Load.Lean.Elab
+ import Lake.Load.Workspace
+ import Lake.Util.IO
++import Lake.CLI.Translate.Toml
++import Lake.Toml.Data.Value
+ 
+ open Lean
+ open System (FilePath)
+@@ -30,6 +33,46 @@ and falls back to plain `lean --server`.
+ -/
+ public def invalidConfigEnvVar := "LAKE_INVALID_CONFIG"
+ 
++/-! ## slean: the workspace offered to slean's native build (lean-patches/0071) -/
++
++/--
++slean: with `--slean-describe=<dir>`, `lake build` and `lake setup-file` offer the workspace
++Lake loaded to slean's native build. When every package declares only targets a
++`lakefile.toml` can express (libraries, executables, input files and directories), this writes
++the packages (directory, configuration file, and the TOML that `translate-config` writes for
++each) and the setup header, if any, as JSON to `<dir>/workspace.json`, then waits for
++`<dir>/verdict`: `native` exits with code 254, for slean builds; anything else, or no verdict
++within about ten minutes, returns, and Lake runs the command as usual. Without the option, Lake
++is unchanged.
++-/
++public def sleanDescribe
++  (ws : Workspace) (dir : FilePath) (header? : Option ModuleHeader)
++: IO Unit := do
++  let tomlKind (k : Name) :=
++    k == LeanLib.configKind || k == LeanExe.configKind ||
++    k == InputFile.configKind || k == InputDir.configKind
++  unless ws.packages.all (·.targetDecls.all (tomlKind ·.kind)) do
++    return
++  let pkgs := ws.packages.map fun pkg => Json.mkObj [
++    ("dir", Json.str pkg.dir.toString),
++    ("configFile", Json.str pkg.configFile.toString),
++    ("toml", Json.str (Toml.ppTable pkg.mkTomlConfig))
++  ]
++  let desc := Json.mkObj [
++    ("root", Json.str ws.root.dir.toString),
++    ("packages", Json.arr pkgs),
++    ("header", toJson header?)
++  ]
++  IO.FS.writeFile (dir / "workspace.json.tmp") desc.compress
++  IO.FS.rename (dir / "workspace.json.tmp") (dir / "workspace.json")
++  let verdict := dir / "verdict"
++  for _ in [0:600000] do
++    if (← verdict.pathExists) then
++      if (← IO.FS.readFile verdict) == "native" then
++        IO.Process.exit 254
++      return
++    IO.sleep 1
++
+ /--
+ Build the dependencies of a Lean file and print the computed module's setup as JSON.
+ If `header?` is not `none`, it will be used to determine imports instead of the
+@@ -43,6 +86,7 @@ The `setup-file` command is used internally by the Lean server.
+ public def setupFile
+   (loadConfig : LoadConfig) (leanFile : FilePath)
+   (header? : Option ModuleHeader := none) (buildConfig : BuildConfig := {})
++  (sleanDescribe? : Option FilePath := none)
+ : BaseIO ExitCode := do
+   let path ← resolvePath leanFile
+   let configFile ← realConfigFile loadConfig.configFile
+@@ -63,6 +107,8 @@ public def setupFile
+     let some ws ← loadWorkspace loadConfig |>.toBaseIO buildConfig.toLogConfig
+       | eprint! "Failed to load the Lake workspace.\n"
+         return 1
++    if let some dir := sleanDescribe? then
++      discard <| (sleanDescribe ws dir header?).toBaseIO
+     let setup := ws.runBuild (cfg := buildConfig) do
+       setupServerModule leanFile.toString path header?
+     match (← setup.toBaseIO) with

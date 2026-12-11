@@ -1,0 +1,9 @@
+{"module": "Lean.Compiler.LCNF.Simp.Used", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Simp.Used","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Compiler_LCNF_Simp_Used"},
+{"boxed":"l_Lean_Compiler_LCNF_Simp_attachCodeDecls___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Simp.attachCodeDecls","form":"call","modules":1,"references":3,"symbol":"l_Lean_Compiler_LCNF_Simp_attachCodeDecls"},
+{"boxed":"l_Lean_Compiler_LCNF_Simp_isUsed___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.Simp.isUsed._redArg","form":"call","modules":2,"references":4,"symbol":"l_Lean_Compiler_LCNF_Simp_isUsed___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_Simp_markUsedArg___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Simp.markUsedArg._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Simp_markUsedArg___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_Simp_markUsedFVar___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.Simp.markUsedFVar._redArg","form":"call","modules":1,"references":4,"symbol":"l_Lean_Compiler_LCNF_Simp_markUsedFVar___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_Simp_markUsedFunDecl___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Simp.markUsedFunDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Simp_markUsedFunDecl"},
+{"boxed":"l_Lean_Compiler_LCNF_Simp_markUsedLetDecl___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Simp.markUsedLetDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Simp_markUsedLetDecl"}
+]}

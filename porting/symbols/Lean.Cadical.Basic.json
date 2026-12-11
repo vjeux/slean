@@ -1,0 +1,12 @@
+{"module": "Lean.Cadical.Basic", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Cadical.Basic","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Cadical_Basic"},
+{"boxed":"l_Lean_Cadical_Solver_assume___boxed","by_library":{"Lean":3},"decl":"Lean.Cadical.Solver.assume","form":"call","modules":1,"references":3,"symbol":"l_Lean_Cadical_Solver_assume"},
+{"boxed":"l_Lean_Cadical_Solver_clause___boxed","by_library":{"Lean":1},"decl":"Lean.Cadical.Solver.clause","form":"call","modules":1,"references":1,"symbol":"l_Lean_Cadical_Solver_clause"},
+{"boxed":"l_Lean_Cadical_Solver_configure___boxed","by_library":{"Lean":1},"decl":"Lean.Cadical.Solver.configure","form":"call","modules":1,"references":1,"symbol":"l_Lean_Cadical_Solver_configure"},
+{"boxed":"l_Lean_Cadical_Solver_new___boxed","by_library":{"Lean":1},"decl":"Lean.Cadical.Solver.new","form":"call","modules":1,"references":1,"symbol":"l_Lean_Cadical_Solver_new"},
+{"boxed":"l_Lean_Cadical_Solver_setLongOption___boxed","by_library":{"Lean":1},"decl":"Lean.Cadical.Solver.setLongOption","form":"call","modules":1,"references":1,"symbol":"l_Lean_Cadical_Solver_setLongOption"},
+{"boxed":"l_Lean_Cadical_Solver_setOption___boxed","by_library":{"Lean":1},"decl":"Lean.Cadical.Solver.setOption","form":"call","modules":1,"references":1,"symbol":"l_Lean_Cadical_Solver_setOption"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Cadical.Solver.solve._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Cadical_Solver_solve___boxed"},
+{"boxed":"l_Lean_Cadical_Solver_terminate___boxed","by_library":{"Lean":2},"decl":"Lean.Cadical.Solver.terminate","form":"call","modules":1,"references":2,"symbol":"l_Lean_Cadical_Solver_terminate"},
+{"boxed":"l_Lean_Cadical_Solver_val___boxed","by_library":{"Lean":1},"decl":"Lean.Cadical.Solver.val","form":"call","modules":1,"references":1,"symbol":"l_Lean_Cadical_Solver_val"}
+]}
