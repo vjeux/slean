@@ -529,24 +529,9 @@ fn run(
             goals,
         )
     } else {
-        let caps = vec![
-            cfg.clone().into_obj(),
-            lemmas.clone().into_obj(),
-            ctx.clone(),
-        ];
-        let f = Closure::from_monadic_fn_with::<MetaFamily>(caps, 1, |m, caps, mut args| {
-            let c = SolveByElimConfig::cast_ref(&caps[0]);
-            let l = List::<Obj>::cast_ref(&caps[1]);
-            let g = MVarId::from_obj(args.pop().expect("one argument"));
-            ok(apply_first_lemma(m, c, l, &caps[2], &g))
-        });
         let max_depth = bt(cfg).max_depth().clone();
-        lean_calls::lean::meta::tactic::solve_by_elim::repeat1_prime_at_solve_by_elim(
-            m,
-            f.into_obj(),
-            goals,
-            max_depth,
-        )
+        let f = |m: &mut MetaM<'_>, g: &MVarId| apply_first_lemma(m, cfg, lemmas, ctx, g);
+        repeat1_meta(m, &f, goals, &max_depth)
     }
 }
 
@@ -1021,4 +1006,90 @@ pub fn default_config() -> SolveByElimConfig {
         true,
     );
     SolveByElimConfig::mk(arc, true, true, true, false)
+}
+
+/// `observing? (f g)` at `MetaM`: `f g`'s goals, or `none` with the state restored when it throws
+/// (interrupts and runtime exceptions propagate, as `Core.tryCatch`).
+fn observing_goals(
+    m: &mut MetaM<'_>,
+    f: &dyn Fn(&mut MetaM<'_>, &MVarId) -> MetaResult<List<MVarId>>,
+    g: &MVarId,
+) -> MetaResult<Option<List<MVarId>>> {
+    let saved = m.save_state()?;
+    match f(m, g) {
+        Ok(l) => Ok(Some(l)),
+        Err(e)
+            if lean_obj::except::LeanException::is_interrupt(&e)
+                || lean_obj::except::LeanException::is_runtime(&e) =>
+        {
+            Err(e)
+        }
+        Err(_) => {
+            m.restore(&saved)?;
+            Ok(None)
+        }
+    }
+}
+
+/// `repeat1' f goals maxIters` at `MetaM` (Lean/Meta/Tactic/Repeat.lean): `repeat'Core`'s loop
+/// (`go`: the goals, the stack of later goal lists, the goals not revisited), the unassigned ones
+/// of what it kept, "`repeat1'` made no progress" when `f` never succeeded.
+pub fn repeat1_meta(
+    m: &mut MetaM<'_>,
+    f: &dyn Fn(&mut MetaM<'_>, &MVarId) -> MetaResult<List<MVarId>>,
+    goals: List<MVarId>,
+    max_iters: &Nat,
+) -> MetaResult<List<MVarId>> {
+    let mut n: u64 = max_iters.to_u64().unwrap_or(u64::MAX);
+    let mut progress = false;
+    let mut goals: std::collections::VecDeque<MVarId> = goals.iter().cloned().collect();
+    let mut stk: Vec<std::collections::VecDeque<MVarId>> = Vec::new();
+    let mut acc: Vec<MVarId> = Vec::new();
+    loop {
+        let Some(g) = goals.pop_front() else {
+            // `| n, p, [], goals::stk, acc => go n p goals stk acc`; `| _, p, [], [], acc`
+            match stk.pop() {
+                Some(next) => {
+                    goals = next;
+                    continue;
+                }
+                None => break,
+            }
+        };
+        if crate::meta::tactic::util::is_assigned(m, &g) {
+            continue;
+        }
+        if n == 0 {
+            // `(p, acc.push g ++ goals |> stk.foldl .appendList)`
+            acc.push(g);
+            acc.extend(goals.drain(..));
+            for l in stk.drain(..).rev() {
+                acc.extend(l);
+            }
+            break;
+        }
+        n -= 1;
+        match observing_goals(m, f, &g)? {
+            Some(new_goals) => {
+                progress = true;
+                stk.push(std::mem::replace(
+                    &mut goals,
+                    new_goals.iter().cloned().collect(),
+                ));
+            }
+            None => acc.push(g),
+        }
+    }
+    // `acc.filterM fun g => not <$> g.isAssigned`
+    let kept: Vec<MVarId> = acc
+        .into_iter()
+        .filter(|g| !crate::meta::tactic::util::is_assigned(m, g))
+        .collect();
+    if !progress {
+        return crate::meta::tactic::util::throw_error(
+            m,
+            slean_core::rt::message::of_str("`repeat1'` made no progress"),
+        );
+    }
+    Ok(list(kept))
 }
