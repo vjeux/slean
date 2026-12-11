@@ -186,3 +186,85 @@ pub mod entries {
         super::get_all_code_quality_entries(env)
     }
 }
+
+/// The descriptor both extensions of the module register (`registerPersistentEnvExtension
+/// { mkInitial := pure #[], addImportedFn := fun _ => pure #[], addEntryFn := Array.push,
+/// exportEntriesFnEx := fun _ entries => { exported := #[], server := entries, «private» :=
+/// entries } }`, the other fields their defaults), each function a Rust closure.
+fn log_ext_descr(
+    decl_name: Name,
+) -> lean_types::lean::environment::PersistentEnvExtensionDescr<Obj, Obj, Obj> {
+    use lean_obj::closure::{Closure, est_out};
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
+        PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
+        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
+    };
+    let empty = || LArray::<Obj>::new().into_obj();
+    // `mkInitial := pure #[]` (`IO`: the world token).
+    let mk_initial = Closure::from_fn(1, move |_| est_out(Ok(empty())));
+    // `addImportedFn := fun _ => pure #[]` (`ImportM`: the entries, the context, the world).
+    let add_imported = Closure::from_fn(3, move |_| est_out(Ok(empty())));
+    // `addEntryFn := Array.push`
+    let add_entry = Closure::from_fn(2, |mut args| {
+        let e = args.pop().expect("two arguments");
+        let a = LArray::<Obj>::from_obj(args.pop().expect("two arguments"));
+        a.push(e).into_obj()
+    });
+    // `exportEntriesFnEx := fun _ entries => { exported := #[], server := entries, «private» := entries }`
+    let export_ex = Closure::from_fn(2, move |mut args| {
+        let entries = args.pop().expect("two arguments");
+        OLeanEntries::<Obj>::mk(empty(), entries.clone(), entries).into_obj()
+    });
+    // `statsFn := fun _ => Format.nil`
+    let stats = Closure::from_fn(1, |_| {
+        use lean_types::init::data::format::basic::{Format, FormatApi as _};
+        Format::nil().into_obj()
+    });
+    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        decl_name,
+        mk_initial.into_obj(),
+        add_imported.into_obj(),
+        add_entry.into_obj(),
+        export_ex.into_obj(),
+        stats.into_obj(),
+        AsyncMode::main_only(),
+        lean_types::Option::none(),
+        false,
+        false,
+    );
+    // `exportEntriesFn := fun _ => #[]` (its default when `exportEntriesFnEx` is given)
+    let export = Closure::from_fn(1, move |_| empty());
+    PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export.into_obj())
+}
+
+/// `builtin_initialize lintLogExt : PersistentEnvExtension LintEntry LintEntry (Array LintEntry)`:
+/// its `initFn`.
+pub fn init_fn_lint_log_ext() -> Result<
+    lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    slean_env::environment::register_persistent_env_extension_unsafe(
+        &Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
+        log_ext_descr(name(&["Lean", "Linter", "lintLogExt"])),
+    )
+}
+
+/// `builtin_initialize codeQualityLogExt : PersistentEnvExtension CodeQualityLogEntry
+/// CodeQualityLogEntry (Array CodeQualityLogEntry)`: its `initFn`.
+pub fn init_fn_code_quality_log_ext() -> Result<
+    lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    slean_env::environment::register_persistent_env_extension_unsafe(
+        &Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
+        log_ext_descr(name(&["Lean", "Linter", "codeQualityLogExt"])),
+    )
+}
+
+fn name(parts: &[&str]) -> Name {
+    use lean_types::init::prelude::NameApi as _;
+    parts.iter().fold(Name::anonymous(), |p, s| {
+        Name::str(p, lean_obj::LString::new(s))
+    })
+}
