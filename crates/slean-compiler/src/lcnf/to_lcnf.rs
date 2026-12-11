@@ -846,7 +846,7 @@ pub fn visit_lambda(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         |m, caps, _| {
             (|| -> Res<Obj> {
                 let e = <Expr as Value>::cast_ref(&caps[0]).clone();
-                let r = lt::to_lcnf_visit_lambda_private(m, e)?;
+                let r = visit_lambda_top(m, e)?;
                 let ps = r.fst().clone();
                 let (body, e_type) = (r.snd().fst().clone(), r.snd().snd().clone());
                 let arg = with_expected_type(m, e_type, |m| lt::visit(m, body))?;
@@ -1479,9 +1479,26 @@ pub fn visit_bounded_lambda(
     e: Expr,
     n: Nat,
 ) -> Res<lean_types::Prod<LArray<Param>, Expr>> {
+    visit_bounded_lambda_go(
+        m,
+        e,
+        n,
+        LArray::from_vec(Vec::new()),
+        LArray::from_vec(Vec::new()),
+    )
+}
+
+/// `ToLCNF.visitBoundedLambda.go e n xs ps`: from parameters `ps` (as expressions `xs`).
+pub fn visit_bounded_lambda_go(
+    m: &mut ToLcnfM<'_>,
+    e: Expr,
+    n: Nat,
+    xs: LArray<Expr>,
+    ps: LArray<Param>,
+) -> Res<lean_types::Prod<LArray<Param>, Expr>> {
     let (mut e, mut n) = (e, n);
-    let mut xs: LArray<Expr> = LArray::from_vec(Vec::new());
-    let mut ps: LArray<Param> = LArray::from_vec(Vec::new());
+    let mut xs = xs;
+    let mut ps = ps;
     while n != Nat::small(0) {
         let ExprView::Lam {
             binder_name,
@@ -1513,11 +1530,30 @@ pub fn visit_lambda_top(
     m: &mut ToLcnfM<'_>,
     e: Expr,
 ) -> Res<lean_types::Prod<LArray<Param>, lean_types::Prod<Expr, lean_types::Option<Expr>>>> {
+    let e_type = m.ctx().expected_type().clone();
+    visit_lambda_go(
+        m,
+        e,
+        LArray::from_vec(Vec::new()),
+        LArray::from_vec(Vec::new()),
+        e_type,
+    )
+}
+
+/// `ToLCNF.visitLambda.go e xs ps eType?`: from parameters `ps` (as expressions `xs`) and the
+/// remaining expected type.
+pub fn visit_lambda_go(
+    m: &mut ToLcnfM<'_>,
+    e: Expr,
+    xs: LArray<Expr>,
+    ps: LArray<Param>,
+    e_type: lean_types::Option<Expr>,
+) -> Res<lean_types::Prod<LArray<Param>, lean_types::Prod<Expr, lean_types::Option<Expr>>>> {
     use lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed;
-    let mut e_type: Option<Expr> = m.ctx().expected_type().get().cloned();
+    let mut e_type: Option<Expr> = e_type.get().cloned();
     let mut e = e;
-    let mut xs: LArray<Expr> = LArray::from_vec(Vec::new());
-    let mut ps: LArray<Param> = LArray::from_vec(Vec::new());
+    let mut xs = xs;
+    let mut ps = ps;
     loop {
         let ExprView::Lam {
             binder_name,
@@ -1615,12 +1651,12 @@ fn visit_alt_scoped(
         } => {
             let (ctor_name, num_params) = (ctor_name.clone(), num_fields.clone());
             let np = num_params.clone();
-            let r = without_expected_type(m, |m| lt::visit_bounded_lambda(m, e, np))?;
+            let r = without_expected_type(m, |m| visit_bounded_lambda(m, e, np))?;
             let (mut ps, mut e) = (r.fst().clone(), r.snd().clone());
             if Nat::small(ps.len()) < num_params {
                 e = lt::eta_expand_n(m, e, num_params.sub(&Nat::small(ps.len())))?;
                 let body = e.clone();
-                let r = without_expected_type(m, |m| lt::to_lcnf_visit_lambda_private(m, body))?;
+                let r = without_expected_type(m, |m| visit_lambda_top(m, body))?;
                 // `ps ++ ps'`
                 for p in r.fst().iter() {
                     ps = ps.push(p.clone());
