@@ -4157,6 +4157,8 @@ lean::linter::init::is_linter_message
 lean::linter::init::log_lint
 lean::linter::init::log_lint_if
 lean::linter::init::to_linter_options
+lean::linter::missing_docs::lint
+lean::linter::missing_docs::lint_named
 lean::linter::unused_variables::go
 lean::linter::unused_variables::is_unused_variable_warning
 lean::load_dynlib::get_q
@@ -7719,5 +7721,3 @@ lean_std::tactic::bv_decide::lrat::parser::parse_lrat_proof
 lean_std::time::format::date_time_format
 lean_std::time::format::plain_date_parse
 lean_std::time::format::to_lean_date_string
-lean::linter::missing_docs::lint
-lean::linter::missing_docs::lint_named
