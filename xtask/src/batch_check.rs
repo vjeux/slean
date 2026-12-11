@@ -168,7 +168,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // After landing (spec 004 FR2, DEC-3): lean-bench with the normal build every time, and
     // Mathlib every few batches or every few hours, whichever comes later.
     if !asan && corpus == "lean-tests-smoke" {
-        let build = xtask(&["slean"])?;
+        // spec 004 FR18: lean-bench measures the LTO (release) build.
+        let build = xtask(&["slean", "--lto"])?;
         if !build.success() {
             return Err(format!("batch-check: `xtask slean` failed ({build})"));
         }

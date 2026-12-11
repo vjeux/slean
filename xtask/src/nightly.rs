@@ -28,7 +28,7 @@ pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-
 /// -j bound, `{mathlib}` the oracle's Mathlib checkout).
 const STEPS: &[(&str, &[&str])] = &[
     ("lean-build", &["lean-build"]),
-    ("slean", &["slean"]),
+    ("slean", &["slean", "--lto"]),
     (
         "mathlib",
         &["oracle", "mathlib", "--slean", "{lean}", "--strict"],

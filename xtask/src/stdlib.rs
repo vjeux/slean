@@ -247,11 +247,19 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         Vec::new()
     };
+    // The profile (spec 004 FR18, DEC-3): `gate` (no LTO, relinks in seconds) for the gates and the
+    // lander; `release` (thin LTO) with --lto, and for the debug and coverage variants, whose
+    // numbers and baselines come from it.
+    let profile: &str = if args.has("lto") || coverage || memcheck || asan {
+        "release"
+    } else {
+        "gate"
+    };
     // where cargo puts the binaries
     let bin_dir = if asan {
-        target.join(ASAN_TARGET).join("release")
+        target.join(ASAN_TARGET).join(profile)
     } else {
-        target.join("release")
+        target.join(profile)
     };
     // One cargo invocation for `slean`, `lake` and `leanexport`: the three packages' features
     // unify and every link-argument variable is set at once, so the crates they share build once
@@ -260,7 +268,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // the builds re-ran it and recompiled everything above it, every time (the coordinator,
     // Dec 10: a gate's toolchain build took ~25 min of a ~32-min cycle).
     const PACKAGES: [&str; 3] = ["slean-cli", "slean-lake", "slean-leanexport"];
-    let mut cargo_args: Vec<String> = vec!["build".into(), "--release".into()];
+    let mut cargo_args: Vec<String> = vec!["build".into(), "--profile".into(), profile.into()];
     for p in PACKAGES {
         cargo_args.push("-p".into());
         cargo_args.push(p.into());
@@ -370,6 +378,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         toolchain.display(),
         toolchain.display()
     );
+    // The profile the toolchain was built with: the startup check picks its baseline by it.
+    std::fs::write(toolchain.join("slean-profile.txt"), format!("{profile}\n"))
+        .map_err(|e| e.to_string())?;
     util::write_build_stamp(&toolchain, &util::repo_root())?;
     Ok(())
 }

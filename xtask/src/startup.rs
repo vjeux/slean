@@ -98,16 +98,22 @@ pub fn read_baseline(text: &str) -> Option<u64> {
 
 /// The verdict on `measured` against `baseline`: a line to print, or an error over the allowed
 /// growth.
+#[cfg(test)]
 pub fn verdict(measured: u64, baseline: Option<u64>) -> Result<String, String> {
+    verdict_in(measured, baseline, BASELINE)
+}
+
+/// [`verdict`] against the baseline file `name` (the gate profile's or the LTO build's).
+pub fn verdict_in(measured: u64, baseline: Option<u64>, name: &str) -> Result<String, String> {
     let Some(b) = baseline else {
         return Ok(format!(
-            "startup: `lean` on an empty file retired {:.3} G instructions (no baseline in {BASELINE})",
+            "startup: `lean` on an empty file retired {:.3} G instructions (no baseline in {name})",
             measured as f64 / 1e9
         ));
     };
     let pct = 100.0 * (measured as f64 - b as f64) / b.max(1) as f64;
     let line = format!(
-        "startup: `lean` on an empty file retired {:.3} G instructions, {pct:+.1}% against main's {:.3} G ({BASELINE})",
+        "startup: `lean` on an empty file retired {:.3} G instructions, {pct:+.1}% against main's {:.3} G ({name})",
         measured as f64 / 1e9,
         b as f64 / 1e9
     );
@@ -123,10 +129,29 @@ pub fn verdict(measured: u64, baseline: Option<u64>) -> Result<String, String> {
 /// The landing gate's check: `slean` on an empty file against the baseline under `root`.
 pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
     let measured = measure(slean)?;
-    let baseline = std::fs::read_to_string(root.join(BASELINE))
+    let name = baseline_for(slean);
+    let baseline = std::fs::read_to_string(root.join(name))
         .ok()
         .and_then(|t| read_baseline(&t));
-    verdict(measured, baseline)
+    verdict_in(measured, baseline, name)
+}
+
+/// The no-LTO `gate` profile's baseline (spec 004 FR18): the gates and the lander build without LTO.
+pub const GATE_BASELINE: &str = "perf/startup-gate.txt";
+
+/// The baseline for a toolchain's `lean`: by the profile it was built with (`slean-profile.txt`
+/// in the toolchain, written by `cargo xtask slean`), the gate's or the LTO build's.
+pub fn baseline_for(slean: &Path) -> &'static str {
+    let profile = slean
+        .parent()
+        .and_then(|b| b.parent())
+        .and_then(|tc| std::fs::read_to_string(tc.join("slean-profile.txt")).ok())
+        .unwrap_or_default();
+    if profile.trim() == "gate" {
+        GATE_BASELINE
+    } else {
+        BASELINE
+    }
 }
 /// `--bisect [--off M,...]`: which ported modules cost startup instructions. Every ported module
 /// but `--off` on is the reference; each group of 8 is switched off in turn (SLEAN_RUST) and
@@ -243,7 +268,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
-        let path = root.join(BASELINE);
+        let path = root.join(baseline_for(&slean));
         if let Some(d) = path.parent() {
             std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
         }
@@ -254,7 +279,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ),
         )
         .map_err(|e| e.to_string())?;
-        println!("startup: {} G recorded in {BASELINE}", n as f64 / 1e9);
+        println!(
+            "startup: {} G recorded in {}",
+            n as f64 / 1e9,
+            baseline_for(&slean)
+        );
         return Ok(());
     }
     println!("{}", check(&slean, &root)?);

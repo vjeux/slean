@@ -13,6 +13,13 @@ debug = 1
 lto = "thin"
 codegen-units = 16
 
+# The gates' and the lander's builds (`cargo xtask slean`, spec 004 FR18 and DEC-3): no LTO, so a
+# relink takes seconds. Perf numbers (batch-check, the nightly, lean-bench, any cited under the 2%
+# rule) come from `release` (`cargo xtask slean --lto`).
+[profile.gate]
+inherits = "release"
+lto = "off"
+
 # The build benchmarks measure (`cargo xtask kbench-build`): one codegen unit and fat LTO,
 # slower to build than `release`.
 [profile.dist]

@@ -121,6 +121,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some(l) = load {
         eprintln!("perf: 1-minute load at the start: {l:.2}");
     }
+    // spec 004 FR18: perf numbers come from the LTO (release) build; the gates' no-LTO `gate`
+    // build is for correctness, not for perf claims.
+    if let Some(s) = &a.slean
+        && crate::startup::baseline_for(s) == crate::startup::GATE_BASELINE
+    {
+        eprintln!(
+            "perf: WARNING: {} is a no-LTO gate build: build with `cargo xtask slean --lto` for numbers cited under the 2% rule",
+            s.display()
+        );
+    } else {
+        eprintln!("perf: numbers from an LTO (release) build, the build perf claims cite");
+    }
     let work = work_dir(a.work_dir);
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     let work = work.canonicalize().map_err(|e| e.to_string())?;
