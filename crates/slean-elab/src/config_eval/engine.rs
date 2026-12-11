@@ -1,309 +1,76 @@
 //! The code `def_eval_config_item` and the `declare_*_config_elab` commands generate
 //! (Lean v4.36.0's `src/Lean/Elab/ConfigEval/DeriveEvalConfigItem.lean` and `Builtins.lean`,
-//! Copyright Lean FRO, LLC, Apache 2.0), as one data-driven implementation (spec 002 FR20).
+//! Copyright Lean FRO, LLC, Apache 2.0), as one implementation driven by the configuration
+//! structure's descriptor (spec 002 FR20, DEC-12).
 //!
 //! `defEvalConfigItem` builds, at elaboration time, a trie of handlers from the configuration
 //! structure's fields (`mkTrie`, `visitStruct`) and compiles it into a matcher over the item's key
-//! (`assemble`). Here the same trie is built from the environment at the configuration's first
-//! use, and the matcher's semantics run over it per item. The handlers it synthesizes are those of
-//! the macro: `Bool` fields through `evalBoolItem`, other fields through the `EvalTerm`/`EvalExpr`
-//! instances of `Instances.lean` and the instances `ensureEvalTerm`/`ensureEvalExpr` derive for
-//! inductive types, and the whole-structure `config` key when the structure has an `EvalExpr`
-//! instance. A `where` clause's `omit` keys are a list and its `option key := …` handlers Rust
-//! closures ported with the configuration ([`View`]). A field type with an instance this does not
-//! know (one written by hand outside `Instances.lean`) leaves the structure uncovered (`None`).
+//! (`assemble`). Here the same trie is built at the structure's first use from the descriptor
+//! `#[derive(LeanConfig)]` emits for its lean-types view (`lean_types::derive_config`), and the
+//! matcher's semantics run over it per item. The handlers it synthesizes are the macro's: `Bool`
+//! fields through `evalBoolItem`, other fields through the `EvalTerm`/`EvalExpr` instances of
+//! `Instances.lean` and those `ensureEvalTerm`/`ensureEvalExpr` derive for inductive types,
+//! `throwCannotSetOption` without either, and the whole-structure `config` key when the structure
+//! has an `EvalExpr` instance. A `where` clause's `omit` keys and its `option key := …` handlers
+//! (Rust closures ported with the configuration) come in a [`View`]. Nothing is read from the
+//! elaborating file's environment beyond what the compiled code reads (term information,
+//! constructor-name resolution, the elaboration of `EvalExpr` values).
 
 #![forbid(unsafe_code)]
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView, Syntax};
-use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
+use lean_types::derive_config::{ConfigField, ConfigInd, ConfigTy};
+use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::elab::config_eval::types::{ConfigItem, ConfigItemApi as _};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
+use lean_types::lean::expr::{Expr, ExprApi as _};
 use lean_types::monad::{CoreM, MetaFamily, MetaM, TermFamily, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 
 type R<T> = Result<T, Exception>;
 
-fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), false)
-        .as_str()
-        .to_string()
+/// The name `a.b.c`.
+fn dotted(s: &str) -> Name {
+    s.split('.')
+        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
 
-fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
-
-fn cnst(n: &[&str]) -> Expr {
-    Expr::r#const(name(n), List::nil())
-}
-
-fn env_of_core(c: &CoreM<'_>) -> lean_types::lean::environment::LeanEnvironment {
-    use slean_core::rt::core_m::CoreOps as _;
-    c.env()
-}
-
-fn find(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    n: &Name,
-) -> Option<lean_types::lean::declaration::ConstantInfo> {
-    lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), false)
-        .get()
-        .cloned()
+fn level_zero_app(c: &str, a: Expr) -> Expr {
+    Expr::app(
+        Expr::r#const(
+            dotted(c),
+            List::from_vec(vec![lean_types::lean::level::Level::zero()]),
+        ),
+        a,
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
 // Field-type evaluation: the instances the generated handlers use.
 
-/// A field type's `EvalTerm`/`EvalExpr` instances, as the generated code resolves them.
-#[derive(Clone, Debug)]
-enum Ev {
-    Bool,
-    Nat,
-    Int,
-    Str,
-    Name,
-    DataValue,
-    Option(Box<Ev>),
-    List(Box<Ev>),
-    Array(Box<Ev>),
-    /// `α × β`: an `EvalTerm` instance only (`Instances.lean` defines no `EvalExpr`).
-    Prod(Box<Ev>, Box<Ev>),
-    /// An inductive type with the instances `ensureEvalTerm`/`ensureEvalExpr` derive.
-    Ind(Rc<IndDesc>),
-}
-
-/// An inductive type's derived evaluators: its usable constructors and their fields.
-#[derive(Debug)]
-struct IndDesc {
-    name: Name,
-    ctors: Vec<CtorDesc>,
-}
-
-#[derive(Debug)]
-struct CtorDesc {
-    name: Name,
-    /// The last component of the constructor's name (what `withSimpleEvalStx` matches).
-    short: String,
-    /// Per field: `None` for a field of the inductive type itself (simple recursion).
-    fields: Vec<Option<Ev>>,
-}
-
-/// Which classes a type has instances of, and how to evaluate it.
-struct Resolver<'e> {
-    env: &'e lean_types::lean::environment::LeanEnvironment,
-    /// Inductive types being derived (to stop on unsupported recursion) and done.
-    inds: HashMap<String, Option<Rc<IndDesc>>>,
-}
-
-impl<'e> Resolver<'e> {
-    fn new(env: &'e lean_types::lean::environment::LeanEnvironment) -> Self {
-        Resolver {
-            env,
-            inds: HashMap::new(),
-        }
-    }
-
-    /// The evaluator of `ty` (after reducible unfolding), when it has one.
-    fn resolve(&mut self, ty: &Expr) -> Option<Ev> {
-        let ty = whnf_reducible(self.env, ty);
-        let (f, args) = app_spine(&ty);
-        let ExprView::Const { decl_name, .. } = f.view() else {
-            return None;
-        };
-        let s = lean_calls::init::data::to_string::name::to_string(decl_name.clone(), false);
-        let s = s.as_str();
-        match (s, args.len()) {
-            ("Bool", 0) => Some(Ev::Bool),
-            ("Nat", 0) => Some(Ev::Nat),
-            ("Int", 0) => Some(Ev::Int),
-            ("String", 0) => Some(Ev::Str),
-            ("Lean.Name", 0) => Some(Ev::Name),
-            ("Lean.DataValue", 0) => Some(Ev::DataValue),
-            ("Option", 1) => Some(Ev::Option(Box::new(self.resolve(&args[0])?))),
-            ("List", 1) => Some(Ev::List(Box::new(self.resolve(&args[0])?))),
-            ("Array", 1) => Some(Ev::Array(Box::new(self.resolve(&args[0])?))),
-            ("Prod", 2) => Some(Ev::Prod(
-                Box::new(self.resolve(&args[0])?),
-                Box::new(self.resolve(&args[1])?),
-            )),
-            (_, 0) => self.inductive(decl_name).map(Ev::Ind),
-            _ => None,
-        }
-    }
-
-    /// `ensureEvalTerm`/`ensureEvalExpr`'s derivation for `n`: an inductive type without universe
-    /// parameters, parameters or indices, not nested or reflexive, whose usable constructors have
-    /// explicit, non-dependent fields of types with instances (or of the type itself).
-    fn inductive(&mut self, n: &Name) -> Option<Rc<IndDesc>> {
-        let key = name_str(n);
-        if let Some(d) = self.inds.get(&key) {
-            return d.clone();
-        }
-        // Mark it in progress: a field of this type is simple recursion, handled by `None`.
-        self.inds.insert(key.clone(), None);
-        let d = self.derive(n).map(Rc::new);
-        self.inds.insert(key, d.clone());
-        d
-    }
-
-    fn derive(&mut self, n: &Name) -> Option<IndDesc> {
-        let info = find(self.env, n)?;
-        let ConstantInfoView::InductInfo { val } = info.view() else {
-            return None;
-        };
-        use lean_types::lean::declaration::ConstantValApi as _;
-        let ok = val.to_constant_val().level_params().iter().next().is_none()
-            && val.num_params().to_small() == Some(0)
-            && val.num_indices().to_small() == Some(0)
-            && val.num_nested().to_small() == Some(0)
-            && !val.is_reflexive();
-        if !ok {
-            return None;
-        }
-        let mut ctors = Vec::new();
-        for c in val.ctors().iter() {
-            if !use_ctor(n, c) {
-                continue;
-            }
-            let NameView::Str { str, .. } = c.view() else {
-                return None;
-            };
-            let cinfo = find(self.env, c)?;
-            let mut ty = lean_calls::lean::declaration::r_type(&cinfo);
-            let mut fields = Vec::new();
-            loop {
-                match ty.view() {
-                    ExprView::ForallE {
-                        binder_type,
-                        body,
-                        binder_info,
-                        ..
-                    } => {
-                        if !matches!(binder_info, lean_types::lean::expr::BinderInfo::Default) {
-                            return None;
-                        }
-                        // A dependent field (its type mentions an earlier one) is unsupported.
-                        if lean_types::expr_data::ExprDataApi::loose_bvar_range(binder_type) > 0 {
-                            return None;
-                        }
-                        let ft = binder_type.clone();
-                        let is_self = matches!(ft.view(), ExprView::Const { decl_name, .. } if decl_name == n);
-                        fields.push(if is_self {
-                            None
-                        } else {
-                            Some(self.resolve(&ft)?)
-                        });
-                        ty = body.clone();
-                    }
-                    _ => break,
-                }
-            }
-            ctors.push(CtorDesc {
-                name: c.clone(),
-                short: str.as_str().to_string(),
-                fields,
-            });
-        }
-        Some(IndDesc {
-            name: n.clone(),
-            ctors,
-        })
-    }
-}
-
-/// `useCtor ival ctorName`: a string-named, public constructor directly in the type's namespace,
-/// without macro scopes.
-fn use_ctor(ind: &Name, c: &Name) -> bool {
-    matches!(c.view(), NameView::Str { pre, .. } if pre == ind)
-        && !lean_calls::init::prelude::has_macro_scopes(c)
-        && !lean_calls::lean::private_name::is_private_name(c)
-}
-
-/// `e.getAppFn` and `e.getAppArgs`.
-fn app_spine(e: &Expr) -> (Expr, Vec<Expr>) {
-    let mut args = Vec::new();
-    let mut f = e.clone();
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        let g = r#fn.clone();
-        f = g;
-    }
-    args.reverse();
-    (f, args)
-}
-
-/// `whnfR ty` for the shapes configuration field types take: a constant (or an application of
-/// one) unfolded while it is a reducible definition.
-fn whnf_reducible(env: &lean_types::lean::environment::LeanEnvironment, ty: &Expr) -> Expr {
-    let mut ty = ty.clone();
-    for _ in 0..64 {
-        let (f, args) = app_spine(&ty);
-        let ExprView::Const { decl_name, us } = f.view() else {
-            return ty;
-        };
-        let reducible = lean_calls::lean::reducibility_attrs::get_reducibility_status_core(
-            env.clone(),
-            decl_name.clone(),
-        ) == 0;
-        if !reducible {
-            return ty;
-        }
-        let Some(info) = find(env, decl_name) else {
-            return ty;
-        };
-        let ConstantInfoView::DefnInfo { val } = info.view() else {
-            return ty;
-        };
-        use lean_types::lean::declaration::{ConstantValApi as _, DefinitionValApi as _};
-        let body = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-            val.value(),
-            val.to_constant_val().level_params().clone(),
-            us.clone(),
-        );
-        let body = lean_calls::lean::expr::beta(body, lean_obj::LArray::from_vec(args));
-        ty = body;
-    }
-    ty
-}
-
-// ---------------------------------------------------------------------------------------------
-// Instance objects (`EvalTerm α`, `EvalExpr α`) for an evaluator.
-
-fn type_expr(ev: &Ev) -> Expr {
-    let app = |c: &str, a: Expr| {
-        Expr::app(
-            Expr::r#const(
-                name(&[c]),
-                List::from_vec(vec![lean_types::lean::level::Level::zero()]),
-            ),
-            a,
-        )
-    };
-    match ev {
-        Ev::Bool => cnst(&["Bool"]),
-        Ev::Nat => cnst(&["Nat"]),
-        Ev::Int => cnst(&["Int"]),
-        Ev::Str => cnst(&["String"]),
-        Ev::Name => cnst(&["Lean", "Name"]),
-        Ev::DataValue => cnst(&["Lean", "DataValue"]),
-        Ev::Option(a) => app("Option", type_expr(a)),
-        Ev::List(a) => app("List", type_expr(a)),
-        Ev::Array(a) => app("Array", type_expr(a)),
-        Ev::Prod(a, b) => Expr::app(
+/// `EvalTerm.typeExpr α`.
+fn type_expr(ty: &ConfigTy) -> Expr {
+    let c = |n: &str| Expr::r#const(dotted(n), List::nil());
+    match ty {
+        ConfigTy::Bool => c("Bool"),
+        ConfigTy::Nat => c("Nat"),
+        ConfigTy::Int => c("Int"),
+        ConfigTy::String => c("String"),
+        ConfigTy::Name => c("Lean.Name"),
+        ConfigTy::DataValue => c("Lean.DataValue"),
+        ConfigTy::Option(a) => level_zero_app("Option", type_expr(a)),
+        ConfigTy::List(a) => level_zero_app("List", type_expr(a)),
+        ConfigTy::Array(a) => level_zero_app("Array", type_expr(a)),
+        ConfigTy::Prod(a, b) => Expr::app(
             Expr::app(
                 Expr::r#const(
-                    name(&["Prod"]),
+                    dotted("Prod"),
                     List::from_vec(vec![
                         lean_types::lean::level::Level::zero(),
                         lean_types::lean::level::Level::zero(),
@@ -313,129 +80,145 @@ fn type_expr(ev: &Ev) -> Expr {
             ),
             type_expr(b),
         ),
-        Ev::Ind(d) => Expr::r#const(d.name.clone(), List::nil()),
+        ConfigTy::Ind(f) => c(f().name),
+        ConfigTy::Unsupported => c("Unit"),
     }
 }
 
 /// `EvalExpr.expectedType? α`.
-fn expected_type(ev: &Ev) -> Option<Expr> {
-    let app = |c: &str, a: Expr| {
-        Expr::app(
-            Expr::r#const(
-                name(&[c]),
-                List::from_vec(vec![lean_types::lean::level::Level::zero()]),
-            ),
-            a,
-        )
-    };
-    match ev {
-        Ev::DataValue => None,
-        Ev::Option(a) => expected_type(a).map(|t| app("Option", t)),
-        Ev::List(a) => expected_type(a).map(|t| app("List", t)),
-        Ev::Array(a) => expected_type(a).map(|t| app("Array", t)),
-        Ev::Prod(..) => None,
+fn expected_type(ty: &ConfigTy) -> Option<Expr> {
+    match ty {
+        ConfigTy::DataValue | ConfigTy::Prod(..) | ConfigTy::Unsupported => None,
+        ConfigTy::Option(a) => expected_type(a).map(|t| level_zero_app("Option", t)),
+        ConfigTy::List(a) => expected_type(a).map(|t| level_zero_app("List", t)),
+        ConfigTy::Array(a) => expected_type(a).map(|t| level_zero_app("Array", t)),
         other => Some(type_expr(other)),
     }
 }
 
-fn has_eval_expr(ev: &Ev) -> bool {
-    match ev {
-        Ev::Prod(..) => false,
-        Ev::Option(a) | Ev::List(a) | Ev::Array(a) => has_eval_expr(a),
-        Ev::Ind(d) => d.ctors.iter().all(|c| {
-            c.fields
-                .iter()
-                .all(|f| f.as_ref().is_none_or(has_eval_expr))
-        }),
-        _ => true,
+/// Whether the type has an `EvalTerm` (`expr` false) or `EvalExpr` (`expr` true) instance: the
+/// base ones, and the derived ones of an inductive type all of whose constructor fields have
+/// one (`withClassInstDeps`; a field of the type itself is the recursion).
+fn has_instance(ty: &ConfigTy, expr: bool) -> bool {
+    fn go(ty: &ConfigTy, expr: bool, seen: &mut Vec<&'static str>) -> bool {
+        match ty {
+            ConfigTy::Unsupported => false,
+            ConfigTy::Prod(a, b) => !expr && go(a, expr, seen) && go(b, expr, seen),
+            ConfigTy::Option(a) | ConfigTy::List(a) | ConfigTy::Array(a) => go(a, expr, seen),
+            ConfigTy::Ind(f) => {
+                let ind = f();
+                if seen.contains(&ind.name) {
+                    return true;
+                }
+                seen.push(ind.name);
+                let ok = ind
+                    .ctors
+                    .iter()
+                    .all(|c| c.fields.iter().all(|t| go(t, expr, seen)));
+                seen.pop();
+                ok
+            }
+            _ => true,
+        }
     }
+    go(ty, expr, &mut Vec::new())
 }
 
-/// `EvalTerm.evalTerm` for `ev`: the syntax's value and its expression.
-fn eval_term(m: &mut TermM<'_>, ev: &Ev, stx: &Syntax) -> R<(Obj, Expr)> {
+fn short_name(full: &str) -> &str {
+    full.rsplit('.').next().unwrap_or(full)
+}
+
+/// `EvalTerm.evalTerm` for `ty`: the syntax's value and its expression.
+fn eval_term(m: &mut TermM<'_>, ty: &'static ConfigTy, stx: &Syntax) -> R<(Obj, Expr)> {
     use super::instances as i;
-    match ev {
-        Ev::Bool => {
+    match ty {
+        ConfigTy::Bool => {
             i::eval_bool_stx(m, stx).map(|(b, e)| (lean_types::Boxed::new(b).into_obj(), e))
         }
-        Ev::Nat => i::eval_nat_stx(m, stx).map(|(n, e)| (n.into_obj(), e)),
-        Ev::Int => i::eval_int_stx(m, stx).map(|(n, e)| (n.into_obj(), e)),
-        Ev::Str => i::eval_string_stx(m, stx).map(|(s, e)| (s.into_obj(), e)),
-        Ev::Name => i::name_stx(m, stx).map(|(n, e)| (n.into_obj(), e)),
-        Ev::DataValue => i::eval_data_value_stx(m, stx),
-        Ev::Option(a) => i::eval_option_stx(m, &type_expr(a), &term_closure((**a).clone()), stx),
-        Ev::List(a) => i::eval_list_stx(m, &type_expr(a), &term_closure((**a).clone()), stx),
-        Ev::Array(a) => i::eval_array_stx(m, &type_expr(a), &term_closure((**a).clone()), stx),
-        Ev::Prod(a, b) => i::eval_prod_stx(
+        ConfigTy::Nat => i::eval_nat_stx(m, stx).map(|(n, e)| (n.into_obj(), e)),
+        ConfigTy::Int => i::eval_int_stx(m, stx).map(|(n, e)| (n.into_obj(), e)),
+        ConfigTy::String => i::eval_string_stx(m, stx).map(|(s, e)| (s.into_obj(), e)),
+        ConfigTy::Name => i::name_stx(m, stx).map(|(n, e)| (n.into_obj(), e)),
+        ConfigTy::DataValue => i::eval_data_value_stx(m, stx),
+        ConfigTy::Option(a) => i::eval_option_stx(m, &type_expr(a), &term_closure(a), stx),
+        ConfigTy::List(a) => i::eval_list_stx(m, &type_expr(a), &term_closure(a), stx),
+        ConfigTy::Array(a) => i::eval_array_stx(m, &type_expr(a), &term_closure(a), stx),
+        ConfigTy::Prod(a, b) => i::eval_prod_stx(
             m,
             &type_expr(a),
             &type_expr(b),
-            &term_closure((**a).clone()),
-            &term_closure((**b).clone()),
+            &term_closure(a),
+            &term_closure(b),
             stx,
         ),
-        Ev::Ind(d) => eval_term_ind(m, d, stx),
+        ConfigTy::Ind(f) => eval_term_ind(m, f(), stx),
+        ConfigTy::Unsupported => Err(crate::exception::unsupported_syntax_exception()),
     }
 }
 
 /// The derived `evalTerm` of an inductive type (`ensureEvalTerm`): `withSimpleEvalStx` over its
 /// constructors, each checking its argument count and evaluating its arguments.
-fn eval_term_ind(m: &mut TermM<'_>, d: &Rc<IndDesc>, stx: &Syntax) -> R<(Obj, Expr)> {
-    let d2 = d.clone();
+fn eval_term_ind(m: &mut TermM<'_>, ind: &'static ConfigInd, stx: &Syntax) -> R<(Obj, Expr)> {
     let mut imp = move |m: &mut TermM<'_>, ctor: LString, args: Vec<Syntax>| -> R<(Obj, Expr)> {
-        let Some(c) = d2.ctors.iter().find(|c| c.short == ctor.as_str()) else {
+        let Some(c) = ind
+            .ctors
+            .iter()
+            .find(|c| short_name(c.name) == ctor.as_str())
+        else {
             return Err(crate::exception::unsupported_syntax_exception());
         };
+        let cname = dotted(c.name);
         super::derive_eval_term::check_expected_number_of_arguments(
             m,
-            &c.name,
+            &cname,
             &lean_obj::Nat::from_u64(c.fields.len() as u64),
             args.len(),
         )?;
         let mut vs = Vec::new();
-        let mut e = Expr::r#const(c.name.clone(), List::nil());
-        for (f, a) in c.fields.iter().zip(args.iter()) {
-            let (v, ea) = match f {
-                Some(ev) => eval_term(m, ev, a)?,
-                None => eval_term_ind(m, &d2, a)?,
-            };
+        let mut e = Expr::r#const(cname, List::nil());
+        for (t, a) in c.fields.iter().zip(args.iter()) {
+            let (v, ea) = eval_term(m, t, a)?;
             vs.push(v);
             e = Expr::app(e, ea);
         }
-        Ok((construct(m.inner_mut(), &c.name, vs)?, e))
+        Ok(((c.mk)(vs), e))
     };
-    super::derive_eval_term::with_simple_eval_stx(m, &d.name, &mut imp, stx)
+    super::derive_eval_term::with_simple_eval_stx(m, &dotted(ind.name), &mut imp, stx)
 }
 
-/// `EvalExpr.evalExpr` for `ev`.
-fn eval_expr(m: &mut MetaM<'_>, ev: &Ev, e: &Expr) -> R<Obj> {
+/// `EvalExpr.evalExpr` for `ty`.
+fn eval_expr(m: &mut MetaM<'_>, ty: &'static ConfigTy, e: &Expr) -> R<Obj> {
     use super::instances as i;
-    match ev {
-        Ev::Bool => i::eval_bool_expr(m, e).map(|b| lean_types::Boxed::new(b).into_obj()),
-        Ev::Nat => i::eval_nat_expr(m, e).map(|n| n.into_obj()),
-        Ev::Int => i::eval_int_expr(m, e).map(|n| n.into_obj()),
-        Ev::Str => i::eval_string_expr(m, e).map(|s| s.into_obj()),
-        Ev::Name => i::eval_name_expr(m, e).map(|n| n.into_obj()),
-        Ev::DataValue => i::eval_data_value_expr(m, e),
-        Ev::Option(a) => i::eval_option_expr(m, &expr_closure((**a).clone()), e),
-        Ev::List(a) => i::eval_list_expr(m, &expr_closure((**a).clone()), e, false)
-            .map(|v| List::from_vec(v).into_obj()),
-        Ev::Array(a) => i::eval_array_expr(m, &expr_closure((**a).clone()), e)
+    match ty {
+        ConfigTy::Bool => i::eval_bool_expr(m, e).map(|b| lean_types::Boxed::new(b).into_obj()),
+        ConfigTy::Nat => i::eval_nat_expr(m, e).map(|n| n.into_obj()),
+        ConfigTy::Int => i::eval_int_expr(m, e).map(|n| n.into_obj()),
+        ConfigTy::String => i::eval_string_expr(m, e).map(|s| s.into_obj()),
+        ConfigTy::Name => i::eval_name_expr(m, e).map(|n| n.into_obj()),
+        ConfigTy::DataValue => i::eval_data_value_expr(m, e),
+        ConfigTy::Option(a) => i::eval_option_expr(m, &expr_closure(a), e),
+        ConfigTy::List(a) => {
+            i::eval_list_expr(m, &expr_closure(a), e, false).map(|v| List::from_vec(v).into_obj())
+        }
+        ConfigTy::Array(a) => i::eval_array_expr(m, &expr_closure(a), e)
             .map(|v| lean_obj::LArray::from_vec(v).into_obj()),
-        Ev::Prod(..) => super::basic::throw_unsupported_expr(),
-        Ev::Ind(d) => eval_expr_ind(m, d, e),
+        ConfigTy::Ind(f) => eval_expr_ind(m, f(), e),
+        ConfigTy::Prod(..) | ConfigTy::Unsupported => super::basic::throw_unsupported_expr(),
     }
 }
 
 /// The derived `evalExpr` of an inductive type (`ensureEvalExpr`): `withSimpleEvalExpr` over its
 /// constructors, each checking its argument count and evaluating its arguments.
-fn eval_expr_ind(m: &mut MetaM<'_>, d: &Rc<IndDesc>, e: &Expr) -> R<Obj> {
-    let d2 = d.clone();
+fn eval_expr_ind(m: &mut MetaM<'_>, ind: &'static ConfigInd, e: &Expr) -> R<Obj> {
     let imp = move |m: &mut MetaM<'_>, ctor: LString, args: Vec<Expr>| -> R<Obj> {
-        let Some(c) = d2.ctors.iter().find(|c| c.short == ctor.as_str()) else {
+        let Some(c) = ind
+            .ctors
+            .iter()
+            .find(|c| short_name(c.name) == ctor.as_str())
+        else {
             return super::basic::throw_unsupported_expr();
         };
-        // `guard (args.size == n)`: a failure is `MetaM`'s `failure`.
+        // `guard (args.size == n)`: a failure is `MetaM`'s `failure`, `throwError "failed"`.
         if args.len() != c.fields.len() {
             return super::basic::imports::throw_error_meta(
                 m,
@@ -444,280 +227,60 @@ fn eval_expr_ind(m: &mut MetaM<'_>, d: &Rc<IndDesc>, e: &Expr) -> R<Obj> {
             .map(|_| unreachable!("throwError returned"));
         }
         let mut vs = Vec::new();
-        for (f, a) in c.fields.iter().zip(args.iter()) {
-            vs.push(match f {
-                Some(ev) => eval_expr(m, ev, a)?,
-                None => eval_expr_ind(m, &d2, a)?,
-            });
+        for (t, a) in c.fields.iter().zip(args.iter()) {
+            vs.push(eval_expr(m, t, a)?);
         }
-        construct(m, &c.name, vs)
+        Ok((c.mk)(vs))
     };
-    super::derive_eval_expr::with_simple_eval_expr(m, &d.name, &imp, e)
+    super::derive_eval_expr::with_simple_eval_expr(m, &dotted(ind.name), &imp, e)
 }
 
-/// The `evalTerm` closure of `ev` (for the combinators of `Instances.lean`).
-fn term_closure(ev: Ev) -> Obj {
+/// The `evalTerm` closure of `ty` (for the combinators of `Instances.lean`); it captures only
+/// static data.
+fn term_closure(ty: &'static ConfigTy) -> Obj {
     Closure::from_monadic_fn::<TermFamily>(1, move |m, mut args| {
         let stx = Syntax::from_obj(args.pop().expect("one argument"));
-        eval_term(m, &ev, &stx)
+        eval_term(m, ty, &stx)
             .map(|(v, e)| Prod::new(v, e).into_obj())
             .map_err(|ex| ex.into_obj())
     })
     .into_obj()
 }
 
-/// The `evalExpr` closure of `ev`.
-fn expr_closure(ev: Ev) -> Obj {
+/// The `evalExpr` closure of `ty`.
+fn expr_closure(ty: &'static ConfigTy) -> Obj {
     Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
-        eval_expr(m, &ev, &e).map_err(|ex| ex.into_obj())
+        eval_expr(m, ty, &e).map_err(|ex| ex.into_obj())
     })
     .into_obj()
 }
 
-/// The `EvalTerm α` instance object of `ev`.
-fn term_instance(ev: &Ev) -> Obj {
+/// The `EvalTerm α` instance object of `ty`.
+fn term_instance(ty: &'static ConfigTy) -> Obj {
     use lean_types::lean::elab::config_eval::types::{EvalTerm, EvalTermApi as _};
-    EvalTerm::<Obj>::mk(term_closure(ev.clone()), type_expr(ev)).into_obj()
+    EvalTerm::<Obj>::mk(term_closure(ty), type_expr(ty)).into_obj()
 }
 
-/// The `EvalExpr α` instance object of `ev`.
-fn expr_instance(ev: &Ev) -> Obj {
+/// The `EvalExpr α` instance object of `ty`.
+fn expr_instance(ty: &'static ConfigTy) -> Obj {
     use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalExprApi as _};
     EvalExpr::<Obj>::mk(
-        expr_closure(ev.clone()),
-        lean_types::Option::from_option(expected_type(ev)),
+        expr_closure(ty),
+        lean_types::Option::from_option(expected_type(ty)),
     )
     .into_obj()
 }
 
-// ---------------------------------------------------------------------------------------------
-// Values: constructor applications and field updates, through the compiler's layouts.
-
-/// The constructor application `c vs` as the compiled code builds it (`getCtorLayout`).
-fn construct(m: &mut MetaM<'_>, c: &Name, vs: Vec<Obj>) -> R<Obj> {
-    use lean_types::lean::compiler::lcnf::basic::CtorInfoApi as _;
-    use lean_types::lean::compiler::lcnf::to_impure_type::{CtorFieldInfoView, CtorLayoutApi as _};
-    // A structure with one relevant field is that field (`hasTrivialImpureStructure?`).
-    if let NameView::Str { pre, .. } = c.view() {
-        if let Some(i) = trivial_field(m, pre)? {
-            return Ok(vs.into_iter().nth(i).unwrap_or_else(|| Obj::boxed(0)));
+/// `{ config with a.b.c := v }`: the fields on the way, outermost first.
+fn set_path(path: &[&'static ConfigField], config: Obj, v: Obj) -> Obj {
+    match path {
+        [] => v,
+        [f] => (f.set)(config, v),
+        [f, rest @ ..] => {
+            let sub = (f.get)(&config);
+            (f.set)(config, set_path(rest, sub, v))
         }
-    }
-    let layout = lean_calls::lean::compiler::lcnf::to_impure_type::get_ctor_layout(
-        m.inner_mut(),
-        c.clone(),
-    )?;
-    let info = layout.ctor_info();
-    let tag = info.cidx().to_small().unwrap_or(0);
-    let num_objs = info.size().to_small().unwrap_or(0);
-    let ssize = info.ssize().to_small().unwrap_or(0);
-    let usize_n = info.usize().to_small().unwrap_or(0);
-    if num_objs == 0 && ssize == 0 && usize_n == 0 {
-        // A constructor without relevant fields: `box(cidx)`.
-        return Ok(Obj::boxed(tag));
-    }
-    let mut objs = vec![Obj::boxed(0); num_objs];
-    let mut scalars: Vec<(usize, usize, Obj)> = Vec::new();
-    for (fi, v) in layout.field_info().iter().zip(vs.into_iter()) {
-        match fi.view() {
-            CtorFieldInfoView::Object { i, .. } => objs[i.to_small().unwrap_or(0)] = v,
-            CtorFieldInfoView::Scalar { sz, offset, .. } => scalars.push((
-                offset.to_small().unwrap_or(0),
-                sz.to_small().unwrap_or(0),
-                v,
-            )),
-            CtorFieldInfoView::Erased | CtorFieldInfoView::Void => {}
-            _ => return super::basic::throw_unsupported_expr(),
-        }
-    }
-    let mut o = new_ctor(tag as u8, objs, ssize);
-    {
-        let mut c = o.make_mut().expect("a constructor");
-        for (off, sz, v) in scalars {
-            set_scalar(&mut c, off, sz, &v);
-        }
-    }
-    Ok(o)
-}
-
-fn new_ctor(tag: u8, objs: Vec<Obj>, ssize: usize) -> Obj {
-    macro_rules! arm {
-        ($($n:literal)*) => {
-            match objs.len() {
-                $($n => {
-                    let a: [Obj; $n] = objs.try_into().unwrap_or_else(|_| unreachable!());
-                    Obj::new_ctor(tag, a, ssize).finish()
-                })*
-                n => panic!("configuration structure with {n} object fields"),
-            }
-        };
-    }
-    arm!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)
-}
-
-/// A scalar field `sz` bytes at `off` set to the unboxed value `v`.
-fn set_scalar(c: &mut lean_obj::CtorMut<'_>, off: usize, sz: usize, v: &Obj) {
-    let n = v.unbox().unwrap_or(0);
-    match sz {
-        1 => c.set_u8(off, n as u8),
-        2 => c.set_u16(off, n as u16),
-        4 => c.set_u32(off, n as u32),
-        _ => c.set_u64(off, n as u64),
-    }
-}
-
-/// `{ config with key := value }` for `key` a field (possibly of a parent structure) of
-/// `struct_name`.
-fn set_field(
-    m: &mut MetaM<'_>,
-    struct_name: &Name,
-    config: Obj,
-    field: &Name,
-    value: Obj,
-) -> R<Obj> {
-    let env = env_of_core(m.inner());
-    // The parent structures down to the one declaring `field`.
-    let base = lean_calls::lean::structure::find_field_q(env.clone(), struct_name.clone(), field)
-        .get()
-        .cloned()
-        .unwrap_or_else(|| struct_name.clone());
-    let path: Vec<Name> = lean_calls::lean::structure::get_path_to_base_structure_q(
-        env.clone(),
-        &base,
-        struct_name.clone(),
-    )
-    .get()
-    .map(|l| l.iter().cloned().collect())
-    .unwrap_or_default();
-    // Each step is a parent projection function `S.toP`; its field is the last component.
-    let mut steps: Vec<(Name, Name)> = Vec::new(); // (structure, field)
-    let mut s = struct_name.clone();
-    for proj in &path {
-        let f = last_component(proj);
-        let next = parent_struct_of(&env, &s, &f).unwrap_or_else(|| base.clone());
-        steps.push((s.clone(), f));
-        s = next;
-    }
-    steps.push((s, field.clone()));
-    set_path(m, config, &steps, value)
-}
-
-fn set_path(m: &mut MetaM<'_>, obj: Obj, steps: &[(Name, Name)], value: Obj) -> R<Obj> {
-    use lean_types::lean::compiler::lcnf::to_impure_type::{CtorFieldInfoView, CtorLayoutApi as _};
-    let (s, f) = &steps[0];
-    let env = env_of_core(m.inner());
-    let (ctor, idx) =
-        field_index(&env, s, f).map_or_else(super::basic::throw_unsupported_expr, Ok)?;
-    if let Some(i) = trivial_field(m, s)? {
-        // The value is the relevant field; the others are erased.
-        return if idx != i {
-            Ok(obj)
-        } else if steps.len() > 1 {
-            set_path(m, obj, &steps[1..], value)
-        } else {
-            Ok(value)
-        };
-    }
-    let layout =
-        lean_calls::lean::compiler::lcnf::to_impure_type::get_ctor_layout(m.inner_mut(), ctor)?;
-    let fi = layout
-        .field_info()
-        .iter()
-        .nth(idx)
-        .cloned()
-        .map_or_else(super::basic::throw_unsupported_expr, Ok)?;
-    let mut o = obj;
-    match fi.view() {
-        CtorFieldInfoView::Object { i, .. } => {
-            let i = i.to_small().unwrap_or(0);
-            let v = if steps.len() > 1 {
-                let sub = o.ctor().expect("a structure").field(i).clone();
-                set_path(m, sub, &steps[1..], value)?
-            } else {
-                value
-            };
-            o.make_mut().expect("a structure").set(i, v);
-        }
-        CtorFieldInfoView::Scalar { sz, offset, .. } => {
-            let (sz, off) = (sz.to_small().unwrap_or(0), offset.to_small().unwrap_or(0));
-            set_scalar(&mut o.make_mut().expect("a structure"), off, sz, &value);
-        }
-        CtorFieldInfoView::Erased | CtorFieldInfoView::Void => {}
-        _ => return super::basic::throw_unsupported_expr(),
-    }
-    Ok(o)
-}
-
-fn last_component(n: &Name) -> Name {
-    match n.view() {
-        NameView::Str { str, .. } => Name::str(Name::anonymous(), str.clone()),
-        _ => n.clone(),
-    }
-}
-
-/// The structure the subobject field `f` of `s` has as its type.
-fn parent_struct_of(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    s: &Name,
-    f: &Name,
-) -> Option<Name> {
-    let (ctor, idx) = field_index(env, s, f)?;
-    let info = find(env, &ctor)?;
-    let mut ty = lean_calls::lean::declaration::r_type(&info);
-    for _ in 0..idx {
-        let ExprView::ForallE { body, .. } = ty.view() else {
-            return None;
-        };
-        let b = body.clone();
-        ty = b;
-    }
-    let ExprView::ForallE { binder_type, .. } = ty.view() else {
-        return None;
-    };
-    let (h, _) = app_spine(binder_type);
-    match h.view() {
-        ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
-        _ => None,
-    }
-}
-
-/// The constructor of `s` and the position of its field `f` (direct fields, subobjects included).
-fn field_index(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    s: &Name,
-    f: &Name,
-) -> Option<(Name, usize)> {
-    let fields = lean_calls::lean::structure::get_structure_fields(env.clone(), s.clone());
-    let idx = fields.iter().position(|x| x == f)?;
-    let ctor = lean_calls::lean::structure::get_structure_ctor(env.clone(), s.clone());
-    use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
-    Some((ctor.to_constant_val().name().clone(), idx))
-}
-
-/// The type of the (possibly inherited) field `field` of `struct_name`: its binder type in the
-/// declaring structure's constructor.
-fn field_type(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    struct_name: &Name,
-    field: &Name,
-) -> Option<Expr> {
-    let base = lean_calls::lean::structure::find_field_q(env.clone(), struct_name.clone(), field)
-        .get()
-        .cloned()?;
-    let (ctor, idx) = field_index(env, &base, field)?;
-    let info = find(env, &ctor)?;
-    let mut ty = lean_calls::lean::declaration::r_type(&info);
-    for _ in 0..idx {
-        let ExprView::ForallE { body, .. } = ty.view() else {
-            return None;
-        };
-        let b = body.clone();
-        ty = b;
-    }
-    match ty.view() {
-        ExprView::ForallE { binder_type, .. } => Some(binder_type.clone()),
-        _ => None,
     }
 }
 
@@ -727,19 +290,20 @@ fn field_type(
 /// An explicit handler of a `where` clause (`option key := fun cfg item => …`, or
 /// `option key.* := …` for a wildcard): the configuration's own code, ported with it.
 pub struct Handler {
-    pub key: Name,
+    /// The key, dotted.
+    pub key: &'static str,
     pub wildcard: bool,
     pub body: HandlerFn,
 }
 
 /// A handler's body: `fun config item => …` (`item` as the generated matcher passes it).
-pub type HandlerFn = Rc<dyn Fn(&mut TermM<'_>, Obj, &ConfigItem) -> R<Obj>>;
+pub type HandlerFn = Arc<dyn Fn(&mut TermM<'_>, Obj, &ConfigItem) -> R<Obj> + Send + Sync>;
 
-/// What `def_eval_config_item … where …` says besides the structure: the `omit`ted keys and the
-/// explicit handlers.
+/// What `def_eval_config_item … where …` says besides the structure: the `omit`ted keys (dotted)
+/// and the explicit handlers.
 #[derive(Default)]
 pub struct View {
-    pub omit: Vec<Name>,
+    pub omit: Vec<&'static str>,
     pub handlers: Vec<Handler>,
 }
 
@@ -747,16 +311,18 @@ pub struct View {
 #[derive(Clone)]
 enum Body {
     /// `evalBoolItem item >>= fun value => pure { config with key := value }`.
-    Bool { key: Name },
+    Bool { path: Vec<&'static ConfigField> },
     /// `item.checkNotBool >>= fun _ => eval ⟨item.value⟩ >>= fun value => pure { config with key := value }`.
     Eval {
-        key: Name,
-        ev: Ev,
+        path: Vec<&'static ConfigField>,
+        ty: &'static ConfigTy,
         term: bool,
         expr: bool,
     },
+    /// `item.throwCannotSetOption structName`.
+    CannotSet { struct_name: &'static str },
     /// The `config` key: `evalExprWithElab ⟨item.value⟩` for the whole structure.
-    Config { ev: Ev },
+    Config { ty: &'static ConfigTy },
     /// The view's handler at this index.
     Explicit(usize),
 }
@@ -766,20 +332,16 @@ struct Trie {
     exact: Option<Body>,
     children: Vec<(String, Trie)>,
     wildcard: Option<Body>,
-    proj_fn: Option<Name>,
-    struct_: Option<Name>,
+    proj_fn: Option<&'static str>,
+    struct_: Option<&'static str>,
 }
 
-fn name_components(n: &Name) -> Vec<String> {
-    let mut v = Vec::new();
-    let mut c = n.clone();
-    while let NameView::Str { pre, str } = c.view() {
-        v.push(str.as_str().to_string());
-        let p = pre.clone();
-        c = p;
+fn comps(key: &str) -> Vec<String> {
+    if key.is_empty() {
+        Vec::new()
+    } else {
+        key.split('.').map(str::to_string).collect()
     }
-    v.reverse();
-    v
 }
 
 impl Trie {
@@ -814,11 +376,11 @@ impl Trie {
         t
     }
 
-    /// `HandlerTrie.insert` (`projFn?` and `struct?` kept from the first insertion).
-    fn insert(&mut self, comps: &[String], wildcard: bool, body: Body, proj_fn: Option<Name>) {
+    /// `HandlerTrie.insert` (`projFn?` kept from the first insertion).
+    fn insert(&mut self, comps: &[String], wildcard: bool, body: Body, proj: Option<&'static str>) {
         let t = self.node_mut(comps);
         if t.proj_fn.is_none() {
-            t.proj_fn = proj_fn;
+            t.proj_fn = proj;
         }
         if wildcard {
             t.wildcard = Some(body);
@@ -828,7 +390,7 @@ impl Trie {
     }
 
     /// `HandlerTrie.insertStruct`.
-    fn insert_struct(&mut self, comps: &[String], s: Name) {
+    fn insert_struct(&mut self, comps: &[String], s: &'static str) {
         let t = self.node_mut(comps);
         if t.struct_.is_none() {
             t.struct_ = Some(s);
@@ -836,136 +398,99 @@ impl Trie {
     }
 }
 
-/// `checkStruct`: a structure without parameters, indices or universe parameters.
-fn check_struct(env: &lean_types::lean::environment::LeanEnvironment, s: &Name) -> bool {
-    if !lean_calls::lean::structure::is_structure(env.clone(), s.clone()) {
-        return false;
+/// The structure an `Ind` type describes, when it is one.
+fn structure_of(ty: &ConfigTy) -> Option<&'static lean_types::derive_config::ConfigDesc> {
+    match ty {
+        ConfigTy::Ind(f) => f().structure.map(|d| d()),
+        _ => None,
     }
-    let Some(info) = find(env, s) else {
-        return false;
-    };
-    let ConstantInfoView::InductInfo { val } = info.view() else {
-        return false;
-    };
-    use lean_types::lean::declaration::ConstantValApi as _;
-    val.to_constant_val().level_params().iter().next().is_none()
-        && val.num_params().to_small() == Some(0)
-        && val.num_indices().to_small() == Some(0)
 }
 
-/// `mkTrie structName false`: `None` when the configuration is not one this implementation
-/// covers (a field type whose instances it does not know).
+/// `mkTrie structName false`.
 fn mk_trie(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    struct_name: &Name,
-    omit: &[Name],
-    handlers: &[(Name, bool)],
-) -> Option<Trie> {
+    ty: &'static ConfigTy,
+    omit: &[&'static str],
+    handlers: &[(&'static str, bool)],
+) -> Trie {
+    let desc = structure_of(ty).expect("a configuration structure");
     let mut trie = Trie::default();
-    trie.insert_struct(&[], struct_name.clone());
+    trie.insert_struct(&[], desc.name);
     for (i, (key, wildcard)) in handlers.iter().enumerate() {
-        trie.insert(&name_components(key), *wildcard, Body::Explicit(i), None);
+        trie.insert(&comps(key), *wildcard, Body::Explicit(i), None);
     }
-    let mut omit: Vec<Name> = omit.to_vec();
-    let mut res = Resolver::new(env);
-    visit_struct(
-        env,
-        &mut res,
-        &mut trie,
-        &Name::anonymous(),
-        struct_name,
-        &mut omit,
-    )?;
-    let config = name(&["config"]);
-    let omitted = match omit.iter().position(|n| *n == config) {
+    let mut omit: Vec<&'static str> = omit.to_vec();
+    visit_struct(&mut trie, "", &[], desc, &mut omit);
+    let omitted = match omit.iter().position(|k| *k == "config") {
         Some(i) => {
             omit.remove(i);
             true
         }
         None => false,
     };
-    let comps = ["config".to_string()];
-    if !omitted && !trie.finds_exact(&comps) {
-        if let Some(d) = res.inductive(struct_name) {
-            let ev = Ev::Ind(d);
-            if has_eval_expr(&ev) {
-                trie.insert(&comps, false, Body::Config { ev }, None);
-            }
-        }
+    let config = comps("config");
+    if !omitted && !trie.finds_exact(&config) && has_instance(ty, true) {
+        trie.insert(&config, false, Body::Config { ty }, None);
     }
-    Some(trie)
+    trie
 }
 
 fn visit_struct(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    res: &mut Resolver<'_>,
     trie: &mut Trie,
-    prefix: &Name,
-    struct_name: &Name,
-    omit: &mut Vec<Name>,
-) -> Option<()> {
-    if !check_struct(env, struct_name) {
-        return None;
-    }
-    let fields = lean_calls::lean::structure::get_structure_fields_flattened(
-        env.clone(),
-        struct_name.clone(),
-        false,
-    );
-    for field in fields.iter() {
-        let key = lean_calls::init::prelude::name_append(prefix.clone(), field.clone());
-        let comps = name_components(&key);
-        let base =
-            lean_calls::lean::structure::find_field_q(env.clone(), struct_name.clone(), field)
-                .get()
-                .cloned()?;
-        use lean_types::lean::structure::StructureFieldInfoApi as _;
-        let proj_fn =
-            lean_calls::lean::structure::get_field_info_q(env.clone(), base.clone(), field.clone())
-                .get()
-                .map(|i| i.proj_fn().clone())?;
-        if let Some(i) = omit.iter().position(|n| *n == key) {
+    prefix: &str,
+    path: &[&'static ConfigField],
+    desc: &'static lean_types::derive_config::ConfigDesc,
+    omit: &mut Vec<&'static str>,
+) {
+    for f in desc.fields {
+        let key = if prefix.is_empty() {
+            f.name.to_string()
+        } else {
+            format!("{prefix}.{}", f.name)
+        };
+        if let Some(i) = omit.iter().position(|k| *k == key) {
             omit.remove(i);
             continue;
         }
-        let field_ty = field_type(env, struct_name, field)?;
-        if !trie.finds_exact(&comps) {
-            let is_bool = matches!(whnf_reducible(env, &field_ty).view(),
-                ExprView::Const { decl_name, .. } if *decl_name == name(&["Bool"]));
-            let body = if is_bool {
-                Body::Bool { key: key.clone() }
-            } else {
-                // A field without instances is an error of the macro unless a handler covers a
-                // prefix: an instance this implementation does not know is not covered.
-                let ev = res.resolve(&field_ty)?;
-                let expr = has_eval_expr(&ev);
-                Body::Eval {
-                    key: key.clone(),
-                    ev,
-                    term: true,
-                    expr,
+        let ks = comps(&key);
+        let mut fpath = path.to_vec();
+        fpath.push(f);
+        if !trie.finds_exact(&ks) {
+            let body = match f.ty {
+                ConfigTy::Bool => Body::Bool {
+                    path: fpath.clone(),
+                },
+                _ => {
+                    let (term, expr) = (has_instance(&f.ty, false), has_instance(&f.ty, true));
+                    if term || expr {
+                        Body::Eval {
+                            path: fpath.clone(),
+                            ty: &f.ty,
+                            term,
+                            expr,
+                        }
+                    } else {
+                        Body::CannotSet {
+                            struct_name: desc.name,
+                        }
+                    }
                 }
             };
-            trie.insert(&comps, false, body, Some(proj_fn));
+            trie.insert(&ks, false, body, Some(f.proj));
         }
-        let ty = whnf_reducible(env, &field_ty);
-        if let ExprView::Const { decl_name, .. } = ty.view() {
-            if lean_calls::lean::structure::is_structure(env.clone(), decl_name.clone()) {
-                trie.insert_struct(&comps, decl_name.clone());
-                if check_struct(env, decl_name) {
-                    visit_struct(env, res, trie, &key, &decl_name.clone(), omit)?;
-                }
+        if let Some(sub) = structure_of(&f.ty) {
+            if let ConfigTy::Ind(g) = f.ty {
+                trie.insert_struct(&ks, g().name);
             }
+            visit_struct(trie, &key, &fpath, sub, omit);
         }
     }
-    Some(())
 }
 
 // ---------------------------------------------------------------------------------------------
 // The matcher `assemble` generates, run over the trie.
 
 struct Ctx<'t> {
-    struct_name: &'t Name,
+    struct_name: &'static str,
     handlers: &'t [HandlerFn],
 }
 
@@ -978,19 +503,13 @@ fn apply_body(
     item: &ConfigItem,
 ) -> R<Obj> {
     match body {
-        Body::Bool { key } => {
+        Body::Bool { path } => {
             let b = super::derive_eval_config_item::eval_bool_item(m, item)?;
-            set_field(
-                m.inner_mut(),
-                cx.struct_name,
-                config,
-                key,
-                lean_types::Boxed::new(b).into_obj(),
-            )
+            Ok(set_path(path, config, Obj::boxed(b as usize)))
         }
         Body::Eval {
-            key,
-            ev,
+            path,
+            ty,
             term,
             expr,
         } => {
@@ -999,17 +518,20 @@ fn apply_body(
             let v = match (term, expr) {
                 (true, true) => super::basic::eval_term_or_expr_with_elab(
                     m,
-                    &term_instance(ev),
-                    &expr_instance(ev),
+                    &term_instance(ty),
+                    &expr_instance(ty),
                     &stx,
                 )?,
-                (false, true) => super::basic::eval_expr_with_elab(m, &expr_instance(ev), &stx)?,
-                _ => super::basic::eval_term_with_ref(m, &term_instance(ev), &stx)?,
+                (false, true) => super::basic::eval_expr_with_elab(m, &expr_instance(ty), &stx)?,
+                _ => super::basic::eval_term_with_ref(m, &term_instance(ty), &stx)?,
             };
-            set_field(m.inner_mut(), cx.struct_name, config, key, v)
+            Ok(set_path(path, config, v))
         }
-        Body::Config { ev } => {
-            super::basic::eval_expr_with_elab(m, &expr_instance(ev), &item.value().clone())
+        Body::CannotSet { struct_name } => {
+            super::basic::throw_cannot_set_option(m, item, Some(&dotted(struct_name)))
+        }
+        Body::Config { ty } => {
+            super::basic::eval_expr_with_elab(m, &expr_instance(ty), &item.value().clone())
         }
         Body::Explicit(i) => (cx.handlers[*i])(m, config, item),
     }
@@ -1034,7 +556,9 @@ fn fail(
     item: &ConfigItem,
 ) -> R<Obj> {
     match on_fail {
-        OnFail::Invalid => super::basic::throw_invalid_option(m, item, Some(cx.struct_name)),
+        OnFail::Invalid => {
+            super::basic::throw_invalid_option(m, item, Some(&dotted(cx.struct_name)))
+        }
         OnFail::Wildcard { body, item_prev } => apply_body(m, cx, body, config, item_prev),
     }
 }
@@ -1050,11 +574,11 @@ fn run<'t>(
     item_prev: ConfigItem,
     on_fail: &OnFail<'t>,
 ) -> R<Obj> {
-    if let Some(s) = &trie.struct_ {
-        super::basic::add_completion_info(m, &item, s)?;
+    if let Some(s) = trie.struct_ {
+        super::basic::add_completion_info(m, &item, &dotted(s))?;
     }
-    if let Some(p) = &trie.proj_fn {
-        super::basic::add_const_info(m, &item_prev, p)?;
+    if let Some(p) = trie.proj_fn {
+        super::basic::add_const_info(m, &item_prev, &dotted(p))?;
     }
     // `handleExact`: an exact handler for the anonymous rest of the key.
     if super::basic::is_anonymous(&item) {
@@ -1093,71 +617,61 @@ fn run<'t>(
 // The per-structure evaluator and the elaborators.
 
 thread_local! {
-    static TRIES: RefCell<HashMap<String, Option<Rc<Trie>>>> = RefCell::new(HashMap::new());
+    static TRIES: RefCell<HashMap<String, Arc<Trie>>> = RefCell::new(HashMap::new());
 }
 
-/// The handler trie of `struct_name` for `view`, built once per thread (explicit handlers are
-/// placeholders, so the trie does not depend on their closures).
-fn trie_of(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    struct_name: &Name,
-    view: &View,
-) -> Option<Rc<Trie>> {
-    let handlers: Vec<(Name, bool)> = view
-        .handlers
-        .iter()
-        .map(|h| (h.key.clone(), h.wildcard))
-        .collect();
+/// The handler trie of the structure `ty` for `view`, built once per thread (explicit handlers
+/// are placeholders, so the trie does not depend on their closures).
+fn trie_of(ty: &'static ConfigTy, view: &View) -> Arc<Trie> {
+    let desc = structure_of(ty).expect("a configuration structure");
+    let handlers: Vec<(&'static str, bool)> =
+        view.handlers.iter().map(|h| (h.key, h.wildcard)).collect();
     let key = format!(
         "{}|{}|{}",
-        name_str(struct_name),
-        view.omit.iter().map(name_str).collect::<Vec<_>>().join(","),
+        desc.name,
+        view.omit.join(","),
         handlers
             .iter()
-            .map(|(k, w)| format!("{}{}", name_str(k), if *w { ".*" } else { "" }))
+            .map(|(k, w)| format!("{k}{}", if *w { ".*" } else { "" }))
             .collect::<Vec<_>>()
             .join(",")
     );
     if let Some(t) = TRIES.with(|c| c.borrow().get(&key).cloned()) {
         return t;
     }
-    let t = mk_trie(env, struct_name, &view.omit, &handlers).map(Rc::new);
+    let t = Arc::new(mk_trie(ty, &view.omit, &handlers));
     TRIES.with(|c| c.borrow_mut().insert(key, t.clone()));
     t
 }
 
-/// The `EvalConfigItem struct` object `def_eval_config_item` defines: `None` when this
-/// implementation does not cover the structure.
-pub fn eval_config_item(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    struct_name: &Name,
-    view: &View,
-) -> Option<Obj> {
+/// The `EvalConfigItem struct` object `def_eval_config_item` defines for the structure `ty`
+/// (`<T as LeanConfigTy>::TY` of its view).
+pub fn eval_config_item(ty: &'static ConfigTy, view: &View) -> Obj {
     use lean_types::lean::elab::config_eval::types::{EvalConfigItem, EvalConfigItemApi as _};
-    let trie = trie_of(env, struct_name, view)?;
-    let s = struct_name.clone();
+    let trie = trie_of(ty, view);
+    let struct_name = structure_of(ty).expect("a configuration structure").name;
     let handlers: Vec<HandlerFn> = view.handlers.iter().map(|h| h.body.clone()).collect();
     let set = Closure::from_monadic_fn::<TermFamily>(2, move |m, args| {
         let mut it = args.into_iter();
         let config = it.next().expect("two arguments");
         let item = ConfigItem::from_obj(it.next().expect("two arguments"));
         let cx = Ctx {
-            struct_name: &s,
+            struct_name,
             handlers: &handlers,
         };
         // `let item' := item`
         run(m, &cx, &trie, config, item.clone(), item, &OnFail::Invalid).map_err(|ex| ex.into_obj())
     });
-    Some(EvalConfigItem::<Obj>::mk(set.into_obj()).into_obj())
+    EvalConfigItem::<Obj>::mk(set.into_obj()).into_obj()
 }
 
 /// `EvalConfigItem.defaultOnErr (cfgType? := mkConst struct)` as a closure.
-fn on_err(struct_name: &Name) -> Obj {
-    let ty = Expr::r#const(struct_name.clone(), List::nil());
+fn on_err(struct_name: &'static str) -> Obj {
     Closure::from_monadic_fn::<TermFamily>(2, move |m, args| {
         let mut it = args.into_iter();
         let cfg = it.next().expect("two arguments");
         let item = Syntax::from_obj(it.next().expect("two arguments"));
+        let ty = Expr::r#const(dotted(struct_name), List::nil());
         super::basic::default_on_err(m, cfg, &item, Some(&ty)).map_err(|ex| ex.into_obj())
     })
     .into_obj()
@@ -1167,70 +681,27 @@ fn on_err(struct_name: &Name) -> Obj {
 /// (`mkElabConfigCmd`), at `CoreM`: `EvalConfigItem.setConfig' eval init cfg
 /// (onErr := defaultOnErr (cfgType? := mkConst struct)) (logExceptions := log)`, `log` being the
 /// command's `logExceptions` term (`logExceptions && (← read).recover` for `declare_config_elab`,
-/// `logExceptions && (← read).errToSorry` for `declare_term_config_elab`). `None` when this
-/// implementation does not cover the structure.
-pub fn elab_config_core(
+/// `logExceptions && (← read).errToSorry` for `declare_term_config_elab`, `logExceptions`
+/// otherwise).
+pub fn elab_config(
     c: &mut CoreM<'_>,
-    struct_name: &Name,
+    ty: &'static ConfigTy,
     view: &View,
     cfg: Syntax,
     init: Obj,
     log: bool,
-) -> Option<R<Obj>> {
-    let env = env_of_core(c);
-    let eval = eval_config_item(&env, struct_name, view)?;
-    Some(super::basic::set_config_prime(
-        c,
-        eval,
-        init,
-        cfg,
-        on_err(struct_name),
-        log,
-    ))
-}
-
-/// [`elab_config_core`] with only `omit`ted keys (no explicit handlers).
-pub fn elab_config_omitting(
-    c: &mut CoreM<'_>,
-    struct_name: &Name,
-    omit: &[Name],
-    cfg: Syntax,
-    init: Obj,
-    log: bool,
-) -> Option<R<Obj>> {
-    let view = View {
-        omit: omit.to_vec(),
-        handlers: Vec::new(),
-    };
-    elab_config_core(c, struct_name, &view, cfg, init, log)
+) -> R<Obj> {
+    let eval = eval_config_item(ty, view);
+    let name = structure_of(ty).expect("a configuration structure").name;
+    super::basic::set_config_prime(c, eval, init, cfg, on_err(name), log)
 }
 
 /// `evalExprWithElab stx : TermElabM struct` through the `EvalExpr` instance `ensureEvalExpr`
-/// derives for `struct` (`ensure_eval_expr_instance struct`): `None` when it does not derive one.
+/// derives for `ty` (`ensure_eval_expr_instance struct`).
 pub fn eval_expr_with_elab_derived(
     m: &mut TermM<'_>,
-    struct_name: &Name,
+    ty: &'static ConfigTy,
     stx: &Syntax,
-) -> Option<R<Obj>> {
-    let env = env_of_core(m.inner().inner());
-    let ev = Ev::Ind(Resolver::new(&env).inductive(struct_name)?);
-    if !has_eval_expr(&ev) {
-        return None;
-    }
-    Some(super::basic::eval_expr_with_elab(
-        m,
-        &expr_instance(&ev),
-        stx,
-    ))
-}
-
-/// The relevant field of `s` when its values are represented by that field
-/// (`hasTrivialImpureStructure?`).
-fn trivial_field(m: &mut MetaM<'_>, s: &Name) -> R<Option<usize>> {
-    use lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfoApi as _;
-    let t = lean_calls::lean::compiler::lcnf::to_impure_type::has_trivial_impure_structure_q(
-        m.inner_mut(),
-        s.clone(),
-    )?;
-    Ok(t.get().and_then(|i| i.field_idx().to_small()))
+) -> R<Obj> {
+    super::basic::eval_expr_with_elab(m, &expr_instance(ty), stx)
 }
