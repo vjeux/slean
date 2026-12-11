@@ -1156,3 +1156,31 @@ Lean.Meta.withLocalDeclNoLocalInstanceUpdate = basic_misc::exports::with_local_d
 # pending (batch off until the landing gate): _private.Lean.Meta.HaveTelescope.0.Lean.Meta.SimpHaveResult.toResult = have_telescope::exports::simp_have_result_to_result
 # pending (batch off until the landing gate): Lean.Meta.abstractProof = generic::abstract_proof
 # pending (batch off until the landing gate): Lean.Meta.instantiateStructDefaultValueFn? = generic::instantiate_struct_default_value_fn_q
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Canonicalizer.CanonM.run
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.check
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.checkFVar
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.checkMVar
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.foldM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.foldValuesM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.mapArrays
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.mapArraysM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.Trie.foldM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.forEachExpr
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.simpHaveTelescope
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.addAnswer
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.consume
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.generate
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.getNextToResume
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.getSubgoals
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.getTop
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.instInhabitedSynthM
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.mkGeneratorNode?
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.newSubgoal
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.resume
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.tryResolve
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.wakeUp
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.TryThis.instCoeHeadTSyntaxConsSyntaxNodeKindNilSuggestionText
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.TryThis.SuggestionStyle.value
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitForall
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitLambda
+# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitLet
