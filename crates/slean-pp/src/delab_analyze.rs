@@ -778,75 +778,116 @@ fn analyze(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState, parent_is_app: bool) -
     cx.parent_is_app = parent_is_app;
     match e.view() {
         ExprView::App { .. } => analyze_app(m, &cx, st),
-        ExprView::ForallE { .. } => {
-            let d = lean_calls::lean::expr::binding_domain_bang(&cx.expr);
-            analyze(m, &cx.descend(d, 0).knowing(true, false), st, false)?;
-            with_binding_body(m, &cx, |m, cx| analyze(m, cx, st, false).map(|_| false)).map(|_| ())
-        }
-        ExprView::Lam { .. } => {
-            if !cx.knows_type {
-                annotate_bool(m, &cx, st, &["pp", "funBinderTypes"])?;
-            }
-            let d = lean_calls::lean::expr::binding_domain_bang(&cx.expr);
-            analyze(m, &cx.descend(d, 0).knowing(true, false), st, false)?;
-            with_binding_body(m, &cx, |m, cx| analyze(m, cx, st, false).map(|_| false)).map(|_| ())
-        }
-        ExprView::Const { us, .. } => {
-            if !cx.knows_level && us.iter().next().is_some() {
-                let omit = tda_opts::get_pp_analyze_omit_max(&analyze_opts(m))
-                    && us.iter().any(contains_bad_max);
-                if !omit {
-                    annotate_bool(m, &cx, st, &["pp", "universes"])?;
-                }
-            }
-            maybe_add_block_implicit(m, &cx, st)
-        }
-        ExprView::Sort { .. } => Ok(()),
-        ExprView::Proj { r#struct, .. } => {
-            let s = r#struct.clone();
-            analyze(m, &cx.descend(s, 0), st, false)
-        }
-        ExprView::Fvar { .. } => maybe_add_block_implicit(m, &cx, st),
-        ExprView::Mdata { expr, .. } => {
-            let mut c = cx.clone();
-            c.expr = expr.clone();
-            analyze(m, &c, st, false)
-        }
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            decl_name,
-            nondep,
-        } => {
-            let (n, t, v, b, nondep) = (
-                decl_name.clone(),
-                r#type.clone(),
-                value.clone(),
-                body.clone(),
-                nondep,
-            );
-            if !can_bottom_up(m, st, &v, None, 10)? {
-                annotate_bool(m, &cx, st, &["pp", "analysis", "letVarType"])?;
-                analyze(m, &cx.descend(t.clone(), 0).knowing(true, false), st, false)?;
-                analyze(m, &cx.descend(v.clone(), 1).knowing(true, true), st, false)?;
-            } else {
-                let mut c = cx.clone();
-                c.in_bottom_up = true;
-                analyze(m, &c.descend(v.clone(), 1).knowing(true, true), st, false)?;
-            }
-            // `withLetBody analyze`
-            m.with_let_decl(n, t, v, nondep, 0, |m, fvar| {
-                analyze(
-                    m,
-                    &cx.descend(lean_calls::lean::expr::instantiate1(&b, &fvar), 2),
-                    st,
-                    false,
-                )
-            })
-        }
+        ExprView::ForallE { .. } => analyze_pi(m, &cx, st),
+        ExprView::Lam { .. } => analyze_lam(m, &cx, st),
+        ExprView::Const { .. } => analyze_const(m, &cx, st),
+        ExprView::Sort { .. } => analyze_sort(m, &cx, st),
+        ExprView::Proj { .. } => analyze_proj(m, &cx, st),
+        ExprView::Fvar { .. } => analyze_fvar(m, &cx, st),
+        ExprView::Mdata { .. } => analyze_mdata(m, &cx, st),
+        ExprView::LetE { .. } => analyze_let(m, &cx, st),
         _ => Ok(()),
     }
+}
+
+/// `analyze.analyzePi`.
+fn analyze_pi(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
+    let d = lean_calls::lean::expr::binding_domain_bang(&cx.expr);
+    analyze(m, &cx.descend(d, 0).knowing(true, false), st, false)?;
+    with_binding_body(m, cx, |m, cx| analyze(m, cx, st, false).map(|_| false)).map(|_| ())
+}
+
+/// `analyze.analyzeLam`.
+fn analyze_lam(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
+    if !cx.knows_type {
+        annotate_bool(m, cx, st, &["pp", "funBinderTypes"])?;
+    }
+    let d = lean_calls::lean::expr::binding_domain_bang(&cx.expr);
+    analyze(m, &cx.descend(d, 0).knowing(true, false), st, false)?;
+    with_binding_body(m, cx, |m, cx| analyze(m, cx, st, false).map(|_| false)).map(|_| ())
+}
+
+/// `analyze.analyzeConst`.
+fn analyze_const(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
+    let ExprView::Const { us, .. } = cx.expr.view() else {
+        unreachable!("analyzeConst on a constant")
+    };
+    if !cx.knows_level && us.iter().next().is_some() {
+        let omit =
+            tda_opts::get_pp_analyze_omit_max(&analyze_opts(m)) && us.iter().any(contains_bad_max);
+        if !omit {
+            annotate_bool(m, cx, st, &["pp", "universes"])?;
+        }
+    }
+    maybe_add_block_implicit(m, cx, st)
+}
+
+/// `analyze.analyzeSort`: nothing.
+fn analyze_sort(_m: &mut MetaM<'_>, _cx: &ACtx, _st: &mut AState) -> R<()> {
+    Ok(())
+}
+
+/// `analyze.analyzeProj`.
+fn analyze_proj(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
+    let ExprView::Proj { r#struct, .. } = cx.expr.view() else {
+        unreachable!("analyzeProj on a projection")
+    };
+    let s = r#struct.clone();
+    analyze(m, &cx.descend(s, 0), st, false)
+}
+
+/// `analyze.analyzeFVar`.
+fn analyze_fvar(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
+    maybe_add_block_implicit(m, cx, st)
+}
+
+/// `analyze.analyzeMData`.
+fn analyze_mdata(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
+    let ExprView::Mdata { expr, .. } = cx.expr.view() else {
+        unreachable!("analyzeMData on metadata")
+    };
+    let mut c = cx.clone();
+    c.expr = expr.clone();
+    analyze(m, &c, st, false)
+}
+
+/// `analyze.analyzeLet`.
+fn analyze_let(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
+    let ExprView::LetE {
+        r#type,
+        value,
+        body,
+        decl_name,
+        nondep,
+    } = cx.expr.view()
+    else {
+        unreachable!("analyzeLet on a let")
+    };
+    let (n, t, v, b, nondep) = (
+        decl_name.clone(),
+        r#type.clone(),
+        value.clone(),
+        body.clone(),
+        nondep,
+    );
+    if !can_bottom_up(m, st, &v, None, 10)? {
+        annotate_bool(m, cx, st, &["pp", "analysis", "letVarType"])?;
+        analyze(m, &cx.descend(t.clone(), 0).knowing(true, false), st, false)?;
+        analyze(m, &cx.descend(v.clone(), 1).knowing(true, true), st, false)?;
+    } else {
+        let mut c = cx.clone();
+        c.in_bottom_up = true;
+        analyze(m, &c.descend(v.clone(), 1).knowing(true, true), st, false)?;
+    }
+    // `withLetBody analyze`
+    m.with_let_decl(n, t, v, nondep, 0, |m, fvar| {
+        analyze(
+            m,
+            &cx.descend(lean_calls::lean::expr::instantiate1(&b, &fvar), 2),
+            st,
+            false,
+        )
+    })
 }
 
 /// `analyze.maybeAddBlockImplicit`.
