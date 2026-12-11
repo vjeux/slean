@@ -76,6 +76,7 @@ pub mod lcnf {
 }
 
 pub mod config_options_startup;
+pub mod elim_dead_branches_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod lcnf_trace_startup;
