@@ -1781,7 +1781,9 @@ pub fn throw_error<T>(
     let ctx = m.ctx().clone();
     let r = crate::util::get_better_ref(ctx.r#ref(), ctx.macro_stack());
     let opts = get_scope(m)?.opts().clone();
-    let env = m.with_state(|s| s.env().clone());
+    // The environment not recording dependencies (`addMessageContextPartial`: rendering only).
+    let env =
+        lean_calls::lean::environment::set_recording_deps(m.with_state(|s| s.env().clone()), false);
     let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
         .default()

@@ -5405,16 +5405,11 @@ pub fn for_each_expr_with_exposed_level_mvars_visit_level_export(
 /// stack (`addMacroStack`).
 pub fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
     use lean_types::lean::exception::ExceptionApi as _;
-    use lean_types::lean::message::{
-        MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
-    };
     let macro_stack = m.ctx().macro_stack().clone();
     let r = crate::util::get_better_ref(m.inner().inner().ctx().r#ref(), &macro_stack);
-    let env = m.inner().inner().with_state(|s| s.env().clone());
-    let mctx = m.inner().with_state(|s| s.mctx().clone());
-    let lctx = m.inner().ctx().lctx().clone();
+    let msg = add_message_context_full(m.inner_mut(), msg);
+    // `addMacroStack` reads `getOptions`.
     let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
-    let msg = MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts.clone()), msg);
     let msg = crate::util::add_macro_stack_msg(&opts, msg, &macro_stack);
     Err(Exception::error(r, msg))
 }
@@ -5454,10 +5449,14 @@ pub fn add_message_context_full(
     use lean_types::lean::message::{
         MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
     };
-    let env = m.inner().with_state(|s| s.env().clone());
+    // The environment not recording dependencies and the unrestricted options: rendering only.
+    let env = lean_calls::lean::environment::set_recording_deps(
+        m.inner().with_state(|s| s.env().clone()),
+        false,
+    );
     let mctx = m.with_state(|s| s.mctx().clone());
     let lctx = m.ctx().lctx().clone();
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = m.inner().ctx().to_cold().options().clone();
     MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts), msg)
 }
 
