@@ -245,7 +245,7 @@ pub fn mk_simple_eq_thm(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> R<O
                 },
             );
             let d = Name::cast_ref(&caps[2]).clone();
-            match lc::meta::eqns::with_eqn_options::<lean_obj::Obj>(m, d, act.into_obj()) {
+            match exports::with_eqn_options_e(m, d, act.into_obj()) {
                 Ok(v) => Ok(v),
                 Err(e) => Err(e.into_obj()),
             }
@@ -295,23 +295,14 @@ fn get_eqns_for_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>
     )
 }
 
-/// `withEqnOptions declName act` (Lean's compiled wrapper) around a Rust action, whose Lean
-/// values are the closure's captures (spec 003 FR13).
+/// `withEqnOptions declName act` around a Rust action and its Lean values.
 fn with_eqn_options<T: Value>(
     m: &mut MetaM<'_>,
     decl_name: &Name,
     captures: Vec<lean_obj::Obj>,
     act: impl Fn(&mut MetaM<'_>, &[lean_obj::Obj]) -> R<T> + Send + Sync + 'static,
 ) -> R<T> {
-    use lean_obj::closure::Closure;
-    use lean_types::monad::MetaFamily;
-    let c = Closure::from_monadic_fn_with::<MetaFamily>(captures, 0, move |m, caps, _| {
-        match act(m, caps) {
-            Ok(v) => Ok(v.into_obj()),
-            Err(e) => Err(e.into_obj()),
-        }
-    });
-    lc::meta::eqns::with_eqn_options::<T>(m, decl_name.clone(), c.into_obj())
+    with_eqn_options_ported(m, decl_name, &|m| act(m, &captures))
 }
 
 /// `getEqnsFor? declName`.

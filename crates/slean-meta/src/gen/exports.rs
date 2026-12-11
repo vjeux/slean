@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a4921f6584dbc7f6
+//! ports.txt fingerprint: a2ca0cf3cead1c0c
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -583,22 +583,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Lean_Data_LOption, runtime_initialize_Lean_Class, runtime_initialize_Lean_ReducibilityAttrs, runtime_initialize_Lean_Util_MonadBacktrack, runtime_initialize_Lean_Compiler_InlineAttrs, runtime_initialize_Lean_Meta_TransparencyMode, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Lean_Environment, runtime_initialize_Lean_MetavarContext, runtime_initialize_Init_While] meta [];
     forward [
-        l_Lean_MVarId_freshenLCtxUserNamesSinceIdx(O, O, O, O, O, O) -> O; // Lean.MVarId.freshenLCtxUserNamesSinceIdx def (Erased, Object, Object, TObject, TObject, TObject) : TObject
-        l_Lean_MVarId_freshenLCtxUserNamesSinceIdx___redArg(O, O, O, O, O) -> O; // Lean.MVarId.freshenLCtxUserNamesSinceIdx._redArg def (Object, Object, TObject, TObject, TObject) : TObject
-        l_Lean_MVarId_withContext(O, O, O, O, O, O) -> O; // Lean.MVarId.withContext def (Erased, Object, Object, Erased, TObject, TObject) : TObject
-        l_Lean_MVarId_withContext___redArg(O, O, O, O) -> O; // Lean.MVarId.withContext._redArg def (Object, Object, TObject, TObject) : TObject
-        l_Lean_Meta_MetaM_run(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.run def (Erased, Object, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_MetaM_run___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.run (boxed)
-        l_Lean_Meta_MetaM_run___redArg(O, O, O, O, O) -> O; // Lean.Meta.MetaM.run._redArg def (Object, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_MetaM_run___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.run._redArg (boxed)
-        l_Lean_Meta_MetaM_run_x27(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.run' def (Erased, Object, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_MetaM_run_x27___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.run' (boxed)
-        l_Lean_Meta_MetaM_run_x27___redArg(O, O, O, O, O) -> O; // Lean.Meta.MetaM.run'._redArg def (Object, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_MetaM_run_x27___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.run'._redArg (boxed)
-        l_Lean_Meta_MetaM_toIO(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.toIO def (Erased, Object, Object, Object, Object, Object, Void) : Object
-        l_Lean_Meta_MetaM_toIO___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.toIO (boxed)
-        l_Lean_Meta_MetaM_toIO___redArg(O, O, O, O, O) -> O; // Lean.Meta.MetaM.toIO._redArg def (Object, Object, Object, Object, Object, Void) : Object
-        l_Lean_Meta_MetaM_toIO___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.MetaM.toIO._redArg (boxed)
         l_Lean_Meta_ProjReductionKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Meta.ProjReductionKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
         l_Lean_Meta_ProjReductionKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.ProjReductionKind.ctorElim (boxed)
         l_Lean_Meta_ProjReductionKind_ctorElim___redArg(O) -> O; // Lean.Meta.ProjReductionKind.ctorElim._redArg def (@& TObject) : TObject
@@ -621,24 +605,6 @@ lean_obj::export! {
         l_Lean_Meta_ProjReductionKind_yes_elim___boxed(O, O, O, O) -> O; // Lean.Meta.ProjReductionKind.yes.elim (boxed)
         l_Lean_Meta_ProjReductionKind_yes_elim___redArg(O) -> O; // Lean.Meta.ProjReductionKind.yes.elim._redArg def (@& TObject) : TObject
         l_Lean_Meta_ProjReductionKind_yes_elim___redArg___boxed(O) -> O; // Lean.Meta.ProjReductionKind.yes.elim._redArg (boxed)
-        l_Lean_Meta_approxDefEq(O, O, O, O, O) -> O; // Lean.Meta.approxDefEq def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_approxDefEq___redArg(O, O, O) -> O; // Lean.Meta.approxDefEq._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_checkpointDefEq(O, u8, O, O, O, O) -> O; // Lean.Meta.checkpointDefEq def (Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_checkpointDefEq___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.checkpointDefEq (boxed)
-        l_Lean_Meta_forallBoundedTelescope(O, O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.forallBoundedTelescope def (Erased, Object, Object, Erased, Object, TObject, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_forallBoundedTelescope___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.forallBoundedTelescope (boxed)
-        l_Lean_Meta_forallBoundedTelescope___redArg(O, O, O, O, O, u8, u8) -> O; // Lean.Meta.forallBoundedTelescope._redArg def (Object, Object, Object, TObject, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_forallBoundedTelescope___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.forallBoundedTelescope._redArg (boxed)
-        l_Lean_Meta_forallTelescope(O, O, O, O, O, O, u8) -> O; // Lean.Meta.forallTelescope def (Erased, Object, Object, Erased, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_forallTelescopeReducing(O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.forallTelescopeReducing def (Erased, Object, Object, Erased, Object, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_forallTelescopeReducing___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.forallTelescopeReducing (boxed)
-        l_Lean_Meta_forallTelescopeReducing___redArg(O, O, O, O, u8, u8) -> O; // Lean.Meta.forallTelescopeReducing._redArg def (Object, Object, Object, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_forallTelescopeReducing___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.forallTelescopeReducing._redArg (boxed)
-        l_Lean_Meta_forallTelescope___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.forallTelescope (boxed)
-        l_Lean_Meta_forallTelescope___redArg(O, O, O, O, u8) -> O; // Lean.Meta.forallTelescope._redArg def (Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_forallTelescope___redArg___boxed(O, O, O, O, O) -> O; // Lean.Meta.forallTelescope._redArg (boxed)
-        l_Lean_Meta_fullApproxDefEq(O, O, O, O, O) -> O; // Lean.Meta.fullApproxDefEq def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_fullApproxDefEq___redArg(O, O, O) -> O; // Lean.Meta.fullApproxDefEq._redArg def (Object, Object, TObject) : TObject
         l_Lean_Meta_instBEqAbstractMVarsResult_beq(O, O) -> u8; // Lean.Meta.instBEqAbstractMVarsResult.beq def (@& Object, @& Object) : UInt8
         l_Lean_Meta_instBEqAbstractMVarsResult_beq___boxed(O, O) -> O; // Lean.Meta.instBEqAbstractMVarsResult.beq (boxed)
         l_Lean_Meta_instBEqDefEqCacheKey_beq(O, O) -> u8; // Lean.Meta.instBEqDefEqCacheKey.beq def (@& Object, @& Object) : UInt8
@@ -673,170 +639,6 @@ lean_obj::export! {
         l_Lean_Meta_instReprConfig__2_repr___redArg___boxed(O) -> O; // Lean.Meta.instReprConfig_2.repr._redArg (boxed)
         l_Lean_Meta_instReprProjReductionKind_repr(u8, O) -> O; // Lean.Meta.instReprProjReductionKind.repr def (UInt8, @& TObject) : TObject
         l_Lean_Meta_instReprProjReductionKind_repr___boxed(O, O) -> O; // Lean.Meta.instReprProjReductionKind.repr (boxed)
-        l_Lean_Meta_instantiateLambdaWithParamInfos(O, O, u8, O, O, O, O) -> O; // Lean.Meta.instantiateLambdaWithParamInfos def (Object, @& Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_instantiateLambdaWithParamInfos___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.instantiateLambdaWithParamInfos (boxed)
-        l_Lean_Meta_isDefEqNoConstantApprox(O, O, O, O, O, O) -> O; // Lean.Meta.isDefEqNoConstantApprox def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_isDefEqNoConstantApprox___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.isDefEqNoConstantApprox (boxed)
-        l_Lean_Meta_lambdaBoundedTelescope(O, O, O, O, O, O, O, u8) -> O; // Lean.Meta.lambdaBoundedTelescope def (Erased, Object, Object, Erased, Object, TObject, TObject, UInt8) : TObject
-        l_Lean_Meta_lambdaBoundedTelescope___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.lambdaBoundedTelescope (boxed)
-        l_Lean_Meta_lambdaBoundedTelescope___redArg(O, O, O, O, O, u8) -> O; // Lean.Meta.lambdaBoundedTelescope._redArg def (Object, Object, Object, TObject, TObject, UInt8) : TObject
-        l_Lean_Meta_lambdaBoundedTelescope___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.lambdaBoundedTelescope._redArg (boxed)
-        l_Lean_Meta_lambdaLetTelescope(O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.lambdaLetTelescope def (Erased, Object, Object, Erased, Object, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_lambdaLetTelescope___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.lambdaLetTelescope (boxed)
-        l_Lean_Meta_lambdaLetTelescope___redArg(O, O, O, O, u8, u8) -> O; // Lean.Meta.lambdaLetTelescope._redArg def (Object, Object, Object, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_lambdaLetTelescope___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.lambdaLetTelescope._redArg (boxed)
-        l_Lean_Meta_lambdaTelescope(O, O, O, O, O, O, u8) -> O; // Lean.Meta.lambdaTelescope def (Erased, Object, Object, Erased, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_lambdaTelescope___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.lambdaTelescope (boxed)
-        l_Lean_Meta_lambdaTelescope___redArg(O, O, O, O, u8) -> O; // Lean.Meta.lambdaTelescope._redArg def (Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_lambdaTelescope___redArg___boxed(O, O, O, O, O) -> O; // Lean.Meta.lambdaTelescope._redArg (boxed)
-        l_Lean_Meta_letBoundedTelescope(O, O, O, O, O, O, O, u8, u8, u8) -> O; // Lean.Meta.letBoundedTelescope def (Erased, Object, Object, Erased, Object, TObject, TObject, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_letBoundedTelescope___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.letBoundedTelescope (boxed)
-        l_Lean_Meta_letBoundedTelescope___redArg(O, O, O, O, O, u8, u8, u8) -> O; // Lean.Meta.letBoundedTelescope._redArg def (Object, Object, Object, TObject, TObject, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_letBoundedTelescope___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.letBoundedTelescope._redArg (boxed)
-        l_Lean_Meta_letTelescope(O, O, O, O, O, O, u8, u8, u8) -> O; // Lean.Meta.letTelescope def (Erased, Object, Object, Erased, Object, TObject, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_letTelescope___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.letTelescope (boxed)
-        l_Lean_Meta_letTelescope___redArg(O, O, O, O, u8, u8, u8) -> O; // Lean.Meta.letTelescope._redArg def (Object, Object, Object, TObject, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_letTelescope___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.letTelescope._redArg (boxed)
-        l_Lean_Meta_liftMetaM(O, O, O, O) -> O; // Lean.Meta.liftMetaM def (Erased, Erased, TObject, Object) : TObject
-        l_Lean_Meta_liftMetaM___redArg(O, O) -> O; // Lean.Meta.liftMetaM._redArg def (TObject, Object) : TObject
-        l_Lean_Meta_map1MetaM(O, O, O, O, O, O, O) -> O; // Lean.Meta.map1MetaM def (Erased, Erased, Object, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_map1MetaM___redArg(O, O, O, O) -> O; // Lean.Meta.map1MetaM._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_map2MetaM(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.map2MetaM def (Erased, Erased, Erased, Object, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_map2MetaM___redArg(O, O, O, O) -> O; // Lean.Meta.map2MetaM._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_map3MetaM(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.map3MetaM def (Erased, Erased, Erased, Erased, Object, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_map3MetaM___redArg(O, O, O, O) -> O; // Lean.Meta.map3MetaM._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_mapError(O, O, O, O, O, O) -> O; // Lean.Meta.mapError def (Erased, Erased, Object, Object, TObject, Object) : TObject
-        l_Lean_Meta_mapError___redArg(O, O, O, O) -> O; // Lean.Meta.mapError._redArg def (Object, Object, TObject, Object) : TObject
-        l_Lean_Meta_mapLambdaLetTelescope(O, O, O, O, O, O, u8, u8, u8) -> O; // Lean.Meta.mapLambdaLetTelescope def (Erased, Object, Object, TObject, Object, TObject, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_mapLambdaLetTelescope___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mapLambdaLetTelescope (boxed)
-        l_Lean_Meta_mapLambdaLetTelescope___redArg(O, O, O, O, O, u8, u8, u8) -> O; // Lean.Meta.mapLambdaLetTelescope._redArg def (Object, Object, TObject, Object, TObject, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_mapLambdaLetTelescope___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mapLambdaLetTelescope._redArg (boxed)
-        l_Lean_Meta_mapLetDecl(O, O, O, O, O, O, O, O, u8, u8, u8) -> O; // Lean.Meta.mapLetDecl def (Erased, Object, Object, TObject, TObject, Object, Object, TObject, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_mapLetDeclZeta(O, O, O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.mapLetDeclZeta def (Erased, Object, Object, TObject, TObject, Object, Object, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_mapLetDeclZeta___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mapLetDeclZeta (boxed)
-        l_Lean_Meta_mapLetDeclZeta___redArg(O, O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.mapLetDeclZeta._redArg def (Object, Object, TObject, TObject, Object, Object, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_mapLetDeclZeta___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mapLetDeclZeta._redArg (boxed)
-        l_Lean_Meta_mapLetDecl___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mapLetDecl (boxed)
-        l_Lean_Meta_mapLetDecl___redArg(O, O, O, O, O, O, O, u8, u8, u8) -> O; // Lean.Meta.mapLetDecl._redArg def (Object, Object, TObject, TObject, Object, Object, TObject, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_mapLetDecl___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mapLetDecl._redArg (boxed)
-        l_Lean_Meta_mapLetTelescope(O, O, O, O, O, O, u8, u8, u8, u8) -> O; // Lean.Meta.mapLetTelescope def (Erased, Object, Object, TObject, Object, TObject, UInt8, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_mapLetTelescope___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mapLetTelescope (boxed)
-        l_Lean_Meta_mapLetTelescope___redArg(O, O, O, O, O, u8, u8, u8, u8) -> O; // Lean.Meta.mapLetTelescope._redArg def (Object, Object, TObject, Object, TObject, UInt8, UInt8, UInt8, UInt8) : TObject
-        l_Lean_Meta_mapLetTelescope___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.mapLetTelescope._redArg (boxed)
-        l_Lean_Meta_mapMetaM(O, O, O, O, O, O) -> O; // Lean.Meta.mapMetaM def (Erased, Object, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_mapMetaM___redArg(O, O, O, O) -> O; // Lean.Meta.mapMetaM._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_orElse(O, O, O, O, O, O, O) -> O; // Lean.Meta.orElse def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_orElse___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.orElse (boxed)
-        l_Lean_Meta_orElse___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.orElse._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_orElse___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.orElse._redArg (boxed)
-        l_Lean_Meta_orelseMergeErrors(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.orelseMergeErrors def (Erased, Erased, Object, Object, TObject, TObject, Object, Object) : TObject
-        l_Lean_Meta_orelseMergeErrors___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.orelseMergeErrors._redArg def (Object, Object, TObject, TObject, Object, Object) : TObject
-        l_Lean_Meta_prependError(O, O, O, O, O, O) -> O; // Lean.Meta.prependError def (Erased, Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_prependError___redArg(O, O, O, O) -> O; // Lean.Meta.prependError._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_savingCache(O, O, O, O, O) -> O; // Lean.Meta.savingCache def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_savingCache___redArg(O, O, O) -> O; // Lean.Meta.savingCache._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withAssignableSyntheticOpaque(O, O, O, O, O) -> O; // Lean.Meta.withAssignableSyntheticOpaque def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withAssignableSyntheticOpaque___redArg(O, O, O) -> O; // Lean.Meta.withAssignableSyntheticOpaque._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withAtLeastTransparency(O, O, O, O, u8, O) -> O; // Lean.Meta.withAtLeastTransparency def (Erased, Object, Object, Erased, UInt8, TObject) : TObject
-        l_Lean_Meta_withAtLeastTransparency___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.withAtLeastTransparency (boxed)
-        l_Lean_Meta_withAtLeastTransparency___redArg(O, O, u8, O) -> O; // Lean.Meta.withAtLeastTransparency._redArg def (Object, Object, UInt8, TObject) : TObject
-        l_Lean_Meta_withAtLeastTransparency___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.withAtLeastTransparency._redArg (boxed)
-        l_Lean_Meta_withAuxDecl(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withAuxDecl def (Erased, Object, Object, Erased, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Meta_withAuxDecl___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.withAuxDecl._redArg def (Object, Object, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Meta_withCanUnfoldAtMatcherPred(O, O, O, O, O) -> O; // Lean.Meta.withCanUnfoldAtMatcherPred def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withCanUnfoldAtMatcherPred___redArg(O, O, O) -> O; // Lean.Meta.withCanUnfoldAtMatcherPred._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withCanUnfoldPred(O, O, O, O, O, O) -> O; // Lean.Meta.withCanUnfoldPred def (Erased, Object, Object, Erased, Object, TObject) : TObject
-        l_Lean_Meta_withCanUnfoldPred___redArg(O, O, O, O) -> O; // Lean.Meta.withCanUnfoldPred._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_withConfig(O, O, O, O, O, O) -> O; // Lean.Meta.withConfig def (Erased, Object, Object, Erased, Object, TObject) : TObject
-        l_Lean_Meta_withConfigWithKey(O, O, O, O, O, O) -> O; // Lean.Meta.withConfigWithKey def (Erased, Object, Object, Erased, Object, TObject) : TObject
-        l_Lean_Meta_withConfigWithKey___redArg(O, O, O, O) -> O; // Lean.Meta.withConfigWithKey._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_withConfig___redArg(O, O, O, O) -> O; // Lean.Meta.withConfig._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_withDefault(O, O, O, O, O) -> O; // Lean.Meta.withDefault def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withDefault___redArg(O, O, O) -> O; // Lean.Meta.withDefault._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withErasedFVars(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withErasedFVars def (Erased, Object, Object, Erased, TObject, TObject, Object, TObject) : TObject
-        l_Lean_Meta_withErasedFVars___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.withErasedFVars._redArg def (Object, Object, TObject, TObject, Object, TObject) : TObject
-        l_Lean_Meta_withExistingLocalDecls(O, O, O, O, O, O) -> O; // Lean.Meta.withExistingLocalDecls def (Erased, Object, Object, Erased, TObject, TObject) : TObject
-        l_Lean_Meta_withExistingLocalDecls___redArg(O, O, O, O) -> O; // Lean.Meta.withExistingLocalDecls._redArg def (Object, Object, TObject, TObject) : TObject
-        l_Lean_Meta_withFreshCache(O, O, O, O, O) -> O; // Lean.Meta.withFreshCache def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withFreshCache___redArg(O, O, O) -> O; // Lean.Meta.withFreshCache._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withImplicit(O, O, O, O, O) -> O; // Lean.Meta.withImplicit def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withImplicitBinderInfos(O, O, O, O, O, O) -> O; // Lean.Meta.withImplicitBinderInfos def (Erased, Object, Object, Erased, Object, TObject) : TObject
-        l_Lean_Meta_withImplicitBinderInfos___redArg(O, O, O, O) -> O; // Lean.Meta.withImplicitBinderInfos._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_withImplicit___redArg(O, O, O) -> O; // Lean.Meta.withImplicit._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withInTypeClassResolution(O, O, O, O, O) -> O; // Lean.Meta.withInTypeClassResolution def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withInTypeClassResolution___redArg(O, O, O) -> O; // Lean.Meta.withInTypeClassResolution._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withIncRecDepth(O, O, O, O, O) -> O; // Lean.Meta.withIncRecDepth def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withIncRecDepth___redArg(O, O, O) -> O; // Lean.Meta.withIncRecDepth._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withIncSynthPending(O, O, O, O, O) -> O; // Lean.Meta.withIncSynthPending def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withIncSynthPending___redArg(O, O, O) -> O; // Lean.Meta.withIncSynthPending._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withLCtx(O, O, O, O, O, O, O) -> O; // Lean.Meta.withLCtx def (Erased, Object, Object, Erased, Object, Object, TObject) : TObject
-        l_Lean_Meta_withLCtx___redArg(O, O, O, O, O) -> O; // Lean.Meta.withLCtx._redArg def (Object, Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_withLCtx_x27(O, O, O, O, O, O) -> O; // Lean.Meta.withLCtx' def (Erased, Object, Object, Erased, Object, TObject) : TObject
-        l_Lean_Meta_withLCtx_x27___redArg(O, O, O, O) -> O; // Lean.Meta.withLCtx'._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_withLetDecl(O, O, O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.withLetDecl def (Erased, Object, Object, Erased, TObject, Object, Object, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_withLetDecl___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withLetDecl (boxed)
-        l_Lean_Meta_withLetDecl___redArg(O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.withLetDecl._redArg def (Object, Object, TObject, Object, Object, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_withLetDecl___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withLetDecl._redArg (boxed)
-        l_Lean_Meta_withLocalDecl(O, O, O, O, O, u8, O, O, u8) -> O; // Lean.Meta.withLocalDecl def (Erased, Object, Object, Erased, TObject, UInt8, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_withLocalDeclD(O, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclD def (Erased, Object, Object, Erased, TObject, Object, TObject) : TObject
-        l_Lean_Meta_withLocalDeclD___redArg(O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclD._redArg def (Object, Object, TObject, Object, TObject) : TObject
-        l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate(O, O, u8, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclNoLocalInstanceUpdate def (Erased, TObject, UInt8, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclNoLocalInstanceUpdate (boxed)
-        l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___redArg(O, u8, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclNoLocalInstanceUpdate._redArg def (TObject, UInt8, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclNoLocalInstanceUpdate._redArg (boxed)
-        l_Lean_Meta_withLocalDecl___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDecl (boxed)
-        l_Lean_Meta_withLocalDecl___redArg(O, O, O, u8, O, O, u8) -> O; // Lean.Meta.withLocalDecl._redArg def (Object, Object, TObject, UInt8, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_withLocalDecl___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDecl._redArg (boxed)
-        l_Lean_Meta_withLocalDecls(O, O, O, O, O, O, O, u8) -> O; // Lean.Meta.withLocalDecls def (Erased, Object, Object, Erased, @& TObject, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_withLocalDeclsD(O, O, O, O, O, O, O, u8) -> O; // Lean.Meta.withLocalDeclsD def (Erased, Object, Object, Erased, @& TObject, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_withLocalDeclsDND(O, O, O, O, O, O, O, u8) -> O; // Lean.Meta.withLocalDeclsDND def (Erased, Object, Object, Erased, @& TObject, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_withLocalDeclsDND___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclsDND (boxed)
-        l_Lean_Meta_withLocalDeclsDND___redArg(O, O, O, O, u8) -> O; // Lean.Meta.withLocalDeclsDND._redArg def (Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_withLocalDeclsDND___redArg___boxed(O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclsDND._redArg (boxed)
-        l_Lean_Meta_withLocalDeclsD___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclsD (boxed)
-        l_Lean_Meta_withLocalDeclsD___redArg(O, O, O, O, u8) -> O; // Lean.Meta.withLocalDeclsD._redArg def (Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_withLocalDeclsD___redArg___boxed(O, O, O, O, O) -> O; // Lean.Meta.withLocalDeclsD._redArg (boxed)
-        l_Lean_Meta_withLocalDecls___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withLocalDecls (boxed)
-        l_Lean_Meta_withLocalDecls___redArg(O, O, O, O, u8) -> O; // Lean.Meta.withLocalDecls._redArg def (Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_withLocalDecls___redArg___boxed(O, O, O, O, O) -> O; // Lean.Meta.withLocalDecls._redArg (boxed)
-        l_Lean_Meta_withLocalInstances(O, O, O, O, O, O) -> O; // Lean.Meta.withLocalInstances def (Erased, Object, Object, Erased, TObject, TObject) : TObject
-        l_Lean_Meta_withLocalInstances___redArg(O, O, O, O) -> O; // Lean.Meta.withLocalInstances._redArg def (Object, Object, TObject, TObject) : TObject
-        l_Lean_Meta_withMCtx(O, O, O, O, O, O) -> O; // Lean.Meta.withMCtx def (Erased, Object, Object, Erased, Object, TObject) : TObject
-        l_Lean_Meta_withMCtx___redArg(O, O, O, O) -> O; // Lean.Meta.withMCtx._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_withNewBinderInfos(O, O, O, O, O, O) -> O; // Lean.Meta.withNewBinderInfos def (Erased, Object, Object, Erased, Object, TObject) : TObject
-        l_Lean_Meta_withNewBinderInfos___redArg(O, O, O, O) -> O; // Lean.Meta.withNewBinderInfos._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_withNewLocalInstance(O, O, O, O, O, O, O) -> O; // Lean.Meta.withNewLocalInstance def (Erased, Object, Object, Erased, TObject, Object, TObject) : TObject
-        l_Lean_Meta_withNewLocalInstance___redArg(O, O, O, O, O) -> O; // Lean.Meta.withNewLocalInstance._redArg def (Object, Object, TObject, Object, TObject) : TObject
-        l_Lean_Meta_withNewLocalInstances(O, O, O, O, O, O, O) -> O; // Lean.Meta.withNewLocalInstances def (Erased, Object, Object, Erased, Object, TObject, TObject) : TObject
-        l_Lean_Meta_withNewLocalInstances___redArg(O, O, O, O, O) -> O; // Lean.Meta.withNewLocalInstances._redArg def (Object, Object, Object, TObject, TObject) : TObject
-        l_Lean_Meta_withNewMCtxDepth(O, O, O, O, O, u8) -> O; // Lean.Meta.withNewMCtxDepth def (Erased, Object, Object, Erased, TObject, UInt8) : TObject
-        l_Lean_Meta_withNewMCtxDepth___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.withNewMCtxDepth (boxed)
-        l_Lean_Meta_withNewMCtxDepth___redArg(O, O, O, u8) -> O; // Lean.Meta.withNewMCtxDepth._redArg def (Object, Object, TObject, UInt8) : TObject
-        l_Lean_Meta_withNewMCtxDepth___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.withNewMCtxDepth._redArg (boxed)
-        l_Lean_Meta_withPrimedNames(O, O, O, O, O, O) -> O; // Lean.Meta.withPrimedNames def (Erased, Object, Object, Erased, Object, TObject) : TObject
-        l_Lean_Meta_withPrimedNames___redArg(O, O, O, O) -> O; // Lean.Meta.withPrimedNames._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_withReducible(O, O, O, O, O) -> O; // Lean.Meta.withReducible def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withReducibleAndInstances(O, O, O, O, O) -> O; // Lean.Meta.withReducibleAndInstances def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withReducibleAndInstances___redArg(O, O, O) -> O; // Lean.Meta.withReducibleAndInstances._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withReducible___redArg(O, O, O) -> O; // Lean.Meta.withReducible._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withReplaceFVarId(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withReplaceFVarId def (Erased, TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_withReplaceFVarId___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withReplaceFVarId (boxed)
-        l_Lean_Meta_withReplaceFVarId___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.withReplaceFVarId._redArg def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_withReplaceFVarId___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withReplaceFVarId._redArg (boxed)
-        l_Lean_Meta_withTrackingZetaDelta(O, O, O, O, O) -> O; // Lean.Meta.withTrackingZetaDelta def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withTrackingZetaDeltaSet(O, O, O, O, O, O) -> O; // Lean.Meta.withTrackingZetaDeltaSet def (Erased, Object, Object, Erased, TObject, TObject) : TObject
-        l_Lean_Meta_withTrackingZetaDeltaSet___redArg(O, O, O, O) -> O; // Lean.Meta.withTrackingZetaDeltaSet._redArg def (Object, Object, TObject, TObject) : TObject
-        l_Lean_Meta_withTrackingZetaDelta___redArg(O, O, O) -> O; // Lean.Meta.withTrackingZetaDelta._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withTransparency(O, O, O, O, u8, O) -> O; // Lean.Meta.withTransparency def (Erased, Object, Object, Erased, UInt8, TObject) : TObject
-        l_Lean_Meta_withTransparency___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.withTransparency (boxed)
-        l_Lean_Meta_withTransparency___redArg(O, O, u8, O) -> O; // Lean.Meta.withTransparency._redArg def (Object, Object, UInt8, TObject) : TObject
-        l_Lean_Meta_withTransparency___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.withTransparency._redArg (boxed)
-        l_Lean_Meta_withZetaDeltaSet(O, O, O, O, O, O) -> O; // Lean.Meta.withZetaDeltaSet def (Erased, Object, Object, Erased, TObject, TObject) : TObject
-        l_Lean_Meta_withZetaDeltaSet___redArg(O, O, O, O) -> O; // Lean.Meta.withZetaDeltaSet._redArg def (Object, Object, TObject, TObject) : TObject
-        l_Lean_Meta_withoutModifyingMCtx(O, O, O, O, O) -> O; // Lean.Meta.withoutModifyingMCtx def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withoutModifyingMCtx___redArg(O, O, O) -> O; // Lean.Meta.withoutModifyingMCtx._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_withoutProofIrrelevance(O, O, O, O, O) -> O; // Lean.Meta.withoutProofIrrelevance def (Erased, Object, Object, Erased, TObject) : TObject
-        l_Lean_Meta_withoutProofIrrelevance___redArg(O, O, O) -> O; // Lean.Meta.withoutProofIrrelevance._redArg def (Object, Object, TObject) : TObject
         l___private_Lean_Meta_Basic_0__Lean_Meta_realizeValue_realizeAndReport___boxed(O, O, O, O, O) -> O; // _private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport (boxed)
     ];
     extern_boxed [
@@ -1678,6 +1480,324 @@ lean_obj::export! {
         fn l_Lean_Meta_realizeConst(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_realizeConst___boxed;
     }
+    port "Lean.Meta.instantiateLambdaWithParamInfos" = crate::basic_misc::exports::instantiate_lambda_with_param_infos {
+        fn l_Lean_Meta_instantiateLambdaWithParamInfos(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::basic::ExprParamInfo>, lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_instantiateLambdaWithParamInfos___boxed;
+    }
+    port "Lean.Meta.orElse" = crate::basic_misc::exports::or_else {
+        fn l_Lean_Meta_orElse(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_orElse___boxed;
+        red_arg l_Lean_Meta_orElse___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_orElse___redArg___boxed;
+    }
+    port "Lean.Meta.checkpointDefEq" = crate::meta_basic::exports::checkpoint_def_eq_e {
+        fn l_Lean_Meta_checkpointDefEq(x0: lean_obj::Obj, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_checkpointDefEq___boxed;
+    }
+    port "Lean.Meta.MetaM.run" = crate::basic_misc::exports::meta_m_run {
+        fn l_Lean_Meta_MetaM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::basic::Context, x3: lean_types::lean::meta::basic::State, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::basic::State> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_MetaM_run___boxed;
+        red_arg l_Lean_Meta_MetaM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_run___redArg___boxed;
+    }
+    port "Lean.Meta.MetaM.run'" = crate::basic_misc::exports::meta_m_run_prime {
+        fn l_Lean_Meta_MetaM_run_x27(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::basic::Context, x3: lean_types::lean::meta::basic::State, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_MetaM_run_x27___boxed;
+        red_arg l_Lean_Meta_MetaM_run_x27___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_run_x27___redArg___boxed;
+    }
+    port "Lean.Meta.withLCtx" = crate::generic::with_lctx {
+        fn l_Lean_Meta_withLCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::local_context::LocalContext, x5: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withLCtx___redArg(x1, x2, x4, x5, x6);
+    }
+    port "Lean.Meta.withLCtx'" = crate::generic::with_lctx_prime {
+        fn l_Lean_Meta_withLCtx_x27(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::local_context::LocalContext, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withLCtx_x27___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withMCtx" = crate::generic::with_mctx {
+        fn l_Lean_Meta_withMCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::metavar_context::MetavarContext, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withMCtx___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withNewMCtxDepth" = crate::generic::with_new_mctx_depth {
+        fn l_Lean_Meta_withNewMCtxDepth(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withNewMCtxDepth___boxed;
+        red_arg l_Lean_Meta_withNewMCtxDepth___redArg(x1, x2, x4, x5) boxed l_Lean_Meta_withNewMCtxDepth___redArg___boxed;
+    }
+    port "Lean.Meta.withLocalInstances" = crate::generic::with_local_instances {
+        fn l_Lean_Meta_withLocalInstances(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::List<lean_types::lean::local_context::LocalDecl>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withLocalInstances___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withIncRecDepth" = crate::generic::with_inc_rec_depth {
+        fn l_Lean_Meta_withIncRecDepth(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withIncRecDepth___redArg(x1, x2, x4);
+    }
+    port "Lean.MVarId.withContext" = crate::generic::mvar_id_with_context {
+        fn l_Lean_MVarId_withContext(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::MVarId, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MVarId_withContext___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withLocalDecl" = crate::generic::with_local_decl {
+        fn l_Lean_Meta_withLocalDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: u8 as lean_types::lean::expr::BinderInfo, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withLocalDecl___boxed;
+        red_arg l_Lean_Meta_withLocalDecl___redArg(x1, x2, x4, x5, x6, x7, x8) boxed l_Lean_Meta_withLocalDecl___redArg___boxed;
+    }
+    port "Lean.Meta.withLocalDeclD" = crate::generic::with_local_decl_d {
+        fn l_Lean_Meta_withLocalDeclD(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withLocalDeclD___redArg(x1, x2, x4, x5, x6);
+    }
+    port "Lean.Meta.withLetDecl" = crate::generic::with_let_decl {
+        fn l_Lean_Meta_withLetDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: bool, x9: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withLetDecl___boxed;
+        red_arg l_Lean_Meta_withLetDecl___redArg(x1, x2, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_withLetDecl___redArg___boxed;
+    }
+    port "Lean.Meta.withNewLocalInstance" = crate::generic::with_new_local_instance {
+        fn l_Lean_Meta_withNewLocalInstance(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withNewLocalInstance___redArg(x1, x2, x4, x5, x6);
+    }
+    port "Lean.Meta.withNewLocalInstances" = crate::generic::with_new_local_instances {
+        fn l_Lean_Meta_withNewLocalInstances(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::Nat, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withNewLocalInstances___redArg(x1, x2, x4, x5, x6);
+    }
+    port "Lean.Meta.withTransparency" = crate::generic::with_transparency {
+        fn l_Lean_Meta_withTransparency(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: u8 as lean_types::init::meta_types::TransparencyMode, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withTransparency___boxed;
+        red_arg l_Lean_Meta_withTransparency___redArg(x1, x2, x4, x5) boxed l_Lean_Meta_withTransparency___redArg___boxed;
+    }
+    port "Lean.Meta.withDefault" = crate::generic::with_default {
+        fn l_Lean_Meta_withDefault(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withDefault___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withReducible" = crate::generic::with_reducible {
+        fn l_Lean_Meta_withReducible(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withReducible___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withReducibleAndInstances" = crate::generic::with_reducible_and_instances {
+        fn l_Lean_Meta_withReducibleAndInstances(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withReducibleAndInstances___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withImplicit" = crate::generic::with_implicit {
+        fn l_Lean_Meta_withImplicit(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withImplicit___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withAtLeastTransparency" = crate::generic::with_at_least_transparency {
+        fn l_Lean_Meta_withAtLeastTransparency(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: u8 as lean_types::init::meta_types::TransparencyMode, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withAtLeastTransparency___boxed;
+        red_arg l_Lean_Meta_withAtLeastTransparency___redArg(x1, x2, x4, x5) boxed l_Lean_Meta_withAtLeastTransparency___redArg___boxed;
+    }
+    port "Lean.Meta.withConfig" = crate::generic::with_config {
+        fn l_Lean_Meta_withConfig(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withConfig___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withConfigWithKey" = crate::generic::with_config_with_key {
+        fn l_Lean_Meta_withConfigWithKey(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::meta::basic::ConfigWithKey, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withConfigWithKey___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withoutProofIrrelevance" = crate::generic::without_proof_irrelevance {
+        fn l_Lean_Meta_withoutProofIrrelevance(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withoutProofIrrelevance___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withAssignableSyntheticOpaque" = crate::generic::with_assignable_synthetic_opaque {
+        fn l_Lean_Meta_withAssignableSyntheticOpaque(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withAssignableSyntheticOpaque___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.approxDefEq" = crate::generic::approx_def_eq {
+        fn l_Lean_Meta_approxDefEq(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_approxDefEq___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.fullApproxDefEq" = crate::generic::full_approx_def_eq {
+        fn l_Lean_Meta_fullApproxDefEq(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_fullApproxDefEq___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withTrackingZetaDelta" = crate::generic::with_tracking_zeta_delta {
+        fn l_Lean_Meta_withTrackingZetaDelta(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withTrackingZetaDelta___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withFreshCache" = crate::generic::with_fresh_cache {
+        fn l_Lean_Meta_withFreshCache(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withFreshCache___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.savingCache" = crate::generic::saving_cache {
+        fn l_Lean_Meta_savingCache(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_savingCache___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withCanUnfoldPred" = crate::generic::with_can_unfold_pred {
+        fn l_Lean_Meta_withCanUnfoldPred(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withCanUnfoldPred___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withCanUnfoldAtMatcherPred" = crate::generic::with_can_unfold_at_matcher_pred {
+        fn l_Lean_Meta_withCanUnfoldAtMatcherPred(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withCanUnfoldAtMatcherPred___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withIncSynthPending" = crate::generic::with_inc_synth_pending {
+        fn l_Lean_Meta_withIncSynthPending(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withIncSynthPending___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withInTypeClassResolution" = crate::generic::with_in_type_class_resolution {
+        fn l_Lean_Meta_withInTypeClassResolution(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withInTypeClassResolution___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.mapMetaM" = crate::generic::map_meta_m_e {
+        fn l_Lean_Meta_mapMetaM(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_mapMetaM___redArg(x1, x2, x3, x5);
+    }
+    port "Lean.Meta.map1MetaM" = crate::generic::map1_meta_m_e {
+        fn l_Lean_Meta_map1MetaM(x0: _ O, x1: _ O, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: _ O, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_map1MetaM___redArg(x2, x3, x4, x6);
+    }
+    port "Lean.Meta.map2MetaM" = crate::generic::map2_meta_m_e {
+        fn l_Lean_Meta_map2MetaM(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_obj::Obj, x6: _ O, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_map2MetaM___redArg(x3, x4, x5, x7);
+    }
+    port "Lean.Meta.map3MetaM" = crate::generic::map3_meta_m_e {
+        fn l_Lean_Meta_map3MetaM(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x5: lean_types::init::prelude::Monad<lean_obj::Obj>, x6: lean_obj::Obj, x7: _ O, x8: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_map3MetaM___redArg(x4, x5, x6, x8);
+    }
+    port "Lean.Meta.mapError" = crate::generic::map_error {
+        fn l_Lean_Meta_mapError(x0: _ O, x1: _ O, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_mapError___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.Meta.prependError" = crate::generic::prepend_error {
+        fn l_Lean_Meta_prependError(x0: _ O, x1: _ O, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::message::MessageData, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_prependError___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.Meta.orelseMergeErrors" = crate::generic::orelse_merge_errors {
+        fn l_Lean_Meta_orelseMergeErrors(x0: _ O, x1: _ O, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_orelseMergeErrors___redArg(x2, x3, x4, x5, x6, x7);
+    }
+    port "Lean.Meta.liftMetaM" = crate::generic::lift_meta_m {
+        fn l_Lean_Meta_liftMetaM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_liftMetaM___redArg(x2, x3);
+    }
+    port "Lean.Meta.forallTelescope" = crate::generic::forall_telescope {
+        fn l_Lean_Meta_forallTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_forallTelescope___boxed;
+        red_arg l_Lean_Meta_forallTelescope___redArg(x1, x2, x4, x5, x6) boxed l_Lean_Meta_forallTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.forallTelescopeReducing" = crate::generic::forall_telescope_reducing {
+        fn l_Lean_Meta_forallTelescopeReducing(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_forallTelescopeReducing___boxed;
+        red_arg l_Lean_Meta_forallTelescopeReducing___redArg(x1, x2, x4, x5, x6, x7) boxed l_Lean_Meta_forallTelescopeReducing___redArg___boxed;
+    }
+    port "Lean.Meta.forallBoundedTelescope" = crate::generic::forall_bounded_telescope {
+        fn l_Lean_Meta_forallBoundedTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_types::Option<lean_obj::Nat>, x6: lean_obj::Obj, x7: bool, x8: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_forallBoundedTelescope___boxed;
+        red_arg l_Lean_Meta_forallBoundedTelescope___redArg(x1, x2, x4, x5, x6, x7, x8) boxed l_Lean_Meta_forallBoundedTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.lambdaTelescope" = crate::generic::lambda_telescope {
+        fn l_Lean_Meta_lambdaTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_lambdaTelescope___boxed;
+        red_arg l_Lean_Meta_lambdaTelescope___redArg(x1, x2, x4, x5, x6) boxed l_Lean_Meta_lambdaTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.lambdaBoundedTelescope" = crate::generic::lambda_bounded_telescope {
+        fn l_Lean_Meta_lambdaBoundedTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Nat, x6: lean_obj::Obj, x7: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_lambdaBoundedTelescope___boxed;
+        red_arg l_Lean_Meta_lambdaBoundedTelescope___redArg(x1, x2, x4, x5, x6, x7) boxed l_Lean_Meta_lambdaBoundedTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.lambdaLetTelescope" = crate::generic::lambda_let_telescope {
+        fn l_Lean_Meta_lambdaLetTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_lambdaLetTelescope___boxed;
+        red_arg l_Lean_Meta_lambdaLetTelescope___redArg(x1, x2, x4, x5, x6, x7) boxed l_Lean_Meta_lambdaLetTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.letTelescope" = crate::generic::let_telescope {
+        fn l_Lean_Meta_letTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool, x8: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_letTelescope___boxed;
+        red_arg l_Lean_Meta_letTelescope___redArg(x1, x2, x4, x5, x6, x7, x8) boxed l_Lean_Meta_letTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.letBoundedTelescope" = crate::generic::let_bounded_telescope {
+        fn l_Lean_Meta_letBoundedTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_types::Option<lean_obj::Nat>, x6: lean_obj::Obj, x7: bool, x8: bool, x9: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_letBoundedTelescope___boxed;
+        red_arg l_Lean_Meta_letBoundedTelescope___redArg(x1, x2, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_letBoundedTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.mapLetDecl" = crate::generic::map_let_decl {
+        fn l_Lean_Meta_mapLetDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: bool, x9: u8 as lean_types::lean::local_context::LocalDeclKind, x10: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_mapLetDecl___boxed;
+        red_arg l_Lean_Meta_mapLetDecl___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10) boxed l_Lean_Meta_mapLetDecl___redArg___boxed;
+    }
+    port "Lean.Meta.mapLetDeclZeta" = crate::generic::map_let_decl_zeta {
+        fn l_Lean_Meta_mapLetDeclZeta(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: bool, x9: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
+        boxed l_Lean_Meta_mapLetDeclZeta___boxed;
+        red_arg l_Lean_Meta_mapLetDeclZeta___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_mapLetDeclZeta___redArg___boxed;
+    }
+    port "Lean.Meta.mapLetTelescope" = crate::generic::map_let_telescope {
+        fn l_Lean_Meta_mapLetTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool, x8: bool, x9: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_mapLetTelescope___boxed;
+        red_arg l_Lean_Meta_mapLetTelescope___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_mapLetTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.mapLambdaLetTelescope" = crate::generic::map_lambda_let_telescope {
+        fn l_Lean_Meta_mapLambdaLetTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool, x8: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_mapLambdaLetTelescope___boxed;
+        red_arg l_Lean_Meta_mapLambdaLetTelescope___redArg(x1, x2, x3, x4, x5, x6, x7, x8) boxed l_Lean_Meta_mapLambdaLetTelescope___redArg___boxed;
+    }
+    port "Lean.Meta.withAuxDecl" = crate::generic::with_aux_decl {
+        fn l_Lean_Meta_withAuxDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::init::prelude::Name, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withAuxDecl___redArg(x1, x2, x4, x5, x6, x7);
+    }
+    port "Lean.Meta.withExistingLocalDecls" = crate::generic::with_existing_local_decls {
+        fn l_Lean_Meta_withExistingLocalDecls(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::List<lean_types::lean::local_context::LocalDecl>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withExistingLocalDecls___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withNewBinderInfos" = crate::generic::with_new_binder_infos {
+        fn l_Lean_Meta_withNewBinderInfos(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withNewBinderInfos___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withImplicitBinderInfos" = crate::generic::with_implicit_binder_infos {
+        fn l_Lean_Meta_withImplicitBinderInfos(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withImplicitBinderInfos___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withPrimedNames" = crate::generic::with_primed_names {
+        fn l_Lean_Meta_withPrimedNames(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withPrimedNames___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withTrackingZetaDeltaSet" = crate::generic::with_tracking_zeta_delta_set {
+        fn l_Lean_Meta_withTrackingZetaDeltaSet(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withTrackingZetaDeltaSet___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withZetaDeltaSet" = crate::generic::with_zeta_delta_set {
+        fn l_Lean_Meta_withZetaDeltaSet(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withZetaDeltaSet___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Meta.withoutModifyingMCtx" = crate::generic::without_modifying_mctx {
+        fn l_Lean_Meta_withoutModifyingMCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withoutModifyingMCtx___redArg(x1, x2, x4);
+    }
+    port "Lean.Meta.withReplaceFVarId" = crate::generic::with_replace_fvar_id {
+        fn l_Lean_Meta_withReplaceFVarId(x0: _ O, x1: lean_types::lean::expr::FVarId, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withReplaceFVarId___boxed;
+        red_arg l_Lean_Meta_withReplaceFVarId___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_withReplaceFVarId___redArg___boxed;
+    }
+    port "Lean.Meta.isDefEqNoConstantApprox" = crate::generic::is_def_eq_no_constant_approx {
+        fn l_Lean_Meta_isDefEqNoConstantApprox(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isDefEqNoConstantApprox___boxed;
+    }
+    port "Lean.Meta.withErasedFVars" = crate::generic::with_erased_fvars {
+        fn l_Lean_Meta_withErasedFVars(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::local_context::MonadLCtx<lean_obj::Obj>, x5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::LArray<lean_types::lean::expr::FVarId>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_withErasedFVars___redArg(x1, x2, x4, x5, x6, x7);
+    }
+    port "Lean.Meta.withLocalDecls" = crate::generic::with_local_decls {
+        fn l_Lean_Meta_withLocalDecls(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_types::Boxed<lean_types::lean::expr::BinderInfo>, lean_obj::Obj>>>, x6: lean_obj::Obj, x7: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withLocalDecls___boxed;
+        red_arg l_Lean_Meta_withLocalDecls___redArg(x1, x2, x5, x6, x7) boxed l_Lean_Meta_withLocalDecls___redArg___boxed;
+    }
+    port "Lean.Meta.withLocalDeclsD" = crate::generic::with_local_decls_d {
+        fn l_Lean_Meta_withLocalDeclsD(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Obj>>, x6: lean_obj::Obj, x7: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withLocalDeclsD___boxed;
+        red_arg l_Lean_Meta_withLocalDeclsD___redArg(x1, x2, x5, x6, x7) boxed l_Lean_Meta_withLocalDeclsD___redArg___boxed;
+    }
+    port "Lean.Meta.withLocalDeclsDND" = crate::generic::with_local_decls_dnd {
+        fn l_Lean_Meta_withLocalDeclsDND(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>>, x6: lean_obj::Obj, x7: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
+        boxed l_Lean_Meta_withLocalDeclsDND___boxed;
+        red_arg l_Lean_Meta_withLocalDeclsDND___redArg(x1, x2, x5, x6, x7) boxed l_Lean_Meta_withLocalDeclsDND___redArg___boxed;
+    }
+    port "Lean.MVarId.freshenLCtxUserNamesSinceIdx" = crate::generic::freshen_lctx_user_names_since_idx {
+        fn l_Lean_MVarId_freshenLCtxUserNamesSinceIdx(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::MVarId, x5: lean_obj::Nat) -> lean_obj::Obj;
+        red_arg l_Lean_MVarId_freshenLCtxUserNamesSinceIdx___redArg(x1, x2, x3, x4, x5);
+    }
+    port "Lean.Meta.MetaM.toIO" = crate::basic_misc::exports::meta_m_to_io {
+        fn l_Lean_Meta_MetaM_toIO(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::core_m::State, x4: lean_types::lean::meta::basic::Context, x5: lean_types::lean::meta::basic::State, x6: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::Prod<lean_types::lean::core_m::State, lean_types::lean::meta::basic::State>>;
+        boxed l_Lean_Meta_MetaM_toIO___boxed;
+        red_arg l_Lean_Meta_MetaM_toIO___redArg(x1, x2, x3, x4, x5, void) boxed l_Lean_Meta_MetaM_toIO___redArg___boxed;
+    }
+    port "Lean.Meta.withLocalDeclNoLocalInstanceUpdate" = crate::basic_misc::exports::with_local_decl_no_local_instance_update {
+        fn l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate(x0: _ O, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::expr::BinderInfo, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___boxed;
+        red_arg l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1776,10 +1896,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sorry, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Lean_OriginalConstKind] meta [];
     forward [
-        l_Lean_Meta_throwLetTypeMismatchMessage(O, O, O, O, O, O) -> O; // Lean.Meta.throwLetTypeMismatchMessage def (Erased, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_throwLetTypeMismatchMessage___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.throwLetTypeMismatchMessage (boxed)
-        l_Lean_Meta_throwLetTypeMismatchMessage___redArg(O, O, O, O, O) -> O; // Lean.Meta.throwLetTypeMismatchMessage._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_throwLetTypeMismatchMessage___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.throwLetTypeMismatchMessage._redArg (boxed)
         l_Lean_Meta_withInstancesTypeCheckNote(O, O, O, O, O, O) -> O; // Lean.Meta.withInstancesTypeCheckNote def (Erased, Erased, Object, Object, Object, TObject) : TObject
         l_Lean_Meta_withInstancesTypeCheckNote___redArg(O, O, O, O) -> O; // Lean.Meta.withInstancesTypeCheckNote._redArg def (Object, Object, Object, TObject) : TObject
     ];
@@ -1839,6 +1955,11 @@ lean_obj::export! {
     port "Lean.Meta.checkWithKernel" = crate::check::exports::check_with_kernel {
         fn l_Lean_Meta_checkWithKernel(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_checkWithKernel___boxed;
+    }
+    port "Lean.Meta.throwLetTypeMismatchMessage" = crate::check::exports::throw_let_type_mismatch_message {
+        fn l_Lean_Meta_throwLetTypeMismatchMessage(x0: _ O, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_throwLetTypeMismatchMessage___boxed;
+        red_arg l_Lean_Meta_throwLetTypeMismatchMessage___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_throwLetTypeMismatchMessage___redArg___boxed;
     }
 }
 
@@ -2363,8 +2484,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_PrettyPrinter] meta [];
     forward [
-        l_Lean_Meta_DiagSummary_isEmpty(O) -> u8; // Lean.Meta.DiagSummary.isEmpty def (@& Object) : UInt8
-        l_Lean_Meta_DiagSummary_isEmpty___boxed(O) -> O; // Lean.Meta.DiagSummary.isEmpty (boxed)
     ];
     aliases [l_Lean_Meta_instInhabitedDiagSummary, l_Lean_Meta_instInhabitedDiagSummary_default];
     globals [];
@@ -2406,6 +2525,10 @@ lean_obj::export! {
     port "Lean.Meta.mkDiagSynthPendingFailure" = crate::diagnostics::exports::mk_diag_synth_pending_failure {
         fn l_Lean_Meta_mkDiagSynthPendingFailure(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::diagnostics::DiagSummary via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkDiagSynthPendingFailure___boxed;
+    }
+    port "Lean.Meta.DiagSummary.isEmpty" = crate::diagnostics::exports::diag_summary_is_empty {
+        fn l_Lean_Meta_DiagSummary_isEmpty(x0: &lean_types::lean::meta::diagnostics::DiagSummary) -> bool;
+        boxed l_Lean_Meta_DiagSummary_isEmpty___boxed;
     }
 }
 
@@ -2500,13 +2623,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_DiscrTree_Util, runtime_initialize_Lean_Meta_WHNF] meta [];
     forward [
-        l_Lean_Meta_DiscrTree_Key_arity(O) -> O; // Lean.Meta.DiscrTree.Key.arity def (@& TObject) : TObject
-        l_Lean_Meta_DiscrTree_Key_arity___boxed(O) -> O; // Lean.Meta.DiscrTree.Key.arity (boxed)
         l_Lean_Meta_DiscrTree_insert(O, O, O, O, O, u8, O, O, O, O) -> O; // Lean.Meta.DiscrTree.insert def (Erased, Object, Object, Object, TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_DiscrTree_insertIfSpecific(O, O, O, O, O, u8, O, O, O, O) -> O; // Lean.Meta.DiscrTree.insertIfSpecific def (Erased, Object, Object, Object, TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_DiscrTree_insertIfSpecific___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.DiscrTree.insertIfSpecific (boxed)
-        l_Lean_Meta_DiscrTree_insertIfSpecific___redArg(O, O, O, O, u8, O, O, O, O) -> O; // Lean.Meta.DiscrTree.insertIfSpecific._redArg def (Object, Object, Object, TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_DiscrTree_insertIfSpecific___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.DiscrTree.insertIfSpecific._redArg (boxed)
         l_Lean_Meta_DiscrTree_insert___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.DiscrTree.insert (boxed)
         l_Lean_Meta_DiscrTree_insert___redArg(O, O, O, O, u8, O, O, O, O) -> O; // Lean.Meta.DiscrTree.insert._redArg def (Object, Object, Object, TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_DiscrTree_insert___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.DiscrTree.insert._redArg (boxed)
@@ -2556,6 +2673,15 @@ lean_obj::export! {
     }
     global l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_tmpStar = crate::closed_terms::discr_tree_tmp_star;
     global l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_initCapacity = crate::closed_terms::discr_tree_init_capacity;
+    port "Lean.Meta.DiscrTree.Key.arity" = crate::discr_tree::main::exports::key_arity_e {
+        fn l_Lean_Meta_DiscrTree_Key_arity(x0: &lean_types::lean::meta::discr_tree::types::Key) -> lean_obj::Nat;
+        boxed l_Lean_Meta_DiscrTree_Key_arity___boxed;
+    }
+    port "Lean.Meta.DiscrTree.insertIfSpecific" = crate::discr_tree::main::exports::insert_if_specific {
+        fn l_Lean_Meta_DiscrTree_insertIfSpecific(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: bool, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_DiscrTree_insertIfSpecific___boxed;
+        red_arg l_Lean_Meta_DiscrTree_insertIfSpecific___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_DiscrTree_insertIfSpecific___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2704,16 +2830,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_DefEqAttrib, runtime_initialize_Lean_Meta_RecExt, runtime_initialize_Lean_Meta_LetToHave, runtime_initialize_Lean_Meta_AppBuilder] meta [];
     forward [
-        l_Lean_Meta_registerGetEqnsFn(O) -> O; // Lean.Meta.registerGetEqnsFn def (Object, Void) : Object
-        l_Lean_Meta_registerGetEqnsFn___boxed(O, O) -> O; // Lean.Meta.registerGetEqnsFn (boxed)
-        l_Lean_Meta_registerGetUnfoldEqnFn(O) -> O; // Lean.Meta.registerGetUnfoldEqnFn def (Object, Void) : Object
-        l_Lean_Meta_registerGetUnfoldEqnFn___boxed(O, O) -> O; // Lean.Meta.registerGetUnfoldEqnFn (boxed)
-        l_Lean_Meta_saveEqnAffectingOptions(O, O, O, O, O) -> O; // Lean.Meta.saveEqnAffectingOptions def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_saveEqnAffectingOptions___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.saveEqnAffectingOptions (boxed)
-        l_Lean_Meta_withEqnOptions(O, O, O, O, O, O, O) -> O; // Lean.Meta.withEqnOptions def (Erased, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_withEqnOptions___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.withEqnOptions (boxed)
-        l_Lean_Meta_withEqnOptions___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.withEqnOptions._redArg def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_withEqnOptions___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.withEqnOptions._redArg (boxed)
     ];
     aliases [l_Lean_Meta_eqUnfoldThmSuffix, l_Lean_Meta_eqn1ThmSuffix, l_Lean_Meta_eqnThmSuffixBase, l_Lean_Meta_eqnThmSuffixBasePrefix, l_Lean_Meta_unfoldThmSuffix];
     globals [l_Lean_Meta_backward_eqns_deepRecursiveSplit, l_Lean_Meta_backward_eqns_nonrecursive, l_Lean_Meta_eqnAffectingOptions, l_Lean_Meta_eqnOptionsExt, l_Lean_Meta_eqnsExt, l_Lean_Meta_instInhabitedEqnsExtState, l_Lean_Meta_instInhabitedEqnsExtState_default, l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef, l___private_Lean_Meta_Eqns_0__Lean_Meta_getUnfoldEqnFnsRef];
@@ -2775,6 +2891,23 @@ lean_obj::export! {
     port "Lean.Meta.ensureEqnReservedNamesAvailable" = crate::eqns::exports::ensure_eqn_reserved_names_available {
         fn l_Lean_Meta_ensureEqnReservedNamesAvailable(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_ensureEqnReservedNamesAvailable___boxed;
+    }
+    port "Lean.Meta.registerGetEqnsFn" = crate::eqns::exports::register_get_eqns_fn {
+        fn l_Lean_Meta_registerGetEqnsFn(x0: lean_obj::Obj, x1: void) -> eio ();
+        boxed l_Lean_Meta_registerGetEqnsFn___boxed;
+    }
+    port "Lean.Meta.registerGetUnfoldEqnFn" = crate::eqns::exports::register_get_unfold_eqn_fn {
+        fn l_Lean_Meta_registerGetUnfoldEqnFn(x0: lean_obj::Obj, x1: void) -> eio ();
+        boxed l_Lean_Meta_registerGetUnfoldEqnFn___boxed;
+    }
+    port "Lean.Meta.withEqnOptions" = crate::eqns::exports::with_eqn_options_e {
+        fn l_Lean_Meta_withEqnOptions(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withEqnOptions___boxed;
+        red_arg l_Lean_Meta_withEqnOptions___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_withEqnOptions___redArg___boxed;
+    }
+    port "Lean.Meta.saveEqnAffectingOptions" = crate::eqns::exports::save_eqn_affecting_options {
+        fn l_Lean_Meta_saveEqnAffectingOptions(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_saveEqnAffectingOptions___boxed;
     }
 }
 
@@ -4480,14 +4613,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Init_While] meta [];
     forward [
-        l_Lean_Meta_getArrayLitOf_x3f(O, O, O, O, O, O, O) -> O; // Lean.Meta.getArrayLitOf? def (Erased, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_getArrayLitOf_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.getArrayLitOf? (boxed)
-        l_Lean_Meta_getArrayLitOf_x3f___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.getArrayLitOf?._redArg def (@& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_getArrayLitOf_x3f___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.getArrayLitOf?._redArg (boxed)
-        l_Lean_Meta_getListLitOf_x3f(O, O, O, O, O, O, O) -> O; // Lean.Meta.getListLitOf? def (Erased, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_getListLitOf_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.getListLitOf? (boxed)
-        l_Lean_Meta_getListLitOf_x3f___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.getListLitOf?._redArg def (@& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_getListLitOf_x3f___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.getListLitOf?._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -4587,6 +4712,16 @@ lean_obj::export! {
         fn l_Lean_Meta_getRatValue_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::data::rat::basic::Rat> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_getRatValue_x3f___boxed;
     }
+    port "Lean.Meta.getListLitOf?" = crate::lit_values::exports::get_list_lit_of_q {
+        fn l_Lean_Meta_getListLitOf_x3f(x0: _ O, x1: &lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getListLitOf_x3f___boxed;
+        red_arg l_Lean_Meta_getListLitOf_x3f___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_getListLitOf_x3f___redArg___boxed;
+    }
+    port "Lean.Meta.getArrayLitOf?" = crate::lit_values::exports::get_array_lit_of_q {
+        fn l_Lean_Meta_getArrayLitOf_x3f(x0: _ O, x1: &lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getArrayLitOf_x3f___boxed;
+        red_arg l_Lean_Meta_getArrayLitOf_x3f___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_getArrayLitOf_x3f___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -4598,12 +4733,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Util_Recognizers, runtime_initialize_Lean_Meta_CtorRecognizer] meta [];
     forward [
-        l_Lean_Meta_matchHelper_x3f(O, O, O, O, O, O, O) -> O; // Lean.Meta.matchHelper? def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_matchHelper_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.matchHelper? (boxed)
-        l_Lean_Meta_matchHelper_x3f___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.matchHelper?._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_matchHelper_x3f___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.matchHelper?._redArg (boxed)
-        l_Lean_Meta_testHelper(O, O, O, O, O, O) -> O; // Lean.Meta.testHelper def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_testHelper___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.testHelper (boxed)
     ];
     aliases [];
     globals [];
@@ -4639,6 +4768,15 @@ lean_obj::export! {
     port "Lean.Meta.matchConstructorApp?" = crate::match_util::exports::match_constructor_app_q {
         fn l_Lean_Meta_matchConstructorApp_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::declaration::ConstructorVal> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_matchConstructorApp_x3f___boxed;
+    }
+    port "Lean.Meta.testHelper" = crate::match_util::exports::test_helper {
+        fn l_Lean_Meta_testHelper(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_testHelper___boxed;
+    }
+    port "Lean.Meta.matchHelper?" = crate::match_util::exports::match_helper_q {
+        fn l_Lean_Meta_matchHelper_x3f(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_matchHelper_x3f___boxed;
+        red_arg l_Lean_Meta_matchHelper_x3f___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_matchHelper_x3f___redArg___boxed;
     }
 }
 
@@ -5084,8 +5222,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_InferType] meta [];
     forward [
-        l_Lean_Meta_getGoalPrefix(O) -> O; // Lean.Meta.getGoalPrefix def (@& Object) : Object
-        l_Lean_Meta_getGoalPrefix___boxed(O) -> O; // Lean.Meta.getGoalPrefix (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_pp_auxDecls, l_Lean_Meta_pp_implementationDetailHyps, l_Lean_Meta_pp_inaccessibleNames, l_Lean_Meta_pp_showLetValues, l_Lean_Meta_pp_showLetValues_tactic_threshold, l_Lean_Meta_pp_showLetValues_threshold];
@@ -5098,6 +5234,10 @@ lean_obj::export! {
         fn l_Lean_Meta_ppGoal_shouldShowLetValue(x0: bool, x1: &lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_ppGoal_shouldShowLetValue___boxed;
         red_arg l_Lean_Meta_ppGoal_shouldShowLetValue___redArg(x0, x1 borrowed, x4 borrowed, void) boxed l_Lean_Meta_ppGoal_shouldShowLetValue___redArg___boxed;
+    }
+    port "Lean.Meta.getGoalPrefix" = crate::pp_goal::exports::get_goal_prefix {
+        fn l_Lean_Meta_getGoalPrefix(x0: &lean_types::lean::metavar_context::MetavarDecl) -> lean_obj::LString;
+        boxed l_Lean_Meta_getGoalPrefix___boxed;
     }
 }
 
@@ -6234,358 +6374,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_basic_pending;
-    port "Lean.Meta.instantiateLambdaWithParamInfos" = crate::basic_misc::exports::instantiate_lambda_with_param_infos {
-        fn l_Lean_Meta_instantiateLambdaWithParamInfos(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::basic::ExprParamInfo>, lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_instantiateLambdaWithParamInfos___boxed;
-    }
-    port "Lean.Meta.orElse" = crate::basic_misc::exports::or_else {
-        fn l_Lean_Meta_orElse(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_orElse___boxed;
-        red_arg l_Lean_Meta_orElse___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_orElse___redArg___boxed;
-    }
-    port "Lean.Meta.checkpointDefEq" = crate::meta_basic::exports::checkpoint_def_eq_e {
-        fn l_Lean_Meta_checkpointDefEq(x0: lean_obj::Obj, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_checkpointDefEq___boxed;
-    }
-    port "Lean.Meta.MetaM.run" = crate::basic_misc::exports::meta_m_run {
-        fn l_Lean_Meta_MetaM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::basic::Context, x3: lean_types::lean::meta::basic::State, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::basic::State> via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_MetaM_run___boxed;
-        red_arg l_Lean_Meta_MetaM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_run___redArg___boxed;
-    }
-    port "Lean.Meta.MetaM.run'" = crate::basic_misc::exports::meta_m_run_prime {
-        fn l_Lean_Meta_MetaM_run_x27(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::basic::Context, x3: lean_types::lean::meta::basic::State, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_MetaM_run_x27___boxed;
-        red_arg l_Lean_Meta_MetaM_run_x27___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_run_x27___redArg___boxed;
-    }
-    port "Lean.Meta.withLCtx" = crate::generic::with_lctx {
-        fn l_Lean_Meta_withLCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::local_context::LocalContext, x5: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withLCtx___redArg(x1, x2, x4, x5, x6);
-    }
-    port "Lean.Meta.withLCtx'" = crate::generic::with_lctx_prime {
-        fn l_Lean_Meta_withLCtx_x27(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::local_context::LocalContext, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withLCtx_x27___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withMCtx" = crate::generic::with_mctx {
-        fn l_Lean_Meta_withMCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::metavar_context::MetavarContext, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withMCtx___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withNewMCtxDepth" = crate::generic::with_new_mctx_depth {
-        fn l_Lean_Meta_withNewMCtxDepth(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_withNewMCtxDepth___boxed;
-        red_arg l_Lean_Meta_withNewMCtxDepth___redArg(x1, x2, x4, x5) boxed l_Lean_Meta_withNewMCtxDepth___redArg___boxed;
-    }
-    port "Lean.Meta.withLocalInstances" = crate::generic::with_local_instances {
-        fn l_Lean_Meta_withLocalInstances(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::List<lean_types::lean::local_context::LocalDecl>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withLocalInstances___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withIncRecDepth" = crate::generic::with_inc_rec_depth {
-        fn l_Lean_Meta_withIncRecDepth(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withIncRecDepth___redArg(x1, x2, x4);
-    }
-    port "Lean.MVarId.withContext" = crate::generic::mvar_id_with_context {
-        fn l_Lean_MVarId_withContext(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::MVarId, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MVarId_withContext___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withLocalDecl" = crate::generic::with_local_decl {
-        fn l_Lean_Meta_withLocalDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: u8 as lean_types::lean::expr::BinderInfo, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
-        boxed l_Lean_Meta_withLocalDecl___boxed;
-        red_arg l_Lean_Meta_withLocalDecl___redArg(x1, x2, x4, x5, x6, x7, x8) boxed l_Lean_Meta_withLocalDecl___redArg___boxed;
-    }
-    port "Lean.Meta.withLocalDeclD" = crate::generic::with_local_decl_d {
-        fn l_Lean_Meta_withLocalDeclD(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withLocalDeclD___redArg(x1, x2, x4, x5, x6);
-    }
-    port "Lean.Meta.withLetDecl" = crate::generic::with_let_decl {
-        fn l_Lean_Meta_withLetDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: bool, x9: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
-        boxed l_Lean_Meta_withLetDecl___boxed;
-        red_arg l_Lean_Meta_withLetDecl___redArg(x1, x2, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_withLetDecl___redArg___boxed;
-    }
-    port "Lean.Meta.withNewLocalInstance" = crate::generic::with_new_local_instance {
-        fn l_Lean_Meta_withNewLocalInstance(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withNewLocalInstance___redArg(x1, x2, x4, x5, x6);
-    }
-    port "Lean.Meta.withNewLocalInstances" = crate::generic::with_new_local_instances {
-        fn l_Lean_Meta_withNewLocalInstances(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::Nat, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withNewLocalInstances___redArg(x1, x2, x4, x5, x6);
-    }
-    port "Lean.Meta.withTransparency" = crate::generic::with_transparency {
-        fn l_Lean_Meta_withTransparency(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: u8 as lean_types::init::meta_types::TransparencyMode, x5: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_withTransparency___boxed;
-        red_arg l_Lean_Meta_withTransparency___redArg(x1, x2, x4, x5) boxed l_Lean_Meta_withTransparency___redArg___boxed;
-    }
-    port "Lean.Meta.withDefault" = crate::generic::with_default {
-        fn l_Lean_Meta_withDefault(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withDefault___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withReducible" = crate::generic::with_reducible {
-        fn l_Lean_Meta_withReducible(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withReducible___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withReducibleAndInstances" = crate::generic::with_reducible_and_instances {
-        fn l_Lean_Meta_withReducibleAndInstances(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withReducibleAndInstances___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withImplicit" = crate::generic::with_implicit {
-        fn l_Lean_Meta_withImplicit(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withImplicit___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withAtLeastTransparency" = crate::generic::with_at_least_transparency {
-        fn l_Lean_Meta_withAtLeastTransparency(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: u8 as lean_types::init::meta_types::TransparencyMode, x5: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_withAtLeastTransparency___boxed;
-        red_arg l_Lean_Meta_withAtLeastTransparency___redArg(x1, x2, x4, x5) boxed l_Lean_Meta_withAtLeastTransparency___redArg___boxed;
-    }
-    port "Lean.Meta.withConfig" = crate::generic::with_config {
-        fn l_Lean_Meta_withConfig(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withConfig___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withConfigWithKey" = crate::generic::with_config_with_key {
-        fn l_Lean_Meta_withConfigWithKey(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::meta::basic::ConfigWithKey, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withConfigWithKey___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withoutProofIrrelevance" = crate::generic::without_proof_irrelevance {
-        fn l_Lean_Meta_withoutProofIrrelevance(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withoutProofIrrelevance___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withAssignableSyntheticOpaque" = crate::generic::with_assignable_synthetic_opaque {
-        fn l_Lean_Meta_withAssignableSyntheticOpaque(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withAssignableSyntheticOpaque___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.approxDefEq" = crate::generic::approx_def_eq {
-        fn l_Lean_Meta_approxDefEq(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_approxDefEq___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.fullApproxDefEq" = crate::generic::full_approx_def_eq {
-        fn l_Lean_Meta_fullApproxDefEq(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_fullApproxDefEq___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withTrackingZetaDelta" = crate::generic::with_tracking_zeta_delta {
-        fn l_Lean_Meta_withTrackingZetaDelta(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withTrackingZetaDelta___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withFreshCache" = crate::generic::with_fresh_cache {
-        fn l_Lean_Meta_withFreshCache(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withFreshCache___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.savingCache" = crate::generic::saving_cache {
-        fn l_Lean_Meta_savingCache(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_savingCache___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withCanUnfoldPred" = crate::generic::with_can_unfold_pred {
-        fn l_Lean_Meta_withCanUnfoldPred(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withCanUnfoldPred___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withCanUnfoldAtMatcherPred" = crate::generic::with_can_unfold_at_matcher_pred {
-        fn l_Lean_Meta_withCanUnfoldAtMatcherPred(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withCanUnfoldAtMatcherPred___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withIncSynthPending" = crate::generic::with_inc_synth_pending {
-        fn l_Lean_Meta_withIncSynthPending(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withIncSynthPending___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withInTypeClassResolution" = crate::generic::with_in_type_class_resolution {
-        fn l_Lean_Meta_withInTypeClassResolution(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withInTypeClassResolution___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.mapMetaM" = crate::generic::map_meta_m_e {
-        fn l_Lean_Meta_mapMetaM(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_mapMetaM___redArg(x1, x2, x3, x5);
-    }
-    port "Lean.Meta.map1MetaM" = crate::generic::map1_meta_m_e {
-        fn l_Lean_Meta_map1MetaM(x0: _ O, x1: _ O, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: _ O, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_map1MetaM___redArg(x2, x3, x4, x6);
-    }
-    port "Lean.Meta.map2MetaM" = crate::generic::map2_meta_m_e {
-        fn l_Lean_Meta_map2MetaM(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_obj::Obj, x6: _ O, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_map2MetaM___redArg(x3, x4, x5, x7);
-    }
-    port "Lean.Meta.map3MetaM" = crate::generic::map3_meta_m_e {
-        fn l_Lean_Meta_map3MetaM(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x5: lean_types::init::prelude::Monad<lean_obj::Obj>, x6: lean_obj::Obj, x7: _ O, x8: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_map3MetaM___redArg(x4, x5, x6, x8);
-    }
-    port "Lean.Meta.mapError" = crate::generic::map_error {
-        fn l_Lean_Meta_mapError(x0: _ O, x1: _ O, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_mapError___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.Meta.prependError" = crate::generic::prepend_error {
-        fn l_Lean_Meta_prependError(x0: _ O, x1: _ O, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::message::MessageData, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_prependError___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.Meta.orelseMergeErrors" = crate::generic::orelse_merge_errors {
-        fn l_Lean_Meta_orelseMergeErrors(x0: _ O, x1: _ O, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_orelseMergeErrors___redArg(x2, x3, x4, x5, x6, x7);
-    }
-    port "Lean.Meta.liftMetaM" = crate::generic::lift_meta_m {
-        fn l_Lean_Meta_liftMetaM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_liftMetaM___redArg(x2, x3);
-    }
-    port "Lean.Meta.forallTelescope" = crate::generic::forall_telescope {
-        fn l_Lean_Meta_forallTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_forallTelescope___boxed;
-        red_arg l_Lean_Meta_forallTelescope___redArg(x1, x2, x4, x5, x6) boxed l_Lean_Meta_forallTelescope___redArg___boxed;
-    }
-    port "Lean.Meta.forallTelescopeReducing" = crate::generic::forall_telescope_reducing {
-        fn l_Lean_Meta_forallTelescopeReducing(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_forallTelescopeReducing___boxed;
-        red_arg l_Lean_Meta_forallTelescopeReducing___redArg(x1, x2, x4, x5, x6, x7) boxed l_Lean_Meta_forallTelescopeReducing___redArg___boxed;
-    }
-    port "Lean.Meta.forallBoundedTelescope" = crate::generic::forall_bounded_telescope {
-        fn l_Lean_Meta_forallBoundedTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_types::Option<lean_obj::Nat>, x6: lean_obj::Obj, x7: bool, x8: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_forallBoundedTelescope___boxed;
-        red_arg l_Lean_Meta_forallBoundedTelescope___redArg(x1, x2, x4, x5, x6, x7, x8) boxed l_Lean_Meta_forallBoundedTelescope___redArg___boxed;
-    }
-    port "Lean.Meta.lambdaTelescope" = crate::generic::lambda_telescope {
-        fn l_Lean_Meta_lambdaTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_lambdaTelescope___boxed;
-        red_arg l_Lean_Meta_lambdaTelescope___redArg(x1, x2, x4, x5, x6) boxed l_Lean_Meta_lambdaTelescope___redArg___boxed;
-    }
-    port "Lean.Meta.lambdaBoundedTelescope" = crate::generic::lambda_bounded_telescope {
-        fn l_Lean_Meta_lambdaBoundedTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Nat, x6: lean_obj::Obj, x7: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_lambdaBoundedTelescope___boxed;
-        red_arg l_Lean_Meta_lambdaBoundedTelescope___redArg(x1, x2, x4, x5, x6, x7) boxed l_Lean_Meta_lambdaBoundedTelescope___redArg___boxed;
-    }
-    port "Lean.Meta.lambdaLetTelescope" = crate::generic::lambda_let_telescope {
-        fn l_Lean_Meta_lambdaLetTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_lambdaLetTelescope___boxed;
-        red_arg l_Lean_Meta_lambdaLetTelescope___redArg(x1, x2, x4, x5, x6, x7) boxed l_Lean_Meta_lambdaLetTelescope___redArg___boxed;
-    }
-    port "Lean.Meta.letTelescope" = crate::generic::let_telescope {
-        fn l_Lean_Meta_letTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool, x8: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_letTelescope___boxed;
-        red_arg l_Lean_Meta_letTelescope___redArg(x1, x2, x4, x5, x6, x7, x8) boxed l_Lean_Meta_letTelescope___redArg___boxed;
-    }
-    port "Lean.Meta.letBoundedTelescope" = crate::generic::let_bounded_telescope {
-        fn l_Lean_Meta_letBoundedTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_types::Option<lean_obj::Nat>, x6: lean_obj::Obj, x7: bool, x8: bool, x9: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_letBoundedTelescope___boxed;
-        red_arg l_Lean_Meta_letBoundedTelescope___redArg(x1, x2, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_letBoundedTelescope___redArg___boxed;
-    }
-    port "Lean.Meta.mapLetDecl" = crate::generic::map_let_decl {
-        fn l_Lean_Meta_mapLetDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: bool, x9: u8 as lean_types::lean::local_context::LocalDeclKind, x10: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_mapLetDecl___boxed;
-        red_arg l_Lean_Meta_mapLetDecl___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10) boxed l_Lean_Meta_mapLetDecl___redArg___boxed;
-    }
-    port "Lean.Meta.mapLetDeclZeta" = crate::generic::map_let_decl_zeta {
-        fn l_Lean_Meta_mapLetDeclZeta(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: lean_obj::Obj, x8: bool, x9: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
-        boxed l_Lean_Meta_mapLetDeclZeta___boxed;
-        red_arg l_Lean_Meta_mapLetDeclZeta___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_mapLetDeclZeta___redArg___boxed;
-    }
-    port "Lean.Meta.mapLetTelescope" = crate::generic::map_let_telescope {
-        fn l_Lean_Meta_mapLetTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool, x8: bool, x9: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_mapLetTelescope___boxed;
-        red_arg l_Lean_Meta_mapLetTelescope___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9) boxed l_Lean_Meta_mapLetTelescope___redArg___boxed;
-    }
-    port "Lean.Meta.mapLambdaLetTelescope" = crate::generic::map_lambda_let_telescope {
-        fn l_Lean_Meta_mapLambdaLetTelescope(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: bool, x7: bool, x8: bool) -> lean_obj::Obj;
-        boxed l_Lean_Meta_mapLambdaLetTelescope___boxed;
-        red_arg l_Lean_Meta_mapLambdaLetTelescope___redArg(x1, x2, x3, x4, x5, x6, x7, x8) boxed l_Lean_Meta_mapLambdaLetTelescope___redArg___boxed;
-    }
-    port "Lean.Meta.withAuxDecl" = crate::generic::with_aux_decl {
-        fn l_Lean_Meta_withAuxDecl(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Name, x5: lean_types::lean::expr::Expr, x6: lean_types::init::prelude::Name, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withAuxDecl___redArg(x1, x2, x4, x5, x6, x7);
-    }
-    port "Lean.Meta.withExistingLocalDecls" = crate::generic::with_existing_local_decls {
-        fn l_Lean_Meta_withExistingLocalDecls(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::List<lean_types::lean::local_context::LocalDecl>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withExistingLocalDecls___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withNewBinderInfos" = crate::generic::with_new_binder_infos {
-        fn l_Lean_Meta_withNewBinderInfos(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withNewBinderInfos___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withImplicitBinderInfos" = crate::generic::with_implicit_binder_infos {
-        fn l_Lean_Meta_withImplicitBinderInfos(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withImplicitBinderInfos___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withPrimedNames" = crate::generic::with_primed_names {
-        fn l_Lean_Meta_withPrimedNames(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withPrimedNames___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withTrackingZetaDeltaSet" = crate::generic::with_tracking_zeta_delta_set {
-        fn l_Lean_Meta_withTrackingZetaDeltaSet(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withTrackingZetaDeltaSet___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withZetaDeltaSet" = crate::generic::with_zeta_delta_set {
-        fn l_Lean_Meta_withZetaDeltaSet(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withZetaDeltaSet___redArg(x1, x2, x4, x5);
-    }
-    port "Lean.Meta.withoutModifyingMCtx" = crate::generic::without_modifying_mctx {
-        fn l_Lean_Meta_withoutModifyingMCtx(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withoutModifyingMCtx___redArg(x1, x2, x4);
-    }
-    port "Lean.Meta.withReplaceFVarId" = crate::generic::with_replace_fvar_id {
-        fn l_Lean_Meta_withReplaceFVarId(x0: _ O, x1: lean_types::lean::expr::FVarId, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_withReplaceFVarId___boxed;
-        red_arg l_Lean_Meta_withReplaceFVarId___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_withReplaceFVarId___redArg___boxed;
-    }
-    port "Lean.Meta.isDefEqNoConstantApprox" = crate::generic::is_def_eq_no_constant_approx {
-        fn l_Lean_Meta_isDefEqNoConstantApprox(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_isDefEqNoConstantApprox___boxed;
-    }
-    port "Lean.Meta.withErasedFVars" = crate::generic::with_erased_fvars {
-        fn l_Lean_Meta_withErasedFVars(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_types::lean::local_context::MonadLCtx<lean_obj::Obj>, x5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::LArray<lean_types::lean::expr::FVarId>, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_withErasedFVars___redArg(x1, x2, x4, x5, x6, x7);
-    }
-    port "Lean.Meta.withLocalDecls" = crate::generic::with_local_decls {
-        fn l_Lean_Meta_withLocalDecls(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_types::Boxed<lean_types::lean::expr::BinderInfo>, lean_obj::Obj>>>, x6: lean_obj::Obj, x7: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
-        boxed l_Lean_Meta_withLocalDecls___boxed;
-        red_arg l_Lean_Meta_withLocalDecls___redArg(x1, x2, x5, x6, x7) boxed l_Lean_Meta_withLocalDecls___redArg___boxed;
-    }
-    port "Lean.Meta.withLocalDeclsD" = crate::generic::with_local_decls_d {
-        fn l_Lean_Meta_withLocalDeclsD(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Obj>>, x6: lean_obj::Obj, x7: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
-        boxed l_Lean_Meta_withLocalDeclsD___boxed;
-        red_arg l_Lean_Meta_withLocalDeclsD___redArg(x1, x2, x5, x6, x7) boxed l_Lean_Meta_withLocalDeclsD___redArg___boxed;
-    }
-    port "Lean.Meta.withLocalDeclsDND" = crate::generic::with_local_decls_dnd {
-        fn l_Lean_Meta_withLocalDeclsDND(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>>, x6: lean_obj::Obj, x7: u8 as lean_types::lean::local_context::LocalDeclKind) -> lean_obj::Obj;
-        boxed l_Lean_Meta_withLocalDeclsDND___boxed;
-        red_arg l_Lean_Meta_withLocalDeclsDND___redArg(x1, x2, x5, x6, x7) boxed l_Lean_Meta_withLocalDeclsDND___redArg___boxed;
-    }
-    port "Lean.MVarId.freshenLCtxUserNamesSinceIdx" = crate::generic::freshen_lctx_user_names_since_idx {
-        fn l_Lean_MVarId_freshenLCtxUserNamesSinceIdx(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::MVarId, x5: lean_obj::Nat) -> lean_obj::Obj;
-        red_arg l_Lean_MVarId_freshenLCtxUserNamesSinceIdx___redArg(x1, x2, x3, x4, x5);
-    }
-    port "Lean.Meta.MetaM.toIO" = crate::basic_misc::exports::meta_m_to_io {
-        fn l_Lean_Meta_MetaM_toIO(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::core_m::State, x4: lean_types::lean::meta::basic::Context, x5: lean_types::lean::meta::basic::State, x6: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::Prod<lean_types::lean::core_m::State, lean_types::lean::meta::basic::State>>;
-        boxed l_Lean_Meta_MetaM_toIO___boxed;
-        red_arg l_Lean_Meta_MetaM_toIO___redArg(x1, x2, x3, x4, x5, void) boxed l_Lean_Meta_MetaM_toIO___redArg___boxed;
-    }
-    port "Lean.Meta.withLocalDeclNoLocalInstanceUpdate" = crate::basic_misc::exports::with_local_decl_no_local_instance_update {
-        fn l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate(x0: _ O, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::expr::BinderInfo, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___boxed;
-        red_arg l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_check_pending;
-    port "Lean.Meta.throwLetTypeMismatchMessage" = crate::check::exports::throw_let_type_mismatch_message {
-        fn l_Lean_Meta_throwLetTypeMismatchMessage(x0: _ O, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_throwLetTypeMismatchMessage___boxed;
-        red_arg l_Lean_Meta_throwLetTypeMismatchMessage___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_throwLetTypeMismatchMessage___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_diagnostics_pending;
-    port "Lean.Meta.DiagSummary.isEmpty" = crate::diagnostics::exports::diag_summary_is_empty {
-        fn l_Lean_Meta_DiagSummary_isEmpty(x0: &lean_types::lean::meta::diagnostics::DiagSummary) -> bool;
-        boxed l_Lean_Meta_DiagSummary_isEmpty___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_discrtree_main_pending;
-    port "Lean.Meta.DiscrTree.Key.arity" = crate::discr_tree::main::exports::key_arity_e {
-        fn l_Lean_Meta_DiscrTree_Key_arity(x0: &lean_types::lean::meta::discr_tree::types::Key) -> lean_obj::Nat;
-        boxed l_Lean_Meta_DiscrTree_Key_arity___boxed;
-    }
-    port "Lean.Meta.DiscrTree.insertIfSpecific" = crate::discr_tree::main::exports::insert_if_specific {
-        fn l_Lean_Meta_DiscrTree_insertIfSpecific(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: bool, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_DiscrTree_insertIfSpecific___boxed;
-        red_arg l_Lean_Meta_DiscrTree_insertIfSpecific___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_DiscrTree_insertIfSpecific___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_meta_eqns_pending;
     global l_Lean_Meta_eqnThmSuffixBase = crate::closed_terms::eqn_thm_suffix_base;
     global l_Lean_Meta_eqnThmSuffixBasePrefix = crate::closed_terms::eqn_thm_suffix_base_prefix;
@@ -6593,58 +6381,6 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
-    port "Lean.Meta.registerGetEqnsFn" = crate::eqns::exports::register_get_eqns_fn {
-        fn l_Lean_Meta_registerGetEqnsFn(x0: lean_obj::Obj, x1: void) -> eio ();
-        boxed l_Lean_Meta_registerGetEqnsFn___boxed;
-    }
-    port "Lean.Meta.registerGetUnfoldEqnFn" = crate::eqns::exports::register_get_unfold_eqn_fn {
-        fn l_Lean_Meta_registerGetUnfoldEqnFn(x0: lean_obj::Obj, x1: void) -> eio ();
-        boxed l_Lean_Meta_registerGetUnfoldEqnFn___boxed;
-    }
-    port "Lean.Meta.withEqnOptions" = crate::eqns::exports::with_eqn_options_e {
-        fn l_Lean_Meta_withEqnOptions(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_withEqnOptions___boxed;
-        red_arg l_Lean_Meta_withEqnOptions___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_withEqnOptions___redArg___boxed;
-    }
-    port "Lean.Meta.saveEqnAffectingOptions" = crate::eqns::exports::save_eqn_affecting_options {
-        fn l_Lean_Meta_saveEqnAffectingOptions(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_saveEqnAffectingOptions___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_litvalues_pending;
-    port "Lean.Meta.getListLitOf?" = crate::lit_values::exports::get_list_lit_of_q {
-        fn l_Lean_Meta_getListLitOf_x3f(x0: _ O, x1: &lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_getListLitOf_x3f___boxed;
-        red_arg l_Lean_Meta_getListLitOf_x3f___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_getListLitOf_x3f___redArg___boxed;
-    }
-    port "Lean.Meta.getArrayLitOf?" = crate::lit_values::exports::get_array_lit_of_q {
-        fn l_Lean_Meta_getArrayLitOf_x3f(x0: _ O, x1: &lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_getArrayLitOf_x3f___boxed;
-        red_arg l_Lean_Meta_getArrayLitOf_x3f___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_getArrayLitOf_x3f___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_matchutil_pending;
-    port "Lean.Meta.testHelper" = crate::match_util::exports::test_helper {
-        fn l_Lean_Meta_testHelper(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_testHelper___boxed;
-    }
-    port "Lean.Meta.matchHelper?" = crate::match_util::exports::match_helper_q {
-        fn l_Lean_Meta_matchHelper_x3f(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_matchHelper_x3f___boxed;
-        red_arg l_Lean_Meta_matchHelper_x3f___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_matchHelper_x3f___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_ppgoal_pending;
-    port "Lean.Meta.getGoalPrefix" = crate::pp_goal::exports::get_goal_prefix {
-        fn l_Lean_Meta_getGoalPrefix(x0: &lean_types::lean::metavar_context::MetavarDecl) -> lean_obj::LString;
-        boxed l_Lean_Meta_getGoalPrefix___boxed;
-    }
 }
 
 lean_obj::export! {

@@ -162,7 +162,7 @@ impl Checker {
                         self.check(m, &t)?;
                         let v_type = m.infer_type(v.clone())?;
                         if !m.is_def_eq(t, v_type)? {
-                            return thrown(lc::meta::check::throw_let_type_mismatch_message(
+                            return thrown(exports::throw_let_type_mismatch_message(
                                 m,
                                 x.fvar_id().clone(),
                             ));
