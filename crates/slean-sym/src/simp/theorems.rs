@@ -445,23 +445,6 @@ fn is_unfold_eqn(m: &mut MetaM<'_>, decl_name: &Name, eqn: &Name) -> Res<bool> {
     })
 }
 
-lean_obj::import! {
-    /// `logWarning msg` in `MetaM`, as compiled `getSimpTheoremNames` specializes it.
-    fn log_warning_meta(
-        m: &mut MetaM<'_>,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<Obj, Exception> =
-        "l_Lean_logWarning___at___00Lean_Meta_Sym_Simp_getSimpTheoremNames_spec__1"(msg, m..4);
-    /// `recordExtraModUseFromDecl declName isMeta` in `CoreM`, as compiled
-    /// `getSymSimpExtension?` specializes it.
-    fn record_extra_mod_use_from_decl_core(
-        m: &mut slean_core::rt::core_m::CoreM<'_>,
-        decl: Name,
-        is_meta: bool,
-    ) -> Result<Obj, Exception> =
-        "l_Lean_recordExtraModUseFromDecl___at___00Lean_Meta_Sym_Simp_getSymSimpExtension_x3f_spec__1"(decl, is_meta, m..2);
-}
-
 /// "cannot use `declName` as a simp theorem, {why}".
 fn cannot_use(decl_name: &Name, why: &str) -> slean_core::rt::message::MessageData {
     slean_core::m!(
@@ -513,7 +496,7 @@ pub fn get_simp_theorem_names(
             ),
             "` is a reducible definition, `Sym.simp` unfolds it during preprocessing"
         );
-        log_warning_meta(
+        slean_core::rt::log::log_warning(
             m,
             lean_types::lean::message::MessageData::from_obj(msg.into_obj()),
         )?;
@@ -600,7 +583,7 @@ pub fn get_sym_simp_extension_q(
     let scoped =
         lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(&ext);
     let name = scoped.ext().name().clone();
-    record_extra_mod_use_from_decl_core(m, name, true)?;
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &name, true)?;
     Ok(Some(ext))
 }
 

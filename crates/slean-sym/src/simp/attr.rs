@@ -18,15 +18,13 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-lean_obj::import! {
-    /// `ext.add b kind` in `MetaM`, as compiled `addSymSimpTheorem` specializes it.
-    fn scoped_ext_add(m: &mut MetaM<'_>, ext: Obj, b: Obj, kind: u8) -> Result<Obj, Exception> =
-        "l_Lean_ScopedEnvExtension_add___at___00Lean_Meta_Sym_Simp_addSymSimpTheorem_spec__0"(_, _, _, ext, b, kind, m..4);
-}
-
-/// `ext.add thm attrKind`.
+/// `ext.add thm attrKind` in `MetaM` (slean-meta's `ScopedEnvExtension.add`).
 fn add_theorem(m: &mut MetaM<'_>, ext: &Obj, thm: Theorem, attr_kind: u8) -> Res<()> {
-    scoped_ext_add(m, ext.clone(), thm.into_obj(), attr_kind).map(drop)
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
+        ext.clone(),
+    );
+    slean_meta::instances::scoped_ext_add(m, ext, thm.into_obj(), attr_kind);
+    Ok(())
 }
 
 /// `addSymSimpTheorem ext declName attrKind`: the declaration's rewrite theorem added to `ext`.
