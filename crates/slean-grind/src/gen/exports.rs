@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4a78d0f0466731a6
+//! ports.txt fingerprint: 2db01e2380795c3e
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -9975,6 +9975,50 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_getNumDigitsForAnchors(x0: _ O, x1: lean_types::lean::meta::tactic::grind::anchor::HasAnchor<lean_obj::Obj>, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Nat;
         red_arg l_Lean_Meta_Grind_getNumDigitsForAnchors___redArg(x1, x2);
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_extension_pending;
+    port "Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_0" = crate::theorem_like::ematch_get_symbols {
+        fn l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_1" = crate::theorem_like::ematch_set_symbols {
+        fn l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_2" = crate::theorem_like::ematch_get_origin {
+        fn l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem___lam__2___boxed;
+    }
+    port "Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_3" = crate::theorem_like::ematch_get_proof {
+        fn l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem___lam__3___boxed;
+    }
+    port "Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_4" = crate::theorem_like::ematch_get_level_params {
+        fn l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem___lam__4(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem___lam__4___boxed;
+    }
+    global l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem = crate::theorem_like::inst_theorem_like_ematch_theorem;
+    port "Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_0" = crate::theorem_like::inj_get_symbols {
+        fn l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_1" = crate::theorem_like::inj_set_symbols {
+        fn l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_2" = crate::theorem_like::inj_get_origin {
+        fn l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__2___boxed;
+    }
+    port "Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_3" = crate::theorem_like::inj_get_proof {
+        fn l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__3___boxed;
+    }
+    port "Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_4" = crate::theorem_like::inj_get_level_params {
+        fn l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__4(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__4___boxed;
+    }
+    global l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem = crate::theorem_like::inst_theorem_like_injective_theorem;
 }
 
 lean_obj::export! {

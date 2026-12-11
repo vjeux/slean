@@ -93,6 +93,7 @@ pub mod split_anchor;
 pub mod split_core;
 pub mod split_info;
 pub mod split_script;
+pub mod theorem_like;
 pub mod theorems;
 pub mod types_ematch;
 pub mod types_misc;

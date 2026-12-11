@@ -1977,3 +1977,15 @@ Lean.Meta.Grind.normalizeImp = normalizer::normalize_imp
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.instBEqSplitStatus.beq
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.instReprSplitStatus.repr
 # pending: Lean.Meta.Grind.getNumDigitsForAnchors = split_anchor::entry_get_num_digits_for_anchors
+# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_0 = theorem_like::ematch_get_symbols
+# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_1 = theorem_like::ematch_set_symbols
+# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_2 = theorem_like::ematch_get_origin
+# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_3 = theorem_like::ematch_get_proof
+# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_4 = theorem_like::ematch_get_level_params
+# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem = theorem_like::inst_theorem_like_ematch_theorem
+# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_0 = theorem_like::inj_get_symbols
+# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_1 = theorem_like::inj_set_symbols
+# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_2 = theorem_like::inj_get_origin
+# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_3 = theorem_like::inj_get_proof
+# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_4 = theorem_like::inj_get_level_params
+# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem = theorem_like::inst_theorem_like_injective_theorem
