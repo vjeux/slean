@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fec692af5c2da05a
+//! ports.txt fingerprint: de9aacacd72667c6
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1241,6 +1241,8 @@ lean_obj::export! {
         l_Lean_instMonadEnvOfMonadLift(O, O, O, O) -> O; // Lean.instMonadEnvOfMonadLift def (Erased, Erased, TObject, Object) : Object
         l_Lean_instMonadEnvOfMonadLift___redArg(O, O) -> O; // Lean.instMonadEnvOfMonadLift._redArg def (TObject, Object) : Object
         l_Lean_instMonadEnvOfMonadLift___redArg___lam__0(O, O, O) -> O; // Lean.instMonadEnvOfMonadLift._redArg._lam_0 def (TObject, TObject, Object) : TObject
+        l_Lean_instOrdOLeanLevel_ord(u8, u8) -> u8; // Lean.instOrdOLeanLevel.ord def (UInt8, UInt8) : UInt8
+        l_Lean_instOrdOLeanLevel_ord___boxed(O, O) -> O; // Lean.instOrdOLeanLevel.ord (boxed)
         l_Lean_mkDefinitionValInferringUnsafe(O, O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValInferringUnsafe def (Erased, Object, Object, TObject, TObject, Object, Object, TObject) : TObject
         l_Lean_mkDefinitionValInferringUnsafe___redArg(O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValInferringUnsafe._redArg def (Object, Object, TObject, TObject, Object, Object, TObject) : TObject
         l_Lean_mkThmOrUnsafeDef(O, O, O, O) -> O; // Lean.mkThmOrUnsafeDef def (Erased, Object, Object, Object) : TObject
@@ -1826,10 +1828,6 @@ lean_obj::export! {
     port "Lean.Environment.replayConsts" = crate::environment::replay_consts {
         fn l_Lean_Environment_replayConsts(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::lean::environment::LeanEnvironment, x3: bool, x4: void) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_Environment_replayConsts___boxed;
-    }
-    port "Lean.instOrdOLeanLevel.ord" = crate::environment::inst_ord_olean_level_ord {
-        fn l_Lean_instOrdOLeanLevel_ord(x0: u8 as lean_types::lean::environment::OLeanLevel, x1: u8 as lean_types::lean::environment::OLeanLevel) -> u8 as lean_types::init::data::ord::basic::Ordering;
-        boxed l_Lean_instOrdOLeanLevel_ord___boxed;
     }
     port "_private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync" = crate::environment::modify_checked_async {
         fn l___private_Lean_Environment_0__Lean_Environment_modifyCheckedAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;
