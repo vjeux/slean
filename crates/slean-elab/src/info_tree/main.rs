@@ -1106,3 +1106,36 @@ pub fn inst_to_format_custom_info() -> lean_obj::Obj {
     use lean_obj::Value as _;
     custom_info_paps::format().into_obj()
 }
+
+/// `UserWidgetInfo.format info`: the widget's id and its props (run on an empty RPC object
+/// store), rendered as JSON at width 80.
+pub fn user_widget_info_format(
+    info: lean_types::lean::elab::info_tree::types::UserWidgetInfo,
+) -> Format {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::elab::info_tree::types::UserWidgetInfoApi as _;
+    use lean_types::lean::server::rpc::basic::{
+        RpcObjectStore, RpcObjectStoreApi as _, RpcWireFormat,
+    };
+    use lean_types::lean::widget::types::WidgetInstanceApi as _;
+    let wi = info.to_widget_instance();
+    use lean_obj::Value as _;
+    // `{}`: an empty `PersistentHashMap` is the same object whatever its key and value types.
+    fn empty<T: lean_obj::Value>() -> T {
+        let m: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Nat, lean_obj::Obj> =
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
+        T::from_obj(lean_obj::Value::into_obj(m))
+    }
+    let store = RpcObjectStore::mk(empty(), empty(), 0, RpcWireFormat::V1);
+    let r = lean_obj::closure::Closure::cast_ref(wi.props()).apply1(store.into_obj());
+    let json = r.ctor().expect("StateM's result pair").field(0).clone();
+    let pretty = lean_calls::lean::data::json::printer::pretty(
+        lean_obj::Value::from_obj(json),
+        &Nat::from_u64(80),
+    );
+    let head = fapp(
+        fapp(ftext("[UserWidget] "), fname(wi.id().clone())),
+        ftext("\n"),
+    );
+    fapp(head, ftext(pretty.as_str()))
+}

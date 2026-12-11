@@ -1478,3 +1478,4 @@ Lean.Elab.mkMacroAttributeUnsafe = util::mk_macro_attribute_unsafe
 Lean.Elab.Term.mkTermElabAttributeUnsafe = term::term_elab_m::mk_term_elab_attribute_unsafe
 _private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.prevStateImpl._redArg = command::stateful_linter_prev_state_impl
 _private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.preStateImpl._redArg = command::stateful_linter_pre_state_impl
+Lean.Elab.UserWidgetInfo.format = info_tree::main::user_widget_info_format
