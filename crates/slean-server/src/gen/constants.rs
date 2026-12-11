@@ -2105,13 +2105,3 @@ pub(crate) fn c_l_private_lean_widget_commands_0_lean_widget_elabwidgetinstances
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Term")));
     V.get().clone()
 }
-
-/// `_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1`
-pub(crate) fn c_l_private_lean_widget_taggedtext_0_lean_widget_taggedtext_instmonadprettyformatstatemtaggedstate_lam_2_closed_1_boxed_const_1()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 32u32;
-        lean_obj::Obj::boxed(x_1 as usize)
-    });
-    V.get().clone()
-}

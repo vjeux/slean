@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 10864a0ef91f2e3c
+//! ports.txt fingerprint: 660e71decff72704
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -1990,9 +1990,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [];
+    globals [l___private_Lean_Elab_Tactic_Decide_0__Lean_Elab_Tactic_instEvalExprDecideConfig];
     scalar_globals [];
-    init_steps runtime [constant l___private_Lean_Elab_Tactic_Decide_0__Lean_Elab_Tactic_instEvalExprDecideConfig "_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.instEvalExprDecideConfig", builtin l___private_Lean_Elab_Tactic_Decide_0__Lean_Elab_Tactic_evalDecide___regBuiltin_Lean_Elab_Tactic_evalDecide__1 "Lean.Elab.Tactic.evalDecide" Declare, builtin l___private_Lean_Elab_Tactic_Decide_0__Lean_Elab_Tactic_evalDecide___regBuiltin_Lean_Elab_Tactic_evalDecide_declRange__3 "Lean.Elab.Tactic.evalDecide" DeclRange, builtin l___private_Lean_Elab_Tactic_Decide_0__Lean_Elab_Tactic_evalNativeDecide___regBuiltin_Lean_Elab_Tactic_evalNativeDecide__1 "Lean.Elab.Tactic.evalNativeDecide" Declare, builtin l___private_Lean_Elab_Tactic_Decide_0__Lean_Elab_Tactic_evalNativeDecide___regBuiltin_Lean_Elab_Tactic_evalNativeDecide_declRange__3 "Lean.Elab.Tactic.evalNativeDecide" DeclRange] meta [];
     port "Lean.Elab.Tactic.evalDecide" = crate::elab::tactic::decide::exports::eval_decide {
         fn l_Lean_Elab_Tactic_evalDecide(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalDecide___boxed;
@@ -2014,7 +2013,6 @@ lean_obj::export! {
         boxed l_Lean_Elab_Tactic_elabDecideConfig___boxed;
         red_arg l_Lean_Elab_Tactic_elabDecideConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_elabDecideConfig___redArg___boxed;
     }
-    global l___private_Lean_Elab_Tactic_Decide_0__Lean_Elab_Tactic_instEvalExprDecideConfig = crate::gen_constants::c_l_private_lean_elab_tactic_decide_0_lean_elab_tactic_instevalexprdecideconfig;
 }
 
 lean_obj::export! {
@@ -2145,9 +2143,8 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_elabConstructorConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabConstructorConfig._redArg (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_instEvalExprConstructorConfig];
     scalar_globals [];
-    init_steps runtime [builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalExact___regBuiltin_Lean_Elab_Tactic_evalExact__1 "Lean.Elab.Tactic.evalExact" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalExact___regBuiltin_Lean_Elab_Tactic_evalExact_declRange__3 "Lean.Elab.Tactic.evalExact" DeclRange, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRefine___regBuiltin_Lean_Elab_Tactic_evalRefine__1 "Lean.Elab.Tactic.evalRefine" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRefine___regBuiltin_Lean_Elab_Tactic_evalRefine_declRange__3 "Lean.Elab.Tactic.evalRefine" DeclRange, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRefine_x27___regBuiltin_Lean_Elab_Tactic_evalRefine_x27__1 "Lean.Elab.Tactic.evalRefine'" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRefine_x27___regBuiltin_Lean_Elab_Tactic_evalRefine_x27_declRange__3 "Lean.Elab.Tactic.evalRefine'" DeclRange, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalSpecialize___regBuiltin_Lean_Elab_Tactic_evalSpecialize__1 "Lean.Elab.Tactic.evalSpecialize" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalSpecialize___regBuiltin_Lean_Elab_Tactic_evalSpecialize_declRange__3 "Lean.Elab.Tactic.evalSpecialize" DeclRange, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalApply___regBuiltin_Lean_Elab_Tactic_evalApply__1 "Lean.Elab.Tactic.evalApply" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalApply___regBuiltin_Lean_Elab_Tactic_evalApply_declRange__3 "Lean.Elab.Tactic.evalApply" DeclRange, constant l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_instEvalExprConstructorConfig "_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig", builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalConstructor___regBuiltin_Lean_Elab_Tactic_evalConstructor__1 "Lean.Elab.Tactic.evalConstructor" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalConstructor___regBuiltin_Lean_Elab_Tactic_evalConstructor_declRange__3 "Lean.Elab.Tactic.evalConstructor" DeclRange, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithReducible___regBuiltin_Lean_Elab_Tactic_evalWithReducible__1 "Lean.Elab.Tactic.evalWithReducible" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithReducible___regBuiltin_Lean_Elab_Tactic_evalWithReducible_declRange__3 "Lean.Elab.Tactic.evalWithReducible" DeclRange, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithReducibleAndInstances___regBuiltin_Lean_Elab_Tactic_evalWithReducibleAndInstances__1 "Lean.Elab.Tactic.evalWithReducibleAndInstances" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithReducibleAndInstances___regBuiltin_Lean_Elab_Tactic_evalWithReducibleAndInstances_declRange__3 "Lean.Elab.Tactic.evalWithReducibleAndInstances" DeclRange, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithImplicit___regBuiltin_Lean_Elab_Tactic_evalWithImplicit__1 "Lean.Elab.Tactic.evalWithImplicit" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithUnfoldingAll___regBuiltin_Lean_Elab_Tactic_evalWithUnfoldingAll__1 "Lean.Elab.Tactic.evalWithUnfoldingAll" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithUnfoldingAll___regBuiltin_Lean_Elab_Tactic_evalWithUnfoldingAll_declRange__3 "Lean.Elab.Tactic.evalWithUnfoldingAll" DeclRange, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalWithUnfoldingNone___regBuiltin_Lean_Elab_Tactic_evalWithUnfoldingNone__1 "Lean.Elab.Tactic.evalWithUnfoldingNone" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRename___regBuiltin_Lean_Elab_Tactic_evalRename__1 "Lean.Elab.Tactic.evalRename" Declare, builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRename___regBuiltin_Lean_Elab_Tactic_evalRename_declRange__3 "Lean.Elab.Tactic.evalRename" DeclRange] meta [];
     port "Lean.Elab.Tactic.runTermElab" = crate::elab::tactic::elab_term::exports::run_term_elab {
         fn l_Lean_Elab_Tactic_runTermElab(x0: _ O, x1: lean_obj::Obj, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_runTermElab___boxed;
@@ -2266,7 +2263,6 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_collectFreshMVars(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Elab_Tactic_collectFreshMVars___redArg(x1, x2, x3);
     }
-    global l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_instEvalExprConstructorConfig = crate::gen_constants::c_l_private_lean_elab_tactic_elabterm_0_lean_elab_tactic_instevalexprconstructorconfig;
 }
 
 lean_obj::export! {
@@ -2767,9 +2763,8 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_extractLetsAddVarInfo___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.extractLetsAddVarInfo (boxed)
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_linter_tactic_unusedName];
+    globals [l_Lean_Elab_Tactic_linter_tactic_unusedName, l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprExtractLetsConfig, l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprLiftLetsConfig];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Lets_363591437____hygCtx___hyg_4_ -> l_Lean_Elab_Tactic_linter_tactic_unusedName, constant l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprExtractLetsConfig "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig", builtin l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_evalExtractLets___regBuiltin_Lean_Elab_Tactic_evalExtractLets__1 "Lean.Elab.Tactic.evalExtractLets" Declare, constant l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprLiftLetsConfig "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig", builtin l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_evalLiftLets___regBuiltin_Lean_Elab_Tactic_evalLiftLets__1 "Lean.Elab.Tactic.evalLiftLets" Declare, builtin l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_evalLetToHave___regBuiltin_Lean_Elab_Tactic_evalLetToHave__1 "Lean.Elab.Tactic.evalLetToHave" Declare] meta [];
     port "Lean.Elab.Tactic.evalLetToHave" = crate::elab::tactic::lets::exports::eval_let_to_have {
         fn l_Lean_Elab_Tactic_evalLetToHave(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalLetToHave___boxed;
@@ -2778,8 +2773,6 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_evalLiftLets(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalLiftLets___boxed;
     }
-    global l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprExtractLetsConfig = crate::gen_constants::c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig;
-    global l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprLiftLetsConfig = crate::gen_constants::c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprliftletsconfig;
 }
 
 lean_obj::export! {
@@ -2803,9 +2796,8 @@ lean_obj::export! {
         l_Lean_Elab_LibrarySearch_exact_x3f___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.LibrarySearch.exact? (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_instEvalExprLibrarySearchConfig];
     scalar_globals [];
-    init_steps runtime [constant l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_instEvalExprLibrarySearchConfig "_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig", builtin l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalExact___regBuiltin_Lean_Elab_LibrarySearch_evalExact__1 "Lean.Elab.LibrarySearch.evalExact" Declare, builtin l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalExact___regBuiltin_Lean_Elab_LibrarySearch_evalExact_declRange__3 "Lean.Elab.LibrarySearch.evalExact" DeclRange, builtin l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalApply___regBuiltin_Lean_Elab_LibrarySearch_evalApply__1 "Lean.Elab.LibrarySearch.evalApply" Declare, builtin l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalApply___regBuiltin_Lean_Elab_LibrarySearch_evalApply_declRange__3 "Lean.Elab.LibrarySearch.evalApply" DeclRange, builtin l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_elabExact_x3fTerm___regBuiltin_Lean_Elab_LibrarySearch_elabExact_x3fTerm__1 "Lean.Elab.LibrarySearch.elabExact?Term" Declare, builtin l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_elabExact_x3fTerm___regBuiltin_Lean_Elab_LibrarySearch_elabExact_x3fTerm_declRange__3 "Lean.Elab.LibrarySearch.elabExact?Term" DeclRange] meta [];
     port "Lean.Elab.LibrarySearch.evalExact" = crate::elab::tactic::library_search::exports::eval_exact {
         fn l_Lean_Elab_LibrarySearch_evalExact(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_LibrarySearch_evalExact___boxed;
@@ -2814,7 +2806,6 @@ lean_obj::export! {
         fn l_Lean_Elab_LibrarySearch_evalApply(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_LibrarySearch_evalApply___boxed;
     }
-    global l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_instEvalExprLibrarySearchConfig = crate::gen_constants::c_l_private_lean_elab_tactic_librarysearch_0_lean_elab_librarysearch_instevalexprlibrarysearchconfig;
 }
 
 lean_obj::export! {
@@ -2955,9 +2946,8 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_NormCast_upwardAndElim___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.upwardAndElim (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprConfig, l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprNormCastConfig];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_initFn_00___x40_Lean_Elab_Tactic_NormCast_1508164376____hygCtx___hyg_2_, constant l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprConfig "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig", constant l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprNormCastConfig "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig", builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_elabModCast___regBuiltin_Lean_Elab_Tactic_NormCast_elabModCast__1 "Lean.Elab.Tactic.NormCast.elabModCast" Declare, builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_elabModCast___regBuiltin_Lean_Elab_Tactic_NormCast_elabModCast_declRange__3 "Lean.Elab.Tactic.NormCast.elabModCast" DeclRange, builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_evalNormCast0___regBuiltin_Lean_Elab_Tactic_NormCast_evalNormCast0__1 "Lean.Elab.Tactic.NormCast.evalNormCast0" Declare, builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_evalNormCast0___regBuiltin_Lean_Elab_Tactic_NormCast_evalNormCast0_declRange__3 "Lean.Elab.Tactic.NormCast.evalNormCast0" DeclRange, builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_evalConvNormCast___regBuiltin_Lean_Elab_Tactic_NormCast_evalConvNormCast__1 "Lean.Elab.Tactic.NormCast.evalConvNormCast" Declare, builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_evalConvNormCast___regBuiltin_Lean_Elab_Tactic_NormCast_evalConvNormCast_declRange__3 "Lean.Elab.Tactic.NormCast.evalConvNormCast" DeclRange, builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_evalPushCast___regBuiltin_Lean_Elab_Tactic_NormCast_evalPushCast__1 "Lean.Elab.Tactic.NormCast.evalPushCast" Declare, builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_evalPushCast___regBuiltin_Lean_Elab_Tactic_NormCast_evalPushCast_declRange__3 "Lean.Elab.Tactic.NormCast.evalPushCast" DeclRange, builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_elabAddElim___regBuiltin_Lean_Elab_Tactic_NormCast_elabAddElim__1 "Lean.Elab.Tactic.NormCast.elabAddElim" Declare, builtin l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_elabAddElim___regBuiltin_Lean_Elab_Tactic_NormCast_elabAddElim_declRange__3 "Lean.Elab.Tactic.NormCast.elabAddElim" DeclRange] meta [];
     port "Lean.Elab.Tactic.NormCast.mkCoe" = crate::elab::tactic::norm_cast::exports::mk_coe {
         fn l_Lean_Elab_Tactic_NormCast_mkCoe(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_NormCast_mkCoe___boxed;
@@ -2975,8 +2965,6 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_NormCast_numeralToCoe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_NormCast_numeralToCoe___boxed;
     }
-    global l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprConfig = crate::gen_constants::c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig;
-    global l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprNormCastConfig = crate::gen_constants::c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprnormcastconfig;
 }
 
 lean_obj::export! {
@@ -3197,9 +3185,8 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Omega_elabOmegaConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.elabOmegaConfig._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_Omega_bitvec__to__nat];
+    globals [l_Lean_Elab_Tactic_Omega_bitvec__to__nat, l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig];
     scalar_globals [];
-    init_steps runtime [constant l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig", constant l_Lean_Elab_Tactic_Omega_MetaProblem_trivial "Lean.Elab.Tactic.Omega.MetaProblem.trivial", constant l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited "Lean.Elab.Tactic.Omega.MetaProblem.instInhabited", builtin l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_evalOmega___regBuiltin_Lean_Elab_Tactic_Omega_evalOmega__1 "Lean.Elab.Tactic.Omega.evalOmega" Declare, builtin l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_evalOmega___regBuiltin_Lean_Elab_Tactic_Omega_evalOmega_declRange__3 "Lean.Elab.Tactic.Omega.evalOmega" DeclRange, init l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_initFn_00___x40_Lean_Elab_Tactic_Omega_Frontend_4145254065____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Omega_bitvec__to__nat] meta [];
     port "Lean.Elab.Tactic.Omega.succ?" = crate::elab::tactic::omega::frontend::exports::succ_q {
         fn l_Lean_Elab_Tactic_Omega_succ_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;
     }
@@ -3288,7 +3275,6 @@ lean_obj::export! {
         boxed l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq___boxed;
         red_arg l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq___redArg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Omega_mkCoordinateEvalAtomsEq___redArg___boxed;
     }
-    global l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig = crate::gen_constants::c_l_private_lean_elab_tactic_omega_frontend_0_lean_elab_tactic_omega_instevalexpromegaconfig;
 }
 
 lean_obj::export! {
@@ -3546,9 +3532,8 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_elabRewriteConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabRewriteConfig._redArg (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_instEvalExprConfig];
     scalar_globals [];
-    init_steps runtime [constant l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_instEvalExprConfig "_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig", builtin l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_evalRewriteSeq___regBuiltin_Lean_Elab_Tactic_evalRewriteSeq__1 "Lean.Elab.Tactic.evalRewriteSeq" Declare, builtin l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_evalRewriteSeq___regBuiltin_Lean_Elab_Tactic_evalRewriteSeq_declRange__3 "Lean.Elab.Tactic.evalRewriteSeq" DeclRange] meta [];
     port "Lean.Elab.Tactic.finishElabRewrite" = crate::elab::tactic::rewrite::exports::finish_elab_rewrite {
         fn l_Lean_Elab_Tactic_finishElabRewrite(x0: lean_types::lean::meta::tactic::rewrite::RewriteResult, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::rewrite::RewriteResult via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_finishElabRewrite___boxed;
@@ -3582,7 +3567,6 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_rewriteLocalDecl(x0: lean_types::init::prelude::Syntax, x1: bool, x2: lean_types::lean::expr::FVarId, x3: lean_types::init::meta::defs::Config, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_rewriteLocalDecl___boxed;
     }
-    global l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_instEvalExprConfig = crate::gen_constants::c_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig;
 }
 
 lean_obj::export! {
@@ -3729,7 +3713,7 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_withLoopChecking___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.withLoopChecking._redArg def (Object, Object, TObject, TObject, Object, TObject) : TObject
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_linter_unusedSimpArgs, l_Lean_Elab_Tactic_tactic_simp_trace, l_Lean_Elab_Tactic_tactic_simp_user_exampleBool, l_Lean_Elab_Tactic_tactic_simp_user_exampleInt, l_Lean_Elab_Tactic_tactic_simp_user_exampleNat, l_Lean_Elab_Tactic_tactic_simp_user_exampleString];
+    globals [l_Lean_Elab_Tactic_linter_unusedSimpArgs, l_Lean_Elab_Tactic_simpOnlyPos, l_Lean_Elab_Tactic_simpParamsPos, l_Lean_Elab_Tactic_tactic_simp_trace, l_Lean_Elab_Tactic_tactic_simp_user_exampleBool, l_Lean_Elab_Tactic_tactic_simp_user_exampleInt, l_Lean_Elab_Tactic_tactic_simp_user_exampleNat, l_Lean_Elab_Tactic_tactic_simp_user_exampleString, l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig, l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfigCtx, l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig__1];
     scalar_globals [l_Lean_Elab_Tactic_instInhabitedSimpKind: u8, l_Lean_Elab_Tactic_instInhabitedSimpKind_default: u8];
     port "Lean.Elab.Tactic.instBEqSimpKind.beq" = crate::derived::lean_elab_tactic_inst_beq_simp_kind_beq {
         fn l_Lean_Elab_Tactic_instBEqSimpKind_beq(x0: u8 as lean_types::lean::elab::tactic::simp::SimpKind, x1: u8 as lean_types::lean::elab::tactic::simp::SimpKind) -> bool;
@@ -3871,11 +3855,6 @@ lean_obj::export! {
     global l_Lean_Elab_Tactic_instImpl_00___x40_Lean_Elab_Tactic_Simp_2597418670____hygCtx___hyg_9_ = crate::gen_constants::c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9;
     global l_Lean_Elab_Tactic_instTypeNameUnusedSimpArgsInfo = crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo;
     global l_Lean_Elab_Tactic_simpOnlyBuiltins = crate::gen_constants::c_l_lean_elab_tactic_simponlybuiltins;
-    global l_Lean_Elab_Tactic_simpOnlyPos = crate::gen_constants::c_l_lean_elab_tactic_simponlypos;
-    global l_Lean_Elab_Tactic_simpParamsPos = crate::gen_constants::c_l_lean_elab_tactic_simpparamspos;
-    global l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig = crate::gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig;
-    global l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfigCtx = crate::gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfigctx;
-    global l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig__1 = crate::gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1;
 }
 
 lean_obj::export! {
@@ -5363,7 +5342,7 @@ lean_obj::export! {
         l_Lean_Meta_LibrarySearch_tryDischarger___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.LibrarySearch.tryDischarger (boxed)
     ];
     aliases [l_Lean_Meta_LibrarySearch_instOrdDeclMod];
-    globals [l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_abortSpeculationId, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_ext, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_starLemmasExt];
+    globals [l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_abortSpeculationId, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_constantsPerImportTask, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_ext, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_starLemmasExt];
     scalar_globals [l_Lean_Meta_LibrarySearch_instInhabitedDeclMod: u8, l_Lean_Meta_LibrarySearch_instInhabitedDeclMod_default: u8];
     port "Lean.Meta.LibrarySearch.instHashableDeclMod.hash" = crate::derived::lean_meta_library_search_inst_hashable_decl_mod_hash {
         fn l_Lean_Meta_LibrarySearch_instHashableDeclMod_hash(x0: u8 as lean_types::lean::meta::tactic::library_search::DeclMod) -> u64;
@@ -5395,7 +5374,6 @@ lean_obj::export! {
         boxed l_Lean_Meta_LibrarySearch_librarySearch___boxed;
     }
     global l_Lean_Meta_LibrarySearch_droppedKeys = crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys;
-    global l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_constantsPerImportTask = crate::gen_constants::c_l_private_lean_meta_tactic_librarysearch_0_lean_meta_librarysearch_constantsperimporttask;
 }
 
 lean_obj::export! {
@@ -5721,9 +5699,8 @@ lean_obj::export! {
         l_Lean_Meta_Rewrites_takeListAux___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.takeListAux (boxed)
     ];
     aliases [];
-    globals [l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_ext];
+    globals [l_Lean_Meta_Rewrites_backwardWeight, l_Lean_Meta_Rewrites_forwardWeight, l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_constantsPerImportTask, l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_ext];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_initFn_00___x40_Lean_Meta_Tactic_Rewrites_2316440083____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_initFn_00___x40_Lean_Meta_Tactic_Rewrites_414759425____hygCtx___hyg_2_, constant l_Lean_Meta_Rewrites_forwardWeight "Lean.Meta.Rewrites.forwardWeight", constant l_Lean_Meta_Rewrites_backwardWeight "Lean.Meta.Rewrites.backwardWeight", init l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_initFn_00___x40_Lean_Meta_Tactic_Rewrites_1824551397____hygCtx___hyg_2_ -> l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_ext, constant l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_constantsPerImportTask "_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask"] meta [];
     port "Lean.Meta.Rewrites.rewriteResultLemma" = crate::meta::tactic::rewrites::exports::rewrite_result_lemma {
         fn l_Lean_Meta_Rewrites_rewriteResultLemma(x0: &lean_types::lean::meta::tactic::rewrite::RewriteResult) -> lean_types::Option<lean_types::lean::expr::Expr>;
         boxed l_Lean_Meta_Rewrites_rewriteResultLemma___boxed;
@@ -5762,9 +5739,6 @@ lean_obj::export! {
         boxed l_Lean_Meta_Rewrites_rewriteCandidates___boxed;
     }
     global l_Lean_Meta_Rewrites_droppedKeys = crate::gen_constants::c_l_lean_meta_rewrites_droppedkeys;
-    global l_Lean_Meta_Rewrites_backwardWeight = crate::gen_constants::c_l_lean_meta_rewrites_backwardweight;
-    global l_Lean_Meta_Rewrites_forwardWeight = crate::gen_constants::c_l_lean_meta_rewrites_forwardweight;
-    global l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_constantsPerImportTask = crate::gen_constants::c_l_private_lean_meta_tactic_rewrites_0_lean_meta_rewrites_constantsperimporttask;
 }
 
 lean_obj::export! {

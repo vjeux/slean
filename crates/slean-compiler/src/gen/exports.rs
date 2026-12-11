@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a0ff342fc32f6d41
+//! ports.txt fingerprint: 30d6d5aa938d6406
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -3646,9 +3646,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [l_Lean_Compiler_LCNF_instInhabitedPassInstaller, l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default];
-    globals [];
+    globals [l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Compiler_LCNF_instLTPhase "Lean.Compiler.LCNF.instLTPhase", constant l_Lean_Compiler_LCNF_instLEPhase "Lean.Compiler.LCNF.instLEPhase"] meta [constant l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam "Lean.Compiler.LCNF.Pass.phaseInv._autoParam"];
     global l_Lean_Compiler_LCNF_instInhabitedPassManager = crate::derived::lean_compiler_lcnf_inst_inhabited_pass_manager;
     global l_Lean_Compiler_LCNF_instInhabitedPassManager_default = crate::derived::lean_compiler_lcnf_inst_inhabited_pass_manager_default;
     port "Lean.Compiler.LCNF.Phase.toNat" = crate::lcnf::pass_manager::entries::phase_to_nat {
@@ -3744,7 +3743,6 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___lam__0___boxed;
     }
-    global l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam = crate::gen_constants::c_l_lean_compiler_lcnf_pass_phaseinv_autoparam;
 }
 
 lean_obj::export! {
@@ -5647,9 +5645,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_Compiler_LCNF_simpCase];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Compiler_LCNF_simpCase "Lean.Compiler.LCNF.simpCase", init l___private_Lean_Compiler_LCNF_SimpCase_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_SimpCase_1808010913____hygCtx___hyg_2_] meta [];
     port "_private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.Code.simpCase" = crate::lcnf::simp_case::entries::code_simp_case {
         fn l___private_Lean_Compiler_LCNF_SimpCase_0__Lean_Compiler_LCNF_Code_simpCase(x0: lean_types::lean::compiler::lcnf::basic::Code, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Code via lean_types::monad::CompilerM<'_>;
         boxed l___private_Lean_Compiler_LCNF_SimpCase_0__Lean_Compiler_LCNF_Code_simpCase___boxed;
@@ -5665,7 +5662,6 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_SimpCase_0__Lean_Compiler_LCNF_filterUnreachable(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>) -> lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>;
         boxed l___private_Lean_Compiler_LCNF_SimpCase_0__Lean_Compiler_LCNF_filterUnreachable___boxed;
     }
-    global l_Lean_Compiler_LCNF_simpCase = crate::gen_constants::c_l_lean_compiler_lcnf_simpcase;
 }
 
 lean_obj::export! {
