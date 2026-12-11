@@ -242,9 +242,17 @@ pub fn num_node(cfg: &PolyConfig, n: &Int) -> Poly {
     }
 }
 
+/// `checkExp' k`: `checkExp k` in `PolyM` (its reader unused).
+fn check_exp_prime(
+    s: &mut SymM<'_>,
+    k: &Nat,
+) -> Result<Option<()>, lean_types::lean::exception::Exception> {
+    check_exp(s, k)
+}
+
 /// `powNode.numPow n`.
 fn num_pow(s: &mut SymM<'_>, cfg: &PolyConfig, n: &Int, k: &Nat) -> PolyRes<Poly> {
-    tryp!(check_exp(s, k));
+    tryp!(check_exp_prime(s, k));
     if cfg.semiring() {
         Ok(Some(Poly::num(Int::of_nat(
             &lean_calls::init::prelude::pow(&n.nat_abs(), k),
@@ -307,7 +315,7 @@ fn to_poly_ring(s: &mut SymM<'_>, cfg: &PolyConfig, e: &RingExpr) -> PolyRes<Pol
             }
             match a.view() {
                 ExprView::Num { k: n } => {
-                    tryp!(check_exp(s, k));
+                    tryp!(check_exp_prime(s, k));
                     Ok(Some(Poly::num(apply_char(cfg, int_pow(n, k)))))
                 }
                 ExprView::Var { i: x } => mk_pow_var(s, cfg, x, k),
@@ -343,7 +351,7 @@ fn to_poly_semiring(s: &mut SymM<'_>, cfg: &PolyConfig, e: &RingExpr) -> PolyRes
             }
             match a.view() {
                 ExprView::Num { k: n } => {
-                    tryp!(check_exp(s, k));
+                    tryp!(check_exp_prime(s, k));
                     Ok(Some(Poly::num(Int::of_nat(
                         &lean_calls::init::prelude::pow(&n.nat_abs(), k),
                     ))))
