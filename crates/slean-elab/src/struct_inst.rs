@@ -3840,7 +3840,7 @@ pub fn elab_struct_inst(
         })
     };
     let s = lean_types::lean::elab::struct_inst::StructInstView::from_obj(
-        lean_calls::lean::elab::struct_inst::lift_macro_m_at_elab_struct_inst(m, mk.into_obj())?,
+        crate::util::lift_macro_m(m, &mk.into_obj())?,
     );
     let sn = struct_name.clone();
     slean_core::rt::trace::with_trace_node(

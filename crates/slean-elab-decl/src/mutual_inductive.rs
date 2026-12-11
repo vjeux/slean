@@ -1077,7 +1077,7 @@ pub fn infer_resulting_universe(
                         "\nFor example, if the resulting universe is of the form `Sort (?r + 1)` and a constructor field is in universe `Sort u`, the constraint `u ≤ ?r + 1` leads to the unnecessarily high resulting universe `Sort (u + 1)`. Using `Sort (max 1 u)` avoids this universe bump, if using it is possible."
                     )),
                 );
-                lean_calls::lean::elab::builtin_term::log_warning_at_elab_omission(m, msg)?;
+                slean_core::rt::log::log_warning(m, msg)?;
                 Ok(())
             })?;
         }

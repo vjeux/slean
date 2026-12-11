@@ -5608,8 +5608,7 @@ impl crate::util::MacroLiftM for TermM<'_> {
         }
     }
     fn macro_record_extra_mod_use(&mut self, decl_name: Name) -> TermResult<()> {
-        lean_calls::lean::elab::builtin_term::record_extra_mod_use_from_decl_at_elab_double_quoted_name(self, decl_name, true)
-            .map(|_| ())
+        crate::term_dicts::record_extra_mod_use_from_decl(self, decl_name, true)
     }
     fn macro_trace(&mut self, cls: Name, msg: MessageData) -> TermResult<()> {
         slean_core::rt::trace::trace(self, &cls, || msg)
