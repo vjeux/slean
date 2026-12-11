@@ -807,3 +807,9 @@ _private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.581839081.
 _private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.768544759._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_loop_protection
 _private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.793727544._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_ground
 _private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.888696210._hygCtx._hyg.2 = simp_trace_startup::init_fn_meta_tactic_simp_heads
+
+# startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
+_private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.Attr.1436443379._hygCtx._hyg.2 = meta_startup::init_fn_seval_simp_attr
+_private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.Attr.3725168437._hygCtx._hyg.2 = meta_startup::init_fn_simp_simp_attr
+_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.774992428._hygCtx._hyg.2 = meta_startup::init_fn_congr_hypothesis_failed_exception_id
+_private.Lean.Meta.Tactic.Simp.SimpAll.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpAll.816399212._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_simp_all

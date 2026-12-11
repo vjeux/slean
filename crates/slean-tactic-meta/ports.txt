@@ -356,6 +356,8 @@ Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase.repr = derived::lean_meta_tactic_cb
 Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState = derived::lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state
 Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState.default = derived::lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state_default
 # ---- end of derived instances ----
+# startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
+_private.Lean.Meta.Tactic.FunInd.0.initFn._@.Lean.Meta.Tactic.FunInd.922168289._hygCtx._hyg.2 = meta_startup::init_fn_meta_fun_ind
 # startup (tactics, ported from source for the all-Rust link; on with its gate under load)
 _private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1090948466._hygCtx._hyg.2 = cbv_try_startup::init_fn_meta_tactic_cbv_unfold
 _private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1674345266._hygCtx._hyg.2 = cbv_try_startup::init_fn_meta_tactic_cbv_rewrite

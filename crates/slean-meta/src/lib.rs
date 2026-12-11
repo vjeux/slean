@@ -80,6 +80,7 @@ pub mod level_params;
 pub mod lit_values;
 pub mod match_util;
 pub mod meta_basic;
+pub mod meta_startup;
 pub mod meta_telescope;
 pub mod method_specs;
 pub mod mk_iff;
