@@ -30,6 +30,7 @@ pub mod profiler;
 pub mod profiler_server;
 pub mod ptr_set;
 pub mod recognizers;
+pub mod replace_expr;
 pub mod replace_level;
 pub mod scc;
 pub mod share_common;
