@@ -465,3 +465,118 @@ pub fn solvers_mk_initial_states() -> Result<LArray<Obj>, lean_types::init::syst
     }
     Ok(LArray::from_vec(out))
 }
+
+// `registerSolverExtension` and `SolverExtension.setMethods` (`Types.lean`): the solver table is
+// written during initialization only. The default handlers are Lean's own closures (paps over
+// the compiled lambdas; `newEq`/`newDiseq` and `mbtc`/`check` share one closure each, as the
+// compiled code does).
+
+lean_obj::import! {
+    pap fn default_internalize() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__0___boxed" / 13;
+    pap fn default_new_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__1___boxed" / 13;
+    pap fn default_mbtc() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__2___boxed" / 11;
+    pap fn default_check_inv() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__3___boxed" / 11;
+    pap fn default_action() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__3___boxed" / 13;
+}
+
+/// The default handlers (internalize, newEq, mbtc, checkInv, action), built once (Lean's are
+/// closed terms).
+fn default_handlers() -> (Obj, Obj, Obj, Obj, Obj) {
+    static I: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| default_internalize().into_obj());
+    static E: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| default_new_eq().into_obj());
+    static M: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| default_mbtc().into_obj());
+    static C: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| default_check_inv().into_obj());
+    static A: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| default_action().into_obj());
+    (
+        I.get().clone(),
+        E.get().clone(),
+        M.get().clone(),
+        C.get().clone(),
+        A.get().clone(),
+    )
+}
+
+fn solver_user_error(msg: &str) -> lean_types::init::system::io_error::Error {
+    use lean_types::init::system::io_error::ErrorApi;
+    lean_types::init::system::io_error::Error::user_error(lean_obj::LString::new(msg))
+}
+
+fn solver_extensions_ref() -> LeanRef<LArray<SolverExtension<Obj>>> {
+    LeanRef::<LArray<SolverExtension<Obj>>>::new(SOLVER_EXTENSIONS_REF.get().clone())
+        .expect("solverExtensionsRef: an IO.Ref")
+}
+
+/// `registerSolverExtension mkInitial`: a new solver with Lean's default handlers, appended to the
+/// table (its index is its id).
+pub fn register_solver_extension(
+    mk_initial: Obj,
+) -> Result<SolverExtension<Obj>, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
+    if !lean_calls::lean::importing_flag::initializing() {
+        return Err(solver_user_error(
+            "failed to register `grind` solver, extensions can only be registered during initialization",
+        ));
+    }
+    let r = solver_extensions_ref();
+    let id = Nat::from_u64(r.get().len() as u64);
+    let (internalize, new_eq, mbtc, check_inv, action) = default_handlers();
+    let ext = SolverExtension::<Obj>::mk(
+        id,
+        mk_initial,
+        internalize,
+        new_eq.clone(),
+        new_eq,
+        mbtc.clone(),
+        action,
+        mbtc,
+        check_inv,
+    );
+    r.modify(|exts| exts.push(ext.clone()));
+    Ok(ext)
+}
+
+/// `SolverExtension.setMethods ext internalize newEq newDiseq mbtc action check checkInv`.
+#[allow(clippy::too_many_arguments)]
+pub fn solver_extension_set_methods(
+    ext: &SolverExtension<Obj>,
+    internalize: Obj,
+    new_eq: Obj,
+    new_diseq: Obj,
+    mbtc: Obj,
+    action: Obj,
+    check: Obj,
+    check_inv: Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
+    if !lean_calls::lean::importing_flag::initializing() {
+        return Err(solver_user_error(
+            "failed to register `grind` solver, extensions can only be registered during initialization",
+        ));
+    }
+    let r = solver_extensions_ref();
+    let id = ext.id().to_u64().map_or(usize::MAX, |v| v as usize);
+    if id >= r.get().len() {
+        return Err(solver_user_error(
+            "failed to register `grind` solver methods, invalid solver id",
+        ));
+    }
+    // `exts.modify ext.id`: the entry taken out (exclusive) and put back updated.
+    r.modify(|mut exts| {
+        let mut m = exts.make_mut();
+        let s = m.take(id);
+        m.set(
+            id,
+            s.with_internalize(internalize)
+                .with_new_eq(new_eq)
+                .with_new_diseq(new_diseq)
+                .with_mbtc(mbtc)
+                .with_action(action)
+                .with_check(check)
+                .with_check_inv(check_inv),
+        );
+        drop(m);
+        exts
+    });
+    Ok(())
+}

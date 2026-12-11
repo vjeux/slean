@@ -2019,3 +2019,5 @@ Lean.Meta.Grind.mkLetOfMap = arith::linear::proof::entry_mk_let_of_map
 # unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.MarkNestedSubsingletons.0.Lean.Meta.Grind.markNestedProof
 # unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.ProveEq.0.Lean.Meta.Grind.withIncOffset
 # unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Action.maxIterationsDefault
+# pending: Lean.Meta.Grind.registerSolverExtension = types_solvers::register_solver_extension
+# pending: Lean.Meta.Grind.SolverExtension.setMethods = types_solvers::solver_extension_set_methods
