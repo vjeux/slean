@@ -12,9 +12,7 @@ use crate::lcnf::closure::{self, params_array};
 use crate::lcnf::compiler_m::{CompilerTrace, find_param};
 use crate::lcnf::fvar_util::{arg_for_fvar, code_for_fvar, let_value_for_fvar};
 use crate::lcnf::internalize::Internalize;
-use lean_calls::lean::compiler::lcnf::{
-    compiler_m, infer_type, phase_ext, specialize as lspec, types,
-};
+use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, phase_ext, types};
 use lean_containers::hash_map::HashMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Value};
@@ -463,8 +461,7 @@ impl Spec {
         let (arg_mask, params, decls) = self.collect(m, &infos, args)?;
         let key_args: LArray<Arg> = arg_mask.iter().flatten().cloned().collect();
         let key_body = LetValue::r#const(decl_name.clone(), us.clone(), key_args);
-        let key_res = lspec::mk_key(m, &params, LArray::from_vec(decls.clone()), key_body)?;
-        let (key, level_params_new) = (key_res.fst().clone(), key_res.snd().clone());
+        let (key, level_params_new) = mk_key(m, &params, &decls, &key_body)?;
         if tracing(m, &c_cand) {
             let msg = slean_core::m!("key: ", lean_calls::lean::message::of_expr(key.clone()));
             add_trace(m, &c_cand, msg)?;
@@ -983,4 +980,81 @@ pub fn find_spec_cache_q(
         Name::anonymous(),
     );
     st.find(key).cloned()
+}
+
+/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
+fn run_meta<T>(
+    core: &mut lean_types::monad::CoreM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
+
+/// `expandCodeDecls decls body`: `body` with `decls`' values substituted for their variables.
+fn expand_code_decls(decls: &[CodeDecl], body: &LetValue) -> lean_types::lean::expr::Expr {
+    use crate::lcnf::basic_ports::entries::{code_decl_fvar_id, let_value_to_expr};
+    use lean_types::lean::compiler::lcnf::basic::{CodeDeclView, LetDeclApi as _, Purity};
+    use lean_types::lean::expr::Expr;
+    let pu = Purity::Pure;
+    let xs: LArray<Expr> = decls
+        .iter()
+        .map(|d| Expr::fvar(code_decl_fvar_id(pu, d)))
+        .collect();
+    let values: Vec<Expr> = decls
+        .iter()
+        .map(|d| match d.view() {
+            CodeDeclView::Let { decl } => let_value_to_expr(pu, decl.value().clone()),
+            CodeDeclView::Fun { decl } | CodeDeclView::Jp { decl } => {
+                crate::lcnf::to_expr::fun_decl_to_expr(decl, &LArray::new())
+            }
+            _ => unreachable!("a pure code declaration is a `let`, `fun` or `jp`"),
+        })
+        .collect();
+    // `go i subst`
+    let mut subst: Vec<Expr> = Vec::with_capacity(values.len());
+    for (i, v) in values.iter().enumerate() {
+        let v = lean_calls::lean::expr::abstract_range(v, &Nat::from_u64(i as u64), &xs);
+        let v = lean_calls::lean::expr::instantiate_rev(&v, &LArray::from_vec(subst.clone()));
+        subst.push(v);
+    }
+    let b = lean_calls::lean::expr::r_abstract(&let_value_to_expr(pu, body.clone()), &xs);
+    lean_calls::lean::expr::instantiate_rev(&b, &LArray::from_vec(subst))
+}
+
+/// `mkKey params decls body`: the specialization's key (the expanded body abstracted over
+/// `params`, beta-reduced by `Meta.transform (usedLetOnly := true)`, its universe parameters
+/// normalized) and the universe parameters it uses.
+fn mk_key(
+    m: &mut CompilerM<'_>,
+    params: &LArray<Param>,
+    decls: &[CodeDecl],
+    body: &LetValue,
+) -> Result<(lean_types::lean::expr::Expr, List<Name>), Exception> {
+    use slean_meta::transform::{Step, meta_done};
+    let body = expand_code_decls(decls, body);
+    let key = crate::lcnf::to_expr::lambda_over_params(params, &body);
+    let key = run_meta(m.inner_mut(), |mm| {
+        // `if e.isHeadBetaTarget then return .visit e.headBeta else return .continue`
+        let mut pre = |_: &mut lean_types::monad::MetaM<'_>, e: &lean_types::lean::expr::Expr| {
+            Ok(if lean_calls::lean::expr::is_head_beta_target(e, false) {
+                Step::Visit(lean_calls::lean::expr::head_beta(e.clone()))
+            } else {
+                Step::Continue(None)
+            })
+        };
+        slean_meta::transform::transform(mm, &key, &mut pre, &mut meta_done, true, false)
+    })?;
+    let (key, us) = crate::lcnf::level::norm_level_params(&key);
+    Ok((key, List::from_vec(us)))
 }
