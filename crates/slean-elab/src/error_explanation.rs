@@ -269,3 +269,169 @@ pub mod term_entries {
         super::elab_checked_named_error(m, &stx, exp_type)
     }
 }
+
+// ----- `elabRegisterErrorExplanation`
+
+lean_obj::import! {
+    /// `throwErrorAt ref msg` in CommandElabM (this module's specialization).
+    fn cmd_throw_error_at<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, r: &Syntax, msg: lean_types::lean::message::MessageData) -> Result<T0, lean_types::lean::exception::Exception> =
+        "l_Lean_throwErrorAt___at___00Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation_spec__4___redArg"(r, msg, m..2);
+    /// `throwError msg` in CommandElabM (this module's specialization).
+    fn cmd_throw_error<T0: lean_obj::Value>(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, lean_types::lean::exception::Exception> =
+        "l_Lean_throwError___at___00Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation_spec__5___redArg"(msg, m..2);
+    /// `recordExtraModUseFromDecl n isMeta` (this module's specialization).
+    fn cmd_record_extra_mod_use(m: &mut lean_types::monad::CommandM<'_>, n: Name, is_meta: u8) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+        "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation_spec__1"(n, is_meta, m..2);
+    /// `runTermElabM k`.
+    fn cmd_run_term_elab_m(m: &mut lean_types::monad::CommandM<'_>, k: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+        "l_Lean_Elab_Command_runTermElabM___redArg"(k, m..2);
+    /// The metadata's elaboration and evaluation (this module's compiled lambda).
+    pap fn eval_metadata_pap(ty: lean_obj::Obj, t: lean_obj::Obj, b: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation___lam__1___boxed" / 11;
+    /// `SimplePersistentEnvExtension.getState ext env`.
+    fn simple_ext_state(inst: lean_obj::Obj, ext: &lean_obj::Obj, env: lean_obj::Obj, async_mode: &lean_obj::Obj, async_decl: lean_obj::Obj) -> lean_obj::Obj =
+        "l_Lean_SimplePersistentEnvExtension_getState___redArg";
+}
+
+fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+}
+
+fn compose_all(
+    parts: Vec<lean_types::lean::message::MessageData>,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::prelude::*;
+    parts
+        .into_iter()
+        .reduce(lean_types::lean::message::MessageData::compose)
+        .unwrap()
+}
+
+/// `elabRegisterErrorExplanation`: `register_error_explanation% id t`: the error explanation
+/// `id` (two components, accessible, not yet registered) with the metadata `t` evaluates to,
+/// recorded at `id`'s range in the explanations extension.
+pub fn elab_register_error_explanation(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: Syntax,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
+    use lean_types::prelude::*;
+    if !is_of_kind(
+        &stx,
+        &name(&["Lean", "Parser", "Command", "registerErrorExplanationStx"]),
+    ) || !matches_null(&arg(&stx, 0), 1)
+    {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let id = arg(&stx, 2);
+    if !is_of_kind(&id, &name(&["ident"])) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let (cmd, t) = (arg(&stx, 1), arg(&stx, 3));
+    crate::builtin_command::with_ref_cmd(m, &cmd, |m| {
+        let metadata_name = name(&["Lean", "ErrorExplanation", "Metadata"]);
+        let env = m.with_state(|s| s.env().clone());
+        if !lean_calls::lean::environment::contains(env, metadata_name.clone(), true) {
+            return cmd_throw_error::<lean_obj::Obj>(
+                m,
+                msg_text("To use this command, add `import Lean.ErrorExplanation` to the header of this file"),
+            ).map(|_| ());
+        }
+        cmd_record_extra_mod_use(m, metadata_name.clone(), 1)?;
+        let ty = lean_calls::lean::expr::mk_const(metadata_name, lean_types::List::nil());
+        let k = eval_metadata_pap(ty.into_obj(), t.into_obj(), lean_obj::Obj::boxed(1)).into_obj();
+        let metadata = cmd_run_term_elab_m(m, k)?;
+        let n = get_id(&id);
+        if lean_calls::lean::data::name::is_anonymous(&n) {
+            let msg = compose_all(vec![
+                msg_text("Invalid name for error explanation: `"),
+                lean_calls::lean::message::of_syntax(id.clone()),
+                msg_text("`"),
+            ]);
+            return cmd_throw_error_at::<lean_obj::Obj>(m, &id, msg).map(|_| ());
+        }
+        if lean_calls::init::prelude::has_macro_scopes(&n) {
+            let msg = compose_all(vec![
+                msg_text("Invalid name `"),
+                lean_calls::lean::message::of_syntax(id.clone()),
+                msg_text(
+                    "`: Error explanations cannot have inaccessible names. This error often occurs when an error explanation is generated using a macro.",
+                ),
+            ]);
+            return cmd_throw_error_at::<lean_obj::Obj>(m, &id, msg).map(|_| ());
+        }
+        if lean_calls::lean::data::name::get_num_parts(&n).to_u64() != Some(2) {
+            let msg = compose_all(vec![
+                msg_text("Invalid name `"),
+                lean_calls::lean::message::of_name(n.clone()),
+                msg_text("`: Error explanation names must have two components"),
+                lean_calls::lean::message::note(msg_text(
+                    "The first component of an error explanation name identifies the package from which the error originates, and the second identifies the error itself.",
+                )),
+            ]);
+            return cmd_throw_error_at::<lean_obj::Obj>(m, &id, msg).map(|_| ());
+        }
+        let ext = lean_calls::lean::error_explanation::ERROR_EXPLANATION_EXT
+            .get()
+            .clone();
+        let to_ext = ext.ctor().expect("an extension").field(0).clone();
+        let async_mode = to_ext.ctor().expect("an extension").field(2).clone();
+        let env = m.with_state(|s| s.env().clone());
+        // `{}`: the default `NameMap` (the tree map's `leaf`).
+        let state = simple_ext_state(
+            lean_obj::Obj::boxed(1),
+            &ext,
+            env.into_obj(),
+            &async_mode,
+            Name::anonymous().into_obj(),
+        );
+        if lean_calls::lean::data::name_map::basic::name_map_contains(&state, &n) {
+            let msg = compose_all(vec![
+                msg_text("Cannot add explanation: An error explanation already exists for `"),
+                lean_calls::lean::message::of_name(n.clone()),
+                msg_text("`"),
+            ]);
+            return cmd_throw_error_at::<lean_obj::Obj>(m, &id, msg).map(|_| ());
+        }
+        let file_map = m.ctx().file_map().clone();
+        let start = lean_calls::init::prelude::syntax_get_pos_q(&id, false)
+            .get()
+            .cloned()
+            .unwrap_or_else(|| lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::from_u64(0)));
+        let fin = lean_calls::init::prelude::syntax_get_tail_pos_q(&id, false)
+            .get()
+            .cloned()
+            .unwrap_or_else(|| start.clone());
+        let main = m.with_state(|s| lean_calls::lean::environment::main_module(s.env()));
+        let range = lean_calls::lean::data::lsp::utf16::of_string_positions(file_map, &start, &fin);
+        let loc = lean_obj::Obj::new_ctor(0, [main.into_obj(), range.into_obj()], 0).finish();
+        let explanation = lean_obj::Obj::new_ctor(
+            0,
+            [
+                lean_obj::LString::new("").into_obj(),
+                metadata,
+                lean_obj::Obj::new_ctor(1, [loc], 0).finish(),
+            ],
+            0,
+        )
+        .finish();
+        let entry = lean_obj::Obj::new_ctor(0, [n.into_obj(), explanation], 0).finish();
+        m.state().update(|s| {
+            let env = lean_calls::lean::environment::add_entry::<
+                lean_obj::Obj,
+                lean_obj::Obj,
+                lean_obj::Obj,
+            >(
+                lean_obj::Value::from_obj(ext.clone()),
+                s.env().clone(),
+                entry.clone(),
+                &lean_types::lean::environment::AsyncMode::from_obj(async_mode.clone()),
+                Name::anonymous(),
+                lean_types::lean::environment::WriteLog::missing(),
+            );
+            s.with_env(env)
+        });
+        Ok(())
+    })
+}

@@ -1769,3 +1769,4 @@ Lean.Elab.Term.Quotation.match_syntax.expand = quotation::match_syntax::entries:
 _private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure = print::entries::print_structure
 Lean.Elab.Term.Quotation.instQuotePreresolvedMkStr1_lean._lam_0 = quotation::elab::quote_preresolved_entries::lam_0
 Lean.Elab.Term.Quotation.instQuotePreresolvedMkStr1_lean = quotation::elab::quote_preresolved_entries::inst
+# pending (batch off until the landing gate): Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation = error_explanation::elab_register_error_explanation
