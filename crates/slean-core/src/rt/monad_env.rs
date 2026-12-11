@@ -192,3 +192,85 @@ pub fn get_async_const_info<'a, H: TraceM<'a>>(
 ) -> CoreResult<AsyncConstantInfo> {
     get_async_const_info_with(h, n, skip_realize, &mut default_add)
 }
+
+/// `ResolveName.backward.privateInPublic` and its `.warn`, read with their defaults.
+fn private_in_public_option(
+    o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    opts: &lean_types::lean::data::options::Options,
+) -> bool {
+    use lean_types::lean::data::options::OptionApi as _;
+    lean_calls::lean::data::options::option_get_bool(
+        opts.clone(),
+        o.name().clone(),
+        o.def_value().get(),
+    )
+}
+
+/// `checkPrivateInPublic id` (`src/Lean/ResolveName.lean`): a warning when `id` is a private
+/// name accessed from the exporting view, which only `backward.privateInPublic` allows (unless its
+/// `.warn` is off).
+pub fn check_private_in_public<'a, H: TraceM<'a>>(h: &mut H, id: &Name) -> CoreResult<()> {
+    let env = env_of(h);
+    if !env.is_exporting() || !lean_calls::lean::private_name::is_private_name(id) {
+        return Ok(());
+    }
+    let opts = {
+        use super::core_m::CoreOps as _;
+        h.trace_core().options().clone()
+    };
+    if !private_in_public_option(lean_calls::lean::resolve_name::WARN.get(), &opts) {
+        return Ok(());
+    }
+    let msg = MessageData::compose(
+        MessageData::compose(
+            str_msg("Private declaration `"),
+            lean_calls::lean::message::of_const_name(id.clone(), false),
+        ),
+        str_msg(
+            "` accessed publicly; this is allowed only because the `backward.privateInPublic` \
+             option is enabled. \n\nDisable `backward.privateInPublic.warn` to silence this \
+             warning.",
+        ),
+    );
+    super::log::log_warning(h, msg)
+}
+
+/// `isInaccessiblePrivateName n` (`src/Lean/ResolveName.lean`): `false` for a public name; `true`
+/// for a private one read from the exporting view without `backward.privateInPublic`; otherwise
+/// (after `checkPrivateInPublic`) whether its module, if imported, was imported without
+/// `import all` into a module.
+pub fn is_inaccessible_private_name<'a, H: TraceM<'a>>(h: &mut H, n: &Name) -> CoreResult<bool> {
+    if !lean_calls::lean::private_name::is_private_name(n) {
+        return Ok(false);
+    }
+    let env = env_of(h);
+    let opts = {
+        use super::core_m::CoreOps as _;
+        h.trace_core().options().clone()
+    };
+    if env.is_exporting()
+        && !private_in_public_option(
+            lean_calls::lean::resolve_name::PRIVATE_IN_PUBLIC.get(),
+            &opts,
+        )
+    {
+        return Ok(true);
+    }
+    check_private_in_public(h, n)?;
+    match lean_calls::lean::environment::get_module_idx_for_q(&env, n).get() {
+        None => Ok(false),
+        Some(idx) => {
+            let header = lean_calls::lean::environment::header(&env);
+            if !header.is_module() {
+                return Ok(true);
+            }
+            let i = idx.to_small().unwrap_or(usize::MAX);
+            let import_all = header.modules().get(i).is_some_and(|m| {
+                use lean_types::lean::environment::EffectiveImportApi as _;
+                use lean_types::lean::setup::ImportApi as _;
+                m.to_import().import_all()
+            });
+            Ok(!import_all)
+        }
+    }
+}
