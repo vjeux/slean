@@ -156,3 +156,71 @@ pub fn is_msg_allowed_method_q(
         None => LOption::none(),
     }
 }
+
+// `LogConfig.ofLspLogConfig` and `writeLogEntry`: the time stamps come from Std.Time's
+// `DateTime.now` (which compiled code inlines) and `DateTime.format`.
+
+lean_obj::import! {
+    /// `Std.Time.DateTime.now`: the current time in the local time zone.
+    fn date_time_now() -> Result<lean_types::lean_std::time::date_time::DateTime, lean_types::init::system::io_error::Error> =
+        "l_Std_Time_DateTime_now"();
+}
+
+/// `Lean.Server.Logging.LogConfig.ofLspLogConfig lspCfg?`: logging on (to `LSP_<time>.log` in the
+/// configured directory, else in `.`) exactly when the client sent a configuration.
+pub fn of_lsp_log_config(
+    lsp_cfg_q: LOption<lean_types::lean::data::lsp::init_shutdown::LogConfig>,
+) -> Result<LogConfig, lean_types::init::system::io_error::Error> {
+    use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+    use lean_types::lean::data::lsp::init_shutdown::LogConfigApi as _;
+    use lean_types::lean::server::logging::LogConfigApi as _;
+    let time = date_time_now()?;
+    let time = lean_calls::lean_std::time::format::date_time_format(
+        time,
+        LString::new("yyyy-MM-dd-HH-mm-ss-SSSSXX"),
+    );
+    let log_file_name = LString::new(&format!("LSP_{}.log", time.as_str()));
+    let join = |dir: FilePath| {
+        lean_calls::init::system::file_path::join(dir, FilePath::mk(log_file_name.clone()))
+    };
+    let default_log_file = join(FilePath::mk(LString::new(".")));
+    Ok(match lsp_cfg_q.get() {
+        None => LogConfig::mk(false, default_log_file, LOption::none(), LOption::none()),
+        Some(lsp_cfg) => {
+            let log_file = match lsp_cfg.log_dir_q().get() {
+                Some(dir) => join(dir.clone()),
+                None => default_log_file,
+            };
+            LogConfig::mk(
+                true,
+                log_file,
+                lsp_cfg.allowed_methods_q().clone(),
+                lsp_cfg.disallowed_methods_q().clone(),
+            )
+        }
+    })
+}
+
+/// `Lean.Server.Logging.writeLogEntry cfg pending log direction msg`: an allowed message as one
+/// line of JSON (its time, direction, kind and itself), flushed.
+pub fn write_log_entry(
+    cfg: &LogConfig,
+    pending: &HashMap<RequestID, MessageMethod>,
+    log: &Obj,
+    direction: lean_types::lean::data::json_rpc::MessageDirection,
+    msg: Message,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::lean::server::logging::{LogEntry, LogEntryApi as _};
+    if !is_msg_allowed(cfg, pending, msg.clone()) {
+        return Ok(());
+    }
+    let time = date_time_now()?;
+    let kind = lean_calls::lean::data::json_rpc::of_message(&msg);
+    let kind = lean_types::lean::data::json_rpc::MessageKind::from_repr(kind);
+    let entry = LogEntry::mk(time, direction, kind, msg);
+    let entry = lean_calls::lean::server::logging::to_json(entry);
+    let entry = lean_calls::lean::data::json::printer::compress(entry);
+    lean_calls::init::system::io::handle_put_str_ln(log, entry)?;
+    lean_calls::init::system::io::flush(log)?;
+    Ok(())
+}

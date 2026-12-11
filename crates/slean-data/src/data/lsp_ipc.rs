@@ -123,8 +123,15 @@ pub fn wait_for_exit(child: &Child) -> IoResult<u32> {
         child,
     )
 }
+lean_obj::import! {
+    /// `panic! msg` in `IpcM` as compiled `shutdown` specializes it: the message, then
+    /// `Inhabited (IpcM _)`'s default (throwing `default : IO.Error`) run on the process.
+    fn shutdown_panic(msg: LString, child: &Child) -> Result<Obj, IoError> =
+        "l_panic___at___00Lean_Lsp_Ipc_shutdown_spec__1"(msg, child);
+}
+
 /// `Ipc.shutdown requestNo`: the `shutdown` request, then `exit` once its response arrives (other
-/// messages in between are ignored).
+/// messages in between are ignored; a response with a non-null result fails `assert!`).
 pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
     let request_no = &request_no;
     let h_in = stdout(child)?;
@@ -145,7 +152,25 @@ pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
     )?;
     loop {
         let m = read_lsp_message(h_in.clone())?;
-        if let MessageView::Response { id: rid, .. } = m.view() {
+        if let MessageView::Response { id: rid, result } = m.view() {
+            if !lean_calls::lean::data::json::basic::is_null(result) {
+                // `assert! result.isNull`.
+                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                    &LString::new("Lean.Data.Lsp.Ipc"),
+                    &LString::new("Lean.Lsp.Ipc.shutdown"),
+                    Nat::small(57),
+                    Nat::small(6),
+                    &LString::new("assertion violation: result.isNull\n      "),
+                );
+                let step = shutdown_panic(msg, child)?;
+                // The default's `ForInStep`: `.done` ends the loop, `.yield` reads on.
+                if let lean_types::init::core::ForInStepView::Done { .. } =
+                    lean_types::init::core::ForInStep::<Obj>::from_obj(step).view()
+                {
+                    return Ok(Obj::boxed(0));
+                }
+                continue;
+            }
             if !lean_calls::lean::data::json_rpc::inst_b_eq_request_id_beq(rid, &id()) {
                 return Err(user_error(format!(
                     "Expected id {}, got id {}",
