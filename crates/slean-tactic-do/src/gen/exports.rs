@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3f6b67f3b6987231
+//! ports.txt fingerprint: 9635b31d05b1addc
 
 lean_obj::export! {
     module lean_elab_tactic_do_attr = "Lean.Elab.Tactic.Do.Attr";
@@ -471,6 +471,38 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Do_over1Of2(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_types::Prod<lean_obj::Obj, lean_obj::Obj>) -> lean_types::Prod<lean_obj::Obj, lean_obj::Obj>;
         red_arg l_Lean_Elab_Tactic_Do_over1Of2___redArg(x3, x4);
     }
+}
+
+lean_obj::export! {
+    module lean_elab_tactic_do_proofmode = "Lean.Elab.Tactic.Do.ProofMode";
+    initializers runtime_initialize_Lean_Elab_Tactic_Do_ProofMode, meta_initialize_Lean_Elab_Tactic_Do_ProofMode, initialize_Lean_Elab_Tactic_Do_ProofMode;
+    imports [
+        Lean_Elab_Tactic_Do_ProofMode_MGoal: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal, initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal;
+        Lean_Elab_Tactic_Do_ProofMode_Delab: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Delab, initialize_Lean_Elab_Tactic_Do_ProofMode_Delab;
+        Lean_Elab_Tactic_Do_ProofMode_Basic: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Basic, initialize_Lean_Elab_Tactic_Do_ProofMode_Basic;
+        Lean_Elab_Tactic_Do_ProofMode_Clear: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Clear, initialize_Lean_Elab_Tactic_Do_ProofMode_Clear;
+        Lean_Elab_Tactic_Do_ProofMode_Intro: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Intro, initialize_Lean_Elab_Tactic_Do_ProofMode_Intro;
+        Lean_Elab_Tactic_Do_ProofMode_Revert: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Revert, initialize_Lean_Elab_Tactic_Do_ProofMode_Revert;
+        Lean_Elab_Tactic_Do_ProofMode_Exact: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Exact, initialize_Lean_Elab_Tactic_Do_ProofMode_Exact;
+        Lean_Elab_Tactic_Do_ProofMode_Assumption: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Assumption, initialize_Lean_Elab_Tactic_Do_ProofMode_Assumption;
+        Lean_Elab_Tactic_Do_ProofMode_Pure: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Pure, initialize_Lean_Elab_Tactic_Do_ProofMode_Pure;
+        Lean_Elab_Tactic_Do_ProofMode_Frame: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Frame, initialize_Lean_Elab_Tactic_Do_ProofMode_Frame;
+        Lean_Elab_Tactic_Do_ProofMode_LeftRight: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_LeftRight, initialize_Lean_Elab_Tactic_Do_ProofMode_LeftRight;
+        Lean_Elab_Tactic_Do_ProofMode_Constructor: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Constructor, initialize_Lean_Elab_Tactic_Do_ProofMode_Constructor;
+        Lean_Elab_Tactic_Do_ProofMode_RenameI: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_RenameI, initialize_Lean_Elab_Tactic_Do_ProofMode_RenameI;
+        Lean_Elab_Tactic_Do_ProofMode_Specialize: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Specialize, initialize_Lean_Elab_Tactic_Do_ProofMode_Specialize;
+        Lean_Elab_Tactic_Do_ProofMode_Cases: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Cases, initialize_Lean_Elab_Tactic_Do_ProofMode_Cases;
+        Lean_Elab_Tactic_Do_ProofMode_Exfalso: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Exfalso, initialize_Lean_Elab_Tactic_Do_ProofMode_Exfalso;
+        Lean_Elab_Tactic_Do_ProofMode_Have: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Have, initialize_Lean_Elab_Tactic_Do_ProofMode_Have;
+        Lean_Elab_Tactic_Do_ProofMode_Refine: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Refine, initialize_Lean_Elab_Tactic_Do_ProofMode_Refine;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Delab, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Basic, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Clear, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Intro, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Revert, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Exact, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Assumption, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Pure, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Frame, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_LeftRight, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Constructor, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_RenameI, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Specialize, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Cases, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Exfalso, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Have, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Refine] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -2530,5 +2562,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_tactic_do_attr, lean_elab_tactic_do_conjunctivepre, lean_elab_tactic_do_contract, lean_elab_tactic_do_letelim, lean_elab_tactic_do_proofmode_assumption, lean_elab_tactic_do_proofmode_basic, lean_elab_tactic_do_proofmode_cases, lean_elab_tactic_do_proofmode_clear, lean_elab_tactic_do_proofmode_constructor, lean_elab_tactic_do_proofmode_delab, lean_elab_tactic_do_proofmode_exact, lean_elab_tactic_do_proofmode_exfalso, lean_elab_tactic_do_proofmode_focus, lean_elab_tactic_do_proofmode_frame, lean_elab_tactic_do_proofmode_have, lean_elab_tactic_do_proofmode_intro, lean_elab_tactic_do_proofmode_leftright, lean_elab_tactic_do_proofmode_mgoal, lean_elab_tactic_do_proofmode_pure, lean_elab_tactic_do_proofmode_refine, lean_elab_tactic_do_proofmode_renamei, lean_elab_tactic_do_proofmode_revert, lean_elab_tactic_do_proofmode_specialize, lean_elab_tactic_do_spec, lean_elab_tactic_do_syntax, lean_elab_tactic_do_vcgen, lean_elab_tactic_do_vcgen_basic, lean_elab_tactic_do_vcgen_split, lean_elab_tactic_do_vcgen_suggestinvariant, lean_elab_tactic_vcgen_bindername, lean_elab_tactic_vcgen_context, lean_elab_tactic_vcgen_driver, lean_elab_tactic_vcgen_entails, lean_elab_tactic_vcgen_excessargsframe, lean_elab_tactic_vcgen_frameproc, lean_elab_tactic_vcgen_frameprocattr, lean_elab_tactic_vcgen_frontend, lean_elab_tactic_vcgen_latticeop, lean_elab_tactic_vcgen_reduce, lean_elab_tactic_vcgen_rulecache, lean_elab_tactic_vcgen_ruleconstruction, lean_elab_tactic_vcgen_solve, lean_elab_tactic_vcgen_specdb, lean_elab_tactic_vcgen_util, lean_elab_tactic_vcgen_wpapp];
+    entry_points [lean_elab_tactic_do_attr, lean_elab_tactic_do_conjunctivepre, lean_elab_tactic_do_contract, lean_elab_tactic_do_letelim, lean_elab_tactic_do_proofmode, lean_elab_tactic_do_proofmode_assumption, lean_elab_tactic_do_proofmode_basic, lean_elab_tactic_do_proofmode_cases, lean_elab_tactic_do_proofmode_clear, lean_elab_tactic_do_proofmode_constructor, lean_elab_tactic_do_proofmode_delab, lean_elab_tactic_do_proofmode_exact, lean_elab_tactic_do_proofmode_exfalso, lean_elab_tactic_do_proofmode_focus, lean_elab_tactic_do_proofmode_frame, lean_elab_tactic_do_proofmode_have, lean_elab_tactic_do_proofmode_intro, lean_elab_tactic_do_proofmode_leftright, lean_elab_tactic_do_proofmode_mgoal, lean_elab_tactic_do_proofmode_pure, lean_elab_tactic_do_proofmode_refine, lean_elab_tactic_do_proofmode_renamei, lean_elab_tactic_do_proofmode_revert, lean_elab_tactic_do_proofmode_specialize, lean_elab_tactic_do_spec, lean_elab_tactic_do_syntax, lean_elab_tactic_do_vcgen, lean_elab_tactic_do_vcgen_basic, lean_elab_tactic_do_vcgen_split, lean_elab_tactic_do_vcgen_suggestinvariant, lean_elab_tactic_vcgen_bindername, lean_elab_tactic_vcgen_context, lean_elab_tactic_vcgen_driver, lean_elab_tactic_vcgen_entails, lean_elab_tactic_vcgen_excessargsframe, lean_elab_tactic_vcgen_frameproc, lean_elab_tactic_vcgen_frameprocattr, lean_elab_tactic_vcgen_frontend, lean_elab_tactic_vcgen_latticeop, lean_elab_tactic_vcgen_reduce, lean_elab_tactic_vcgen_rulecache, lean_elab_tactic_vcgen_ruleconstruction, lean_elab_tactic_vcgen_solve, lean_elab_tactic_vcgen_specdb, lean_elab_tactic_vcgen_util, lean_elab_tactic_vcgen_wpapp];
 }
