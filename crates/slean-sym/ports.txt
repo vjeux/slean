@@ -660,6 +660,7 @@ Lean.Elab.Structural.RecArgInfo.indicesAndRecArgPos = elab::pre_definition::stru
 Lean.Elab.Structural.RecArgInfo.pickIndicesMajor = elab::pre_definition::structural::rec_arg_info::entry_pick_indices_major
 Lean.Elab.Structural.RecArgInfo.indName! = elab::pre_definition::structural::rec_arg_info::entry_ind_name_bang
 Lean.Elab.Structural.addSmartUnfoldingDefAux = elab::pre_definition::structural::smart_unfolding::entry_add_smart_unfolding_def_aux
+# pending (batch off until the landing gate): Lean.Elab.Structural.addSmartUnfoldingDef = elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def
 Lean.Elab.Structural.reportTermMeasure = elab::pre_definition::structural::main::report_term_measure
 _private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.elimMutualRecursion = elab::pre_definition::structural::main::entry_elim_mutual_recursion
 _private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.inferRecArgPos = elab::pre_definition::structural::main::entry_infer_rec_arg_pos
@@ -676,6 +677,8 @@ _private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof 
 _private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof.goUnfold = elab::pre_definition::structural::eqns::entry_go_unfold
 Lean.Elab.WF.mutualName = elab::pre_definition::wf::pack_mutual::entry_mutual_name
 Lean.Elab.WF.packMutual = elab::pre_definition::wf::pack_mutual::entry_pack_mutual
+# pending (batch off until the landing gate): Lean.Elab.WF.withAppN = elab::pre_definition::wf::pack_mutual::entry_with_app_n
+# pending (batch off until the landing gate): Lean.Elab.WF.packCalls = elab::pre_definition::wf::pack_mutual::entry_pack_calls
 Lean.Elab.WF.varyingVarNames = elab::pre_definition::wf::pack_mutual::entry_varying_var_names
 Lean.Elab.WF.preDefsFromUnaryNonRec = elab::pre_definition::wf::pack_mutual::entry_pre_defs_from_unary_non_rec
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS = elab::pre_definition::eqns::entry_unfold_lhs

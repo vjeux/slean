@@ -1,6 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/EqnsUtils.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `simpMatch?`, `simpIf?` and `tryContradiction`, helpers for proving equational
-//! theorems. `tryURefl`, `deltaLHS`, `whnfAux` and `whnfReducibleLHS?` stay compiled for now.
+//! theorems, `tryURefl`, `deltaLHS`, `whnfAux` and `whnfReducibleLHS?`.
 
 use lean_obj::{HashEq, Nat, Value};
 use lean_types::Option as LOption;
@@ -55,4 +55,143 @@ pub fn simp_if_q(
 pub fn try_contradiction(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
     let config = Config::mk(true, true, Nat::from_u64(16), true);
     lean_calls::lean::meta::tactic::contradiction::contradiction_core(m, mvar_id, config)
+}
+
+/// `withOptions f x` at `MetaM` (`CoreM`'s: the options, their flags and `maxRecDepth`, the
+/// kernel's diagnostics switched to match; the violation report when the core context records its
+/// dependencies).
+fn with_options_meta<T>(
+    m: &mut MetaM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options
+    + 'static,
+    x: impl FnOnce(&mut MetaM<'_>) -> T,
+) -> T {
+    use lean_types::lean::core_m::ContextApi as _;
+    use slean_core::rt::CoreOps;
+    let recording = m.inner().ctx().is_recording_deps();
+    let f: Box<
+        dyn FnOnce(
+            lean_types::lean::data::options::Options,
+        ) -> lean_types::lean::data::options::Options,
+    > = if recording {
+        Box::new(lean_calls::lean::core_m::report_violation)
+    } else {
+        Box::new(f)
+    };
+    let ctx = m
+        .inner_mut()
+        .with_options_unrestricted(f, |core| core.ctx().clone());
+    m.with_inner(|core| core.rebind(&ctx), x)
+}
+
+/// `tryURefl mvarId`: `mvarId.refl` with `smartUnfolding` off; whether it closed the goal (an error
+/// the monad catches means no).
+pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
+    let set = |opts| {
+        lean_calls::lean::data::options::set_bool(
+            opts,
+            crate::options::name_of(&["smartUnfolding"]),
+            false,
+        )
+    };
+    with_options_meta(
+        m,
+        set,
+        |m| match lean_calls::lean::meta::tactic::refl::refl(m, mvar_id, true) {
+            Ok(_) => Ok(true),
+            Err(e) if !slean_core::rt::trace::is_uncatchable(&e) => Ok(false),
+            Err(e) => Err(e),
+        },
+    )
+}
+
+/// `target.eq?`'s sides.
+fn eq_sides(
+    target: &lean_types::lean::expr::Expr,
+) -> Option<(lean_types::lean::expr::Expr, lean_types::lean::expr::Expr)> {
+    use lean_types::ProdApi as _;
+    lean_calls::lean::util::recognizers::eq_q(target)
+        .get()
+        .map(|p| (p.snd().fst().clone(), p.snd().snd().clone()))
+}
+
+fn throw_tactic_ex<T: Value>(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    tactic: &str,
+    msg: &str,
+) -> MetaResult<T> {
+    lean_calls::lean::meta::tactic::util::throw_tactic_ex(
+        m,
+        crate::options::name_of(&[tactic]),
+        mvar_id,
+        LOption::some(lean_calls::lean::message::string_to_message_data(
+            lean_obj::LString::new(msg),
+        )),
+    )
+}
+
+/// `deltaLHS mvarId`: in the goal's context, the equation's left-hand side delta-reduced (an error
+/// when the target is not an equation or the head does not unfold).
+pub fn delta_lhs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+    use slean_meta::basic::MetaOps;
+    m.with_mvar_context(&mvar_id.clone(), |m| {
+        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+        let Some((lhs, rhs)) = eq_sides(&target) else {
+            return throw_tactic_ex(m, mvar_id, "deltaLHS", "equality expected");
+        };
+        let (any, _scope_any) = crate::scoped::scoped_fn(1, |_| lean_obj::Obj::boxed(1));
+        let lhs2 = lean_calls::lean::meta::tactic::delta::delta_q(
+            m.inner_mut(),
+            lhs,
+            any.into_obj(),
+            false,
+        )?;
+        let Some(lhs2) = lhs2.get().cloned() else {
+            return throw_tactic_ex(m, mvar_id, "deltaLHS", "failed to delta reduce lhs");
+        };
+        let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs2, rhs)?;
+        lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)
+    })
+}
+
+/// `whnfAux e`: `whnfR`, then again under a projection head's structure.
+fn whnf_aux(
+    m: &mut MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> MetaResult<lean_types::lean::expr::Expr> {
+    use lean_types::lean::expr::ExprView;
+    let e = lean_calls::lean::meta::basic::whnf_r(m, e)?;
+    let f = lean_calls::lean::expr::get_app_fn(&e);
+    match f.view() {
+        ExprView::Proj { r#struct: s, .. } => {
+            let s = whnf_aux(m, s.clone())?;
+            let f2 = lean_calls::lean::expr::update_proj_bang_impl(f.clone(), s);
+            Ok(lean_calls::lean::expr::mk_app_n(
+                f2,
+                &lean_calls::lean::expr::get_app_args(e),
+            ))
+        }
+        _ => Ok(e),
+    }
+}
+
+/// `whnfReducibleLHS? mvarId`: the goal with `whnfR` applied to the equation's left-hand side,
+/// none when the target is not an equation or the side does not change.
+pub fn whnf_reducible_lhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
+    use slean_meta::basic::MetaOps;
+    m.with_mvar_context(&mvar_id.clone(), |m| {
+        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+        let Some((lhs, rhs)) = eq_sides(&target) else {
+            return Ok(LOption::none());
+        };
+        let lhs2 = whnf_aux(m, lhs.clone())?;
+        if lean_calls::lean::expr::eqv(&lhs2, &lhs) {
+            return Ok(LOption::none());
+        }
+        let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs2, rhs)?;
+        Ok(LOption::some(
+            lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)?,
+        ))
+    })
 }

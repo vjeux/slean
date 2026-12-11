@@ -289,3 +289,129 @@ pub fn entry_pre_defs_from_unary_non_rec(
 ) -> Res<LArray<PreDefinition>> {
     pre_defs_from_unary_non_rec(m, &fpp, &args_packer, &pre_defs, &unary)
 }
+
+/// `withAppN n e k`: `k` on `e`'s first `n` arguments, re-applied to the rest; with fewer than `n`
+/// arguments, `e` eta-expanded by the missing ones (an error when its type has too few binders).
+pub fn with_app_n(
+    m: &mut MetaM<'_>,
+    n: usize,
+    e: &Expr,
+    k: impl FnOnce(&mut MetaM<'_>, LArray<Expr>) -> Res<Expr>,
+) -> Res<Expr> {
+    let args = lean_calls::lean::expr::get_app_args(e.clone());
+    if n <= args.len() {
+        let first = LArray::from_vec(args.iter().take(n).cloned().collect());
+        let e2 = k(m, first)?;
+        let rest = LArray::from_vec(args.iter().skip(n).cloned().collect());
+        return Ok(lean_calls::lean::expr::mk_app_n(e2, &rest));
+    }
+    let missing = n - args.len();
+    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    m.forall_telescope_reducing_aux(ty, Some(missing), false, false, |m, xs, _| {
+        if xs.len() < missing {
+            let msg = slean_core::rt::message::of_str("Failed to eta-expand partial application");
+            return slean_meta::imports::throw_error_meta(m, msg);
+        }
+        let mut all: Vec<Expr> = args.iter().cloned().collect();
+        all.extend(xs.iter().cloned());
+        let e2 = k(m, LArray::from_vec(all))?;
+        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            m,
+            &LArray::from_vec(xs.to_vec()),
+            e2,
+            false,
+            true,
+            false,
+            true,
+            lean_types::lean::expr::BinderInfo::Implicit as u8,
+        )
+    })
+}
+
+/// `withAppN` as an entry (`k` a compiled closure).
+pub fn entry_with_app_n(m: &mut MetaM<'_>, n: Nat, e: Expr, k: lean_obj::Obj) -> Res<Expr> {
+    use lean_obj::Value as _;
+    let n = n.to_small().unwrap_or(usize::MAX);
+    with_app_n(m, n, &e, |m, args| {
+        lean_obj::closure::Closure::from_obj(k)
+            .call(m, vec![args.into_obj()])
+            .map(Expr::from_obj)
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
+
+/// `packCalls fixedParamPerms argsPacker funNames newF e`: the calls to the functions replaced by
+/// calls of `newF` on their varying arguments packed (`transform` with `skipConstInApp`; an error
+/// when `newF`'s type is not a function type).
+pub fn pack_calls(
+    m: &mut MetaM<'_>,
+    fixed_param_perms: &FixedParamPerms,
+    args_packer: &ArgsPacker,
+    fun_names: &LArray<Name>,
+    new_f: &Expr,
+    e: &Expr,
+) -> Res<Expr> {
+    use lean_types::lean::expr::ExprView;
+    use slean_meta::transform::Step;
+    let f_type = lean_calls::lean::meta::basic::infer_type(m, new_f.clone())?;
+    let ExprView::ForallE {
+        binder_type: domain,
+        ..
+    } = f_type.view()
+    else {
+        let msg = slean_core::m!("Not a forall: ", of_expr(new_f), " : ", of_expr(&f_type));
+        return slean_meta::imports::throw_error_meta(m, msg);
+    };
+    let domain = domain.clone();
+    let mut pre = slean_meta::transform::meta_continue;
+    let mut post = |m: &mut MetaM<'_>, e: &Expr| -> Res<Step> {
+        let f = lean_calls::lean::expr::get_app_fn(e);
+        let ExprView::Const { decl_name, .. } = f.view() else {
+            return Ok(Step::Done(e.clone()));
+        };
+        let Some(fidx) = fun_names
+            .iter()
+            .position(|n| lean_calls::init::prelude::name_beq(n, decl_name))
+        else {
+            return Ok(Step::Done(e.clone()));
+        };
+        if fidx >= fixed_param_perms.perms().len() {
+            return slean_meta::imports::panic_meta(
+                m,
+                "Lean.Elab.WF.packCalls",
+                "Lean.Elab.PreDefinition.WF.PackMutual",
+                55,
+                6,
+                "assertion violation: fidx < fixedParamPerms.perms.size\n      ",
+            );
+        }
+        let perm = perm_bang(fixed_param_perms, fidx);
+        let arity = perm.len();
+        let e2 = with_app_n(m, arity, e, |m, args| {
+            let varying =
+                lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(&perm, &args);
+            let packed = lean_calls::lean::meta::args_packer::args_packer_pack(
+                m,
+                args_packer,
+                domain.clone(),
+                Nat::from_u64(fidx as u64),
+                &varying,
+            )?;
+            Ok(lean_calls::lean::expr::mk_app(new_f.clone(), packed))
+        })?;
+        Ok(Step::Done(e2))
+    };
+    slean_meta::transform::transform(m, e, &mut pre, &mut post, false, true)
+}
+
+/// `packCalls` as an entry.
+pub fn entry_pack_calls(
+    m: &mut MetaM<'_>,
+    fixed_param_perms: FixedParamPerms,
+    args_packer: ArgsPacker,
+    fun_names: LArray<Name>,
+    new_f: Expr,
+    e: Expr,
+) -> Res<Expr> {
+    pack_calls(m, &fixed_param_perms, &args_packer, &fun_names, &new_f, &e)
+}
