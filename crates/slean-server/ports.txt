@@ -1132,3 +1132,6 @@ _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.unfoldMessageDataTr
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightMatchesAux = server::file_worker::widget_requests::popups::private_entries::highlight_matches_aux_e
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.toText = server::file_worker::widget_requests::popups::private_entries::to_text_e
 Lean.Server.FileWorker.instTypeNameInlayHintState = server::file_worker::inlay_hints::inst_type_name_inlay_hint_state
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Widget.Diff.0.Lean.Widget.initFn._@.Lean.Widget.Diff.2925400476._hygCtx._hyg.4 = options_startup::init_fn_show_tactic_diff

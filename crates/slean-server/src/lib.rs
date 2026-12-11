@@ -16,6 +16,7 @@ pub mod widget;
 /// `lean_obj::export!` invocations only (spec 016 FR12).
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod options_startup;
 
 /// Every entry point of the ported modules, referenced from the binary so the linker keeps them:
 /// the interpreter finds them by name.
