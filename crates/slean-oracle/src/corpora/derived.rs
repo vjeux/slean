@@ -80,7 +80,9 @@ impl Corpus for SleanTests {
                     expect: vec![],
                     output: OutputMode::Exact,
                     inputs: vec![f.clone()],
-                    timeout: Duration::from_secs(1200),
+                    // A hang fails its item in 5 minutes instead of stalling a gate for 20 (tactic-meta,
+                    // Dec 11: idbg_loop.lean waited on an exited child); slean's own tests take seconds.
+                    timeout: Duration::from_secs(300),
                 }),
                 cost: 10.0,
                 serial: false,
