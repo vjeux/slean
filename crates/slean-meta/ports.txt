@@ -1370,13 +1370,13 @@ Lean.Meta.instMonadMetaM = inst_globals::inst_monad_meta_m
 Lean.Meta.instAddMessageContextMetaM = inst_globals::inst_add_message_context_meta_m
 Lean.Meta.instAlternativeMetaM._lam_0 = inst_globals::inst_alternative_meta_m_failure
 Lean.Meta.instAlternativeMetaM = inst_globals::inst_alternative_meta_m
-# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport = realize::exports::realize_value_realize_and_report
-# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport = realize::exports::realize_const_realize_and_report
+_private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport = realize::exports::realize_value_realize_and_report
+_private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport = realize::exports::realize_const_realize_and_report
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.1288692271._hygCtx._hyg.4 = options_startup::init_fn_max_synth_pending_depth
 # pending (startup, off until its landing gate): _private.Lean.Meta.Coe.0.Lean.Meta.initFn._@.Lean.Meta.Coe.1330821246._hygCtx._hyg.4 = options_startup::init_fn_auto_lift
 # pending (startup, off until its landing gate): _private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.4151801446._hygCtx._hyg.4 = options_startup::init_fn_gen_injectivity
 # pending (startup, off until its landing gate): _private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.3022255136._hygCtx._hyg.4 = options_startup::init_fn_synth_instance_check_synth_order
 # pending (startup, off until its landing gate): _private.Lean.Meta.TryThis.0.Lean.Meta.Tactic.TryThis.initFn._@.Lean.Meta.TryThis.1556063926._hygCtx._hyg.4 = options_startup::init_fn_format_input_width
-# pending (batch off until the landing gate): Lean.Expr.collectFVars = collect_fvars::exports::expr_collect_fvars
-# pending (batch off until the landing gate): Lean.LocalDecl.collectFVars = collect_fvars::exports::local_decl_collect_fvars
+Lean.Expr.collectFVars = collect_fvars::exports::expr_collect_fvars
+Lean.LocalDecl.collectFVars = collect_fvars::exports::local_decl_collect_fvars

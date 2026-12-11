@@ -1922,5 +1922,5 @@ Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg = util::inst_
 Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation = util::inst_monad_macro_adapter_lift_entry
 Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_0 = command::throw_error_spec (via Lean.Elab.Command.CommandElabM)
 Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4 = command::log_exception_spec (via Lean.Elab.Command.CommandElabM)
-# pending (batch off until the landing gate): Lean.Elab.ConfigEval.foldConfigM = config_eval::basic::entries::fold_config_m
-# pending (batch off until the landing gate): Lean.Elab.ConfigEval.foldConfigsM = config_eval::basic::entries::fold_configs_m
+Lean.Elab.ConfigEval.foldConfigM = config_eval::basic::entries::fold_config_m
+Lean.Elab.ConfigEval.foldConfigsM = config_eval::basic::entries::fold_configs_m
