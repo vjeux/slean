@@ -463,8 +463,14 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                     set.len(),
                     names.join(", ")
                 );
-                let refs: Vec<&Branch> = set.iter().collect();
-                let n = attempt(&dir, refs);
+                // A branch changing generator code forces a full serial regeneration (~20 min): it lands
+                // alone, after the plain branches, so it holds up no one else (the coordinator, Dec 10).
+                let (generator, plain): (Vec<&Branch>, Vec<&Branch>) =
+                    set.iter().partition(|b| touches_generator(&dir, b));
+                let mut n = attempt(&dir, plain);
+                for g in generator {
+                    n += attempt(&dir, vec![g]);
+                }
                 println!("lander: {n} of {} landed", set.len());
             }
             Ok(_) => {}
@@ -475,4 +481,27 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         std::thread::sleep(std::time::Duration::from_secs(60));
     }
+}
+
+/// Generator code (not its data tables, which owners change and which regenerate only the crates
+/// they affect: spec 016 FR40).
+const GENERATOR_SOURCES: &[&str] = &[
+    "crates/lean-abi-gen/src/",
+    "xtask/src/gen_check.rs",
+    "xtask/src/rt.rs",
+    "xtask/src/grammar_gen.rs",
+    "lean-patches/",
+];
+
+/// Whether a branch changes generator code since it left main.
+fn touches_generator(dir: &Path, b: &Branch) -> bool {
+    git(
+        dir,
+        &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
+    )
+    .map(|(_, out)| {
+        out.lines()
+            .any(|f| GENERATOR_SOURCES.iter().any(|p| f.starts_with(p)))
+    })
+    .unwrap_or(false)
 }
