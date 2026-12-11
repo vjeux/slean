@@ -2976,6 +2976,78 @@ _private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr = vocab::to_expr::aux_entries::
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.Message.0.Lean.MessageData.initFn._@.Lean.Message.1828196597._hygCtx._hyg.4 = options_startup::init_fn_max_trace_children
+_private.Lean.Level.0.Lean.Level.substParams.go = vocab::level::subst_params_go
+# pending (batch off until the landing gate): _private.Lean.Level.0.Lean.Level.updateSucc!Impl = vocab::level::update_succ_bang_impl
+# pending (batch off until the landing gate): _private.Lean.Level.0.Lean.Level.updateMax!Impl = vocab::level::update_max_bang_impl
+# pending (batch off until the landing gate): _private.Lean.Level.0.Lean.Level.updateIMax!Impl = vocab::level::update_imax_bang_impl
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Array.filterPairsM
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Array.filterPairsM._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.forIn
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.forIn._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.formatKVMap
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.NamePart.lt
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.mapMAux
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.mapMAux._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.forIn
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.forIn._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.CollectLooseBVars.main
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.forEach'
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.forEach
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.NumApps.visit
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.NumObjs.visit
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.profileitM
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.replaceImpl
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.replaceNoCache
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instEmptyCollection
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instEmptyCollection._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instForInProdOfMonad
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instForInProdOfMonad._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instToFormatProdNameDataValue
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instToFormatKVMap
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.KVMap.instBEq
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedNameTrie
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedNameTrie._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionNameTrie
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionNameTrie._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.instToStringStats
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instInhabited
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instInhabited._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instEmptyCollection
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instEmptyCollection._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instForInOfMonad
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instForInOfMonad._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedRBTree
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedRBTree._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionRBTree
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionRBTree._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.instForInOfMonad
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.instForInOfMonad._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.instRepr
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.instRepr._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instEmptyCollection
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instEmptyCollection._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instInhabited
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instInhabited._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Trie.0.Lean.Data.Trie.toStringAux
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instToString
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instToString._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instBEqData
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instReprLMVarId
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instValueLeanOptionValue
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instAppendLeanOptions
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instHAppendLeanOptionsArrayLeanOption
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.markFound
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.incNumCalls
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.erase
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.restore
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.SCC.0.Lean.SCC.getDataOf
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.SCC.0.Lean.SCC.resetOnStack
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.SCC.0.Lean.SCC.updateLowLinkOf
+# pending (batch off until the landing gate): Lean.instBEqNamePart = data::name_trie::inst_beq_name_part
+# pending (batch off until the landing gate): Lean.instInhabitedNamePart.default = data::name_trie::inst_inhabited_name_part_default
+# pending (batch off until the landing gate): Lean.instInhabitedNamePart = data::name_trie::inst_inhabited_name_part
+# pending (batch off until the landing gate): Lean.instToStringNamePart._lam_0 = data::name_trie::inst_to_string_name_part_lam_0
+# pending (batch off until the landing gate): Lean.instToStringNamePart = data::name_trie::inst_to_string_name_part
 
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.instBEqBinderInfo.beq = derived::lean_inst_beq_binder_info_beq
@@ -3189,75 +3261,3 @@ Lean.instBEqTraceResult.beq = derived::lean_inst_beq_trace_result_beq
 Lean.instReprTraceResult.repr = derived::lean_inst_repr_trace_result_repr
 Lean.Util.ParamMinimizer.instReprStatus.repr = derived::lean_util_param_minimizer_inst_repr_status_repr
 # ---- end of derived instances ----
-_private.Lean.Level.0.Lean.Level.substParams.go = vocab::level::subst_params_go
-# pending (batch off until the landing gate): _private.Lean.Level.0.Lean.Level.updateSucc!Impl = vocab::level::update_succ_bang_impl
-# pending (batch off until the landing gate): _private.Lean.Level.0.Lean.Level.updateMax!Impl = vocab::level::update_max_bang_impl
-# pending (batch off until the landing gate): _private.Lean.Level.0.Lean.Level.updateIMax!Impl = vocab::level::update_imax_bang_impl
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Array.filterPairsM
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Array.filterPairsM._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.forIn
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.forIn._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.formatKVMap
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.NamePart.lt
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.mapMAux
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.mapMAux._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.forIn
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.forIn._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.CollectLooseBVars.main
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.forEach'
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.forEach
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.NumApps.visit
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.NumObjs.visit
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.profileitM
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.replaceImpl
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.replaceNoCache
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instEmptyCollection
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instEmptyCollection._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instForInProdOfMonad
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instForInProdOfMonad._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instToFormatProdNameDataValue
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instToFormatKVMap
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.KVMap.instBEq
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedNameTrie
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedNameTrie._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionNameTrie
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionNameTrie._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.instToStringStats
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instInhabited
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instInhabited._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instEmptyCollection
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instEmptyCollection._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instForInOfMonad
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashSet.instForInOfMonad._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedRBTree
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedRBTree._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionRBTree
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionRBTree._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.instForInOfMonad
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.instForInOfMonad._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.instRepr
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.instRepr._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instEmptyCollection
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instEmptyCollection._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instInhabited
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instInhabited._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Trie.0.Lean.Data.Trie.toStringAux
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instToString
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instToString._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instBEqData
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instReprLMVarId
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instValueLeanOptionValue
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instAppendLeanOptions
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instHAppendLeanOptionsArrayLeanOption
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.markFound
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.incNumCalls
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.erase
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.restore
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.SCC.0.Lean.SCC.getDataOf
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.SCC.0.Lean.SCC.resetOnStack
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.SCC.0.Lean.SCC.updateLowLinkOf
-# pending (batch off until the landing gate): Lean.instBEqNamePart = data::name_trie::inst_beq_name_part
-# pending (batch off until the landing gate): Lean.instInhabitedNamePart.default = data::name_trie::inst_inhabited_name_part_default
-# pending (batch off until the landing gate): Lean.instInhabitedNamePart = data::name_trie::inst_inhabited_name_part
-# pending (batch off until the landing gate): Lean.instToStringNamePart._lam_0 = data::name_trie::inst_to_string_name_part_lam_0
-# pending (batch off until the landing gate): Lean.instToStringNamePart = data::name_trie::inst_to_string_name_part
