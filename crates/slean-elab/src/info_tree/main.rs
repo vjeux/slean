@@ -1774,3 +1774,136 @@ pub fn add_completion_info_entry(
         info.into_obj(),
     )
 }
+
+mod enable_info_tree_paps {
+    lean_obj::import! {
+        pub pap fn set_enabled(flag: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_enableInfoTree___redArg___lam__0___boxed" / 2;
+        pub pap fn fst() -> lean_obj::closure::Closure = "l_Lean_Elab_withEnableInfoTree___redArg___lam__0___boxed" / 1;
+        pub pap fn const_action(x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withEnableInfoTree___redArg___lam__1___boxed" / 2;
+        pub pap fn restore(y: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withEnableInfoTree___redArg___lam__2___boxed" / 2;
+        pub pap fn run(to_functor: lean_obj::Obj, inst_info_tree: lean_obj::Obj, flag: lean_obj::Obj, to_bind: lean_obj::Obj, k: lean_obj::Obj, inst_finally: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withEnableInfoTree___redArg___lam__3___boxed" / 8;
+    }
+}
+
+/// `enableInfoTree`'s update (its `_lam_0`): `{ s with enabled := flag }`.
+pub fn enable_info_tree_set(flag: u8, s: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    InfoState::from_obj(s).with_enabled(flag != 0).into_obj()
+}
+
+/// `enableInfoTree flag` without its erased monad (its `_redArg`).
+pub fn enable_info_tree_red_arg(inst_info_tree: lean_obj::Obj, flag: u8) -> lean_obj::Obj {
+    use lean_types::lean::elab::info_tree::types::{MonadInfoTree, MonadInfoTreeApi as _};
+    let modify = MonadInfoTree::<lean_obj::Obj>::cast_ref(&inst_info_tree)
+        .modify_info_state()
+        .clone();
+    let f = enable_info_tree_paps::set_enabled(lean_obj::Obj::boxed(flag as usize));
+    lean_obj::closure::Closure::cast_ref(&modify).apply(vec![f.into_obj()])
+}
+
+/// `enableInfoTree flag` (its erased monad dropped).
+pub fn enable_info_tree_entry(
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    flag: bool,
+) -> lean_obj::Obj {
+    enable_info_tree_red_arg(inst_info_tree.into_obj(), flag as u8)
+}
+
+/// `withEnableInfoTree`'s `Prod.fst` (its `_lam_0`).
+pub fn with_enable_info_tree_fst(x: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::ProdApi as _;
+    lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::cast_ref(x)
+        .fst()
+        .clone()
+}
+
+/// `withEnableInfoTree`'s `fun _ => x` (its `_lam_1`).
+pub fn with_enable_info_tree_const_action(x: &lean_obj::Obj, _r: lean_obj::Obj) -> lean_obj::Obj {
+    x.clone()
+}
+
+/// `withEnableInfoTree`'s finalizer `fun _ => enableInfoTree saved` (its `_lam_2`).
+pub fn with_enable_info_tree_restore(y: &lean_obj::Obj, _x: &lean_obj::Obj) -> lean_obj::Obj {
+    y.clone()
+}
+
+/// `withEnableInfoTree`'s continuation after `getInfoState` (its `_lam_3`): `Prod.fst <$>
+/// tryFinally' (enableInfoTree flag *> x) (fun _ => enableInfoTree saved)`.
+#[allow(clippy::too_many_arguments)]
+pub fn with_enable_info_tree_run(
+    to_functor: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    flag: u8,
+    to_bind: lean_obj::Obj,
+    k: lean_obj::Obj,
+    inst_finally: lean_obj::Obj,
+    fst: lean_obj::Obj,
+    s: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{Functor, FunctorApi as _};
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    let saved = InfoState::cast_ref(s).enabled();
+    let map = Functor::<lean_obj::Obj>::cast_ref(&to_functor)
+        .map()
+        .clone();
+    let body = bind(
+        &to_bind,
+        enable_info_tree_red_arg(inst_info_tree.clone(), flag),
+        k,
+    );
+    let fin = enable_info_tree_paps::restore(enable_info_tree_red_arg(inst_info_tree, saved as u8));
+    let y = lean_obj::closure::Closure::cast_ref(&inst_finally).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        body,
+        fin.into_obj(),
+    ]);
+    lean_obj::closure::Closure::cast_ref(&map).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        fst,
+        y,
+    ])
+}
+
+/// `withEnableInfoTree flag x` without its erased types (its `_redArg`): `x` with info trees
+/// enabled or disabled, the previous setting restored after.
+pub fn with_enable_info_tree_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    inst_finally: lean_obj::Obj,
+    flag: u8,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
+    let m = Monad::<lean_obj::Obj>::cast_ref(&inst_monad);
+    let to_functor = m.to_applicative().to_functor().clone().into_obj();
+    let (to_bind, _, get_info_state, _) = info_tree_ops(&inst_monad, &inst_info_tree);
+    let k = enable_info_tree_paps::run(
+        to_functor,
+        inst_info_tree,
+        lean_obj::Obj::boxed(flag as usize),
+        to_bind.clone(),
+        enable_info_tree_paps::const_action(x).into_obj(),
+        inst_finally,
+        enable_info_tree_paps::fst().into_obj(),
+    );
+    bind(&to_bind, get_info_state, k.into_obj())
+}
+
+/// `withEnableInfoTree flag x` (its erased types dropped).
+pub fn with_enable_info_tree_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    inst_finally: lean_types::init::control::except::MonadFinally<lean_obj::Obj>,
+    flag: bool,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    with_enable_info_tree_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        inst_finally.into_obj(),
+        flag as u8,
+        x,
+    )
+}
