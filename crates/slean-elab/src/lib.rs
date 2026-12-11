@@ -54,6 +54,7 @@ pub mod language {
     pub mod basic;
     pub mod lean {
         pub mod types;
+        pub mod util;
     }
 }
 pub mod parse_imports_fast;

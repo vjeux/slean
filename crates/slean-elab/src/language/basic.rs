@@ -213,6 +213,11 @@ static DEFAULT_TRANSFORM: LeanLazy<SnapshotTreeTransform> = LeanLazy::new(|| {
     ))
 });
 
+/// `default : SnapshotTreeTransform`.
+pub fn default_transform() -> SnapshotTreeTransform {
+    DEFAULT_TRANSFORM.get().clone()
+}
+
 /// `toSnapshotTree a := toSnapshotTreeM a |>.run default`, through the instance's function.
 pub fn to_snapshot_tree(inst: ToSnapshotTree<Obj>, a: Obj) -> SnapshotTree {
     SnapshotTree::from_obj(
