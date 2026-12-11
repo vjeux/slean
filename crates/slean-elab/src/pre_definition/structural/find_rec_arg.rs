@@ -500,3 +500,65 @@ fn args_in_group_body(
     }
     Ok(LOption::none())
 }
+
+// ----- slean-meta's `getRecArgInfo`, `findRecArgCandidates` and `tryCandidates` (one
+// implementation, which slean-sym's structural recursion also calls)
+
+/// `getRecArgInfo fnName fixedParamPerm xs i`.
+pub fn get_rec_arg_info(
+    m: &mut MetaM<'_>,
+    fn_name: Name,
+    fixed_param_perm: LArray<LOption<Nat>>,
+    xs: &LArray<Expr>,
+    i: Nat,
+) -> Result<RecArgInfo, Exception> {
+    let v: Vec<Expr> = xs.iter().cloned().collect();
+    slean_meta::structural_find_rec_arg::get_rec_arg_info(m, &fn_name, &fixed_param_perm, &v, &i)
+}
+
+/// `findRecArgCandidates fnNames fixedParamPerms xs values termMeasure?s`.
+pub fn find_rec_arg_candidates(
+    m: &mut MetaM<'_>,
+    fn_names: &LArray<Name>,
+    fixed_param_perms: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+    xs: LArray<Expr>,
+    values: LArray<Expr>,
+    term_measure_qs: LArray<
+        LOption<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>,
+    >,
+) -> Result<
+    lean_types::lean::elab::pre_definition::structural::find_rec_arg::RecArgCandidates,
+    Exception,
+> {
+    let f: Vec<Name> = fn_names.iter().cloned().collect();
+    let x: Vec<Expr> = xs.iter().cloned().collect();
+    let v: Vec<Expr> = values.iter().cloned().collect();
+    let t: Vec<_> = term_measure_qs.iter().cloned().collect();
+    slean_meta::structural_find_rec_arg::find_rec_arg_candidates(
+        m,
+        &f,
+        &fixed_param_perms,
+        &x,
+        &v,
+        &t,
+    )
+}
+
+/// `tryCandidates fnNames xs values candidates k`, `k` a Lean continuation.
+pub fn try_candidates(
+    m: &mut MetaM<'_>,
+    fn_names: &LArray<Name>,
+    xs: LArray<Expr>,
+    values: LArray<Expr>,
+    candidates: lean_types::lean::elab::pre_definition::structural::find_rec_arg::RecArgCandidates,
+    k: Obj,
+) -> Result<Obj, Exception> {
+    let f: Vec<Name> = fn_names.iter().cloned().collect();
+    let x: Vec<Expr> = xs.iter().cloned().collect();
+    let v: Vec<Expr> = values.iter().cloned().collect();
+    let k = lean_obj::closure::Closure::from_obj(k);
+    slean_meta::structural_find_rec_arg::try_candidates(m, &f, &x, &v, &candidates, |m, comb| {
+        k.call(m, vec![LArray::from_vec(comb.to_vec()).into_obj()])
+            .map_err(Exception::from_obj)
+    })
+}

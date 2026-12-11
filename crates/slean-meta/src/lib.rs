@@ -91,6 +91,7 @@ pub mod small_utils2;
 pub mod sorry;
 pub mod split_sparse_cases_on;
 pub mod string_lit_proof;
+pub mod structural_find_rec_arg;
 pub mod structure;
 pub mod synth_instance;
 pub mod transform;

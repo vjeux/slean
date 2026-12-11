@@ -8,7 +8,6 @@ use super::b_rec_on::{
     caught, get_app, infer_brec_on_f_types, lambda_telescope, map_m_with, mk_app_n, mk_brec_on_app,
     mk_brec_on_const, mk_brec_on_f, mk_brec_on_motive, mk_lambda_fvars, throw,
 };
-use super::find_rec_arg::{find_rec_arg_candidates, try_candidates};
 use super::rec_arg_info::{get_bang, indices_and_rec_arg_pos};
 use crate::elab::pre_definition::util::{NatExt, array_repr, expr_default, get_const_info_induct};
 use lean_obj::{LArray, Nat, Value};
@@ -27,6 +26,7 @@ use slean_core::rt::core_m::CoreOps;
 use slean_core::rt::message::{MessageData, indent_expr, of_expr, of_str};
 use slean_core::rt::trace::trace;
 use slean_meta::basic::MetaOps;
+use slean_meta::structural_find_rec_arg::{find_rec_arg_candidates, try_candidates};
 
 type Res<T> = Result<T, Exception>;
 

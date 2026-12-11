@@ -1,12 +1,12 @@
 //! Port of `getRecArgInfo`, `findRecArgCandidates` and `tryCandidates` from Lean v4.36.0's
 //! `src/Lean/Elab/PreDefinition/Structural/FindRecArg.lean` (Copyright (c) 2021 Microsoft
 //! Corporation, Apache 2.0): the candidate recursive arguments of a structurally recursive
-//! group, and the search over them. The rest of the module is the frontend track's
-//! (`slean-elab`), called through its compiled symbols.
+//! group, and the search over them. One implementation for both callers: slean-sym's
+//! structural recursion calls it directly and slean-elab's FindRecArg exports wrap it (the
+//! rest of the module is slean-elab's). Moved from slean-sym (elab-decl, agreed with
+//! kernel-perf and the coordinator, Dec 10).
 
-use super::b_rec_on::{caught, get_app, throw};
-use super::rec_arg_info::perm_is_fixed;
-use crate::elab::pre_definition::util::{NatExt, get_fvar_local_decl, nat_msg};
+use crate::basic::MetaOps;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
@@ -21,19 +21,78 @@ use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInf
 use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::local_context::LocalDeclView;
+use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_core::rt::message::{MessageData, indent_d, indent_expr, of_str};
 use slean_core::rt::trace::trace;
-use slean_meta::basic::MetaOps;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    ELAB_DEFINITION_STRUCTURAL = "Elab.definition.structural",
+static ELAB_DEFINITION_STRUCTURAL: lean_obj::statics::LeanLazy<Name> =
+    lean_obj::statics::LeanLazy::new(|| {
+        let anonymous = Name::from_obj(lean_obj::Obj::boxed(0));
+        ["Elab", "definition", "structural"]
+            .iter()
+            .fold(anonymous, |n, c| Name::str(n, lean_obj::LString::new(c)))
+    });
+
+trait NatExt {
+    fn to_usize(&self) -> Option<usize>;
 }
 
+impl NatExt for Nat {
+    fn to_usize(&self) -> Option<usize> {
+        self.to_u64().and_then(|v| usize::try_from(v).ok())
+    }
+}
+
+/// `toMessageData n` for a natural number.
+fn nat_msg(n: &Nat) -> MessageData {
+    slean_core::rt::message::of_text(&n.to_string())
+}
+
+/// `x.fvarId!.getDecl`.
+fn get_fvar_local_decl(m: &mut MetaM<'_>, x: &Expr) -> Res<LocalDecl> {
+    let id = lean_calls::lean::expr::fvar_id_bang(x);
+    crate::imports::fvar_id_get_decl(m, id)
+}
+
+/// `e.getAppFn` and `e.getAppArgs`.
+fn get_app(e: &Expr) -> (Expr, Vec<Expr>) {
+    let mut args = Vec::new();
+    let mut f = e.clone();
+    while let ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg.clone());
+        let next = r#fn.clone();
+        f = next;
+    }
+    args.reverse();
+    (f, args)
+}
+
+/// `FixedParamPerm.isFixed perm i`.
+fn perm_is_fixed(perm: &LArray<lean_types::Option<Nat>>, i: usize) -> bool {
+    matches!(perm.get(i).map(|o| o.get().is_some()), Some(true))
+}
+
+/// Whether a `try … catch` handler sees `ex` (`Core.tryCatch` rethrows interrupts and runtime
+/// exceptions).
+fn caught(ex: &Exception) -> bool {
+    use lean_obj::except::LeanException;
+    !(ex.is_interrupt() || ex.is_runtime())
+}
+
+/// `throwError msg` in `MetaM`.
+fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> Res<T> {
+    crate::imports::throw_error_meta(m, msg)
+}
+
+/// `panic! msg`'s message (the caller then takes the type's `default`).
+fn lean_panic(msg: &str) {
+    let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
+    let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(msg));
+}
 fn c(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
 }
@@ -64,7 +123,7 @@ pub fn get_rec_arg_info(
     i: &Nat,
 ) -> Res<RecArgInfo> {
     if fixed_param_perm.len() != xs.len() {
-        crate::sym_m::lean_panic(
+        lean_panic(
             "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:53:2: assertion violation: fixedParamPerm.size = xs.size\n  ",
         );
     }
@@ -221,7 +280,7 @@ pub fn get_rec_arg_info(
         Some(i) => i,
         None => {
             // A plain string literal: `panic!` does not interpolate it.
-            crate::sym_m::lean_panic(
+            lean_panic(
                 "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:96:59: {indInfo.name} not in {indInfo.all}",
             );
             0
@@ -232,7 +291,7 @@ pub fn get_rec_arg_info(
         match xs.iter().position(|x| eqv(x, index)) {
             Some(i) => indices_pos.push(Nat::from_u64(i as u64)),
             None => {
-                crate::sym_m::lean_panic(
+                lean_panic(
                     "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:97:107: unreachable code has been reached",
                 );
                 indices_pos.push(Nat::small(0));
@@ -361,7 +420,7 @@ pub fn find_rec_arg_candidates(
             let fname = match fn_names.get(idx) {
                 Some(n) => n.clone(),
                 None => {
-                    crate::sym_m::lean_panic("Error: index out of bounds");
+                    lean_panic("Error: index out of bounds");
                     Name::anonymous()
                 }
             };
@@ -479,34 +538,4 @@ pub fn try_candidates<R>(
         })?;
     }
     throw(m, report)
-}
-
-// ----- C entries (the compiled signatures' argument forms)
-
-/// `getRecArgInfo fnName fixedParamPerm xs i`.
-pub fn entry_get_rec_arg_info(
-    m: &mut MetaM<'_>,
-    fn_name: Name,
-    fixed_param_perm: LArray<lean_types::Option<Nat>>,
-    xs: &LArray<Expr>,
-    i: Nat,
-) -> Res<RecArgInfo> {
-    let v: Vec<Expr> = xs.iter().cloned().collect();
-    get_rec_arg_info(m, &fn_name, &fixed_param_perm, &v, &i)
-}
-
-/// `findRecArgCandidates fnNames fixedParamPerms xs values termMeasure?s`.
-pub fn entry_find_rec_arg_candidates(
-    m: &mut MetaM<'_>,
-    fn_names: &LArray<Name>,
-    fixed_param_perms: FixedParamPerms,
-    xs: LArray<Expr>,
-    values: LArray<Expr>,
-    term_measure_qs: LArray<lean_types::Option<TerminationMeasure>>,
-) -> Res<RecArgCandidates> {
-    let f: Vec<Name> = fn_names.iter().cloned().collect();
-    let x: Vec<Expr> = xs.iter().cloned().collect();
-    let v: Vec<Expr> = values.iter().cloned().collect();
-    let t: Vec<_> = term_measure_qs.iter().cloned().collect();
-    find_rec_arg_candidates(m, &f, &fixed_param_perms, &x, &v, &t)
 }
