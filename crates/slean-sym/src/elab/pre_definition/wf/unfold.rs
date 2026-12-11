@@ -346,7 +346,7 @@ pub fn mk_binary_unfold_eq(
 }
 
 /// `withoutExporting x` in `MetaM`.
-fn without_exporting_meta<R>(
+pub(crate) fn without_exporting_meta<R>(
     m: &mut MetaM<'_>,
     x: impl FnOnce(&mut MetaM<'_>) -> Res<R>,
 ) -> Res<R> {

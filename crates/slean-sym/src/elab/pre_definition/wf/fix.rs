@@ -655,9 +655,9 @@ crate::name! {
 }
 
 lean_obj::import! {
-    /// `solveDecreasingGoals funNames argsPacker decrTactics value` (the decreasing tactics' driver,
-    /// still compiled).
-    fn solve_decreasing_goals(m: &mut MetaM<'_>, fun_names: LArray<Name>, args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker, decr_tactics: LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>>, value: Expr) -> Res<Expr> = "l_Lean_Elab_WF_solveDecreasingGoals"(fun_names, args_packer, decr_tactics, value, m..4);
+    /// `solveDecreasingGoals funNames argsPacker decrTactics value` through its symbol (the port below
+    /// when switched on).
+    fn solve_decreasing_goals_sym(m: &mut MetaM<'_>, fun_names: LArray<Name>, args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker, decr_tactics: LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>>, value: Expr) -> Res<Expr> = "l_Lean_Elab_WF_solveDecreasingGoals"(fun_names, args_packer, decr_tactics, value, m..4);
 }
 
 fn is_lambda(e: &Expr) -> bool {
@@ -900,7 +900,7 @@ pub fn mk_fix(
                     replace_rec_apps(m, &rec_fn_name, fixed_prefix_size, &f, &val)
                 })
             })?;
-            let val = solve_decreasing_goals(
+            let val = solve_decreasing_goals_sym(
                 m,
                 fun_names.clone(),
                 args_packer.clone(),
@@ -954,4 +954,287 @@ pub fn apply_default_decr_tactic(m: &mut TermM<'_>, mvar_id: MVarId) -> Res<()> 
         lean_calls::lean::elab::tactic::basic::report_unsolved_goals(m.inner_mut(), remaining)?;
     }
     Ok(())
+}
+
+// ------------------------------------------------------------------ `solveDecreasingGoals`
+
+/// `Term.Context`'s `{}`, as the compiled code builds it (`autoBoundImplicitForbidden := fun _ =>
+/// false`; the other fields their declared defaults, Lean/Elab/Term/TermElabM.lean).
+fn term_context_default() -> lean_types::lean::elab::term::term_elab_m::Context {
+    use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
+    let forbidden = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
+    TermContext::mk(
+        lean_types::Option::none(),
+        lean_types::List::nil(),
+        true,
+        true,
+        lean_types::Option::none(),
+        forbidden.into_obj(),
+        Obj::boxed(1),
+        Obj::boxed(1),
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        lean_types::Option::none(),
+        true,
+        false,
+        true,
+        LArray::new(),
+    )
+}
+
+/// `Term.State`'s `{}`.
+fn term_state_default() -> lean_types::lean::elab::term::term_elab_m::TermState {
+    use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
+    TermState::mk(
+        lean_types::List::nil(),
+        Obj::boxed(1),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        Obj::boxed(1),
+        lean_types::List::nil(),
+    )
+}
+
+/// `TermElabM.run' x` with the `{}` context and state.
+pub(crate) fn term_elab_run_default<R>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = term_context_default();
+    let st = term_state_default();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |t| {
+        let mut t2 = t.reborrow();
+        x(&mut t2)
+    });
+    r
+}
+
+/// `pushInfoTree t` in `TermElabM` (`Core.State.infoState`, when enabled).
+fn push_info_tree_t(m: &mut TermM<'_>, t: lean_types::lean::elab::info_tree::types::InfoTree) {
+    use lean_containers::PersistentArrayExt as _;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    m.inner_mut().inner_mut().state().update(|s| {
+        let i = s.info_state().clone();
+        if !i.enabled() {
+            return s;
+        }
+        let trees = i.trees().clone().push(t);
+        s.with_info_state(i.with_trees(trees))
+    })
+}
+
+/// `withRef stx x` in `TermElabM`.
+fn with_ref_t<R>(
+    m: &mut TermM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+    x: impl FnOnce(&mut TermM<'_>) -> R,
+) -> R {
+    use lean_types::lean::core_m::ContextApi;
+    let core = m.inner().inner().ctx();
+    let r = lean_calls::init::prelude::replace_ref(stx, core.r#ref());
+    let ctx = core.clone().with_ref(r);
+    m.with_inner(|meta| meta.map_inner(|core| core.rebind(&ctx)), x)
+}
+
+/// `goal.setType (← goal.getType).mdataExpr!`.
+fn strip_goal_mdata(m: &mut MetaM<'_>, goal: &MVarId) -> Res<Expr> {
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let ty = slean_meta::imports::mvar_id_get_decl(m, goal.clone())?
+        .r#type()
+        .clone();
+    lean_calls::lean::meta::basic::set_type(
+        m,
+        goal.clone(),
+        lean_calls::lean::expr::mdata_expr_bang(&ty),
+    )?;
+    Ok(ty)
+}
+
+/// `solveDecreasingGoals`'s `Term.withDeclName funName do …` for one function's goals.
+fn solve_decreasing_goals_fn(
+    m: &mut TermM<'_>,
+    goals: &[MVarId],
+    decr_tactic_q: &lean_types::Option<
+        lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
+    >,
+) -> Res<()> {
+    use lean_types::lean::elab::pre_definition::termination_hint::DecreasingByApi;
+    match decr_tactic_q.get() {
+        None => {
+            for goal in goals {
+                use lean_types::lean::metavar_context::MetavarDeclApi;
+                let ty = slean_meta::imports::mvar_id_get_decl(m.inner_mut(), goal.clone())?
+                    .r#type()
+                    .clone();
+                let Some(r) = lean_calls::lean::elab::rec_app_syntax::get_rec_app_syntax_q(&ty)
+                    .get()
+                    .cloned()
+                else {
+                    let t2 = ty.clone();
+                    return throw(
+                        m.inner_mut(),
+                        c(
+                            of_str("MVar not annotated as a recursive call:"),
+                            indent_expr(&t2),
+                        ),
+                    );
+                };
+                lean_calls::lean::meta::basic::set_type(
+                    m.inner_mut(),
+                    goal.clone(),
+                    lean_calls::lean::expr::mdata_expr_bang(&ty),
+                )?;
+                with_ref_t(m, &r, |m| apply_default_decr_tactic(m, goal.clone()))?;
+            }
+            Ok(())
+        }
+        Some(decr_tactic) => {
+            let tac_ref = decr_tactic.r#ref().clone();
+            let tactic = decr_tactic.tactic().clone();
+            with_ref_t(m, &tac_ref.clone(), |m| {
+                for goal in goals {
+                    strip_goal_mdata(m.inner_mut(), goal)?;
+                }
+                if goals.is_empty() {
+                    return Ok(());
+                }
+                for goal in goals {
+                    push_info_tree_t(
+                        m,
+                        lean_types::lean::elab::info_tree::types::InfoTree::hole(goal.clone()),
+                    );
+                }
+                // the tactic block's Lean values are its captures (spec 003 FR13)
+                let caps = vec![
+                    LArray::from_vec(goals.to_vec()).into_obj(),
+                    tac_ref.clone().into_obj(),
+                    tactic.into_obj(),
+                ];
+                let tac = lean_obj::closure::Closure::from_monadic_fn_with::<
+                    lean_types::monad::TacticFamily,
+                >(caps, 0, |m, caps, _| {
+                    let goals = LArray::<MVarId>::cast_ref(&caps[0]);
+                    let tac_ref = lean_types::init::prelude::Syntax::cast_ref(&caps[1]).clone();
+                    let tactic = lean_types::init::prelude::Syntax::cast_ref(&caps[2]).clone();
+                    (|| -> Res<()> {
+                        lean_calls::lean::elab::tactic::basic::set_goals(
+                            m,
+                            lean_types::List::from_vec(goals.iter().cloned().collect()),
+                        )?;
+                        crate::elab::pre_definition::wf::basic::apply_clean_wf_tactic(m)?;
+                        let inner = lean_obj::closure::Closure::from_monadic_fn_with::<
+                            lean_types::monad::TacticFamily,
+                        >(
+                            vec![tactic.into_obj()],
+                            0,
+                            |m, caps, _| {
+                                let tactic =
+                                    lean_types::init::prelude::Syntax::cast_ref(&caps[0]).clone();
+                                lean_calls::lean::elab::tactic::basic::eval_tactic(m, tactic)
+                                    .map(|_| Obj::boxed(0))
+                                    .map_err(|e| e.into_obj())
+                            },
+                        );
+                        lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+                            m,
+                            tac_ref,
+                            inner.into_obj(),
+                        )?;
+                        Ok(())
+                    })()
+                    .map(|()| Obj::boxed(0))
+                    .map_err(|e| e.into_obj())
+                });
+                let remaining = lean_calls::lean::elab::tactic::basic::run(
+                    m,
+                    goals[0].clone(),
+                    tac.into_obj(),
+                )?;
+                if remaining.iter().next().is_some() {
+                    lean_calls::lean::elab::tactic::basic::report_unsolved_goals(
+                        m.inner_mut(),
+                        remaining,
+                    )?;
+                }
+                Ok(())
+            })
+        }
+    }
+}
+
+/// `solveDecreasingGoals funNames argsPacker decrTactics value`: the proof obligations of the
+/// recursive calls in `value` (its unassigned metavariables, the subsumed ones assigned), solved
+/// per function by its `decreasing_by` or the default `decreasing_tactic`, under
+/// `withoutExporting`.
+pub fn solve_decreasing_goals(
+    m: &mut MetaM<'_>,
+    fun_names: LArray<Name>,
+    args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker,
+    decr_tactics: LArray<
+        lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>,
+    >,
+    value: Expr,
+) -> Res<Expr> {
+    super::unfold::without_exporting_meta(m, |m| {
+        let goals: Vec<MVarId> =
+            lean_calls::lean::meta::collect_m_vars::get_m_vars_no_delayed(m, value.clone())?
+                .iter()
+                .cloned()
+                .collect();
+        let goals = assign_subsumed(m, &goals)?;
+        let goalss = group_goals_by_function(m, &args_packer, decr_tactics.len(), &goals)?;
+        for ((fun_name, goals), decr_tactic_q) in
+            fun_names.iter().zip(goalss.iter()).zip(decr_tactics.iter())
+        {
+            term_elab_run_default(m, |t| {
+                // `Term.withDeclName funName do …`: its Lean values are the closure's captures
+                let caps = vec![
+                    LArray::from_vec(goals.clone()).into_obj(),
+                    decr_tactic_q.clone().into_obj(),
+                ];
+                let body = lean_obj::closure::Closure::from_monadic_fn_with::<
+                    lean_types::monad::TermFamily,
+                >(caps, 0, |t, caps, _| {
+                    let goals: Vec<MVarId> = LArray::<MVarId>::cast_ref(&caps[0])
+                        .iter()
+                        .cloned()
+                        .collect();
+                    let d = lean_types::Option::<
+                        lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
+                    >::cast_ref(&caps[1])
+                    .clone();
+                    solve_decreasing_goals_fn(t, &goals, &d)
+                        .map(|()| Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                });
+                lean_calls::lean::elab::term::term_elab_m::with_decl_name::<Obj>(
+                    t,
+                    fun_name.clone(),
+                    body.into_obj(),
+                )?;
+                Ok(())
+            })?;
+        }
+        Ok(m.instantiate_mvars(value.clone()))
+    })
+}
+
+/// `solveDecreasingGoals`'s entry.
+pub fn entry_solve_decreasing_goals(
+    m: &mut MetaM<'_>,
+    fun_names: LArray<Name>,
+    args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker,
+    decr_tactics: LArray<
+        lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>,
+    >,
+    value: Expr,
+) -> Res<Expr> {
+    solve_decreasing_goals(m, fun_names, args_packer, decr_tactics, value)
 }
