@@ -262,3 +262,175 @@ pub fn throw_named_error_at(
     let x = throw_named_error(monad, inst.clone(), name, msg);
     with_ref(&inst, r#ref, x)
 }
+
+/// `ofExcept x` (`[ToMessageData ε]`): `return a`, or `throwError (toMessageData e)`.
+pub fn of_except(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    to_message_data: lean_types::lean::message::ToMessageData<lean_obj::Obj>,
+    x: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::init::prelude::ExceptView;
+    match x.view() {
+        ExceptView::Ok { a0 } => slean_data::monad::Dict::new(&monad).pure(a0.clone()),
+        ExceptView::Error { a0 } => {
+            // `ToMessageData ε` is its one method
+            let msg =
+                lean_obj::closure::Closure::cast_ref(to_message_data.as_obj()).apply1(a0.clone());
+            throw_with_context(
+                monad,
+                inst,
+                lean_types::lean::message::MessageData::from_obj(msg),
+            )
+        }
+    }
+}
+
+/// `throwKernelException ex`: an interrupt as `throwInterruptException`, any other kernel
+/// exception as `throwError` of its message under the current options.
+pub fn throw_kernel_exception(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    opts: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    ex: lean_types::lean::environment::Exception,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::lean::environment::ExceptionView as KernelExceptionView;
+    let d = slean_data::monad::Dict::new(&monad);
+    // `if ex matches .interrupted then throwInterruptException`
+    let first = if matches!(ex.view(), KernelExceptionView::Interrupted) {
+        throw_interrupt_exception(&monad, inst.clone(), &opts)
+    } else {
+        d.pure(lean_obj::Obj::boxed(0))
+    };
+    d.bind_with(
+        first,
+        vec![
+            monad.into_obj(),
+            inst.into_obj(),
+            opts.into_obj(),
+            ex.into_obj(),
+        ],
+        |c, _| {
+            use lean_types::lean::data::options::MonadOptionsApi;
+            let d = slean_data::monad::Dict::of(&c[0]);
+            let opts =
+                lean_types::lean::data::options::MonadOptions::<lean_obj::Obj>::cast_ref(&c[2]);
+            d.bind_with(
+                opts.get_options().clone(),
+                vec![c[0].clone(), c[1].clone(), c[3].clone()],
+                |c, o| {
+                    let msg = lean_calls::lean::message::exception_to_message_data(
+                        lean_types::lean::environment::Exception::from_obj(c[2].clone()),
+                        lean_types::lean::data::options::Options::from_obj(o),
+                    );
+                    throw_with_context(
+                        lean_types::init::prelude::Monad::from_obj(c[0].clone()),
+                        lean_types::lean::exception::MonadError::from_obj(c[1].clone()),
+                        msg,
+                    )
+                },
+            )
+        },
+    )
+}
+
+/// `ofExceptKernelException x`: `return a`, or `throwKernelException e`.
+pub fn of_except_kernel_exception(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    opts: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    x: lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::ExceptView;
+    match x.view() {
+        ExceptView::Ok { a0 } => slean_data::monad::Dict::new(&monad).pure(a0.clone()),
+        ExceptView::Error { a0 } => throw_kernel_exception(monad, inst, opts, a0.clone()),
+    }
+}
+
+/// `throwUnknownIdentifierAt ref msg declHint`: `throwErrorAt ref (← mkUnknownIdentifierMessage msg
+/// declHint)`.
+pub fn throw_unknown_identifier_at(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    r#ref: lean_types::init::prelude::Syntax,
+    msg: lean_types::lean::message::MessageData,
+    decl_hint: lean_types::init::prelude::Name,
+) -> lean_obj::Obj {
+    let d = slean_data::monad::Dict::new(&monad);
+    let m = lean_calls::lean::exception::mk_unknown_identifier_message(
+        monad.clone(),
+        menv,
+        &inst,
+        msg,
+        decl_hint,
+    );
+    d.bind_with(
+        m,
+        vec![monad.into_obj(), inst.into_obj(), r#ref.into_obj()],
+        |c, msg| {
+            throw_error_at(
+                lean_types::init::prelude::Monad::from_obj(c[0].clone()),
+                lean_types::lean::exception::MonadError::from_obj(c[1].clone()),
+                lean_types::init::prelude::Syntax::from_obj(c[2].clone()),
+                lean_types::lean::message::MessageData::from_obj(msg),
+            )
+        },
+    )
+}
+
+/// `throwUnknownConstantAt ref constName`: `throwUnknownIdentifierAt (declHint := constName) ref
+/// m!"Unknown constant `{.ofConstName constName}`"`.
+pub fn throw_unknown_constant_at(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    r#ref: lean_types::init::prelude::Syntax,
+    const_name: lean_types::init::prelude::Name,
+) -> lean_obj::Obj {
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let msg = MessageData::compose(
+        MessageData::compose(
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                "Unknown constant `",
+            )),
+            lean_calls::lean::message::of_const_name(const_name.clone(), false),
+        ),
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("`")),
+    );
+    throw_unknown_identifier_at(monad, menv, inst, r#ref, msg, const_name)
+}
+
+/// `throwUnknownConstant constName`: `throwUnknownConstantAt (← getRef) constName`.
+pub fn throw_unknown_constant(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    const_name: lean_types::init::prelude::Name,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::MonadRefApi;
+    use lean_types::lean::exception::MonadErrorApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    let get_ref = inst.to_monad_ref().get_ref().clone();
+    d.bind_with(
+        get_ref,
+        vec![
+            monad.into_obj(),
+            menv.into_obj(),
+            inst.into_obj(),
+            const_name.into_obj(),
+        ],
+        |c, r| {
+            throw_unknown_constant_at(
+                lean_types::init::prelude::Monad::from_obj(c[0].clone()),
+                lean_types::lean::environment::MonadEnv::from_obj(c[1].clone()),
+                lean_types::lean::exception::MonadError::from_obj(c[2].clone()),
+                lean_types::init::prelude::Syntax::from_obj(r),
+                lean_types::init::prelude::Name::from_obj(c[3].clone()),
+            )
+        },
+    )
+}
