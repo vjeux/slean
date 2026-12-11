@@ -526,9 +526,7 @@ pub fn get_extension_q(
     .ext()
     .name()
     .clone();
-    lean_calls::lean::meta::tactic::grind::attr::record_extra_mod_use_from_decl_at_get_extension_q(
-        m, decl_name, true,
-    )?;
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &decl_name, true)?;
     Ok(lean_types::Option::some(ext))
 }
 
