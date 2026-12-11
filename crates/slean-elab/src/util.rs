@@ -595,3 +595,110 @@ pub fn adapt_macro_entry(
         stx.into_obj(),
     )
 }
+
+mod log_exception_paps {
+    lean_obj::import! {
+        pub pap fn log_internal(inst1: lean_obj::Obj, inst2: lean_obj::Obj, inst3: lean_obj::Obj, inst4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_logException___redArg___lam__0" / 5;
+        pub pap fn get_name(id: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_InternalExceptionId_getName___boxed" / 2;
+    }
+}
+
+/// `logException`'s `logError m!"internal exception: {name}"` (its `_lam_0`).
+pub fn log_exception_internal(
+    inst1: lean_obj::Obj,
+    inst2: lean_obj::Obj,
+    inst3: lean_obj::Obj,
+    inst4: lean_obj::Obj,
+    name: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let msg = MessageData::compose(
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            "internal exception: ",
+        )),
+        lean_calls::lean::message::of_name(Name::from_obj(name)),
+    );
+    lean_calls::lean::log::log_error::<lean_obj::Obj>(
+        lean_obj::Value::from_obj(inst1),
+        lean_obj::Value::from_obj(inst2),
+        lean_obj::Value::from_obj(inst3),
+        lean_obj::Value::from_obj(inst4),
+        msg,
+    )
+}
+
+/// `logException ex` without its erased monad (its `_redArg`): an error logged at its reference,
+/// an internal exception logged by name unless it is an abort or an interrupt.
+pub fn log_exception_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_log: lean_obj::Obj,
+    inst_add_message_context: lean_obj::Obj,
+    inst_options: lean_obj::Obj,
+    inst_lift_io: lean_obj::Obj,
+    ex: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
+    use lean_types::lean::exception::{Exception, ExceptionView};
+    let m = Monad::<lean_obj::Obj>::cast_ref(&inst_monad);
+    let (to_bind, to_pure) = (
+        m.to_bind().clone().into_obj(),
+        m.to_applicative().to_pure().clone().into_obj(),
+    );
+    let ex = Exception::from_obj(ex);
+    match ex.view() {
+        ExceptionView::Error { r#ref, msg } => {
+            lean_calls::lean::log::log_error_at::<lean_obj::Obj>(
+                lean_obj::Value::from_obj(inst_monad.clone()),
+                lean_obj::Value::from_obj(inst_log),
+                lean_obj::Value::from_obj(inst_add_message_context),
+                lean_obj::Value::from_obj(inst_options),
+                r#ref.clone(),
+                msg.clone(),
+            )
+        }
+        ExceptionView::Internal { id, .. } => {
+            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
+                || lean_calls::lean::exception::is_interrupt(&ex)
+            {
+                return lean_obj::closure::Closure::cast_ref(&to_pure)
+                    .apply(vec![lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)]);
+            }
+            let get = log_exception_paps::get_name(id.clone().into_obj());
+            let name = lean_obj::closure::Closure::cast_ref(&inst_lift_io)
+                .apply(vec![lean_obj::Obj::boxed(0), get.into_obj()]);
+            let k = log_exception_paps::log_internal(
+                inst_monad,
+                inst_log,
+                inst_add_message_context,
+                inst_options,
+            );
+            lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+                lean_obj::Obj::boxed(0),
+                lean_obj::Obj::boxed(0),
+                name,
+                k.into_obj(),
+            ])
+        }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("Exception has two constructors"),
+    }
+}
+
+/// `logException ex` (its erased monad dropped).
+pub fn log_exception_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_log: lean_types::lean::log::MonadLog<lean_obj::Obj>,
+    inst_add_message_context: lean_types::lean::message::AddMessageContext<lean_obj::Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    inst_lift_io: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>,
+    ex: lean_types::lean::exception::Exception,
+) -> lean_obj::Obj {
+    log_exception_red_arg(
+        inst_monad.into_obj(),
+        inst_log.into_obj(),
+        inst_add_message_context.into_obj(),
+        inst_options.into_obj(),
+        inst_lift_io.into_obj(),
+        ex.into_obj(),
+    )
+}
