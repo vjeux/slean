@@ -161,7 +161,8 @@ pub fn record_extra_mod_use_core<'a>(
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         pext.to_env_extension().async_mode().clone()
     };
-    crate::core_m_ops::core_modify_env(m.trace_core_mut(), |env| {
+    // the caller's `modifyEnv`: at and above `MetaM` it also clears `Meta.Cache`
+    m.modify_env_m(|env| {
         crate::environment::add_entry(
             pext,
             env,
