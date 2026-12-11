@@ -759,3 +759,83 @@ fn mk_match_arg_pusher_body(
         })
     })
 }
+
+// ----- `mkUnfoldProof`
+
+/// `matcherPushArg`'s private name, `_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.matcherPushArg`.
+fn matcher_push_arg_name() -> Name {
+    use lean_types::init::prelude::NameApi as _;
+    let s = |p: Name, x: &str| Name::str(p, lean_obj::LString::new(x));
+    let mut p = Name::anonymous();
+    for x in ["_private", "Lean", "Elab", "PreDefinition", "WF", "Unfold"] {
+        p = s(p, x);
+    }
+    let mut p = Name::num(p, lean_obj::Nat::small(0));
+    for x in ["Lean", "Elab", "WF", "matcherPushArg"] {
+        p = s(p, x);
+    }
+    p
+}
+
+/// `mkUnfoldProof declName mvarId`: the goal simplified at transparency `all` (no `dsimp`, no eta
+/// for structures, no `let`-to-`have`, a single pass) with the `matcherPushArg` simproc, a goal
+/// left over closed by `rfl` (its failure prefixed with the theorem's name).
+pub fn mk_unfold_proof(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
+    use slean_meta::basic::MetaOps as _;
+    m.with_transparency(lean_types::init::meta_types::TransparencyMode::All, |m| {
+        let config = {
+            use lean_types::derive_config::LeanDefault as _;
+            lean_types::init::meta_types::SimpConfig::lean_default()
+                .with_dsimp(false)
+                .with_eta_struct(lean_types::init::meta_types::EtaStructMode::None)
+                .with_let_to_have(false)
+                .with_single_pass(true)
+        };
+        let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+            m,
+            config,
+            LArray::new(),
+            lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+                .get()
+                .clone(),
+            lean_calls::lean::data::options::EMPTY.get().clone(),
+        )?;
+        let simprocs = lean_calls::lean::meta::tactic::simp::simproc::simprocs_array_add(
+            m.inner_mut(),
+            LArray::new(),
+            matcher_push_arg_name(),
+            false,
+        )?;
+        let r = lean_calls::lean::meta::tactic::simp::main::simp_target(
+            m,
+            mvar_id.clone(),
+            ctx,
+            simprocs,
+            lean_types::Option::none(),
+            true,
+            lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                .get()
+                .clone(),
+        )?;
+        let Some(g) = r.fst().get().cloned() else {
+            return Ok(());
+        };
+        lean_calls::lean::meta::tactic::refl::refl(m, g, true).map(|_| ()).map_err(|ex| {
+            crate::elab::pre_definition::util::prepend_error(
+                ex,
+                c(
+                    c(
+                        of_str("failed to finish proof for equational theorem for `"),
+                        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    ),
+                    of_str("`"),
+                ),
+            )
+        })
+    })
+}
+
+/// `mkUnfoldProof`, as exported.
+pub fn entry_mk_unfold_proof(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
+    mk_unfold_proof(m, &decl_name, &mvar_id)
+}

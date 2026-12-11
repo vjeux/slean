@@ -1177,3 +1177,181 @@ pub fn split_match_q(
         }
     }
 }
+
+// ----- `mkEqnProof` and its `go` (the proof loop)
+
+/// `mkEqnProof declName type`: `type` proved, under a fresh metavariable-context depth, by `rfl`
+/// directly or, after the left-hand side is unfolded (`unfoldLHS`), by the `go` loop; traced
+/// under `Elab.definition.eqns`.
+pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
+    use slean_meta::basic::MetaOps as _;
+    let ty_msg = ty.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        ELAB_DEFINITION_EQNS.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, _| {
+            Ok(c(
+                of_str("proving:"),
+                lean_calls::lean::message::indent_expr(ty_msg),
+            ))
+        },
+        |m| {
+            m.with_new_mctx_depth(false, |m| {
+                let main = slean_meta::imports::mk_fresh_expr_mvar(
+                    m,
+                    Some(ty.clone()),
+                    lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
+                    Name::anonymous(),
+                )?;
+                let r = lean_calls::lean::meta::tactic::intro::intros(
+                    m,
+                    lean_calls::lean::expr::mvar_id_bang(&main),
+                )?;
+                let mvar_id = r.snd().clone();
+                // `rfl` before `deltaLHS`, so that no `id` checkpoint enters the proof
+                if lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(
+                    m,
+                    mvar_id.clone(),
+                )? {
+                    slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+                        of_str("proved directly by rfl")
+                    })?;
+                    return Ok(m.instantiate_mvars(main));
+                }
+                let g = unfold_lhs(m, decl_name, &mvar_id)?;
+                mk_eqn_proof_go(m, decl_name, &g)?;
+                Ok(m.instantiate_mvars(main))
+            })
+        },
+        false,
+        "",
+    )
+}
+
+/// `mkEqnProof.go mvarId`: the equation's goal closed by `rfl`, contradiction, splitting the
+/// `match`es and `if`s of its left-hand side, `whnfR`, `simp` (without `dsimp`), `cases` on a
+/// stuck left-hand side or splitting the target, each new goal in turn.
+pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
+    use lean_calls::lean::elab::pre_definition::eqns_utils as eu;
+    use lean_types::lean::message::MessageDataApi as _;
+    use lean_types::lean::meta::tactic::util::TacticResultCNMView;
+    let goal_msg = mvar_id.clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        ELAB_DEFINITION_EQNS.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, _| {
+            Ok(c(
+                of_str("step:\n"),
+                lean_types::lean::message::MessageData::of_goal(goal_msg),
+            ))
+        },
+        |m| {
+            if eu::try_u_refl(m, mvar_id.clone())? {
+                return Ok(());
+            }
+            if eu::try_contradiction(m, mvar_id.clone())? {
+                return Ok(());
+            }
+            if let Some(g) = eu::simp_match_q(m, mvar_id.clone())?.get().cloned() {
+                return mk_eqn_proof_go(m, decl_name, &g);
+            }
+            if let Some(g) = eu::simp_if_q(m, mvar_id.clone(), true)?.get().cloned() {
+                return mk_eqn_proof_go(m, decl_name, &g);
+            }
+            if let Some(g) = eu::whnf_reducible_lhs_q(m, mvar_id.clone())?.get().cloned() {
+                return mk_eqn_proof_go(m, decl_name, &g);
+            }
+            // `Simp.mkContext (config := { dsimp := false })`
+            let config = {
+                use lean_types::derive_config::LeanDefault as _;
+                lean_types::init::meta_types::SimpConfig::lean_default().with_dsimp(false)
+            };
+            let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+                m,
+                config,
+                LArray::new(),
+                lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+                    .get()
+                    .clone(),
+                lean_calls::lean::data::options::EMPTY.get().clone(),
+            )?;
+            let r = lean_calls::lean::meta::tactic::simp::main::simp_target_star(
+                m,
+                mvar_id.clone(),
+                ctx,
+                LArray::new(),
+                lean_types::Option::none(),
+                lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                    .get()
+                    .clone(),
+            )?;
+            match r.fst().view() {
+                TacticResultCNMView::Closed => Ok(()),
+                TacticResultCNMView::Modified { mvar_id: g } => {
+                    let g = g.clone();
+                    mk_eqn_proof_go(m, decl_name, &g)
+                }
+                TacticResultCNMView::NoChange => {
+                    if let Some(gs) =
+                        lean_calls::lean::meta::tactic::cases_on_stuck_lhs::cases_on_stuck_lhs_q(
+                            m,
+                            mvar_id.clone(),
+                        )?
+                        .get()
+                        .cloned()
+                    {
+                        for g in gs.iter() {
+                            mk_eqn_proof_go(m, decl_name, g)?;
+                        }
+                        return Ok(());
+                    }
+                    if let Some(gs) = lean_calls::lean::meta::tactic::split::split_target_q(
+                        m,
+                        mvar_id.clone(),
+                        true,
+                        true,
+                    )?
+                    .get()
+                    .cloned()
+                    {
+                        for g in gs.iter() {
+                            mk_eqn_proof_go(m, decl_name, g)?;
+                        }
+                        return Ok(());
+                    }
+                    throw(
+                        m,
+                        c(
+                            c(
+                                c(
+                                    of_str("failed to generate equational theorem for `"),
+                                    lean_calls::lean::message::of_const_name(
+                                        decl_name.clone(),
+                                        false,
+                                    ),
+                                ),
+                                of_str("`\n"),
+                            ),
+                            lean_types::lean::message::MessageData::of_goal(mvar_id.clone()),
+                        ),
+                    )
+                }
+                _ => unreachable!("TacticResultCNM has three constructors"),
+            }
+        },
+        false,
+        "",
+    )
+}
+
+/// `mkEqnProof`, as exported.
+pub fn entry_mk_eqn_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<Expr> {
+    mk_eqn_proof(m, &decl_name, &ty)
+}
+
+/// `mkEqnProof.go`, as exported.
+pub fn entry_mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
+    mk_eqn_proof_go(m, &decl_name, &mvar_id)
+}
