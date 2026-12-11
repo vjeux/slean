@@ -475,8 +475,8 @@ pub mod entries {
         "Lean.Parser.Command.macro_rules",
         decl = "Lean.Elab.Command.elabMacroRules",
         lean_src = "Lean/Elab/MacroRules.lean:55",
-        range = "55:0-75:32",
-        selection = "55:42-55:56"
+        range = "50:38-68:32",
+        selection = "50:42-50:56"
     )]
     pub fn elab_macro_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let stx2 = super::expand_macro_rules(m, &stx)?;
