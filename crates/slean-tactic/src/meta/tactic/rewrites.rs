@@ -2,8 +2,7 @@
 //! candidate rewrites from the hypotheses and the lazy discrimination tree, tried in order.
 //!
 //! Not ported (the compiled originals run): the discrimination tree (`addImport`,
-//! `createModuleTreeRef`, `rwFindDecls`), `rewriteCandidates`, `solveByElim` and
-//! `RewriteResult.addSuggestion`.
+//! `createModuleTreeRef`, `rwFindDecls`), `rewriteCandidates` and `solveByElim`.
 
 use crate::calls;
 use crate::meta::tactic::util::throw_error;
@@ -517,6 +516,46 @@ pub fn new_goal(r: &RewriteResult) -> Option<Expr> {
     }
 }
 
+/// `RewriteResult.addSuggestion ref r checkState?`: in `r`'s metavariable context, the `rw [r]`
+/// suggestion with the goal after it, its span the current reference, validated in `checkState?`
+/// or else the state saved there.
+pub fn add_suggestion(
+    t: &mut lean_types::monad::TacticM<'_>,
+    r#ref: lean_types::init::prelude::Syntax,
+    r: &RewriteResult,
+    check_state_q: lean_types::Option<lean_types::lean::elab::term::term_elab_m::TacticSavedState>,
+) -> Result<(), Exception> {
+    use crate::runtime::TacticOps as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let m: &mut MetaM<'_> = t.inner_mut().inner_mut();
+    let saved = m.mctx();
+    m.set_mctx(r.mctx().clone());
+    let res = (|| {
+        let orig = t.inner_mut().inner_mut().inner().ref_();
+        let s = t.save_state()?;
+        let check = check_state_q.get().cloned().unwrap_or(s);
+        let ty = match new_goal(r) {
+            Some(e) => lean_types::lean::data::l_option::LOption::some(e),
+            None => lean_types::lean::data::l_option::LOption::none(),
+        };
+        lean_calls::lean::meta::tactic::try_this::add_rewrite_suggestion(
+            t,
+            r#ref,
+            List::cons(
+                Prod::new(r.expr().clone(), lean_types::Boxed::new(r.symm())),
+                List::nil(),
+            ),
+            ty,
+            lean_types::Option::none(),
+            lean_types::Option::some(orig),
+            lean_types::Option::some(check),
+        )
+        .map(drop)
+    })();
+    t.inner_mut().inner_mut().set_mctx(saved);
+    res
+}
+
 /// `takeListAux cfg seen acc xs`: the rewrites that apply, distinct by their printed result, until
 /// `max` of them, heartbeats run low, or (with `stopAtRfl`) one closes the goal by `rfl`.
 pub fn take_list_aux(
@@ -740,6 +779,18 @@ pub mod exports {
     ) -> MetaResult<bool> {
         crate::init_ports();
         super::dischargable_with_rfl(m, &mctx, &e)
+    }
+
+    pub fn add_suggestion(
+        t: &mut lean_types::monad::TacticM<'_>,
+        r#ref: lean_types::init::prelude::Syntax,
+        r: RewriteResult,
+        check_state_q: lean_types::Option<
+            lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+        >,
+    ) -> Result<(), Exception> {
+        crate::init_ports();
+        super::add_suggestion(t, r#ref, &r, check_state_q)
     }
 
     pub fn new_goal(r: &RewriteResult) -> lean_types::Option<Expr> {

@@ -296,6 +296,7 @@ Lean.Meta.Rewrites.rewriteResultLemma = meta::tactic::rewrites::exports::rewrite
 Lean.Meta.Rewrites.localHypotheses = meta::tactic::rewrites::exports::local_hypotheses
 Lean.Meta.Rewrites.dischargableWithRfl? = meta::tactic::rewrites::exports::dischargable_with_rfl_q
 Lean.Meta.Rewrites.RewriteResult.newGoal = meta::tactic::rewrites::exports::new_goal
+Lean.Meta.Rewrites.RewriteResult.addSuggestion = meta::tactic::rewrites::exports::add_suggestion
 Lean.Meta.Rewrites.findRewrites = meta::tactic::rewrites::exports::find_rewrites
 Lean.Meta.Rewrites.solveByElim = meta::tactic::rewrites::exports::solve_by_elim
 Lean.Meta.Rewrites.rwLemma = meta::tactic::rewrites::exports::rw_lemma

@@ -5812,6 +5812,7 @@ lean::meta::tactic::symm::m_var_id_apply_symm
 lean::meta::tactic::symm::symm_saturate
 lean::meta::tactic::try_this::add_exact_suggestion
 lean::meta::tactic::try_this::add_exact_suggestions
+lean::meta::tactic::try_this::add_rewrite_suggestion
 lean::meta::tactic::try_this::add_suggestion
 lean::meta::tactic::try_this::add_suggestions
 lean::meta::tactic::try_this::add_term_suggestion
