@@ -960,8 +960,6 @@ lean_obj::import! {
     fn string_to_legal_or_simple_name(s: LString) -> Name = "l_Lake_stringToLegalOrSimpleName";
     /// `Lake.Workspace.findPackageByName?`
     fn ws_find_package_by_name_q(name: Name, ws: Obj) -> Obj = "l_Lake_Workspace_findPackageByName_x3f";
-    /// `Lake.Package.mkConfigString` (LogIO)
-    fn package_mk_config_string(pkg: Obj, lang: u8, log: Obj) -> Obj = "l_Lake_Package_mkConfigString";
     /// `Lake.GitRepo.getTags`
     fn git_repo_get_tags(dir: FilePath) -> Obj = "l_Lake_GitRepo_getTags";
     /// `Lake.Workspace.defaultTargetRoots`
@@ -1835,7 +1833,9 @@ fn lake_translate_config_cmd(c: &mut Cli) -> R<()> {
             // `outputConfigExists outFile` (constructor 25).
             return Err(Halt::Cli(Obj::new_ctor(25, [out.into_obj()], 0).finish()));
         }
-        let contents = c.log_io(|log| package_mk_config_string(pkg.clone(), lang, log))?;
+        let contents = c.log_io(|log| {
+            crate::cli::translate::package_mk_config_string(pkg.clone(), lang, log)
+        })?;
         io(lean_calls::init::system::io::write_file(
             &out,
             LString::cast_ref(&contents),
