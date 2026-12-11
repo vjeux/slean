@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: abc2eda885b1ba69
+//! ports.txt fingerprint: 76025847f544a561
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -7576,10 +7576,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Closure, runtime_initialize_Lean_PrettyPrinter, runtime_initialize_Lean_Meta_Tactic_ExposeNames, runtime_initialize_Lean_Meta_Tactic_Simp_Diagnostics, runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, runtime_initialize_Lean_Meta_Tactic_Grind_Proj, runtime_initialize_Lean_Meta_Tactic_Grind_ForallProp, runtime_initialize_Lean_Meta_Tactic_Grind_CtorIdx, runtime_initialize_Lean_Meta_Tactic_Grind_Intro, runtime_initialize_Lean_Meta_Tactic_Grind_Solve, runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Normalizer, runtime_initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp, runtime_initialize_Lean_Meta_Tactic_Grind_ReflCmp, runtime_initialize_Lean_Meta_Tactic_Grind_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Core, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchDiagnostics, runtime_initialize_Lean_Meta_Sym_Arith_Types] meta [];
     forward [
-        l_Lean_Meta_Grind_GrindM_run(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.GrindM.run def (Erased, Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_GrindM_run___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.GrindM.run (boxed)
-        l_Lean_Meta_Grind_GrindM_run___redArg(O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.GrindM.run._redArg def (Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_GrindM_run___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.GrindM.run._redArg (boxed)
         l_Lean_Meta_Grind_withProtectedMCtx(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.withProtectedMCtx def (Erased, Erased, Object, Object, TObject, Object, TObject, Object, TObject, TObject) : TObject
         l_Lean_Meta_Grind_withProtectedMCtx___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.withProtectedMCtx._redArg def (Object, Object, TObject, Object, TObject, Object, TObject, TObject) : TObject
     ];
@@ -7700,6 +7696,19 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkGoalCore" = crate::main_run::mk_goal_core {
         fn l_Lean_Meta_Grind_mkGoalCore(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::grind::types::Goal via lean_types::monad::GrindM<'_>;
         boxed l_Lean_Meta_Grind_mkGoalCore___boxed;
+    }
+    port "Lean.Meta.Grind.GrindM.run" = crate::main_run::entry_grind_m_run {
+        fn l_Lean_Meta_Grind_GrindM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::tactic::grind::main::Params, x3: lean_types::Option<lean_obj::Obj>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_GrindM_run___boxed;
+        red_arg l_Lean_Meta_Grind_GrindM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Grind_GrindM_run___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.GrindM.run._redArg._lam_0" = crate::main_run::default_simproc_lam {
+        fn l_Lean_Meta_Grind_GrindM_run___redArg___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Grind_GrindM_run___redArg___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.GrindM.run._redArg._lam_1" = crate::main_run::default_dsimproc_lam {
+        fn l_Lean_Meta_Grind_GrindM_run___redArg___lam__1(x0: &lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::DSimpM<'_>;
+        boxed l_Lean_Meta_Grind_GrindM_run___redArg___lam__1___boxed;
     }
 }
 
@@ -7879,10 +7888,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Sym_Simp_Main, runtime_initialize_Lean_Meta_Sym_Simp_Simproc, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Simp_EvalGround, runtime_initialize_Lean_Meta_Sym_Simp_Forall, runtime_initialize_Lean_Meta_Sym_Simp_Arith, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Tactic_Grind_NormSymProcs, runtime_initialize_Lean_Meta_Sym_Simp_Reduce, runtime_initialize_Lean_Meta_Sym_DSimp, runtime_initialize_Lean_Meta_Sym_Simp_ControlFlow, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_DiscrTree] meta [];
     forward [
-        l_Lean_Meta_Grind_mkNormSymDSimpMethods(O, O) -> O; // Lean.Meta.Grind.mkNormSymDSimpMethods def (@& Object, Object) : Object
-        l_Lean_Meta_Grind_mkNormSymDSimpMethods___boxed(O, O) -> O; // Lean.Meta.Grind.mkNormSymDSimpMethods (boxed)
-        l_Lean_Meta_Grind_mkNormSymMethods(O, O) -> O; // Lean.Meta.Grind.mkNormSymMethods def (@& Object, Object) : Object
-        l_Lean_Meta_Grind_mkNormSymMethods___boxed(O, O) -> O; // Lean.Meta.Grind.mkNormSymMethods (boxed)
     ];
     aliases [];
     globals [];
@@ -7904,6 +7909,14 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkNormSymTheorems" = crate::norm_sym::mk_norm_sym_theorems {
         fn l_Lean_Meta_Grind_mkNormSymTheorems(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Grind_mkNormSymTheorems___boxed;
+    }
+    port "Lean.Meta.Grind.mkNormSymMethods" = crate::norm_sym::mk_norm_sym_methods {
+        fn l_Lean_Meta_Grind_mkNormSymMethods(x0: &lean_types::init::grind::config::Config, x1: lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems) -> lean_types::lean::meta::sym::simp::simp_m::Methods;
+        boxed l_Lean_Meta_Grind_mkNormSymMethods___boxed;
+    }
+    port "Lean.Meta.Grind.mkNormSymDSimpMethods" = crate::norm_sym::mk_norm_sym_d_simp_methods {
+        fn l_Lean_Meta_Grind_mkNormSymDSimpMethods(x0: &lean_types::init::grind::config::Config, x1: lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems) -> lean_types::lean::meta::sym::d_simp::d_simp_m::Methods;
+        boxed l_Lean_Meta_Grind_mkNormSymDSimpMethods___boxed;
     }
 }
 
@@ -10699,35 +10712,6 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.3641107727._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_grind_infer_pattern {
         fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_3641107727____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_main_pending;
-    port "Lean.Meta.Grind.GrindM.run" = crate::main_run::entry_grind_m_run {
-        fn l_Lean_Meta_Grind_GrindM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::tactic::grind::main::Params, x3: lean_types::Option<lean_obj::Obj>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_GrindM_run___boxed;
-        red_arg l_Lean_Meta_Grind_GrindM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Grind_GrindM_run___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.GrindM.run._redArg._lam_0" = crate::main_run::default_simproc_lam {
-        fn l_Lean_Meta_Grind_GrindM_run___redArg___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
-        boxed l_Lean_Meta_Grind_GrindM_run___redArg___lam__0___boxed;
-    }
-    port "Lean.Meta.Grind.GrindM.run._redArg._lam_1" = crate::main_run::default_dsimproc_lam {
-        fn l_Lean_Meta_Grind_GrindM_run___redArg___lam__1(x0: &lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::DSimpM<'_>;
-        boxed l_Lean_Meta_Grind_GrindM_run___redArg___lam__1___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_normsym_pending;
-    port "Lean.Meta.Grind.mkNormSymMethods" = crate::norm_sym::mk_norm_sym_methods {
-        fn l_Lean_Meta_Grind_mkNormSymMethods(x0: &lean_types::init::grind::config::Config, x1: lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems) -> lean_types::lean::meta::sym::simp::simp_m::Methods;
-        boxed l_Lean_Meta_Grind_mkNormSymMethods___boxed;
-    }
-    port "Lean.Meta.Grind.mkNormSymDSimpMethods" = crate::norm_sym::mk_norm_sym_d_simp_methods {
-        fn l_Lean_Meta_Grind_mkNormSymDSimpMethods(x0: &lean_types::init::grind::config::Config, x1: lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems) -> lean_types::lean::meta::sym::d_simp::d_simp_m::Methods;
-        boxed l_Lean_Meta_Grind_mkNormSymDSimpMethods___boxed;
     }
 }
 
