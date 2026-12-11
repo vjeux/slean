@@ -573,3 +573,170 @@ pub fn init_fn_coe_decl_attr() -> Result<lean_obj::Obj, lean_types::init::system
 lean_obj::import! {
     pap fn coe_decl_attr_validate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Coe_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Coe_1863807188____hygCtx___hyg_2____boxed" / 4;
 }
+
+/// UnificationHint's `builtin_initialize unificationHintExtension : SimpleScopedEnvExtension
+/// UnificationHintEntry UnificationHints ← registerSimpleScopedEnvExtension { addEntry :=
+/// UnificationHints.add, initial := {}, trackGen := true }`: its `initFn`.
+pub fn init_fn_unification_hint_extension()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::meta::unification_hint::{UnificationHintEntry, UnificationHints};
+    register_simple_scoped_env_extension_ex(
+        slean_core::rt::names::name(&["Lean", "Meta", "unificationHintExtension"]),
+        |s, e| {
+            crate::unification_hint::unification_hints_add(
+                UnificationHints::from_obj(s),
+                &UnificationHintEntry::from_obj(e),
+            )
+            .into_obj()
+        },
+        lean_obj::Value::into_obj(crate::discr_tree::basic::empty()),
+        |s| s,
+        export_uniform,
+        true,
+        false,
+    )
+}
+
+/// UnificationHint's `unification_hint` attribute's `add` (`_lam_0`; two hoisted constants
+/// first): no arguments, then `addUnificationHint declName kind` at `MetaM.run`.
+pub fn unification_hint_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    stx: lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    lean_calls::lean::attributes::ensure_no_args(
+        c,
+        lean_types::init::prelude::Syntax::from_obj(stx),
+    )?;
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    run_meta(c, |m| {
+        crate::unification_hint::add_unification_hint(m, &decl, kind)
+    })?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// UnificationHint's `unification_hint` attribute's `erase` (`_lam_1`; the attribute's name
+/// captured): the default.
+pub fn unification_hint_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: lean_obj::Obj,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    attr_cannot_be_erased(c, &attr)
+}
+
+/// UnificationHint's `builtin_initialize registerBuiltinAttribute { name := `unification_hint,
+/// … }`: its `initFn`.
+pub fn init_fn_unification_hint_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "UnificationHint"],
+        &["Lean", "Meta", "initFn"],
+        3033092106,
+        2,
+    );
+    let name = slean_core::rt::names::name(&["unification_hint"]);
+    register_builtin_attribute(
+        r,
+        name.clone(),
+        "unification hint",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        unification_hint_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)),
+        unification_hint_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(name).into_inner(),
+        )),
+    )
+}
+
+/// CoeAttr's `initialize coeExt : SimpleScopedEnvExtension (Name × CoeFnInfo) (NameMap CoeFnInfo)
+/// ← registerSimpleScopedEnvExtension { addEntry := fun st (n, i) => st.insert n i, initial :=
+/// {} }`: its `initFn`.
+pub fn init_fn_coe_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::{Prod, ProdApi as _};
+    register_simple_scoped_env_extension(
+        slean_core::rt::names::name(&["Lean", "Meta", "coeExt"]),
+        |st, e| {
+            let e = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(e);
+            lean_containers::tree_map::raw::insert(
+                &|a: &lean_obj::Obj, b: &lean_obj::Obj| {
+                    lean_containers::name::quick_cmp(
+                        lean_types::init::prelude::Name::cast_ref(a),
+                        lean_types::init::prelude::Name::cast_ref(b),
+                    )
+                },
+                st,
+                e.fst().clone(),
+                e.snd().clone(),
+            )
+        },
+        lean_obj::Obj::boxed(1),
+        |s| s,
+        export_uniform,
+    )
+}
+
+/// CoeAttr's `coe` attribute's `add` (`_lam_1`; three hoisted constants first): global only, then
+/// `registerCoercion decl` at `MetaM.run'`.
+pub fn coe_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    _x2: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    _stx: &lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    run_meta(c, |m| {
+        if kind != lean_types::lean::attributes::AttributeKind::Global as u8 {
+            return throw_attr_must_be_global(m, &slean_core::rt::names::name(&["coe"]), kind);
+        }
+        crate::coe_attr::register_coercion(m, &decl, None)
+    })?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// CoeAttr's `coe` attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
+pub fn coe_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: lean_obj::Obj,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    attr_cannot_be_erased(c, &attr)
+}
+
+/// CoeAttr's `builtin_initialize registerBuiltinAttribute { name := `coe, … }`: its `initFn`.
+pub fn init_fn_coe_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "CoeAttr"],
+        &["Lean", "Meta", "initFn"],
+        3842861879,
+        2,
+    );
+    let name = slean_core::rt::names::name(&["coe"]);
+    register_builtin_attribute(
+        r,
+        name.clone(),
+        "Adds a definition as a coercion",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        coe_attr_add_pap(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ),
+        coe_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(name).into_inner(),
+        )),
+    )
+}
+
+lean_obj::import! {
+    pap fn unification_hint_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2____boxed" / 8;
+    pap fn unification_hint_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2____boxed" / 5;
+    pap fn coe_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed" / 9;
+    pap fn coe_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed" / 5;
+}

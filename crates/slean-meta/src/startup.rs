@@ -107,6 +107,27 @@ pub fn register_simple_scoped_env_extension(
     finalize_import: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
     export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    register_simple_scoped_env_extension_ex(
+        name,
+        add_entry,
+        initial,
+        finalize_import,
+        export_entry,
+        false,
+        false,
+    )
+}
+
+/// [`register_simple_scoped_env_extension`] with its `trackGen` and `logWrites`.
+pub fn register_simple_scoped_env_extension_ex(
+    name: lean_types::init::prelude::Name,
+    add_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    initial: lean_obj::Obj,
+    finalize_import: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    track_gen: bool,
+    log_writes: bool,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
     use lean_types::lean::scoped_env_extension::{
@@ -133,8 +154,8 @@ pub fn register_simple_scoped_env_extension(
         initial,
         fin.into_obj(),
         export.into_obj(),
-        false,
-        false,
+        track_gen,
+        log_writes,
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
     );
     lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension::<
@@ -253,4 +274,28 @@ pub fn str_parts(
         NameView::Str { pre, str: s } => Some((pre.clone(), s.as_str().to_string())),
         _ => None,
     }
+}
+
+/// `throwAttrMustBeGlobal attr kind` at `MetaM` (src/Lean/Attributes.lean):
+/// ``Invalid attribute scope: Attribute `[attr]` must be global, not `kind` ``.
+pub fn throw_attr_must_be_global<T>(
+    m: &mut crate::basic::MetaM<'_>,
+    attr: &lean_types::init::prelude::Name,
+    kind: u8,
+) -> CoreR<T> {
+    let k = match kind {
+        1 => "local",
+        2 => "scoped",
+        _ => "global",
+    };
+    crate::imports::throw_error_meta(
+        m,
+        slean_core::m!(
+            "Invalid attribute scope: Attribute `[",
+            lean_calls::lean::message::of_name(attr.clone()),
+            "]` must be global, not `",
+            k,
+            "`"
+        ),
+    )
 }
