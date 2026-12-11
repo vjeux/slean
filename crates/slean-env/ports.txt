@@ -979,6 +979,10 @@ Lean.Unhygienic.instMonadQuotation = gen_constants::c_l_lean_unhygienic_instmona
 Lean.Parser.Command.registerLabelAttr = gen_constants::c_l_lean_parser_command_registerlabelattr
 Lean.errorDescriptionWidget = gen_constants::c_l_lean_errordescriptionwidget
 Lean.Plugin.instCoeFilePath = gen_constants::c_l_lean_plugin_instcoefilepath
+Lean.Plugin.instFromJson = gen_constants::c_l_lean_plugin_instfromjson
 Lean.instCoeNameImport = gen_constants::c_l_lean_instcoenameimport
+Lean.instFromJsonImportArtifacts = gen_constants::c_l_lean_instfromjsonimportartifacts
+Lean.instToJsonImportArtifacts = gen_constants::c_l_lean_insttojsonimportartifacts
 Lean.instToStringImport = gen_constants::c_l_lean_insttostringimport
+_private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState = gen_constants::c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate
 # ---- end of generated constants ----

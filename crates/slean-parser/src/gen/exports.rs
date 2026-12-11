@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7db97fc38dfb6ad6
+//! ports.txt fingerprint: 593b5d7350ed287e
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2152,7 +2152,7 @@ lean_obj::export! {
         l_Lean_Syntax_forArgsM___redArg(O, O, O) -> O; // Lean.Syntax.forArgsM._redArg def (Object, @& TObject, TObject) : TObject
         l_Lean_Syntax_forArgsM___redArg___boxed(O, O, O) -> O; // Lean.Syntax.forArgsM._redArg (boxed)
     ];
-    aliases [l_Lean_Parser_instBEqRecoveryContext, l_Lean_Parser_instInhabitedPrattParsingTables, l_Lean_Parser_instReprRecoveryContext];
+    aliases [l_Lean_Parser_instBEqRecoveryContext, l_Lean_Parser_instReprRecoveryContext];
     globals [l_Lean_Parser_categoryParserFnExtension, l_Lean_Parser_categoryParserFnRef, l_Lean_Parser_withForbiddens___auto__1];
     scalar_globals [l_Lean_Parser_instInhabitedLeadingIdentBehavior: u8, l_Lean_Parser_instInhabitedLeadingIdentBehavior_default: u8];
     port "Lean.Parser.instBEqLeadingIdentBehavior.beq" = crate::derived::lean_parser_inst_beq_leading_ident_behavior_beq {
@@ -2871,6 +2871,7 @@ lean_obj::export! {
         fn l_Lean_Parser_epsilonInfo___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_epsilonInfo___lam__1___boxed;
     }
+    global l_Lean_Parser_instInhabitedPrattParsingTables = crate::gen_constants::c_l_lean_parser_instinhabitedprattparsingtables;
 }
 
 lean_obj::export! {
@@ -3394,7 +3395,7 @@ lean_obj::export! {
         l_Lean_Parser_instBEqParserCacheKey_beq(O, O) -> u8; // Lean.Parser.instBEqParserCacheKey.beq def (@& Object, @& Object) : UInt8
         l_Lean_Parser_instBEqParserCacheKey_beq___boxed(O, O) -> O; // Lean.Parser.instBEqParserCacheKey.beq (boxed)
     ];
-    aliases [l_Lean_Parser_instBEqCacheableParserContext, l_Lean_Parser_instBEqError, l_Lean_Parser_instBEqParserCacheKey, l_Lean_Parser_instHashableParserCacheKey, l_Lean_Parser_instInhabitedParser, l_Lean_Parser_instInhabitedParserInfo, l_Lean_Parser_instInhabitedParserInfo_default, l_Lean_Parser_instInhabitedParser_default];
+    aliases [l_Lean_Parser_instBEqError, l_Lean_Parser_instBEqParserCacheKey, l_Lean_Parser_instHashableParserCacheKey, l_Lean_Parser_instInhabitedParser, l_Lean_Parser_instInhabitedParserInfo, l_Lean_Parser_instInhabitedParserInfo_default, l_Lean_Parser_instInhabitedParser_default];
     globals [l_Lean_Parser_instInhabitedInputContext, l_Lean_Parser_InputContext_endPos__valid___autoParam, l_Lean_Parser_InputContext_mk___auto__1];
     scalar_globals [];
     global l_Lean_Parser_instInhabitedError = crate::derived::lean_parser_inst_inhabited_error;
@@ -3654,6 +3655,7 @@ lean_obj::export! {
         fn l_Lean_Parser_instInhabitedParserFn___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_instInhabitedParserFn___lam__0___boxed;
     }
+    global l_Lean_Parser_instBEqCacheableParserContext = crate::gen_constants::c_l_lean_parser_instbeqcacheableparsercontext;
 }
 
 lean_obj::export! {

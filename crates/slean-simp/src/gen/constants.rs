@@ -3,9 +3,25 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    pap fn p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqSimpTheorem___lam__0___boxed" / 2;
     pap fn p_l_lean_meta_simp_dsimp_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_dsimp___boxed" / 9;
     pap fn p_l_lean_meta_simp_instmonadsimpsimpm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instMonadSimpSimpM___lam__0___boxed" / 9;
     pap fn p_l_lean_meta_simp_withnewlemmas_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_withNewLemmas___boxed" / 11;
+}
+
+/// `Lean.Meta.instBEqSimpTheorem`
+pub(crate) fn c_l_lean_meta_instbeqsimptheorem() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_meta_instbeqsimptheorem_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Meta.instBEqSimpTheorem._closed_0`
+pub(crate) fn c_l_lean_meta_instbeqsimptheorem_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0())
+    });
+    V.get().clone()
 }
 
 /// `Lean.Meta.Simp.instMonadSimpSimpM`

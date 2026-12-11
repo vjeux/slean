@@ -21,11 +21,15 @@ lean_obj::import! {
     pap fn p_l_lean_meta_abstractmvars_instmonadmctxm_lam_1_0() -> lean_obj::closure::Closure = "l_Lean_Meta_AbstractMVars_instMonadMCtxM___lam__1" / 2;
     pap fn p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__1___boxed" / 8;
     pap fn p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__3___boxed" / 9;
+    pap fn p_l_lean_meta_instbeqinstanceentry_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqInstanceEntry___lam__0___boxed" / 2;
     pap fn p_l_lean_meta_insttoformatunificationhints_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_instToFormatUnificationHints___lam__0" / 2;
     pap fn p_l_lean_meta_insttostringrecursorunivlevelpos_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instToStringRecursorUnivLevelPos___lam__0" / 1;
+    pap fn p_l_lean_meta_lazydiscrtree_key_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_Key_hash___boxed" / 1;
     pap fn p_l_lean_meta_recursorinfo_insttostring_lam_0_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_RecursorInfo_instToString___lam__0" / 5;
     pap fn p_l_lean_meta_synthinstance_mktablekey_instmonadmctxm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM___lam__0___boxed" / 2;
     pap fn p_l_lean_meta_synthinstance_mktablekey_instmonadmctxm_lam_1_0() -> lean_obj::closure::Closure = "l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM___lam__1" / 2;
+    pap fn p_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle___lam__0___boxed" / 1;
+    pap fn p_l_lean_meta_transparencymode_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_TransparencyMode_hash___boxed" / 1;
     pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
     pap fn p_l_statet_bind_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_bind" / 8;
     pap fn p_l_statet_get_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_get" / 4;
@@ -288,6 +292,21 @@ pub(crate) fn c_l_lean_meta_hint_trythisdiffwidget_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Meta.instBEqInstanceEntry`
+pub(crate) fn c_l_lean_meta_instbeqinstanceentry() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_meta_instbeqinstanceentry_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Meta.instBEqInstanceEntry._closed_0`
+pub(crate) fn c_l_lean_meta_instbeqinstanceentry_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instbeqinstanceentry_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
 /// `Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24`
 pub(crate) fn c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24()
 -> lean_obj::Obj {
@@ -371,6 +390,21 @@ pub(crate) fn c_l_lean_meta_insttostringrecursorunivlevelpos_closed_0() -> lean_
 pub(crate) fn c_l_lean_meta_insttypenamefuninfo() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.LazyDiscrTree.Key.instHashable`
+pub(crate) fn c_l_lean_meta_lazydiscrtree_key_insthashable() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_meta_lazydiscrtree_key_insthashable_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Meta.LazyDiscrTree.Key.instHashable._closed_0`
+pub(crate) fn c_l_lean_meta_lazydiscrtree_key_insthashable_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_lazydiscrtree_key_hash_boxed_0())
     });
     V.get().clone()
 }
@@ -653,10 +687,43 @@ pub(crate) fn c_l_lean_meta_tactic_trythis_instimpl_closed_5_00_x40_lean_meta_tr
     V.get().clone()
 }
 
+/// `Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle`
+pub(crate) fn c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle_closed_0()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle._closed_0`
+pub(crate) fn c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle_lam_0_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
 /// `Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo`
 pub(crate) fn c_l_lean_meta_tactic_trythis_insttypenametrythisinfo() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.TransparencyMode.instHashable_lean`
+pub(crate) fn c_l_lean_meta_transparencymode_insthashable_lean() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_meta_transparencymode_insthashable_lean_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Meta.TransparencyMode.instHashable_lean._closed_0`
+pub(crate) fn c_l_lean_meta_transparencymode_insthashable_lean_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_transparencymode_hash_boxed_0())
     });
     V.get().clone()
 }

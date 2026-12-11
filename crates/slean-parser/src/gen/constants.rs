@@ -4,6 +4,8 @@
 
 lean_obj::import! {
     pap fn p_l_lean_doc_instmarkdowninlineempty_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Doc_instMarkdownInlineEmpty___lam__0___boxed" / 7;
+    pap fn p_l_lean_parser_instbeqcacheableparsercontext_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqCacheableParserContext___lam__0___boxed" / 3;
+    pap fn p_l_string_deceq_boxed_0() -> lean_obj::closure::Closure = "l_String_decEq___boxed" / 2;
 }
 
 /// `Lean.Doc.instMarkdownInlineEmpty`
@@ -17,6 +19,48 @@ pub(crate) fn c_l_lean_doc_instmarkdowninlineempty() -> lean_obj::Obj {
 pub(crate) fn c_l_lean_doc_instmarkdowninlineempty_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_doc_instmarkdowninlineempty_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.instBEqCacheableParserContext`
+pub(crate) fn c_l_lean_parser_instbeqcacheableparsercontext() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_parser_instbeqcacheableparsercontext_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Parser.instBEqCacheableParserContext._closed_0`
+pub(crate) fn c_l_lean_parser_instbeqcacheableparsercontext_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_instbeqcacheableparsercontext_unsafe_2_closed_0();
+        lean_obj::Value::into_obj(p_l_lean_parser_instbeqcacheableparsercontext_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.instBEqCacheableParserContext.unsafe_2._closed_0`
+pub(crate) fn c_l_lean_parser_instbeqcacheableparsercontext_unsafe_2_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_string_deceq_boxed_0()));
+    V.get().clone()
+}
+
+/// `Lean.Parser.instInhabitedPrattParsingTables`
+pub(crate) fn c_l_lean_parser_instinhabitedprattparsingtables() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_parser_instinhabitedprattparsingtables_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Parser.instInhabitedPrattParsingTables._closed_0`
+pub(crate) fn c_l_lean_parser_instinhabitedprattparsingtables_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = lean_obj::Obj::boxed(1);
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone(), x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
 }

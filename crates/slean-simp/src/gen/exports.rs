@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c351e36f7933321a
+//! ports.txt fingerprint: b1c1fd3766e35168
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -3205,7 +3205,7 @@ lean_obj::export! {
         l_Lean_Meta_instReprOrigin_repr(O, O) -> O; // Lean.Meta.instReprOrigin.repr def (Object, @& TObject) : TObject
         l_Lean_Meta_instReprOrigin_repr___boxed(O, O) -> O; // Lean.Meta.instReprOrigin.repr (boxed)
     ];
-    aliases [l_Lean_Meta_instBEqSimpTheorem, l_Lean_Meta_instReprOrigin];
+    aliases [l_Lean_Meta_instReprOrigin];
     globals [l_Lean_Meta_backward_dsimp_useDefEqAttr, l_Lean_Meta_debug_tactic_simp_checkDefEqAttr, l_Lean_Meta_simpExtensionMapRef, l_Lean_Meta_simpGlobalConfig, l_Lean_Meta_simp_rfl_checkTransparency, l_Lean_Meta_warning_simp_otherHead, l_Lean_Meta_warning_simp_varHead, l_Lean_Meta_mkSimpExt___auto__1];
     scalar_globals [];
     global l_Lean_Meta_instInhabitedOrigin = crate::derived::lean_meta_inst_inhabited_origin;
@@ -3408,6 +3408,7 @@ lean_obj::export! {
         fn l_Lean_Meta_mkSimpExt___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_mkSimpExt___lam__1___boxed;
     }
+    global l_Lean_Meta_instBEqSimpTheorem = crate::gen_constants::c_l_lean_meta_instbeqsimptheorem;
 }
 
 lean_obj::export! {

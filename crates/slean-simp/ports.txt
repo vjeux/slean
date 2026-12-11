@@ -832,4 +832,5 @@ _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_0._@.Lean.Me
 _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2 = meta_startup::init_fn_seval_proc_builtin_attr
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Simp.instMonadSimpSimpM = gen_constants::c_l_lean_meta_simp_instmonadsimpsimpm
+Lean.Meta.instBEqSimpTheorem = gen_constants::c_l_lean_meta_instbeqsimptheorem
 # ---- end of generated constants ----
