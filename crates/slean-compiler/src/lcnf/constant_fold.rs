@@ -2860,3 +2860,62 @@ pub fn folder_nat_ctor_idx(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
 pub fn fold_task_get_entry(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     run_builtin(fm, &F::TaskGet, args)
 }
+
+// ----- `natPowThreshold`, `getFolder` and `registerFolder`
+
+/// `natPowThreshold`: `foldNatPow` evaluates `a ^ b` only for `b` below it.
+pub fn nat_pow_threshold_entry() -> Nat {
+    Nat::small(256)
+}
+
+/// `getFolder declName` (`CoreM`): the folder `declName` defines (`getFolderCore`, its
+/// `evalConstCheck`), or its error thrown (`ofExcept`).
+pub fn get_folder_entry(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> Res<Obj> {
+    use lean_types::init::prelude::{Except, ExceptView};
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.env().clone();
+    let opts = m.options().clone();
+    let r = Except::<LString, Obj>::from_obj(
+        lean_calls::lean::compiler::lcnf::simp::constant_fold::get_folder_core_unsafe(
+            env, &opts, decl_name,
+        ),
+    );
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => {
+            let msg = lean_calls::lean::message::string_to_message_data(a0.clone());
+            Err(crate::lcnf::types::throw_core_error(m, msg))
+        }
+    }
+}
+
+/// `registerFolder declName folderDeclName` (`CoreM`): `folderDeclName`'s folder added to
+/// `folderExt` for `declName`.
+pub fn register_folder_entry(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Name,
+    folder_decl_name: Name,
+) -> Res<()> {
+    use lean_types::lean::compiler::lcnf::simp::constant_fold::{
+        FolderEntry, FolderEntryApi as _, FolderOleanEntry, FolderOleanEntryApi as _,
+    };
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use slean_core::rt::core_m::CoreOps;
+    let folder = get_folder_entry(m, folder_decl_name.clone())?;
+    let entry = FolderEntry::mk(FolderOleanEntry::mk(decl_name, folder_decl_name), folder);
+    let ext = lean_calls::lean::compiler::lcnf::simp::constant_fold::FOLDER_EXT
+        .get()
+        .clone();
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    m.modify_env(|env| {
+        lean_calls::lean::environment::add_entry(
+            ext,
+            env,
+            entry,
+            &async_mode,
+            Name::anonymous(),
+            lean_types::lean::environment::WriteLog::missing(),
+        )
+    });
+    Ok(())
+}
