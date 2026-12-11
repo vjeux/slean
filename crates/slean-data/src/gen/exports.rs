@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4fa3400d712aa4c6
+//! ports.txt fingerprint: 8c049f92212a281d
 
 lean_obj::export! {
     module lean = "Lean";
@@ -2576,8 +2576,6 @@ lean_obj::export! {
         l_Lean_instInhabitedLOption_default(O) -> O; // Lean.instInhabitedLOption.default def (Erased) : TObject
         l_Lean_instInhabitedLOption_default___redArg() -> O; // Lean.instInhabitedLOption.default._redArg def (Void) : TObject
         l_Lean_instInhabitedLOption_default___redArg___boxed(O) -> O; // Lean.instInhabitedLOption.default._redArg (boxed)
-        l_Lean_instToStringLOption(O, O) -> O; // Lean.instToStringLOption def (Erased, Object) : Object
-        l_Lean_instToStringLOption___redArg(O) -> O; // Lean.instToStringLOption._redArg def (Object) : Object
     ];
     aliases [];
     globals [];
@@ -2594,6 +2592,10 @@ lean_obj::export! {
     port "Lean.toLOptionM" = crate::data::l_option::to_loption_m {
         fn l_Lean_toLOptionM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_toLOptionM___redArg(x2, x3);
+    }
+    port "Lean.instToStringLOption" = crate::data::l_option::inst_to_string_l_option {
+        fn l_Lean_instToStringLOption(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>) -> lean_types::init::data::to_string::basic::ToString<lean_types::lean::data::l_option::LOption<lean_obj::Obj>>;
+        red_arg l_Lean_instToStringLOption___redArg(x1);
     }
 }
 
@@ -7063,10 +7065,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_SMap] meta [];
     forward [
-        l_Lean_SSet_instInhabited(O, O, O) -> O; // Lean.SSet.instInhabited def (Erased, @& Object, @& Object) : Object
-        l_Lean_SSet_instInhabited___boxed(O, O, O) -> O; // Lean.SSet.instInhabited (boxed)
-        l_Lean_SSet_instInhabited___redArg() -> O; // Lean.SSet.instInhabited._redArg def (Void) : Object
-        l_Lean_SSet_instInhabited___redArg___boxed(O) -> O; // Lean.SSet.instInhabited._redArg (boxed)
         l_Lean_instReprSSet(O, O, O, O) -> O; // Lean.instReprSSet def (Erased, @& Object, @& Object, Object) : Object
         l_Lean_instReprSSet___boxed(O, O, O, O) -> O; // Lean.instReprSSet (boxed)
         l_Lean_instReprSSet___redArg(O) -> O; // Lean.instReprSSet._redArg def (Object) : Object
@@ -7112,6 +7110,16 @@ lean_obj::export! {
     port "Lean.List.toSSet" = crate::data::s_set::list_to_s_set {
         fn l_Lean_List_toSSet(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_types::List<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_List_toSSet___redArg(x1, x2, x3);
+    }
+    port "Lean.SSet.instInhabited" = crate::data::s_set::inst_inhabited {
+        fn l_Lean_SSet_instInhabited(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        boxed l_Lean_SSet_instInhabited___boxed;
+        red_arg l_Lean_SSet_instInhabited___redArg(void) boxed l_Lean_SSet_instInhabited___redArg___boxed;
+    }
+    port "Lean.SSet.instInhabited._aux_1" = crate::data::s_set::inst_inhabited_aux_1 {
+        fn l_Lean_SSet_instInhabited___aux__1(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_Lean_SSet_instInhabited___aux__1___boxed;
+        red_arg l_Lean_SSet_instInhabited___aux__1___redArg(void) boxed l_Lean_SSet_instInhabited___aux__1___redArg___boxed;
     }
 }
 
@@ -9353,6 +9361,8 @@ lean_obj::export! {
         l_Lean_instMonadLCtxOfMonadLift(O, O, O, O) -> O; // Lean.instMonadLCtxOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
         l_Lean_instMonadLCtxOfMonadLift___redArg(O, O) -> O; // Lean.instMonadLCtxOfMonadLift._redArg def (TObject, TObject) : TObject
         l_Lean_mkLocalDeclEx___boxed(O, O, O, O, O) -> O; // Lean.mkLocalDeclEx (boxed)
+        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg def (Object, @& TObject) : Object
+        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg___boxed(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg (boxed)
         lean_local_ctx_find(O, O) -> O; // Lean.LocalContext.find? def (Object, TObject) : TObject
         lean_local_ctx_num_indices(O) -> O; // Lean.LocalContext.numIndices def (Object) : TObject
         lean_local_decl_binder_info(O) -> u8; // Lean.LocalDecl.binderInfoEx def (Object) : UInt8
@@ -13475,14 +13485,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_data_loption_pending;
-    port "Lean.instToStringLOption" = crate::data::l_option::inst_to_string_l_option {
-        fn l_Lean_instToStringLOption(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>) -> lean_types::init::data::to_string::basic::ToString<lean_types::lean::data::l_option::LOption<lean_obj::Obj>>;
-        red_arg l_Lean_instToStringLOption___redArg(x1);
-    }
-}
-
-lean_obj::export! {
     pending lean_data_name_pending;
     port "_private.Lean.Data.Name.0.Lean.Name.quickCmpImpl" = crate::data::name::quick_cmp_impl {
         fn l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> u8 as lean_types::init::data::ord::basic::Ordering;
@@ -13533,20 +13535,6 @@ lean_obj::export! {
         fn l_Lean_PersistentHashSet_forIn(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::BEq<lean_obj::Obj>, x4: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_types::init::prelude::Monad<lean_obj::Obj>, x6: &lean_types::lean::data::persistent_hash_set::PersistentHashSet<lean_obj::Obj>, x7: lean_obj::Obj, x8: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_PersistentHashSet_forIn___boxed;
         red_arg l_Lean_PersistentHashSet_forIn___redArg(x5, x6 borrowed, x7, x8) boxed l_Lean_PersistentHashSet_forIn___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_data_sset_pending;
-    port "Lean.SSet.instInhabited" = crate::data::s_set::inst_inhabited {
-        fn l_Lean_SSet_instInhabited(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
-        boxed l_Lean_SSet_instInhabited___boxed;
-        red_arg l_Lean_SSet_instInhabited___redArg(void) boxed l_Lean_SSet_instInhabited___redArg___boxed;
-    }
-    port "Lean.SSet.instInhabited._aux_1" = crate::data::s_set::inst_inhabited_aux_1 {
-        fn l_Lean_SSet_instInhabited___aux__1(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_obj::Obj;
-        boxed l_Lean_SSet_instInhabited___aux__1___boxed;
-        red_arg l_Lean_SSet_instInhabited___aux__1___redArg(void) boxed l_Lean_SSet_instInhabited___aux__1___redArg___boxed;
     }
 }
 

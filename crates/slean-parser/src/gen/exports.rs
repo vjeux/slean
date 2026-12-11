@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a5d108ccb209e637
+//! ports.txt fingerprint: c0c657e59eead161
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3181,6 +3181,21 @@ lean_obj::export! {
     port "Lean.Parser.parserOfStack._lam_0" = crate::safe::extension::parser_of_stack_lam_0 {
         fn l_Lean_Parser_parserOfStack___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Lean.Parser.registerBuiltinParserAttribute._lam_0" = crate::safe::extension::attr_lams::erase_lam_0 {
+        fn l_Lean_Parser_registerBuiltinParserAttribute___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Parser_registerBuiltinParserAttribute___lam__0___boxed;
+    }
+    port "Lean.Parser.registerBuiltinParserAttribute._lam_1" = crate::safe::extension::attr_lams::builtin_add_lam_1 {
+        fn l_Lean_Parser_registerBuiltinParserAttribute___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Parser_registerBuiltinParserAttribute___lam__1___boxed;
+    }
+    port "Lean.Parser.mkParserAttributeImpl._lam_0" = crate::safe::extension::attr_lams::add_lam_0 {
+        fn l_Lean_Parser_mkParserAttributeImpl___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Parser_mkParserAttributeImpl___lam__0___boxed;
+    }
+    port "Lean.Parser.evalInsideQuot._lam_1" = crate::safe::extension::eval_inside_quot_lam_1 {
+        fn l_Lean_Parser_evalInsideQuot___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -3763,21 +3778,6 @@ lean_obj::export! {
     pending lean_parser_extension_pending;
     port "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.4243742150._hygCtx._hyg.4" = crate::options_startup::init_fn_internal_parse_quot_with_current_stage {
         fn l___private_Lean_Parser_Extension_0__Lean_Parser_initFn_00___x40_Lean_Parser_Extension_4243742150____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "Lean.Parser.registerBuiltinParserAttribute._lam_0" = crate::safe::extension::attr_lams::erase_lam_0 {
-        fn l_Lean_Parser_registerBuiltinParserAttribute___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Parser_registerBuiltinParserAttribute___lam__0___boxed;
-    }
-    port "Lean.Parser.registerBuiltinParserAttribute._lam_1" = crate::safe::extension::attr_lams::builtin_add_lam_1 {
-        fn l_Lean_Parser_registerBuiltinParserAttribute___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Parser_registerBuiltinParserAttribute___lam__1___boxed;
-    }
-    port "Lean.Parser.mkParserAttributeImpl._lam_0" = crate::safe::extension::attr_lams::add_lam_0 {
-        fn l_Lean_Parser_mkParserAttributeImpl___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Parser_mkParserAttributeImpl___lam__0___boxed;
-    }
-    port "Lean.Parser.evalInsideQuot._lam_1" = crate::safe::extension::eval_inside_quot_lam_1 {
-        fn l_Lean_Parser_evalInsideQuot___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
