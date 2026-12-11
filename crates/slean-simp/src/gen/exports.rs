@@ -3,7 +3,69 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d975663104c48b03
+//! ports.txt fingerprint: 5dcc03519937115a
+
+lean_obj::export! {
+    module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp, meta_initialize_Lean_Meta_Tactic_Simp, initialize_Lean_Meta_Tactic_Simp;
+    imports [
+        Lean_Meta_Tactic_Simp_SimpTheorems: runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems, initialize_Lean_Meta_Tactic_Simp_SimpTheorems;
+        Lean_Meta_Tactic_Simp_SimpCongrTheorems: runtime_initialize_Lean_Meta_Tactic_Simp_SimpCongrTheorems, initialize_Lean_Meta_Tactic_Simp_SimpCongrTheorems;
+        Lean_Meta_Tactic_Simp_Types: runtime_initialize_Lean_Meta_Tactic_Simp_Types, initialize_Lean_Meta_Tactic_Simp_Types;
+        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
+        Lean_Meta_Tactic_Simp_Rewrite: runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, initialize_Lean_Meta_Tactic_Simp_Rewrite;
+        Lean_Meta_Tactic_Simp_SimpAll: runtime_initialize_Lean_Meta_Tactic_Simp_SimpAll, initialize_Lean_Meta_Tactic_Simp_SimpAll;
+        Lean_Meta_Tactic_Simp_Simproc: runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, initialize_Lean_Meta_Tactic_Simp_Simproc;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs;
+        Lean_Meta_Tactic_Simp_RegisterCommand: runtime_initialize_Lean_Meta_Tactic_Simp_RegisterCommand, initialize_Lean_Meta_Tactic_Simp_RegisterCommand;
+        Lean_Meta_Tactic_Simp_Attr: runtime_initialize_Lean_Meta_Tactic_Simp_Attr, initialize_Lean_Meta_Tactic_Simp_Attr;
+        Lean_Meta_Tactic_Simp_Diagnostics: runtime_initialize_Lean_Meta_Tactic_Simp_Diagnostics, initialize_Lean_Meta_Tactic_Simp_Diagnostics;
+        Lean_Meta_Tactic_Simp_Arith: runtime_initialize_Lean_Meta_Tactic_Simp_Arith, initialize_Lean_Meta_Tactic_Simp_Arith;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems, runtime_initialize_Lean_Meta_Tactic_Simp_SimpCongrTheorems, runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, runtime_initialize_Lean_Meta_Tactic_Simp_SimpAll, runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs, runtime_initialize_Lean_Meta_Tactic_Simp_RegisterCommand, runtime_initialize_Lean_Meta_Tactic_Simp_Attr, runtime_initialize_Lean_Meta_Tactic_Simp_Diagnostics, runtime_initialize_Lean_Meta_Tactic_Simp_Arith] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_1719608285____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_3870689133____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_1097110872____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_1156789139____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_4009644764____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_1418113237____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_793727544____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_768544759____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_581839081____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_888696210____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_337957312____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_2225316046____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1097110872._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp_discharge {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_1097110872____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1156789139._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp_rewrite {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_1156789139____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1418113237._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp_unify {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_1418113237____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.1719608285._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_1719608285____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.2225316046._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_debug_meta_tactic_simp_congr {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_2225316046____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.337957312._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_debug_meta_tactic_simp {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_337957312____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.3870689133._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp_congr {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_3870689133____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.4009644764._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp_backward_def_eq {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_4009644764____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.581839081._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp_num_steps {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_581839081____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.768544759._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp_loop_protection {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_768544759____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.793727544._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp_ground {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_793727544____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.0.Lean.initFn._@.Lean.Meta.Tactic.Simp.888696210._hygCtx._hyg.2" = crate::simp_trace_startup::init_fn_meta_tactic_simp_heads {
+        fn l___private_Lean_Meta_Tactic_Simp_0__Lean_initFn_00___x40_Lean_Meta_Tactic_Simp_888696210____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -23,6 +85,22 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_Arith_parentIsTarget(x0: lean_types::Option<lean_types::lean::expr::Expr>) -> bool;
         boxed l_Lean_Meta_Simp_Arith_parentIsTarget___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_arith_int = "Lean.Meta.Tactic.Simp.Arith.Int";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int, meta_initialize_Lean_Meta_Tactic_Simp_Arith_Int, initialize_Lean_Meta_Tactic_Simp_Arith_Int;
+    imports [
+        Lean_Meta_Tactic_Simp_Arith_Int_Basic: runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Basic, initialize_Lean_Meta_Tactic_Simp_Arith_Int_Basic;
+        Lean_Meta_Tactic_Simp_Arith_Int_Simp: runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp, initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Basic, runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -178,6 +256,22 @@ lean_obj::export! {
         fn l_Int_Internal_Linear_Poly_gcdAll(x0: &lean_types::init::data::int::linear::Poly) -> lean_obj::Nat;
         boxed l_Int_Internal_Linear_Poly_gcdAll___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_arith_nat = "Lean.Meta.Tactic.Simp.Arith.Nat";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Nat, meta_initialize_Lean_Meta_Tactic_Simp_Arith_Nat, initialize_Lean_Meta_Tactic_Simp_Arith_Nat;
+    imports [
+        Lean_Meta_Tactic_Simp_Arith_Nat_Basic: runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Nat_Basic, initialize_Lean_Meta_Tactic_Simp_Arith_Nat_Basic;
+        Lean_Meta_Tactic_Simp_Arith_Nat_Simp: runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Nat_Simp, initialize_Lean_Meta_Tactic_Simp_Arith_Nat_Simp;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Nat_Basic, runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Nat_Simp] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -365,6 +459,12 @@ lean_obj::export! {
     port "Lean.Meta.registerSimpAttr" = crate::attr::exports::register_simp_attr {
         fn l_Lean_Meta_registerSimpAttr(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_types::init::prelude::Name, x3: void) -> eio lean_obj::Obj;
         boxed l_Lean_Meta_registerSimpAttr___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.Attr.1436443379._hygCtx._hyg.2" = crate::meta_startup::init_fn_seval_simp_attr {
+        fn l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_1436443379____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.Attr.3725168437._hygCtx._hyg.2" = crate::meta_startup::init_fn_simp_simp_attr {
+        fn l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_3725168437____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 
@@ -2734,6 +2834,9 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_instInhabitedSimpM___redArg(x0: void) -> lean_obj::Obj;
         boxed l_Lean_Meta_Simp_instInhabitedSimpM___redArg___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.774992428._hygCtx._hyg.2" = crate::meta_startup::init_fn_congr_hypothesis_failed_exception_id {
+        fn l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Main_774992428____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+    }
 }
 
 lean_obj::export! {
@@ -2972,6 +3075,9 @@ lean_obj::export! {
         fn l_Lean_Meta_simpAll(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: &lean_types::lean::meta::tactic::simp::types::Stats, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_simpAll___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Simp.SimpAll.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpAll.816399212._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_simp_all {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpAll_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpAll_816399212____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
 }
 
 lean_obj::export! {
@@ -3019,6 +3125,18 @@ lean_obj::export! {
     port "Lean.Meta.addSimpCongrTheorem" = crate::simp_congr_theorems::exports::add_simp_congr_theorem {
         fn l_Lean_Meta_addSimpCongrTheorem(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::attributes::AttributeKind, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_addSimpCongrTheorem___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3898756595._hygCtx._hyg.2" = crate::meta_startup::init_fn_congr_extension {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3898756595____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2" = crate::meta_startup::congr_attr_add {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2" = crate::meta_startup::congr_attr_erase {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2" = crate::meta_startup::init_fn_congr_attr {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
@@ -3490,6 +3608,45 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_addBuiltin(x0: lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Syntax, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_addBuiltin___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1481072680._hygCtx._hyg.2" = crate::meta_startup::init_fn_builtin_simproc_decls_ref {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Simproc_1481072680____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1881898657._hygCtx._hyg.2" = crate::meta_startup::init_fn_simproc_decl_ext {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Simproc_1881898657____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::meta::tactic::simp::simproc::SimprocDecl, lean_types::lean::meta::tactic::simp::simproc::SimprocDecl, lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.4225812397._hygCtx._hyg.2" = crate::meta_startup::init_fn_builtin_simprocs_ref {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Simproc_4225812397____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1207380286._hygCtx._hyg.2" = crate::meta_startup::init_fn_builtin_s_evalprocs_ref {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Simproc_1207380286____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.2499117766._hygCtx._hyg.2" = crate::meta_startup::init_fn_simproc_extension_map_ref {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Simproc_2499117766____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.3132623482._hygCtx._hyg.2" = crate::meta_startup::init_fn_simproc_extension {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Simproc_3132623482____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.302158981._hygCtx._hyg.2" = crate::meta_startup::init_fn_simproc_s_eval_extension {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Simproc_302158981____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_1._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2" = crate::meta_startup::simproc_builtin_attr_add {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__1_00___x40_Lean_Meta_Tactic_Simp_Simproc_1616411946____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_0._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2" = crate::meta_startup::simproc_builtin_attr_erase {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__0_00___x40_Lean_Meta_Tactic_Simp_Simproc_1616411946____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2" = crate::meta_startup::init_fn_simproc_builtin_attr {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Simproc_1616411946____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_1._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2" = crate::meta_startup::seval_proc_builtin_attr_add {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__1_00___x40_Lean_Meta_Tactic_Simp_Simproc_1544969214____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_0._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2" = crate::meta_startup::seval_proc_builtin_attr_erase {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__0_00___x40_Lean_Meta_Tactic_Simp_Simproc_1544969214____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2" = crate::meta_startup::init_fn_seval_proc_builtin_attr {
+        fn l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Simproc_1544969214____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
 }
 
 lean_obj::export! {
@@ -3951,5 +4108,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_simp_arith, lean_meta_tactic_simp_arith_int_basic, lean_meta_tactic_simp_arith_int_simp, lean_meta_tactic_simp_arith_nat_basic, lean_meta_tactic_simp_arith_nat_simp, lean_meta_tactic_simp_arith_util, lean_meta_tactic_simp_attr, lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_bitvec, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_methodspecs, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_diagnostics, lean_meta_tactic_simp_loopprotection, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
+    entry_points [lean_meta_tactic_simp, lean_meta_tactic_simp_arith, lean_meta_tactic_simp_arith_int, lean_meta_tactic_simp_arith_int_basic, lean_meta_tactic_simp_arith_int_simp, lean_meta_tactic_simp_arith_nat, lean_meta_tactic_simp_arith_nat_basic, lean_meta_tactic_simp_arith_nat_simp, lean_meta_tactic_simp_arith_util, lean_meta_tactic_simp_attr, lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_bitvec, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_methodspecs, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_diagnostics, lean_meta_tactic_simp_loopprotection, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
 }

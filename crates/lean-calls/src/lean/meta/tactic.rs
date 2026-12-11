@@ -26,6 +26,7 @@ pub mod induction;
 pub mod injection;
 pub mod intro;
 pub mod library_search;
+pub mod norm_cast;
 pub mod refl;
 pub mod repeat;
 pub mod replace;

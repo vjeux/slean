@@ -3,7 +3,45 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 58a5369bebc7a433
+//! ports.txt fingerprint: ac1f44198129b4d1
+
+lean_obj::export! {
+    module lean_elab_tactic_grind = "Lean.Elab.Tactic.Grind";
+    initializers runtime_initialize_Lean_Elab_Tactic_Grind, meta_initialize_Lean_Elab_Tactic_Grind, initialize_Lean_Elab_Tactic_Grind;
+    imports [
+        Lean_Elab_Tactic_Grind_Main: runtime_initialize_Lean_Elab_Tactic_Grind_Main, initialize_Lean_Elab_Tactic_Grind_Main;
+        Lean_Elab_Tactic_Grind_Basic: runtime_initialize_Lean_Elab_Tactic_Grind_Basic, initialize_Lean_Elab_Tactic_Grind_Basic;
+        Lean_Elab_Tactic_Grind_BuiltinTactic: runtime_initialize_Lean_Elab_Tactic_Grind_BuiltinTactic, initialize_Lean_Elab_Tactic_Grind_BuiltinTactic;
+        Lean_Elab_Tactic_Grind_ShowState: runtime_initialize_Lean_Elab_Tactic_Grind_ShowState, initialize_Lean_Elab_Tactic_Grind_ShowState;
+        Lean_Elab_Tactic_Grind_Have: runtime_initialize_Lean_Elab_Tactic_Grind_Have, initialize_Lean_Elab_Tactic_Grind_Have;
+        Lean_Elab_Tactic_Grind_Trace: runtime_initialize_Lean_Elab_Tactic_Grind_Trace, initialize_Lean_Elab_Tactic_Grind_Trace;
+        Lean_Elab_Tactic_Grind_Config: runtime_initialize_Lean_Elab_Tactic_Grind_Config, initialize_Lean_Elab_Tactic_Grind_Config;
+        Lean_Elab_Tactic_Grind_Lint: runtime_initialize_Lean_Elab_Tactic_Grind_Lint, initialize_Lean_Elab_Tactic_Grind_Lint;
+        Lean_Elab_Tactic_Grind_LintExceptions: runtime_initialize_Lean_Elab_Tactic_Grind_LintExceptions, initialize_Lean_Elab_Tactic_Grind_LintExceptions;
+        Lean_Elab_Tactic_Grind_Annotated: runtime_initialize_Lean_Elab_Tactic_Grind_Annotated, initialize_Lean_Elab_Tactic_Grind_Annotated;
+        Lean_Elab_Tactic_Grind_Sym: runtime_initialize_Lean_Elab_Tactic_Grind_Sym, initialize_Lean_Elab_Tactic_Grind_Sym;
+        Lean_Elab_Tactic_Grind_Rewrite: runtime_initialize_Lean_Elab_Tactic_Grind_Rewrite, initialize_Lean_Elab_Tactic_Grind_Rewrite;
+        Lean_Elab_Tactic_Grind_DSimp: runtime_initialize_Lean_Elab_Tactic_Grind_DSimp, initialize_Lean_Elab_Tactic_Grind_DSimp;
+        Lean_Elab_Tactic_Grind_Cbv: runtime_initialize_Lean_Elab_Tactic_Grind_Cbv, initialize_Lean_Elab_Tactic_Grind_Cbv;
+        Lean_Elab_Tactic_Grind_LiftLet: runtime_initialize_Lean_Elab_Tactic_Grind_LiftLet, initialize_Lean_Elab_Tactic_Grind_LiftLet;
+        Lean_Elab_Tactic_Grind_LetToHave: runtime_initialize_Lean_Elab_Tactic_Grind_LetToHave, initialize_Lean_Elab_Tactic_Grind_LetToHave;
+        Lean_Elab_Tactic_Grind_SimprocDSL: runtime_initialize_Lean_Elab_Tactic_Grind_SimprocDSL, initialize_Lean_Elab_Tactic_Grind_SimprocDSL;
+        Lean_Elab_Tactic_Grind_SimprocDSLBuiltin: runtime_initialize_Lean_Elab_Tactic_Grind_SimprocDSLBuiltin, initialize_Lean_Elab_Tactic_Grind_SimprocDSLBuiltin;
+        Lean_Elab_Tactic_Grind_RegisterSymSimp: runtime_initialize_Lean_Elab_Tactic_Grind_RegisterSymSimp, initialize_Lean_Elab_Tactic_Grind_RegisterSymSimp;
+        Lean_Elab_Tactic_Grind_DSimprocDSL: runtime_initialize_Lean_Elab_Tactic_Grind_DSimprocDSL, initialize_Lean_Elab_Tactic_Grind_DSimprocDSL;
+        Lean_Elab_Tactic_Grind_DSimprocDSLBuiltin: runtime_initialize_Lean_Elab_Tactic_Grind_DSimprocDSLBuiltin, initialize_Lean_Elab_Tactic_Grind_DSimprocDSLBuiltin;
+        Lean_Elab_Tactic_Grind_RegisterSymDSimp: runtime_initialize_Lean_Elab_Tactic_Grind_RegisterSymDSimp, initialize_Lean_Elab_Tactic_Grind_RegisterSymDSimp;
+        Lean_Elab_Tactic_Grind_BVDecide: runtime_initialize_Lean_Elab_Tactic_Grind_BVDecide, initialize_Lean_Elab_Tactic_Grind_BVDecide;
+        Lean_Elab_Tactic_Grind_Norm: runtime_initialize_Lean_Elab_Tactic_Grind_Norm, initialize_Lean_Elab_Tactic_Grind_Norm;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Tactic_Grind_Main, runtime_initialize_Lean_Elab_Tactic_Grind_Basic, runtime_initialize_Lean_Elab_Tactic_Grind_BuiltinTactic, runtime_initialize_Lean_Elab_Tactic_Grind_ShowState, runtime_initialize_Lean_Elab_Tactic_Grind_Have, runtime_initialize_Lean_Elab_Tactic_Grind_Trace, runtime_initialize_Lean_Elab_Tactic_Grind_Config, runtime_initialize_Lean_Elab_Tactic_Grind_Lint, runtime_initialize_Lean_Elab_Tactic_Grind_LintExceptions, runtime_initialize_Lean_Elab_Tactic_Grind_Annotated, runtime_initialize_Lean_Elab_Tactic_Grind_Sym, runtime_initialize_Lean_Elab_Tactic_Grind_Rewrite, runtime_initialize_Lean_Elab_Tactic_Grind_DSimp, runtime_initialize_Lean_Elab_Tactic_Grind_Cbv, runtime_initialize_Lean_Elab_Tactic_Grind_LiftLet, runtime_initialize_Lean_Elab_Tactic_Grind_LetToHave, runtime_initialize_Lean_Elab_Tactic_Grind_SimprocDSL, runtime_initialize_Lean_Elab_Tactic_Grind_SimprocDSLBuiltin, runtime_initialize_Lean_Elab_Tactic_Grind_RegisterSymSimp, runtime_initialize_Lean_Elab_Tactic_Grind_DSimprocDSL, runtime_initialize_Lean_Elab_Tactic_Grind_DSimprocDSLBuiltin, runtime_initialize_Lean_Elab_Tactic_Grind_RegisterSymDSimp, runtime_initialize_Lean_Elab_Tactic_Grind_BVDecide, runtime_initialize_Lean_Elab_Tactic_Grind_Norm] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
 
 lean_obj::export! {
     module lean_elab_tactic_grind_anchor = "Lean.Elab.Tactic.Grind.Anchor";
@@ -1756,5 +1794,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_tactic_grind_anchor, lean_elab_tactic_grind_annotated, lean_elab_tactic_grind_bvdecide, lean_elab_tactic_grind_basic, lean_elab_tactic_grind_builtintactic, lean_elab_tactic_grind_cbv, lean_elab_tactic_grind_config, lean_elab_tactic_grind_dsimp, lean_elab_tactic_grind_dsimprocdsl, lean_elab_tactic_grind_dsimprocdslbuiltin, lean_elab_tactic_grind_filter, lean_elab_tactic_grind_have, lean_elab_tactic_grind_lettohave, lean_elab_tactic_grind_liftlet, lean_elab_tactic_grind_lint, lean_elab_tactic_grind_main, lean_elab_tactic_grind_norm, lean_elab_tactic_grind_param, lean_elab_tactic_grind_registersymdsimp, lean_elab_tactic_grind_registersymsimp, lean_elab_tactic_grind_rewrite, lean_elab_tactic_grind_showstate, lean_elab_tactic_grind_simprocdsl, lean_elab_tactic_grind_simprocdslbuiltin, lean_elab_tactic_grind_sym, lean_elab_tactic_grind_trace, lean_elab_tactic_grind_withgrindtacticm];
+    entry_points [lean_elab_tactic_grind, lean_elab_tactic_grind_anchor, lean_elab_tactic_grind_annotated, lean_elab_tactic_grind_bvdecide, lean_elab_tactic_grind_basic, lean_elab_tactic_grind_builtintactic, lean_elab_tactic_grind_cbv, lean_elab_tactic_grind_config, lean_elab_tactic_grind_dsimp, lean_elab_tactic_grind_dsimprocdsl, lean_elab_tactic_grind_dsimprocdslbuiltin, lean_elab_tactic_grind_filter, lean_elab_tactic_grind_have, lean_elab_tactic_grind_lettohave, lean_elab_tactic_grind_liftlet, lean_elab_tactic_grind_lint, lean_elab_tactic_grind_main, lean_elab_tactic_grind_norm, lean_elab_tactic_grind_param, lean_elab_tactic_grind_registersymdsimp, lean_elab_tactic_grind_registersymsimp, lean_elab_tactic_grind_rewrite, lean_elab_tactic_grind_showstate, lean_elab_tactic_grind_simprocdsl, lean_elab_tactic_grind_simprocdslbuiltin, lean_elab_tactic_grind_sym, lean_elab_tactic_grind_trace, lean_elab_tactic_grind_withgrindtacticm];
 }
