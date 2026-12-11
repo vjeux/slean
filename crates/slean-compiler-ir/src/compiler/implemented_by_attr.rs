@@ -210,13 +210,25 @@ pub fn init_fn_lam_3(skip_realize: u8, env: Obj, n: Obj, _param: &Obj) -> u8 {
     ) as u8
 }
 
+/// `getConstInfo` at `CoreM`.
+fn get_const_info(
+    m: &mut CoreM<'_>,
+    c: Name,
+) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
+    slean_core::rt::monad_env::get_const_info(m, c)
+}
+
+/// `getConstVal` at `CoreM`: `(← getConstInfo constName).toConstantVal`.
+fn get_const_val(
+    m: &mut CoreM<'_>,
+    c: Name,
+) -> Result<lean_types::lean::declaration::ConstantVal, Exception> {
+    Ok(slean_data::vocab::declaration::to_constant_val(
+        &get_const_info(m, c)?,
+    ))
+}
+
 lean_obj::import! {
-    /// `getConstInfo` at `CoreM`, as compiled `initFn` specializes it.
-    fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00__private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2__spec__0"(c, m..2);
-    /// `getConstVal` at `CoreM`, as compiled `initFn` specializes it.
-    fn get_const_val(m: &mut CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantVal, Exception> =
-        "l_Lean_getConstVal___at___00__private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2__spec__1"(c, m..2);
     pap fn init_fn_get_param() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 5;
     pap fn init_fn_after_set() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 5;
     pap fn init_fn_filter_export(skip_realize: u8) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__3_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 4;

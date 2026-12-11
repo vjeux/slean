@@ -382,10 +382,15 @@ pub fn register_init_attr_auto_1() -> lean_types::init::prelude::Syntax {
     crate::decl_name_auto_param()
 }
 
+/// `getConstInfo` at `CoreM`.
+fn init_attr_get_const_info(
+    m: &mut lean_types::monad::CoreM<'_>,
+    c: Name,
+) -> Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> {
+    slean_core::rt::monad_env::get_const_info(m, c)
+}
+
 lean_obj::import! {
-    /// `getConstInfo` at `CoreM`, as compiled `registerInitAttrUnsafe` specializes it.
-    fn init_attr_get_const_info(m: &mut lean_types::monad::CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> =
-        "l_Lean_getConstInfo___at___00Lean_registerInitAttrUnsafe_spec__0"(c, m..2);
     pap fn register_init_attr_get_param() -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__1___boxed" / 5;
     pap fn register_init_attr_after_set() -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__2___boxed" / 5;
     pap fn register_init_attr_filter_export(run_after_import: u8, t: u8) -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__3___boxed" / 5;

@@ -78,10 +78,11 @@ pub fn init_fn_lam_0(m: &mut CoreM<'_>, decl_name: Obj) -> Result<Obj, Exception
     }
 }
 
+/// `getConstInfo declName` at `CoreM` (its unknown-constant error included).
+fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<ConstantInfo, Exception> {
+    slean_core::rt::monad_env::get_const_info(m, c)
+}
+
 lean_obj::import! {
-    /// `getConstInfo declName` at `CoreM`, as compiled `initFn` specializes it (its unknown-constant
-    /// error included).
-    fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00__private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_initFn_00___x40_Lean_Compiler_IR_UnboxResult_1925234477____hygCtx___hyg_2__spec__0"(c, m..2);
     pap fn init_fn_validate() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_initFn___lam__0_00___x40_Lean_Compiler_IR_UnboxResult_1925234477____hygCtx___hyg_2____boxed" / 4;
 }
