@@ -199,6 +199,145 @@ fn decl_positions(img: &Image, md: &ModuleData) -> Result<FxHashMap<Name, (usize
     Ok(out)
 }
 
+/// spec 016 FR46: which of `names`, instances of `module` named like a derived instance
+/// (`calls::constants::is_derived_instance`), an `instance` command wrote by hand. A
+/// `deriving` clause's instance has its range (`Lean.declRangeExt`) on the clause (`deriving
+/// Inhabited, BEq`); a hand-written one's starts at its command (`instance : BEq KVMap where`,
+/// after any docstring, attributes and modifiers). A clause on a `def` or `abbrev` (delta
+/// deriving) counts as hand-written: lean-derive's handlers derive inductive types and
+/// structures. The source is the module's `.lean` next to its `.olean`'s toolchain
+/// (`<root>/src/lean/…`, Lake's under `src/lean/lake/`) or the Lean checkout's
+/// (`<root>/../../../src/…`, `src/lake/…`). A declaration with no range of its own takes its
+/// parent's (`instBEqFoo.beq`); one with none, or a module with no source, is not counted
+/// hand-written, so it stays lean-derive's.
+pub fn hand_written(
+    search_path: &[PathBuf],
+    module: &str,
+    names: &[Name],
+) -> Result<FxHashSet<Name>, String> {
+    let mut out = FxHashSet::default();
+    if names.is_empty() {
+        return Ok(out);
+    }
+    let name = Name::from_dotted(module);
+    let olean = find_module_file(search_path, &name, "olean")
+        .ok_or_else(|| format!("module {module} not found"))?;
+    let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
+    let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
+    let pos = decl_positions(&img, &md)?;
+    // `<root>/lib/lean/<path>.olean`, the module's path relative to `lib/lean`.
+    let rel = module.replace('.', "/") + ".lean";
+    let lib = olean
+        .ancestors()
+        .nth(module.split('.').count())
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
+    let root = lib.parent().and_then(|p| p.parent());
+    let Some(source) = root.and_then(|root| {
+        [
+            root.join("src/lean").join(&rel),
+            root.join("src/lean/lake").join(&rel),
+            root.join("../../../src").join(&rel),
+            root.join("../../../src/lake").join(&rel),
+        ]
+        .into_iter()
+        .find_map(|p| std::fs::read_to_string(p).ok())
+    }) else {
+        return Ok(out);
+    };
+    let lines: Vec<&str> = source.lines().collect();
+    for n in names {
+        let mut at = Some(n.clone());
+        let p = loop {
+            match at {
+                Some(a) if !a.is_anonymous() => match pos.get(&a) {
+                    Some(&p) => break Some(p),
+                    None => at = Some(a.prefix()),
+                },
+                _ => break None,
+            }
+        };
+        let Some((line, col)) = p else { continue };
+        let rest: String = lines
+            .iter()
+            .skip(line.saturating_sub(1))
+            .take(40)
+            .enumerate()
+            .map(|(i, l)| {
+                if i == 0 {
+                    l.chars().skip(col).collect::<String>()
+                } else {
+                    (*l).to_string()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        // A delta-derived instance (`def SuggestionStyle := Json deriving Inhabited, ToJson`):
+        // its clause sits on a `def`/`abbrev` command, which lean-derive's handlers do not cover.
+        let line_text = lines.get(line.saturating_sub(1)).copied().unwrap_or("");
+        if command_keyword(&rest).is_some_and(|k| matches!(k, "instance" | "def" | "abbrev"))
+            || command_keyword(line_text).is_some_and(|k| matches!(k, "def" | "abbrev"))
+        {
+            out.insert(n.clone());
+        }
+    }
+    Ok(out)
+}
+
+/// The keyword of the command starting `text`, after its docstring, attributes and modifiers
+/// (`/-- … -/ @[simp] private instance …` → `instance`).
+fn command_keyword(text: &str) -> Option<&str> {
+    const MODIFIERS: [&str; 10] = [
+        "private",
+        "protected",
+        "public",
+        "noncomputable",
+        "partial",
+        "unsafe",
+        "nonrec",
+        "scoped",
+        "local",
+        "meta",
+    ];
+    let mut t = text.trim_start();
+    loop {
+        if let Some(r) = t.strip_prefix("/--") {
+            t = r.split_once("-/")?.1.trim_start();
+        } else if let Some(r) = t.strip_prefix("@[") {
+            // Attributes nest brackets (`@[implemented_by f, inline]`).
+            let mut depth = 1usize;
+            let mut end = None;
+            for (i, ch) in r.char_indices() {
+                match ch {
+                    '[' => depth += 1,
+                    ']' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = Some(i);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            t = r[end? + 1..].trim_start();
+        } else {
+            let word = t
+                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .next()
+                .unwrap_or("");
+            if word.is_empty() {
+                return None;
+            }
+            if MODIFIERS.contains(&word) {
+                t = t[word.len()..].trim_start();
+                continue;
+            }
+            return Some(word);
+        }
+    }
+}
+
 /// The declarations `module`'s initializers run, in their order: the `[builtin_init]` entries
 /// (all exported to the `.olean`) and the `[init]` entries (in the IR). Both attributes keep
 /// their entries in the order they were applied (`preserveOrder` in `registerInitAttrUnsafe`,

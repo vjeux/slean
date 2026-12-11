@@ -519,13 +519,16 @@ pub fn is_derived_instance(name: &str) -> bool {
 
 /// Translates the module's constants `targets` (their C symbols) into `out`: each one with the
 /// closed terms it reads, or none of them, recorded as skipped with the reason. A declaration in
-/// `ported` (a hand entry of ports.txt, pending ones included) is left to it.
+/// `ported` (a hand entry of ports.txt, pending ones included, or lean-derive's in its derived
+/// section) is left to it; one named like a derived instance ([`is_derived_instance`]) is too,
+/// unless `hand` lists it (an `instance` command wrote it: `calls::hand_written`).
 pub fn translate(
     out: &mut Generated,
     decls: &[Decl],
     env: &dyn Callees,
     targets: &[String],
     ported: &std::collections::BTreeSet<String>,
+    hand: &rustc_hash::FxHashSet<Name>,
 ) {
     let module: HashMap<Name, &Decl> = decls.iter().map(|d| (d.name().clone(), d)).collect();
     let sym = |n: &Name| env.symbol(n);
@@ -543,7 +546,7 @@ pub fn translate(
                 .push((d.name().to_string(), "a hand entry of ports.txt".into()));
             continue;
         }
-        if is_derived_instance(&d.name().to_string()) {
+        if is_derived_instance(&d.name().to_string()) && !hand.contains(d.name()) {
             out.skipped.push((
                 d.name().to_string(),
                 "a derived instance (lean-derive's)".into(),
@@ -629,7 +632,14 @@ mod tests {
         let others = Others(others.into_iter().map(|d| (d.name().clone(), d)).collect());
         let mut out = Generated::default();
         let targets: Vec<String> = targets.iter().map(|t| n(t).mangle("l_")).collect();
-        translate(&mut out, decls, &others, &targets, &Default::default());
+        translate(
+            &mut out,
+            decls,
+            &others,
+            &targets,
+            &Default::default(),
+            &Default::default(),
+        );
         out
     }
 
@@ -847,10 +857,11 @@ mod tests {
             .collect();
         translate(
             &mut out,
-            &[c, derived, ported],
+            &[c, derived.clone(), ported],
             &others,
             &targets,
             &["M.p".to_string()].into(),
+            &Default::default(),
         );
         assert!(out.ports.is_empty() && out.fns.is_empty());
         let why: Vec<&str> = out.skipped.iter().map(|(_, w)| w.as_str()).collect();
@@ -862,6 +873,19 @@ mod tests {
                 "a hand entry of ports.txt"
             ]
         );
+        // spec 016 FR46: an instance named like a derived one that an `instance` command wrote
+        // (`calls::hand_written`, `Lean.KVMap.instBEq`) is this generator's.
+        let mut out = Generated::default();
+        translate(
+            &mut out,
+            &[derived],
+            &others,
+            &[n("M.instBEqT").mangle("l_")],
+            &Default::default(),
+            &[n("M.instBEqT")].into_iter().collect(),
+        );
+        assert!(out.skipped.is_empty(), "{:?}", out.skipped);
+        assert_eq!(out.ports.len(), 1);
     }
 
     #[test]
