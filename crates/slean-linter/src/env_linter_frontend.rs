@@ -879,14 +879,14 @@ pub mod basic_startup {
 /// `builtin_env_linter, … }` in `Lean.Linter.EnvLinter.Basic`).
 pub mod builtin_env_linter_attr {
     use lean_containers::TreeMapExt as _;
-    use lean_obj::closure::Closure;
+
     use lean_obj::{LString, Obj, Value};
     use lean_types::List;
     use lean_types::init::prelude::{Name, Syntax};
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::exception::Exception;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    use lean_types::monad::{CoreFamily, CoreM, MetaM};
+    use lean_types::monad::{CoreM, MetaM};
     use lean_types::prelude::*;
     use slean_core::rt::trace::TraceM as _;
 
@@ -1142,48 +1142,80 @@ pub mod builtin_env_linter_attr {
     }
 
     /// The attribute's `initFn`.
+    /// The attribute's `add` (`_lam_1`; eight hoisted values first: the anonymous name, the
+    /// strings `Lean`, `Linter`, `EnvLinter`, 0, two empty `NameMap`s, `builtin_env_linter`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn builtin_env_linter_attr_add(
+        c: &mut CoreM<'_>,
+        _x0: Obj,
+        _x1: Obj,
+        _x2: Obj,
+        _x3: Obj,
+        _x4: Obj,
+        _x5: Obj,
+        _x6: Obj,
+        _x7: Obj,
+        decl: Obj,
+        stx: Obj,
+        kind: u8,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        add(
+            c,
+            Name::from_obj(decl),
+            Syntax::from_obj(stx),
+            AttributeKind::from_repr(kind),
+        )
+        .map(|()| Obj::boxed(0))
+    }
+
+    /// The attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
+    pub fn builtin_env_linter_attr_erase(
+        c: &mut CoreM<'_>,
+        attr: Obj,
+        _decl: &Obj,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        slean_meta::startup::attr_cannot_be_erased(c, &attr)
+    }
+
+    /// The attribute's `initFn`: `add`/`erase` are paps of the initFn lambdas' exported entries
+    /// with the compiled closed term's values (spec 002 FR26).
     pub fn init_fn_builtin_env_linter_attr()
     -> Result<Obj, lean_types::init::system::io_error::Error> {
-        use lean_types::lean::attributes::{
-            AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
-            AttributeImplCoreApi as _,
-        };
         let attr_name = name(&["builtin_env_linter"]);
-        let add_fn = Closure::from_monadic_fn::<CoreFamily>(3, |c, mut args| {
-            let kind = AttributeKind::from_repr(
-                args.pop().expect("three arguments").unbox().unwrap_or(0) as u8,
-            );
-            let stx = Syntax::from_obj(args.pop().expect("three arguments"));
-            let decl = Name::from_obj(args.pop().expect("three arguments"));
-            add(c, decl, stx, kind)
-                .map(|()| Obj::boxed(0))
-                .map_err(Value::into_obj)
-        });
-        let n = attr_name.clone();
-        let erase = Closure::from_monadic_fn::<CoreFamily>(1, move |c, _| {
-            throw_core::<Obj>(
-                c,
-                cat(vec![
-                    s("Attribute `["),
-                    lean_calls::lean::message::of_name(n.clone()),
-                    s("]` cannot be erased"),
-                ]),
-            )
-            .map_err(Value::into_obj)
-        });
         let r#ref = slean_core::rt::names::hygienic_private_name(
             &["Lean", "Linter", "EnvLinter", "Basic"],
             &["Lean", "Linter", "EnvLinter", "initFn"],
             3183030336,
             2,
         );
-        let core = AttributeImplCore::mk(
+        let str_ = |s: &str| {
+            lean_obj::Shared::new(LString::new(s))
+                .into_inner()
+                .into_obj()
+        };
+        slean_meta::startup::register_builtin_attribute(
             r#ref,
-            attr_name,
-            LString::new("Use this declaration as a linting test in `lake builtin-lint`"),
-            AttributeApplicationTime::AfterTypeChecking,
-        );
-        let attr = AttributeImpl::mk(core, add_fn.into_obj(), erase.into_obj());
-        lean_calls::lean::attributes::register_builtin_attribute(attr)
+            attr_name.clone(),
+            "Use this declaration as a linting test in `lake builtin-lint`",
+            lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+            builtin_env_linter_attr_add_pap(
+                Obj::boxed(0),
+                str_("Lean"),
+                str_("Linter"),
+                str_("EnvLinter"),
+                Obj::boxed(0),
+                Obj::boxed(1),
+                Obj::boxed(1),
+                str_("builtin_env_linter"),
+            ),
+            builtin_env_linter_attr_erase_pap(
+                lean_obj::Shared::new(attr_name).into_inner().into_obj(),
+            ),
+        )
+    }
+
+    lean_obj::import! {
+        pap fn builtin_env_linter_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__1_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2____boxed" / 14;
+        pap fn builtin_env_linter_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__2_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2____boxed" / 5;
     }
 }
