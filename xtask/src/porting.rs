@@ -848,7 +848,10 @@ const OWNERS: &[(&str, &str)] = &[
     // 19:14 (runtime): ReplaceLevel to tactic-do; TopDownAnalyze and Parser.Tactic.Doc to
     // tactic-meta.
     ("Lean.Util.ReplaceLevel", "tactic-do"),
-    ("Lean.PrettyPrinter.Delaborator.TopDownAnalyze", "tactic-meta"),
+    (
+        "Lean.PrettyPrinter.Delaborator.TopDownAnalyze",
+        "tactic-meta",
+    ),
     ("Lean.Parser.Tactic.Doc", "tactic-meta"),
     ("Lean.Compiler.LCNF.FixedParams", "tactic-do"),
     ("Lean.Compiler.LCNF.Visibility", "runtime"),
