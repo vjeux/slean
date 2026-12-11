@@ -1554,6 +1554,17 @@ Lake.PathPatDescr.matches = config::pattern::path_pat_descr_matches
 Lake.isVerLike = config::pattern::is_ver_like
 Lake.Reservoir.lakeHeaders = util::reservoir::lake_headers
 Lake.ReservoirResp.fromJson? = util::reservoir::reservoir_resp_from_json_q
+# Lake.Reservoir (from build, Dec 10):
+Lake.RegistrySrc.instToJson = reservoir::registry_src_inst_to_json
+Lake.RegistrySrc.instFromJson = reservoir::registry_src_inst_from_json
+Lake.RegistryPkg.instFromJson = reservoir::registry_pkg_inst_from_json
+Lake.instFromJsonRegistryVer = reservoir::inst_from_json_registry_ver
+Lake.RegistryPkg.gitSrc? = reservoir::registry_pkg_git_src_q
+Lake.Reservoir.pkgApiUrl = reservoir::pkg_api_url
+Lake.Reservoir.pkgVersionsApiUrl = reservoir::pkg_versions_api_url
+Lake.Reservoir.fetchPkg? = reservoir::fetch_pkg_q
+Lake.Reservoir.fetchPkgVersions = reservoir::fetch_pkg_versions
+# unreferenced (no compiled code: the private `instance : ToJson RegistryPkg` is unused, so compiled Lake.Reservoir has no symbol for it; oracle refscan 54671572 judges nothing under it): Lake.RegistryPkg.instToJson
 Lake.LogEntry.ofMessage = util::log::entry_of_message
 Lake.mkParserErrorMessage = util::message::mk_parser_error_message
 Lake.mkExceptionMessage = util::message::mk_exception_message
