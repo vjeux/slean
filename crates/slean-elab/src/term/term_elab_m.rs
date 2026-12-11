@@ -3660,14 +3660,7 @@ pub fn add_auto_bound_implicits_prime(
         true,
         1,
     )?;
-    lean_calls::lean::elab::term::term_elab_m::forall_bounded_telescope_at_add_auto_bound_implicits_prime(
-        m,
-        e,
-        LOption::some(lean_obj::Nat::from_u64(n)),
-        k,
-        false,
-        false,
-    )
+    forall_bounded_telescope(m, e, Some(n as usize), k, false, false)
 }
 
 /// The `MonadCacheT ExprStructEq Unit` cache of `forEachExprWithExposedLevelMVars.visit`: pointer
@@ -5870,6 +5863,47 @@ pub fn with_local_decl(
             final_state = Some(s);
             r
         });
+    if let Some(s) = final_state {
+        m.state().set(s);
+    }
+    r
+}
+
+/// `forallBoundedTelescope type maxFVars? k cleanupAnnotations whnfType` in `TermElabM`
+/// (`map2MetaM` over `forallTelescopeReducingAux`): `k` (a `TermElabM` continuation, an object)
+/// applied to the telescope's free variables and body, run with the term context and state inside
+/// the `MetaM` scope; the term state it leaves is kept, also on error.
+pub fn forall_bounded_telescope(
+    m: &mut TermM<'_>,
+    ty: Expr,
+    max_fvars: Option<usize>,
+    k: Obj,
+    cleanup: bool,
+    whnf_type: bool,
+) -> TermResult<Obj> {
+    use lean_obj::monad::MonadHandle as _;
+    use slean_meta::basic::MetaOps as _;
+    let tctx = m.ctx().clone();
+    let st0 = m.with_state(|s| s.clone());
+    let mut final_state = None;
+    let r = m.inner_mut().forall_telescope_reducing_aux(
+        ty,
+        max_fvars,
+        cleanup,
+        whnf_type,
+        |meta, xs, body| {
+            let (r, s) = lean_obj::monad::Layer::run(&tctx, st0, meta.reborrow(), |term| {
+                Closure::cast_ref(&k)
+                    .call(
+                        term,
+                        vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
+                    )
+                    .map_err(Exception::from_obj)
+            });
+            final_state = Some(s);
+            r
+        },
+    );
     if let Some(s) = final_state {
         m.state().set(s);
     }
