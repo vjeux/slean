@@ -412,13 +412,7 @@ fn m2_closure(
 
 /// `matchMatcherApp? e (alsoCasesOn := true)`.
 fn match_matcher_app_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<MatcherApp>> {
-    let r = lm::tactic::fun_ind::match_matcher_app_q_at_fold_and_collect(
-        m,
-        e.clone(),
-        true,
-        LArray::new(),
-    )?;
-    Ok(r.fst().get().cloned())
+    slean_meta_match::match_::matcher_app::basic::match_matcher_app_q(m, e, true)
 }
 
 /// The arguments and the eliminated hypothesis of an alternative, for the `transform` closures.

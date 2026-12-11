@@ -353,13 +353,7 @@ fn mk_new_target(m: &mut MetaM<'_>, cx: &NewTarget<'_>, e: &Expr) -> MetaResult<
             return Ok(Step::Continue(None));
         }
         let app: Option<MatcherApp> =
-            lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
-                m,
-                e.clone(),
-                false,
-            )?
-            .get()
-            .cloned();
+            slean_meta_match::match_::matcher_app::basic::match_matcher_app_q(m, e, false)?;
         let Some(app) = app else {
             return Ok(Step::Continue(None));
         };
@@ -725,13 +719,7 @@ pub fn apply_match_splitter(
 pub fn split_match(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult<List<MVarId>> {
     m.with_mvar_context(mvar_id, |m| {
         let app: Option<MatcherApp> =
-            lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
-                m,
-                e.clone(),
-                false,
-            )?
-            .get()
-            .cloned();
+            slean_meta_match::match_::matcher_app::basic::match_matcher_app_q(m, &e, false)?;
         let Some(app) = app else {
             let msg = m!(
                 "Internal error in `split` tactic: Match application expected",
