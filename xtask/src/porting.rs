@@ -780,7 +780,7 @@ const OWNERS: &[(&str, &str)] = &[
     // elaborator core; the server test harness to meta-match.
     ("Lean.Server.Completion", "elaborator core"),
     ("Lean.Server.CodeActions", "elaborator core"),
-    ("Lean.Widget", "elaborator core"),
+    // 16:47 (the coordinator): Lean.Widget (all 9 modules) back to server (the later row).
     ("Lean.Server.Test", "meta-match"),
     // Dec 9, twenty agents (spec 006 DEC-4): the rest of Lake.Config, Toml and Util is
     // lake-config's; the server and widgets are server's.
