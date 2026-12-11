@@ -13,6 +13,7 @@ pub mod core_m;
 pub mod imports;
 pub mod log;
 pub mod message;
+pub mod monad_env;
 pub mod names;
 pub mod options;
 pub mod trace;
