@@ -302,7 +302,23 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         return set.len();
     }
     if set.len() == 1 {
+        if !out.contains("pre-push failed") {
+            // Not the branch's fault (the lock stayed reserved, main kept moving, a network
+            // error): it stays ready for the next cycle.
+            println!(
+                "lander: the push did not land ({}); retrying next cycle",
+                out.lines().last().unwrap_or("")
+            );
+            return 0;
+        }
         bounce(dir, set[0], &out);
+        return 0;
+    }
+    if !out.contains("pre-push failed") {
+        println!(
+            "lander: the push did not land ({}); retrying next cycle",
+            out.lines().last().unwrap_or("")
+        );
         return 0;
     }
     let half = set.len() / 2;
