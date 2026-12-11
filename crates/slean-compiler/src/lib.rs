@@ -79,6 +79,7 @@ pub mod config_options_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod lcnf_trace_startup;
+pub mod mono_types_startup;
 pub mod phase_ext_startup;
 
 /// A closed term of Lean's compiled code whose identity can reach saved data (a binder name's

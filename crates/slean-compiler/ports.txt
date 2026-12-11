@@ -1188,6 +1188,11 @@ Lean.Compiler.LCNF.instInhabitedPass._lam_0 = lcnf::pass_manager::inhabited_pass
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.346366741._hygCtx._hyg.2 = phase_ext_startup::init_fn_impure_sig_ext
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.2540780834._hygCtx._hyg.2 = phase_ext_startup::init_fn_decl_order_ext
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.PublicDeclsExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PublicDeclsExt.3962556520._hygCtx._hyg.2 = phase_ext_startup::init_fn_public_decls_ext
+# MonoTypes' extension initFns (kernel, for compiler-ir's startup work): pending, their exportEntriesFn lambdas on
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.MonoTypes.1308376395._hygCtx._hyg.2 = mono_types_startup::init_fn_trivial_structure_info_ext
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.MonoTypes.735612717._hygCtx._hyg.2 = mono_types_startup::init_fn_mono_type_ext
+_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.MonoTypes.1308376395._hygCtx._hyg.2 = mono_types_startup::init_fn_trivial_structure_info_ext_lam_0
+_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.MonoTypes.735612717._hygCtx._hyg.2 = mono_types_startup::init_fn_mono_type_ext_lam_0
 # LCNF passes' trace classes (kernel, for compiler-ir's startup work): their registerTraceClass initFns
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.CSE.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.CSE.527537415._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_cse
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ElimDead.792928910._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_elim_dead
