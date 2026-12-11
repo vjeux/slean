@@ -69,6 +69,27 @@ pub trait View: Copy {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LiveObj(pub abi::Obj);
 
+impl LiveObj {
+    /// A heap object's tag, and whether it is persistent (`m_rc == 0`: never freed, so its
+    /// address names it for the rest of the process).
+    fn header(self) -> Result<(u8, bool)> {
+        if self.is_scalar() {
+            return err("expected a heap object, found a scalar");
+        }
+        // SAFETY: a live heap object.
+        Ok(unsafe { (abi::lean_ptr_tag(self.0), abi::lean_is_persistent(self.0)) })
+    }
+
+    /// `f` over the bytes of a string object.
+    fn with_string_bytes<R>(self, f: impl FnOnce(&[u8]) -> R) -> Result<R> {
+        if self.tag()? != abi::LEAN_STRING {
+            return err("expected a string object");
+        }
+        // SAFETY: a live string object.
+        Ok(f(unsafe { abi::lean_string_bytes(self.0) }))
+    }
+}
+
 impl View for LiveObj {
     fn live(self) -> Option<usize> {
         (!abi::lean_is_scalar(self.0)).then_some(self.0 as usize)
@@ -84,11 +105,7 @@ impl View for LiveObj {
         self.0 as usize
     }
     fn tag(self) -> Result<u8> {
-        if self.is_scalar() {
-            return err("expected a heap object, found a scalar");
-        }
-        // SAFETY: a live heap object.
-        Ok(unsafe { abi::lean_ptr_tag(self.0) })
+        self.header().map(|(tag, _)| tag)
     }
     fn num_objs(self) -> Result<usize> {
         let tag = self.tag()?;
@@ -115,26 +132,15 @@ impl View for LiveObj {
         Ok(unsafe { abi::lean_ctor_get_uint8(self.0, offset) })
     }
     fn string(self) -> Result<String> {
-        if self.tag()? != abi::LEAN_STRING {
-            return err("expected a string object");
-        }
-        // SAFETY: a live string object.
-        let b = unsafe { abi::lean_string_bytes(self.0) };
-        String::from_utf8(b.to_vec()).map_err(|e| DecodeError(e.to_string()))
+        self.with_string_bytes(|b| String::from_utf8(b.to_vec()))?
+            .map_err(|e| DecodeError(e.to_string()))
     }
     fn arc_str(self) -> Result<std::sync::Arc<str>> {
-        if self.tag()? != abi::LEAN_STRING {
-            return err("expected a string object");
-        }
-        // SAFETY: a live string object.
-        let b = unsafe { abi::lean_string_bytes(self.0) };
-        std::str::from_utf8(b)
-            .map(std::sync::Arc::from)
+        self.with_string_bytes(|b| std::str::from_utf8(b).map(std::sync::Arc::from))?
             .map_err(|e| DecodeError(e.to_string()))
     }
     fn persistent(self) -> bool {
-        // SAFETY: a live heap object (scalars are excluded first).
-        !self.is_scalar() && unsafe { abi::lean_is_persistent(self.0) }
+        self.header().is_ok_and(|(_, persistent)| persistent)
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         if self.tag()? != abi::LEAN_MPZ {

@@ -440,6 +440,10 @@ impl Env for LeanEnv {
         // to it.
         crate::jit::compile_hot(Arc::new(self.owned_copy()), code);
     }
+
+    fn owned(&self) -> Option<Arc<dyn Env>> {
+        Some(Arc::new(self.owned_copy()))
+    }
 }
 
 impl crate::jit::JitEnv for LeanEnv {
