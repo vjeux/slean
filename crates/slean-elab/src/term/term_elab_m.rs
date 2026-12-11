@@ -1666,10 +1666,7 @@ pub fn mk_const(
 ) -> TermResult<Expr> {
     use lean_types::lean::declaration::ConstantValApi;
     check_deprecated_core(m, const_name.clone(), false)?;
-    let cinfo = lean_calls::lean::elab::term::term_elab_m::get_const_val_at_mk_const(
-        m,
-        const_name.clone(),
-    )?;
+    let cinfo = get_const_val(m, const_name.clone())?;
     let n_explicit = explicit_levels.iter().count();
     let n_params = cinfo.level_params().iter().count();
     if n_explicit > n_params {
@@ -5376,13 +5373,41 @@ pub fn for_each_expr_with_exposed_level_mvars_visit_level_export(
 /// stack (`addMacroStack`).
 pub fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
     use lean_types::lean::exception::ExceptionApi as _;
+    let r = m.inner().inner().ctx().r#ref().clone();
+    let (r, msg) = add_error_context(m, r, msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// TermElabM's `AddErrorMessageContext.add ref msg`: the better reference given the macro stack,
+/// the message in its full context, then the macro stack (under `pp.macroStack`).
+pub fn add_error_context(
+    m: &mut TermM<'_>,
+    r: Syntax,
+    msg: MessageData,
+) -> TermResult<(Syntax, MessageData)> {
     let macro_stack = m.ctx().macro_stack().clone();
-    let r = crate::util::get_better_ref(m.inner().inner().ctx().r#ref(), &macro_stack);
+    let r = crate::util::get_better_ref(&r, &macro_stack);
     let msg = add_message_context_full(m.inner_mut(), msg);
     // `addMacroStack` reads `getOptions`.
     let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
     let msg = crate::util::add_macro_stack_msg(&opts, msg, &macro_stack);
-    Err(Exception::error(r, msg))
+    Ok((r, msg))
+}
+
+/// `getConstVal constName` in `TermElabM` (Lean/MonadEnv.lean): the environment's constant value,
+/// else the unknown-constant error (slean_core's `throwUnknownConstant` with TermElabM's error
+/// context).
+pub fn get_const_val(
+    m: &mut TermM<'_>,
+    n: Name,
+) -> TermResult<lean_types::lean::declaration::ConstantVal> {
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    match lean_calls::lean::environment::find_const_val_q(env, n.clone(), false).get() {
+        Some(v) => Ok(v.clone()),
+        None => {
+            slean_core::rt::monad_env::throw_unknown_constant_with(m, n, &mut add_error_context)
+        }
+    }
 }
 
 /// `Lean.throwError` specialized in `elabTermAux` (`TermElabM`; the symbol hand-written Rust calls
@@ -5963,4 +5988,53 @@ pub fn meta_forall_telescope_reducing(
             )
             .map_err(Exception::from_obj)
     })
+}
+
+/// `getConstInfoInduct constName` in `TermElabM` (Lean/MonadEnv.lean): the inductive type's
+/// value, else ``"`{.ofConstName constName}` is not an inductive type"``.
+pub fn get_const_info_induct(
+    m: &mut TermM<'_>,
+    n: Name,
+) -> TermResult<lean_types::lean::declaration::InductiveVal> {
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    match lean_calls::lean::monad_env::is_inductive_core_q(env, n.clone()).get() {
+        Some(v) => Ok(v.clone()),
+        None => {
+            let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+            let msg = MessageData::compose(
+                MessageData::compose(s("`"), lean_calls::lean::message::of_const_name(n, false)),
+                s("` is not an inductive type"),
+            );
+            throw_error(m, msg)
+        }
+    }
+}
+
+/// `mkUnknownIdentifierMessage msg declHint` (Lean/Exception.lean) in `TermElabM`: slean_core's
+/// `mkUnknownIdentifierMessageCore`, tagged as an unknown identifier.
+pub fn mk_unknown_identifier_message(
+    m: &mut TermM<'_>,
+    msg: MessageData,
+    decl_hint: &Name,
+) -> MessageData {
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let msg = slean_core::rt::monad_env::mk_unknown_identifier_message_core(&env, msg, decl_hint);
+    MessageData::tagged(
+        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+            .get()
+            .clone(),
+        msg,
+    )
+}
+
+/// `throwUnknownIdentifierAt ref msg declHint` in `TermElabM`: `throwErrorAt ref` of the tagged
+/// message.
+pub fn throw_unknown_identifier_at<T>(
+    m: &mut TermM<'_>,
+    r: &Syntax,
+    msg: MessageData,
+    decl_hint: &Name,
+) -> TermResult<T> {
+    let msg = mk_unknown_identifier_message(m, msg, decl_hint);
+    with_ref(m, r, |m| throw_error(m, msg))
 }

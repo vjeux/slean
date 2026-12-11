@@ -2677,10 +2677,7 @@ pub fn elab_app_lvals_aux_loop(
                 })?;
                 let proj_fn = add_proj_term_info_default(m, lref, proj_fn)?;
                 let induct =
-                    lean_calls::lean::elab::app::get_const_info_induct_at_elab_app_lvals_aux(
-                        m,
-                        base_struct_name.clone(),
-                    )?;
+                    crate::term::term_elab_m::get_const_info_induct(m, base_struct_name.clone())?;
                 use lean_types::lean::declaration::InductiveValApi;
                 let named_arg = NamedArg::mk(
                     Syntax::missing(),
@@ -4082,7 +4079,11 @@ pub fn resolve_lval_aux(
             let [ctor] = ctors.as_slice() else {
                 return fail_k(m);
             };
-            let cinfo = ca::get_const_info_at_resolve_lval_aux(m, ctor.clone())?;
+            let cinfo = slean_core::rt::monad_env::get_const_info_with(
+                m,
+                ctor.clone(),
+                &mut crate::term::term_elab_m::add_error_context,
+            )?;
             let ConstantInfoView::CtorInfo { val: ctor_val } = cinfo.view() else {
                 return fail_k(m);
             };
@@ -5143,9 +5144,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
     .into_iter()
     .reduce(MessageData::compose)
     .expect("nonempty");
-    let msg = lean_calls::lean::elab::app::mk_unknown_identifier_message_at_throw_invalid_field_at(
-        m, msg, decl_hint,
-    )?;
+    let msg = crate::term::term_elab_m::mk_unknown_identifier_message(m, msg, &decl_hint);
     let all = lean_calls::lean::elab::app::get_suggestions_at_throw_invalid_field_at(
         m,
         full_name.clone(),
@@ -5594,7 +5593,7 @@ pub fn resolve_dotted_ident_fn_go(
                         indent_expr(expected_type.clone()),
                     )),
                 );
-                ca::throw_unknown_identifier_at_resolve_lval_aux(m, &r#ref, msg, full_name)
+                crate::term::term_elab_m::throw_unknown_identifier_at(m, &r#ref, msg, &full_name)
             }
             ExprView::Sort { .. } => {
                 let msg = MessageData::compose(
