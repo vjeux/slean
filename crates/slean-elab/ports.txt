@@ -1854,5 +1854,5 @@ Lean.Elab.withInfoHole._redArg._lam_2 = info_tree::main::with_info_hole_run
 Lean.Elab.withInfoHole._redArg = info_tree::main::with_info_hole_red_arg
 Lean.Elab.withInfoHole = info_tree::main::with_info_hole_entry
 # Batch AA (kernel-perf): Meta.Sym.SymM's reportIssue!/reportDbgIssue! expanders (here: the quotation builder and MacroM live in this crate).
-# pending: _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro = sym_macros::entries::expand_report_issue_macro
-# pending: Lean.Meta.Sym.expandReportDbgIssueMacro = sym_macros::entries::expand_report_dbg_issue_macro
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro = sym_macros::entries::expand_report_issue_macro
+Lean.Meta.Sym.expandReportDbgIssueMacro = sym_macros::entries::expand_report_dbg_issue_macro
