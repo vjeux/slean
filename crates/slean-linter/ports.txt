@@ -223,6 +223,7 @@ Lean.Linter.Coe.shouldWarnOnDeprecatedCoercions = coe::should_warn_on_deprecated
 # pending (batch off until the landing gate): Lean.Linter.getLinterOptions = init::generic_entries::get_linter_options
 # pending (batch off until the landing gate): Lean.Linter.logLint = init::generic_entries::log_lint
 # pending (batch off until the landing gate): Lean.Linter.logLintIf = init::generic_entries::log_lint_if
+# pending (batch off until the landing gate): Lean.Linter.Extra.DupNamespaceLinter.dupNamespace = constants::dup_namespace_linter
 Lean.Linter.linter.ambiguousOpen = ambiguous_open::linter_ambiguous_open
 _private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates = ambiguous_open::entries::scope_candidates
 # Lean.Linter.CodeQuality.Frontend (tactic-meta):

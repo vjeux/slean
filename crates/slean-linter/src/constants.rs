@@ -182,6 +182,24 @@ pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
 }
 
 lean_obj::import! {
+    pap fn dup_namespace_lam_0() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_Extra_DupNamespaceLinter_dupNamespace___lam__0___boxed" / 1;
+    pap fn dup_namespace_lam_1(is_export: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Linter_Extra_DupNamespaceLinter_dupNamespace___lam__1___boxed" / 5;
+}
+
+/// `Extra.DupNamespaceLinter.dupNamespace`: `withSetOptionIn` of the run body over its syntax
+/// predicate (`_lam_1 _lam_0`).
+pub fn dup_namespace_linter() -> lean_types::lean::elab::command::Linter {
+    linter(
+        with_set_option_in(dup_namespace_lam_1(lean_obj::Value::into_obj(
+            dup_namespace_lam_0(),
+        ))),
+        "Lean.Linter.Extra.DupNamespaceLinter.dupNamespace",
+    )
+}
+
+lean_obj::import! {
     pap fn unnecessary_seq_focus_lam() -> lean_obj::closure::Closure =
         "l_Lean_Linter_Extra_UnnecessarySeqFocus_unnecessarySeqFocusLinter___lam__1___boxed" / 4;
 }

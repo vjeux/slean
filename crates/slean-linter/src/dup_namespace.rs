@@ -21,17 +21,46 @@ fn name(parts: &[&str]) -> Name {
 }
 
 lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `dupNamespace` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_Extra_DupNamespaceLinter_dupNamespace_spec__0"(m..2);
-    /// `logLint` at `CommandElabM`, as compiled `dupNamespace` specializes it.
-    fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLint___at___00Lean_Linter_Extra_DupNamespaceLinter_dupNamespace_spec__4"(opt, stx, msg, m..2);
     /// `PersistentEnvExtension.getState` (its type arguments erased).
     fn get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, level: Obj, b: u8) -> Obj =
         "l_Lean_PersistentEnvExtension_getState___redArg";
     /// `MessageData.andList xs`.
     fn and_list(xs: lean_types::List<MessageData>) -> MessageData = "l_Lean_MessageData_andList";
+}
+
+/// A generic `CommandElabM` action (built over CommandElabM's instances) run on the handle.
+fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T> {
+    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
+        .call(m, Vec::new())
+        .map(lean_obj::Value::from_obj)
+        .map_err(lean_obj::Value::from_obj)
+}
+
+/// `getLinterOptions` at `CommandElabM` (the generic function over CommandElabM's instances).
+fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
+    use lean_calls::lean::elab::command as cmd;
+    let act = crate::init::get_linter_options_generic(
+        cmd::INST_MONAD_COMMAND_ELAB_M.get(),
+        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get(),
+        cmd::INST_MONAD_ENV_COMMAND_ELAB_M.get(),
+    );
+    run_command_action(m, act)
+}
+
+/// `logLint linterOption stx msg` at `CommandElabM` (the generic function over CommandElabM's
+/// instances).
+fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> R<Obj> {
+    use lean_calls::lean::elab::command as cmd;
+    let act = crate::init::log_lint_generic(
+        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+        <lean_types::lean::data::options::Option<lean_types::Boxed<bool>> as lean_obj::Value>::cast_ref(&opt),
+        stx,
+        msg,
+    );
+    run_command_action(m, act)
 }
 
 lean_obj::global! {
