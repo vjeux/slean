@@ -916,3 +916,76 @@ pub fn initial_state(
     );
     PreProcessState::mk(caches, type_analysis, target, LArray::new(), false)
 }
+
+// ---------------------------------------------------------------------------------------------
+// The instances of `HypSource` and `Hyp`, and `withDoneResult`
+
+lean_obj::import! {
+    /// `instToMessageDataHypSource.go`, as the instance holds it.
+    pap fn hyp_source_go_pap() -> Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHypSource_go" / 1;
+    /// `instBEqHyp._lam_0`.
+    pap fn beq_hyp_pap() -> Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0___boxed" / 2;
+    /// `instHashableHyp._lam_0`.
+    pap fn hashable_hyp_pap() -> Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0___boxed" / 1;
+    /// `instToMessageDataHyp._lam_0`.
+    pap fn to_message_data_hyp_pap() -> Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHyp___lam__0" / 1;
+}
+
+/// `instance : ToMessageData HypSource`.
+pub fn inst_to_message_data_hyp_source() -> Obj {
+    hyp_source_go_pap().into_obj()
+}
+
+/// `instBEqHyp._lam_0`: hypotheses are equal when their types are.
+pub fn beq_hyp(lhs: &Obj, rhs: &Obj) -> u8 {
+    let (lhs, rhs) = (Hyp::cast_ref(lhs), Hyp::cast_ref(rhs));
+    lean_calls::lean::expr::eqv(lhs.r#type(), rhs.r#type()) as u8
+}
+
+/// `instance : BEq Hyp`.
+pub fn inst_beq_hyp() -> Obj {
+    beq_hyp_pap().into_obj()
+}
+
+/// `instHashableHyp._lam_0`: the type's hash.
+pub fn hash_hyp(hyp: &Obj) -> u64 {
+    let hyp = Hyp::cast_ref(hyp);
+    lean_calls::lean::expr::expr_hash(hyp.r#type())
+}
+
+/// `instance : Hashable Hyp`.
+pub fn inst_hashable_hyp() -> Obj {
+    hashable_hyp_pap().into_obj()
+}
+
+/// `instToMessageDataHyp._lam_0`: the type.
+pub fn to_message_data_hyp(hyp: Obj) -> MessageData {
+    of_expr(Hyp::from_obj(hyp).r#type())
+}
+
+/// `instance : ToMessageData Hyp`.
+pub fn inst_to_message_data_hyp() -> Obj {
+    to_message_data_hyp_pap().into_obj()
+}
+
+/// `withDoneResult x`: `x`'s result marked done (the monadic part, running `x`, is the caller's).
+pub fn with_done_result(
+    r: lean_types::lean::meta::sym::simp::simp_m::Result,
+) -> lean_types::lean::meta::sym::simp::simp_m::Result {
+    use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi, ResultView};
+    match r.view() {
+        ResultView::Rfl {
+            context_dependent, ..
+        } => R::rfl(true, context_dependent),
+        ResultView::Step {
+            e_prime,
+            proof,
+            context_dependent,
+            ..
+        } => R::step(e_prime.clone(), proof.clone(), true, context_dependent),
+        ResultView::_Phantom(n, _) => match n {},
+    }
+}

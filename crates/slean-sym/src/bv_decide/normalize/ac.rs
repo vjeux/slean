@@ -14,7 +14,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi, ResultView};
+use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi};
 use lean_types::monad::{MetaM, SimpM};
 use lean_types::prelude::*;
 use slean_core::rt::message::{MessageData, indent_expr, of_expr, of_str};
@@ -351,19 +351,7 @@ fn canonicalize_body(d: &mut SimpM<'_>, p: &Expr, lhs: &Expr, rhs: &Expr) -> Res
 
 /// `bvAcNfpost e`: canonicalize both sides of a `==` or `=`, every result done.
 pub fn bv_ac_nfpost(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
-    let r = bv_ac_nfpost_core(d, e)?;
-    Ok(match r.view() {
-        ResultView::Rfl {
-            context_dependent, ..
-        } => R::rfl(true, context_dependent),
-        ResultView::Step {
-            e_prime,
-            proof,
-            context_dependent,
-            ..
-        } => R::step(e_prime.clone(), proof.clone(), true, context_dependent),
-        ResultView::_Phantom(..) => unreachable!(),
-    })
+    Ok(super::basic::with_done_result(bv_ac_nfpost_core(d, e)?))
 }
 
 fn bv_ac_nfpost_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {

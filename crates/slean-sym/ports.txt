@@ -1059,3 +1059,12 @@ Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps = bv_decide::prover::cegar::lemma
 # pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.getAssignment = bv_decide::prover::cegar::bit_vec::entry_get_assignment
 # pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.runSatSolver = bv_decide::prover::cegar::bit_vec::entry_run_sat_solver
 # pending (bv batch 7): Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec = bv_decide::prover::cegar::bit_vec::entry_check_bit_vec
+# bv batch 8: the rest of the bv_decide frontend
+# pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass = bv_decide::normalize::rewrite::rewrite_rules_pass
+# pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource = bv_decide::normalize::basic::inst_to_message_data_hyp_source
+# pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp._lam_0 = bv_decide::normalize::basic::beq_hyp
+# pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp = bv_decide::normalize::basic::inst_beq_hyp
+# pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp._lam_0 = bv_decide::normalize::basic::hash_hyp
+# pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp = bv_decide::normalize::basic::inst_hashable_hyp
+# pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp._lam_0 = bv_decide::normalize::basic::to_message_data_hyp
+# pending (bv batch 8): Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp = bv_decide::normalize::basic::inst_to_message_data_hyp

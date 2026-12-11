@@ -300,3 +300,34 @@ pub fn entry_rewrite_rules_run(
 ) -> Res<Obj> {
     Ok(Obj::boxed(rewrite_rules_run(m)? as usize))
 }
+
+lean_obj::import! {
+    /// `rewriteRulesPass._lam_0`, the simp methods' `pre` the pass's body closes over.
+    pap fn rewrite_rules_lam_0() -> Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0___boxed" / 13;
+    /// `rewriteRulesPass._lam_1`, the dsimp methods' `pre` the pass's body closes over.
+    pap fn rewrite_rules_lam_1() -> Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1___boxed" / 11;
+    /// `rewriteRulesPass._lam_5 bvNormalizeExt lam₁ lam₀`: the pass's `run'` (ported above as
+    /// `entry_rewrite_rules_run`).
+    pap fn rewrite_rules_run_pap(ext: Obj, lam_1: Obj, lam_0: Obj) -> Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__5___boxed" / 15;
+}
+
+/// `rewriteRulesPass`: the pass named `rewriteRules`, its `run'` the exported body (a closure over
+/// native code, as the compiled constant holds it).
+pub fn rewrite_rules_pass() -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass {
+    use lean_types::init::prelude::NameApi;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Pass, PassApi};
+    let run = rewrite_rules_run_pap(
+        lean_calls::lean::meta::tactic::bv_decide::attr::BV_NORMALIZE_EXT
+            .get()
+            .clone(),
+        rewrite_rules_lam_1().into_obj(),
+        rewrite_rules_lam_0().into_obj(),
+    );
+    Pass::mk(
+        Name::str(Name::anonymous(), lean_obj::LString::new("rewriteRules")),
+        run.into_obj(),
+    )
+}

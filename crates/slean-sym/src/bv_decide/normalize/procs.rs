@@ -109,20 +109,7 @@ fn expr_default() -> Expr {
 /// `shortCircuitProc e`: `(a * b == a * c) = !(!(b == c) && !(a * b == a * c))` and its mirror,
 /// every result marked done (`withDoneResult`).
 pub fn short_circuit_proc(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
-    let r = short_circuit_core(d, e)?;
-    use lean_types::lean::meta::sym::simp::simp_m::ResultView;
-    Ok(match r.view() {
-        ResultView::Rfl {
-            context_dependent, ..
-        } => R::rfl(true, context_dependent),
-        ResultView::Step {
-            e_prime,
-            proof,
-            context_dependent,
-            ..
-        } => R::step(e_prime.clone(), proof.clone(), true, context_dependent),
-        ResultView::_Phantom(..) => unreachable!(),
-    })
+    Ok(super::basic::with_done_result(short_circuit_core(d, e)?))
 }
 
 fn short_circuit_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
