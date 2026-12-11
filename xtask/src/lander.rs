@@ -239,6 +239,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             "+refs/heads/main:refs/remotes/origin/main",
         ],
     );
+    let t_compose = std::time::Instant::now();
     match compose(dir, &set) {
         Err((i, why)) if i < set.len() => {
             bounce(
@@ -265,11 +266,20 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         "lander: checking and pushing the union of {}",
         names.join(", ")
     );
+    let compose_s = t_compose.elapsed().as_secs();
+    let t_push = std::time::Instant::now();
     let o = Command::new("cargo")
         .args(["xtask", "push"])
         .env("SLEAN_PUSH_HOLDER", "lander")
         .current_dir(dir)
         .output();
+    let push_s = t_push.elapsed().as_secs();
+    // The coordinator's per-union phases: compose (apply/rebase), then pre-push's (setup, fmt,
+    // gen = regeneration, build, spec, tests) and the whole push (lock wait, push).
+    let phases = std::fs::read_to_string(dir.join("target/prepush-timings.txt"))
+        .ok()
+        .and_then(|t| t.lines().last().map(str::to_string))
+        .unwrap_or_default();
     let (ok, out) = match o {
         Ok(o) => (
             o.status.success(),
@@ -281,6 +291,20 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         ),
         Err(e) => (false, e.to_string()),
     };
+    let summary = format!(
+        "lander-summary: {} branch(es) ({}); compose {compose_s} s; pre-push {phases}; push {push_s} s; {}",
+        set.len(),
+        names.join(", "),
+        if ok { "landed" } else { "failed" }
+    );
+    println!("{summary}");
+    crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &summary);
+    if !ok {
+        let tail: Vec<&str> = out.lines().rev().take(15).collect();
+        for l in tail.into_iter().rev() {
+            println!("lander:   | {l}");
+        }
+    }
     if ok {
         for b in &set {
             delete_land(dir, &b.holder, &b.tip);
