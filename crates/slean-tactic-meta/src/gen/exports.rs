@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2b4391b74c35c09f
+//! ports.txt fingerprint: 54b271cf9273046e
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -178,7 +178,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Linter_MissingDocs] meta [];
     forward [
     ];
-    aliases [l_Lean_Elab_Tactic_commandConfigElab, l_Lean_Elab_Tactic_configElab];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [builtin l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkConfigElab___regBuiltin___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkConfigElab__1 "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab" Declare, builtin l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab___regBuiltin___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab__1 "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab" Declare] meta [];
@@ -217,6 +217,8 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic___aux__Lean__Elab__Tactic__Config______macroRules__Lean__Elab__Tactic__commandConfigElab__1(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
         boxed l_Lean_Elab_Tactic___aux__Lean__Elab__Tactic__Config______macroRules__Lean__Elab__Tactic__commandConfigElab__1___boxed;
     }
+    global l_Lean_Elab_Tactic_commandConfigElab = crate::gen_constants::c_l_lean_elab_tactic_commandconfigelab;
+    global l_Lean_Elab_Tactic_configElab = crate::gen_constants::c_l_lean_elab_tactic_configelab;
 }
 
 lean_obj::export! {

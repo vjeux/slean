@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fd1e397076566bbb
+//! ports.txt fingerprint: 4cb4056ca8bbd245
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -74,7 +74,7 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq(O, O) -> u8; // Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq def (@& Object, @& Object) : UInt8
         l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq___boxed(O, O) -> O; // Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq (boxed)
     ];
-    aliases [l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof, l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem, l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof, l_Lean_Elab_Tactic_Do_SpecAttr_instToMessageDataSpecProof, l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr, l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem, l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instToMessageDataSpecProof];
+    aliases [l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof, l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem, l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof, l_Lean_Elab_Tactic_Do_SpecAttr_instToMessageDataSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem, l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instToMessageDataSpecProof];
     globals [l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt, l_Lean_Elab_Tactic_Do_SpecAttr_mvcgenSimpExt, l_Lean_Elab_Tactic_Do_SpecAttr_simpSPredConfig, l_Lean_Elab_Tactic_Do_SpecAttr_specAttr, l_Lean_Elab_Tactic_Do_SpecAttr_specInvariantAttr, l_Lean_Elab_Tactic_VCGen_SpecAttr_explicitSpecPrio, l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt, l_Lean_Elab_Tactic_VCGen_SpecAttr_specAttr, l_Lean_Elab_Tactic_VCGen_SpecAttr_starSpecPrio, l_Lean_Elab_Tactic_VCGen_SpecAttr_unfoldSpecPrio];
     scalar_globals [];
     global l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecProof = crate::derived::lean_elab_tactic_do_spec_attr_inst_inhabited_spec_proof;
@@ -323,6 +323,7 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2___boxed;
     }
+    global l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr = crate::gen_constants::c_l_lean_elab_tactic_do_specattr_mkspecattr;
 }
 
 lean_obj::export! {
@@ -1443,7 +1444,7 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_withLocalSpecs(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLocalSpecs def (Erased, Erased, Object, Object, Object, TObject) : TObject
         l_Lean_Elab_Tactic_Do_withLocalSpecs___redArg(O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLocalSpecs._redArg def (Object, Object, Object, TObject) : TObject
     ];
-    aliases [l_Lean_Elab_Tactic_Do_instMonadLiftSimpMVCGenM];
+    aliases [];
     globals [l_Lean_Elab_Tactic_Do_mvcgen_warning, l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig];
     scalar_globals [];
     port "Lean.Elab.Tactic.Do.instDecidableEqFuel.decEq" = crate::derived::lean_elab_tactic_do_inst_decidable_eq_fuel_dec_eq {
@@ -1501,6 +1502,7 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.1636623291._hygCtx._hyg.4" = crate::options_startup::init_fn_mvcgen_warning {
         fn l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_1636623291____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
+    global l_Lean_Elab_Tactic_Do_instMonadLiftSimpMVCGenM = crate::gen_constants::c_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm;
 }
 
 lean_obj::export! {
