@@ -223,6 +223,7 @@ _private.Lean.Environment.0.Lean.setImportedEntries = module_data::set_imported_
 _private.Lean.Environment.0.Lean.setImportedIREntries = module_data::set_imported_ir_entries
 Lean.finalizeImport = module_data::finalize_import
 Lean.importModules = module_data::import_modules
+Lean.withImportModules = module_data::with_import_modules
 _private.Lean.Environment.0.Lean.readModuleDataPartsOfMod = module_data::read_module_data_parts_of_mod
 _private.Lean.Environment.0.Lean.readIRPartsOfMod = module_data::read_ir_parts_of_mod
 _private.Lean.Environment.0.Lean.ImportedModule.publicModule? = module_data::public_module_q
