@@ -118,6 +118,7 @@ pub enum ExprView<'a> {
 
 impl lean_obj::Kind for kinds::Expr {
     type View<'a> = ExprView<'a>;
+    #[inline]
     #[allow(unreachable_code)]
     fn view(o: &lean_obj::Obj) -> ExprView<'_> {
         if let Some(i) = o.unbox() {
@@ -185,6 +186,7 @@ impl lean_obj::Kind for kinds::Expr {
             t => panic!("Expr: constructor {t} with {} fields", c.num_objs()),
         }
     }
+    #[inline]
     fn matches(o: &lean_obj::Obj) -> bool {
         match o.unbox() {
             Some(i) => [].contains(&i),

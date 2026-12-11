@@ -55,3 +55,23 @@ fn computed_fields_of_boxed_constructors_use_lean_accessors() {
     assert!(has("l_Lean_Level_data___override"));
     assert!(!has("l_Lean_Expr_data___override"));
 }
+
+/// spec 016 FR45: the hot inductives' `Kind::view` (Expr here; Level and Name too) is
+/// `#[inline]`, so a caller's `match e.view()` fuses with it; a cold one (Literal, in the same
+/// module) stays a call.
+#[test]
+fn hot_views_are_inline() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
+    let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
+    let (views, _) = tdb.emit_safe_views(&|m: &str| m == "Lean.Expr");
+    let code: String = views.files.values().cloned().collect();
+    let inline_view = |ty: &str| {
+        code.contains(&format!(
+            "#[inline]\n    #[allow(unreachable_code)]\n    fn view(o: &lean_obj::Obj) -> {ty}View<'_>"
+        ))
+    };
+    assert!(inline_view("Expr"), "Expr's view is inline");
+    assert!(!inline_view("Literal"), "Literal's view is a call");
+}

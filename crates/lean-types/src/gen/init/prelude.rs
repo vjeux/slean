@@ -2522,6 +2522,7 @@ pub enum NameView<'a> {
 
 impl lean_obj::Kind for kinds::Name {
     type View<'a> = NameView<'a>;
+    #[inline]
     #[allow(unreachable_code)]
     fn view(o: &lean_obj::Obj) -> NameView<'_> {
         if let Some(i) = o.unbox() {
@@ -2545,6 +2546,7 @@ impl lean_obj::Kind for kinds::Name {
             t => panic!("Name: constructor {t} with {} fields", c.num_objs()),
         }
     }
+    #[inline]
     fn matches(o: &lean_obj::Obj) -> bool {
         match o.unbox() {
             Some(i) => [0usize].contains(&i),

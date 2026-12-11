@@ -29,6 +29,7 @@ pub enum LevelView<'a> {
 
 impl lean_obj::Kind for kinds::Level {
     type View<'a> = LevelView<'a>;
+    #[inline]
     #[allow(unreachable_code)]
     fn view(o: &lean_obj::Obj) -> LevelView<'_> {
         if let Some(i) = o.unbox() {
@@ -61,6 +62,7 @@ impl lean_obj::Kind for kinds::Level {
             t => panic!("Level: constructor {t} with {} fields", c.num_objs()),
         }
     }
+    #[inline]
     fn matches(o: &lean_obj::Obj) -> bool {
         match o.unbox() {
             Some(i) => [0usize].contains(&i),

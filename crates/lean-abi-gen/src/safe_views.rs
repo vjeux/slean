@@ -25,6 +25,11 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+/// spec 016 FR45: the inductives whose generated `Kind::view` and `Kind::matches` are
+/// `#[inline]`: the ones every traversal views at each node (profiles: `Expr::view` was 14% self
+/// time on grind's cluster).
+const HOT_VIEWS: &[&str] = &["Lean.Expr", "Lean.Level", "Lean.Name"];
+
 /// A type in an object position (a container element, a generic argument): scalars boxed.
 pub(crate) fn sty(ty: &RustTy, g: &[u32]) -> String {
     match ty {
@@ -735,9 +740,16 @@ impl TypeDb {
             obj_checks.join(", "),
             if obj_checks.is_empty() { "" } else { ", " }
         );
+        // spec 016 FR45: the hot views inline into their callers, so a caller's `match x.view()`
+        // fuses with the view's own match instead of building the view enum through a call.
+        let inline = if HOT_VIEWS.contains(&ind.name.as_str()) {
+            "    #[inline]\n"
+        } else {
+            ""
+        };
         let _ = writeln!(
             s,
-            "impl{gb} lean_obj::Kind for kinds::{rust_name}{gd} {{\n    type View<'a> = {view}{lt};\n    #[allow(unreachable_code)]\n    fn view(o: &lean_obj::Obj) -> {view}{vgen} {{\n{body}    }}\n    fn matches(o: &lean_obj::Obj) -> bool {{\n        {matches}\n    }}\n}}\n"
+            "impl{gb} lean_obj::Kind for kinds::{rust_name}{gd} {{\n    type View<'a> = {view}{lt};\n{inline}    #[allow(unreachable_code)]\n    fn view(o: &lean_obj::Obj) -> {view}{vgen} {{\n{body}    }}\n{inline}    fn matches(o: &lean_obj::Obj) -> bool {{\n        {matches}\n    }}\n}}\n"
         );
         let _ = writeln!(
             s,
