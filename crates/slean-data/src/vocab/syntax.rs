@@ -1267,3 +1267,67 @@ pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
             .collect(),
     )
 }
+
+/// Port entries of Lean.Syntax's node helpers (src/Lean/Syntax.lean).
+pub mod node_entries {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+
+    /// `SyntaxNode.getIdAt n i`: `(n.getArg i).getId` (a `SyntaxNode` is its syntax).
+    pub fn syntax_node_get_id_at(
+        n: &lean_types::init::prelude::Subtype<Syntax, Obj>,
+        i: &Nat,
+    ) -> Name {
+        super::get_id_at(Syntax::cast_ref(n.as_obj()), i)
+    }
+
+    /// `Syntax.modifyArgs stx fn`: a node with `fn args`; any other syntax as is.
+    pub fn modify_args(stx: Syntax, f: Obj) -> Syntax {
+        match stx.view() {
+            SyntaxView::Node { info, kind, args } => {
+                let args = Closure::from_obj(f).apply1(args.clone().into_obj());
+                Syntax::node(info.clone(), kind.clone(), LArray::from_obj(args))
+            }
+            _ => stx,
+        }
+    }
+
+    /// `Syntax.modifyArg stx i fn`: a node with `args.modify i fn`; any other syntax as is.
+    pub fn modify_arg(stx: Syntax, i: &Nat, f: Obj) -> Syntax {
+        match stx.view() {
+            SyntaxView::Node { info, kind, args } => {
+                let mut args = args.clone();
+                let idx = i.to_u64().map_or(usize::MAX, |i| i as usize);
+                if let Some(a) = args.get(idx).cloned() {
+                    let a = Closure::from_obj(f).apply1(a.into_obj());
+                    args = args.set(idx, Syntax::from_obj(a));
+                }
+                Syntax::node(info.clone(), kind.clone(), args)
+            }
+            _ => stx,
+        }
+    }
+
+    /// `Syntax.topDown stx firstChoiceOnly`: `⟨firstChoiceOnly, stx⟩` (the `Bool` a scalar).
+    pub fn top_down(stx: Syntax, first_choice_only: bool) -> Obj {
+        Obj::new_ctor(0, [stx.into_obj()], 1)
+            .u8(0, first_choice_only as u8)
+            .finish()
+    }
+
+    /// `Syntax.rewriteBottomUp fn stx`: `fn` on each node after its arguments, then on the leaves.
+    pub fn rewrite_bottom_up(f: Obj, stx: Syntax) -> Syntax {
+        fn go(f: &Closure, stx: Syntax) -> Syntax {
+            let stx = match stx.view() {
+                SyntaxView::Node { info, kind, args } => {
+                    let args: Vec<Syntax> = args.iter().map(|a| go(f, a.clone())).collect();
+                    Syntax::node(info.clone(), kind.clone(), LArray::from_vec(args))
+                }
+                _ => stx,
+            };
+            Syntax::from_obj(f.apply1(stx.into_obj()))
+        }
+        go(&Closure::from_obj(f), stx)
+    }
+}

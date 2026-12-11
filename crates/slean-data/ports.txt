@@ -2959,6 +2959,23 @@ Lean.Html.Syntax.content.formatter = data::html_syntax::pp_combinators::content_
 Lean.Html.Syntax.contentItem.formatter = data::html_syntax::pp_combinators::content_item_formatter
 Lean.Html.Syntax.content.parenthesizer = data::html_syntax::pp_combinators::content_parenthesizer
 Lean.Html.Syntax.contentItem.parenthesizer = data::html_syntax::pp_combinators::content_item_parenthesizer
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.Range.contains = vocab::syntax::range_contains
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.Range.includes = vocab::syntax::range_includes
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.Range.overlaps = vocab::syntax::range_overlaps
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.Range.bsize = vocab::syntax::range_bsize
+# pending (runtime, elab-do handoff batch 18): Lean.isLitKind = vocab::syntax::is_lit_kind
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.getAtomVal = vocab::syntax::get_atom_val
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.isQuot = vocab::syntax::is_quot
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.isAntiquot = vocab::syntax::is_antiquot
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.isAntiquotSplice = vocab::syntax::is_antiquot_splice
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.isAntiquotSuffixSplice = vocab::syntax::is_antiquot_suffix_splice
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.isTokenAntiquot = vocab::syntax::is_token_antiquot
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.isAnyAntiquot = vocab::syntax::is_any_antiquot
+# pending (runtime, elab-do handoff batch 18): Lean.SyntaxNode.getIdAt = vocab::syntax::node_entries::syntax_node_get_id_at
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.modifyArgs = vocab::syntax::node_entries::modify_args
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.modifyArg = vocab::syntax::node_entries::modify_arg
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.topDown = vocab::syntax::node_entries::top_down
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.rewriteBottomUp = vocab::syntax::node_entries::rewrite_bottom_up
 
 # tactic-do: Lean.Util.ReplaceLevel (runtime handoff Dec 10): ReplaceLevelImpl's cache at Lean's ABI
 Lean.Expr.ReplaceLevelImpl.cacheSize = util::replace_level::impl_entries::cache_size
