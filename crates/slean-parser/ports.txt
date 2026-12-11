@@ -1148,3 +1148,8 @@ Lean.Doc.runMarkdown = safe::markdown::render::run_markdown
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoRefNameFromRef._redArg
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoTextFromRef
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoTextFromRef._redArg
+# pending (batch off until the landing gate): Lean.Parser.isQuotableCharDefault = safe::entries2::is_quotable_char_default
+# pending (batch off until the landing gate): _private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth = safe::entries2::add_quot_depth
+# pending (batch off until the landing gate): _private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth._lam_0 = safe::entries2::add_quot_depth_lam_0
+# pending (batch off until the landing gate): Lean.Parser.instHashableParserCacheKey._lam_0 = safe::entries2::parser_cache_key_hash
+# pending (batch off until the landing gate): Lean.Parser.instHashableParserCacheKey = safe::entries2::inst_hashable_parser_cache_key

@@ -161,3 +161,48 @@ pub fn category_parser_fn_impl(x0: Name, x1: ParserContext, x2: ParserState) -> 
 pub fn get_parser_priority(x0: &Syntax) -> Except<LString, Nat> {
     x::get_parser_priority(x0)
 }
+
+// ----- Lean.Parser.Basic's isQuotableCharDefault and addQuotDepth, Lean.Parser.Types'
+// instHashableParserCacheKey (elaborator core's since runtime's 21:17 handoff) -----
+
+/// `isQuotableCharDefault c`: one of `\ " ' r n t`.
+pub fn is_quotable_char_default(c: char) -> bool {
+    super::basic::is_quotable_char_default(c as u32)
+}
+
+/// `addQuotDepth i p` (private): `adaptCacheableContext` with the quotation depth shifted by `i`
+/// (`_lam_0`'s native closure over `i`).
+pub fn add_quot_depth(i: lean_obj::Int, p: Parser) -> Parser {
+    super::basic::adapt_cacheable_context(super::imports::add_quot_depth_lam_0_pap(i.into_obj()), p)
+}
+
+/// `addQuotDepth`'s `fun c => { c with quotDepth := c.quotDepth + i |>.toNat }`.
+pub fn add_quot_depth_lam_0(i: &Obj, c: Obj) -> Obj {
+    let c = CacheableParserContext::from_obj(c);
+    let d = lean_obj::Int::of_nat(c.quot_depth())
+        .add(lean_obj::Int::cast_ref(i))
+        .to_nat();
+    c.with_quot_depth(d).into_obj()
+}
+
+lean_obj::import! {
+    /// `String.instHashableRaw.hash` (Init's derived instance).
+    fn string_pos_raw_hash(p: &lean_types::init::prelude::PosRaw) -> u64 = "l_String_instHashableRaw_hash";
+    /// `instHashableParserCacheKey`'s `hash` as a native closure.
+    pap fn parser_cache_key_hash_pap() -> Closure =
+        "l_Lean_Parser_instHashableParserCacheKey___lam__0___boxed" / 1;
+}
+
+/// `instHashableParserCacheKey`'s `hash k := hash (k.pos, k.parserName)`.
+pub fn parser_cache_key_hash(k: &Obj) -> u64 {
+    let k = ParserCacheKey::cast_ref(k);
+    lean_types::hash_eq::mix_hash(
+        string_pos_raw_hash(k.pos()),
+        lean_containers::key::Key::key_hash(k.parser_name()),
+    )
+}
+
+/// `instHashableParserCacheKey` (spec 016 FR16: the native closure of the exported `hash`).
+pub fn inst_hashable_parser_cache_key() -> lean_types::init::prelude::Hashable<ParserCacheKey> {
+    lean_types::init::prelude::Hashable::from_obj(parser_cache_key_hash_pap().into_obj())
+}
