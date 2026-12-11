@@ -788,6 +788,10 @@ pub type ReduceJpArityM<'a> = ReaderLayer<
     CompilerM<'a>,
 >;
 
+/// `Lean.Meta.ElimEmptyInductive.M := StateRefT Nat MetaM` (`Lean/Meta/Tactic/Contradiction.lean`, the
+/// tactic-meta track): the remaining fuel.
+pub type ElimEmptyInductiveM<'a> = StateLayer<'a, lean_obj::Nat, MetaM<'a>>;
+
 /// The unnamed `StateRefT CollectMVars.State MetaM` of `Lean.Meta.collectMVars` and
 /// `collectMVarsAtDecl` (`Lean/Meta/CollectMVars.lean`; elaborator core's request, keyed
 /// `StateRefT Lean.CollectMVars.State Lean.Meta.MetaM` in import-handles.txt, spec 016 FR41).

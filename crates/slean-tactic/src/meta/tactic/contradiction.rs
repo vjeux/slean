@@ -467,6 +467,20 @@ pub mod exports {
         super::elim_empty_inductive(m, &mvar_id, &fvar_id, fuel.to_small().unwrap_or(usize::MAX))
     }
 
+    /// `ElimEmptyInductive.elim mvarId fvarId` at Lean's `M` (the fuel in its `StateRefT Nat`, written
+    /// back whatever the outcome).
+    pub fn elim(
+        m: &mut lean_types::monad::ElimEmptyInductiveM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let mut fuel = m.with_state(|n| n.to_small().unwrap_or(usize::MAX));
+        let r = super::elim_empty(m.inner_mut(), &mut fuel, &mvar_id, &fvar_id);
+        m.state().set(lean_obj::Nat::from_u64(fuel as u64));
+        r
+    }
+
     /// `isGenDiseq e`.
     pub fn is_gen_diseq(e: Expr) -> bool {
         super::is_gen_diseq(&e)

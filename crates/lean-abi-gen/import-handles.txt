@@ -173,3 +173,5 @@ StateRefT (Array (Lean.Compiler.LCNF.CodeDecl Lean.Compiler.LCNF.Purity.pure)) L
 Lean.Meta.Grind.AC.ProofM	ACProofM	13	-r-r--r-r-c-c
 Lean.PrettyPrinter.Delaborator.TopDownAnalyze.AnalyzeM	AnalyzeM	6	-c-c-c
 Lean.Meta.Try.Collector.M	TryCollectorM	6	-c-c-c
+# `ElimEmptyInductive.M := StateRefT Nat MetaM` (tactic-meta: Contradiction's elim).
+Lean.Meta.ElimEmptyInductive.M	ElimEmptyInductiveM	5	c-c-c

@@ -896,6 +896,7 @@ _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.substDiscrEqs = meta::tactic::
 _private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.nestedFalseElim = meta::tactic::contradiction::exports::nested_false_elim
 _private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isElimEmptyInductiveCandidate = meta::tactic::contradiction::exports::is_elim_empty_inductive_candidate
 _private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.elimEmptyInductive = meta::tactic::contradiction::exports::elim_empty_inductive
+# pending (batch off until the landing gate): Lean.Meta.ElimEmptyInductive.elim = meta::tactic::contradiction::exports::elim
 _private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq = meta::tactic::contradiction::exports::is_gen_diseq
 _private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.mkGenDiseqMask.go = meta::tactic::contradiction::exports::mk_gen_diseq_mask_go
 _private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.processGenDiseq = meta::tactic::contradiction::exports::process_gen_diseq
