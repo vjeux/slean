@@ -3705,14 +3705,14 @@ Lake.DSL.dummyGetConfig? = dsl::config::dummy_get_config_q
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Main.0.Lake.instMonadLiftLogIOCliStateM
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): _private.Lake.CLI.Main.0.Lake.instMonadLiftLoggerIOCliStateM
 # unreferenced (oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/): Lake.instInhabitedInitTemplate
-# pending (batch off until the landing gate): Lake.DSL.mkModuleFacetDecl = dsl::targets::mk_module_facet_decl
-# pending (batch off until the landing gate): Lake.DSL.mkPackageFacetDecl = dsl::targets::mk_package_facet_decl
-# pending (batch off until the landing gate): Lake.DSL.mkLibraryFacetDecl = dsl::targets::mk_library_facet_decl
-# pending (batch off until the landing gate): Lake.DSL.mkTargetDecl = dsl::targets::mk_target_decl
-# pending (batch off until the landing gate): Lake.DSL.mkConfigDecl = dsl::targets::mk_config_decl
-# pending (batch off until the landing gate): Lake.DSL.mkExternLibDecl = dsl::targets::mk_extern_lib_decl
-# pending (batch off until the landing gate): Lake.DSL.mkModuleFacetDecl._redArg._lam_0 = dsl::targets::module_facet_fetch_lam
-# pending (batch off until the landing gate): Lake.DSL.mkPackageFacetDecl._redArg._lam_0 = dsl::targets::package_facet_fetch_lam
-# pending (batch off until the landing gate): Lake.DSL.mkLibraryFacetDecl._redArg._lam_0 = dsl::targets::library_facet_fetch_lam
-# pending (batch off until the landing gate): Lake.DSL.mkTargetDecl._redArg._lam_0 = dsl::targets::target_fetch_lam
-# pending (batch off until the landing gate): Lake.DSL.mkExternLibDecl._redArg._lam_0 = dsl::targets::extern_lib_get_path_lam
+Lake.DSL.mkModuleFacetDecl = dsl::targets::mk_module_facet_decl
+Lake.DSL.mkPackageFacetDecl = dsl::targets::mk_package_facet_decl
+Lake.DSL.mkLibraryFacetDecl = dsl::targets::mk_library_facet_decl
+Lake.DSL.mkTargetDecl = dsl::targets::mk_target_decl
+Lake.DSL.mkConfigDecl = dsl::targets::mk_config_decl
+Lake.DSL.mkExternLibDecl = dsl::targets::mk_extern_lib_decl
+Lake.DSL.mkModuleFacetDecl._redArg._lam_0 = dsl::targets::module_facet_fetch_lam
+Lake.DSL.mkPackageFacetDecl._redArg._lam_0 = dsl::targets::package_facet_fetch_lam
+Lake.DSL.mkLibraryFacetDecl._redArg._lam_0 = dsl::targets::library_facet_fetch_lam
+Lake.DSL.mkTargetDecl._redArg._lam_0 = dsl::targets::target_fetch_lam
+Lake.DSL.mkExternLibDecl._redArg._lam_0 = dsl::targets::extern_lib_get_path_lam
