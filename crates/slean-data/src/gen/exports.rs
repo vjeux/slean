@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b675ca807f7d69aa
+//! ports.txt fingerprint: b25fba79c646cb07
 
 lean_obj::export! {
     module lean = "Lean";
@@ -12634,14 +12634,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Expr] meta [];
     forward [
-        l_Lean_Expr_ReplaceLevelImpl_cache(usize, O, O, O) -> O; // Lean.Expr.ReplaceLevelImpl.cache def (USize, Object, Object, Object) : Object
-        l_Lean_Expr_ReplaceLevelImpl_cache___boxed(O, O, O, O) -> O; // Lean.Expr.ReplaceLevelImpl.cache (boxed)
-        l_Lean_Expr_ReplaceLevelImpl_replaceUnsafeM(O, usize, O, O) -> O; // Lean.Expr.ReplaceLevelImpl.replaceUnsafeM def (Object, USize, Object, Object) : Object
-        l_Lean_Expr_ReplaceLevelImpl_replaceUnsafeM___boxed(O, O, O, O) -> O; // Lean.Expr.ReplaceLevelImpl.replaceUnsafeM (boxed)
     ];
     aliases [];
-    globals [l_Lean_Expr_ReplaceLevelImpl_initCache];
-    scalar_globals [l_Lean_Expr_ReplaceLevelImpl_cacheSize: usize];
+    globals [];
+    scalar_globals [];
     port "Lean.Level.replace" = crate::util::replace_level::level_replace {
         fn l_Lean_Level_replace(x0: lean_obj::Obj, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
     }
@@ -12651,6 +12647,21 @@ lean_obj::export! {
     port "Lean.Expr.ReplaceLevelImpl.replaceUnsafe" = crate::util::replace_level::replace_unsafe {
         fn l_Lean_Expr_ReplaceLevelImpl_replaceUnsafe(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
     }
+    global l_Lean_Expr_ReplaceLevelImpl_cacheSize: usize = crate::util::replace_level::impl_entries::cache_size;
+    port "Lean.Expr.ReplaceLevelImpl.cache" = crate::util::replace_level::impl_entries::cache {
+        fn l_Lean_Expr_ReplaceLevelImpl_cache(x0: usize, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::util::replace_level::State) -> lean_obj::Obj;
+        boxed l_Lean_Expr_ReplaceLevelImpl_cache___boxed;
+    }
+    port "Lean.Expr.ReplaceLevelImpl.replaceUnsafeM" = crate::util::replace_level::impl_entries::replace_unsafe_m {
+        fn l_Lean_Expr_ReplaceLevelImpl_replaceUnsafeM(x0: lean_obj::Obj, x1: usize, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::util::replace_level::State) -> lean_obj::Obj;
+        boxed l_Lean_Expr_ReplaceLevelImpl_replaceUnsafeM___boxed;
+    }
+    port "_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.replaceUnsafeM.visit" = crate::util::replace_level::impl_entries::visit {
+        fn l___private_Lean_Util_ReplaceLevel_0__Lean_Expr_ReplaceLevelImpl_replaceUnsafeM_visit(x0: lean_obj::Obj, x1: usize, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::util::replace_level::State) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_ReplaceLevel_0__Lean_Expr_ReplaceLevelImpl_replaceUnsafeM_visit___boxed;
+    }
+    global l___private_Lean_Util_ReplaceLevel_0__Lean_Expr_ReplaceLevelImpl_notAnExpr = crate::util::replace_level::impl_entries::not_an_expr;
+    global l_Lean_Expr_ReplaceLevelImpl_initCache = crate::util::replace_level::impl_entries::init_cache;
 }
 
 lean_obj::export! {

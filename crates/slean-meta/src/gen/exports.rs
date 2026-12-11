@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 90e1186b8e1a03ce
+//! ports.txt fingerprint: b89da8c8b40b1478
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -2297,10 +2297,8 @@ lean_obj::export! {
     forward [
         l_Lean_Expr_getMVarDependencies(O, u8, O, O, O, O) -> O; // Lean.Expr.getMVarDependencies def (Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Expr_getMVarDependencies___boxed(O, O, O, O, O, O, O) -> O; // Lean.Expr.getMVarDependencies (boxed)
-        l_Lean_Meta_collectMVars(O, O, O, O, O, O) -> O; // Lean.Meta.collectMVars def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_collectMVarsAtDecl(O, O, O, O, O, O) -> O; // Lean.Meta.collectMVarsAtDecl def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_collectMVarsAtDecl___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.collectMVarsAtDecl (boxed)
-        l_Lean_Meta_collectMVars___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.collectMVars (boxed)
     ];
     aliases [];
     globals [];
@@ -2321,6 +2319,10 @@ lean_obj::export! {
     port "Lean.MVarId.getMVarDependencies" = crate::collect_mvars::exports::get_mvar_dependencies {
         fn l_Lean_MVarId_getMVarDependencies(x0: lean_types::lean::expr::MVarId, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_getMVarDependencies___boxed;
+    }
+    port "Lean.Meta.collectMVars" = crate::collect_mvars::exports::collect_mvars {
+        fn l_Lean_Meta_collectMVars(x0: lean_types::lean::expr::Expr, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CollectMVarsM<'_>;
+        boxed l_Lean_Meta_collectMVars___boxed;
     }
 }
 
