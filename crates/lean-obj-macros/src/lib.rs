@@ -566,6 +566,120 @@ pub fn builtin_command_elab(args: TokenStream, item: TokenStream) -> TokenStream
         .into()
 }
 
+/// spec 002 FR19: `#[builtin_grind_tactic(..)]`, as [`builtin_term_elab`], for a tactic of
+/// `grind`'s tactic language (`grindTacElabAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_grind_tactic(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_grind_tactic", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_macro(..)]`, as [`builtin_term_elab`], for a macro
+/// (`macroAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_macro(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_macro", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_sym_simproc(..)]`, as [`builtin_term_elab`], for an elaborator of
+/// `grind`'s simproc language (`symSimprocElabAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_sym_simproc(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_sym_simproc", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_sym_dsimproc(..)]`, as [`builtin_term_elab`], for an elaborator of
+/// `grind`'s dsimproc language (`symDSimprocElabAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_sym_dsimproc(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_sym_dsimproc", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_sym_discharger(..)]`, as [`builtin_term_elab`], for a discharger
+/// elaborator of `grind`'s simproc language (`symDischargerElabAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_sym_discharger(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_sym_discharger", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_formatter("<parser>", decl = "<parser>.formatter", lean_src = "…")]`,
+/// as [`builtin_term_elab`], for a parser's formatter (`formatterAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_formatter(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_formatter", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_parenthesizer(..)]`, as [`builtin_formatter`], for a parser's
+/// parenthesizer (`parenthesizerAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_parenthesizer(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_parenthesizer", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_category_parenthesizer("<category>", ..)]`, as
+/// [`builtin_formatter`], for a syntax category's parenthesizer (`categoryParenthesizerAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_category_parenthesizer(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_category_parenthesizer", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 016 FR44: `#[builtin_simproc(decl = "<Lean name>", lean_src = "File.lean:line", keys = "…",
+/// [sets = "simp seval"], [pre])]` on a ported simproc registers it as Lean's `builtin_simproc`
+/// does: `registerBuiltinSimproc` with its discrimination-tree keys (`c:<name>:<arity>`, `*`, `o`,
+/// `->`, `n:<nat>`, `s:<string>`, `p:<structure>:<index>:<arity>`, space-separated), then
+/// `addSimprocBuiltinAttr`/`addSEvalprocBuiltinAttr` for each simp set (post unless `pre`).
+#[proc_macro_attribute]
+pub fn builtin_simproc(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_simproc", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 016 FR44: `#[builtin_dsimproc(..)]`, as [`builtin_simproc`], for a dsimproc
+/// (`registerBuiltinDSimproc`, its closure as `Sum.inr`).
+#[proc_macro_attribute]
+pub fn builtin_dsimproc(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_dsimproc", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 016 FR44: `#[builtin_cbv_simproc(decl = "…", lean_src = "…", keys = "…",
+/// phase = "pre"|"eval"|"post")]` on a ported cbv simproc registers it as Lean's
+/// `builtin_cbv_simproc` does (`registerBuiltinCbvSimproc` with its keys, then
+/// `addCbvSimprocBuiltinAttr` with its phase).
+#[proc_macro_attribute]
+pub fn builtin_cbv_simproc(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_cbv_simproc", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 016 FR44: `#[builtin_grind_propagator(decl = "…", lean_src = "…", up, down)]` on a ported
+/// grind propagator registers it as Lean's `builtin_grind_propagator` does, once per direction
+/// (`registerBuiltinUpwardPropagator`, `registerBuiltinDownwardPropagator`).
+#[proc_macro_attribute]
+pub fn builtin_grind_propagator(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_grind_propagator", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
 /// spec 002 FR19: `#[builtin_doc(decl = "<Lean name>", lean_src = "File.lean:line", doc, range = "…",
 /// selection = "…")]` registers what Lean's `@[builtin_doc]` does for a declaration (its doc string,
 /// the function's `///` lines, and its declaration ranges), with no attribute table.
