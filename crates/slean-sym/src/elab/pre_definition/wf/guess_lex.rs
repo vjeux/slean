@@ -1215,12 +1215,7 @@ pub fn nary_var_names_freshen(m: &mut MetaM<'_>, ns: &LArray<Name>, n: Name) -> 
     use lean_types::ListApi;
     let mut n = n;
     loop {
-        let resolved =
-            lean_calls::lean::elab::pre_definition::wf::guess_lex::resolve_global_name_at_freshen(
-                m,
-                n.clone(),
-                true,
-            )?;
+        let resolved = slean_meta::dicts::resolve_global_name_meta(m, n.clone(), true)?;
         let elem = ns
             .iter()
             .any(|x| lean_calls::init::prelude::name_beq(x, &n));
@@ -1362,10 +1357,12 @@ pub fn report_termination_measures(
                     s.into_obj(),
                 )),
             );
-            lean_calls::lean::elab::pre_definition::wf::guess_lex::log_info_at_at_report_termination_measures(
+            slean_meta::dicts::log_at_meta(
                 m,
-                pre_def.r#ref(),
+                pre_def.r#ref().clone(),
                 msg,
+                lean_types::lean::message::MessageSeverity::Information,
+                false,
             )?;
         }
         if let Some(r) = pre_def.termination().termination_by_q_q().get().cloned() {

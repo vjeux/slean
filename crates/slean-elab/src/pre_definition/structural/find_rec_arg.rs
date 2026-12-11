@@ -4,7 +4,6 @@
 //! (with its assertion and panics), `getRecArgInfos`, `argsInGroup`, `findRecArgCandidates` and
 //! `tryCandidates` stay compiled for now.
 
-use lean_calls::lean::elab::pre_definition::structural::find_rec_arg as aux;
 use lean_calls::lean::message::{and_list, of_expr, of_name, string_to_message_data};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -56,7 +55,7 @@ pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult
     } else {
         of_expr(x)
     };
-    aux::add_message_context_full_at_pretty_param(m, msg)
+    slean_core::rt::trace::TraceM::add_message_context(m, msg)
 }
 
 /// `prettyRecArg xs value recArgInfo`: the recursive argument of `value`'s function.
@@ -66,19 +65,14 @@ pub fn pretty_rec_arg(
     value: Expr,
     rec_arg_info: RecArgInfo,
 ) -> MetaResult<MessageData> {
-    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<MetaFamily>(2, move |m, args| {
-        let ys = LArray::<Expr>::cast_ref(&args[0]).clone();
+    lambda_telescope(m, value, |m, ys| {
         let all = lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
             rec_arg_info.fixed_param_perm().clone(),
             &xs,
             ys,
         );
         pretty_param(m, &all, rec_arg_info.rec_arg_pos())
-            .map(|v| v.into_obj())
-            .map_err(|e| e.into_obj())
-    });
-    aux::lambda_telescope_at_pretty_rec_arg(m, value, k.into_obj(), false)
-        .map(MessageData::from_obj)
+    })
 }
 
 /// `prettyParameterSet fnNames xs values recArgInfos`.
@@ -143,7 +137,7 @@ pub fn has_bad_index_dep_q(
         let index_type = lean_calls::lean::meta::basic::infer_type(m, index.clone())?;
         for y in ys.iter() {
             if !indices.iter().any(|i| expr_eq(i, y))
-                && aux::expr_depends_on_at_has_bad_index_dep(m, index_type.clone(), fvar_id(y))?
+                && slean_meta::expr_def_eq::expr_depends_on(m, &index_type, &fvar_id(y))?
             {
                 return Ok(LOption::some(Prod::new(index.clone(), y.clone())));
             }
@@ -160,7 +154,7 @@ pub fn has_bad_param_dep_q(
 ) -> MetaResult<LOption<Prod<Expr, Expr>>> {
     for p in ind_params.iter() {
         for y in ys.iter() {
-            if aux::expr_depends_on_at_has_bad_index_dep(m, p.clone(), fvar_id(y))? {
+            if slean_meta::expr_def_eq::expr_depends_on(m, p, &fvar_id(y))? {
                 return Ok(LOption::some(Prod::new(p.clone(), y.clone())));
             }
         }
@@ -284,13 +278,9 @@ pub fn get_rec_arg_infos(
         lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure,
     >,
 ) -> MetaResult<Prod<LArray<RecArgInfo>, MessageData>> {
-    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<MetaFamily>(2, move |m, args| {
-        let ys = LArray::<Expr>::cast_ref(&args[0]).clone();
+    lambda_telescope(m, value, |m, ys| {
         get_rec_arg_infos_body(m, &fn_name, &fixed_param_perm, &xs, ys, &term_measure_q)
-            .map(|p| p.into_obj())
-            .map_err(|e| e.into_obj())
-    });
-    aux::lambda_telescope_at_pretty_rec_arg(m, value, k.into_obj(), false).map(Prod::from_obj)
+    })
 }
 
 fn get_rec_arg_infos_body(
@@ -407,18 +397,9 @@ pub fn args_in_group(
             nested_type_formers.clone(),
             rec_arg_info.clone(),
         );
-        let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<MetaFamily>(2, move |m, args| {
-            let ys = LArray::<Expr>::cast_ref(&args[0]).clone();
+        let r: LOption<RecArgInfo> = lambda_telescope(m, value.clone(), |m, ys| {
             args_in_group_body(m, &g, &xs2, ys, &ntf, &rai)
-                .map(|v| v.into_obj())
-                .map_err(|e| e.into_obj())
-        });
-        let r = LOption::<RecArgInfo>::from_obj(aux::lambda_telescope_at_pretty_rec_arg(
-            m,
-            value.clone(),
-            k.into_obj(),
-            false,
-        )?);
+        })?;
         if let Some(r) = r.get() {
             out.push(r.clone());
         }
@@ -460,7 +441,10 @@ fn args_in_group_body(
         }
         let mut indices = Vec::new();
         for i in ind_indices.iter() {
-            indices.push(aux::instantiate_mvars_at_args_in_group(m, i.clone())?);
+            indices.push({
+                use slean_meta::basic::MetaOps;
+                m.instantiate_mvars(i.clone())
+            });
         }
         if !indices
             .iter()
@@ -561,4 +545,24 @@ pub fn try_candidates(
         k.call(m, vec![LArray::from_vec(comb.to_vec()).into_obj()])
             .map_err(Exception::from_obj)
     })
+}
+
+/// `lambdaTelescope value k` at `MetaM` (slean-meta's `lambdaTelescopeImp`; `k` gets the
+/// variables).
+fn lambda_telescope<T>(
+    m: &mut MetaM<'_>,
+    value: Expr,
+    k: impl FnOnce(&mut MetaM<'_>, LArray<Expr>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    slean_meta::imports::lambda_telescope_imp(
+        m,
+        value,
+        true,
+        false,
+        true,
+        false,
+        None,
+        false,
+        |m, ys, _body| k(m, LArray::from_vec(ys.to_vec())),
+    )
 }

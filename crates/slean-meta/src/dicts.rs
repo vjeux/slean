@@ -152,3 +152,105 @@ pub fn meta_control_t_refl() -> lean_types::init::control::basic::MonadControlT<
 pub fn core_control_t_refl() -> lean_types::init::control::basic::MonadControlT<Obj, Obj> {
     control_t_refl(lean_calls::lean::core_m::INST_MONAD_CORE_M.get())
 }
+
+/// `MetaM`'s instance of a class from `CoreM`'s, lifted through `MetaM`'s `StateRefT` and
+/// `ReaderT` layers with the class's `...OfMonadLift` instance (`lift`).
+fn meta_lifted<I: Value>(
+    core: I,
+    lift: impl Fn(lean_types::init::prelude::MonadLift<Obj>, I) -> I,
+) -> I {
+    let st = lift(
+        lean_calls::init::control::state_ref::inst_monad_lift(),
+        core,
+    );
+    lift(lean_calls::init::prelude::inst_monad_lift(), st)
+}
+
+/// `MetaM`'s `MonadResolveName` (`CoreM`'s, lifted).
+pub fn meta_monad_resolve_name() -> lean_types::lean::resolve_name::MonadResolveName<Obj> {
+    meta_lifted(
+        lean_calls::lean::core_m::INST_MONAD_RESOLVE_NAME_CORE_M
+            .get()
+            .clone(),
+        |l, i| {
+            lean_calls::lean::resolve_name::inst_monad_resolve_name_of_monad_lift::<Obj, Obj>(l, i)
+        },
+    )
+}
+
+/// `MetaM`'s `MonadOptions` (`CoreM`'s, lifted).
+pub fn meta_monad_options() -> lean_types::lean::data::options::MonadOptions<Obj> {
+    meta_lifted(
+        lean_calls::lean::core_m::INST_MONAD_OPTIONS_CORE_M
+            .get()
+            .clone(),
+        |l, i| lean_calls::lean::data::options::inst_monad_options_of_monad_lift::<Obj, Obj>(l, i),
+    )
+}
+
+/// `MetaM`'s `MonadLog` (`CoreM`'s, lifted).
+pub fn meta_monad_log() -> lean_types::lean::log::MonadLog<Obj> {
+    meta_lifted(
+        lean_calls::lean::core_m::INST_MONAD_LOG_CORE_M
+            .get()
+            .clone(),
+        |l, i| lean_calls::lean::log::inst_monad_log_of_monad_lift::<Obj, Obj>(l, i),
+    )
+}
+
+/// `resolveGlobalName id enableLog` at `MetaM` (the generic declaration on `MetaM`'s
+/// dictionaries; Lean source: src/Lean/ResolveName.lean).
+pub fn resolve_global_name_meta(
+    m: &mut MetaM<'_>,
+    id: lean_types::init::prelude::Name,
+    enable_log: bool,
+) -> Result<
+    lean_types::List<
+        lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>,
+    >,
+    Exception,
+> {
+    let action = lean_calls::lean::resolve_name::lean_resolve_global_name::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        meta_monad_resolve_name(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        meta_monad_options(),
+        meta_monad_log(),
+        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
+            .get()
+            .clone(),
+        id,
+        enable_log,
+    );
+    run_meta(m, action).map(Value::from_obj)
+}
+
+/// `logAt ref msg severity isSilent` at `MetaM` (the generic declaration on `MetaM`'s
+/// dictionaries, for crates without slean-elab's Rust `log_at`; Lean source: src/Lean/Log.lean).
+pub fn log_at_meta(
+    m: &mut MetaM<'_>,
+    r: lean_types::init::prelude::Syntax,
+    msg: lean_types::lean::message::MessageData,
+    severity: lean_types::lean::message::MessageSeverity,
+    is_silent: bool,
+) -> Result<(), Exception> {
+    let action = lean_calls::lean::log::log_at::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        meta_monad_log(),
+        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
+            .get()
+            .clone(),
+        meta_monad_options(),
+        r,
+        msg,
+        severity as u8,
+        is_silent,
+    );
+    run_meta(m, action).map(|_| ())
+}

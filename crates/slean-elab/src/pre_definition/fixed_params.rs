@@ -509,12 +509,11 @@ pub fn get_param_rev_deps(
                 _ => unreachable!("a telescope's variables are free variables"),
             };
             for j in i + 1..xs.len() {
-                let ty = lean_calls::lean::meta::basic::infer_type(m, xs.get(j).cloned().expect("in range"))?;
-                if lean_calls::lean::elab::pre_definition::fixed_params::expr_depends_on_at_get_param_rev_deps(
+                let ty = lean_calls::lean::meta::basic::infer_type(
                     m,
-                    ty,
-                    fvar_id.clone(),
-                )? {
+                    xs.get(j).cloned().expect("in range"),
+                )?;
+                if slean_meta::expr_def_eq::expr_depends_on(m, &ty, &fvar_id)? {
                     deps.push(Nat::from_u64(j as u64));
                 }
             }

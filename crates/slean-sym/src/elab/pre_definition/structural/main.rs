@@ -626,27 +626,41 @@ pub fn infer_rec_arg_pos(
                     for r in &rec_arg_infos {
                         for ind_param in r.ind_group_inst().params().iter() {
                             for y in to_erase.iter() {
-                                if lean_calls::lean::elab::pre_definition::structural::find_rec_arg::expr_depends_on_at_has_bad_index_dep(m, ind_param.clone(), y.clone())? {
-                                let is_fvar_of = matches!(ind_param.view(), ExprView::Fvar { fvar_id } if lean_calls::lean::expr::inst_b_eq_f_var_id_beq(fvar_id, y));
-                                let msg = if is_fvar_of {
-                                    c(
-                                        c(of_str("its type is an inductive datatype and the datatype parameter"), indent_expr(ind_param)),
-                                        of_str("\nwhich cannot be fixed as it is an index or depends on an index, and indices cannot be fixed parameters when using structural recursion."),
-                                    )
-                                } else {
-                                    c(
+                                if slean_meta::expr_def_eq::expr_depends_on(m, ind_param, y)? {
+                                    let is_fvar_of = matches!(ind_param.view(), ExprView::Fvar { fvar_id } if lean_calls::lean::expr::inst_b_eq_f_var_id_beq(fvar_id, y));
+                                    let msg = if is_fvar_of {
                                         c(
                                             c(
-                                                c(of_str("its type is an inductive datatype and the datatype parameter"), indent_expr(ind_param)),
-                                                of_str("\ndepends on the function parameter"),
+                                                of_str(
+                                                    "its type is an inductive datatype and the datatype parameter",
+                                                ),
+                                                indent_expr(ind_param),
                                             ),
-                                            indent_expr(&Expr::fvar(y.clone())),
-                                        ),
-                                        of_str("\nwhich cannot be fixed as it is an index or depends on an index, and indices cannot be fixed parameters when using structural recursion."),
-                                    )
-                                };
-                                return throw(m, msg);
-                            }
+                                            of_str(
+                                                "\nwhich cannot be fixed as it is an index or depends on an index, and indices cannot be fixed parameters when using structural recursion.",
+                                            ),
+                                        )
+                                    } else {
+                                        c(
+                                            c(
+                                                c(
+                                                    c(
+                                                        of_str(
+                                                            "its type is an inductive datatype and the datatype parameter",
+                                                        ),
+                                                        indent_expr(ind_param),
+                                                    ),
+                                                    of_str("\ndepends on the function parameter"),
+                                                ),
+                                                indent_expr(&Expr::fvar(y.clone())),
+                                            ),
+                                            of_str(
+                                                "\nwhich cannot be fixed as it is an index or depends on an index, and indices cannot be fixed parameters when using structural recursion.",
+                                            ),
+                                        )
+                                    };
+                                    return throw(m, msg);
+                                }
                             }
                         }
                     }
