@@ -471,3 +471,133 @@ pub fn multi_short_option(
         Value::from_obj(lean_obj::Nat::from_u64(1).into_obj()),
     )
 }
+
+// ----- `option`, `collectArgs` and `processOptions`
+
+lean_obj::import! {
+    pap fn collect_args_rec_pap(monad: Obj, state: Obj, option: Obj, args: Obj) -> Closure = "l_Lake_collectArgs___redArg___lam__1" / 5;
+    pap fn collect_args_k_pap(args: Obj, monad: Obj, state: Obj, option: Obj, bind: Obj, rec: Obj, pure: Obj) -> Closure = "l_Lake_collectArgs___redArg___lam__3" / 8;
+    pap fn process_options_k_pap(state: Obj) -> Closure = "l_Lake_processOptions___redArg___lam__0" / 2;
+}
+
+/// `Lake.option handlers opt`: a long option (`--…`, the `long` handler) or a short one (the
+/// `short` handler, `longShort` for its long form).
+pub fn option(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handlers: Obj,
+    opt: lean_obj::LString,
+) -> Obj {
+    let c = handlers.ctor().expect("an OptionHandlers").clone();
+    if char_at(opt.as_str(), 1) == '-' {
+        long_option(monad, state, c.field(1).clone(), opt)
+    } else {
+        short_option(monad, state, c.field(0).clone(), c.field(2).clone(), opt)
+    }
+}
+
+/// `Lake.collectArgs option args`: the remaining arguments, each option (longer than one
+/// character, starting with `-`) handled by `option`, empty arguments skipped.
+pub fn collect_args(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    option: Obj,
+    args: lean_obj::LArray<lean_obj::LString>,
+) -> Obj {
+    let args = args.into_obj();
+    let (m, st) = (monad.as_obj().clone(), state.as_obj().clone());
+    let (pure, bind, _, _) = plo_parts(&m, &st);
+    // `takeArg?`.
+    let take = app(
+        &field(&st, 2),
+        vec![Obj::boxed(0), take_arg_q_pap().into_obj()],
+    );
+    let rec = collect_args_rec_pap(m.clone(), st.clone(), option.clone(), args.clone()).into_obj();
+    let k = collect_args_k_pap(args, m, st, option, bind.clone(), rec, pure).into_obj();
+    app(&bind, vec![Obj::boxed(0), Obj::boxed(0), take, k])
+}
+
+/// `Lake.collectArgs._redArg._lam_1`: `fun _ => collectArgs option args`.
+pub fn collect_args_lam_1(monad: Obj, state: Obj, option: Obj, args: Obj, _u: Obj) -> Obj {
+    collect_args(
+        Value::from_obj(monad),
+        Value::from_obj(state),
+        option,
+        Value::from_obj(args),
+    )
+}
+
+/// `Lake.collectArgs._redArg._lam_3`: the step on `takeArg?`'s result.
+#[allow(clippy::too_many_arguments)]
+pub fn collect_args_lam_3(
+    args: Obj,
+    monad: Obj,
+    state: Obj,
+    option: Obj,
+    bind: Obj,
+    rec: Obj,
+    pure: Obj,
+    arg_q: Obj,
+) -> Obj {
+    let Some(c) = arg_q.ctor() else {
+        return app(&pure, vec![Obj::boxed(0), args]);
+    };
+    let arg = c.field(0).clone();
+    let s = lean_obj::LString::cast_ref(&arg).as_str();
+    let len = s.chars().count();
+    if len > 1 && char_at(s, 0) == '-' {
+        return app(
+            &bind,
+            vec![Obj::boxed(0), Obj::boxed(0), app(&option, vec![arg]), rec],
+        );
+    }
+    let args = if len == 0 {
+        args
+    } else {
+        let mut v: Vec<Obj> = lean_obj::LArray::<Obj>::from_obj(args)
+            .iter()
+            .cloned()
+            .collect();
+        v.push(arg);
+        lean_obj::LArray::from_vec(v).into_obj()
+    };
+    collect_args(
+        Value::from_obj(monad),
+        Value::from_obj(state),
+        option,
+        Value::from_obj(args),
+    )
+}
+
+/// `Lake.processOptions handle`: every option handled (`collectArgs`), the other arguments kept.
+pub fn process_options(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handle: Obj,
+) -> Obj {
+    let (m, st) = (monad.as_obj().clone(), state.as_obj().clone());
+    let bind = field(&m, 1);
+    let collected = collect_args(monad, state, handle, lean_obj::LArray::from_vec(vec![]));
+    app(
+        &bind,
+        vec![
+            Obj::boxed(0),
+            Obj::boxed(0),
+            collected,
+            process_options_k_pap(st).into_obj(),
+        ],
+    )
+}
+
+/// `Lake.processOptions._redArg._lam_0`: `setArgs args.toList`.
+pub fn process_options_lam_0(state: Obj, args: Obj) -> Obj {
+    use lean_types::prelude::*;
+    let list: Vec<Obj> = lean_obj::LArray::<Obj>::from_obj(args)
+        .iter()
+        .cloned()
+        .collect();
+    app(
+        &field(&state, 1),
+        vec![lean_types::List::from_vec(list).into_obj()],
+    )
+}
