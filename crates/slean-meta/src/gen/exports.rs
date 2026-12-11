@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b8a014b4b33436a0
+//! ports.txt fingerprint: 1e4542e32b97d1f7
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6628,6 +6628,16 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_types::lean::data::options::Options, x5: void) -> lean_types::Prod<lean_types::lean::environment::LeanEnvironment, lean_obj::Obj>;
         boxed l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport___boxed;
     }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.1288692271._hygCtx._hyg.4" = crate::options_startup::init_fn_max_synth_pending_depth {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_1288692271____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_coe_pending;
+    port "_private.Lean.Meta.Coe.0.Lean.Meta.initFn._@.Lean.Meta.Coe.1330821246._hygCtx._hyg.4" = crate::options_startup::init_fn_auto_lift {
+        fn l___private_Lean_Meta_Coe_0__Lean_Meta_initFn_00___x40_Lean_Meta_Coe_1330821246____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
 }
 
 lean_obj::export! {
@@ -6678,6 +6688,21 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_injective_pending;
+    port "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.4151801446._hygCtx._hyg.4" = crate::options_startup::init_fn_gen_injectivity {
+        fn l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_4151801446____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_instances_pending;
+    global l___private_Lean_Meta_Instances_0__Lean_Meta_warnClassDefReducibility = crate::synth_instance_startup::warn_class_def_reducibility;
+    port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.3022255136._hygCtx._hyg.4" = crate::options_startup::init_fn_synth_instance_check_synth_order {
+        fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_3022255136____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_ppgoal_pending;
     port "_private.Lean.Meta.PPGoal.0.Lean.Meta.initFn._@.Lean.Meta.PPGoal.4182071446._hygCtx._hyg.4" = crate::startup_options::init_fn_pp_aux_decls {
         fn l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_4182071446____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -6701,6 +6726,7 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_meta_synthinstance_pending;
+    global l___private_Lean_Meta_SynthInstance_0__Lean_Meta_synthInstanceConfig = crate::synth_instance_startup::synth_instance_config;
     port "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.2211077559._hygCtx._hyg.4" = crate::synth_instance_startup::init_fn_synth_instance_max_heartbeats {
         fn l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2211077559____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
@@ -6718,6 +6744,13 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.1794694641._hygCtx._hyg.2" = crate::synth_instance_startup::init_fn_trace_classes {
         fn l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1794694641____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_trythis_pending;
+    port "_private.Lean.Meta.TryThis.0.Lean.Meta.Tactic.TryThis.initFn._@.Lean.Meta.TryThis.1556063926._hygCtx._hyg.4" = crate::options_startup::init_fn_format_input_width {
+        fn l___private_Lean_Meta_TryThis_0__Lean_Meta_Tactic_TryThis_initFn_00___x40_Lean_Meta_TryThis_1556063926____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
 }
 

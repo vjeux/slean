@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 839190e30f987a4e
+//! ports.txt fingerprint: f5be50a7458bfe87
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -6257,6 +6257,16 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_elab_tactic_induction_pending;
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.28371769._hygCtx._hyg.4" = crate::options_startup::init_fn_tactic_custom_eliminators {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_initFn_00___x40_Lean_Elab_Tactic_Induction_28371769____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3941137370._hygCtx._hyg.4" = crate::options_startup::init_fn_tactic_fun_induction_unfolding {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_3941137370____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
     pending lean_elab_tactic_simp_pending;
     port "Lean.Elab.Tactic.elabSimpConfigCore" = crate::elab::tactic::simp::exports::elab_simp_config_core {
         fn l_Lean_Elab_Tactic_elabSimpConfigCore(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::meta_types::SimpConfig, x2: lean_types::lean::data::options::Options, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::elab::tactic::simp::SimpConfigWithOptions via lean_types::monad::TacticM<'_>;
@@ -6297,6 +6307,13 @@ lean_obj::export! {
     pending lean_elab_tactic_treetacattr_pending;
     port "_private.Lean.Elab.Tactic.TreeTacAttr.0.Std.Internal.initFn._@.Lean.Elab.Tactic.TreeTacAttr.1721268732._hygCtx._hyg.2" = crate::simp_attr_startup::init_fn_tree_tac_ext {
         fn l___private_Lean_Elab_Tactic_TreeTacAttr_0__Std_Internal_initFn_00___x40_Lean_Elab_Tactic_TreeTacAttr_1721268732____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_splitif_pending;
+    port "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.4163081528._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_split {
+        fn l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_SplitIf_4163081528____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 
