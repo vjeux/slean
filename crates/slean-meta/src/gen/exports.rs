@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d55c015ae0ec6834
+//! ports.txt fingerprint: ce31d58e3b855f72
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -3614,8 +3614,6 @@ lean_obj::export! {
         l_Lean_Meta_Hint_DiffGranularity_word_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Hint.DiffGranularity.word.elim (boxed)
         l_Lean_Meta_Hint_DiffGranularity_word_elim___redArg(O) -> O; // Lean.Meta.Hint.DiffGranularity.word.elim._redArg def (@& TObject) : TObject
         l_Lean_Meta_Hint_DiffGranularity_word_elim___redArg___boxed(O) -> O; // Lean.Meta.Hint.DiffGranularity.word.elim._redArg (boxed)
-        l_Lean_Meta_Hint_mkSuggestionsMessage(O, O, O, u8, O, O) -> O; // Lean.Meta.Hint.mkSuggestionsMessage def (@& Object, TObject, TObject, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Hint_mkSuggestionsMessage___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Hint.mkSuggestionsMessage (boxed)
     ];
     aliases [l_Lean_Meta_Hint_textInsertionWidget, l_Lean_Meta_Hint_tryThisDiffWidget];
     globals [l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1, l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__1___closed__0___boxed__const__1, l___private_Init_While_0__repeatM_erased___at___00Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1_spec__2___redArg___boxed__const__1];
@@ -3656,6 +3654,29 @@ lean_obj::export! {
     }
     port "Lean.Meta.Hint.instToMessageDataSuggestion._lam_0" = crate::inst_globals::lams::hint_to_message_data_suggestion {
         fn l_Lean_Meta_Hint_instToMessageDataSuggestion___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Hint.mkSuggestionsMessage" = crate::hint::exports::mk_suggestions_message {
+        fn l_Lean_Meta_Hint_mkSuggestionsMessage(x0: &lean_obj::LArray<lean_types::lean::meta::hint::Suggestion>, x1: lean_types::init::prelude::Syntax, x2: lean_types::Option<lean_obj::LString>, x3: bool, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Hint_mkSuggestionsMessage___boxed;
+    }
+    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitChars" = crate::hint::exports::split_chars {
+        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitChars(x0: lean_obj::LString) -> lean_obj::LArray<lean_types::Boxed<u32>>;
+    }
+    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.maxDiff" = crate::hint::exports::max_diff {
+        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_maxDiff(x0: lean_obj::LString, x1: lean_obj::LString) -> lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::LString>>;
+    }
+    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinEdits" = crate::hint::exports::join_edits {
+        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinEdits(x0: _ O, x1: &lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::Obj>>) -> lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::LArray<lean_obj::Obj>>>;
+        boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinEdits___boxed;
+        red_arg l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinEdits___redArg(x1 borrowed) boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinEdits___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinCharDiff" = crate::hint::exports::join_char_diff {
+        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinCharDiff(x0: &lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_types::Boxed<u32>>>) -> lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::LString>>;
+        boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinCharDiff___boxed;
+    }
+    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitWordsAux" = crate::hint::exports::split_words_aux {
+        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitWordsAux(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw, x3: lean_obj::LArray<lean_obj::LString>, x4: lean_obj::LArray<lean_obj::LString>) -> lean_types::Prod<lean_obj::LArray<lean_obj::LString>, lean_obj::LArray<lean_obj::LString>>;
+        boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitWordsAux___boxed;
     }
 }
 
@@ -5814,6 +5835,14 @@ lean_obj::export! {
         boxed l_Lean_Meta_instantiateStructDefaultValueFn_x3f___boxed;
         red_arg l_Lean_Meta_instantiateStructDefaultValueFn_x3f___redArg(x1, x2, x3, x4, x6, x7, x8, x9);
     }
+    port "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.sameParams" = crate::structure::exports::eta_struct_same_params {
+        fn l___private_Lean_Meta_Structure_0__Lean_Meta_etaStruct_x3f_sameParams(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Structure_0__Lean_Meta_etaStruct_x3f_sameParams___boxed;
+    }
+    port "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr" = crate::structure::exports::eta_struct_get_projected_expr {
+        fn l___private_Lean_Meta_Structure_0__Lean_Meta_etaStruct_x3f_getProjectedExpr(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: &lean_obj::Nat, x4: lean_types::lean::expr::Expr, x5: &lean_types::Option<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Structure_0__Lean_Meta_etaStruct_x3f_getProjectedExpr___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -6521,45 +6550,6 @@ lean_obj::export! {
     port "Lean.Meta.forEachExpr'" = crate::generic::for_each_expr_prime {
         fn l_Lean_Meta_forEachExpr_x27(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_forEachExpr_x27___redArg(x1, x2, x3, x4, x5);
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_hint_pending;
-    port "Lean.Meta.Hint.mkSuggestionsMessage" = crate::hint::exports::mk_suggestions_message {
-        fn l_Lean_Meta_Hint_mkSuggestionsMessage(x0: &lean_obj::LArray<lean_types::lean::meta::hint::Suggestion>, x1: lean_types::init::prelude::Syntax, x2: lean_types::Option<lean_obj::LString>, x3: bool, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_Hint_mkSuggestionsMessage___boxed;
-    }
-    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitChars" = crate::hint::exports::split_chars {
-        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitChars(x0: lean_obj::LString) -> lean_obj::LArray<lean_types::Boxed<u32>>;
-    }
-    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.maxDiff" = crate::hint::exports::max_diff {
-        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_maxDiff(x0: lean_obj::LString, x1: lean_obj::LString) -> lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::LString>>;
-    }
-    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinEdits" = crate::hint::exports::join_edits {
-        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinEdits(x0: _ O, x1: &lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::Obj>>) -> lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::LArray<lean_obj::Obj>>>;
-        boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinEdits___boxed;
-        red_arg l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinEdits___redArg(x1 borrowed) boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinEdits___redArg___boxed;
-    }
-    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinCharDiff" = crate::hint::exports::join_char_diff {
-        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinCharDiff(x0: &lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_types::Boxed<u32>>>) -> lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::LString>>;
-        boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_joinCharDiff___boxed;
-    }
-    port "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitWordsAux" = crate::hint::exports::split_words_aux {
-        fn l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitWordsAux(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw, x3: lean_obj::LArray<lean_obj::LString>, x4: lean_obj::LArray<lean_obj::LString>) -> lean_types::Prod<lean_obj::LArray<lean_obj::LString>, lean_obj::LArray<lean_obj::LString>>;
-        boxed l___private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_splitWordsAux___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_structure_pending;
-    port "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.sameParams" = crate::structure::exports::eta_struct_same_params {
-        fn l___private_Lean_Meta_Structure_0__Lean_Meta_etaStruct_x3f_sameParams(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Meta_Structure_0__Lean_Meta_etaStruct_x3f_sameParams___boxed;
-    }
-    port "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr" = crate::structure::exports::eta_struct_get_projected_expr {
-        fn l___private_Lean_Meta_Structure_0__Lean_Meta_etaStruct_x3f_getProjectedExpr(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: &lean_obj::Nat, x4: lean_types::lean::expr::Expr, x5: &lean_types::Option<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Meta_Structure_0__Lean_Meta_etaStruct_x3f_getProjectedExpr___boxed;
     }
 }
 
