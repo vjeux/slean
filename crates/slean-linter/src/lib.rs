@@ -33,6 +33,7 @@ pub mod missing_docs;
 pub mod omit;
 pub mod options_startup;
 pub mod persistent_lint_log;
+pub mod rt_helpers;
 pub mod sets;
 pub mod tactic_type_check;
 pub mod unnecessary_seq_focus;

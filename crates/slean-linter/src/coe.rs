@@ -4,13 +4,14 @@
 
 #![forbid(unsafe_code)]
 
+use crate::rt_helpers::{
+    get_info_trees, get_linter_options, get_main_module, log_lint, log_warning_at,
+};
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
-use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
@@ -23,23 +24,7 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-lean_obj::import! {
-    /// `getMainModule` at `CommandElabM`, as compiled `coeLinter` specializes it.
-    fn get_main_module(m: &mut CommandM<'_>) -> Result<Name, Exception> =
-        "l_Lean_getMainModule___at___00Lean_Linter_Coe_coeLinter_spec__0"(m..2);
-    /// `getLinterOptions` at `CommandElabM`, as compiled `coeLinter` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_Coe_coeLinter_spec__1"(m..2);
-    /// `getInfoTrees` at `CommandElabM`, as compiled `coeLinter` specializes it.
-    fn get_info_trees(m: &mut CommandM<'_>) -> Result<PersistentArray<InfoTree>, Exception> =
-        "l_Lean_Elab_getInfoTrees___at___00Lean_Linter_Coe_coeLinter_spec__2"(m..2);
-    /// `logWarningAt` at `CommandElabM`, as compiled `coeLinter` specializes it.
-    fn log_warning_at(m: &mut CommandM<'_>, r#ref: lean_types::init::prelude::Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logWarningAt___at___00Lean_Linter_Coe_coeLinter_spec__5"(r#ref, msg, m..2);
-    /// `logLint` at `CommandElabM`, as compiled `coeLinter` specializes it.
-    fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: lean_types::init::prelude::Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLint___at___00Lean_Linter_Coe_coeLinter_spec__3"(opt, stx, msg, m..2);
-}
+lean_obj::import! {}
 
 lean_obj::global! {
     /// `linter.deprecatedCoercions : Lean.Option Bool`.

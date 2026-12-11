@@ -370,9 +370,16 @@ pub fn log_lint<'a, H: LogM<'a>>(
     log_warning_at(h, stx, m)
 }
 
-/// `getLinterOptions`: the options with `linterSetsExt`'s merged linter sets
-/// (`Options.toLinterOptions`).
+/// `getLinterOptions`: the options with `linterSetsExt`'s merged linter sets.
 pub fn get_linter_options<'a, H: LogM<'a>>(h: &H) -> lean_types::lean::linter::init::LinterOptions {
+    to_linter_options(h, h.log_options())
+}
+
+/// `Options.toLinterOptions o`: `o` with `linterSetsExt`'s merged linter sets.
+pub fn to_linter_options<'a, H: LogM<'a>>(
+    h: &H,
+    o: lean_types::lean::data::options::Options,
+) -> lean_types::lean::linter::init::LinterOptions {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::linter::init::LinterOptionsApi as _;
@@ -394,7 +401,7 @@ pub fn get_linter_options<'a, H: LogM<'a>>(h: &H) -> lean_types::lean::linter::i
         .expect("a LinterSetsState")
         .field(0)
         .clone();
-    lean_types::lean::linter::init::LinterOptions::mk(h.log_options(), merged)
+    lean_types::lean::linter::init::LinterOptions::mk(o, merged)
 }
 
 /// `logLintIf linterOption stx msg`: `logLint` when the option is enabled

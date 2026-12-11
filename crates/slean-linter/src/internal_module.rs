@@ -4,13 +4,12 @@
 
 #![forbid(unsafe_code)]
 
+use crate::rt_helpers::{get_info_trees, get_linter_options, log_lint};
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView};
-use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 
@@ -20,17 +19,7 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `internalModuleLinter` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_InternalModule_internalModuleLinter_spec__0"(m..2);
-    /// `getInfoTrees` at `CommandElabM`, as compiled `internalModuleLinter` specializes it.
-    fn get_info_trees(m: &mut CommandM<'_>) -> Result<PersistentArray<InfoTree>, Exception> =
-        "l_Lean_Elab_getInfoTrees___at___00Lean_Linter_InternalModule_internalModuleLinter_spec__3"(m..2);
-    /// `logLint` at `CommandElabM`, as compiled `internalModuleLinter` specializes it.
-    fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: lean_types::init::prelude::Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLint___at___00Lean_Linter_InternalModule_internalModuleLinter_spec__1"(opt, stx, msg, m..2);
-}
+lean_obj::import! {}
 
 lean_obj::global! {
     /// `linter.coreInternal.internalModule : Lean.Option Bool`.

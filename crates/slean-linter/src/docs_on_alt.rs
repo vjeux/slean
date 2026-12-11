@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use crate::info_util::syntax_find;
+use crate::rt_helpers::{get_linter_options, log_lint};
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
@@ -29,12 +30,6 @@ fn cmd(k: &str) -> Name {
 }
 
 lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `docsOnAlt` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00__private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt_spec__1"(m..2);
-    /// `logLint` at `CommandElabM`, as compiled `docsOnAlt` specializes it.
-    fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLint___at___00__private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt_spec__2"(opt, stx, msg, m..2);
     /// `findInternalDocString? env declName includeBuiltin`.
     fn find_internal_doc_string(env: lean_types::lean::environment::LeanEnvironment, decl: Name, include_builtin: bool) -> Result<lean_types::Option<LString>, lean_types::init::system::io_error::Error> =
         "l_Lean_findInternalDocString_x3f";

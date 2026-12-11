@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::rt_helpers::log_lint;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
@@ -27,9 +28,6 @@ fn cmd_kind(k: &str) -> Name {
 }
 
 lean_obj::import! {
-    /// `logLint` at `CommandElabM`, as compiled code specializes it for `lint`.
-    fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLint___at___00Lean_Linter_MissingDocs_lint_spec__0"(opt, stx, msg, m..2);
     /// `getDocStringText` at `CommandElabM`, as compiled code specializes it for `isEmptyDocString`.
     fn get_doc_string_text(m: &mut CommandM<'_>, stx: Syntax) -> Result<LString, Exception> =
         "l_Lean_getDocStringText___at___00__private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_isEmptyDocString_spec__0"(stx, m..2);

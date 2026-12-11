@@ -4,13 +4,13 @@
 
 #![forbid(unsafe_code)]
 
+use crate::rt_helpers::{get_linter_options, log_lint, to_linter_options};
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView, SourceInfoView, Syntax};
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
@@ -25,16 +25,6 @@ fn name(parts: &[&str]) -> Name {
 }
 
 lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `constructorNameAsVariable` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_constructorNameAsVariable_spec__0"(m..2);
-    /// `Options.toLinterOptions` at `CommandElabM`, as compiled `constructorNameAsVariable`
-    /// specializes it.
-    fn to_linter_options(m: &mut CommandM<'_>, o: lean_types::lean::data::options::Options) -> Result<LinterOptions, Exception> =
-        "l_Lean_Options_toLinterOptions___at___00Lean_Linter_constructorNameAsVariable_spec__2"(o, m..2);
-    /// `logLint` at `CommandElabM`, as compiled `constructorNameAsVariable` specializes it.
-    fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLint___at___00Lean_Linter_constructorNameAsVariable_spec__8"(opt, stx, msg, m..2);
     /// `ti.runMetaM ci x`.
     fn run_meta_m(info: lean_types::lean::elab::info_tree::types::TermInfo, ctx: lean_types::lean::elab::info_tree::types::ContextInfo, x: Obj) -> Result<Obj, IoError> =
         "l_Lean_Elab_TermInfo_runMetaM___redArg";

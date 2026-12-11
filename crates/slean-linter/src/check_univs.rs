@@ -5,16 +5,15 @@
 
 #![forbid(unsafe_code)]
 
+use crate::rt_helpers::{get_info_trees, get_linter_options, log_lint_if};
 use lean_containers::hash_map::raw;
 use lean_containers::key::Key;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView};
-use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
@@ -28,15 +27,6 @@ fn name(parts: &[&str]) -> Name {
 }
 
 lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `checkUnivsLinter` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_CheckUnivs_checkUnivsLinter_spec__0"(m..2);
-    /// `getInfoTrees` at `CommandElabM`, as compiled `checkUnivsLinter` specializes it.
-    fn get_info_trees(m: &mut CommandM<'_>) -> Result<PersistentArray<InfoTree>, Exception> =
-        "l_Lean_Elab_getInfoTrees___at___00Lean_Linter_CheckUnivs_checkUnivsLinter_spec__8"(m..2);
-    /// `logLintIf` at `CommandElabM`, as compiled `checkUnivsLinter` specializes it.
-    fn log_lint_if(m: &mut CommandM<'_>, opt: Obj, stx: lean_types::init::prelude::Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLintIf___at___00Lean_Linter_CheckUnivs_checkUnivsLinter_spec__2"(opt, stx, msg, m..2);
     /// `getNewDecls t`.
     fn get_new_decls(t: InfoTree) -> lean_types::List<Name> = "l_Lean_Linter_getNewDecls";
 }

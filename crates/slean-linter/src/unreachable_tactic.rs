@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::rt_helpers::{get_info_trees, get_linter_options, log_lint_if};
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::hash_set::HashSetExt;
 use lean_containers::persistent_array::PersistentArrayExt;
@@ -13,8 +14,6 @@ use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeView, InfoView};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::linter::init::LinterOptions;
-use lean_types::lean::message::MessageData;
 use lean_types::lean::syntax::Range;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
@@ -30,17 +29,7 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `unreachableTacticLinter` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter_spec__1"(m..2);
-    /// `getInfoTrees` at `CommandElabM`.
-    fn get_info_trees(m: &mut CommandM<'_>) -> Result<PersistentArray<InfoTree>, Exception> =
-        "l_Lean_Elab_getInfoTrees___at___00Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter_spec__5"(m..2);
-    /// `logLintIf` at `CommandElabM`.
-    fn log_lint_if(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLintIf___at___00Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter_spec__2"(opt, stx, msg, m..2);
-}
+lean_obj::import! {}
 
 lean_obj::global! {
     /// `linter.extra.unreachableTactic : Lean.Option Bool`.
