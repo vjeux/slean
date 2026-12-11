@@ -126,9 +126,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Data_HashMap, runtime_initialize_Lean_Declaration, runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_System_IO, runtime_initialize_Std_Internal_Parsec_String, runtime_initialize_Lean_Data_Json_Parser] meta [];
     forward [
-        l_List_toString___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseItem_spec__1(O) -> O; // List.toString._at_._private.LeanExport.Parse.0.LeanExport.Parse.parseItem.spec_1 def (@& TObject) : Object
-        l_List_toString___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseItem_spec__1___boxed(O) -> O; // List.toString._at_._private.LeanExport.Parse.0.LeanExport.Parse.parseItem.spec_1 (boxed)
-        l_Std_DHashMap_Internal_Raw_u2080_insert___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseAxiomInfo_spec__1___redArg(O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.insert._at_._private.LeanExport.Parse.0.LeanExport.Parse.parseAxiomInfo.spec_1._redArg def (Object, TObject, TObject) : Object
     ];
     aliases [];
     globals [l_LeanExport_instInhabitedExportedEnv, l_LeanExport_instInhabitedExportedEnv_default];
