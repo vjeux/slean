@@ -14,5 +14,6 @@ pub mod reify;
 pub mod search;
 pub mod struct_id;
 pub mod to_expr;
+pub mod types;
 pub mod var;
 pub mod var_rename;
