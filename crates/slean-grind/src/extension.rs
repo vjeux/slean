@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Extension.lean`, its state updates:
 //! `CasesTypes.insert`, `SymbolPriorities.insert`, `ExtensionState.addEntry` (run for every
 //! `[grind]` entry when an environment extension is imported or extended) and
-//! `throwNotMarkedWithGrindAttribute`. `mkExtension` (the extension's registration) stays Lean's.
+//! `throwNotMarkedWithGrindAttribute`, and `mkExtension` (the extension's registration).
 //!
 //! Safe code over lean-types views and lean-containers; entries from export!.
 
@@ -102,4 +102,91 @@ pub fn throw_not_marked_with_grind_attribute(m: &mut CoreM<'_>, decl_name: Name)
     let r = m.ref_();
     let msg = m.add_message_context(msg)?;
     Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+lean_obj::import! {
+    /// `ExtensionState.addEntry` as a closure (the entry is Rust's).
+    pap fn add_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_ExtensionState_addEntry" / 2;
+    /// `mkExtension`'s `exportEntry?` (`_lam_0`).
+    pap fn export_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__0___boxed" / 2;
+    /// `mkExtension`'s `finalizeImport` (`_lam_1`, `id`).
+    pap fn finalize_import_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__1___boxed" / 1;
+}
+
+/// `({} : ExtensionState)`: every table empty.
+fn empty_extension_state() -> ExtensionState {
+    use lean_containers::TreeSetExt as _;
+    use lean_types::lean::meta::tactic::grind::theorems::TheoremsApi as _;
+    let phm = || PersistentHashMap::<Name, Obj>::empty().into_obj();
+    let theorems = || Theorems::<Obj>::mk(phm(), phm(), phm(), phm());
+    ExtensionState::mk(
+        CasesTypes::from_obj(phm()),
+        phm(),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        Theorems::from_obj(theorems().into_obj()),
+        Theorems::from_obj(theorems().into_obj()),
+    )
+}
+
+/// `mkExtension`'s `exportEntry?` (`_lam_0`): an annotation on a private declaration only in the
+/// private part of the `.olean`, others uniformly.
+pub fn mk_extension_lam_0(_env: &Obj, e: Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheoremApi as _, InjectiveTheoremApi as _,
+    };
+    use lean_types::lean::meta::tactic::grind::theorems::OriginView;
+    let entry = Entry::from_obj(e.clone());
+    let origin_decl = |o: &lean_types::lean::meta::tactic::grind::theorems::Origin| match o.view() {
+        OriginView::Decl { decl_name } => decl_name.clone(),
+        _ => lean_calls::init::prelude::panic::<Name>(
+            &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+            lean_obj::LString::new(
+                "PANIC at Lean.Meta.Grind.mkExtension Lean.Meta.Tactic.Grind.Extension:203:17: unreachable code has been reached",
+            ),
+        ),
+    };
+    let decl_name = match entry.view() {
+        EntryView::Inj { thm } => origin_decl(thm.origin()),
+        EntryView::Ematch { thm } => origin_decl(thm.origin()),
+        EntryView::Ext { decl_name } | EntryView::FunCC { decl_name } => decl_name.clone(),
+        EntryView::Cases { decl_name, .. } => decl_name.clone(),
+        EntryView::_Phantom(..) => unreachable!(),
+    };
+    let some_e = || lean_types::Option::<Obj>::some(e.clone());
+    if lean_calls::lean::private_name::is_private_name(&decl_name) {
+        OLeanEntries::mk(
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            some_e(),
+        )
+        .into_obj()
+    } else {
+        OLeanEntries::mk(some_e(), some_e(), some_e()).into_obj()
+    }
+}
+
+/// `mkExtension`'s `finalizeImport` (`_lam_1`): `id`.
+pub fn mk_extension_lam_1(s: &Obj) -> Obj {
+    s.clone()
+}
+
+/// `mkExtension name`: the `[grind]` extension registered as a simple scoped environment
+/// extension over `ExtensionState.addEntry` from the empty state, annotations on private
+/// declarations exported privately.
+pub fn mk_extension(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::scoped_env_extension::{
+        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
+    };
+    let descr = SimpleScopedEnvExtensionDescr::<Entry, ExtensionState>::mk(
+        name,
+        add_entry_closure().into_obj(),
+        empty_extension_state(),
+        finalize_import_closure().into_obj(),
+        export_entry_closure().into_obj(),
+        false,
+        false,
+        lean_types::Option::none(),
+    );
+    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(descr)
 }
