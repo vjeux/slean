@@ -79,6 +79,46 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .lines()
         .filter_map(|l| parse_summary(l.split_once(' ')?.1))
         .collect();
+    // spec 004 FR16: the landing gates the lander's unions carried (`gates: <holder> PASS
+    // p/f/o W s, …` in lander-summary lines, from each submit): count, verdicts, wall times.
+    let mut gate_walls: Vec<u64> = vec![];
+    let (mut gate_pass, mut gate_fail, mut gate_none) = (0usize, 0usize, 0usize);
+    for l in log.lines().filter(|l| l.contains("lander-summary: ")) {
+        let Some((_, gates)) = l.split_once("; gates: ") else {
+            continue;
+        };
+        for g in gates.split(", ") {
+            let w: Vec<&str> = g.split_whitespace().collect();
+            match w.get(1).copied() {
+                Some("PASS") => gate_pass += 1,
+                Some("FAIL") => gate_fail += 1,
+                _ => {
+                    gate_none += 1;
+                    continue;
+                }
+            }
+            if let Some(s) = w.get(3).and_then(|s| s.parse::<u64>().ok()) {
+                gate_walls.push(s);
+            }
+        }
+    }
+    if gate_pass + gate_fail + gate_none > 0 {
+        gate_walls.sort_unstable();
+        let pct = |p: usize| {
+            gate_walls
+                .get((gate_walls.len().saturating_sub(1)) * p / 100)
+                .copied()
+                .unwrap_or(0)
+        };
+        println!(
+            "landing gates carried by submits: {} PASS, {} FAIL, {} none recorded; wall median {} s, p90 {} s",
+            gate_pass,
+            gate_fail,
+            gate_none,
+            pct(50),
+            pct(90)
+        );
+    }
     let rows: Vec<(u64, String, u64, u64, String)> = log
         .lines()
         .filter_map(|l| {

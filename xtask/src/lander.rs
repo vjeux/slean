@@ -42,12 +42,15 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
         let _ = git(
             &dir,
             &[
+                // Pattern refspecs with --prune: a landed (deleted) branch disappears locally too (an
+                // exact refspec for a missing branch failed the whole fetch, IR Dec 10).
                 "fetch",
                 "-q",
+                "--prune",
                 "origin",
                 "+refs/heads/main:refs/remotes/origin/main",
-                &format!("+refs/heads/land/{h}:refs/remotes/origin/land/{h}"),
-                &format!("+refs/heads/bounced/{h}:refs/remotes/origin/bounced/{h}"),
+                "+refs/heads/land/*:refs/remotes/origin/land/*",
+                "+refs/heads/bounced/*:refs/remotes/origin/bounced/*",
             ],
         );
         let (b, msg) = git(
@@ -76,6 +79,37 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
         &dir,
         &["push", "origin", &format!(":refs/heads/bounced/{h}")],
     );
+    // spec 004 FR16: the tree's last landing gate (target/landing-gate.txt, when it tested these
+    // sources) rides to the lander's summary as `gate/<holder>`: a commit (HEAD's tree) whose
+    // message is the verdict line and the tip it was submitted with. No gate is enforced.
+    let gate = std::fs::read_to_string(dir.join("target/landing-gate.txt")).unwrap_or_default();
+    let key = crate::util::source_key(&dir).unwrap_or_default();
+    let gate = if !gate.is_empty() && gate.contains(&format!("source={key} ")) {
+        gate.trim().to_string()
+    } else {
+        "none recorded for these sources".to_string()
+    };
+    let tip = git(&dir, &["rev-parse", "HEAD"])?.1.trim().to_string();
+    if let Ok((true, c)) = git(
+        &dir,
+        &[
+            "commit-tree",
+            "HEAD^{tree}",
+            "-m",
+            &format!("landing gate: {gate}\ntip: {tip}"),
+        ],
+    ) {
+        let _ = git(
+            &dir,
+            &[
+                "push",
+                "-f",
+                "origin",
+                &format!("{}:refs/heads/gate/{h}", c.trim()),
+            ],
+        );
+    }
+    println!("submit: landing gate: {gate}");
     println!("submit: HEAD is on land/{h}; the lander lands it (cargo xtask submit --status)");
     Ok(())
 }
@@ -96,6 +130,7 @@ fn ready(dir: &Path) -> Result<Vec<Branch>, String> {
             "origin",
             "+refs/heads/main:refs/remotes/origin/main",
             "+refs/heads/land/*:refs/remotes/origin/land/*",
+            "+refs/heads/gate/*:refs/remotes/origin/gate/*",
         ],
     )?;
     let (_, list) = git(
@@ -338,11 +373,53 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         ),
         Err(e) => (false, e.to_string()),
     };
+    // spec 004 FR16: each branch's landing gate as its submit recorded it (gate/<holder>): the
+    // verdict and wall time, and whether it was for the tip being landed.
+    let gates: Vec<String> = set
+        .iter()
+        .map(|b| {
+            let msg = git(
+                dir,
+                &[
+                    "log",
+                    "-1",
+                    "--format=%B",
+                    &format!("origin/gate/{}", b.holder),
+                ],
+            )
+            .ok()
+            .filter(|r| r.0)
+            .map(|r| r.1)
+            .unwrap_or_default();
+            let line = msg
+                .lines()
+                .next()
+                .unwrap_or("")
+                .trim_start_matches("landing gate: ");
+            let field = |k: &str| {
+                line.split_whitespace()
+                    .find_map(|w| w.strip_prefix(&format!("{k}=")).map(String::from))
+            };
+            let same_tip = msg.contains(&format!("tip: {}", b.tip));
+            match (field("verdict"), field("wall_s")) {
+                (Some(v), Some(w)) => format!(
+                    "{} {v} {}/{}/{} {w} s{}",
+                    b.holder,
+                    field("pass").unwrap_or_default(),
+                    field("fail").unwrap_or_default(),
+                    field("other").unwrap_or_default(),
+                    if same_tip { "" } else { " (older tip)" }
+                ),
+                _ => format!("{} none", b.holder),
+            }
+        })
+        .collect();
     let summary = format!(
-        "lander-summary: {} branch(es) ({}); compose {compose_s} s; regenerate {gen_s} s; pre-push {phases}; push {push_s} s; {}",
+        "lander-summary: {} branch(es) ({}); compose {compose_s} s; regenerate {gen_s} s; pre-push {phases}; push {push_s} s; {}; gates: {}",
         set.len(),
         names.join(", "),
-        if ok { "landed" } else { "failed" }
+        if ok { "landed" } else { "failed" },
+        gates.join(", ")
     );
     println!("{summary}");
     crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &summary);

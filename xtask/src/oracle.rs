@@ -736,6 +736,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let var = |k: &str, v: &str| (k.to_string(), v.to_string());
     if a.landing_gate {
+        let t_gate = std::time::Instant::now();
         // spec 004 FR2 (DEC-3: throughput first): the whole corpus in plain mode. `--gate-check
         // MODULES` (a debugging tool) adds check mode on the tests coverage selects for them.
         if bin.is_none() {
@@ -922,8 +923,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 ));
             }
         }
-        return slean_oracle::gate::landing_gate_verdict(&runs)
+        let verdict = slean_oracle::gate::landing_gate_verdict(&runs)
             .map_err(|e| format!("landing gate: {e}"));
+        // spec 004 FR16: the verdict, its counts and wall time, for `cargo xtask submit` to carry
+        // to the lander's summary (target/landing-gate.txt, keyed by the toolchain's sources).
+        if let Some(b) = &bin {
+            record_landing_gate(b, &reports, &verdict, t_gate.elapsed().as_secs());
+        }
+        return verdict;
     }
     if a.corpus == "coverage" {
         // Lean's tests with the coverage build: which tests reach which modules.
@@ -1416,4 +1423,46 @@ mod tests {
         assert!(mods.iter().all(|m| m.starts_with("Mathlib.")));
         assert!(mods.contains(&"Mathlib.Algebra.Order.Floor.Defs".to_string()));
     }
+}
+
+/// spec 004 FR16: records a landing gate's verdict for `cargo xtask submit` (target/landing-gate.txt
+/// in the tree: the toolchain's source key, PASS or FAIL, the plain pass's counts and the gate's
+/// wall time), which carries it to the lander's summary.
+fn record_landing_gate(
+    bin: &std::path::Path,
+    reports: &[(String, slean_oracle::report::Report)],
+    verdict: &Result<(), String>,
+    wall_s: u64,
+) {
+    let source = bin
+        .parent()
+        .and_then(|b| b.parent())
+        .and_then(|tc| std::fs::read_to_string(tc.join(crate::util::BUILD_STAMP)).ok())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v["source"].as_str().map(String::from))
+        .unwrap_or_default();
+    let (mut pass, mut fail, mut other) = (0, 0, 0);
+    if let Some((_, r)) = reports
+        .iter()
+        .find(|(l, _)| l == "plain")
+        .or(reports.first())
+    {
+        for x in &r.results {
+            match x.status {
+                Status::Pass => pass += 1,
+                Status::Fail => fail += 1,
+                _ => other += 1,
+            }
+        }
+    }
+    let unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let line = format!(
+        "source={source} verdict={} pass={pass} fail={fail} other={other} wall_s={wall_s} unix={unix}\n",
+        if verdict.is_ok() { "PASS" } else { "FAIL" }
+    );
+    let path = crate::util::repo_root().join("target/landing-gate.txt");
+    let _ = std::fs::write(path, line);
 }
