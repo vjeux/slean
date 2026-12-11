@@ -998,6 +998,7 @@ Lean.Compiler.LCNF.instInhabitedPass._lam_0 = lcnf::pass_manager::inhabited_pass
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2867675980._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_specialize
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.583794373._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_reuse
 # pending: Lean.Compiler.LCNF.normalizeFVarIds = lcnf::internalize::normalize_fvar_ids
+Lean.Compiler.LCNF.normalizeFVarIds = lcnf::internalize::normalize_fvar_ids
 
 # kernel: forwarded declarations nothing outside their module references (spec 040 FR33, the coordinator's Dec 10 rule)
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.InternalizeM.run

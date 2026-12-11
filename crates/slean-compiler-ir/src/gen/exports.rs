@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0bf4f0e25c5a5394
+//! ports.txt fingerprint: b4f5825e9b8a614e
 
 lean_obj::export! {
     module lean_compiler_borrowedannotation = "Lean.Compiler.BorrowedAnnotation";
@@ -1051,7 +1051,7 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_LLVM_AttributeIndex_AttributeFunctionIndex: u64, l_Lean_LLVM_AttributeIndex_AttributeReturnIndex: u64, l_Lean_LLVM_CodegenFileType_AssemblyFile: u64, l_Lean_LLVM_CodegenFileType_ObjectFile: u64, l_Lean_LLVM_DLLStorageClass_default: u64, l_Lean_LLVM_DLLStorageClass_export: u64, l_Lean_LLVM_DLLStorageClass_import: u64, l_Lean_LLVM_IntPredicate_EQ: u64, l_Lean_LLVM_IntPredicate_NE: u64, l_Lean_LLVM_IntPredicate_UGT: u64, l_Lean_LLVM_Linkage_appending: u64, l_Lean_LLVM_Linkage_availableExternally: u64, l_Lean_LLVM_Linkage_common: u64, l_Lean_LLVM_Linkage_dllExport: u64, l_Lean_LLVM_Linkage_dllImport: u64, l_Lean_LLVM_Linkage_external: u64, l_Lean_LLVM_Linkage_externalWeak: u64, l_Lean_LLVM_Linkage_ghost: u64, l_Lean_LLVM_Linkage_internal: u64, l_Lean_LLVM_Linkage_linkOnceAny: u64, l_Lean_LLVM_Linkage_linkOnceODR: u64, l_Lean_LLVM_Linkage_linkOnceODRAutoHide: u64, l_Lean_LLVM_Linkage_linkerPrivate: u64, l_Lean_LLVM_Linkage_linkerPrivateWeak: u64, l_Lean_LLVM_Linkage_private: u64, l_Lean_LLVM_Linkage_weakAny: u64, l_Lean_LLVM_Linkage_weakODR: u64, l_Lean_LLVM_Visibility_default: u64, l_Lean_LLVM_Visibility_hidden: u64, l_Lean_LLVM_Visibility_protected: u64];
+    scalar_globals [l_Lean_LLVM_AttributeIndex_AttributeFunctionIndex: u64, l_Lean_LLVM_AttributeIndex_AttributeReturnIndex: u64, l_Lean_LLVM_CodegenFileType_AssemblyFile: u64, l_Lean_LLVM_CodegenFileType_ObjectFile: u64, l_Lean_LLVM_IntPredicate_EQ: u64, l_Lean_LLVM_IntPredicate_NE: u64, l_Lean_LLVM_IntPredicate_UGT: u64];
     port "Lean.LLVM.Value.isNull" = crate::compiler::ir::llvm_bindings::value_is_null {
         fn l_Lean_LLVM_Value_isNull(x0: usize, x1: usize) -> bool;
         boxed l_Lean_LLVM_Value_isNull___boxed;
@@ -1121,6 +1121,29 @@ lean_obj::export! {
         fn l_Lean_LLVM_constIntUnsigned(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
         boxed l_Lean_LLVM_constIntUnsigned___boxed;
     }
+    global l_Lean_LLVM_Visibility_default: u64 = crate::compiler::ir::llvm_bindings::visibility_default;
+    global l_Lean_LLVM_Visibility_hidden: u64 = crate::compiler::ir::llvm_bindings::visibility_hidden;
+    global l_Lean_LLVM_Visibility_protected: u64 = crate::compiler::ir::llvm_bindings::visibility_protected;
+    global l_Lean_LLVM_DLLStorageClass_default: u64 = crate::compiler::ir::llvm_bindings::dll_storage_class_default;
+    global l_Lean_LLVM_DLLStorageClass_import: u64 = crate::compiler::ir::llvm_bindings::dll_storage_class_import;
+    global l_Lean_LLVM_DLLStorageClass_export: u64 = crate::compiler::ir::llvm_bindings::dll_storage_class_export;
+    global l_Lean_LLVM_Linkage_external: u64 = crate::compiler::ir::llvm_bindings::linkage_external;
+    global l_Lean_LLVM_Linkage_availableExternally: u64 = crate::compiler::ir::llvm_bindings::linkage_available_externally;
+    global l_Lean_LLVM_Linkage_linkOnceAny: u64 = crate::compiler::ir::llvm_bindings::linkage_link_once_any;
+    global l_Lean_LLVM_Linkage_linkOnceODR: u64 = crate::compiler::ir::llvm_bindings::linkage_link_once_odr;
+    global l_Lean_LLVM_Linkage_linkOnceODRAutoHide: u64 = crate::compiler::ir::llvm_bindings::linkage_link_once_odr_auto_hide;
+    global l_Lean_LLVM_Linkage_weakAny: u64 = crate::compiler::ir::llvm_bindings::linkage_weak_any;
+    global l_Lean_LLVM_Linkage_weakODR: u64 = crate::compiler::ir::llvm_bindings::linkage_weak_odr;
+    global l_Lean_LLVM_Linkage_appending: u64 = crate::compiler::ir::llvm_bindings::linkage_appending;
+    global l_Lean_LLVM_Linkage_internal: u64 = crate::compiler::ir::llvm_bindings::linkage_internal;
+    global l_Lean_LLVM_Linkage_private: u64 = crate::compiler::ir::llvm_bindings::linkage_private;
+    global l_Lean_LLVM_Linkage_dllImport: u64 = crate::compiler::ir::llvm_bindings::linkage_dll_import;
+    global l_Lean_LLVM_Linkage_dllExport: u64 = crate::compiler::ir::llvm_bindings::linkage_dll_export;
+    global l_Lean_LLVM_Linkage_externalWeak: u64 = crate::compiler::ir::llvm_bindings::linkage_external_weak;
+    global l_Lean_LLVM_Linkage_ghost: u64 = crate::compiler::ir::llvm_bindings::linkage_ghost;
+    global l_Lean_LLVM_Linkage_common: u64 = crate::compiler::ir::llvm_bindings::linkage_common;
+    global l_Lean_LLVM_Linkage_linkerPrivate: u64 = crate::compiler::ir::llvm_bindings::linkage_linker_private;
+    global l_Lean_LLVM_Linkage_linkerPrivateWeak: u64 = crate::compiler::ir::llvm_bindings::linkage_linker_private_weak;
 }
 
 lean_obj::export! {
@@ -2285,33 +2308,6 @@ lean_obj::export! {
         fn l_Lean_Compiler_hasWeakSpecializeAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Compiler_hasWeakSpecializeAttribute___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_compiler_ir_llvmbindings_pending;
-    global l_Lean_LLVM_Visibility_default: u64 = crate::compiler::ir::llvm_bindings::visibility_default;
-    global l_Lean_LLVM_Visibility_hidden: u64 = crate::compiler::ir::llvm_bindings::visibility_hidden;
-    global l_Lean_LLVM_Visibility_protected: u64 = crate::compiler::ir::llvm_bindings::visibility_protected;
-    global l_Lean_LLVM_DLLStorageClass_default: u64 = crate::compiler::ir::llvm_bindings::dll_storage_class_default;
-    global l_Lean_LLVM_DLLStorageClass_import: u64 = crate::compiler::ir::llvm_bindings::dll_storage_class_import;
-    global l_Lean_LLVM_DLLStorageClass_export: u64 = crate::compiler::ir::llvm_bindings::dll_storage_class_export;
-    global l_Lean_LLVM_Linkage_external: u64 = crate::compiler::ir::llvm_bindings::linkage_external;
-    global l_Lean_LLVM_Linkage_availableExternally: u64 = crate::compiler::ir::llvm_bindings::linkage_available_externally;
-    global l_Lean_LLVM_Linkage_linkOnceAny: u64 = crate::compiler::ir::llvm_bindings::linkage_link_once_any;
-    global l_Lean_LLVM_Linkage_linkOnceODR: u64 = crate::compiler::ir::llvm_bindings::linkage_link_once_odr;
-    global l_Lean_LLVM_Linkage_linkOnceODRAutoHide: u64 = crate::compiler::ir::llvm_bindings::linkage_link_once_odr_auto_hide;
-    global l_Lean_LLVM_Linkage_weakAny: u64 = crate::compiler::ir::llvm_bindings::linkage_weak_any;
-    global l_Lean_LLVM_Linkage_weakODR: u64 = crate::compiler::ir::llvm_bindings::linkage_weak_odr;
-    global l_Lean_LLVM_Linkage_appending: u64 = crate::compiler::ir::llvm_bindings::linkage_appending;
-    global l_Lean_LLVM_Linkage_internal: u64 = crate::compiler::ir::llvm_bindings::linkage_internal;
-    global l_Lean_LLVM_Linkage_private: u64 = crate::compiler::ir::llvm_bindings::linkage_private;
-    global l_Lean_LLVM_Linkage_dllImport: u64 = crate::compiler::ir::llvm_bindings::linkage_dll_import;
-    global l_Lean_LLVM_Linkage_dllExport: u64 = crate::compiler::ir::llvm_bindings::linkage_dll_export;
-    global l_Lean_LLVM_Linkage_externalWeak: u64 = crate::compiler::ir::llvm_bindings::linkage_external_weak;
-    global l_Lean_LLVM_Linkage_ghost: u64 = crate::compiler::ir::llvm_bindings::linkage_ghost;
-    global l_Lean_LLVM_Linkage_common: u64 = crate::compiler::ir::llvm_bindings::linkage_common;
-    global l_Lean_LLVM_Linkage_linkerPrivate: u64 = crate::compiler::ir::llvm_bindings::linkage_linker_private;
-    global l_Lean_LLVM_Linkage_linkerPrivateWeak: u64 = crate::compiler::ir::llvm_bindings::linkage_linker_private_weak;
 }
 
 lean_obj::export! {

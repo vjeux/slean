@@ -1976,33 +1976,33 @@ Lean.Meta.Grind.normalizeImp = normalizer::normalize_imp
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.resolved.elim._redArg
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.instBEqSplitStatus.beq
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.instReprSplitStatus.repr
-# pending: Lean.Meta.Grind.getNumDigitsForAnchors = split_anchor::entry_get_num_digits_for_anchors
-# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_0 = theorem_like::ematch_get_symbols
-# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_1 = theorem_like::ematch_set_symbols
-# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_2 = theorem_like::ematch_get_origin
-# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_3 = theorem_like::ematch_get_proof
-# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_4 = theorem_like::ematch_get_level_params
-# pending: Lean.Meta.Grind.instTheoremLikeEMatchTheorem = theorem_like::inst_theorem_like_ematch_theorem
-# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_0 = theorem_like::inj_get_symbols
-# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_1 = theorem_like::inj_set_symbols
-# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_2 = theorem_like::inj_get_origin
-# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_3 = theorem_like::inj_get_proof
-# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_4 = theorem_like::inj_get_level_params
-# pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem = theorem_like::inst_theorem_like_injective_theorem
-# pending: _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.detectGeneralizedPatterns? = emt_eq::entry_detect_generalized_patterns_q
-# pending: Lean.Meta.Grind.instBEqCongrTheoremCacheKey._lam_0 = types_misc::congr_key_beq
-# pending: Lean.Meta.Grind.instHashableCongrTheoremCacheKey._lam_0 = types_misc::congr_key_hash
-# pending: Lean.Meta.Grind.instBEqCongrTheoremCacheKey = types_misc::inst_beq_congr_theorem_cache_key
-# pending: Lean.Meta.Grind.instHashableCongrTheoremCacheKey = types_misc::inst_hashable_congr_theorem_cache_key
-# pending: Lean.Meta.Grind.instBEqSplitInfo = types_misc::inst_beq_split_info
-# pending: Lean.Meta.Grind.instHashableSplitInfo = types_misc::inst_hashable_split_info
-# pending: Lean.Meta.Grind.instHashablePreInstance._lam_1 = types_ematch::pre_instance_hash
-# pending: Lean.Meta.Grind.instBEqPreInstance._lam_1 = types_ematch::pre_instance_beq
-# pending: Lean.Meta.Grind.instHashablePreInstance = types_ematch::inst_hashable_pre_instance
-# pending: Lean.Meta.Grind.instBEqPreInstance = types_ematch::inst_beq_pre_instance
-# pending: Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr = arith::linear::var::poly_denote_as_int_module_expr
-# pending: Lean.Grind.CommRing.Poly.toIntModuleExpr = arith::linear::var::poly_to_int_module_expr
-# pending: Lean.Meta.Grind.mkLetOfMap = arith::linear::proof::entry_mk_let_of_map
+Lean.Meta.Grind.getNumDigitsForAnchors = split_anchor::entry_get_num_digits_for_anchors
+Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_0 = theorem_like::ematch_get_symbols
+Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_1 = theorem_like::ematch_set_symbols
+Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_2 = theorem_like::ematch_get_origin
+Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_3 = theorem_like::ematch_get_proof
+Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_4 = theorem_like::ematch_get_level_params
+Lean.Meta.Grind.instTheoremLikeEMatchTheorem = theorem_like::inst_theorem_like_ematch_theorem
+Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_0 = theorem_like::inj_get_symbols
+Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_1 = theorem_like::inj_set_symbols
+Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_2 = theorem_like::inj_get_origin
+Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_3 = theorem_like::inj_get_proof
+Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_4 = theorem_like::inj_get_level_params
+Lean.Meta.Grind.instTheoremLikeInjectiveTheorem = theorem_like::inst_theorem_like_injective_theorem
+_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.detectGeneralizedPatterns? = emt_eq::entry_detect_generalized_patterns_q
+Lean.Meta.Grind.instBEqCongrTheoremCacheKey._lam_0 = types_misc::congr_key_beq
+Lean.Meta.Grind.instHashableCongrTheoremCacheKey._lam_0 = types_misc::congr_key_hash
+Lean.Meta.Grind.instBEqCongrTheoremCacheKey = types_misc::inst_beq_congr_theorem_cache_key
+Lean.Meta.Grind.instHashableCongrTheoremCacheKey = types_misc::inst_hashable_congr_theorem_cache_key
+Lean.Meta.Grind.instBEqSplitInfo = types_misc::inst_beq_split_info
+Lean.Meta.Grind.instHashableSplitInfo = types_misc::inst_hashable_split_info
+Lean.Meta.Grind.instHashablePreInstance._lam_1 = types_ematch::pre_instance_hash
+Lean.Meta.Grind.instBEqPreInstance._lam_1 = types_ematch::pre_instance_beq
+Lean.Meta.Grind.instHashablePreInstance = types_ematch::inst_hashable_pre_instance
+Lean.Meta.Grind.instBEqPreInstance = types_ematch::inst_beq_pre_instance
+Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr = arith::linear::var::poly_denote_as_int_module_expr
+Lean.Grind.CommRing.Poly.toIntModuleExpr = arith::linear::var::poly_to_int_module_expr
+Lean.Meta.Grind.mkLetOfMap = arith::linear::proof::entry_mk_let_of_map
 # unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.withoutReportingMVarIssues
 # unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.withProtectedMCtx
 # unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.lookahead
