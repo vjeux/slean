@@ -1091,3 +1091,91 @@ pub fn load_lake_config(env: Obj, log: Obj) -> Obj {
         _ => ok(loaded_lake_config_mk_default(env), log),
     }
 }
+
+// ----- the `DecodeToml` instances over the decoders (from build, Dec 10) -----
+
+lean_obj::import! {
+    pap fn decode_array_or_singleton_pap(alpha: Obj, inst: Obj) -> lean_obj::closure::Closure =
+        "l_Lake_Toml_Value_decodeArrayOrSingleton" / 4;
+    pap fn path_pat_descr_decode_toml_pap() -> lean_obj::closure::Closure = "l_Lake_PathPatDescr_decodeToml" / 2;
+}
+
+/// A `DecodeToml` instance (one field: its `decode`, a function of the value and the error array).
+fn decoder(f: fn(Obj, Obj) -> Obj) -> Obj {
+    lean_obj::closure::Closure::from_fn_with(vec![], 2, move |_, args| f(args[0].clone(), args[1].clone())).into_obj()
+}
+
+/// `instance : DecodeToml Glob := ⟨Glob.decodeToml⟩`.
+pub fn inst_decode_toml_glob() -> Obj {
+    decoder(glob_decode_toml_o)
+}
+
+/// `instance : DecodeToml (Array Glob) := ⟨Value.decodeArrayOrSingleton⟩`.
+pub fn inst_decode_toml_array_glob() -> Obj {
+    decode_array_or_singleton_pap(Obj::boxed(0), inst_decode_toml_glob()).into_obj()
+}
+
+/// `instance : DecodeToml LeanOptionValue := ⟨LeanOptionValue.decodeToml⟩`.
+pub fn inst_decode_toml_lean_option_value() -> Obj {
+    decoder(lean_option_value_decode_toml_o)
+}
+
+/// `instance : DecodeToml LeanOption := ⟨LeanOption.decodeToml⟩`.
+pub fn inst_decode_toml_lean_option() -> Obj {
+    decoder(lean_option_decode_toml_o)
+}
+
+/// `instance : DecodeToml BuildType := ⟨BuildType.decodeToml⟩`.
+pub fn inst_decode_toml_build_type() -> Obj {
+    decoder(build_type_decode_toml_o)
+}
+
+/// `instance : DecodeToml Backend := ⟨Backend.decodeToml⟩`.
+pub fn inst_decode_toml_backend() -> Obj {
+    decoder(backend_decode_toml_o)
+}
+
+/// `instance : DecodeToml (Array LeanOption) := ⟨decodeLeanOptions⟩`.
+pub fn inst_decode_toml_array_lean_option() -> Obj {
+    decoder(decode_lean_options_o)
+}
+
+/// `instance : DecodeToml StdVer := ⟨StdVer.decodeToml⟩`.
+pub fn inst_decode_toml_std_ver() -> Obj {
+    decoder(std_ver_decode_toml_o)
+}
+
+/// `instance : DecodeToml StrPatDescr := ⟨StrPatDescr.decodeToml⟩`.
+pub fn inst_decode_toml_str_pat_descr() -> Obj {
+    decoder(str_pat_descr_decode_toml_o)
+}
+
+/// `instance : DecodeToml PathPatDescr := ⟨PathPatDescr.decodeToml⟩` (the decoder compiled).
+pub fn inst_decode_toml_path_pat_descr() -> Obj {
+    path_pat_descr_decode_toml_pap().into_obj()
+}
+
+/// `instance : DecodeToml PartialBuildKey := ⟨PartialBuildKey.decodeToml⟩`.
+pub fn inst_decode_toml_partial_build_key() -> Obj {
+    decoder(partial_build_key_decode_toml_o)
+}
+
+/// `instance : DecodeToml DependencySrc`: the value's table decoded at its position.
+pub fn inst_decode_toml_dependency_src() -> Obj {
+    decoder(dependency_src_value)
+}
+
+/// `instance : DecodeToml InputVer := ⟨InputVer.decodeToml⟩`.
+pub fn inst_decode_toml_input_ver() -> Obj {
+    decoder(input_ver_decode_toml_o)
+}
+
+/// `instance : DecodeToml Dependency`: the value's table decoded at its position.
+pub fn inst_decode_toml_dependency() -> Obj {
+    decoder(dependency_value)
+}
+
+/// `instance : DecodeToml CacheServiceKind := ⟨CacheServiceKind.decodeToml⟩`.
+pub fn inst_decode_toml_cache_service_kind() -> Obj {
+    decoder(cache_service_kind_decode_toml_o)
+}
