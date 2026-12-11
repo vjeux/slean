@@ -2056,3 +2056,5 @@ Lean.Meta.Grind.mkNormSymTheorems = norm_sym::mk_norm_sym_theorems
 # unreferenced (oracle refscan 9f624d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.maxIterations
 # unreferenced (oracle refscan 9f624d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.mkDenote0
 # unreferenced (oracle refscan 9f624d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.instInhabitedSolverExtensionState
+# pending: Lean.Meta.Grind.mkNormSymMethods = norm_sym::mk_norm_sym_methods
+# pending: Lean.Meta.Grind.mkNormSymDSimpMethods = norm_sym::mk_norm_sym_d_simp_methods

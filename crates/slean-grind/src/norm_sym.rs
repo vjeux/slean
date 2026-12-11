@@ -190,3 +190,149 @@ pub fn mk_norm_sym_theorems(
     }
     Ok(NormSymTheorems::mk(pre, post, dsimp))
 }
+
+lean_obj::import! {
+    /// `Sym.Simp.Simproc.andThen f g` as a closure (`f >> g`, `>>` right-associative).
+    pap fn simproc_and_then(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Simproc_andThen___boxed" / 12;
+    /// `Sym.DSimp.DSimproc.andThen f g` as a closure.
+    pap fn dsimproc_and_then(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_DSimproc_andThen___boxed" / 12;
+    /// `Sym.Simp.simpArith d lhsOnly distrib`.
+    pap fn simp_arith(d: Obj, lhs_only: Obj, distrib: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 13;
+    /// `thms.rewrite d`.
+    pap fn theorems_rewrite(thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 12;
+    /// `Sym.Simp.evalGround config`.
+    pap fn simp_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_evalGround___boxed" / 11;
+    /// `decls.toDSimproc`.
+    pap fn decls_to_dsimproc(decls: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 11;
+    /// `Sym.DSimp.evalGround config`.
+    pap fn dsimp_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_evalGround___boxed" / 11;
+    pap fn sym_simp_beta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_beta___boxed" / 10;
+    pap fn sym_simp_reduce_proj() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_reduceProj___boxed" / 10;
+    pap fn sym_simp_reduce_control() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_reduceControl___boxed" / 10;
+    pap fn sym_simp_exists_prop_domain() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpExistsPropDomain___boxed" / 10;
+    pap fn sym_simp_zeta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_zeta___boxed" / 10;
+    pap fn sym_simp_zeta_delta_all() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_zetaDeltaAll___boxed" / 10;
+    pap fn sym_simp_nat_rel() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpNatRel___boxed" / 10;
+    pap fn sym_discharge_simp_self() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeSimpSelf___boxed" / 10;
+    pap fn sym_dsimp_beta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_beta___boxed" / 10;
+    pap fn sym_dsimp_proj() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_dsimpProj___boxed" / 10;
+    pap fn sym_dsimp_match() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_dsimpMatch___boxed" / 10;
+    pap fn sym_dsimp_zeta() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_zeta___boxed" / 10;
+    pap fn sym_dsimp_zeta_delta_all() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_zetaDeltaAll___boxed" / 10;
+    pap fn erase_m_data() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_eraseMData___boxed" / 10;
+    pap fn pre_match_cond() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_preMatchCond___boxed" / 10;
+    pap fn simp_match_discrs_only() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpMatchDiscrsOnly___boxed" / 10;
+    pap fn push_not() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_pushNot___boxed" / 10;
+    pap fn simp_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpEq___boxed" / 10;
+    pap fn simp_or() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpOr___boxed" / 10;
+    pap fn simp_d_ite() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpDIte___boxed" / 10;
+    pap fn reduce_ctor_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_reduceCtorEq___boxed" / 10;
+    pap fn simp_forall() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpForall___boxed" / 10;
+    pap fn simp_exists() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSym_simpExists___boxed" / 10;
+}
+
+/// `f₁ >> f₂ >> … >> fₙ` over `andThen` (`>>` is right-associative: `f₁ >> (f₂ >> …)`).
+fn chain(and_then: fn(Obj, Obj) -> lean_obj::closure::Closure, fs: Vec<Obj>) -> Obj {
+    let mut it = fs.into_iter().rev();
+    let last = it.next().expect("a non-empty chain");
+    it.fold(last, |acc, f| and_then(f, acc).into_obj())
+}
+
+/// `mkNormSymMethods config thms`: the `Sym.simp` methods approximating the legacy `grind`
+/// normalizer: `pre` erases metadata, simplifies match conditions and discriminants, reduces
+/// (beta, projections, control flow, `∃` over propositions, `zeta`/`zetaDelta` per the
+/// configuration), pushes negations, normalizes arithmetic on the left-hand side and rewrites
+/// with the `↓` theorems; `post` rewrites with the other theorems, evaluates ground terms (bit-vector
+/// literals kept as `OfNat.ofNat`) and applies the `grind` simprocs.
+pub fn mk_norm_sym_methods(
+    config: &lean_types::init::grind::config::Config,
+    thms: lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems,
+) -> lean_types::lean::meta::sym::simp::simp_m::Methods {
+    use lean_types::init::grind::config::ConfigApi as _;
+    use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi as _};
+    use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi as _};
+    use lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheoremsApi as _;
+    let d = sym_discharge_simp_self().into_obj();
+    let mut pre = chain(
+        simproc_and_then,
+        vec![
+            erase_m_data().into_obj(),
+            pre_match_cond().into_obj(),
+            simp_match_discrs_only().into_obj(),
+            sym_simp_beta().into_obj(),
+            sym_simp_reduce_proj().into_obj(),
+            sym_simp_reduce_control().into_obj(),
+            sym_simp_exists_prop_domain().into_obj(),
+        ],
+    );
+    if config.zeta() {
+        pre = simproc_and_then(pre, sym_simp_zeta().into_obj()).into_obj();
+    }
+    if config.zeta_delta() {
+        pre = simproc_and_then(pre, sym_simp_zeta_delta_all().into_obj()).into_obj();
+    }
+    let rest = chain(
+        simproc_and_then,
+        vec![
+            push_not().into_obj(),
+            simp_arith(
+                d.clone(),
+                Obj::boxed(1),
+                Obj::boxed(config.distrib() as usize),
+            )
+            .into_obj(),
+            theorems_rewrite(thms.pre().clone().into_obj(), d.clone()).into_obj(),
+        ],
+    );
+    let pre = simproc_and_then(pre, rest).into_obj();
+    let ground = EvalStepConfig::mk(lean_obj::Nat::from_u64(255), false);
+    let post = chain(
+        simproc_and_then,
+        vec![
+            theorems_rewrite(thms.post().clone().into_obj(), d).into_obj(),
+            simp_eval_ground(ground.into_obj()).into_obj(),
+            sym_simp_nat_rel().into_obj(),
+            simp_eq().into_obj(),
+            simp_or().into_obj(),
+            simp_d_ite().into_obj(),
+            reduce_ctor_eq().into_obj(),
+            simp_forall().into_obj(),
+            simp_exists().into_obj(),
+        ],
+    );
+    Methods::mk(pre, post)
+}
+
+/// `mkNormSymDSimpMethods config thms`: the `Sym.dsimp` methods approximating the legacy `grind`
+/// `dsimp` step: `pre` reduces beta, projections and matches (`zeta`/`zetaDelta` per the
+/// configuration); `post` rewrites with the `rfl` theorems and unfolds, then evaluates ground terms.
+pub fn mk_norm_sym_d_simp_methods(
+    config: &lean_types::init::grind::config::Config,
+    thms: lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems,
+) -> lean_types::lean::meta::sym::d_simp::d_simp_m::Methods {
+    use lean_types::init::grind::config::ConfigApi as _;
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::{Methods, MethodsApi as _};
+    use lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheoremsApi as _;
+    let mut pre = chain(
+        dsimproc_and_then,
+        vec![
+            sym_dsimp_beta().into_obj(),
+            sym_dsimp_proj().into_obj(),
+            sym_dsimp_match().into_obj(),
+        ],
+    );
+    if config.zeta() {
+        pre = dsimproc_and_then(pre, sym_dsimp_zeta().into_obj()).into_obj();
+    }
+    if config.zeta_delta() {
+        pre = dsimproc_and_then(pre, sym_dsimp_zeta_delta_all().into_obj()).into_obj();
+    }
+    // `Sym.DSimp.evalGround` with its default configuration (`maxExponent := 255`, the structure's
+    // single field kept by the representation).
+    let post = dsimproc_and_then(
+        decls_to_dsimproc(thms.dsimp().clone().into_obj()).into_obj(),
+        dsimp_eval_ground(lean_obj::Nat::from_u64(255).into_obj()).into_obj(),
+    )
+    .into_obj();
+    Methods::mk(pre, post)
+}
