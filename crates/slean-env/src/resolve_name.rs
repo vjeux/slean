@@ -596,3 +596,1108 @@ pub mod reserved {
         }
     }
 }
+
+/// `resolveNamespaceCore`, `resolveNamespace` and `resolveUniqueNamespace` (Lean/ResolveName.lean,
+/// over the caller's dictionaries), as the compiled code builds them: each continuation is a
+/// closure of its compiled lambda, exported from here.
+pub mod namespaces {
+    use super::*;
+    use lean_types::ListApi;
+    use lean_types::init::prelude::{
+        ApplicativeApi, BindApi, Monad, MonadApi, MonadRefApi, PreresolvedView, PureApi, Syntax,
+        SyntaxView,
+    };
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::exception::{MonadError, MonadErrorApi};
+    use lean_types::lean::message::MessageData;
+    use lean_types::lean::resolve_name::MonadResolveName;
+
+    lean_obj::import! {
+        pap fn core_lam_0_pap(pure: Obj, x: Obj) -> Closure = "l_Lean_resolveNamespaceCore___redArg___lam__0" / 3;
+        pap fn core_lam_1_pap(env: Obj, ns: Obj, id: Obj, allow_empty: Obj, pure: Obj, inst_monad: Obj, inst_error: Obj, bind: Obj) -> Closure = "l_Lean_resolveNamespaceCore___redArg___lam__1___boxed" / 9;
+        pap fn core_lam_2_pap(env: Obj, id: Obj, allow_empty: Obj, pure: Obj, inst_monad: Obj, inst_error: Obj, bind: Obj, get_open_decls: Obj) -> Closure = "l_Lean_resolveNamespaceCore___redArg___lam__2___boxed" / 9;
+        pap fn core_lam_3_pap(inst_res: Obj, id: Obj, allow_empty: Obj, pure: Obj, inst_monad: Obj, inst_error: Obj, bind: Obj) -> Closure = "l_Lean_resolveNamespaceCore___redArg___lam__3___boxed" / 8;
+        pap fn ns_lam_0_pap() -> Closure = "l_Lean_resolveNamespace___redArg___lam__0" / 1;
+        pap fn ns_lam_1_pap(stx: Obj, with_ref: Obj, r: Obj) -> Closure = "l_Lean_resolveNamespace___redArg___lam__1___boxed" / 4;
+        pap fn unique_lam_0_pap(stx: Obj, to_str: Obj, inst_monad: Obj, inst_error: Obj, pure: Obj) -> Closure = "l_Lean_resolveUniqueNamespace___redArg___lam__0___boxed" / 6;
+        pap fn name_to_string_pap() -> Closure = "l_Lean_Name_instToString___lam__0" / 1;
+    }
+
+    /// `resolveNamespace._closed_0`: `fun | .namespace ns => some ns | _ => none`.
+    static NAMESPACE_OF: LeanLazy<Obj> = LeanLazy::new(|| ns_lam_0_pap().into_obj());
+    /// `resolveUniqueNamespace._closed_0`: `Name`'s `ToString` function.
+    static NAME_TO_STRING: LeanLazy<Obj> = LeanLazy::new(|| name_to_string_pap().into_obj());
+
+    fn pure_of(inst: &Monad<Obj>) -> Obj {
+        inst.to_applicative().to_pure().pure().clone()
+    }
+    fn bind_of(inst: &Monad<Obj>) -> Obj {
+        inst.to_bind().bind().clone()
+    }
+    fn bind(bind: &Obj, x: Obj, k: Closure) -> Obj {
+        Closure::cast_ref(bind).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+    fn pure(pure: &Obj, x: Obj) -> Obj {
+        Closure::cast_ref(pure).apply2(Obj::boxed(0), x)
+    }
+    fn text_msg(s: String) -> MessageData {
+        slean_data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::text(LString::new(&s)),
+        )
+    }
+    fn name_str(n: Name) -> String {
+        lean_calls::init::data::to_string::name::to_string(n, true)
+            .as_str()
+            .to_string()
+    }
+
+    /// `resolveNamespaceCore id allowEmpty`.
+    pub fn resolve_namespace_core(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_error: MonadError<Obj>,
+        id: Name,
+        allow_empty: bool,
+    ) -> Obj {
+        let b = bind_of(&inst_monad);
+        let k = core_lam_3_pap(
+            inst_res.into_obj(),
+            id.into_obj(),
+            Obj::boxed(allow_empty as usize),
+            pure_of(&inst_monad),
+            inst_monad.into_obj(),
+            inst_error.into_obj(),
+            b.clone(),
+        );
+        bind(&b, inst_env.get_env().clone(), k)
+    }
+
+    /// `resolveNamespace stx`: the identifier's preresolved namespaces, else
+    /// `resolveNamespaceCore` at the identifier.
+    pub fn resolve_namespace_m(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_error: MonadError<Obj>,
+        stx: lean_types::init::prelude::TSyntax,
+    ) -> Obj {
+        let stx = Syntax::from_obj(stx.into_obj());
+        let SyntaxView::Ident {
+            val, preresolved, ..
+        } = stx.view()
+        else {
+            let msg = EXPECTED_IDENT.get().clone();
+            return lean_calls::lean::exception::throw_error_at::<Obj>(
+                inst_monad, inst_error, stx, msg,
+            );
+        };
+        let f = Closure::cast_ref(NAMESPACE_OF.get());
+        let nss: Vec<Name> = preresolved
+            .iter()
+            .filter_map(|p| {
+                LOption::<Name>::from_obj(f.apply1(p.clone().into_obj()))
+                    .get()
+                    .cloned()
+            })
+            .collect();
+        if !nss.is_empty() {
+            return pure(&pure_of(&inst_monad), List::from_vec(nss).into_obj());
+        }
+        let val = val.clone();
+        let mref = inst_error.to_monad_ref().clone();
+        let b = bind_of(&inst_monad);
+        let r = resolve_namespace_core(inst_monad, inst_res, inst_env, inst_error, val, false);
+        let k = ns_lam_1_pap(stx.into_obj(), mref.with_ref().clone(), r);
+        bind(&b, mref.get_ref().clone(), k)
+    }
+
+    /// `resolveNamespace._closed_4`: `m!"expected identifier"`.
+    static EXPECTED_IDENT: LeanLazy<MessageData> =
+        LeanLazy::new(|| text_msg("expected identifier".to_string()));
+
+    /// `resolveUniqueNamespace stx`: the one namespace `stx` resolves to.
+    pub fn resolve_unique_namespace(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_error: MonadError<Obj>,
+        stx: lean_types::init::prelude::TSyntax,
+    ) -> Obj {
+        let b = bind_of(&inst_monad);
+        let p = pure_of(&inst_monad);
+        let r = resolve_namespace_m(
+            inst_monad.clone(),
+            inst_res,
+            inst_env,
+            inst_error.clone(),
+            stx.clone(),
+        );
+        let k = unique_lam_0_pap(
+            stx.into_obj(),
+            NAME_TO_STRING.get().clone(),
+            inst_monad.into_obj(),
+            inst_error.into_obj(),
+            p,
+        );
+        bind(&b, r, k)
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun _ => pure x`.
+        pub fn core_lam_0(p: Obj, x: Obj, _unit: Obj) -> Obj {
+            pure(&p, x)
+        }
+        /// `resolveNamespaceCore`'s last step: the namespaces, or "unknown namespace" when there
+        /// are none and `allowEmpty` is false.
+        #[allow(clippy::too_many_arguments)]
+        pub fn core_lam_1(
+            env: Obj,
+            ns: Obj,
+            id: Obj,
+            allow_empty: u8,
+            p: Obj,
+            inst_monad: Obj,
+            inst_error: Obj,
+            b: Obj,
+            open_decls: Obj,
+        ) -> Obj {
+            let id = Name::from_obj(id);
+            let r = super::super::resolve_namespace(
+                LeanEnvironment::from_obj(env),
+                Name::from_obj(ns),
+                List::from_obj(open_decls),
+                id.clone(),
+            );
+            if allow_empty != 0 || r.iter().next().is_some() {
+                return pure(&p, r.into_obj());
+            }
+            let k = core_lam_0_pap(p, r.into_obj());
+            let msg = text_msg(format!("unknown namespace `{}`", name_str(id)));
+            let t = lean_calls::lean::exception::throw_error::<Obj>(
+                Value::from_obj(inst_monad),
+                Value::from_obj(inst_error),
+                msg,
+            );
+            bind(&b, t, k)
+        }
+        /// `resolveNamespaceCore`: `getOpenDecls >>= …`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn core_lam_2(
+            env: Obj,
+            id: Obj,
+            allow_empty: u8,
+            p: Obj,
+            inst_monad: Obj,
+            inst_error: Obj,
+            b: Obj,
+            get_open_decls: Obj,
+            ns: Obj,
+        ) -> Obj {
+            let k = core_lam_1_pap(
+                env,
+                ns,
+                id,
+                Obj::boxed(allow_empty as usize),
+                p,
+                inst_monad,
+                inst_error,
+                b.clone(),
+            );
+            bind(&b, get_open_decls, k)
+        }
+        /// `resolveNamespaceCore`: `getCurrNamespace >>= …`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn core_lam_3(
+            inst_res: Obj,
+            id: Obj,
+            allow_empty: u8,
+            p: Obj,
+            inst_monad: Obj,
+            inst_error: Obj,
+            b: Obj,
+            env: Obj,
+        ) -> Obj {
+            use lean_types::lean::resolve_name::MonadResolveNameApi;
+            let inst_res = MonadResolveName::<Obj>::from_obj(inst_res);
+            let k = core_lam_2_pap(
+                env,
+                id,
+                Obj::boxed(allow_empty as usize),
+                p,
+                inst_monad,
+                inst_error,
+                b.clone(),
+                inst_res.get_open_decls().clone(),
+            );
+            bind(&b, inst_res.get_curr_namespace().clone(), k)
+        }
+        /// `fun | .namespace ns => some ns | _ => none`.
+        pub fn ns_lam_0(p: Obj) -> Obj {
+            use lean_types::init::prelude::Preresolved;
+            match Preresolved::cast_ref(&p).view() {
+                PreresolvedView::Namespace { ns } => LOption::some(ns.clone()).into_obj(),
+                _ => LOption::<Name>::none().into_obj(),
+            }
+        }
+        /// `withRef (replaceRef stx ref) r`.
+        pub fn ns_lam_1(stx: &Obj, with_ref: Obj, r: Obj, ref_: &Obj) -> Obj {
+            let r2 = lean_calls::init::prelude::replace_ref(
+                Syntax::cast_ref(stx),
+                Syntax::cast_ref(ref_),
+            );
+            Closure::cast_ref(&with_ref).apply3(Obj::boxed(0), r2.into_obj(), r)
+        }
+        /// `resolveUniqueNamespace`'s check: one namespace, else "ambiguous namespace".
+        pub fn unique_lam_0(
+            stx: &Obj,
+            _to_str: Obj,
+            inst_monad: Obj,
+            inst_error: Obj,
+            p: Obj,
+            nss: Obj,
+        ) -> Obj {
+            let nss = List::<Name>::from_obj(nss);
+            if nss.len() == 1 {
+                return pure(&p, nss.iter().next().expect("one").clone().into_obj());
+            }
+            let id = lean_calls::init::meta::defs::get_id(
+                lean_types::init::prelude::TSyntax::cast_ref(stx),
+            );
+            let items: Vec<String> = nss.iter().map(|n| name_str(n.clone())).collect();
+            let msg = text_msg(format!(
+                "ambiguous namespace `{}`, possible interpretations: `[{}]`",
+                name_str(id),
+                items.join(", ")
+            ));
+            lean_calls::lean::exception::throw_error::<Obj>(
+                Value::from_obj(inst_monad),
+                Value::from_obj(inst_error),
+                msg,
+            )
+        }
+    }
+}
+
+/// `checkPrivateInPublic` and the monadic `resolveGlobalName` (Lean/ResolveName.lean, over the
+/// caller's dictionaries), as the compiled code builds them: each continuation is a closure of
+/// its compiled lambda, exported from here.
+pub mod global {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::data::options::MonadOptions;
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::message::MessageData;
+
+    lean_obj::global! {
+        /// `KVMap.instValueBool`.
+        pub static INST_VALUE_BOOL: Obj = "l_Lean_KVMap_instValueBool";
+        /// `ResolveName.backward.privateInPublic.warn`.
+        pub static PRIVATE_IN_PUBLIC_WARN: Obj = "l_Lean_ResolveName_backward_privateInPublic_warn";
+    }
+    lean_obj::import! {
+        fn option_get_m(inst_monad: Obj, inst_opts: Obj, inst_val: Obj, opt: Obj) -> Obj = "l_Lean_Option_getM___redArg";
+        fn log_warning(inst_monad: Obj, inst_log: Obj, inst_ctx: Obj, inst_opts: Obj, msg: Obj) -> Obj = "l_Lean_logWarning___redArg";
+        pap fn check_lam_0_pap(env: Obj, pure: Obj, id: Obj, inst_monad: Obj, inst_log: Obj, inst_ctx: Obj, inst_opts: Obj) -> Closure = "l_Lean_checkPrivateInPublic___redArg___lam__0___boxed" / 8;
+        pap fn check_lam_1_pap(pure: Obj, id: Obj, inst_monad: Obj, inst_log: Obj, inst_ctx: Obj, inst_opts: Obj, inst_val: Obj, bind: Obj) -> Closure = "l_Lean_checkPrivateInPublic___redArg___lam__1" / 9;
+        pap fn rgn_lam_0_pap() -> Closure = "l_Lean_resolveGlobalName___redArg___lam__0___boxed" / 1;
+        pap fn rgn_lam_1_pap(pure: Obj, res: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__1" / 3;
+        pap fn rgn_lam_2_pap(enable_log: Obj, pure: Obj, res: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_opts: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, k: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__2___boxed" / 12;
+        pap fn rgn_lam_3_pap(env: Obj, opts: Obj, ns: Obj, id: Obj, pure: Obj, enable_log: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_opts: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, get_env: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__3___boxed" / 15;
+        pap fn rgn_lam_4_pap(env: Obj, opts: Obj, id: Obj, pure: Obj, enable_log: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_opts: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, get_env: Obj, get_open_decls: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__4___boxed" / 15;
+        pap fn rgn_lam_5_pap(inst_res: Obj, env: Obj, id: Obj, pure: Obj, enable_log: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_opts: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, get_env: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__5___boxed" / 14;
+        pap fn rgn_lam_6_pap(inst_opts: Obj, inst_res: Obj, id: Obj, pure: Obj, enable_log: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, get_env: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__6___boxed" / 13;
+    }
+
+    /// `resolveGlobalName._closed_0`: `fun p => isPrivateName p.1`.
+    static IS_PRIVATE_FST: LeanLazy<Obj> = LeanLazy::new(|| rgn_lam_0_pap().into_obj());
+    /// `checkPrivateInPublic._lam_0._closed_1/_3`.
+    static MSG_PRE: LeanLazy<MessageData> = LeanLazy::new(|| {
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "Private declaration `",
+        ))
+    });
+    static MSG_POST: LeanLazy<MessageData> = LeanLazy::new(|| {
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "` accessed publicly; this is allowed only because the `backward.privateInPublic` option is enabled. \n\nDisable `backward.privateInPublic.warn` to silence this warning.",
+        ))
+    });
+
+    fn bind(bind: &Obj, x: Obj, k: Closure) -> Obj {
+        Closure::cast_ref(bind).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+    fn pure(pure: &Obj, x: Obj) -> Obj {
+        Closure::cast_ref(pure).apply2(Obj::boxed(0), x)
+    }
+    fn is_exporting(env: &LeanEnvironment) -> bool {
+        use lean_types::lean::environment::LeanEnvironmentApi;
+        env.is_exporting()
+    }
+
+    /// `checkPrivateInPublic id`: warns about a private declaration accessed publicly.
+    pub fn check_private_in_public(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: lean_types::lean::log::MonadLog<Obj>,
+        inst_ctx: lean_types::lean::message::AddMessageContext<Obj>,
+        id: Name,
+    ) -> Obj {
+        let (inst_log, inst_ctx) = (inst_log.into_obj(), inst_ctx.into_obj());
+        let b = inst_monad.to_bind().bind().clone();
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let k = check_lam_1_pap(
+            p,
+            id.into_obj(),
+            inst_monad.into_obj(),
+            inst_log,
+            inst_ctx,
+            inst_opts.into_obj(),
+            INST_VALUE_BOOL.get().clone(),
+            b.clone(),
+        );
+        bind(&b, inst_env.get_env().clone(), k)
+    }
+
+    /// `resolveGlobalName id enableLog`: `ResolveName.resolveGlobalName` at the current
+    /// environment, options, namespace and open declarations, warning about a private result
+    /// while exporting.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve_global_name_m(
+        inst_monad: Monad<Obj>,
+        inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: lean_types::lean::log::MonadLog<Obj>,
+        inst_ctx: lean_types::lean::message::AddMessageContext<Obj>,
+        id: Name,
+        enable_log: bool,
+    ) -> Obj {
+        let (inst_res, inst_log, inst_ctx) = (
+            inst_res.into_obj(),
+            inst_log.into_obj(),
+            inst_ctx.into_obj(),
+        );
+        let b = inst_monad.to_bind().bind().clone();
+        let get_env = inst_env.get_env().clone();
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let k = rgn_lam_6_pap(
+            inst_opts.into_obj(),
+            inst_res,
+            id.into_obj(),
+            p,
+            Obj::boxed(enable_log as usize),
+            IS_PRIVATE_FST.get().clone(),
+            inst_monad.into_obj(),
+            inst_env.into_obj(),
+            inst_log,
+            inst_ctx,
+            b.clone(),
+            get_env.clone(),
+        );
+        bind(&b, get_env, k)
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+        use lean_types::lean::resolve_name::{MonadResolveName, MonadResolveNameApi};
+
+        /// `checkPrivateInPublic`'s test and warning.
+        #[allow(clippy::too_many_arguments)]
+        pub fn check_lam_0(
+            env: &Obj,
+            p: Obj,
+            id: Obj,
+            inst_monad: Obj,
+            inst_log: Obj,
+            inst_ctx: Obj,
+            inst_opts: Obj,
+            warn: u8,
+        ) -> Obj {
+            let env = LeanEnvironment::cast_ref(env);
+            let id = Name::from_obj(id);
+            if is_exporting(env)
+                && lean_calls::lean::private_name::is_private_name(&id)
+                && warn != 0
+            {
+                let m = MessageData::compose(
+                    MSG_PRE.get().clone(),
+                    slean_data::vocab::message_format::of_const_name_port(id, false),
+                );
+                let m = MessageData::compose(m, MSG_POST.get().clone());
+                return log_warning(inst_monad, inst_log, inst_ctx, inst_opts, m.into_obj());
+            }
+            pure(&p, Obj::boxed(0))
+        }
+        /// `checkPrivateInPublic`: `backward.privateInPublic.warn.getM >>= …`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn check_lam_1(
+            p: Obj,
+            id: Obj,
+            inst_monad: Obj,
+            inst_log: Obj,
+            inst_ctx: Obj,
+            inst_opts: Obj,
+            inst_val: Obj,
+            b: Obj,
+            env: Obj,
+        ) -> Obj {
+            let k = check_lam_0_pap(
+                env,
+                p,
+                id,
+                inst_monad.clone(),
+                inst_log,
+                inst_ctx,
+                inst_opts.clone(),
+            );
+            let w = option_get_m(
+                inst_monad,
+                inst_opts,
+                inst_val,
+                PRIVATE_IN_PUBLIC_WARN.get().clone(),
+            );
+            bind(&b, w, k)
+        }
+        /// `fun p => isPrivateName p.1`.
+        pub fn rgn_lam_0(p: &Obj) -> u8 {
+            let p = Prod::<Name, Obj>::cast_ref(p);
+            lean_calls::lean::private_name::is_private_name(p.fst()) as u8
+        }
+        /// `fun _ => pure res`.
+        pub fn rgn_lam_1(p: Obj, res: Obj, _unit: Obj) -> Obj {
+            pure(&p, res)
+        }
+        /// `resolveGlobalName`'s check of a private result while exporting.
+        #[allow(clippy::too_many_arguments)]
+        pub fn rgn_lam_2(
+            enable_log: u8,
+            p: Obj,
+            res: Obj,
+            pred: Obj,
+            inst_monad: Obj,
+            inst_env: Obj,
+            inst_opts: Obj,
+            inst_log: Obj,
+            inst_ctx: Obj,
+            b: Obj,
+            k: Obj,
+            env: &Obj,
+        ) -> Obj {
+            if enable_log == 0 || !is_exporting(LeanEnvironment::cast_ref(env)) {
+                return pure(&p, res);
+            }
+            let pred = Closure::cast_ref(&pred);
+            let found = List::<Prod<Name, Obj>>::cast_ref(&res)
+                .iter()
+                .find(|x| pred.apply1((*x).clone().into_obj()).unbox().unwrap_or(0) != 0)
+                .map(|x| x.fst().clone());
+            match found {
+                Some(prv) => {
+                    let c = check_private_in_public(
+                        Value::from_obj(inst_monad),
+                        Value::from_obj(inst_env),
+                        Value::from_obj(inst_opts),
+                        Value::from_obj(inst_log),
+                        Value::from_obj(inst_ctx),
+                        prv,
+                    );
+                    Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), c, k)
+                }
+                None => pure(&p, res),
+            }
+        }
+        /// `resolveGlobalName`: the pure resolution, then `getEnv >>= …`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn rgn_lam_3(
+            env: Obj,
+            opts: &Obj,
+            ns: Obj,
+            id: Obj,
+            p: Obj,
+            enable_log: u8,
+            pred: Obj,
+            inst_monad: Obj,
+            inst_env: Obj,
+            inst_opts: Obj,
+            inst_log: Obj,
+            inst_ctx: Obj,
+            b: Obj,
+            get_env: Obj,
+            open_decls: Obj,
+        ) -> Obj {
+            let res = super::super::resolve_global_name(
+                LeanEnvironment::from_obj(env),
+                Options::cast_ref(opts),
+                Name::from_obj(ns),
+                List::from_obj(open_decls),
+                Name::from_obj(id),
+            )
+            .into_obj();
+            let k1 = rgn_lam_1_pap(p.clone(), res.clone());
+            let k = rgn_lam_2_pap(
+                Obj::boxed(enable_log as usize),
+                p,
+                res,
+                pred,
+                inst_monad,
+                inst_env,
+                inst_opts,
+                inst_log,
+                inst_ctx,
+                b.clone(),
+                k1.into_obj(),
+            );
+            bind(&b, get_env, k)
+        }
+        /// `resolveGlobalName`: `getOpenDecls >>= …`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn rgn_lam_4(
+            env: Obj,
+            opts: Obj,
+            id: Obj,
+            p: Obj,
+            enable_log: u8,
+            pred: Obj,
+            inst_monad: Obj,
+            inst_env: Obj,
+            inst_opts: Obj,
+            inst_log: Obj,
+            inst_ctx: Obj,
+            b: Obj,
+            get_env: Obj,
+            get_open_decls: Obj,
+            ns: Obj,
+        ) -> Obj {
+            let k = rgn_lam_3_pap(
+                env,
+                opts,
+                ns,
+                id,
+                p,
+                Obj::boxed(enable_log as usize),
+                pred,
+                inst_monad,
+                inst_env,
+                inst_opts,
+                inst_log,
+                inst_ctx,
+                b.clone(),
+                get_env,
+            );
+            bind(&b, get_open_decls, k)
+        }
+        /// `resolveGlobalName`: `getCurrNamespace >>= …`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn rgn_lam_5(
+            inst_res: Obj,
+            env: Obj,
+            id: Obj,
+            p: Obj,
+            enable_log: u8,
+            pred: Obj,
+            inst_monad: Obj,
+            inst_env: Obj,
+            inst_opts: Obj,
+            inst_log: Obj,
+            inst_ctx: Obj,
+            b: Obj,
+            get_env: Obj,
+            opts: Obj,
+        ) -> Obj {
+            let inst_res = MonadResolveName::<Obj>::from_obj(inst_res);
+            let k = rgn_lam_4_pap(
+                env,
+                opts,
+                id,
+                p,
+                Obj::boxed(enable_log as usize),
+                pred,
+                inst_monad,
+                inst_env,
+                inst_opts,
+                inst_log,
+                inst_ctx,
+                b.clone(),
+                get_env,
+                inst_res.get_open_decls().clone(),
+            );
+            bind(&b, inst_res.get_curr_namespace().clone(), k)
+        }
+        /// `resolveGlobalName`: `getOptions >>= …`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn rgn_lam_6(
+            inst_opts: Obj,
+            inst_res: Obj,
+            id: Obj,
+            p: Obj,
+            enable_log: u8,
+            pred: Obj,
+            inst_monad: Obj,
+            inst_env: Obj,
+            inst_log: Obj,
+            inst_ctx: Obj,
+            b: Obj,
+            get_env: Obj,
+            env: Obj,
+        ) -> Obj {
+            use lean_types::lean::data::options::MonadOptionsApi;
+            let get_options = MonadOptions::<Obj>::cast_ref(&inst_opts)
+                .get_options()
+                .clone();
+            let k = rgn_lam_5_pap(
+                inst_res,
+                env,
+                id,
+                p,
+                Obj::boxed(enable_log as usize),
+                pred,
+                inst_monad,
+                inst_env,
+                inst_opts,
+                inst_log,
+                inst_ctx,
+                b.clone(),
+                get_env,
+            );
+            bind(&b, get_options, k)
+        }
+    }
+}
+
+/// `filterFieldList`, `ensureNoOverload`, `ensureNonAmbiguous`, `resolveGlobalConstCore` and
+/// `resolveGlobalConstNoOverloadCore` (Lean/ResolveName.lean, over the caller's dictionaries),
+/// as the compiled code builds them.
+pub mod consts {
+    use super::*;
+    use lean_types::init::prelude::{
+        ApplicativeApi, BindApi, Monad, MonadApi, MonadRefApi, PureApi, Syntax,
+    };
+    use lean_types::lean::environment::MonadEnv;
+    use lean_types::lean::exception::{MonadError, MonadErrorApi};
+    use lean_types::lean::message::MessageData;
+
+    lean_obj::import! {
+
+        pap fn ffl_lam_1_pap() -> Closure = "l_Lean_filterFieldList___redArg___lam__1___boxed" / 1;
+        pap fn ffl_lam_2_pap(fst: Obj, cs: Obj, pure: Obj) -> Closure = "l_Lean_filterFieldList___redArg___lam__2" / 4;
+        pap fn ffl_lam_3_pap(k: Obj) -> Closure = "l_Lean_filterFieldList___redArg___lam__3" / 2;
+        pap fn ffl_lam_4_pap(inst_monad: Obj, inst_env: Obj, inst_error: Obj, n: Obj, bind: Obj, k: Obj) -> Closure = "l_Lean_filterFieldList___redArg___lam__4" / 7;
+        pap fn core_lam_0_pap(inst_monad: Obj, inst_env: Obj, inst_error: Obj, n: Obj) -> Closure = "l___private_Lean_ResolveName_0__Lean_resolveGlobalConstCore___redArg___lam__0" / 5;
+        pap fn no_overload_lam_0_pap(inst_monad: Obj, inst_error: Obj, n: Obj) -> Closure = "l_Lean_resolveGlobalConstNoOverloadCore___redArg___lam__0" / 4;
+    }
+
+    /// `filterFieldList._closed_1`: `(·.1)` (the filter `_closed_0` runs as Rust).
+    static FST: LeanLazy<Obj> = LeanLazy::new(|| ffl_lam_1_pap().into_obj());
+    /// `ensureNoOverload._closed_2/_4`.
+    static AMBIGUOUS_PRE: LeanLazy<MessageData> = LeanLazy::new(|| {
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "Ambiguous identifier `",
+        ))
+    });
+    static AMBIGUOUS_POST: LeanLazy<MessageData> = LeanLazy::new(|| {
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "`; possible interpretations: ",
+        ))
+    });
+
+    fn bind(bind: &Obj, x: Obj, k: Closure) -> Obj {
+        Closure::cast_ref(bind).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+    fn pure(pure: &Obj, x: Obj) -> Obj {
+        Closure::cast_ref(pure).apply2(Obj::boxed(0), x)
+    }
+    fn mk_const0(n: &Name) -> lean_types::lean::expr::Expr {
+        slean_data::vocab::expr::mk_const(n.clone(), List::nil())
+    }
+
+    /// `filterFieldList n cs`: the candidates without fields, else "unknown constant".
+    pub fn filter_field_list(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_error: MonadError<Obj>,
+        n: Name,
+        cs: List<Prod<Name, List<LString>>>,
+    ) -> Obj {
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let b = inst_monad.to_bind().bind().clone();
+        let kept: Vec<Prod<Name, List<LString>>> = cs
+            .iter()
+            .filter(|c| c.snd().iter().next().is_none())
+            .cloned()
+            .collect();
+        let empty = kept.is_empty();
+        let kept = List::from_vec(kept);
+        let k2 = ffl_lam_2_pap(FST.get().clone(), kept.into_obj(), p);
+        if !empty {
+            return k2.apply1(Obj::boxed(0));
+        }
+        let mref = inst_error.to_monad_ref().clone();
+        let k3 = ffl_lam_3_pap(k2.into_obj());
+        let k4 = ffl_lam_4_pap(
+            inst_monad.into_obj(),
+            inst_env.into_obj(),
+            inst_error.into_obj(),
+            n.into_obj(),
+            b.clone(),
+            k3.into_obj(),
+        );
+        bind(&b, mref.get_ref().clone(), k4)
+    }
+
+    /// `ensureNoOverload n cs`: the one candidate, else "Ambiguous identifier".
+    pub fn ensure_no_overload(
+        inst_monad: Monad<Obj>,
+        inst_error: MonadError<Obj>,
+        n: Name,
+        cs: List<Name>,
+    ) -> Obj {
+        if cs.len() == 1 {
+            let c = cs.iter().next().expect("one").clone();
+            return pure(
+                &inst_monad.to_applicative().to_pure().pure().clone(),
+                c.into_obj(),
+            );
+        }
+        let m = MessageData::compose(
+            AMBIGUOUS_PRE.get().clone(),
+            slean_data::vocab::message::message_of_name(n),
+        );
+        let m = MessageData::compose(m, AMBIGUOUS_POST.get().clone());
+        let items: Vec<MessageData> = cs
+            .iter()
+            .map(|c| slean_data::vocab::message_format::of_expr_port(mk_const0(c)))
+            .collect();
+        let m = MessageData::compose(
+            m,
+            slean_data::vocab::message::message_of_list(List::from_vec(items)),
+        );
+        lean_calls::lean::exception::throw_error::<Obj>(inst_monad, inst_error, m)
+    }
+
+    /// `ensureNonAmbiguous id cs`: the one candidate, else "ambiguous identifier" at `id`.
+    pub fn ensure_non_ambiguous(
+        inst_monad: Monad<Obj>,
+        inst_error: MonadError<Obj>,
+        id: Syntax,
+        cs: List<Name>,
+    ) -> Obj {
+        let mut it = cs.iter();
+        match (it.next(), it.next()) {
+            (None, _) => crate::exports::lean_resolvename::originals::ensure_non_ambiguous(
+                inst_monad, inst_error, id, cs,
+            ),
+            (Some(c), None) => pure(
+                &inst_monad.to_applicative().to_pure().pure().clone(),
+                c.clone().into_obj(),
+            ),
+            _ => {
+                let f = lean_calls::init::data::format::syntax::format_stx(
+                    id.clone(),
+                    LOption::none(),
+                    false,
+                );
+                let s = lean_calls::init::data::format::basic::pretty(
+                    f,
+                    &lean_calls::init::data::format::basic::DEF_WIDTH
+                        .get()
+                        .clone(),
+                    lean_obj::Nat::small(0),
+                    lean_obj::Nat::small(0),
+                );
+                let items: Vec<String> = cs
+                    .iter()
+                    .map(|c| {
+                        lean_calls::lean::expr::dbg_to_string(&mk_const0(c))
+                            .as_str()
+                            .to_string()
+                    })
+                    .collect();
+                let text = format!(
+                    "ambiguous identifier `{}`, possible interpretations: [{}]",
+                    s.as_str(),
+                    items.join(", ")
+                );
+                let msg = slean_data::vocab::message::message_of_format(
+                    lean_types::init::data::format::basic::Format::text(LString::new(&text)),
+                );
+                lean_calls::lean::exception::throw_error_at::<Obj>(inst_monad, inst_error, id, msg)
+            }
+        }
+    }
+
+    /// `resolveGlobalConstCore n` (private): `resolveGlobalName n >>= filterFieldList n`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve_global_const_core(
+        inst_monad: Monad<Obj>,
+        inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: lean_types::lean::data::options::MonadOptions<Obj>,
+        inst_log: lean_types::lean::log::MonadLog<Obj>,
+        inst_ctx: lean_types::lean::message::AddMessageContext<Obj>,
+        inst_error: MonadError<Obj>,
+        n: Name,
+    ) -> Obj {
+        let b = inst_monad.to_bind().bind().clone();
+        let k = core_lam_0_pap(
+            inst_monad.clone().into_obj(),
+            inst_env.clone().into_obj(),
+            inst_error.into_obj(),
+            n.clone().into_obj(),
+        );
+        let r = super::global::resolve_global_name_m(
+            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx, n, true,
+        );
+        bind(&b, r, k)
+    }
+
+    /// `resolveGlobalConstNoOverloadCore n`: `resolveGlobalConstCore n >>= ensureNoOverload n`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve_global_const_no_overload_core(
+        inst_monad: Monad<Obj>,
+        inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: lean_types::lean::data::options::MonadOptions<Obj>,
+        inst_log: lean_types::lean::log::MonadLog<Obj>,
+        inst_ctx: lean_types::lean::message::AddMessageContext<Obj>,
+        inst_error: MonadError<Obj>,
+        n: Name,
+    ) -> Obj {
+        let b = inst_monad.to_bind().bind().clone();
+        let k = no_overload_lam_0_pap(
+            inst_monad.clone().into_obj(),
+            inst_error.clone().into_obj(),
+            n.clone().into_obj(),
+        );
+        let r = resolve_global_const_core(
+            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx, inst_error, n,
+        );
+        bind(&b, r, k)
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun (_, fs) => fs.isEmpty`.
+        pub fn ffl_lam_0(p: &Obj) -> u8 {
+            Prod::<Name, List<LString>>::cast_ref(p)
+                .snd()
+                .iter()
+                .next()
+                .is_none() as u8
+        }
+        /// `(·.1)`.
+        pub fn ffl_lam_1(p: &Obj) -> Obj {
+            Prod::<Name, Obj>::cast_ref(p).fst().clone().into_obj()
+        }
+        /// `fun _ => pure (cs.map (·.1))`.
+        pub fn ffl_lam_2(_fst: Obj, cs: Obj, p: Obj, _unit: Obj) -> Obj {
+            let cs = List::<Prod<Name, Obj>>::from_obj(cs);
+            let v: Vec<Name> = cs.iter().map(|c| c.fst().clone()).collect();
+            pure(&p, List::from_vec(v).into_obj())
+        }
+        /// `fun x => k x`.
+        pub fn ffl_lam_3(k: Obj, x: Obj) -> Obj {
+            Closure::cast_ref(&k).apply1(x)
+        }
+        /// `fun ref => throwUnknownConstantAt ref n >>= k`.
+        pub fn ffl_lam_4(
+            inst_monad: Obj,
+            inst_env: Obj,
+            inst_error: Obj,
+            n: Obj,
+            b: Obj,
+            k: Obj,
+            ref_: Obj,
+        ) -> Obj {
+            let t = lean_calls::lean::exception::throw_unknown_constant_at::<Obj>(
+                Value::from_obj(inst_monad),
+                Value::from_obj(inst_env),
+                Value::from_obj(inst_error),
+                Syntax::from_obj(ref_),
+                Name::from_obj(n),
+            );
+            Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), t, k)
+        }
+        /// `resolveGlobalConstCore`'s `filterFieldList n`.
+        pub fn rgcc_lam_0(inst_monad: Obj, inst_env: Obj, inst_error: Obj, n: Obj, cs: Obj) -> Obj {
+            filter_field_list(
+                Value::from_obj(inst_monad),
+                Value::from_obj(inst_env),
+                Value::from_obj(inst_error),
+                Name::from_obj(n),
+                List::from_obj(cs),
+            )
+        }
+        /// `resolveGlobalConstNoOverloadCore`'s `ensureNoOverload n`.
+        pub fn no_overload_lam_0(inst_monad: Obj, inst_error: Obj, n: Obj, cs: Obj) -> Obj {
+            ensure_no_overload(
+                Value::from_obj(inst_monad),
+                Value::from_obj(inst_error),
+                Name::from_obj(n),
+                List::from_obj(cs),
+            )
+        }
+    }
+}
+
+/// `preprocessSyntaxAndResolve`, `resolveGlobalConst` and `resolveGlobalConstNoOverload`
+/// (Lean/ResolveName.lean, over the caller's dictionaries), as the compiled code builds them.
+pub mod const_stx {
+    use super::*;
+    use lean_types::init::prelude::{
+        ApplicativeApi, BindApi, Monad, MonadApi, MonadRefApi, PreresolvedView, PureApi, Syntax,
+        SyntaxView,
+    };
+    use lean_types::lean::environment::MonadEnv;
+    use lean_types::lean::exception::{MonadError, MonadErrorApi};
+    use lean_types::lean::message::MessageData;
+
+    lean_obj::import! {
+        pap fn pre_lam_0_pap() -> Closure = "l_Lean_preprocessSyntaxAndResolve___redArg___lam__0___boxed" / 1;
+        pap fn pre_lam_1_pap(stx: Obj, with_ref: Obj, r: Obj) -> Closure = "l_Lean_preprocessSyntaxAndResolve___redArg___lam__1___boxed" / 4;
+        pap fn core_pap(ty: Obj, m: Obj, r: Obj, e: Obj, o: Obj, l: Obj, c: Obj, err: Obj) -> Closure = "l___private_Lean_ResolveName_0__Lean_resolveGlobalConstCore" / 9;
+        pap fn no_overload_lam_0_pap(inst_monad: Obj, inst_error: Obj, stx: Obj) -> Closure = "l_Lean_resolveGlobalConstNoOverload___redArg___lam__0" / 4;
+    }
+
+    /// `preprocessSyntaxAndResolve._closed_0`: `fun | .decl n [] => some n | _ => none`.
+    static DECL_OF: LeanLazy<Obj> = LeanLazy::new(|| pre_lam_0_pap().into_obj());
+    /// `resolveNamespace._closed_4`: `m!"expected identifier"`.
+    static EXPECTED_IDENT: LeanLazy<MessageData> = LeanLazy::new(|| {
+        slean_data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::text(LString::new(
+                "expected identifier",
+            )),
+        )
+    });
+
+    /// `preprocessSyntaxAndResolve stx k`: the identifier's preresolved declarations, else `k`
+    /// at the identifier.
+    pub fn preprocess_syntax_and_resolve(
+        inst_monad: Monad<Obj>,
+        inst_error: MonadError<Obj>,
+        stx: Syntax,
+        k: Obj,
+    ) -> Obj {
+        let SyntaxView::Ident {
+            val, preresolved, ..
+        } = stx.view()
+        else {
+            return lean_calls::lean::exception::throw_error_at::<Obj>(
+                inst_monad,
+                inst_error,
+                stx,
+                EXPECTED_IDENT.get().clone(),
+            );
+        };
+        let f = Closure::cast_ref(DECL_OF.get());
+        let decls: Vec<Name> = preresolved
+            .iter()
+            .filter_map(|p| {
+                LOption::<Name>::from_obj(f.apply1(p.clone().into_obj()))
+                    .get()
+                    .cloned()
+            })
+            .collect();
+        if !decls.is_empty() {
+            let p = inst_monad.to_applicative().to_pure().pure().clone();
+            return Closure::cast_ref(&p).apply2(Obj::boxed(0), List::from_vec(decls).into_obj());
+        }
+        let r = Closure::cast_ref(&k).apply1(val.clone().into_obj());
+        let mref = inst_error.to_monad_ref().clone();
+        let kk = pre_lam_1_pap(stx.clone().into_obj(), mref.with_ref().clone(), r);
+        Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            mref.get_ref().clone(),
+            kk.into_obj(),
+        )
+    }
+
+    /// `resolveGlobalConst stx`: `preprocessSyntaxAndResolve stx resolveGlobalConstCore`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve_global_const(
+        inst_monad: Monad<Obj>,
+        inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: lean_types::lean::data::options::MonadOptions<Obj>,
+        inst_log: lean_types::lean::log::MonadLog<Obj>,
+        inst_ctx: lean_types::lean::message::AddMessageContext<Obj>,
+        inst_error: MonadError<Obj>,
+        stx: Syntax,
+    ) -> Obj {
+        let k = core_pap(
+            Obj::boxed(0),
+            inst_monad.clone().into_obj(),
+            inst_res.into_obj(),
+            inst_env.into_obj(),
+            inst_opts.into_obj(),
+            inst_log.into_obj(),
+            inst_ctx.into_obj(),
+            inst_error.clone().into_obj(),
+        );
+        preprocess_syntax_and_resolve(inst_monad, inst_error, stx, k.into_obj())
+    }
+
+    /// `resolveGlobalConstNoOverload stx`: `resolveGlobalConst stx >>= ensureNonAmbiguous stx`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve_global_const_no_overload(
+        inst_monad: Monad<Obj>,
+        inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: lean_types::lean::data::options::MonadOptions<Obj>,
+        inst_log: lean_types::lean::log::MonadLog<Obj>,
+        inst_ctx: lean_types::lean::message::AddMessageContext<Obj>,
+        inst_error: MonadError<Obj>,
+        stx: Syntax,
+    ) -> Obj {
+        let b = inst_monad.to_bind().bind().clone();
+        let k = no_overload_lam_0_pap(
+            inst_monad.clone().into_obj(),
+            inst_error.clone().into_obj(),
+            stx.clone().into_obj(),
+        );
+        let r = resolve_global_const(
+            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx, inst_error, stx,
+        );
+        Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), r, k.into_obj())
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun | .decl n [] => some n | _ => none`.
+        pub fn pre_lam_0(p: &Obj) -> Obj {
+            use lean_types::init::prelude::Preresolved;
+            match Preresolved::cast_ref(p).view() {
+                PreresolvedView::Decl { n, fields } if fields.iter().next().is_none() => {
+                    LOption::some(n.clone()).into_obj()
+                }
+                _ => LOption::<Name>::none().into_obj(),
+            }
+        }
+        /// `withRef (replaceRef stx ref) r`.
+        pub fn pre_lam_1(stx: &Obj, with_ref: Obj, r: Obj, ref_: &Obj) -> Obj {
+            let r2 = lean_calls::init::prelude::replace_ref(
+                Syntax::cast_ref(stx),
+                Syntax::cast_ref(ref_),
+            );
+            Closure::cast_ref(&with_ref).apply3(Obj::boxed(0), r2.into_obj(), r)
+        }
+        /// `resolveGlobalConstNoOverload`'s `ensureNonAmbiguous stx`.
+        pub fn rgcno_lam_0(inst_monad: Obj, inst_error: Obj, stx: Obj, cs: Obj) -> Obj {
+            super::super::consts::ensure_non_ambiguous(
+                Value::from_obj(inst_monad),
+                Value::from_obj(inst_error),
+                Syntax::from_obj(stx),
+                List::from_obj(cs),
+            )
+        }
+    }
+}
