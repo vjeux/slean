@@ -123,11 +123,14 @@ pub fn wait_for_exit(child: &Child) -> IoResult<u32> {
         child,
     )
 }
-lean_obj::import! {
-    /// `panic! msg` in `IpcM` as compiled `shutdown` specializes it: the message, then
-    /// `Inhabited (IpcM _)`'s default (throwing `default : IO.Error`) run on the process.
-    fn shutdown_panic(msg: LString, child: &Child) -> Result<Obj, IoError> =
-        "l_panic___at___00Lean_Lsp_Ipc_shutdown_spec__1"(msg, child);
+/// `panic! msg` in `IpcM` as compiled `shutdown` specializes it: the message (printed as Lean
+/// prints panics), then `Inhabited (IpcM _)`'s default run on the process: `instInhabitedEIO`'s
+/// `throw (default : IO.Error)`.
+fn shutdown_panic(msg: LString, _child: &Child) -> Result<Obj, IoError> {
+    Err(lean_calls::init::prelude::panic_core::<IoError>(
+        lean_calls::init::system::io_error::INST_INHABITED_ERROR.get(),
+        msg,
+    ))
 }
 
 /// `Ipc.shutdown requestNo`: the `shutdown` request, then `exit` once its response arrives (other

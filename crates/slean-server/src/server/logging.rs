@@ -6,6 +6,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Except, ExceptView};
+use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json_rpc::{Message, MessageView, RequestID};
 use lean_types::lean::server::logging::{LogConfig, MessageMethod, MessageMethodView};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
@@ -218,9 +219,43 @@ pub fn write_log_entry(
     let kind = lean_calls::lean::data::json_rpc::of_message(&msg);
     let kind = lean_types::lean::data::json_rpc::MessageKind::from_repr(kind);
     let entry = LogEntry::mk(time, direction, kind, msg);
-    let entry = lean_calls::lean::server::logging::to_json(entry);
+    let entry = log_entry_to_json(entry);
     let entry = lean_calls::lean::data::json::printer::compress(entry);
     lean_calls::init::system::io::handle_put_str_ln(log, entry)?;
     lean_calls::init::system::io::flush(log)?;
     Ok(())
+}
+
+/// `instToJsonLogEntry.toJson e` (derived, private): the object of the entry's time (its ISO 8601
+/// string), direction, kind and message, in that order.
+pub fn log_entry_to_json(e: lean_types::lean::server::logging::LogEntry) -> Json {
+    use lean_types::lean::data::json::basic::JsonApi as _;
+    use lean_types::lean::server::logging::LogEntryApi as _;
+    let pair = |k: &str, v: Json| vec![lean_types::Prod::new(lean_obj::LString::new(k), v)];
+    let time = Json::str(lean_calls::lean_std::time::format::to_iso8601_string(
+        e.time().clone(),
+    ));
+    let direction = lean_calls::lean::data::json_rpc::inst_to_json_message_direction_to_json(
+        e.direction() as u8,
+    );
+    let kind = lean_calls::lean::data::json_rpc::inst_to_json_message_kind_to_json(e.kind() as u8);
+    let msg = Json::from_obj(
+        lean_obj::closure::Closure::cast_ref(
+            lean_calls::lean::data::json_rpc::INST_TO_JSON_MESSAGE
+                .get()
+                .as_obj(),
+        )
+        .apply1(e.msg().clone().into_obj()),
+    );
+    // `mkObj (List.flatten [[time], [direction], [kind], [msg]])`, as the derived instance builds it.
+    let fields: Vec<_> = [
+        pair("time", time),
+        pair("direction", direction),
+        pair("kind", kind),
+        pair("msg", msg),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(fields))
 }

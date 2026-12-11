@@ -2002,6 +2002,17 @@ Lean.Lsp.instLTPosition = data::lsp::inst_lt_position
 Lean.Lsp.instLEPosition = data::lsp::inst_le_position
 Lean.Lsp.instLTRange = data::lsp::inst_lt_range
 Lean.Lsp.instLERange = data::lsp::inst_le_range
+# Lean.Data.Lsp.CancelParams: the derived instances (server's).
+Lean.Lsp.instInhabitedCancelParams.default = data::lsp_cancel_params::inst_inhabited_default
+Lean.Lsp.instInhabitedCancelParams = data::lsp_cancel_params::inst_inhabited
+Lean.Lsp.instBEqCancelParams.beq = data::lsp_cancel_params::beq
+Lean.Lsp.instBEqCancelParams = data::lsp_cancel_params::inst_beq
+_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Lsp.instToJsonCancelParams.toJson.spec_0 = data::lsp_cancel_params::flat_map_tr_go
+Lean.Lsp.instToJsonCancelParams.toJson = data::lsp_cancel_params::to_json
+Lean.Lsp.instToJsonCancelParams = data::lsp_cancel_params::inst_to_json
+Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonCancelParams.fromJson.spec_0 = data::lsp_cancel_params::get_obj_val_as_q
+Lean.Lsp.instFromJsonCancelParams.fromJson = data::lsp_cancel_params::from_json
+Lean.Lsp.instFromJsonCancelParams = data::lsp_cancel_params::inst_from_json
 Lean.JsonRpc.RequestID.ltProp = data::json_rpc::request_id_lt_prop
 Lean.JsonRpc.instLTRequestID = data::json_rpc::inst_lt_request_id
 

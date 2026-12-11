@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b9570fb253aea1e4
+//! ports.txt fingerprint: 6b6d80692bbab939
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -2689,6 +2689,9 @@ lean_obj::export! {
     port "_private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed" = crate::server::logging::is_msg_allowed {
         fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed(x0: &lean_types::lean::server::logging::LogConfig, x1: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::data::json_rpc::RequestID, lean_types::lean::server::logging::MessageMethod>, x2: lean_types::lean::data::json_rpc::Message) -> bool;
         boxed l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed___boxed;
+    }
+    port "_private.Lean.Server.Logging.0.Lean.Server.Logging.instToJsonLogEntry.toJson" = crate::server::logging::log_entry_to_json {
+        fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_instToJsonLogEntry_toJson(x0: lean_types::lean::server::logging::LogEntry) -> lean_types::lean::data::json::basic::Json;
     }
     port "_private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed.method?" = crate::server::logging::is_msg_allowed_method_q {
         fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed_method_x3f(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::data::json_rpc::RequestID, lean_types::lean::server::logging::MessageMethod>, x1: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::server::logging::MessageMethod>;

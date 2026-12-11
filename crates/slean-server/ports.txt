@@ -524,6 +524,7 @@ _private.Lean.Server.Logging.0.Lean.Server.Logging.MessageMethod.all = server::l
 Lean.Server.Logging.messageMethod? = server::logging::message_method_q
 _private.Lean.Server.Logging.0.Lean.Server.Logging.messageId? = server::logging::message_id_q
 _private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed = server::logging::is_msg_allowed
+_private.Lean.Server.Logging.0.Lean.Server.Logging.instToJsonLogEntry.toJson = server::logging::log_entry_to_json
 _private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed.method? = server::logging::is_msg_allowed_method_q
 Lean.Server.Logging.LogConfig.ofLspLogConfig = server::logging::of_lsp_log_config
 Lean.Server.Logging.writeLogEntry = server::logging::write_log_entry
