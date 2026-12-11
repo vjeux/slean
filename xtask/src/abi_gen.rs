@@ -924,18 +924,16 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .flatten()
                     .map(|p| p.lean.clone())
                     .collect();
-                // The alias statics and the globals the initializer computes (spec 016 FR46).
-                let targets: Vec<String> = parts
-                    .aliases
-                    .iter()
-                    .chain(&parts.globals)
-                    .cloned()
-                    .collect();
+                // The alias statics only (spec 016 FR46): a module with a ported global its
+                // initializer computes gets its initializer replaced by `init!` steps (FR22), and
+                // each global left unported then runs on the IR interpreter, which loads the IR of
+                // the module's whole import closure at startup (+776% `lean` startup for
+                // TermElabM's, Dec 11).
                 lean_abi_gen::calls::constants::translate(
                     &mut generated,
                     &ir.decls,
                     &env,
-                    &targets,
+                    &parts.aliases,
                     &ported,
                 );
                 continue;
