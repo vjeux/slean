@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cc664ebbed74e385
+//! ports.txt fingerprint: 5fb0b2c4d18ec898
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -351,6 +351,13 @@ lean_obj::export! {
     port "Lean.mkAttributeImplOfEntry" = crate::attributes::mk_attribute_impl_of_entry {
         fn l_Lean_mkAttributeImplOfEntry(x0: lean_types::lean::attributes::AttributeExtensionOLeanEntry, x1: void) -> eio lean_types::lean::attributes::AttributeImpl;
         boxed l_Lean_mkAttributeImplOfEntry___boxed;
+    }
+    port "_private.Lean.Attributes.0.Lean.AttributeExtension.addImported" = crate::attributes::attribute_extension_add_imported {
+        fn l___private_Lean_Attributes_0__Lean_AttributeExtension_addImported(x0: &lean_obj::LArray<lean_obj::LArray<lean_types::lean::attributes::AttributeExtensionOLeanEntry>>, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_types::lean::attributes::AttributeExtensionState;
+        boxed l___private_Lean_Attributes_0__Lean_AttributeExtension_addImported___boxed;
+    }
+    port "_private.Lean.Attributes.0.Lean.addAttrEntry" = crate::attributes::add_attr_entry {
+        fn l___private_Lean_Attributes_0__Lean_addAttrEntry(x0: lean_types::lean::attributes::AttributeExtensionState, x1: lean_types::Prod<lean_types::lean::attributes::AttributeExtensionOLeanEntry, lean_types::lean::attributes::AttributeImpl>) -> lean_types::lean::attributes::AttributeExtensionState;
     }
     port "Lean.registerAttributeOfBuilder" = crate::attributes::register_attribute_of_builder {
         fn l_Lean_registerAttributeOfBuilder(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_types::List<lean_types::lean::data::kv_map::DataValue>, x4: void) -> eio lean_types::lean::environment::LeanEnvironment;
@@ -4031,6 +4038,30 @@ lean_obj::export! {
     port "_private.Lean.Util.PPExt.0.Lean.PPContext.unrestricted" = crate::pp_ext::pp_context_unrestricted {
         fn l___private_Lean_Util_PPExt_0__Lean_PPContext_unrestricted(x0: lean_types::lean::data::pp_context::PPContext) -> lean_types::lean::data::pp_context::PPContext;
     }
+    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2520900279._hygCtx._hyg.4" = crate::pp_ext_startup::init_fn_pp_raw {
+        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2520900279____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2520900279____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2448793243._hygCtx._hyg.4" = crate::pp_ext_startup::init_fn_pp_raw_show_info {
+        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2448793243____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2448793243____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3942376209._hygCtx._hyg.4" = crate::pp_ext_startup::init_fn_pp_raw_max_depth {
+        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3942376209____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3942376209____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3629515885._hygCtx._hyg.4" = crate::pp_ext_startup::init_fn_pp_raw_on_error {
+        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3629515885____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3629515885____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2" = crate::pp_ext_startup::init_fn_pp_fns_ref {
+        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_491208886____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_491208886____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.1764952756._hygCtx._hyg.2" = crate::pp_ext_startup::init_fn_pp_ext {
+        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_1764952756____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::lean::util::pp_ext::PPFns>;
+        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_1764952756____hygCtx___hyg_2____boxed;
+    }
     port "_private.Lean.Util.PPExt.0.Lean.initFn._lam_0._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2" = crate::pp_ext_startup::init_fn_pp_fns_ref_lam_0 {
         fn l___private_Lean_Util_PPExt_0__Lean_initFn___lam__0_00___x40_Lean_Util_PPExt_491208886____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l___private_Lean_Util_PPExt_0__Lean_initFn___lam__0_00___x40_Lean_Util_PPExt_491208886____hygCtx___hyg_2____boxed;
@@ -4229,34 +4260,6 @@ lean_obj::export! {
     port "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2" = crate::resolve_name_startup::init_fn_reserved_name_predicates_ext {
         fn l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_obj::LArray<lean_obj::Obj>>;
         boxed l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_util_ppext_pending;
-    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2520900279._hygCtx._hyg.4" = crate::pp_ext_startup::init_fn_pp_raw {
-        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2520900279____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2520900279____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2448793243._hygCtx._hyg.4" = crate::pp_ext_startup::init_fn_pp_raw_show_info {
-        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2448793243____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2448793243____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3942376209._hygCtx._hyg.4" = crate::pp_ext_startup::init_fn_pp_raw_max_depth {
-        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3942376209____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
-        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3942376209____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3629515885._hygCtx._hyg.4" = crate::pp_ext_startup::init_fn_pp_raw_on_error {
-        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3629515885____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3629515885____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2" = crate::pp_ext_startup::init_fn_pp_fns_ref {
-        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_491208886____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_491208886____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.1764952756._hygCtx._hyg.2" = crate::pp_ext_startup::init_fn_pp_ext {
-        fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_1764952756____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::lean::util::pp_ext::PPFns>;
-        boxed l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_1764952756____hygCtx___hyg_2____boxed;
     }
 }
 

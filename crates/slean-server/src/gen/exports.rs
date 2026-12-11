@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9053cea8d2c3592a
+//! ports.txt fingerprint: a36b8a2475931ed2
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -991,7 +991,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Server_Completion_CompletionInfoSelection, runtime_initialize_Lean_Server_CodeActions_Basic, runtime_initialize_Lean_Language_Lean_Util] meta [];
     forward [
     ];
-    aliases [l_Lean_Server_FileWorker_importAllUnknownIdentifiersProvider, l_Lean_Server_FileWorker_importUnknownIdentifiersProvider];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -1021,6 +1021,8 @@ lean_obj::export! {
     port "Lean.Server.FileWorker.mkUnknownIdentifierCodeActionData" = crate::server::code_actions::unknown_identifier::exports::mk_unknown_identifier_code_action_data {
         fn l_Lean_Server_FileWorker_mkUnknownIdentifierCodeActionData(x0: lean_types::lean::data::lsp::code_actions::CodeActionParams, x1: lean_types::init::prelude::Name) -> lean_types::lean::server::code_actions::basic::CodeActionResolveData;
     }
+    global l_Lean_Server_FileWorker_importAllUnknownIdentifiersProvider = crate::server::code_actions::unknown_identifier_startup::import_all_unknown_identifiers_provider;
+    global l_Lean_Server_FileWorker_importUnknownIdentifiersProvider = crate::server::code_actions::unknown_identifier_startup::import_unknown_identifiers_provider;
     port "Lean.Server.FileWorker.importAllUnknownIdentifiersCodeAction" = crate::server::code_actions::unknown_identifier::exports::import_all_unknown_identifiers_code_action {
         fn l_Lean_Server_FileWorker_importAllUnknownIdentifiersCodeAction(x0: lean_types::lean::data::lsp::code_actions::CodeActionParams, x1: lean_obj::LString) -> lean_types::lean::data::lsp::code_actions::CodeAction;
     }
@@ -5388,12 +5390,6 @@ lean_obj::export! {
     }
     global l_Lean_Widget_instRpcEncodableGetWidgetsResponse = crate::gen_constants::c_l_lean_widget_instrpcencodablegetwidgetsresponse;
     global l_Lean_Widget_instRpcEncodablePanelWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablepanelwidgetinstance;
-}
-
-lean_obj::export! {
-    pending lean_server_codeactions_unknownidentifier_pending;
-    global l_Lean_Server_FileWorker_importAllUnknownIdentifiersProvider = crate::server::code_actions::unknown_identifier_startup::import_all_unknown_identifiers_provider;
-    global l_Lean_Server_FileWorker_importUnknownIdentifiersProvider = crate::server::code_actions::unknown_identifier_startup::import_unknown_identifiers_provider;
 }
 
 lean_obj::export! {

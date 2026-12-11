@@ -3105,6 +3105,36 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.SMap.iter
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.NameMap.filterMap
 
+# runtime's remaining instances and helpers with no live reference (refscan --module --all --mathlib, Dec 11)
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Syntax.instForInTopDownOfMonad
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Syntax.instForInTopDownOfMonad._redArg
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Syntax.instForInTopDownOfMonad.loop
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Syntax.instForInTopDownOfMonad.loop._redArg
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instHashableLiteral
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instHashableBinderInfo
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprFVarId
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprMVarId
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.instHashable
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.patternRefAnnotationKey
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.SMap.instForMProdOfMonad
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.SMap.instForMProdOfMonad._redArg
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.SMap.instForInProdOfMonad
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.SMap.instForInProdOfMonad._redArg
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprSMap
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprSMap._redArg
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instToExprDeclarationRange
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instToExprDeclarationRanges
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPrefixTreeNode
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPrefixTreeNode._redArg
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPrefixTree
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPrefixTree._redArg
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instEmptyCollectionPrefixTree
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instEmptyCollectionPrefixTree._redArg
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprSSet
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprSSet._redArg
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.forEachModuleInDir
+# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.forEachModuleInDir._redArg
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToFormatDataValue = gen_constants::c_l_lean_insttoformatdatavalue
 Lean.instToFormatKVMap = gen_constants::c_l_lean_insttoformatkvmap

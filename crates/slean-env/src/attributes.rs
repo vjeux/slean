@@ -1782,3 +1782,55 @@ pub mod instance_lams {
         }
     }
 }
+
+/// `AttributeExtension.addImported es` (private; `ImportM`): `attributeMapRef`'s attributes with
+/// each imported entry's implementation (`mkAttributeImplOfEntry`) inserted, in import order;
+/// no new entries.
+pub fn attribute_extension_add_imported(
+    es: &LArray<LArray<lean_types::lean::attributes::AttributeExtensionOLeanEntry>>,
+    _ctx: &lean_types::lean::environment::Context,
+) -> Result<
+    lean_types::lean::attributes::AttributeExtensionState,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::attributes::{
+        AttributeExtensionState, AttributeExtensionStateApi as _, AttributeImplApi as _,
+        AttributeImplCoreApi as _,
+    };
+    let r = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+            .get()
+            .clone(),
+    )
+    .expect("attributeMapRef: an IO.Ref");
+    let mut map = AttrMap::from_obj(r.get());
+    for entries in es.iter() {
+        for entry in entries.iter() {
+            let attr_impl = mk_attribute_impl_of_entry(entry.clone())?;
+            let name = attr_impl.to_attribute_impl_core().name().clone();
+            map = map.insert(name, attr_impl);
+        }
+    }
+    Ok(AttributeExtensionState::mk(lean_types::List::nil(), map))
+}
+
+/// `addAttrEntry s e` (private): `{ s with map := s.map.insert e.2.name e.2, newEntries := e.1 ::
+/// s.newEntries }`.
+pub fn add_attr_entry(
+    s: lean_types::lean::attributes::AttributeExtensionState,
+    e: lean_types::Prod<
+        lean_types::lean::attributes::AttributeExtensionOLeanEntry,
+        lean_types::lean::attributes::AttributeImpl,
+    >,
+) -> lean_types::lean::attributes::AttributeExtensionState {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::attributes::{
+        AttributeExtensionState, AttributeExtensionStateApi as _, AttributeImplApi as _,
+        AttributeImplCoreApi as _,
+    };
+    let name = e.snd().to_attribute_impl_core().name().clone();
+    let map = s.map().clone().insert(name, e.snd().clone());
+    let new_entries = lean_types::List::cons(e.fst().clone(), s.new_entries().clone());
+    AttributeExtensionState::mk(new_entries, map)
+}
