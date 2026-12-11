@@ -1319,3 +1319,5 @@ Lean.Meta.instMonadMetaM = inst_globals::inst_monad_meta_m
 Lean.Meta.instAddMessageContextMetaM = inst_globals::inst_add_message_context_meta_m
 Lean.Meta.instAlternativeMetaM._lam_0 = inst_globals::inst_alternative_meta_m_failure
 Lean.Meta.instAlternativeMetaM = inst_globals::inst_alternative_meta_m
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport = realize::exports::realize_value_realize_and_report
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport = realize::exports::realize_const_realize_and_report

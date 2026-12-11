@@ -406,8 +406,414 @@ pub fn realize_const(
     )
 }
 
+/// `{ env }`: the Core state with its declared defaults (as `CoreM.run`'s callers build it).
+fn core_state_of(
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> lean_types::lean::core_m::State {
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+    use lean_types::lean::core_m::{
+        DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
+    };
+    State::mk(
+        env,
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .add(&Nat::small(1)),
+        NameGenerator::mk(
+            Name::str(Name::anonymous(), lean_obj::LString::new("_uniq")),
+            Nat::small(1),
+        ),
+        DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil()),
+        lean_calls::lean::util::trace::INST_INHABITED_TRACE_STATE_DEFAULT
+            .get()
+            .clone(),
+        lc::core_m::INST_INHABITED_CACHE_DEFAULT.get().clone(),
+        lc::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+            .get()
+            .clone(),
+        lc::message::EMPTY.get().clone(),
+        lc::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
+            .get()
+            .clone(),
+        lean_obj::LArray::new(),
+    )
+}
+
+/// `{ coreCtx with options := opts, optionFlags := .ofOptions opts }` (and, for `realizeConst`,
+/// `maxHeartbeats := Core.getMaxHeartbeats opts`).
+fn realization_context(
+    core_ctx: lean_types::lean::core_m::Context,
+    opts: &lean_types::lean::data::options::Options,
+    set_max_heartbeats: bool,
+) -> lean_types::lean::core_m::Context {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let mut cold = core_ctx.to_cold().clone().with_options(opts.clone());
+    if set_max_heartbeats {
+        cold = cold.with_max_heartbeats(lc::core_m::get_max_heartbeats(opts));
+    }
+    core_ctx
+        .with_to_cold(cold)
+        .with_option_flags(lc::core_m::of_options(opts))
+}
+
+/// `IO.FS.withIsolatedStreams x isolateStderr` at MetaM: stdin from a fresh buffer, stdout (and
+/// stderr when isolated) into another, restored afterwards (in reverse order) whatever `x` does;
+/// the output buffer read as UTF-8.
+fn with_isolated_streams<T>(
+    m: &mut MetaM<'_>,
+    isolate_stderr: bool,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<(lean_obj::LString, T)> {
+    use lean_calls::init::system::io;
+    let buffer = || {
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                lean_obj::LByteArray::from_slice(&[]).into_obj(),
+                Nat::small(0).into_obj(),
+            ],
+            0,
+        )
+        .finish()
+    };
+    let b_in = io::mk_ref(buffer());
+    let b_out = io::mk_ref(buffer());
+    let old_in = io::set_stdin(io::of_buffer(b_in));
+    let old_out = io::set_stdout(io::of_buffer(b_out.clone()));
+    let old_err = isolate_stderr.then(|| io::set_stderr(io::of_buffer(b_out.clone())));
+    let r = x(m);
+    if let Some(e) = old_err {
+        io::set_stderr(e);
+    }
+    io::set_stdout(old_out);
+    io::set_stdin(old_in);
+    let r = r?;
+    let buf: lean_obj::Obj =
+        lean_calls::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >::cast_ref(&b_out));
+    let data = buf
+        .ctor()
+        .map(|c| c.field(0).clone())
+        .unwrap_or_else(|| unreachable!());
+    let out =
+        lean_calls::init::data::string::basic::from_utf8_bang(lean_obj::Value::from_obj(data));
+    Ok((out, r))
+}
+
+/// `addTraceAsMessages` (at CoreM: it only reads and writes the Core state).
+fn add_trace_as_messages(m: &mut MetaM<'_>) -> MetaResult<()> {
+    use lean_calls::lean::core_m as cm;
+    let act = lc::util::trace::add_trace_as_messages::<Obj>(
+        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        cm::INST_MONAD_CORE_M.get().clone(),
+        cm::INST_MONAD_REF_CORE_M.get().clone(),
+        cm::INST_MONAD_LOG_CORE_M.get().clone(),
+        cm::INST_MONAD_TRACE_CORE_M.get().clone(),
+    );
+    Closure::from_obj(act)
+        .call(m.inner_mut(), vec![])
+        .map(drop)
+        .map_err(Value::from_obj)
+}
+
+/// `act |>.run' |>.run ctx { env } |>.toBaseIO`: the MetaM action run with the default Meta
+/// context and state under `CoreM.run` (`withConsistentCtx`) on a fresh state reference; the
+/// result (or exception) and the final Core state.
+fn run_realization(
+    act: Obj,
+    ctx: &lean_types::lean::core_m::Context,
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> (Result<Obj, Obj>, lean_types::lean::core_m::State) {
+    let core_act = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+        vec![act],
+        0,
+        |core, caps, _| {
+            let inner = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+                vec![caps[0].clone()],
+                0,
+                |core, caps, _| {
+                    let mctx = lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+                        .get()
+                        .clone();
+                    let mst = lc::meta::basic::INST_INHABITED_STATE_DEFAULT.get().clone();
+                    crate::basic_misc::exports::meta_m_run_prime(core, caps[0].clone(), mctx, mst)
+                        .map_err(Value::into_obj)
+                },
+            );
+            lc::core_m::with_consistent_ctx::<Obj>(core, inner.into_obj()).map_err(Value::into_obj)
+        },
+    );
+    let r = lean_calls::init::system::io::mk_ref(core_state_of(env));
+    let out = core_act.apply(vec![ctx.clone().into_obj(), r.clone(), Obj::boxed(0)]);
+    let res = lean_obj::closure::decode_est_out(out);
+    let st: lean_types::lean::core_m::State =
+        lean_calls::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
+            Obj,
+            lean_types::lean::core_m::State,
+        >::cast_ref(&r));
+    (res, st)
+}
+
+fn stderr_as_messages(opts: &lean_types::lean::data::options::Options) -> bool {
+    use lean_types::lean::data::options::OptionApi as _;
+    let o = lc::core_m::STDERR_AS_MESSAGES.get();
+    slean_core::rt::options::get_bool(opts, o.name(), o.def_value().get())
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    /// The default exception (`.error .missing default`), the `Inhabited` exception.
+    fn default_exception() -> lean_types::lean::exception::Exception {
+        use lean_types::lean::exception::ExceptionApi as _;
+        lean_types::lean::exception::Exception::error(
+            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
+            lc::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+                .get()
+                .clone(),
+        )
+    }
+
+    /// `observing x` at `MonadAlwaysExcept.except`: every exception caught.
+    fn observing(r: MetaResult<Obj>) -> Obj {
+        type E = lean_types::init::prelude::Except<lean_types::lean::exception::Exception, Obj>;
+        match r {
+            Ok(v) => E::ok(v).into_obj(),
+            Err(e) => E::error(e).into_obj(),
+        }
+    }
+
+    /// `realizeValue.realizeAndReport`'s MetaM body: `realize` with isolated streams, caught,
+    /// outside the exported view, then `addTraceAsMessages`; the output and the caught result.
+    fn realize_value_act(m: &mut MetaM<'_>, realize: &Obj, isolate: bool) -> MetaResult<Obj> {
+        let (out, r) = super::with_isolated_streams(m, isolate, |m| {
+            let r = crate::imports::without_exporting(m, |m| {
+                Closure::cast_ref(realize)
+                    .call(m, vec![])
+                    .map_err(Value::from_obj)
+            });
+            Ok(observing(r))
+        })?;
+        super::add_trace_as_messages(m)?;
+        Ok(lean_types::Prod::new(out, r).into_obj())
+    }
+
+    /// `realizeValue.realizeAndReport realize coreCtx env opts` (private): the body above run in
+    /// a fresh Core state over `env` and `opts`; the result as a `RealizeValueResult` with the
+    /// run's snapshot, as a `Dynamic`.
+    pub fn realize_value_realize_and_report(
+        realize: Obj,
+        core_ctx: lean_types::lean::core_m::Context,
+        env: lean_types::lean::environment::LeanEnvironment,
+        opts: lean_types::lean::data::options::Options,
+    ) -> Obj {
+        use lean_types::lean::meta::basic::{RealizeValueResult, RealizeValueResultApi as _};
+        let ctx = super::realization_context(core_ctx, &opts, false);
+        let isolate = super::stderr_as_messages(&opts);
+        let act = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            vec![realize, Obj::boxed(isolate as usize)],
+            0,
+            |m, caps, _| {
+                realize_value_act(m, &caps[0], caps[1].unbox() == Some(1)).map_err(Value::into_obj)
+            },
+        );
+        let (res, st) = super::run_realization(act.into_obj(), &ctx, env.clone());
+        let desc = || lean_obj::LString::new("Lean.Meta.realizeValue.realizeAndReport");
+        let result: RealizeValueResult = match res {
+            Ok(pair) => {
+                let pair = lean_types::Prod::<lean_obj::LString, Obj>::from_obj(pair);
+                let snap = lc::core_m::mk_snapshot_q(pair.fst().clone(), ctx, st, desc());
+                RealizeValueResult::mk(Value::from_obj(pair.snd().clone()), snap)
+            }
+            Err(_) => {
+                let snap = lc::core_m::mk_snapshot_q(
+                    lean_obj::LString::new(""),
+                    ctx,
+                    super::core_state_of(env),
+                    desc(),
+                );
+                let default = RealizeValueResult::mk(
+                    lean_types::init::prelude::Except::error(default_exception()),
+                    snap,
+                );
+                lean_calls::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(default),
+                    lean_obj::LString::new(
+                        "PANIC at _private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport Lean.Meta.Basic:2882:8: unreachable code has been reached",
+                    ),
+                )
+            }
+        };
+        lean_calls::init::dynamic::mk_impl(
+            lc::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT
+                .get()
+                .clone(),
+            result,
+        )
+    }
+
+    /// `withDeclNameForAuxNaming name x` (at MetaM): the auxiliary-declaration name generator's
+    /// prefix set to `name` (counter reset) around `x`, restored afterwards; unchanged when the
+    /// prefix already is `name`.
+    fn with_decl_name_for_aux_naming<T>(
+        m: &mut MetaM<'_>,
+        name: &Name,
+        x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+    ) -> MetaResult<T> {
+        use lean_types::lean::core_m::{
+            DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _,
+        };
+        let ngen = m.inner_mut().get_state().aux_decl_n_gen().clone();
+        if ngen.name_prefix() == name {
+            return x(m);
+        }
+        let fresh = DeclNameGenerator::mk(name.clone(), Nat::small(1), lean_types::List::nil());
+        m.inner_mut()
+            .state()
+            .update(|s| s.with_aux_decl_n_gen(fresh));
+        let r = x(m);
+        m.inner_mut()
+            .state()
+            .update(|s| s.with_aux_decl_n_gen(ngen));
+        r
+    }
+
+    /// `realizeConst.realizeAndReport`'s MetaM body: `realize` under the auxiliary-naming prefix
+    /// (the private name re-privatized under this module), outside the exported view for a
+    /// private constant, then the check that it added the constant; caught; then
+    /// `addTraceAsMessages`.
+    fn realize_const_act(
+        m: &mut MetaM<'_>,
+        const_name: &Name,
+        realize: &Obj,
+        env0: &lean_types::lean::environment::LeanEnvironment,
+        isolate: bool,
+    ) -> MetaResult<Obj> {
+        let (out, r) = super::with_isolated_streams(m, isolate, |m| {
+            let r = (|| -> MetaResult<Obj> {
+                let private = lc::private_name::is_private_name(const_name);
+                let name_prefix = if private {
+                    lc::modifiers::mk_private_name(env0, const_name.clone())
+                } else {
+                    const_name.clone()
+                };
+                with_decl_name_for_aux_naming(m, &name_prefix, |m| {
+                    // `withoutExporting (when := isPrivateName constName)`.
+                    let exporting = if private { false } else { m_is_exporting(m) };
+                    crate::imports::with_exporting(m, exporting, |m| {
+                        Closure::cast_ref(realize)
+                            .call(m, vec![])
+                            .map_err(Value::from_obj)
+                    })
+                })?;
+                let env = lc::environment::set_exporting(m.env(), false);
+                if !lc::environment::contains(env, const_name.clone(), true) {
+                    return crate::imports::throw_error_meta(
+                        m,
+                        slean_core::m!(
+                            "Lean.Meta.realizeConst: ",
+                            slean_core::rt::message::of_name(const_name),
+                            " was not added to the environment"
+                        ),
+                    );
+                }
+                Ok(Obj::boxed(0))
+            })();
+            Ok(observing(r))
+        })?;
+        super::add_trace_as_messages(m)?;
+        Ok(lean_types::Prod::new(out, r).into_obj())
+    }
+
+    /// The environment's current exporting flag (`withoutExporting (when := false)` keeps it).
+    fn m_is_exporting(m: &mut MetaM<'_>) -> bool {
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        m.env().is_exporting()
+    }
+
+    /// `realizeConst.realizeAndReport constName realize coreCtx env opts` (private): the body above
+    /// run in a fresh Core state over `env` and `opts` (and their heartbeat limit); the realized
+    /// environment and a `RealizeConstantResult` (snapshot, caught exception) as a `Dynamic`.
+    pub fn realize_const_realize_and_report(
+        const_name: Name,
+        realize: Obj,
+        core_ctx: lean_types::lean::core_m::Context,
+        env: lean_types::lean::environment::LeanEnvironment,
+        opts: lean_types::lean::data::options::Options,
+    ) -> lean_types::Prod<lean_types::lean::environment::LeanEnvironment, Obj> {
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::meta::basic::{RealizeConstantResult, RealizeConstantResultApi as _};
+        let ctx = super::realization_context(core_ctx, &opts, true);
+        let isolate = super::stderr_as_messages(&opts);
+        let act = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            vec![
+                const_name.into_obj(),
+                realize,
+                env.clone().into_obj(),
+                Obj::boxed(isolate as usize),
+            ],
+            0,
+            |m, caps, _| {
+                realize_const_act(
+                    m,
+                    Name::cast_ref(&caps[0]),
+                    &caps[1],
+                    lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[2]),
+                    caps[3].unbox() == Some(1),
+                )
+                .map_err(Value::into_obj)
+            },
+        );
+        let (res, st) = super::run_realization(act.into_obj(), &ctx, env.clone());
+        let desc = || lean_obj::LString::new("Lean.Meta.realizeConst.realizeAndReport");
+        let mk_dyn = |r: RealizeConstantResult| {
+            lean_calls::init::dynamic::mk_impl(
+                lc::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
+                    .get()
+                    .clone(),
+                r,
+            )
+        };
+        match res {
+            Ok(pair) => {
+                let pair = lean_types::Prod::<lean_obj::LString, Obj>::from_obj(pair);
+                let err = match lean_types::init::prelude::Except::<
+                    lean_types::lean::exception::Exception,
+                    Obj,
+                >::cast_ref(pair.snd())
+                .view()
+                {
+                    lean_types::init::prelude::ExceptView::Error { a0 } => {
+                        lean_types::Option::some(a0.clone())
+                    }
+                    _ => lean_types::Option::none(),
+                };
+                let new_env = st.env().clone();
+                let snap = lc::core_m::mk_snapshot_q(pair.fst().clone(), ctx, st, desc());
+                lean_types::Prod::new(new_env, mk_dyn(RealizeConstantResult::mk(snap, err)))
+            }
+            Err(_) => {
+                let snap = lc::core_m::mk_snapshot_q(
+                    lean_obj::LString::new(""),
+                    ctx,
+                    super::core_state_of(env.clone()),
+                    desc(),
+                );
+                let default = lean_types::Prod::new(
+                    env,
+                    mk_dyn(RealizeConstantResult::mk(snap, lean_types::Option::none())),
+                );
+                lean_calls::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(default),
+                    lean_obj::LString::new(
+                        "PANIC at _private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport Lean.Meta.Basic:3000:6: unreachable code has been reached",
+                    ),
+                )
+            }
+        }
+    }
 
     /// `realizeConst forConst constName realize`.
     pub fn realize_const(
