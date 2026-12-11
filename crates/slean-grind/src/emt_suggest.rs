@@ -368,11 +368,11 @@ pub fn extension_add_ematch_attr_and_suggest(
         && !is_ctor_or_axiom
     {
         crate::emt_misc::ensure_no_min_indexable(m, min_indexable)?;
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::add_grind_eq_attr(
+        crate::e_match_theorem::add_grind_eq_attr(
             m,
             ext,
             decl_name,
-            attr_kind as u8,
+            attr_kind,
             &kind(8, false),
             true,
             show_info,

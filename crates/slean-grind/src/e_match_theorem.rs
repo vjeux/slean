@@ -577,16 +577,15 @@ pub fn extension_add_e_match_attr(
         EMatchTheoremKindView, Entry, EntryApi as _,
     };
     let add_eq = |m: &mut lean_types::monad::MetaM<'_>, use_lhs: bool| {
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::add_grind_eq_attr(
+        add_grind_eq_attr(
             m,
             ext.clone(),
             decl_name.clone(),
-            attr_kind as u8,
+            attr_kind,
             &thm_kind,
             use_lhs,
             show_info,
         )
-        .map(|_| ())
     };
     match thm_kind.view() {
         EMatchTheoremKindView::EqLhs { .. } => {
@@ -751,4 +750,69 @@ pub fn extension_get_e_match_theorems_for_namespace(
         }
     }
     Ok(lean_obj::LArray::from_vec(out))
+}
+
+/// `Extension.addGrindEqAttr ext declName attrKind thmKind useLhs showInfo` (private): an
+/// equational theorem's E-matching theorem (patterns normalized, `gen` from the kind), or a
+/// definition's equation theorems (left-hand sides only), added to `ext`; otherwise an error.
+pub fn add_grind_eq_attr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: lean_types::init::prelude::Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+    thm_kind: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    use_lhs: bool,
+    show_info: bool,
+) -> crate::handles::Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = m.inner_mut().env();
+    if lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
+        let thm = crate::emt_eq::mk_ematch_eq_theorem(
+            m,
+            decl_name,
+            true,
+            use_lhs,
+            crate::emt_collect::ematch_theorem_kind_gen(thm_kind),
+            show_info,
+        )?;
+        return crate::handles::scoped_env_extension_add(
+            m.inner_mut(),
+            &ext,
+            Entry::ematch(thm).into_obj(),
+            attr_kind,
+        );
+    }
+    if let Some(thms) =
+        crate::emt_eq::mk_ematch_eq_theorems_for_def_q(m, decl_name.clone(), show_info)?
+            .get()
+            .cloned()
+    {
+        if !use_lhs {
+            return slean_meta::synth_instance::throw_error(
+                m,
+                slean_core::m!(
+                    "`",
+                    lean_calls::lean::message::of_const_name(decl_name, false),
+                    "` is a definition, you must only use the left-hand side for extracting patterns"
+                ),
+            );
+        }
+        for thm in thms.iter() {
+            crate::handles::scoped_env_extension_add(
+                m.inner_mut(),
+                &ext,
+                Entry::ematch(thm.clone()).into_obj(),
+                attr_kind,
+            )?;
+        }
+        return Ok(());
+    }
+    slean_meta::synth_instance::throw_error(
+        m,
+        slean_core::m!(slean_core::rt::message::of_text(&format!(
+            "`{}` attribute can only be applied to equational theorems or function definitions",
+            crate::emt_eq::to_attribute(thm_kind, false)
+        ))),
+    )
 }
