@@ -101,3 +101,39 @@ pub fn get_recommended_spellings_for_name(
 ) -> lean_obj::LArray<lean_obj::Obj> {
     super::tactic_doc::name_map_ext_lookup(RECOMMENDED_SPELLING_BY_NAME_EXT.get(), env, &decl_name)
 }
+
+/// `addRecommendedSpelling env rec names` (src/Lean/Parser/Term/Doc.lean): `rec` added to
+/// `recommendedSpellingExt`, then `(rec, names)` to `recommendedSpellingByNameExt` (each
+/// `PersistentEnvExtension.addEntry` with its defaults).
+pub fn add_recommended_spelling(
+    env: LeanEnvironment,
+    rec: RecommendedSpelling,
+    names: lean_obj::LArray<Name>,
+) -> LeanEnvironment {
+    use lean_calls::lean::parser::term::doc::{
+        RECOMMENDED_SPELLING_BY_NAME_EXT, RECOMMENDED_SPELLING_EXT,
+    };
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtensionApi as _, WriteLog,
+    };
+    let ext = RECOMMENDED_SPELLING_EXT.get().clone();
+    let mode = ext.to_env_extension().async_mode().clone();
+    let env = lean_calls::lean::environment::add_entry(
+        ext,
+        env,
+        rec.clone(),
+        &mode,
+        Name::anonymous(),
+        WriteLog::missing(),
+    );
+    let ext = RECOMMENDED_SPELLING_BY_NAME_EXT.get().clone();
+    let mode = ext.to_env_extension().async_mode().clone();
+    lean_calls::lean::environment::add_entry(
+        ext,
+        env,
+        lean_types::Prod::new(rec, names),
+        &mode,
+        Name::anonymous(),
+        WriteLog::missing(),
+    )
+}

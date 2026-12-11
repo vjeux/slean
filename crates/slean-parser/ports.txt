@@ -1012,3 +1012,4 @@ Lean.instReprVersoModuleDocs = safe::doc_extension_repr::inst_repr_verso_module_
 Lean.instReprElabInline._lam_0 = safe::doc_extension_repr::repr_elab_inline
 Lean.instReprElabBlock._lam_0 = safe::doc_extension_repr::repr_elab_block
 Lean.instReprVersoModuleDocs._lam_0 = safe::doc_extension_repr::repr_verso_module_docs
+# pending (runtime, reached batch 12): Lean.Parser.Term.Doc.addRecommendedSpelling = safe::term_doc::add_recommended_spelling

@@ -253,3 +253,22 @@ pub fn data_value_beq_exp(
 ) -> bool {
     lean_calls::lean::data::kv_map::beq(&a, &b)
 }
+
+/// `DataValue.str v` (src/Lean/Data/KVMap.lean): the value's `toString` (a string as itself).
+pub fn data_value_str(v: DataValue) -> LString {
+    match v.view() {
+        DataValueView::OfString { v } => v.clone(),
+        DataValueView::OfBool { v } => LString::new(if v { "true" } else { "false" }),
+        DataValueView::OfName { v } => {
+            lean_calls::init::data::to_string::name::to_string(v.clone(), true)
+        }
+        DataValueView::OfNat { v } => LString::new(&v.to_string()),
+        DataValueView::OfInt { v } => LString::new(&v.to_string()),
+        DataValueView::OfSyntax { v } => {
+            let inst = lean_calls::init::data::format::syntax::INST_TO_STRING.get();
+            LString::from_obj(
+                lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply1(v.clone().into_obj()),
+            )
+        }
+    }
+}
