@@ -1008,3 +1008,5 @@ Lean.Meta.whenUndefDo = expr_def_eq::exports::when_undef_do_e
 # pending (batch off until the landing gate): Lean.Meta.checkpointDefEq = meta_basic::exports::checkpoint_def_eq_e
 # pending (batch off until the landing gate): Lean.Meta.MetaM.run = basic_misc::exports::meta_m_run
 # pending (batch off until the landing gate): Lean.Meta.MetaM.run' = basic_misc::exports::meta_m_run_prime
+# pending (batch off until the landing gate): Lean.Meta.getListLitOf? = lit_values::exports::get_list_lit_of_q
+# pending (batch off until the landing gate): Lean.Meta.getArrayLitOf? = lit_values::exports::get_array_lit_of_q

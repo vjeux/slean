@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 023b1ffa85fc4ca8
+//! ports.txt fingerprint: 4e020cad224202ba
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6268,6 +6268,20 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+}
+
+lean_obj::export! {
+    pending lean_meta_litvalues_pending;
+    port "Lean.Meta.getListLitOf?" = crate::lit_values::exports::get_list_lit_of_q {
+        fn l_Lean_Meta_getListLitOf_x3f(x0: _ O, x1: &lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getListLitOf_x3f___boxed;
+        red_arg l_Lean_Meta_getListLitOf_x3f___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_getListLitOf_x3f___redArg___boxed;
+    }
+    port "Lean.Meta.getArrayLitOf?" = crate::lit_values::exports::get_array_lit_of_q {
+        fn l_Lean_Meta_getArrayLitOf_x3f(x0: _ O, x1: &lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getArrayLitOf_x3f___boxed;
+        red_arg l_Lean_Meta_getArrayLitOf_x3f___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_getArrayLitOf_x3f___redArg___boxed;
+    }
 }
 
 lean_obj::export! {

@@ -348,6 +348,45 @@ pub fn get_list_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Expr
     Ok(Some(r))
 }
 
+/// `getListLitOf? e f`: the elements of a `List.cons`/`List.nil` chain (after
+/// `instantiateMVars e.consumeMData`) each recognized by `f`, in order; `none` as soon as `f` gives
+/// `none` or the chain is not a literal.
+pub fn get_list_lit_of_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    f: &mut dyn FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Option<lean_obj::Obj>>,
+) -> MetaResult<Option<Vec<lean_obj::Obj>>> {
+    let mut e = m.instantiate_mvars(consume_mdata(e).clone());
+    let mut r = Vec::new();
+    loop {
+        if let_expr(&e, N_LIST_NIL.get(), 1).is_some() {
+            break;
+        }
+        let Some(args) = let_expr(&e, N_LIST_CONS.get(), 3) else {
+            return Ok(None);
+        };
+        let Some(a) = f(m, &args[1])? else {
+            return Ok(None);
+        };
+        r.push(a);
+        e = args[2].clone();
+    }
+    Ok(Some(r))
+}
+
+/// `getArrayLitOf? e f`: `getListLitOf?` of a `List.toArray` argument.
+pub fn get_array_lit_of_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    f: &mut dyn FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Option<lean_obj::Obj>>,
+) -> MetaResult<Option<Vec<lean_obj::Obj>>> {
+    let e = m.instantiate_mvars(consume_mdata(e).clone());
+    let Some(args) = let_expr(&e, N_LIST_TO_ARRAY.get(), 2) else {
+        return Ok(None);
+    };
+    get_list_lit_of_q(m, &args[1], f)
+}
+
 /// `getArrayLit? e`.
 pub fn get_array_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Expr>>> {
     let e = m.instantiate_mvars(consume_mdata(e).clone());
@@ -577,6 +616,38 @@ pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// A Lean `Expr → MetaM (Option α)` recognizer.
+    fn lean_recognizer(
+        f: lean_obj::Obj,
+    ) -> impl FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Option<lean_obj::Obj>> {
+        move |m, e| {
+            let r = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&f)
+                .call(m, vec![lean_obj::Value::into_obj(e.clone())])
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            Ok(lean_types::Option::<lean_obj::Obj>::from_obj(r)
+                .get()
+                .cloned())
+        }
+    }
+    /// `getListLitOf? e f`.
+    pub fn get_list_lit_of_q(
+        m: &mut MetaM<'_>,
+        e: &Expr,
+        f: lean_obj::Obj,
+    ) -> R<lean_types::Option<LArray<lean_obj::Obj>>> {
+        let r = super::get_list_lit_of_q(m, e, &mut lean_recognizer(f))?;
+        Ok(lean_types::Option::from_option(r.map(LArray::from_vec)))
+    }
+    /// `getArrayLitOf? e f`.
+    pub fn get_array_lit_of_q(
+        m: &mut MetaM<'_>,
+        e: &Expr,
+        f: lean_obj::Obj,
+    ) -> R<lean_types::Option<LArray<lean_obj::Obj>>> {
+        let r = super::get_array_lit_of_q(m, e, &mut lean_recognizer(f))?;
+        Ok(lean_types::Option::from_option(r.map(LArray::from_vec)))
+    }
 
     /// `getRatValue? e`.
     pub fn get_rat_value_q(
