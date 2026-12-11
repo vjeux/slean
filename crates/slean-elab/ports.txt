@@ -1515,3 +1515,6 @@ _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval.synthe
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval = builtin_eval_command::elab_term_for_eval
 Lean.Elab.ContextInfo.runMetaM._redArg._lam_0 = info_tree::main::context_info_run_meta_m_lam_0 (via Lean.Core.CoreM)
 Lean.Elab.ContextInfo.runMetaM._redArg = info_tree::main::context_info_run_meta_m_red_arg
+Lean.Elab.Command.liftTermElabM._redArg._lam_0 = command::lift_term_elab_m_body (via Lean.Elab.Term.TermElabM)
+Lean.Elab.Command.liftTermElabM._redArg._lam_1 = command::lift_term_elab_m_run (via Lean.Core.CoreM)
+Lean.Elab.Command.liftTermElabM._redArg = command::lift_term_elab_m_red_arg (via Lean.Elab.Command.CommandElabM)

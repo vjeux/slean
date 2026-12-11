@@ -1477,3 +1477,108 @@ pub fn wrap_async_as_snapshot_red_arg(
     let ctx = m.ctx().clone().into_obj();
     Ok(wrap_async_as_snapshot_paps::run(f, desc, ctx).into_obj())
 }
+
+/// `liftTermElabM`'s `TermElabM` action (its `_lam_0`): `observing (try withSaveInfoContext x
+/// finally Meta.reportDiag)` (every exception caught, the `finally`'s replacing `x`'s).
+pub fn lift_term_elab_m_body(
+    m: &mut lean_types::monad::TermM<'_>,
+    x: Obj,
+) -> core::result::Result<Obj, Exception> {
+    use lean_types::init::prelude::{Except, ExceptApi as _};
+    let r = lean_calls::lean::elab::term::term_elab_m::with_save_info_context_at_without_modifying_elab_meta_state_with_info(
+        m, x,
+    );
+    let d = lean_calls::lean::meta::diagnostics::report_diag(m.inner_mut());
+    let ex: Except<Exception, Obj> = match (r, d) {
+        (_, Err(e)) | (Err(e), Ok(_)) => Except::error(e),
+        (Ok(a), Ok(_)) => Except::ok(a),
+    };
+    Ok(ex.into_obj())
+}
+
+/// `liftTermElabM`'s `CoreM` action (its `_lam_1`): the `TermElabM` action run from the given
+/// term and meta contexts and states, with its final states.
+pub fn lift_term_elab_m_run(
+    m: &mut lean_types::monad::CoreM<'_>,
+    meta_state: Obj,
+    f: Obj,
+    term_ctx: Obj,
+    term_state: Obj,
+    meta_ctx: &Obj,
+) -> core::result::Result<Obj, Exception> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::ProdApi as _;
+    let mctx = lean_types::lean::meta::basic::Context::from_obj(meta_ctx.clone());
+    let ms = lean_types::lean::meta::basic::State::from_obj(meta_state);
+    let (r, ms) = lean_obj::monad::Layer::run(&mctx, ms, m.reborrow(), |mm| {
+        let mut m3 = mm.reborrow();
+        let meta: &mut lean_types::monad::MetaM<'_> = &mut m3;
+        crate::term::term_elab_m::term_elab_m_run(
+            meta,
+            f,
+            Value::from_obj(term_ctx),
+            Value::from_obj(term_state),
+        )
+    });
+    r.map(|p| lean_types::Prod::new(p.into_obj(), ms.into_obj()).into_obj())
+}
+
+mod lift_term_elab_m_paps {
+    lean_obj::import! {
+        pub pap fn body(x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_liftTermElabM___redArg___lam__0___boxed" / 8;
+        pub pap fn run(meta_state: lean_obj::Obj, f: lean_obj::Obj, term_ctx: lean_obj::Obj, term_state: lean_obj::Obj, meta_ctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_liftTermElabM___redArg___lam__1___boxed" / 8;
+    }
+}
+
+/// `liftTermElabM x` without its erased type (its `_redArg`): `x` run as `TermElabM` from the
+/// command's term context and the scope's universe names (with an empty message log), under
+/// `mkMetaContext`, through `runCore`; its exception rethrown.
+pub fn lift_term_elab_m_red_arg(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
+    use lean_types::{ListApi as _, ProdApi as _};
+    let ctx = m.ctx().clone();
+    let s = m.with_state(|s| s.clone());
+    let scope = s
+        .scopes()
+        .iter()
+        .next()
+        .cloned()
+        .expect("the scope stack is never empty");
+    let term_ctx = mk_term_context(m, &ctx, &s)?;
+    // `{ levelNames := scope.levelNames }`: empty maps (the `leaf` scalar) and lists.
+    let term_state = TermState::mk(
+        scope.level_names().clone(),
+        Obj::boxed(1),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        Obj::boxed(1),
+        lean_types::List::nil(),
+    );
+    let meta_state = crate::info_tree::main::meta_state_with_mctx(
+        lean_types::lean::metavar_context::MetavarContext::from_obj(
+            lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+    );
+    let f0 = lift_term_elab_m_paps::body(x);
+    let f1 = lift_term_elab_m_paps::run(
+        meta_state.into_obj(),
+        f0.into_obj(),
+        term_ctx.into_obj(),
+        term_state.into_obj(),
+        mk_meta_context().into_obj(),
+    );
+    let r: lean_types::Prod<
+        lean_types::Prod<lean_types::init::prelude::Except<Exception, Obj>, Obj>,
+        Obj,
+    > = lean_calls::lean::elab::command::run_core(m, f1.into_obj())?;
+    match r.fst().fst().view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+    }
+}

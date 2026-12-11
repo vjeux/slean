@@ -1141,7 +1141,7 @@ pub fn user_widget_info_format(
 }
 
 /// `{ mctx }`: the default `Meta.State` on `mctx` (empty caches, no postponed constraints).
-fn meta_state_with_mctx(
+pub(crate) fn meta_state_with_mctx(
     mctx: lean_types::lean::metavar_context::MetavarContext,
 ) -> lean_types::lean::meta::basic::State {
     use lean_containers::persistent_array::PersistentArrayExt as _;
