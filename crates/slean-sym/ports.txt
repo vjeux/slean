@@ -951,3 +951,5 @@ _private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts = synth_instan
 # pending: Lean.Meta.Tactic.BVDecide.UnsatProver.map = bv_decide::prover::basic::entry_unsat_prover_map
 # Batch U (kernel-perf): BVDecide LRAT.Cert's runExternal.
 # pending: Lean.Meta.Tactic.BVDecide.runExternal = bv_decide::lrat::cert::entry_run_external
+# Batch U (kernel-perf): BVDecide Prover.Bitblast's lratBitblaster.
+# pending: Lean.Meta.Tactic.BVDecide.lratBitblaster = bv_decide::prover::bitblast::entry_lrat_bitblaster
