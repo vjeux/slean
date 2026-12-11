@@ -614,15 +614,15 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Environment", "elab-do"),
     ("Lean.CoreM", "elab-do"),
     ("Lean.EnvExtension", "elab-do"),
-    ("Lean.Attributes", "elab-do"),
-    ("Lean.KeyedDeclsAttribute", "elab-do"),
-    ("Lean.ScopedEnvExtension", "elab-do"),
+    ("Lean.Attributes", "runtime"),
+    ("Lean.KeyedDeclsAttribute", "runtime"),
+    ("Lean.ScopedEnvExtension", "runtime"),
     ("Lean.Structure", "meta-match"),
-    ("Lean.MonadEnv", "elab-do"),
-    ("Lean.Log", "elab-do"),
+    ("Lean.MonadEnv", "runtime"),
+    ("Lean.Log", "runtime"),
     ("Lean.Message", "meta-match"),
     ("Lean.ResolveName", "meta-match"),
-    ("Lean.Syntax", "elab-do"),
+    ("Lean.Syntax", "runtime"),
     ("Lean.MetavarContext", "meta-match"),
     ("Lean.Data.Options", "meta-match"),
     ("Lean.Data.Position", "meta-match"),
@@ -674,7 +674,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.AddDecl", "elab-do"),
     ("Lean.Exception", "elab-do"),
     ("Lean.DeprecatedModule", "elab-do"),
-    ("Lean.Util.Path", "elab-do"),
+    ("Lean.Util.Path", "runtime"),
     // 09:08 (runtime): the environment and code-quality linters and DocString.Links to tactic-meta.
     ("Lean.Linter.EnvLinter", "tactic-meta"),
     ("Lean.Linter.CodeQuality", "tactic-meta"),
@@ -756,7 +756,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.DeclNameGen", "elab-decl"),
     ("Lean.Elab.GuardMsgs", "elab-decl"),
     ("Lean.Elab.Extra", "elab-decl"),
-    ("Lean.Elab.InfoTree.Types", "elab-do"),
+    ("Lean.Elab.InfoTree.Types", "runtime"),
     ("Lean.Elab.InfoTrees", "elab-do"),
     // 19:16 (elab-do, the coordinator's 19:00 rebalance): Lean.Language.Lean (Util, Types),
     // Frontend, Open and SetOption to grind-elab; Quotation (Precheck), Print and Eval to kernel perf.
@@ -919,6 +919,10 @@ const OWNERS: &[(&str, &str)] = &[
     // 23:09 (frontend, the coordinator's load balance): to docstring.
     ("Lean.Language.Basic", "docstring"),
     ("Lean.Elab.AssertExists", "docstring"),
+    // 23:58 (elab-do, the coordinator's load balance): to runtime.
+    ("Lean.Elab.Do.Legacy", "runtime"),
+    ("Lean.Elab.Do.Basic", "runtime"),
+    ("Lean.Elab.Do.InferControlInfo", "runtime"),
     // The generic runtime rows after the specific moves above (first match wins: they shadowed
     // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
     ("Lean.Data", "runtime"),
