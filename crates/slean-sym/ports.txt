@@ -706,7 +706,7 @@ _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.anyLetValueIsWfPar
 _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.numLetsWithValueNotIsWfParam = elab::pre_definition::wf::preprocess::entry_num_lets_with_value_not_is_wf_param
 _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet = elab::pre_definition::wf::preprocess::entry_process_param_let
 _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.getSimpContext = elab::pre_definition::wf::preprocess::get_simp_context
-# pending (batch off until the landing gate): Lean.Elab.WF.preprocess = elab::pre_definition::wf::preprocess::preprocess
+Lean.Elab.WF.preprocess = elab::pre_definition::wf::preprocess::preprocess
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.mkMonoPProd = elab::pre_definition::partial_fixpoint::main::entry_mk_mono_pprod
 Lean.Elab.WF.registerEqnsInfo = elab::pre_definition::wf::eqns::entry_register_eqns_info
 Lean.Elab.Structural.registerEqnsInfo = elab::pre_definition::structural::eqns::entry_register_eqns_info
@@ -722,7 +722,7 @@ Lean.Elab.WF.GuessLex.explainMutualFailure = elab::pre_definition::wf::guess_lex
 Lean.Elab.WF.GuessLex.explainFailure = elab::pre_definition::wf::guess_lex::entry_explain_failure
 Lean.Elab.TerminationMeasure.structuralArg = elab::pre_definition::termination_measure::entry_structural_arg
 Lean.Elab.WF.GuessLex.RecCallCache.prettyEntry = elab::pre_definition::wf::guess_lex::entry_pretty_entry
-# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.evalRecCall = elab::pre_definition::wf::guess_lex::entry_eval_rec_call
+Lean.Elab.WF.GuessLex.evalRecCall = elab::pre_definition::wf::guess_lex::entry_eval_rec_call
 Lean.Elab.WF.GuessLex.RecCallCache.eval = elab::pre_definition::wf::guess_lex::entry_rec_call_cache_eval
 Lean.Elab.WF.GuessLex.inspectCall = elab::pre_definition::wf::guess_lex::entry_inspect_call
 _private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.getLCtxId = elab::pre_definition::wf::fix::entry_get_lctx_id
@@ -794,7 +794,7 @@ Lean.Meta.Tactic.BVDecide.reflectBV = bv_decide::prover::basic::entry_reflect_bv
 # Globals (kernel-perf): SymM's extension-state spec and its hand-written Inhabited instance, built in Rust (spec 002 FR16).
 Lean.Elab.WF.mkFix = elab::pre_definition::wf::fix::mk_fix
 _private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.applyDefaultDecrTactic = elab::pre_definition::wf::fix::apply_default_decr_tactic
-# pending (batch off until the landing gate): Lean.Elab.WF.solveDecreasingGoals = elab::pre_definition::wf::fix::entry_solve_decreasing_goals
+Lean.Elab.WF.solveDecreasingGoals = elab::pre_definition::wf::fix::entry_solve_decreasing_goals
 Lean.Elab.WF.applyCleanWfTactic = elab::pre_definition::wf::basic::apply_clean_wf_tactic
 Lean.Elab.WF.mkBinaryUnfoldEq = elab::pre_definition::wf::unfold::mk_binary_unfold_eq
 Lean.Elab.WF.GuessLex.naryVarNames = elab::pre_definition::wf::guess_lex::nary_var_names
