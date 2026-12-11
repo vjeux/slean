@@ -7,8 +7,8 @@
 //! Every monad here lifts `MonadLog` from `CoreM` (the reference, file map and name, and
 //! `logMessage` are `CoreM`'s) and `addMessageContext` from its `MetaM` layer, or `CoreM`'s.
 //!
-//! The one Rust implementation of these declarations: slean-grind-elab (written there first)
-//! re-exports it.
+//! The `CoreM`-stack half is the same port as slean-grind-elab's log.rs: both give way to the
+//! runtime track's shared `Lean.Log` port when it lands (the coordinator's plan).
 
 #![forbid(unsafe_code)]
 
