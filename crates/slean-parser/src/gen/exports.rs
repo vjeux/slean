@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e030af11da2133b3
+//! ports.txt fingerprint: 22845d1b454bafe4
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3639,9 +3639,139 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_parser_basic_pending;
+    port "Lean.Parser.isQuotableCharDefault" = crate::safe::entries2::is_quotable_char_default {
+        fn l_Lean_Parser_isQuotableCharDefault(x0: char) -> bool;
+        boxed l_Lean_Parser_isQuotableCharDefault___boxed;
+    }
+    port "_private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth" = crate::safe::entries2::add_quot_depth {
+        fn l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth(x0: lean_obj::Int, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
+    }
+    port "_private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth._lam_0" = crate::safe::entries2::add_quot_depth_lam_0 {
+        fn l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth___lam__0___boxed;
+    }
+    port "Lean.Parser.andthenInfo._lam_0" = crate::safe::lams::andthen_info_lam_0 {
+        fn l_Lean_Parser_andthenInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.andthenInfo._lam_1" = crate::safe::lams::andthen_info_lam_1 {
+        fn l_Lean_Parser_andthenInfo___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.binNumberFn._lam_0" = crate::safe::lams::bin_number_fn_lam_0 {
+        fn l_Lean_Parser_binNumberFn___lam__0(x0: u32) -> u8;
+        boxed l_Lean_Parser_binNumberFn___lam__0___boxed;
+    }
+    port "Lean.Parser.categoryParser._lam_0" = crate::safe::lams::category_parser_lam_0 {
+        fn l_Lean_Parser_categoryParser___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.chFn._lam_0" = crate::safe::lams::ch_fn_lam_0 {
+        fn l_Lean_Parser_chFn___lam__0(x0: u32, x1: u32) -> u8;
+        boxed l_Lean_Parser_chFn___lam__0___boxed;
+    }
+    port "Lean.Parser.dbgTraceStateFn._lam_0" = crate::safe::lams::dbg_trace_state_fn_lam_0 {
+        fn l_Lean_Parser_dbgTraceStateFn___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_dbgTraceStateFn___lam__0___boxed;
+    }
+    port "Lean.Parser.hexNumberFn._lam_0" = crate::safe::lams::hex_number_fn_lam_0 {
+        fn l_Lean_Parser_hexNumberFn___lam__0(x0: u32) -> u8;
+        boxed l_Lean_Parser_hexNumberFn___lam__0___boxed;
+    }
+    port "Lean.Parser.many1Unbox._lam_0" = crate::safe::lams::many1_unbox_lam_0 {
+        fn l_Lean_Parser_many1Unbox___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_many1Unbox___lam__0___boxed;
+    }
+    port "Lean.Parser.nodeInfo._lam_0" = crate::safe::lams::node_info_lam_0 {
+        fn l_Lean_Parser_nodeInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.octalNumberFn._lam_0" = crate::safe::lams::octal_number_fn_lam_0 {
+        fn l_Lean_Parser_octalNumberFn___lam__0(x0: u32) -> u8;
+        boxed l_Lean_Parser_octalNumberFn___lam__0___boxed;
+    }
+    port "Lean.Parser.recover._lam_0" = crate::safe::lams::recover_lam_0 {
+        fn l_Lean_Parser_recover___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_recover___lam__0___boxed;
+    }
+    port "Lean.Parser.recover'._lam_0" = crate::safe::lams::recover_prime_lam_0 {
+        fn l_Lean_Parser_recover_x27___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.suppressInsideQuot._lam_0" = crate::safe::lams::suppress_inside_quot_lam_0 {
+        fn l_Lean_Parser_suppressInsideQuot___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.symbolFnAux._lam_0" = crate::safe::lams::symbol_fn_aux_lam_0 {
+        fn l_Lean_Parser_symbolFnAux___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Parser_symbolFnAux___lam__0___boxed;
+    }
+    port "Lean.Parser.symbolInfo._lam_0" = crate::safe::lams::symbol_info_lam_0 {
+        fn l_Lean_Parser_symbolInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.takeWhileFn._lam_0" = crate::safe::lams::take_while_fn_lam_0 {
+        fn l_Lean_Parser_takeWhileFn___lam__0(x0: lean_obj::Obj, x1: u32) -> u8;
+        boxed l_Lean_Parser_takeWhileFn___lam__0___boxed;
+    }
+    port "Lean.Parser.tokenWithAntiquot._lam_0" = crate::safe::lams::token_with_antiquot_lam_0 {
+        fn l_Lean_Parser_tokenWithAntiquot___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.unicodeSymbolFnAux._lam_0" = crate::safe::lams::unicode_symbol_fn_aux_lam_0 {
+        fn l_Lean_Parser_unicodeSymbolFnAux___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Parser_unicodeSymbolFnAux___lam__0___boxed;
+    }
+    port "Lean.Parser.unicodeSymbolInfo._lam_0" = crate::safe::lams::unicode_symbol_info_lam_0 {
+        fn l_Lean_Parser_unicodeSymbolInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.whitespace._lam_0" = crate::safe::lams::whitespace_lam_0 {
+        fn l_Lean_Parser_whitespace___lam__0(x0: u32) -> u8;
+        boxed l_Lean_Parser_whitespace___lam__0___boxed;
+    }
+    port "Lean.Parser.withAntiquotSuffixSplice._lam_0" = crate::safe::lams::with_antiquot_suffix_splice_lam_0 {
+        fn l_Lean_Parser_withAntiquotSuffixSplice___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.withForbidden._lam_0" = crate::safe::lams::with_forbidden_lam_0 {
+        fn l_Lean_Parser_withForbidden___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.withForbiddens._redArg._lam_0" = crate::safe::lams::with_forbiddens_lam_0 {
+        fn l_Lean_Parser_withForbiddens___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.withPositionAfterLinebreak._lam_0" = crate::safe::lams::with_position_after_linebreak_lam_0 {
+        fn l_Lean_Parser_withPositionAfterLinebreak___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_withPositionAfterLinebreak___lam__0___boxed;
+    }
+    port "Lean.Parser.withPositionAfterLinebreak._lam_1" = crate::safe::lams::with_position_after_linebreak_lam_1 {
+        fn l_Lean_Parser_withPositionAfterLinebreak___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.withPosition._lam_0" = crate::safe::lams::with_position_lam_0 {
+        fn l_Lean_Parser_withPosition___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_withPosition___lam__0___boxed;
+    }
+    port "Lean.Parser.withPosition._lam_1" = crate::safe::lams::with_position_lam_1 {
+        fn l_Lean_Parser_withPosition___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.withoutForbidden._lam_0" = crate::safe::lams::without_forbidden_lam_0 {
+        fn l_Lean_Parser_withoutForbidden___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.withoutPosition._lam_0" = crate::safe::lams::without_position_lam_0 {
+        fn l_Lean_Parser_withoutPosition___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
     pending lean_parser_extension_pending;
     port "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.4243742150._hygCtx._hyg.4" = crate::options_startup::init_fn_internal_parse_quot_with_current_stage {
         fn l___private_Lean_Parser_Extension_0__Lean_Parser_initFn_00___x40_Lean_Parser_Extension_4243742150____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_types_pending;
+    port "Lean.Parser.instHashableParserCacheKey._lam_0" = crate::safe::entries2::parser_cache_key_hash {
+        fn l_Lean_Parser_instHashableParserCacheKey___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lean_Parser_instHashableParserCacheKey___lam__0___boxed;
+    }
+    global l_Lean_Parser_instHashableParserCacheKey = crate::safe::entries2::inst_hashable_parser_cache_key;
+    port "Lean.Parser.adaptUncacheableContextFn._lam_0" = crate::safe::lams::adapt_uncacheable_context_fn_lam_0 {
+        fn l_Lean_Parser_adaptUncacheableContextFn___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Parser.withResetCacheFn._lam_0" = crate::safe::lams::with_reset_cache_fn_lam_0 {
+        fn l_Lean_Parser_withResetCacheFn___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
