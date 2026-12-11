@@ -2672,3 +2672,128 @@ pub fn declare_tactic_syntax(
         Ok(name)
     })
 }
+
+// ---------------------------------------------------------------------------------------------
+// This module's call-site specializations that Rust calls through lean-calls, ported as the
+// symbols themselves (every caller then reaches Rust), with the `TermElabM` helpers behind them.
+
+/// `withLocalDecl n bi type k kind` at `TermElabM` (`map1MetaM` over `withLocalDeclImp`): `k`
+/// runs inside `MetaM`'s scope on the same term context and state cell.
+pub(crate) fn term_with_local_decl<T>(
+    m: &mut TermM<'_>,
+    n: Name,
+    bi: lean_types::lean::expr::BinderInfo,
+    ty: Expr,
+    kind: u8,
+    k: impl FnOnce(&mut TermM<'_>, Expr) -> TermResult<T>,
+) -> TermResult<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = m.ctx().clone();
+    let r = m.state_ref();
+    slean_meta::scoped::with_local_decl_imp(m.inner_mut(), n, bi, ty, kind, |mm, x| {
+        lean_obj::monad::Layer::with_state_ref(&ctx, &r, mm.reborrow(), |t| k(t, x))
+    })
+}
+
+/// `withLetDecl n type val k nondep kind` at `TermElabM` (`map1MetaM` over `withLetDeclImp`).
+pub(crate) fn term_with_let_decl<T>(
+    m: &mut TermM<'_>,
+    n: Name,
+    ty: Expr,
+    val: Expr,
+    nondep: bool,
+    kind: u8,
+    k: impl FnOnce(&mut TermM<'_>, Expr) -> TermResult<T>,
+) -> TermResult<T> {
+    use lean_obj::monad::MonadHandle as _;
+    use slean_meta::basic::MetaOps as _;
+    let ctx = m.ctx().clone();
+    let r = m.state_ref();
+    m.inner_mut()
+        .with_let_decl(n, ty, val, nondep, kind, |mm, x| {
+            lean_obj::monad::Layer::with_state_ref(&ctx, &r, mm.reborrow(), |t| k(t, x))
+        })
+}
+
+/// `mkFreshBinderName` at `TermElabM` (`CoreM`'s quotation instance): `x` with a fresh macro
+/// scope of the core state's counter, under the quotation context.
+pub(crate) fn term_mk_fresh_binder_name(m: &mut TermM<'_>) -> Name {
+    crate::term::term_elab_m::with_fresh_macro_scope_r(m, |m| {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let cold = m.inner().inner().ctx().to_cold().clone();
+        lean_calls::init::prelude::lean_add_macro_scope(
+            cold.quot_context().clone(),
+            lean_calls::init::prelude::mk_simple(LString::new("x")),
+            cold.curr_macro_scope().clone(),
+        )
+    })
+}
+
+/// `mkFreshIdent ref canonical` at `TermElabM`: an identifier for a fresh binder name, its source
+/// information from `ref`.
+pub(crate) fn term_mk_fresh_ident(m: &mut TermM<'_>, r: &Syntax, canonical: bool) -> TSyntax {
+    let n = term_mk_fresh_binder_name(m);
+    lean_calls::init::meta::defs::mk_ident_from(r, n, canonical)
+}
+
+/// `mkFreshIdent` specialized at `expandBinderIdent` (`TermElabM`): [`term_mk_fresh_ident`].
+pub fn mk_fresh_ident_spec(m: &mut TermM<'_>, r: &Obj, canonical: u8) -> TermResult<Obj> {
+    Ok(term_mk_fresh_ident(m, Syntax::cast_ref(r), canonical != 0).into_obj())
+}
+
+/// `mkFreshFVarId` specialized at `FunBinders.elabFunBinderViews` (`TermElabM`): `CoreM`'s name
+/// generator.
+pub fn mk_fresh_fvar_id_spec(m: &mut TermM<'_>) -> TermResult<Obj> {
+    use slean_meta::basic::MetaOps as _;
+    Ok(m.inner_mut().mk_fresh_fvar_id().into_obj())
+}
+
+/// `withLocalDecl` specialized at `checkLocalInstanceParameters` (`TermElabM`, its `_redArg`):
+/// [`term_with_local_decl`] with `k` a compiled continuation.
+pub fn with_local_decl_spec(
+    m: &mut TermM<'_>,
+    name: Obj,
+    bi: u8,
+    ty: Obj,
+    k: Obj,
+    kind: u8,
+) -> TermResult<Obj> {
+    term_with_local_decl(
+        m,
+        Name::from_obj(name),
+        lean_types::lean::expr::BinderInfo::from_repr(bi),
+        Expr::from_obj(ty),
+        kind,
+        |t, x| {
+            Closure::from_obj(k)
+                .call(t, vec![x.into_obj()])
+                .map_err(Exception::from_obj)
+        },
+    )
+}
+
+/// `withLetDecl` specialized at `elabLetDeclAux` (`TermElabM`, its `_redArg`):
+/// [`term_with_let_decl`] with `k` a compiled continuation.
+pub fn with_let_decl_spec(
+    m: &mut TermM<'_>,
+    name: Obj,
+    ty: Obj,
+    val: Obj,
+    k: Obj,
+    nondep: u8,
+    kind: u8,
+) -> TermResult<Obj> {
+    term_with_let_decl(
+        m,
+        Name::from_obj(name),
+        Expr::from_obj(ty),
+        Expr::from_obj(val),
+        nondep != 0,
+        kind,
+        |t, x| {
+            Closure::from_obj(k)
+                .call(t, vec![x.into_obj()])
+                .map_err(Exception::from_obj)
+        },
+    )
+}
