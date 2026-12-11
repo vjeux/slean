@@ -307,3 +307,120 @@ pub mod spec_entries {
             .into_obj()
     }
 }
+
+/// `MVarIdSet.ofArray l` (src/Lean/Expr.lean): `Std.TreeSet.ofArray l _`, the ids inserted in order.
+pub fn mvar_id_set_of_array(l: &lean_obj::LArray<MVarId>) -> TreeSet<MVarId> {
+    use lean_containers::TreeSetExt as _;
+    l.iter()
+        .fold(TreeSet::empty(), |s, m| mvar_id_set_insert(s, m.clone()))
+}
+
+/// Port entries of `Lean.Expr`'s application-spine helpers (src/Lean/Expr.lean).
+pub mod app_spine_entries {
+    use super::*;
+    use lean_types::lean::expr::ExprView;
+
+    /// `getAppNumArgsAux e n` (private): `n` plus the arguments `e` is applied to.
+    pub fn get_app_num_args_aux(e: &Expr, n: lean_obj::Nat) -> lean_obj::Nat {
+        let mut e = e.clone();
+        let mut k: u64 = 0;
+        while let ExprView::App { r#fn, .. } = e.view() {
+            let f = r#fn.clone();
+            e = f;
+            k += 1;
+        }
+        n.add(&lean_obj::Nat::from_u64(k))
+    }
+
+    /// `getBoundedAppArgsAux e as i` (private): the last `i` arguments set into `as` from index
+    /// `i - 1` down.
+    pub fn get_bounded_app_args_aux(
+        e: Expr,
+        as_: lean_obj::LArray<Expr>,
+        i: lean_obj::Nat,
+    ) -> lean_obj::LArray<Expr> {
+        let mut e = e;
+        let mut as_ = as_;
+        let mut i = i.to_u64().map_or(usize::MAX, |n| n as usize);
+        while i > 0 {
+            let ExprView::App { r#fn, arg } = e.view() else {
+                break;
+            };
+            let (f, a) = (r#fn.clone(), arg.clone());
+            i -= 1;
+            // `as.set! i a`: out of bounds leaves `as` unchanged (after Lean's panic message)
+            as_ = super::set_bang(as_, i, a);
+            e = f;
+        }
+        as_
+    }
+
+    /// `withAppAux k e as i`: down the spine, each argument set at `i` (counting down), then
+    /// `k f as` at the head.
+    pub fn with_app_aux(
+        k: lean_obj::Obj,
+        e: Expr,
+        as_: lean_obj::LArray<Expr>,
+        i: lean_obj::Nat,
+    ) -> lean_obj::Obj {
+        let mut e = e;
+        let mut as_ = as_;
+        let mut i = i;
+        while let ExprView::App { r#fn, arg } = e.view() {
+            let (f, a) = (r#fn.clone(), arg.clone());
+            let idx = i.to_u64().map_or(usize::MAX, |n| n as usize);
+            as_ = super::set_bang(as_, idx, a);
+            // `i - 1` on `Nat` (truncated at 0)
+            i = i.sub(&lean_obj::Nat::from_u64(1));
+            e = f;
+        }
+        lean_obj::closure::Closure::from_obj(k).apply2(e.into_obj(), as_.into_obj())
+    }
+
+    /// `updateApp!Impl e newFn newArg` (private): `e` itself when both parts are pointer-equal,
+    /// `mkApp newFn newArg` otherwise; a panic for a non-application.
+    pub fn update_app_bang_impl(e: &Expr, new_fn: Expr, new_arg: Expr) -> Expr {
+        match e.view() {
+            ExprView::App { r#fn, arg } => {
+                if r#fn.ptr_eq(&new_fn) && arg.ptr_eq(&new_arg) {
+                    e.clone()
+                } else {
+                    crate::vocab::expr::mk_app(new_fn, new_arg)
+                }
+            }
+            _ => lean_calls::init::prelude::panic_core(
+                lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                lean_obj::LString::new(
+                    "PANIC at Lean.Expr.updateApp!Impl Lean.Expr:1864:18: application expected",
+                ),
+            ),
+        }
+    }
+}
+
+lean_obj::import! {
+    /// `Array.set!` (`lean_array_set`: out of bounds, a panic and the array unchanged).
+    fn lean_array_set(a: lean_obj::Obj, i: &lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj = "lean_array_set";
+}
+
+/// `as.set! i a`.
+fn set_bang(as_: lean_obj::LArray<Expr>, i: usize, a: Expr) -> lean_obj::LArray<Expr> {
+    if i < as_.len() {
+        return as_.set(i, a);
+    }
+    let i = lean_obj::Nat::from_u64(i as u64).into_obj();
+    lean_obj::LArray::from_obj(lean_array_set(as_.into_obj(), &i, a.into_obj()))
+}
+
+/// `mkFreshFVarId : m FVarId` (src/Lean/Expr.lean): `return { name := (← mkFreshId) }` (an
+/// `FVarId` is its name).
+pub fn mk_fresh_fvar_id(
+    inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    ngen: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    let d = crate::monad::Dict::new(&inst);
+    let x = lean_calls::init::meta::defs::mk_fresh_id(inst.clone(), ngen);
+    d.bind_with(x, vec![d.inst()], |c, n| {
+        crate::monad::Dict::of(&c[0]).pure(n)
+    })
+}

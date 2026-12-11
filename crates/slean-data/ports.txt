@@ -2113,6 +2113,12 @@ Lean.Expr.setOption = data::kv_map::expr_set_option
 # pending (runtime, reached batch 14): Lean.LocalContext.findDeclM? = vocab::local_context::lctx_find_decl_m_q
 # pending (runtime, reached batch 14): Lean.LocalContext.findDeclRevM? = vocab::local_context::lctx_find_decl_rev_m_q
 # pending (runtime, reached batch 14): Lean.Declaration.foldExprM = util::sorry::declaration_fold_expr_m
+# pending (runtime, reached batch 14): Lean.MVarIdSet.ofArray = vocab::expr_odb::mvar_id_set_of_array
+# pending (runtime, reached batch 14): Lean.Expr.withAppAux = vocab::expr_odb::app_spine_entries::with_app_aux
+# pending (runtime, reached batch 14): _private.Lean.Expr.0.Lean.Expr.getAppNumArgsAux = vocab::expr_odb::app_spine_entries::get_app_num_args_aux
+# pending (runtime, reached batch 14): _private.Lean.Expr.0.Lean.Expr.getBoundedAppArgsAux = vocab::expr_odb::app_spine_entries::get_bounded_app_args_aux
+# pending (runtime, reached batch 14): _private.Lean.Expr.0.Lean.Expr.updateApp!Impl = vocab::expr_odb::app_spine_entries::update_app_bang_impl
+# pending (runtime, reached batch 14): Lean.mkFreshFVarId = vocab::expr_odb::mk_fresh_fvar_id
 # runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.ctorElim._redArg
