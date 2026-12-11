@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e0164110c52556ca
+//! ports.txt fingerprint: 130f039dfe73836d
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6433,6 +6433,14 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_1" = crate::bv_decide::external::entry_run_interruptible_read {
         fn l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_lrat_cert_pending;
+    port "Lean.Meta.Tactic.BVDecide.runExternal" = crate::bv_decide::lrat::cert::entry_run_external {
+        fn l_Lean_Meta_Tactic_BVDecide_runExternal(x0: lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>, x1: lean_types::init::system::file_path::FilePath, x2: lean_types::init::system::file_path::FilePath, x3: bool, x4: lean_obj::Nat, x5: bool, x6: u8 as lean_types::lean_std::tactic::bv_decide::syntax::SolverMode, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::Except<lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>, lean_obj::LString> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_runExternal___boxed;
     }
 }
 

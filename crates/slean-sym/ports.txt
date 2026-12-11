@@ -949,3 +949,5 @@ _private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts = synth_instan
 # Batch U (kernel-perf): BVDecide Prover.Basic's closeWithBVReflection and UnsatProver.map.
 # pending: Lean.Meta.Tactic.BVDecide.closeWithBVReflection = bv_decide::prover::basic::entry_close_with_bv_reflection
 # pending: Lean.Meta.Tactic.BVDecide.UnsatProver.map = bv_decide::prover::basic::entry_unsat_prover_map
+# Batch U (kernel-perf): BVDecide LRAT.Cert's runExternal.
+# pending: Lean.Meta.Tactic.BVDecide.runExternal = bv_decide::lrat::cert::entry_run_external
