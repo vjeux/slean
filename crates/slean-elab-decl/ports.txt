@@ -223,5 +223,5 @@ _private.Lean.Elab.Idbg.0.Lean.Idbg.idbgLoadEnv = idbg::idbg_load_env
 _private.Lean.Elab.Idbg.0.Lean.Idbg.sendMsg = idbg::send_msg
 _private.Lean.Elab.Idbg.0.Lean.Idbg.recvMsg = idbg::recv_msg
 _private.Lean.Elab.Idbg.0.Lean.Idbg.idbgServer = idbg::idbg_server_port
-# pending (batch off until the landing gate): _private.Lean.Elab.Idbg.0.Lean.Idbg.idbgCompileAndEval = idbg::idbg_compile_and_eval
-# pending (batch off until the landing gate): _private.Lean.Elab.Idbg.0.Lean.Idbg.idbgClientLoopImpl = idbg::idbg_client_loop_impl
+_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgCompileAndEval = idbg::idbg_compile_and_eval
+_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgClientLoopImpl = idbg::idbg_client_loop_impl
