@@ -1976,3 +1976,4 @@ Lean.Meta.Grind.normalizeImp = normalizer::normalize_imp
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.resolved.elim._redArg
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.instBEqSplitStatus.beq
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.instReprSplitStatus.repr
+# pending: Lean.Meta.Grind.getNumDigitsForAnchors = split_anchor::entry_get_num_digits_for_anchors

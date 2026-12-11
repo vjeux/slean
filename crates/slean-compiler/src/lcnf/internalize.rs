@@ -528,7 +528,10 @@ pub fn normalize_fvar_ids(
     use lean_types::lean::core_m::StateApi;
     let saved = m.with_state(|s| s.ngen().clone());
     let fresh = NameGenerator::mk(
-        crate::closed!(Name, Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"))),
+        crate::closed!(
+            Name,
+            Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"))
+        ),
         Nat::small(1),
     );
     m.state().update(|s| s.with_ngen(fresh));
@@ -551,7 +554,9 @@ pub fn normalize_fvar_ids(
         },
     );
     let st = lean_types::lean::compiler::lcnf::compiler_m::State::mk(
-        lean_calls::lean::compiler::lcnf::l_ctx::DEFAULT.get().clone(),
+        lean_calls::lean::compiler::lcnf::l_ctx::DEFAULT
+            .get()
+            .clone(),
         Nat::small(1),
     );
     let r = lean_calls::lean::compiler::lcnf::compiler_m::run::<Decl>(

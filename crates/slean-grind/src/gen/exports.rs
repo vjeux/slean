@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cbb55c569884ba3d
+//! ports.txt fingerprint: 4a78d0f0466731a6
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -9966,6 +9966,14 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkVarRename" = crate::var_rename::mk_var_rename {
         fn l_Lean_Meta_Grind_mkVarRename(x0: &lean_obj::LArray<lean_obj::Nat>) -> lean_types::lean::meta::tactic::grind::var_rename::VarRename;
         boxed l_Lean_Meta_Grind_mkVarRename___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_anchor_pending;
+    port "Lean.Meta.Grind.getNumDigitsForAnchors" = crate::split_anchor::entry_get_num_digits_for_anchors {
+        fn l_Lean_Meta_Grind_getNumDigitsForAnchors(x0: _ O, x1: lean_types::lean::meta::tactic::grind::anchor::HasAnchor<lean_obj::Obj>, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Nat;
+        red_arg l_Lean_Meta_Grind_getNumDigitsForAnchors___redArg(x1, x2);
     }
 }
 

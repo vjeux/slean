@@ -375,3 +375,20 @@ pub fn entry_get_num_digits_for_local_theorem_anchors(
 ) -> Res<Nat> {
     get_num_digits_for_local_theorem_anchors(m, goal)
 }
+
+/// `getNumDigitsForAnchors es` at a `HasAnchor` instance (the one-field class is its
+/// `getAnchor`): the anchors read through the instance, then [`num_digits_for_anchors`].
+pub fn entry_get_num_digits_for_anchors(
+    inst: lean_types::lean::meta::tactic::grind::anchor::HasAnchor<lean_obj::Obj>,
+    es: lean_obj::LArray<lean_obj::Obj>,
+) -> lean_obj::Nat {
+    use lean_obj::Value;
+    use lean_types::containers::BoxedApi;
+    let inst = inst.into_obj();
+    let get = lean_obj::closure::Closure::cast_ref(&inst);
+    let anchors: Vec<u64> = es
+        .iter()
+        .map(|e| lean_types::Boxed::<u64>::from_obj(get.apply(vec![e.clone()])).get())
+        .collect();
+    lean_obj::Nat::from_u64(num_digits_for_anchors(&anchors) as u64)
+}
