@@ -5,7 +5,11 @@ use lean_abi_gen::types::TypeDb;
 use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
 
-pub const USAGE: &str = "  abi-gen --stats TYPE...
+pub const USAGE: &str = "  abi-gen --calls [--prune | --all]
+      lean-calls (crates/lean-calls/src) from crates/lean-abi-gen/calls.txt and calls-aux.txt: only
+      the items crates/lean-abi-gen/calls-used.txt lists (spec 016 FR47). --prune rewrites that list
+      first from what the workspace's Rust reaches; --all generates every item.
+  abi-gen --stats TYPE...
       Prints the layout data read from Lean v4.36.0's .olean files ($LEAN_SYSROOT) and the Rust
       type of each field of the named types.
   abi-gen --scan-symbols --mathlib <mathlib4 checkout> [--out porting/symbols]
@@ -178,7 +182,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return write_exports(&args);
     }
     if args.iter().any(|a| a == "--calls") {
-        return write_calls(&sysroot);
+        return write_calls(&sysroot, &args);
     }
     if args.iter().any(|a| a == "--sig") {
         let search = vec![sysroot.join("lib").join("lean")];
@@ -1153,7 +1157,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
 /// `crates/lean-abi-gen/calls.txt`, `src/<module path>.rs` with its compiled declarations as one
 /// `lean_obj::import!` (`calls::skeleton::module_imports`), at the module paths of lean-types;
 /// parent modules' files hold `pub mod` lines only.
-fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
+fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String> {
     use std::collections::{BTreeMap, BTreeSet};
     let list =
         std::fs::read_to_string("crates/lean-abi-gen/calls.txt").map_err(|e| e.to_string())?;
@@ -1162,6 +1166,26 @@ fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .collect();
+    // spec 016 FR47: only the items the workspace reaches, as crates/lean-abi-gen/calls-used.txt
+    // lists them; `--prune` rewrites the list from the workspace's Rust first, `--all` generates
+    // every item (as does a checkout without the list).
+    let used_file = std::path::Path::new("crates/lean-abi-gen/calls-used.txt");
+    let all = args.iter().any(|a| a == "--all");
+    let prune = !all && args.iter().any(|a| a == "--prune");
+    let usage = prune.then(|| crate::calls_usage::workspace(std::path::Path::new(".")));
+    let listed: Option<BTreeSet<String>> = if all || prune {
+        None
+    } else {
+        std::fs::read_to_string(used_file).ok().map(|t| {
+            t.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .map(String::from)
+                .collect()
+        })
+    };
+    let pruned = usage.is_some() || listed.is_some();
+    let kept: std::cell::RefCell<BTreeSet<String>> = Default::default();
     let search = vec![sysroot.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
@@ -1191,14 +1215,29 @@ fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
         lean_abi_gen::calls::skeleton::set_slot_module(
             !(m.starts_with("Init.") || m.starts_with("Std.")),
         );
-        let sk =
-            lean_abi_gen::calls::skeleton::module_imports(&tdb, &env, &mut st, &ir.decls, &inline);
+        let mpath = lean_abi_gen::types::module_path(m);
+        let keep = |name: &str| {
+            let item = format!("{mpath}::{name}");
+            let k = match (&usage, &listed) {
+                (Some(u), _) => u.reaches(&mpath, name),
+                (None, Some(l)) => l.contains(&item),
+                (None, None) => true,
+            };
+            if k && prune {
+                kept.borrow_mut().insert(item);
+            }
+            k
+        };
+        let sk = lean_abi_gen::calls::skeleton::module_imports_kept(
+            &tdb, &env, &mut st, &ir.decls, &inline, &keep,
+        );
         functions += sk.functions;
         skipped += sk.skipped.len();
-        let path: Vec<String> = lean_abi_gen::types::module_path(m)
-            .split("::")
-            .map(String::from)
-            .collect();
+        // A pruned module nothing reaches has no file.
+        if pruned && sk.code.is_empty() {
+            continue;
+        }
+        let path: Vec<String> = mpath.split("::").map(String::from).collect();
         for k in 1..path.len() {
             children
                 .entry(path[..k].to_vec())
@@ -1210,8 +1249,11 @@ fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
             .or_default()
             .insert(path[0].clone());
         let mut text = format!("// `{m}`: {} imports.\n", sk.functions);
-        for (d, why) in &sk.skipped {
-            text.push_str(&format!("// skipped `{d}`: {why}\n"));
+        // The full generation lists what it skipped and why; a pruned one only what it has.
+        if !pruned {
+            for (d, why) in &sk.skipped {
+                text.push_str(&format!("// skipped `{d}`: {why}\n"));
+            }
         }
         text.push_str(&sk.code);
         items.insert(path, text);
@@ -1304,12 +1346,27 @@ fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
         std::fs::write(&file, text).map_err(|e| e.to_string())?;
     }
     let mut mods = String::from(
-        "//! Calls into compiled Lean (SAFETY.md tier 2): for each module of\n//! `crates/lean-abi-gen/calls.txt`, its compiled declarations as safe functions, at the module\n//! paths of lean-types (`lean_calls::lean::meta::infer_type::infer_type`). Every file is\n//! generated by `cargo xtask abi-gen --calls` and holds `lean_obj::import!` invocations only.\n\n",
+        "//! Calls into compiled Lean (SAFETY.md tier 2): for each module of\n//! `crates/lean-abi-gen/calls.txt`, the compiled declarations the workspace reaches\n//! (`crates/lean-abi-gen/calls-used.txt`, spec 016 FR47) as safe functions, at the module\n//! paths of lean-types (`lean_calls::lean::meta::infer_type::infer_type`). Every file is\n//! generated by `cargo xtask abi-gen --calls` and holds `lean_obj::import!` invocations only.\n\n",
     );
     for k in children.get(&Vec::new()).into_iter().flatten() {
         mods.push_str(&format!("pub mod {k};\n"));
     }
     std::fs::write(root.join("lib.rs"), mods).map_err(|e| e.to_string())?;
+    if prune {
+        let mut text = String::from(
+            "# The lean-calls items the workspace's Rust reaches, one `<module path>::<item>` per line:\n# `cargo xtask abi-gen --calls` generates only these (spec 016 FR47). Rewritten by\n# `cargo xtask abi-gen --calls --prune`; add a line (or rerun it) for a new call.\n",
+        );
+        for item in kept.borrow().iter() {
+            text.push_str(item);
+            text.push('\n');
+        }
+        std::fs::write(used_file, text).map_err(|e| format!("{}: {e}", used_file.display()))?;
+        eprintln!(
+            "abi-gen: {}: {} items",
+            used_file.display(),
+            kept.borrow().len()
+        );
+    }
     eprintln!(
         "abi-gen: lean-calls: {} modules, {functions} imports, {skipped} skipped",
         modules.len()

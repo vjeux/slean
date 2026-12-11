@@ -324,10 +324,11 @@ pub fn run_args(root: &Path, g: &Generator, touched: &[&str], monads: &[String])
         return g.args.clone();
     }
     let generator = touched.iter().any(|p| {
-        // `calls.txt` and `calls-aux.txt` only feed lean-calls, not the port exports, and the
-        // handle tables are covered by `--monads`.
+        // `calls.txt`, `calls-aux.txt` and `calls-used.txt` only feed lean-calls, not the port
+        // exports, and the handle tables are covered by `--monads`.
         let data = *p == "crates/lean-abi-gen/calls.txt"
             || *p == "crates/lean-abi-gen/calls-aux.txt"
+            || *p == "crates/lean-abi-gen/calls-used.txt"
             || TABLES.contains(p);
         (!data && ABI_INPUTS.iter().any(|q| p.starts_with(q))) || p.starts_with("lean-patches/")
     });

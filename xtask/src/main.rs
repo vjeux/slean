@@ -6,6 +6,7 @@ mod bench_summary;
 mod c_closed;
 mod c_scan;
 mod callgrind;
+mod calls_usage;
 mod ci_watch;
 mod closure_audit;
 mod compiler_diff;
