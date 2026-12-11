@@ -1,0 +1,79 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Array.lean` (Copyright Lean FRO,
+//! Apache 2.0): `Array.reduceGetElem`, `Array.reduceGetElem?` and
+//! `Array.reduceGetElem!`.
+
+use super::*;
+
+slean_core::static_name! {
+    N_GET_ELEM = "GetElem.getElem";
+    N_GET_ELEM_Q = "GetElem?.getElem?";
+    N_GET_ELEM_BANG = "GetElem?.getElem!";
+}
+
+fn literal(m: &mut SimpM<'_>, xs: &Expr, n: &Expr) -> R<Option<(Vec<Expr>, usize)>> {
+    let Some(n) = super::nat::from_expr(m, n)? else {
+        return Ok(None);
+    };
+    let Some(xs) = slean_meta::lit_values::get_array_lit_q(m.meta_m(), xs)? else {
+        return Ok(None);
+    };
+    Ok(Some((xs, n.to_u64().map_or(usize::MAX, |n| n as usize))))
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    /// `Array.reduceGetElem`: `#[...][n]` for a literal `n`. Out of bounds, `xs[n]!` reports the
+    /// runtime's panic (`lean_array_get_panic`) and gives `default`.
+    pub fn reduce_get_elem(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        let Some(args) = let_expr_m(m, &e, N_GET_ELEM.get(), 8) else {
+            return Ok(dcontinue());
+        };
+        let Some((xs, n)) = literal(m, &args[5], &args[6])? else {
+            return Ok(dcontinue());
+        };
+        let r = if n < xs.len() {
+            xs[n].clone()
+        } else {
+            lean_calls::init::prelude::panic(
+                lc::expr::INST_INHABITED_EXPR.get(),
+                lean_obj::LString::new("Error: index out of bounds"),
+            )
+        };
+        Ok(TransformStep::done(r))
+    }
+
+    /// `Array.reduceGetElem?`.
+    pub fn reduce_get_elem_q(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        let Some(args) = let_expr_m(m, &e, N_GET_ELEM_Q.get(), 7) else {
+            return Ok(dcontinue());
+        };
+        let Some((xs, n)) = literal(m, &args[5], &args[6])? else {
+            return Ok(dcontinue());
+        };
+        let alpha = args[2].clone();
+        let r = if n < xs.len() {
+            slean_meta::app_builder::mk_some(m.meta_m(), alpha, xs[n].clone())?
+        } else {
+            slean_meta::app_builder::mk_none(m.meta_m(), alpha)?
+        };
+        Ok(TransformStep::done(r))
+    }
+
+    /// `Array.reduceGetElem!`.
+    pub fn reduce_get_elem_bang(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        let Some(args) = let_expr_m(m, &e, N_GET_ELEM_BANG.get(), 8) else {
+            return Ok(dcontinue());
+        };
+        let Some((xs, n)) = literal(m, &args[6], &args[7])? else {
+            return Ok(dcontinue());
+        };
+        let r = if n < xs.len() {
+            xs[n].clone()
+        } else {
+            slean_meta::app_builder::mk_default(m.meta_m(), args[2].clone())?
+        };
+        Ok(TransformStep::done(r))
+    }
+}

@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.BVDecide.Normalize.Reduction", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.Normalize.Reduction","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_BVDecide_Normalize_Reduction"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.Normalize.reductionPass","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_BVDecide_Normalize_reductionPass"}
+]}

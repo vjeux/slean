@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Deriving.Basic", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Deriving.Basic":1},"ctor":"Lean.Elab.DerivingClassView.mk","field_reads":{"cls":{"Lean.Elab.Deriving.Basic":3,"Lean.Elab.MutualInductive":2},"hasExpose":{"Lean.Elab.Deriving.Basic":1},"ref":{"Lean.Elab.Deriving.Basic":1}},"fields":["ref","hasExpose","cls"],"matched_by":{"Lean.Elab.Deriving.Basic":4,"Lean.Elab.MutualInductive":2}}],"type":"Lean.Elab.DerivingClassView"},
+{"ctors":[{"built_by":{"Lean.Elab.Deriving.Basic":1},"ctor":"_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.Term.MkInstResult.mk","field_reads":{"instType":{"Lean.Elab.Deriving.Basic":1},"instVal":{"Lean.Elab.Deriving.Basic":1}},"fields":["instType","instVal"],"matched_by":{"Lean.Elab.Deriving.Basic":1}}],"type":"_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.Term.MkInstResult"}
+]}

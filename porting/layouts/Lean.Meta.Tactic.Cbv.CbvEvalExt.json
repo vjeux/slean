@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Cbv.CbvEvalExt", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Cbv.CbvEvalExt":3},"ctor":"Lean.Meta.Tactic.Cbv.CbvEvalEntry.mk","field_reads":{"appFn":{"Lean.Meta.Tactic.Cbv.CbvEvalExt":3},"origin":{"Lean.Meta.Tactic.Cbv.CbvEvalExt":4},"thm":{"Lean.Meta.Tactic.Cbv.CbvEvalExt":5}},"fields":["origin","appFn","thm"],"matched_by":{"Lean.Meta.Tactic.Cbv.CbvEvalExt":7}}],"type":"Lean.Meta.Tactic.Cbv.CbvEvalEntry"},
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Cbv.CbvEvalExt":5},"ctor":"Lean.Meta.Tactic.Cbv.CbvEvalState.mk","field_reads":{"entries":{"Lean.Meta.Tactic.Cbv.CbvEvalExt":2},"lemmas":{"Lean.Meta.Tactic.Cbv.CbvEvalExt":3}},"fields":["lemmas","entries"],"matched_by":{"Lean.Meta.Tactic.Cbv.CbvEvalExt":3}}],"type":"Lean.Meta.Tactic.Cbv.CbvEvalState"}
+]}

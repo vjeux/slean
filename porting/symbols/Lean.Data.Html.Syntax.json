@@ -1,0 +1,12 @@
+{"module": "Lean.Data.Html.Syntax", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"ProofWidgets":1},"decl":"Lean.Data.Html.Syntax","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Data_Html_Syntax"},
+{"boxed":null,"by_library":{"Lean":1,"ProofWidgets":1},"decl":"Lean.Html.Syntax.TextCommentsView.getSyntax","form":"call","modules":2,"references":2,"symbol":"l_Lean_Html_Syntax_TextCommentsView_getSyntax"},
+{"boxed":"l_Lean_Html_Syntax_TextCommentsView_getText___boxed","by_library":{"Lean":1,"ProofWidgets":1},"decl":"Lean.Html.Syntax.TextCommentsView.getText","form":"call","modules":2,"references":2,"symbol":"l_Lean_Html_Syntax_TextCommentsView_getText"},
+{"boxed":null,"by_library":{"ProofWidgets":1},"decl":"Lean.Html.Syntax.content","form":"global","modules":1,"references":1,"symbol":"l_Lean_Html_Syntax_content"},
+{"boxed":null,"by_library":{"ProofWidgets":1},"decl":"Lean.Html.Syntax.content.formatter._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Html_Syntax_content_formatter___boxed"},
+{"boxed":null,"by_library":{"ProofWidgets":1},"decl":"Lean.Html.Syntax.content.parenthesizer._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Html_Syntax_content_parenthesizer___boxed"},
+{"boxed":"l_Lean_Html_Syntax_decodeCharacterReferences___boxed","by_library":{"Lean":1,"ProofWidgets":2},"decl":"Lean.Html.Syntax.decodeCharacterReferences","form":"call","modules":2,"references":3,"symbol":"l_Lean_Html_Syntax_decodeCharacterReferences"},
+{"boxed":"l_Lean_Html_Syntax_rawSymbol___boxed","by_library":{"ProofWidgets":1},"decl":"Lean.Html.Syntax.rawSymbol","form":"call","modules":1,"references":1,"symbol":"l_Lean_Html_Syntax_rawSymbol"},
+{"boxed":null,"by_library":{"ProofWidgets":1},"decl":"Lean.Html.Syntax.rawSymbol.formatter._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Html_Syntax_rawSymbol_formatter___boxed"},
+{"boxed":null,"by_library":{"ProofWidgets":1},"decl":"Lean.Html.Syntax.rawSymbol.parenthesizer._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Html_Syntax_rawSymbol_parenthesizer___boxed"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Sym.Simp.Forall", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Sym.Simp.Forall":1},"ctor":"_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.ArrowInfo.mk","field_reads":{"binderInfo":{"Lean.Meta.Sym.Simp.Forall":1},"binderName":{"Lean.Meta.Sym.Simp.Forall":1},"u":{"Lean.Meta.Sym.Simp.Forall":2},"v":{"Lean.Meta.Sym.Simp.Forall":1}},"fields":["binderName","binderInfo","u","v"],"matched_by":{"Lean.Meta.Sym.Simp.Forall":4}}],"type":"_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.ArrowInfo"},
+{"ctors":[{"built_by":{"Lean.Meta.Sym.Simp.Forall":2},"ctor":"_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.ToArrowResult.mk","field_reads":{"arrow":{"Lean.Meta.Sym.Simp.Forall":2},"infos":{"Lean.Meta.Sym.Simp.Forall":2},"v":{"Lean.Meta.Sym.Simp.Forall":2}},"fields":["arrow","infos","v"],"matched_by":{"Lean.Meta.Sym.Simp.Forall":2}}],"type":"_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.ToArrowResult"}
+]}

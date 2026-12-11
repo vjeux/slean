@@ -1,0 +1,19 @@
+[package]
+name = "slean-sym"
+description = "Lean.Meta.Sym in Rust on the safe API (PORT-DESIGN.md; kernel-perf track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-meta = { path = "../slean-meta" }
+slean-rt = { path = "../slean-rt" }

@@ -1,0 +1,6 @@
+{"module": "Lean.Compiler.LCNF.FVarUtil", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.FVarUtil","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Compiler_LCNF_FVarUtil"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.allFVar._redArg","form":"call","modules":1,"references":3,"symbol":"l_Lean_Compiler_LCNF_allFVar___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_instTraverseFVarCode___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.instTraverseFVarCode","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_instTraverseFVarCode"},
+{"boxed":"l_Lean_Compiler_LCNF_instTraverseFVarLetValue___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.instTraverseFVarLetValue","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_instTraverseFVarLetValue"}
+]}

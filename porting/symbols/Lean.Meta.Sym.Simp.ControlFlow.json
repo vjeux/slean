@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Sym.Simp.ControlFlow", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Sym.Simp.ControlFlow","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Sym_Simp_ControlFlow"},
+{"boxed":"l_Lean_Meta_Sym_Simp_reduceControl___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.reduceControl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_reduceControl"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpCond___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.simpCond","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_simpCond"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.simpCond._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_simpCond___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpControl___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Simp.simpControl","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Sym_Simp_simpControl"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.simpControl._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_simpControl___boxed"}
+]}
