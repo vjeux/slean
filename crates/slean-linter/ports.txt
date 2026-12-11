@@ -257,3 +257,6 @@ _private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.Persi
 
 # Lean.Linter.EnvLinter.Basic's envLinterExt (tactic-meta)
 _private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.487034324._hygCtx._hyg.2 = env_linter_frontend::basic_startup::init_fn_env_linter_ext
+
+# PersistentLintLog's MonadFileMap instance (tactic-meta)
+# pending (batch off until the landing gate): Lean.Linter.instMonadFileMapReaderTFileMapBaseIO = persistent_lint_log::inst_monad_file_map_reader_t_file_map_base_io

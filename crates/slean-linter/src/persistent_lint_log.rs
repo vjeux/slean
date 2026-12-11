@@ -268,3 +268,14 @@ fn name(parts: &[&str]) -> Name {
         Name::str(p, lean_obj::LString::new(s))
     })
 }
+
+/// `instance : MonadFileMap (ReaderT FileMap BaseIO) := ⟨read⟩` (the class is represented by its
+/// only field, `getFileMap`): `fun r => pure r`, the `BaseIO` action taking the world token.
+pub fn inst_monad_file_map_reader_t_file_map_base_io() -> Obj {
+    use lean_obj::closure::{Closure, est_out};
+    Closure::from_fn(1, |mut args| {
+        let r = args.pop().expect("one argument");
+        Closure::from_fn(1, move |_| est_out(Ok(r.clone()))).into_obj()
+    })
+    .into_obj()
+}

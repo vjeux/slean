@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d445be6b93753e08
+//! ports.txt fingerprint: ed80e7e4308d8779
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -6406,6 +6406,11 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.TreeTacAttr.0.Std.Internal.initFn._@.Lean.Elab.Tactic.TreeTacAttr.1721268732._hygCtx._hyg.2" = crate::simp_attr_startup::init_fn_tree_tac_ext {
         fn l___private_Lean_Elab_Tactic_TreeTacAttr_0__Std_Internal_initFn_00___x40_Lean_Elab_Tactic_TreeTacAttr_1721268732____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_solvebyelim_pending;
+    global l_Lean_Meta_SolveByElim_SolveByElimConfig_instCoeBacktrackConfig = crate::meta::tactic::solve_by_elim::inst_coe_backtrack_config;
 }
 
 lean_obj::export! {

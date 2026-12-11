@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c44baf9bcef95965
+//! ports.txt fingerprint: 9bee517ce6b4184c
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -1304,6 +1304,11 @@ lean_obj::export! {
     port "_private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3596935212._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_omit {
         fn l___private_Lean_Linter_Omit_0__Lean_Linter_initFn_00___x40_Lean_Linter_Omit_3596935212____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
+}
+
+lean_obj::export! {
+    pending lean_linter_persistentlintlog_pending;
+    global l_Lean_Linter_instMonadFileMapReaderTFileMapBaseIO = crate::persistent_lint_log::inst_monad_file_map_reader_t_file_map_base_io;
 }
 
 lean_obj::export! {
