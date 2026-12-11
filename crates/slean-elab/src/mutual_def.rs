@@ -3233,7 +3233,7 @@ fn finish_elab_core(
                 {
                     return Err(ex);
                 }
-                lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
+                slean_core::rt::log::log_exception(m, &ex)?;
                 let mut out = Vec::with_capacity(headers.len());
                 for h in headers.iter() {
                     let ty = header_type(h);
