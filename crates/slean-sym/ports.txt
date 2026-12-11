@@ -991,3 +991,15 @@ _private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.getLevelWithoutCache = infer_ty
 # pending: Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_0 = simp::attr::entry_mk_sym_simp_attr_lam_0 (via Lean.Core.CoreM)
 # pending: Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_1 = simp::attr::entry_mk_sym_simp_attr_lam_1 (via Lean.Meta.MetaM)
 # pending: Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_2 = simp::attr::entry_mk_sym_simp_attr_lam_2 (via Lean.Core.CoreM)
+# Batch V (kernel-perf): AlphaShareBuilder's instMonadShareCommonOfMonadLift.
+# pending: Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift = alpha_share_builder::inst_monad_share_common_of_monad_lift
+# pending: Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg = alpha_share_builder::inst_monad_share_common_of_monad_lift_red_arg
+# pending: Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_0 = alpha_share_builder::inst_monad_share_common_of_monad_lift_lam_0
+# pending: Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_1 = alpha_share_builder::inst_monad_share_common_of_monad_lift_lam_1
+# Batch V (kernel-perf): SymM's withoutFoldProjsCheck and withoutShareCommonChecks (monad-generic, called by VCGen and Cbv).
+# pending: Lean.Meta.Sym.withoutFoldProjsCheck._redArg = sym_m::without_fold_projs_check_red_arg
+# pending: Lean.Meta.Sym.withoutFoldProjsCheck._redArg._lam_0 = sym_m::without_fold_projs_check_lam_0
+# pending: Lean.Meta.Sym.withoutShareCommonChecks._redArg = sym_m::without_share_common_checks_red_arg
+# pending: Lean.Meta.Sym.withoutShareCommonChecks._redArg._lam_0 = sym_m::without_share_common_checks_lam_0
+# pending: Lean.Meta.Sym.withoutFoldProjsCheck = sym_m::without_fold_projs_check
+# pending: Lean.Meta.Sym.withoutShareCommonChecks = sym_m::without_share_common_checks

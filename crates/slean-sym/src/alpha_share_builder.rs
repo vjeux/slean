@@ -568,3 +568,73 @@ pub fn inst_monad_share_common_alpha_share_builder_m() -> lean_obj::Obj {
     )
     .finish()
 }
+
+// ----- `instMonadShareCommonOfMonadLift`: the operations of a monad lifted into another one.
+
+lean_obj::import! {
+    /// `instMonadShareCommonOfMonadLift._redArg._lam_0` over `share1` and the lift.
+    pap fn lifted_share1_pap(share1: lean_obj::Obj, lift: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_instMonadShareCommonOfMonadLift___redArg___lam__0" / 3;
+    /// `instMonadShareCommonOfMonadLift._redArg._lam_1` over `assertShared` and the lift.
+    pap fn lifted_assert_shared_pap(assert_shared: lean_obj::Obj, lift: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Internal_instMonadShareCommonOfMonadLift___redArg___lam__1" / 3;
+}
+
+/// `instMonadShareCommonOfMonadLift` (`[MonadLift m n] [MonadShareCommon m] : MonadShareCommon n`,
+/// its erased monads dropped): each operation of `share` lifted by `lift`.
+pub fn inst_monad_share_common_of_monad_lift_red_arg(
+    lift: lean_obj::Obj,
+    share: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let c = share.ctor().expect("MonadShareCommon is a structure");
+    let (share1, assert_shared, is_debug_enabled) =
+        (c.field(0).clone(), c.field(1).clone(), c.field(2).clone());
+    let lift_fn: lean_obj::closure::Closure = Value::from_obj(lift.clone());
+    let is_debug_enabled = lift_fn.apply2(lean_obj::Obj::boxed(0), is_debug_enabled);
+    lean_obj::Obj::new_ctor(
+        0,
+        [
+            lifted_share1_pap(share1, lift.clone()).into_obj(),
+            lifted_assert_shared_pap(assert_shared, lift).into_obj(),
+            is_debug_enabled,
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// `instMonadShareCommonOfMonadLift m n lift share` (the monads erased).
+pub fn inst_monad_share_common_of_monad_lift(
+    lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
+    share: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>,
+) -> lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj> {
+    Value::from_obj(inst_monad_share_common_of_monad_lift_red_arg(
+        lift.into_obj(),
+        share.into_obj(),
+    ))
+}
+
+/// `_lam_0 share1 lift e` / `_lam_1 assertShared lift e`: the operation on `e`, lifted.
+fn lifted_op(op: lean_obj::Obj, lift: lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
+    let op: lean_obj::closure::Closure = Value::from_obj(op);
+    let lift: lean_obj::closure::Closure = Value::from_obj(lift);
+    lift.apply2(lean_obj::Obj::boxed(0), op.apply1(e))
+}
+
+/// `instMonadShareCommonOfMonadLift._redArg._lam_0 share1 lift e`: `liftM (share1 e)`.
+pub fn inst_monad_share_common_of_monad_lift_lam_0(
+    share1: lean_obj::Obj,
+    lift: lean_obj::Obj,
+    e: lean_obj::Obj,
+) -> lean_obj::Obj {
+    lifted_op(share1, lift, e)
+}
+
+/// `instMonadShareCommonOfMonadLift._redArg._lam_1 assertShared lift e`: `liftM (assertShared e)`.
+pub fn inst_monad_share_common_of_monad_lift_lam_1(
+    assert_shared: lean_obj::Obj,
+    lift: lean_obj::Obj,
+    e: lean_obj::Obj,
+) -> lean_obj::Obj {
+    lifted_op(assert_shared, lift, e)
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fc1b1e673f11097c
+//! ports.txt fingerprint: f25a42a41513cd52
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6513,6 +6513,64 @@ lean_obj::export! {
     port "Lean.Elab.WF.mkBinaryUnfoldEq" = crate::elab::pre_definition::wf::unfold::mk_binary_unfold_eq {
         fn l_Lean_Elab_WF_mkBinaryUnfoldEq(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_mkBinaryUnfoldEq___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_alphasharebuilder_pending;
+    port "Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift" = crate::alpha_share_builder::inst_monad_share_common_of_monad_lift {
+        fn l_Lean_Meta_Sym_Internal_instMonadShareCommonOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>) -> lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>;
+    }
+    port "Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg" = crate::alpha_share_builder::inst_monad_share_common_of_monad_lift_red_arg {
+        fn l_Lean_Meta_Sym_Internal_instMonadShareCommonOfMonadLift___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_0" = crate::alpha_share_builder::inst_monad_share_common_of_monad_lift_lam_0 {
+        fn l_Lean_Meta_Sym_Internal_instMonadShareCommonOfMonadLift___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_1" = crate::alpha_share_builder::inst_monad_share_common_of_monad_lift_lam_1 {
+        fn l_Lean_Meta_Sym_Internal_instMonadShareCommonOfMonadLift___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_attr_pending;
+    port "Lean.Meta.Sym.Simp.mkSymSimpAttr" = crate::simp::attr::entry_mk_sym_simp_attr {
+        fn l_Lean_Meta_Sym_Simp_mkSymSimpAttr(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_types::init::prelude::Name, x4: void) -> eio ();
+        boxed l_Lean_Meta_Sym_Simp_mkSymSimpAttr___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_0" = crate::simp::attr::entry_mk_sym_simp_attr_lam_0 {
+        fn l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_1" = crate::simp::attr::entry_mk_sym_simp_attr_lam_1 {
+        fn l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__1(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__1___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_2" = crate::simp::attr::entry_mk_sym_simp_attr_lam_2 {
+        fn l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_symm_pending;
+    port "Lean.Meta.Sym.withoutFoldProjsCheck._redArg" = crate::sym_m::without_fold_projs_check_red_arg {
+        fn l_Lean_Meta_Sym_withoutFoldProjsCheck___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.withoutFoldProjsCheck._redArg._lam_0" = crate::sym_m::without_fold_projs_check_lam_0 {
+        fn l_Lean_Meta_Sym_withoutFoldProjsCheck___redArg___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.withoutShareCommonChecks._redArg" = crate::sym_m::without_share_common_checks_red_arg {
+        fn l_Lean_Meta_Sym_withoutShareCommonChecks___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.withoutShareCommonChecks._redArg._lam_0" = crate::sym_m::without_share_common_checks_lam_0 {
+        fn l_Lean_Meta_Sym_withoutShareCommonChecks___redArg___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.withoutFoldProjsCheck" = crate::sym_m::without_fold_projs_check {
+        fn l_Lean_Meta_Sym_withoutFoldProjsCheck(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.withoutShareCommonChecks" = crate::sym_m::without_share_common_checks {
+        fn l_Lean_Meta_Sym_withoutShareCommonChecks(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
