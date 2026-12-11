@@ -241,6 +241,12 @@ Lean.Compiler.LCNF.Decl.saveBase = lcnf::phase_ext::decl_save_base
 Lean.Compiler.LCNF.Decl.saveMono = lcnf::phase_ext::decl_save_mono
 Lean.Compiler.LCNF.Decl.saveImpure = lcnf::phase_ext::decl_save_impure
 Lean.Compiler.LCNF.Decl.save = lcnf::phase_ext::decl_save
+# Lean.Compiler.LCNF.ScopeM over the LcnfScopeM handle.
+Lean.Compiler.LCNF.ScopeM.getScope = lcnf::scope_m::get_scope
+Lean.Compiler.LCNF.ScopeM.setScope = lcnf::scope_m::set_scope
+Lean.Compiler.LCNF.ScopeM.clearScope = lcnf::scope_m::clear_scope
+Lean.Compiler.LCNF.ScopeM.isInScope = lcnf::scope_m::is_in_scope
+Lean.Compiler.LCNF.ScopeM.addToScope = lcnf::scope_m::add_to_scope
 # PhaseExt's transparency sets and sorted lookups, ported whole (not recorded, as isDeclPublic).
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.getTransparencyExt = lcnf::phase_ext::get_transparency_ext
 Lean.Compiler.LCNF.isDeclTransparent = lcnf::phase_ext::is_decl_transparent

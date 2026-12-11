@@ -51,6 +51,7 @@ pub mod lcnf {
     pub mod reduce_arity;
     pub mod reduce_jp_arity;
     pub mod renaming;
+    pub mod scope_m;
     pub mod simp;
     pub mod simp_case;
     pub mod spec_info;
