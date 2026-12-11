@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ebe573f50b9ff103
+//! ports.txt fingerprint: fe3531d803078277
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10142,6 +10142,22 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getThms(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::theorems::Theorems via lean_types::monad::GoalM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getThms___boxed;
         red_arg l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getThms___redArg(x0 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getThms___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_simp_pending;
+    port "Lean.Meta.Grind.symNorm" = crate::simp::entry_sym_norm {
+        fn l_Lean_Meta_Grind_symNorm(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::sym::simp::simp_m::Methods, x2: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, x3: lean_types::lean::meta::sym::simp::simp_m::State, x4: lean_types::lean::meta::sym::d_simp::d_simp_m::State, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::lean::meta::tactic::simp::types::Result, lean_types::Prod<lean_types::lean::meta::sym::simp::simp_m::State, lean_types::lean::meta::sym::d_simp::d_simp_m::State>> via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Grind_symNorm___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symSimpCore" = crate::simp::sym_simp_core {
+        fn l___private_Lean_Meta_Tactic_Grind_Simp_0__Lean_Meta_Grind_symSimpCore(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::GrindM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Simp_0__Lean_Meta_Grind_symSimpCore___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symDSimpCore" = crate::simp::sym_d_simp_core {
+        fn l___private_Lean_Meta_Tactic_Grind_Simp_0__Lean_Meta_Grind_symDSimpCore(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::GrindM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Simp_0__Lean_Meta_Grind_symDSimpCore___boxed;
     }
 }
 

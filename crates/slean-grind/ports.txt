@@ -2040,3 +2040,6 @@ Lean.Meta.Grind.NormSym.simpForall = norm_sym_procs::simp_forall
 # pending: _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.getThms = homomorphism::entry_get_thms
 # pending: Lean.Meta.Grind.instHasAnchorSplitCandidateWithAnchor._lam_0 = split_anchor::split_candidate_get_anchor_lam
 # pending: Lean.Meta.Grind.instHasAnchorSplitCandidateWithAnchor = split_anchor::inst_has_anchor_split_candidate_with_anchor
+# pending: Lean.Meta.Grind.symNorm = simp::entry_sym_norm
+# pending: _private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symSimpCore = simp::sym_simp_core
+# pending: _private.Lean.Meta.Tactic.Grind.Simp.0.Lean.Meta.Grind.symDSimpCore = simp::sym_d_simp_core

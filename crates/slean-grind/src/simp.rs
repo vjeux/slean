@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Simp.lean`, the preprocessing pipeline:
 //! `preprocessImpl` (Lean's `lean_grind_preprocess`), `preprocessLight`, `pushNewFact'` and
 //! `pushNewFact`, the normalizer dispatch (`isLegacyNormalizer`, `simpCore`, `dsimpCore`) and the
-//! legacy normalizers (`legacySimpCore`, `legacyDSimpCore`, under `profileitM`). The `Sym`
-//! normalizers (`symNorm`, `symSimpCore`, `symDSimpCore`) stay Lean's.
+//! legacy normalizers (`legacySimpCore`, `legacyDSimpCore`, under `profileitM`) and the `Sym` ones
+//! (`symNorm`, `symSimpCore`, `symDSimpCore`, on slean-sym's `SimpM.run`/`DSimpM.run`).
 //!
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
@@ -10,7 +10,6 @@
 use crate::goal_types::push_new_fact_core;
 use crate::handles::{Res, core, grind, instantiate_mvars, meta, sym, trace, trace_goal};
 use lean_calls::lean::meta::sym::sym_m::{share_common, unfold_reducible};
-use lean_calls::lean::meta::tactic::grind::simp as lean_simp;
 use lean_calls::lean::meta::tactic::simp::types::mk_eq_trans as result_mk_eq_trans;
 use lean_obj::Nat;
 use lean_types::List;
@@ -44,7 +43,7 @@ pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     if legacy {
         legacy_simp_core(m, e)
     } else {
-        lean_simp::sym_simp_core(m, e)
+        sym_simp_core(m, e)
     }
 }
 
@@ -54,7 +53,7 @@ pub fn dsimp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     if legacy {
         legacy_d_simp_core(m, e)
     } else {
-        lean_simp::sym_d_simp_core(m, e)
+        sym_d_simp_core(m, e)
     }
 }
 
@@ -223,5 +222,170 @@ pub fn legacy_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
         let (res, simp) = (r.fst().clone(), r.snd().clone());
         m.inner_mut().state().update(|s| s.with_simp(simp));
         Ok(res)
+    })
+}
+
+// The `Sym` normalizers: `symNorm` and the grind state's `symSimpCore`/`symDSimpCore`.
+
+/// `{}` of a `Sym` simplifier cache (an empty `PHashMap`).
+fn empty_sym_cache() -> lean_obj::Obj {
+    use lean_containers::PersistentHashMapExt;
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+        lean_obj::Obj,
+    >::empty()
+    .into_obj()
+}
+
+/// `{}` of `Sym.Simp.State`.
+fn empty_sym_simp_state() -> lean_types::lean::meta::sym::simp::simp_m::State {
+    use lean_types::lean::meta::sym::simp::simp_m::{State, StateApi};
+    State::mk(
+        lean_obj::Nat::small(0),
+        empty_sym_cache(),
+        empty_sym_cache(),
+        empty_sym_cache(),
+    )
+}
+
+/// `{}` of `Sym.DSimp.State`.
+fn empty_sym_d_simp_state() -> lean_types::lean::meta::sym::d_simp::d_simp_m::State {
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
+    State::mk(lean_obj::Nat::small(0), empty_sym_cache())
+}
+
+/// `symNorm e methods dmethods s ds` (`SymM`): `Sym.simp` (default configuration) then
+/// `Sym.dsimp` on `e` with its kernel projections folded and `Sym`-preprocessed; the result and
+/// the two simplifier states.
+pub fn sym_norm(
+    s: &mut lean_types::monad::SymM<'_>,
+    e: Expr,
+    methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
+    dmethods: &lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
+    st: lean_types::lean::meta::sym::simp::simp_m::State,
+    ds: lean_types::lean::meta::sym::d_simp::d_simp_m::State,
+) -> Res<(
+    SimpResult,
+    lean_types::lean::meta::sym::simp::simp_m::State,
+    lean_types::lean::meta::sym::d_simp::d_simp_m::State,
+)> {
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::{
+        Config as DConfig, ConfigApi as DConfigApi, ResultView as DResultView,
+    };
+    use lean_types::lean::meta::sym::simp::simp_m::{Config, ConfigApi, ResultView};
+    let e = crate::util::fold_projs(s.inner_mut(), e)?;
+    let e = slean_sym::util::preprocess_expr(s, e)?;
+    let e0 = e.clone();
+    let (r, st) = slean_sym::simp::simp_m::simp_m_run(
+        s,
+        methods,
+        Config::mk(lean_obj::Nat::small(100_000), lean_obj::Nat::small(2)),
+        st,
+        move |d| slean_sym::simp::simp_m::simp(d, e0),
+    )?;
+    let (e, proof) = match r.view() {
+        ResultView::Rfl { .. } => (e, lean_types::Option::none()),
+        ResultView::Step { e_prime, proof, .. } => {
+            (e_prime.clone(), lean_types::Option::some(proof.clone()))
+        }
+        _ => unreachable!(),
+    };
+    let e1 = e.clone();
+    let (r, ds) = slean_sym::d_simp::d_simp_m::d_simp_m_run(
+        s,
+        dmethods,
+        DConfig::mk(lean_obj::Nat::small(100_000), false),
+        ds,
+        move |d| slean_sym::d_simp::d_simp_m::dsimp(d, e1),
+    )?;
+    let e = match r.view() {
+        DResultView::Rfl { .. } => e,
+        DResultView::Step { e_prime, .. } => e_prime.clone(),
+        _ => unreachable!(),
+    };
+    Ok((SimpResult::mk(e, proof, true), st, ds))
+}
+
+/// `symNorm`'s C entry signature.
+pub fn entry_sym_norm(
+    s: &mut lean_types::monad::SymM<'_>,
+    e: Expr,
+    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
+    dmethods: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods,
+    st: lean_types::lean::meta::sym::simp::simp_m::State,
+    ds: lean_types::lean::meta::sym::d_simp::d_simp_m::State,
+) -> Res<
+    lean_types::Prod<
+        SimpResult,
+        lean_types::Prod<
+            lean_types::lean::meta::sym::simp::simp_m::State,
+            lean_types::lean::meta::sym::d_simp::d_simp_m::State,
+        >,
+    >,
+> {
+    use lean_types::ProdApi;
+    let (r, st, ds) = sym_norm(s, e, &methods, &dmethods, st, ds)?;
+    Ok(lean_types::Prod::new(r, lean_types::Prod::new(st, ds)))
+}
+
+/// `symSimpCore e` (private): [`sym_norm`] with the grind context's `Sym` methods over the grind
+/// state's simplifier states (taken out while it runs), under the profiler's "grind simp".
+pub fn sym_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
+    crate::handles::profileit_grind(m, "grind simp", move |m| {
+        let e = e.clone();
+        use lean_types::lean::meta::tactic::grind::types::{ContextApi, GrindStateApi};
+        let ctx = m.inner().ctx().clone();
+        let (st, ds) = m
+            .inner_mut()
+            .with_state(|s| (s.sym_simp().clone(), s.sym_d_simp().clone()));
+        m.inner_mut().state().update(|s| {
+            s.with_sym_simp(empty_sym_simp_state())
+                .with_sym_d_simp(empty_sym_d_simp_state())
+        });
+        let (r, st, ds) = sym_norm(
+            m.inner_mut().inner_mut(),
+            e,
+            ctx.sym_simp_methods(),
+            ctx.sym_d_simp_methods(),
+            st,
+            ds,
+        )?;
+        m.inner_mut()
+            .state()
+            .update(|s| s.with_sym_simp(st).with_sym_d_simp(ds));
+        Ok(r)
+    })
+}
+
+/// `symDSimpCore e` (private): `Sym.dsimp` with the grind context's methods over the grind
+/// state's `DSimp` state, under the profiler's "grind dsimp".
+pub fn sym_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
+    crate::handles::profileit_grind(m, "grind dsimp", move |m| {
+        let e = e.clone();
+        use lean_types::lean::meta::sym::d_simp::d_simp_m::{
+            Config as DConfig, ConfigApi as DConfigApi, ResultView as DResultView,
+        };
+        use lean_types::lean::meta::tactic::grind::types::{ContextApi, GrindStateApi};
+        let e = crate::util::fold_projs(m.inner_mut().inner_mut().inner_mut(), e)?;
+        let e = slean_sym::util::preprocess_expr(m.inner_mut().inner_mut(), e)?;
+        let ds = m.inner_mut().with_state(|s| s.sym_d_simp().clone());
+        m.inner_mut()
+            .state()
+            .update(|s| s.with_sym_d_simp(empty_sym_d_simp_state()));
+        let dmethods = m.inner().ctx().sym_d_simp_methods().clone();
+        let e1 = e.clone();
+        let (r, ds) = slean_sym::d_simp::d_simp_m::d_simp_m_run(
+            m.inner_mut().inner_mut(),
+            &dmethods,
+            DConfig::mk(lean_obj::Nat::small(100_000), false),
+            ds,
+            move |d| slean_sym::d_simp::d_simp_m::dsimp(d, e1),
+        )?;
+        m.inner_mut().state().update(|s| s.with_sym_d_simp(ds));
+        Ok(match r.view() {
+            DResultView::Rfl { .. } => e,
+            DResultView::Step { e_prime, .. } => e_prime.clone(),
+            _ => unreachable!(),
+        })
     })
 }
