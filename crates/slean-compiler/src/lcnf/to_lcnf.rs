@@ -465,6 +465,49 @@ pub fn lift_meta_m_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
     })
 }
 
+/// `ToLCNF.run expectedType x` (ToLCNF.lean): `x.run { expectedType } |>.run' {}`, the context
+/// `{ ignoreNoncomputable := false, expectedType := some expectedType }` and the state's field
+/// defaults (`shouldCache := true`, every map, set and array empty).
+fn run<T>(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    expected_type: Expr,
+    x: impl FnOnce(&mut ToLcnfM<'_>) -> Res<T>,
+) -> Res<T> {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_containers::phash_map::PersistentHashMapExt;
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::compiler::lcnf::to_lcnf::{Context, State};
+    let ctx = Context::mk(false, lean_types::Option::some(expected_type));
+    // An empty map is one object whatever its key type.
+    let cache =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Expr, Obj>::empty()
+            .into_obj();
+    let st = State::mk(
+        lean_calls::lean::local_context::EMPTY.get().clone(),
+        cache,
+        true,
+        HashMapExt::empty(),
+        HashMapExt::empty(),
+        LArray::new(),
+        TreeSetExt::empty(),
+    );
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        x(&mut m3)
+    });
+    r
+}
+
+/// `ToLCNF.run expectedType x`, exported.
+pub fn run_entry(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    expected_type: Expr,
+    x: Obj,
+) -> Res<Obj> {
+    run(m, expected_type, |m| run_action(m, &x))
+}
+
 lean_obj::import! {
     /// `Lean.Compiler.isUnsafeRecName?` (Lean/Compiler/Old.lean).
     fn is_unsafe_rec_name_q(n: &Name) -> lean_types::Option<Name> = "l_Lean_Compiler_isUnsafeRecName_x3f";
@@ -2361,16 +2404,8 @@ pub fn to_lcnf(
     e: Expr,
     e_type: Expr,
 ) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
-    let k = Closure::from_monadic_fn_with::<lean_types::monad::ToLcnfFamily>(
-        vec![e.into_obj()],
-        0,
-        |m, caps, _| {
-            (|| -> Res<Obj> {
-                let a = lt::visit(m, <Expr as Value>::cast_ref(&caps[0]).clone())?;
-                Ok(lt::to_code(m, a)?.into_obj())
-            })()
-            .map_err(Value::into_obj)
-        },
-    );
-    lt::run(m, e_type, k.into_obj())
+    run(m, e_type, |m| {
+        let a = lt::visit(m, e)?;
+        lt::to_code(m, a)
+    })
 }
