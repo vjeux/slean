@@ -524,3 +524,74 @@ pub fn adapt_macro_red_arg(
         inst1, inst2, inst3, inst4, inst5, inst6, inst7, inst8, inst9, act,
     )
 }
+
+/// `withLogging x` (its erased monad dropped).
+#[allow(clippy::too_many_arguments)]
+pub fn with_logging_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_log: lean_types::lean::log::MonadLog<lean_obj::Obj>,
+    inst_except: lean_types::init::prelude::MonadExcept<lean_obj::Obj>,
+    inst_add_message_context: lean_types::lean::message::AddMessageContext<lean_obj::Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    inst_lift_io: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    with_logging_red_arg(
+        inst_monad.into_obj(),
+        inst_log.into_obj(),
+        inst_except.into_obj(),
+        inst_add_message_context.into_obj(),
+        inst_options.into_obj(),
+        inst_lift_io.into_obj(),
+        x,
+    )
+}
+
+/// `throwErrorWithNestedErrors msg exs` (its erased types dropped).
+pub fn throw_error_with_nested_errors_entry(
+    inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_log: lean_types::lean::log::MonadLog<lean_obj::Obj>,
+    msg: lean_types::lean::message::MessageData,
+    exs: lean_obj::LArray<lean_types::lean::exception::Exception>,
+) -> lean_obj::Obj {
+    throw_error_with_nested_errors_red_arg(
+        inst_error.into_obj(),
+        inst_monad.into_obj(),
+        inst_log.into_obj(),
+        msg.into_obj(),
+        exs.into_obj(),
+    )
+}
+
+/// `adaptMacro x stx` (its erased monad dropped; the unused `MonadLiftT IO m` instance too, as the
+/// compiled code drops it).
+#[allow(clippy::too_many_arguments)]
+pub fn adapt_macro_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_macro_adapter: lean_types::lean::elab::util::MonadMacroAdapter<lean_obj::Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst_rec_depth: lean_types::lean::exception::MonadRecDepth<lean_obj::Obj>,
+    inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    inst_resolve_name: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>,
+    inst_trace: lean_types::lean::util::trace::MonadTrace<lean_obj::Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    inst_add_message_context: lean_types::lean::message::AddMessageContext<lean_obj::Obj>,
+    _inst_lift_io: &lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>,
+    x: lean_obj::Obj,
+    stx: Syntax,
+) -> lean_obj::Obj {
+    adapt_macro_red_arg(
+        inst_monad.into_obj(),
+        inst_macro_adapter.into_obj(),
+        inst_env.into_obj(),
+        inst_rec_depth.into_obj(),
+        inst_error.into_obj(),
+        inst_resolve_name.into_obj(),
+        inst_trace.into_obj(),
+        inst_options.into_obj(),
+        inst_add_message_context.into_obj(),
+        x,
+        stx.into_obj(),
+    )
+}

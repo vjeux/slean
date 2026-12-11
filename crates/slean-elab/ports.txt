@@ -1859,3 +1859,6 @@ Lean.Elab.throwErrorWithNestedErrors._redArg._lam_0 = util::throw_error_with_nes
 Lean.Elab.throwErrorWithNestedErrors._redArg._lam_1 = util::throw_error_with_nested_errors_throw
 Lean.Elab.throwErrorWithNestedErrors._redArg = util::throw_error_with_nested_errors_red_arg
 Lean.Elab.adaptMacro._redArg = util::adapt_macro_red_arg
+Lean.Elab.withLogging = util::with_logging_entry
+Lean.Elab.throwErrorWithNestedErrors = util::throw_error_with_nested_errors_entry
+Lean.Elab.adaptMacro = util::adapt_macro_entry
