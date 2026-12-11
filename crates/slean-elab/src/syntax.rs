@@ -2117,9 +2117,6 @@ mod pn_imports {
         /// `Parser.resolveParserName id` (CoreM).
         pub fn resolve_parser_name(m: &mut lean_types::monad::CoreM<'_>, id: lean_types::init::prelude::Syntax) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_Parser_resolveParserName"(id, m..2);
-        /// `recordExtraModUseFromDecl declName isMeta` at `TermElabM`.
-        pub fn record_extra_mod_use_from_decl(m: &mut lean_types::monad::TermM<'_>, decl: lean_types::init::prelude::Name, is_meta: bool) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_Term_elabParserName_x3f_spec__1"(decl, is_meta, m..6);
         /// `getIRPhases env declName` (`IRPhases.runtime` is 0).
         pub fn get_ir_phases(env: lean_types::lean::environment::LeanEnvironment, n: lean_types::init::prelude::Name) -> u8 = "l_Lean_getIRPhases";
     }
@@ -2171,7 +2168,7 @@ pub fn elab_parser_name_q(
                         pd_imports::throw_error(m, msg)?;
                         unreachable!("throwError returned");
                     }
-                    pn_imports::record_extra_mod_use_from_decl(m, decl, true)?;
+                    crate::term_dicts::record_extra_mod_use_from_decl(m, decl.clone(), true)?;
                 }
                 add_category_info(m, stx, &cat_id)?;
                 Ok(Some(n.clone()))
@@ -2188,7 +2185,7 @@ pub fn elab_parser_name_q(
                     pd_imports::throw_error(m, msg)?;
                     unreachable!("throwError returned");
                 }
-                pn_imports::record_extra_mod_use_from_decl(m, parser.clone(), true)?;
+                crate::term_dicts::record_extra_mod_use_from_decl(m, parser.clone(), true)?;
                 add_term_info_const(m, stx, &parser)?;
                 Ok(Some(n.clone()))
             }

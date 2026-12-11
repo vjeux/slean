@@ -354,24 +354,15 @@ pub fn trace() -> lean_types::lean::util::trace::MonadTrace<Obj> {
     )
 }
 
-/// `recordExtraModUseFromDecl declName isMeta` at `TermElabM` (the generic declaration over these
-/// dictionaries).
+/// `recordExtraModUseFromDecl declName isMeta` at `TermElabM`: slean-env's, whose environment
+/// updates go through the monad's `modifyEnv` (`TraceM::modify_env_m`: `Meta.Cache` cleared
+/// as TermElabM's instance does; spec 021 FR19).
 pub fn record_extra_mod_use_from_decl(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
     is_meta: bool,
 ) -> R<()> {
-    let a = lean_calls::lean::extra_mod_uses::record_extra_mod_use_from_decl::<Obj>(
-        monad(),
-        env(),
-        trace(),
-        options(),
-        monad_ref(),
-        add_message_context(),
-        decl_name,
-        is_meta,
-    );
-    run(t, a).map(drop)
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(t, &decl_name, is_meta)
 }
 
 /// `Linter.logLintIf linterOption stx msg` at `TermElabM` (the generic declaration over these
