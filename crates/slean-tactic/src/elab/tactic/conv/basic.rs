@@ -341,6 +341,17 @@ pub mod exports {
     use super::*;
     use lean_types::Prod;
 
+    pub fn get_lhs_rhs(t: &mut TacticM<'_>) -> TacticResult<Prod<Expr, Expr>> {
+        crate::init_ports();
+        let (l, r) = super::get_lhs_rhs(t)?;
+        Ok(Prod::new(l, r))
+    }
+
+    pub fn get_lhs(t: &mut TacticM<'_>) -> TacticResult<Expr> {
+        crate::init_ports();
+        super::get_lhs(t)
+    }
+
     pub fn mk_lhs_goal(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         crate::init_ports();
         super::mk_lhs_goal(m, e)

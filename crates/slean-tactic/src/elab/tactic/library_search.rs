@@ -132,7 +132,7 @@ pub fn exact_q(
         let req1 = required.clone();
         let tactic = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
             let goals = List::<MVarId>::from_obj(args.pop().expect("one argument"));
-            lean_calls::lean::meta::tactic::library_search::solve_by_elim(
+            crate::meta::tactic::library_search::solve_by_elim(
                 m,
                 List::from_vec(req1.clone()),
                 false,

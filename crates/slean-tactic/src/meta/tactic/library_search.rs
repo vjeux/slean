@@ -2,8 +2,8 @@
 //! `exact?` and `apply?`: candidate lemmas from the lazy discrimination tree, tried in order with
 //! speculation aborted when heartbeats run low.
 //!
-//! Not ported (the compiled originals run): the `grind`/`try?` dischargers, `solveByElim`, the
-//! discrimination tree initialization (`addImport`, `libSearchFindDecls`, `getStarLemmas`).
+//! Not ported (the compiled originals run): the discrimination tree initialization (`addImport`,
+//! `libSearchFindDecls`, `getStarLemmas`).
 
 use crate::calls;
 use crate::meta::tactic::util::throw_error;
@@ -424,5 +424,215 @@ pub mod exports {
             collect_all,
         )
         .map(results_obj)
+    }
+}
+
+/// `({} : ApplyConfig)`.
+fn default_apply_config() -> ApplyConfig {
+    ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true)
+}
+
+/// `mvarId.apply (mkApp (.const marker [u]) type)` where `type` is the goal's type at level `u`:
+/// the single subgoal of the marker wrapper (`none` when `apply` leaves another shape).
+fn apply_marker(m: &mut MetaM<'_>, g: &MVarId, marker: &[&str]) -> MetaResult<Option<MVarId>> {
+    let ty = crate::meta::tactic::util::get_type(m, g)?;
+    let u = calls::get_level(m, ty.clone())?;
+    let marker = Expr::app(
+        Expr::r#const(dotted(marker), List::cons(u, List::nil())),
+        ty,
+    );
+    let gs = crate::meta::tactic::apply::apply(m, g, marker, &default_apply_config(), None)?;
+    let gs: Vec<MVarId> = gs.iter().cloned().collect();
+    Ok(match gs.as_slice() {
+        [subgoal] => Some(subgoal.clone()),
+        _ => None,
+    })
+}
+
+/// `grindDischarger mvarId`: `grind` on the goal wrapped in `Grind.Marker` (so suggestions show
+/// `(by grind)`): `some []` when it closes it, `none` otherwise, also on an error (`try … catch _`,
+/// which lets interrupts and runtime exceptions through).
+pub fn grind_discharger(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<List<MVarId>>> {
+    let g = mvar_id.clone();
+    lean_obj::except::try_catch(
+        m,
+        move |m| {
+            let Some(subgoal) = apply_marker(m, &g, &["Lean", "Grind", "Marker"])? else {
+                return Ok(None);
+            };
+            use lean_calls::lean::meta::tactic::grind::main as grind;
+            let params = grind::mk_default_params(
+                m,
+                crate::elab::tactic::bv_decide::default_grind_config(),
+            )?;
+            let r = grind::grind_main(m, subgoal, params)?;
+            Ok(if grind::has_failed(&r) {
+                None
+            } else {
+                Some(List::nil())
+            })
+        },
+        |_, _| Ok(None),
+    )
+}
+
+/// `tryDischarger mvarId`: `try?` on the goal wrapped in `Try.Marker` (so suggestions show
+/// `(by try?)`), run as a tactic with its messages suppressed: `some []` when no goal remains,
+/// `none` otherwise, also on an error.
+pub fn try_discharger(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<List<MVarId>>> {
+    let g = mvar_id.clone();
+    lean_obj::except::try_catch(
+        m,
+        move |m| {
+            let Some(subgoal) = apply_marker(m, &g, &["Lean", "Try", "Marker"])? else {
+                return Ok(None);
+            };
+            // `(tactic| try?)`: `tryTrace` over the `try?` atom and an empty `optConfig`.
+            let q = crate::quote::Q::new(m.inner().ctx());
+            let opt_config = q.node_of(
+                &dotted(&["Lean", "Parser", "Tactic", "optConfig"]),
+                vec![q.null(vec![])],
+            );
+            let tac = q.node_of(
+                &dotted(&["Lean", "Parser", "Tactic", "tryTrace"]),
+                vec![q.atom("try?"), opt_config],
+            );
+            let go = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                vec![subgoal.into_obj(), tac.into_obj()],
+                0,
+                |t, caps, _| {
+                    let subgoal = MVarId::cast_ref(&caps[0]).clone();
+                    let tac = lean_types::init::prelude::Syntax::cast_ref(&caps[1]).clone();
+                    crate::elab::tactic::basic::run(t, &subgoal, move |t| {
+                        crate::elab::tactic::basic::with_suppressed_messages(t, move |t| {
+                            crate::elab::tactic::basic::eval_tactic(t, tac)
+                        })
+                    })
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+                },
+            );
+            let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+                .get()
+                .clone();
+            let r: Prod<List<MVarId>, lean_types::lean::elab::term::term_elab_m::TermState> =
+                lean_calls::lean::elab::term::term_elab_m::run(
+                    m,
+                    go.into_obj(),
+                    slean_meta::mk_iff::default_term_context(),
+                    st,
+                )?;
+            Ok(if r.fst().is_nil() {
+                Some(List::nil())
+            } else {
+                None
+            })
+        },
+        |_, _| Ok(None),
+    )
+}
+
+/// A discharger as the `MVarId → MetaM (Option (List MVarId))` closure `withDischarge` takes.
+fn discharger_closure(f: fn(&mut MetaM<'_>, &MVarId) -> MetaResult<Option<List<MVarId>>>) -> Obj {
+    Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+        let g = MVarId::from_obj(args.pop().expect("one argument"));
+        f(m, &g)
+            .map(|r| match r {
+                Some(l) => lean_types::Option::some(l).into_obj(),
+                None => lean_types::Option::<List<MVarId>>::none().into_obj(),
+            })
+            .map_err(Value::into_obj)
+    })
+    .into_obj()
+}
+
+/// `LibrarySearch.solveByElim required exfalso goals maxDepth grind try?`: `solve_by_elim` with
+/// `symm`, `commitIndependentGoals`, the current transparency and no `constructor`, `try?` or
+/// `grind` as a fallback discharger, the local hypotheses as lemmas, every `required`
+/// expression used when there are any.
+#[allow(clippy::too_many_arguments)]
+pub fn solve_by_elim(
+    m: &mut MetaM<'_>,
+    required: List<Expr>,
+    exfalso: bool,
+    goals: List<MVarId>,
+    max_depth: Nat,
+    grind: bool,
+    try_q: bool,
+) -> MetaResult<List<MVarId>> {
+    use crate::meta::tactic::solve_by_elim as sbe;
+    use lean_types::lean::meta::tactic::backtrack::{BacktrackConfig, BacktrackConfigApi as _};
+    use lean_types::lean::meta::tactic::solve_by_elim::{
+        ApplyRulesConfig, ApplyRulesConfigApi as _, SolveByElimConfig, SolveByElimConfigApi as _,
+    };
+    let d = sbe::default_backtrack_config(0);
+    let bt = BacktrackConfig::mk(
+        max_depth,
+        d.proc().clone(),
+        d.suspend().clone(),
+        d.discharge().clone(),
+        true,
+    );
+    let arc = ApplyRulesConfig::mk(bt, default_apply_config(), m.transparency(), true, exfalso);
+    let mut cfg = SolveByElimConfig::mk(arc, true, true, false, false);
+    if try_q {
+        cfg = sbe::with_discharge(cfg, discharger_closure(try_discharger));
+    } else if grind {
+        cfg = sbe::with_discharge(cfg, discharger_closure(grind_discharger));
+    }
+    let r = lean_calls::lean::meta::tactic::solve_by_elim::mk_assumption_set(
+        m,
+        false,
+        false,
+        List::nil(),
+        List::nil(),
+        LArray::new(),
+    )?;
+    let (lemmas, ctx) = (r.fst().clone(), r.snd().clone());
+    if !required.is_nil() {
+        cfg = sbe::require_using_all(cfg, required);
+    }
+    sbe::solve_by_elim(m, cfg, lemmas, ctx, goals)
+}
+
+/// Entries for `grindDischarger`, `tryDischarger` and `solveByElim` (`ports.txt`).
+pub mod discharger_exports {
+    use super::*;
+
+    fn opt(r: Option<List<MVarId>>) -> lean_types::Option<List<MVarId>> {
+        match r {
+            Some(l) => lean_types::Option::some(l),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    pub fn grind_discharger(
+        m: &mut MetaM<'_>,
+        g: MVarId,
+    ) -> MetaResult<lean_types::Option<List<MVarId>>> {
+        crate::init_ports();
+        super::grind_discharger(m, &g).map(opt)
+    }
+
+    pub fn try_discharger(
+        m: &mut MetaM<'_>,
+        g: MVarId,
+    ) -> MetaResult<lean_types::Option<List<MVarId>>> {
+        crate::init_ports();
+        super::try_discharger(m, &g).map(opt)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn solve_by_elim(
+        m: &mut MetaM<'_>,
+        required: List<Expr>,
+        exfalso: bool,
+        goals: List<MVarId>,
+        max_depth: Nat,
+        grind: bool,
+        try_q: bool,
+    ) -> MetaResult<List<MVarId>> {
+        crate::init_ports();
+        super::solve_by_elim(m, required, exfalso, goals, max_depth, grind, try_q)
     }
 }

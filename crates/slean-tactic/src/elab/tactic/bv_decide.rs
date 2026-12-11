@@ -502,7 +502,7 @@ use {MetaFamily as _, PreProcessFamily as _};
 
 /// `({} : Grind.Config)`: `Grind.mkDefaultParams {}`'s configuration (the defaults of
 /// `Init/Grind/Config.lean`, in declaration order).
-fn default_grind_config() -> lean_types::init::grind::config::Config {
+pub(crate) fn default_grind_config() -> lean_types::init::grind::config::Config {
     use lean_types::init::grind::config::{Config, ConfigApi};
     let n = lean_obj::Nat::small;
     Config::mk(
