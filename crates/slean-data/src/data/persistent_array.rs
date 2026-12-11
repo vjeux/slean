@@ -843,3 +843,12 @@ pub fn map_m(inst: Monad<Obj>, f: Obj, t: PArr) -> Obj {
     let items = LArray::from_vec(elems(&t));
     map_m_from(&Dict::new(&inst), items, 0, LArray::new(), f, t.into_obj())
 }
+
+lean_obj::import! {
+    pap fn stats_to_string_pap() -> Closure = "l_Lean_PersistentArray_Stats_toString" / 1;
+}
+
+/// `instance : ToString Stats := ⟨Stats.toString⟩` (src/Lean/Data/PersistentArray.lean).
+pub fn inst_to_string_stats() -> Obj {
+    stats_to_string_pap().into_obj()
+}

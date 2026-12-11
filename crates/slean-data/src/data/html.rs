@@ -2913,3 +2913,20 @@ pub fn inst_quote_mk_str1() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_quote_q_pap().into_obj()
 }
+
+/// `namedCharacterReferences : Array (String × String)` (private, src/Lean/Data/Html/CharRef.lean):
+/// `parseNamedCharRefData namedCharRefData`, the global itself.
+pub fn named_character_references() -> lean_obj::LArray<lean_types::Prod<LString, LString>> {
+    let refs =
+        NAMED_CHARACTER_REFERENCES.get_or_init(|| parse_named_char_ref_data(NAMED_CHAR_REF_DATA));
+    lean_obj::LArray::from_vec(
+        refs.iter()
+            .map(|(n, d)| {
+                <lean_types::Prod<LString, LString> as lean_types::ProdApi<LString, LString>>::new(
+                    LString::new(n),
+                    LString::new(d),
+                )
+            })
+            .collect(),
+    )
+}
