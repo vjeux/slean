@@ -9,3 +9,14 @@ slean_data::builtin_options! {
     init_fn_backward_private_in_public_warn = "backward.privateInPublic.warn": Bool = true,
         "(module system) Warn on accesses to `private` declarations that are allowed only by `backward.privateInPublic` being enabled.";
 }
+
+/// `builtin_initialize reservedNamePredicatesRef : IO.Ref (Array (Environment → Name → Bool)) ←
+/// IO.mkRef #[]`: its `initFn`.
+pub fn init_fn_reserved_name_predicates_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    let empty = lean_obj::LArray::<lean_obj::Obj>::new().into_obj();
+    Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(empty)
+        .as_obj()
+        .clone())
+}
