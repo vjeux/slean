@@ -103,3 +103,48 @@ pub fn core_par(m: &mut CoreM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
     v.reverse();
     Ok(lean_types::List::from_vec(v))
 }
+
+lean_obj::import! {
+    fn meta_par_tasks(m: &mut MetaM<'_>, jobs: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_mapM_loop___at___00Lean_Meta_MetaM_par_spec__0___redArg"(jobs, acc, m..4);
+    fn meta_par_collect(m: &mut MetaM<'_>, tasks: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_forIn_x27_loop___at___00Lean_Meta_MetaM_par_spec__1___redArg"(tasks, acc, m..4);
+    fn term_par_tasks(m: &mut TermM<'_>, jobs: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_mapM_loop___at___00Lean_Elab_Term_TermElabM_par_spec__0___redArg"(jobs, acc, m..6);
+    fn term_par_collect(m: &mut TermM<'_>, tasks: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_forIn_x27_loop___at___00Lean_Elab_Term_TermElabM_par_spec__1___redArg"(tasks, acc, m..6);
+    fn tactic_par_tasks(m: &mut TacticM<'_>, jobs: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_mapM_loop___at___00Lean_Elab_Tactic_TacticM_par_spec__0___redArg"(jobs, acc, m..8);
+    fn tactic_par_collect(m: &mut TacticM<'_>, tasks: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_forIn_x27_loop___at___00Lean_Elab_Tactic_TacticM_par_spec__1___redArg"(tasks, acc, m..8);
+}
+
+/// The collected results in their original order (`results.reverse`).
+fn reversed(results: Obj) -> lean_types::List<Obj> {
+    use lean_types::containers::ListApi as _;
+    let results: lean_types::List<Obj> = lean_obj::Value::from_obj(results);
+    let mut v: Vec<Obj> = results.iter().cloned().collect();
+    v.reverse();
+    lean_types::List::from_vec(v)
+}
+
+/// `Lean.Meta.MetaM.par jobs` (as `CoreM.par`; the `MetaM` state is put back).
+pub fn meta_par(m: &mut MetaM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+    let initial = m.get_state();
+    let tasks = meta_par_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0))?;
+    let results = meta_par_collect(m, tasks, Obj::boxed(0))?;
+    m.state().set(initial);
+    Ok(reversed(results))
+}
+
+/// `Lean.Elab.Term.TermElabM.par jobs` (the `TermElabM` state is put back).
+pub fn term_par(m: &mut TermM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+    let initial = m.get_state();
+    let tasks = term_par_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0))?;
+    let results = term_par_collect(m, tasks, Obj::boxed(0))?;
+    m.state().set(initial);
+    Ok(reversed(results))
+}
+
+/// `Lean.Elab.Tactic.TacticM.par jobs` (the `TacticM` state is put back).
+pub fn tactic_par(m: &mut TacticM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+    let initial = m.get_state();
+    let tasks = tactic_par_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0))?;
+    let results = tactic_par_collect(m, tasks, Obj::boxed(0))?;
+    m.state().set(initial);
+    Ok(reversed(results))
+}
