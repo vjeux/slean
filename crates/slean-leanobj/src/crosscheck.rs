@@ -1034,6 +1034,15 @@ pub fn with_opaque_tasks<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
+/// Runs `f` with every finished task digested by its value (running ones as running), outside any
+/// pair's record or replay: what [`with_opaque_tasks`] hides.
+pub fn with_value_tasks<R>(f: impl FnOnce() -> R) -> R {
+    let saved = TASK_PASS.with(|t| std::mem::replace(&mut *t.borrow_mut(), TaskPass::Off));
+    let r = f();
+    TASK_PASS.with(|t| *t.borrow_mut() = saved);
+    r
+}
+
 /// Whether to write task `t` by its value, given the pair's first serialization.
 unsafe fn task_finished_for_pair(t: *mut lean_object) -> bool {
     if TASK_PASS.with(|p| matches!(*p.borrow(), TaskPass::Opaque)) {

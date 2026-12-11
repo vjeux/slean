@@ -107,7 +107,28 @@ macro_rules! digest_diff_path {
             }
             let n = lean_ctor_num_objs(a);
             let Some(i) = (0..n).find(|&i| d(lean_ctor_get(a, i)) != d(lean_ctor_get(b, i))) else {
-                path.push("scalars".to_string());
+                // Every field digests equal with tasks as running: either the scalar areas differ,
+                // or a finished task's value does (the whole-state digest reads those by value).
+                let (mut sa, mut sb) = (Vec::new(), Vec::new());
+                write_ctor_scalars(a, n, &mut sa);
+                write_ctor_scalars(b, n, &mut sb);
+                if sa != sb {
+                    path.push("scalars".to_string());
+                } else {
+                    let dv = |o: *mut lean_object| {
+                        crate::crosscheck::with_value_tasks(|| {
+                            crate::crosscheck::structural(
+                                o,
+                                std::ptr::null_mut(),
+                                &mut FxHashMap::default(),
+                            )
+                        })
+                    };
+                    match (0..n).find(|&i| dv(lean_ctor_get(a, i)) != dv(lean_ctor_get(b, i))) {
+                        Some(i) => path.push(format!("{i} (a task's value; opaque digests equal)")),
+                        None => path.push("a task's value (opaque digests equal)".to_string()),
+                    }
+                }
                 break;
             };
             path.push(i.to_string());
@@ -801,7 +822,10 @@ mod tests {
     }
 
     /// spec 002 FR14: runs whose states differ only in a known cache field (a `Meta.State`'s
-    /// `cache`) agree; a difference elsewhere in the state is still a mismatch.
+    /// `cache`) agree; a difference elsewhere in the state is still a mismatch. spec 002 FR11: a
+    /// difference no field's digest shows with tasks as running is located where it lies: the
+    /// scalar area only when those bytes differ, else the field holding a finished task whose
+    /// value differs.
     #[test]
     fn caches_are_not_compared() {
         unsafe {
@@ -828,6 +852,30 @@ mod tests {
             let c = compare(&[r], &[], || set(1, 7), || set(1, 8));
             assert!(!c.mismatches.is_empty(), "another field differs");
             lean_dec(r);
+            // Where a difference lies when every field's opaque digest agrees.
+            let with_scalar = |x: u8| {
+                let o = lean_alloc_ctor(0, 1, 1);
+                lean_ctor_set(o, 0, lean_box(5));
+                lean_ctor_set_uint8(o, size_of::<*mut lean_object>() as u32, x);
+                o
+            };
+            let (a, b) = (with_scalar(0), with_scalar(1));
+            let p = digest_diff_path!(a, b, 8);
+            assert!(p.starts_with("scalars "), "{p}");
+            let with_task = |v: usize| {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, slean_rt::task::lean_task_pure(lean_box(v)));
+                o
+            };
+            let (c, d) = (with_task(1), with_task(2));
+            let q = digest_diff_path!(c, d, 8);
+            assert!(
+                q.starts_with("0 (a task's value; opaque digests equal) "),
+                "{q}"
+            );
+            for o in [a, b, c, d] {
+                lean_dec(o);
+            }
         }
     }
 
