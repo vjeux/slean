@@ -10,14 +10,12 @@ use crate::calls;
 use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::message::{MessageData, MessageDataApi, MessageDataView};
 use lean_types::prelude::*;
 use slean_core::m;
-use slean_core::rt::core_m::CoreOps;
-use slean_core::rt::trace::TraceM;
 use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
@@ -49,11 +47,9 @@ pub fn init() {
     MSG_UNEXPECTED_GOALS.set(m!("unexpected number of goals"));
 }
 
-/// `throwError msg` in `MetaM`: the message with its context, at the current reference.
-pub fn throw_error<T>(m: &mut MetaM<'_>, msg: MessageData) -> MetaResult<T> {
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(m.inner().ref_(), msg))
-}
+/// `throwError msg` in `MetaM`: the message with its context, at the current reference (the Meta
+/// core's shared one).
+pub use slean_meta::imports::throw_error_meta as throw_error;
 
 /// `mvarId.getTag`.
 pub fn get_tag(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Name> {
