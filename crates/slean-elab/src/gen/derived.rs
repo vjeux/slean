@@ -56,6 +56,29 @@ pub fn lean_elab_command_inst_hashable_assert_exists()
 -> lean_types::init::prelude::Hashable<lean_types::lean::elab::assert_exists::AssertExists> {
     <lean_types::init::prelude::Hashable<lean_types::lean::elab::assert_exists::AssertExists> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::assert_exists::AssertExists>>::mk(lean_obj::Value::into_obj(lean_elab_command_inst_hashable_assert_exists_closure()))
 }
+/// `Lean.Elab.instBEqComputeKind.beq`.
+pub fn lean_elab_inst_beq_compute_kind_beq(
+    a: lean_types::lean::elab::decl_modifiers::ComputeKind,
+    b: lean_types::lean::elab::decl_modifiers::ComputeKind,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.instBEqComputeKind.beq`.
+    pap fn lean_elab_inst_beq_compute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instBEqComputeKind_beq___boxed" / 2;
+}
+/// `Lean.Elab.instBEqComputeKind`: the closure over its one method.
+pub fn lean_elab_inst_beq_compute_kind() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_inst_beq_compute_kind_closure(),
+    ))
+}
 /// `Lean.Elab.instReprComputeKind.repr`.
 pub fn lean_elab_inst_repr_compute_kind_repr(
     x: lean_types::lean::elab::decl_modifiers::ComputeKind,
@@ -199,6 +222,22 @@ pub fn lean_elab_inst_repr_fixed_param_perms() -> lean_types::init::data::repr::
         lean_elab_inst_repr_fixed_param_perms_closure(),
     ))
 }
+/// `Lean.Elab.instBEqHoverableInfoPrio.beq`.
+pub fn lean_elab_inst_beq_hoverable_info_prio_beq(
+    a: &lean_types::lean::elab::info_tree::util::HoverableInfoPrio,
+    b: &lean_types::lean::elab::info_tree::util::HoverableInfoPrio,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.instBEqHoverableInfoPrio.beq`.
+    pap fn lean_elab_inst_beq_hoverable_info_prio_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instBEqHoverableInfoPrio_beq___boxed" / 2;
+}
+/// `Lean.Elab.instBEqHoverableInfoPrio`: the closure over its one method.
+pub fn lean_elab_inst_beq_hoverable_info_prio()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::info_tree::util::HoverableInfoPrio> {
+    <lean_types::init::prelude::BEq<lean_types::lean::elab::info_tree::util::HoverableInfoPrio> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::info_tree::util::HoverableInfoPrio>>::mk(lean_obj::Value::into_obj(lean_elab_inst_beq_hoverable_info_prio_closure()))
+}
 /// `Lean.Elab.instInhabitedModifiers.default`.
 pub fn lean_elab_inst_inhabited_modifiers_default()
 -> lean_types::lean::elab::decl_modifiers::Modifiers {
@@ -237,6 +276,29 @@ pub fn lean_elab_inst_inhabited_pre_definition() -> lean_types::init::prelude::I
         <lean_types::lean::elab::pre_definition::basic::PreDefinition as Inhabited>::default_value(
         ),
     )
+}
+/// `Lean.Elab.Structural.instBEqIndGroupInfo.beq`.
+pub fn lean_elab_structural_inst_beq_ind_group_info_beq(
+    a: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
+    b: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Structural.instBEqIndGroupInfo.beq`.
+    pap fn lean_elab_structural_inst_beq_ind_group_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instBEqIndGroupInfo_beq___boxed" / 2;
+}
+/// `Lean.Elab.Structural.instBEqIndGroupInfo`: the closure over its one method.
+pub fn lean_elab_structural_inst_beq_ind_group_info() -> lean_types::init::prelude::BEq<
+    lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_structural_inst_beq_ind_group_info_closure(),
+    ))
 }
 /// `Lean.Elab.Structural.instInhabitedIndGroupInfo.default`.
 pub fn lean_elab_structural_inst_inhabited_ind_group_info_default()

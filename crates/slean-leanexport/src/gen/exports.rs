@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4461dc53760dcee3
+//! ports.txt fingerprint: 5d27411ea54780ed
 
 lean_obj::export! {
     module leanexport_basic = "LeanExport.Basic";
@@ -127,8 +127,10 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_LeanExport_instInhabitedExportedEnv, l_LeanExport_instInhabitedExportedEnv_default];
+    globals [];
     scalar_globals [];
+    global l_LeanExport_instInhabitedExportedEnv = crate::derived::lean_export_inst_inhabited_exported_env;
+    global l_LeanExport_instInhabitedExportedEnv_default = crate::derived::lean_export_inst_inhabited_exported_env_default;
     port "_private.LeanExport.Parse.0.LeanExport.Parse.fail" = crate::parse::fail_entry {
         fn l___private_LeanExport_Parse_0__LeanExport_Parse_fail(x0: _ O, x1: lean_obj::LString, x2: &lean_types::lean_export::parse::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
         boxed l___private_LeanExport_Parse_0__LeanExport_Parse_fail___boxed;
@@ -315,12 +317,6 @@ lean_obj::export! {
         fn l_LeanExport_parseStream(x0: lean_types::init::system::io::Stream, x1: void) -> eio lean_types::lean_export::parse::ExportedEnv;
         boxed l_LeanExport_parseStream___boxed;
     }
-}
-
-lean_obj::export! {
-    pending leanexport_parse_pending;
-    global l_LeanExport_instInhabitedExportedEnv = crate::derived::lean_export_inst_inhabited_exported_env;
-    global l_LeanExport_instInhabitedExportedEnv_default = crate::derived::lean_export_inst_inhabited_exported_env_default;
 }
 
 lean_obj::export! {

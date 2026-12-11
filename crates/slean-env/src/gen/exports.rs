@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6d5e4163cbca3a52
+//! ports.txt fingerprint: 5a4c10803ca29fee
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1339,6 +1339,16 @@ lean_obj::export! {
         boxed l_Lean_instReprOLeanLevel_repr___boxed;
     }
     global l_Lean_instReprOLeanLevel = crate::derived::lean_inst_repr_olean_level;
+    port "_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq" = crate::derived::_private_lean_environment_0_lean_environment_inst_beq_realize_const_key_beq {
+        fn l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey_beq(x0: &lean_types::lean::environment::RealizeConstKey, x1: &lean_types::lean::environment::RealizeConstKey) -> bool;
+        boxed l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey_beq___boxed;
+    }
+    global l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey = crate::derived::_private_lean_environment_0_lean_environment_inst_beq_realize_const_key;
+    port "_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash" = crate::derived::_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_hash {
+        fn l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey_hash(x0: &lean_types::lean::environment::RealizeConstKey) -> u64;
+        boxed l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey_hash___boxed;
+    }
+    global l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey = crate::derived::_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key;
     port "_private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe" = crate::environment::get_state_unsafe {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool) -> lean_obj::Obj;
         boxed l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___boxed;
@@ -2068,15 +2078,16 @@ lean_obj::export! {
         l_Lean_InternalExceptionId_getName(O) -> O; // Lean.InternalExceptionId.getName def (@& TObject, Void) : Object
         l_Lean_InternalExceptionId_getName___boxed(O, O) -> O; // Lean.InternalExceptionId.getName (boxed)
     ];
-    aliases [l_Lean_instBEqInternalExceptionId];
+    aliases [];
     globals [l_Lean_instInhabitedInternalExceptionId, l_Lean_instInhabitedInternalExceptionId_default, l_Lean_internalExceptionsRef];
     scalar_globals [];
-    port "Lean.InternalExceptionId.toString" = crate::internal_exception_id::to_string {
-        fn l_Lean_InternalExceptionId_toString(x0: lean_types::lean::internal_exception_id::InternalExceptionId) -> lean_obj::LString;
-    }
-    port "Lean.instBEqInternalExceptionId.beq" = crate::internal_exception_id::beq {
+    port "Lean.instBEqInternalExceptionId.beq" = crate::derived::lean_inst_beq_internal_exception_id_beq {
         fn l_Lean_instBEqInternalExceptionId_beq(x0: &lean_types::lean::internal_exception_id::InternalExceptionId, x1: &lean_types::lean::internal_exception_id::InternalExceptionId) -> bool;
         boxed l_Lean_instBEqInternalExceptionId_beq___boxed;
+    }
+    global l_Lean_instBEqInternalExceptionId = crate::derived::lean_inst_beq_internal_exception_id;
+    port "Lean.InternalExceptionId.toString" = crate::internal_exception_id::to_string {
+        fn l_Lean_InternalExceptionId_toString(x0: lean_types::lean::internal_exception_id::InternalExceptionId) -> lean_obj::LString;
     }
     port "Lean.registerInternalExceptionId" = crate::internal_exception_id::register_internal_exception_id {
         fn l_Lean_registerInternalExceptionId(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;

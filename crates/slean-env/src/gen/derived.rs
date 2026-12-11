@@ -441,6 +441,25 @@ pub fn lean_inst_beq_indirect_mod_use()
 -> lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::IndirectModUse> {
     <lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::IndirectModUse> as lean_types::init::prelude::BEqApi<lean_types::lean::extra_mod_uses::IndirectModUse>>::mk(lean_obj::Value::into_obj(lean_inst_beq_indirect_mod_use_closure()))
 }
+/// `Lean.instBEqInternalExceptionId.beq`.
+pub fn lean_inst_beq_internal_exception_id_beq(
+    a: &lean_types::lean::internal_exception_id::InternalExceptionId,
+    b: &lean_types::lean::internal_exception_id::InternalExceptionId,
+) -> bool {
+    BEq::beq(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(a.obj()),
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(b.obj()),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instBEqInternalExceptionId.beq`.
+    pap fn lean_inst_beq_internal_exception_id_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqInternalExceptionId_beq___boxed" / 2;
+}
+/// `Lean.instBEqInternalExceptionId`: the closure over its one method.
+pub fn lean_inst_beq_internal_exception_id()
+-> lean_types::init::prelude::BEq<lean_types::lean::internal_exception_id::InternalExceptionId> {
+    <lean_types::init::prelude::BEq<lean_types::lean::internal_exception_id::InternalExceptionId> as lean_types::init::prelude::BEqApi<lean_types::lean::internal_exception_id::InternalExceptionId>>::mk(lean_obj::Value::into_obj(lean_inst_beq_internal_exception_id_closure()))
+}
 /// `Lean.Kernel.instInhabitedDiagnostics.default`.
 pub fn lean_kernel_inst_inhabited_diagnostics_default() -> lean_types::lean::environment::Diagnostics
 {
@@ -760,4 +779,41 @@ pub fn lean_inst_inhabited_structure_resolution_order_result()
     >>::mk(
         <lean_types::lean::structure::StructureResolutionOrderResult as Inhabited>::default_value(),
     )
+}
+/// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
+pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_beq(
+    a: &lean_types::lean::environment::RealizeConstKey,
+    b: &lean_types::lean::environment::RealizeConstKey,
+) -> bool {
+    BEq::beq(
+        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(a.obj()),
+        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(b.obj()),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
+    pap fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey_beq___boxed" / 2;
+}
+/// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey`: the closure over its one method.
+pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> as lean_types::init::prelude::BEqApi<lean_types::lean::environment::RealizeConstKey>>::mk(lean_obj::Value::into_obj(_private_lean_environment_0_lean_environment_inst_beq_realize_const_key_closure()))
+}
+/// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`: its one field's hash mixed into 0.
+pub fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_hash(
+    x: &lean_types::lean::environment::RealizeConstKey,
+) -> u64 {
+    lean_types::derive::mix_hash(
+        0,
+        Hashable::hash(<lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(x.obj())),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`.
+    pap fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey_hash___boxed" / 1;
+}
+/// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey`: the closure over its one method.
+pub fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::environment::RealizeConstKey> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::environment::RealizeConstKey> as lean_types::init::prelude::HashableApi<lean_types::lean::environment::RealizeConstKey>>::mk(lean_obj::Value::into_obj(_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_closure()))
 }

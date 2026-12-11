@@ -201,6 +201,29 @@ pub fn lean_parser_inst_inhabited_first_tokens()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::FirstTokens> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::FirstTokens> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::types::FirstTokens>>::mk(<lean_types::lean::parser::types::FirstTokens as Inhabited>::default_value())
 }
+/// `Lean.Parser.instBEqLeadingIdentBehavior.beq`.
+pub fn lean_parser_inst_beq_leading_ident_behavior_beq(
+    a: lean_types::lean::parser::basic::LeadingIdentBehavior,
+    b: lean_types::lean::parser::basic::LeadingIdentBehavior,
+) -> bool {
+    BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Parser.instBEqLeadingIdentBehavior.beq`.
+    pap fn lean_parser_inst_beq_leading_ident_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed" / 2;
+}
+/// `Lean.Parser.instBEqLeadingIdentBehavior`: the closure over its one method.
+pub fn lean_parser_inst_beq_leading_ident_behavior() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_parser_inst_beq_leading_ident_behavior_closure(),
+    ))
+}
 /// `Lean.Parser.instReprLeadingIdentBehavior.repr`.
 pub fn lean_parser_inst_repr_leading_ident_behavior_repr(
     x: lean_types::lean::parser::basic::LeadingIdentBehavior,

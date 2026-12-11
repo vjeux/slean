@@ -37,6 +37,54 @@ pub fn lean_meta_grind_inst_inhabited_action_result()
 {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ActionResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ActionResult>>::mk(<lean_types::lean::meta::tactic::grind::types::ActionResult as Inhabited>::default_value())
 }
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedCommRingState.default`.
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state_default()
+-> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState {
+    <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedCommRingState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedRingState.default`.
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_ring_state_default()
+-> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState {
+    <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedRingState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_ring_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedSemiringState.default`.
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_semiring_state_default()
+-> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState {
+    <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedSemiringState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_semiring_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedState.default`.
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State {
+    <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State as Inhabited>::default_value())
+}
 /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase.default`.
 pub fn lean_meta_grind_arith_cutsat_inst_inhabited_case_default()
 -> lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case {

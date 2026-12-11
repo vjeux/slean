@@ -651,7 +651,6 @@ Lean.Parser.Tactic.Doc.isTactic = safe::tactic_doc::entries::is_tactic
 Lean.Parser.Tactic.Doc.getTacticExtensionString = safe::tactic_doc::entries::get_tactic_extension_string
 
 # runtime: LeadingIdentBehavior's == (all-Rust work-set forward; the Term/Do modules' ones are slean-grammar ports naming ::slean_parser):
-Lean.Parser.instBEqLeadingIdentBehavior.beq = safe::term_preds::entries::leading_ident_behavior_beq
 Lean.Parser.mkParserOfConstantUnsafe = safe::extension::of_constant_entries::mk_parser_of_constant_unsafe
 Lean.Parser.resolveParserName = safe::extension::resolve_entries::resolve_parser_name_in_core
 # runtime: the Types/Basic constants built from their definitions (spec 002 FR16), instead of the originals' globals:
@@ -884,6 +883,8 @@ Lean.Parser.instInhabitedError = derived::lean_parser_inst_inhabited_error
 Lean.Parser.instInhabitedError.default = derived::lean_parser_inst_inhabited_error_default
 Lean.Parser.instInhabitedFirstTokens = derived::lean_parser_inst_inhabited_first_tokens
 Lean.Parser.instInhabitedFirstTokens.default = derived::lean_parser_inst_inhabited_first_tokens_default
+Lean.Parser.instBEqLeadingIdentBehavior.beq = derived::lean_parser_inst_beq_leading_ident_behavior_beq
+Lean.Parser.instBEqLeadingIdentBehavior = derived::lean_parser_inst_beq_leading_ident_behavior
 Lean.Parser.instReprLeadingIdentBehavior.repr = derived::lean_parser_inst_repr_leading_ident_behavior_repr
 Lean.Parser.instReprLeadingIdentBehavior = derived::lean_parser_inst_repr_leading_ident_behavior
 Lean.Parser.instInhabitedModuleParserState = derived::lean_parser_inst_inhabited_module_parser_state

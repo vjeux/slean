@@ -367,6 +367,40 @@ pub fn lean_doc_inst_repr_math_mode() -> lean_types::init::data::repr::Repr<
         lean_doc_inst_repr_math_mode_closure(),
     ))
 }
+/// `Lean.instBEqFVarId.beq`.
+pub fn lean_inst_beq_fvar_id_beq(
+    a: &lean_types::lean::expr::FVarId,
+    b: &lean_types::lean::expr::FVarId,
+) -> bool {
+    BEq::beq(
+        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(a.obj()),
+        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(b.obj()),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instBEqFVarId.beq`.
+    pap fn lean_inst_beq_fvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqFVarId_beq___boxed" / 2;
+}
+/// `Lean.instBEqFVarId`: the closure over its one method.
+pub fn lean_inst_beq_fvar_id() -> lean_types::init::prelude::BEq<lean_types::lean::expr::FVarId> {
+    <lean_types::init::prelude::BEq<lean_types::lean::expr::FVarId> as lean_types::init::prelude::BEqApi<lean_types::lean::expr::FVarId>>::mk(lean_obj::Value::into_obj(lean_inst_beq_fvar_id_closure()))
+}
+/// `Lean.instHashableFVarId.hash`: its one field's hash mixed into 0.
+pub fn lean_inst_hashable_fvar_id_hash(x: &lean_types::lean::expr::FVarId) -> u64 {
+    lean_types::derive::mix_hash(
+        0,
+        Hashable::hash(<lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(x.obj())),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instHashableFVarId.hash`.
+    pap fn lean_inst_hashable_fvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableFVarId_hash___boxed" / 1;
+}
+/// `Lean.instHashableFVarId`: the closure over its one method.
+pub fn lean_inst_hashable_fvar_id()
+-> lean_types::init::prelude::Hashable<lean_types::lean::expr::FVarId> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::expr::FVarId> as lean_types::init::prelude::HashableApi<lean_types::lean::expr::FVarId>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_fvar_id_closure()))
+}
 /// `Lean.instInhabitedFileMap.default`.
 pub fn lean_inst_inhabited_file_map_default() -> lean_types::lean::data::position::FileMap {
     <lean_types::lean::data::position::FileMap as Inhabited>::default_value()
@@ -858,11 +892,29 @@ pub fn lean_inst_inhabited_inductive_val()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::InductiveVal> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::InductiveVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::InductiveVal>>::mk(<lean_types::lean::declaration::InductiveVal as Inhabited>::default_value())
 }
+/// `Lean.instInhabitedJson.default`.
+pub fn lean_inst_inhabited_json_default() -> lean_types::lean::data::json::basic::Json {
+    <lean_types::lean::data::json::basic::Json as Inhabited>::default_value()
+}
+/// `Lean.instInhabitedJson`: its default (a one-field class is its field).
+pub fn lean_inst_inhabited_json()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::data::json::basic::Json> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::data::json::basic::Json> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::json::basic::Json>>::mk(<lean_types::lean::data::json::basic::Json as Inhabited>::default_value())
+}
 /// `Lean.instHashableJsonNumber.hash`.
 pub fn lean_inst_hashable_json_number_hash(
     x: &lean_types::lean::data::json::basic::JsonNumber,
 ) -> u64 {
     Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instHashableJsonNumber.hash`.
+    pap fn lean_inst_hashable_json_number_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableJsonNumber_hash___boxed" / 1;
+}
+/// `Lean.instHashableJsonNumber`: the closure over its one method.
+pub fn lean_inst_hashable_json_number()
+-> lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> as lean_types::init::prelude::HashableApi<lean_types::lean::data::json::basic::JsonNumber>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_json_number_closure()))
 }
 /// `Lean.JsonRpc.instBEqErrorCode.beq`.
 pub fn lean_json_rpc_inst_beq_error_code_beq(
@@ -1093,6 +1145,41 @@ lean_obj::import! {
 pub fn lean_inst_repr_lean_option_value()
 -> lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptionValue> {
     <lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptionValue> as lean_types::init::data::repr::ReprApi<lean_types::lean::util::lean_options::LeanOptionValue>>::mk(lean_obj::Value::into_obj(lean_inst_repr_lean_option_value_closure()))
+}
+/// `Lean.instBEqLevelMVarId.beq`.
+pub fn lean_inst_beq_level_mvar_id_beq(
+    a: &lean_types::lean::level::LevelMVarId,
+    b: &lean_types::lean::level::LevelMVarId,
+) -> bool {
+    BEq::beq(
+        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(a.obj()),
+        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(b.obj()),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instBEqLevelMVarId.beq`.
+    pap fn lean_inst_beq_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqLevelMVarId_beq___boxed" / 2;
+}
+/// `Lean.instBEqLevelMVarId`: the closure over its one method.
+pub fn lean_inst_beq_level_mvar_id()
+-> lean_types::init::prelude::BEq<lean_types::lean::level::LevelMVarId> {
+    <lean_types::init::prelude::BEq<lean_types::lean::level::LevelMVarId> as lean_types::init::prelude::BEqApi<lean_types::lean::level::LevelMVarId>>::mk(lean_obj::Value::into_obj(lean_inst_beq_level_mvar_id_closure()))
+}
+/// `Lean.instHashableLevelMVarId.hash`: its one field's hash mixed into 0.
+pub fn lean_inst_hashable_level_mvar_id_hash(x: &lean_types::lean::level::LevelMVarId) -> u64 {
+    lean_types::derive::mix_hash(
+        0,
+        Hashable::hash(<lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(x.obj())),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instHashableLevelMVarId.hash`.
+    pap fn lean_inst_hashable_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableLevelMVarId_hash___boxed" / 1;
+}
+/// `Lean.instHashableLevelMVarId`: the closure over its one method.
+pub fn lean_inst_hashable_level_mvar_id()
+-> lean_types::init::prelude::Hashable<lean_types::lean::level::LevelMVarId> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::level::LevelMVarId> as lean_types::init::prelude::HashableApi<lean_types::lean::level::LevelMVarId>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_level_mvar_id_closure()))
 }
 /// `Lean.instInhabitedLevelMetavarDecl.default`.
 pub fn lean_inst_inhabited_level_metavar_decl_default()
@@ -4804,6 +4891,40 @@ pub fn lean_lsp_inst_to_json_workspace_folder()
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_workspace_folder_closure(),
     ))
+}
+/// `Lean.instBEqMVarId.beq`.
+pub fn lean_inst_beq_mvar_id_beq(
+    a: &lean_types::lean::expr::MVarId,
+    b: &lean_types::lean::expr::MVarId,
+) -> bool {
+    BEq::beq(
+        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(a.obj()),
+        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(b.obj()),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instBEqMVarId.beq`.
+    pap fn lean_inst_beq_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqMVarId_beq___boxed" / 2;
+}
+/// `Lean.instBEqMVarId`: the closure over its one method.
+pub fn lean_inst_beq_mvar_id() -> lean_types::init::prelude::BEq<lean_types::lean::expr::MVarId> {
+    <lean_types::init::prelude::BEq<lean_types::lean::expr::MVarId> as lean_types::init::prelude::BEqApi<lean_types::lean::expr::MVarId>>::mk(lean_obj::Value::into_obj(lean_inst_beq_mvar_id_closure()))
+}
+/// `Lean.instHashableMVarId.hash`: its one field's hash mixed into 0.
+pub fn lean_inst_hashable_mvar_id_hash(x: &lean_types::lean::expr::MVarId) -> u64 {
+    lean_types::derive::mix_hash(
+        0,
+        Hashable::hash(<lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(x.obj())),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instHashableMVarId.hash`.
+    pap fn lean_inst_hashable_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableMVarId_hash___boxed" / 1;
+}
+/// `Lean.instHashableMVarId`: the closure over its one method.
+pub fn lean_inst_hashable_mvar_id()
+-> lean_types::init::prelude::Hashable<lean_types::lean::expr::MVarId> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::expr::MVarId> as lean_types::init::prelude::HashableApi<lean_types::lean::expr::MVarId>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_mvar_id_closure()))
 }
 /// `Lean.instInhabitedMessageData.default`.
 pub fn lean_inst_inhabited_message_data_default() -> lean_types::lean::message::MessageData {

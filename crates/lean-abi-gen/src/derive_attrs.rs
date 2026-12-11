@@ -10,6 +10,10 @@ use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
 
 /// The classes lean-derive implements, with the method of the handler's instance function.
+/// The `path` of a derived row (`TypeDb::derive_emitted`) for a one-field structure: the prefix
+/// before its field's Rust type.
+pub const TRIVIAL_PATH: &str = "trivial:";
+
 pub const CLASSES: &[(&str, &str)] = &[
     ("ToJson", "toJson"),
     ("FromJson", "fromJson"),
@@ -52,8 +56,16 @@ impl TypeDb {
     /// (a hand-written instance's code is `<inst>._lam_N` or `<inst>._private_N` instead).
     pub fn find_derived(&mut self, search: &[PathBuf]) -> Result<(), String> {
         let mut by_module: FxHashMap<String, Vec<String>> = FxHashMap::default();
-        let mut names: Vec<String> = self.impure.keys().cloned().collect();
+        // One-field structures too: compiled code holds the field itself, and their `BEq` and
+        // `Hashable` derive through the field's ([`TypeDb::trivial_field_rust`]).
+        let mut names: Vec<String> = self
+            .impure
+            .keys()
+            .chain(self.trivial.keys())
+            .cloned()
+            .collect();
         names.sort();
+        names.dedup();
         for n in names {
             if let Some(ind) = self.inductive(&n) {
                 by_module.entry(ind.module).or_default().push(n);
@@ -128,6 +140,26 @@ impl TypeDb {
             }
         }
         Ok(())
+    }
+
+    /// The Rust type of a one-field structure's field (compiled code holds the field itself),
+    /// when it is a type lean-types derives `BEq` and `Hashable` for (spec 002 FR17): the
+    /// structure's derived instances are its field's, its hash mixed into 0 as a structure's is.
+    pub fn trivial_field_rust(&self, name: &str) -> Option<&'static str> {
+        let t = self.trivial.get(name)?;
+        let ind = self.inductive(name)?;
+        if ind.num_params != 0 {
+            return None;
+        }
+        let heads = self.ctor_field_heads(&ind, &t.ctor);
+        let (_, head) = heads.get(t.field_idx as usize)?;
+        Some(match head.as_deref()? {
+            "Nat" => "lean_obj::Nat",
+            "Int" => "lean_obj::Int",
+            "String" => "lean_obj::LString",
+            "Lean.Name" => "lean_types::init::prelude::Name",
+            _ => return None,
+        })
     }
 
     pub(crate) fn derive_shape(&self, ind: &Inductive) -> Option<Shape> {

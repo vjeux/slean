@@ -1983,7 +1983,22 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             }
         };
         let f = snake_decl(&decl);
-        let ty = format!("lean_types::{path}");
+        // A one-field structure's row names its field's Rust type (compiled code holds the field).
+        let trivial = path
+            .strip_prefix(lean_abi_gen::derive_attrs::TRIVIAL_PATH)
+            .map(|t| t.split_once('|').unwrap_or((t, "")));
+        let ty = match trivial {
+            Some((_, view)) if !view.is_empty() => format!("lean_types::{view}"),
+            Some((field, _)) => field.to_string(),
+            None => format!("lean_types::{path}"),
+        };
+        // A one-field structure's value read as its field (the same object).
+        let as_field = |x: &str| match trivial {
+            Some((field, view)) if !view.is_empty() => {
+                format!("<{field} as lean_obj::Value>::cast_ref({x}.obj())")
+            }
+            _ => x.to_string(),
+        };
         let json = "lean_types::lean::data::json::basic::Json";
         let enumeration = tdb
             .impure
@@ -2000,8 +2015,15 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
         let s = code.get_mut(c).expect("a derived crate");
         if *class == "BEq" {
             let (a, b) = if arg == "x" { ("a", "b") } else { ("&a", "&b") };
+            let (a, b) = (as_field(a), as_field(b));
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}(a: {param}, b: {param}) -> bool {{\n    BEq::beq({a}, {b})\n}}\n"
+            ));
+        } else if *class == "Hashable" && trivial.is_some() {
+            // A structure's hash mixes its fields' into 0 (lean-derive's structure `Hashable`).
+            s.push_str(&format!(
+                "/// `{decl}`: its one field's hash mixed into 0.\npub fn {f}(x: {param}) -> u64 {{\n    lean_types::derive::mix_hash(0, Hashable::hash({}))\n}}\n",
+                as_field(arg)
             ));
         } else if *class == "Hashable" {
             s.push_str(&format!(
@@ -2147,10 +2169,23 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             .lines()
             .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
             .collect();
+        // An entry switched off for a reason of its own (`# pending (perf: …): <entry>`, the 2%
+        // rule) keeps that line; only the generator's own pending reasons are rewritten.
+        let kept: std::collections::HashMap<&str, &str> = old
+            .lines()
+            .filter(|l| !l.starts_with(PENDING) && !l.starts_with(PENDING_GLOBAL))
+            .filter_map(|l| {
+                let rest = l.strip_prefix("# pending (")?;
+                let (_, entry) = rest.split_once("): ")?;
+                Some((entry, l))
+            })
+            .collect();
         let mut section = format!("{head}{BEGIN}\n");
         for e in &entries[c] {
             if active.contains(e.as_str()) {
                 section.push_str(&format!("{e}\n"));
+            } else if let Some(l) = kept.get(e.as_str()) {
+                section.push_str(&format!("{l}\n"));
             } else {
                 let p = if globals.contains(e.as_str()) {
                     PENDING_GLOBAL

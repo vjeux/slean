@@ -129,7 +129,6 @@ _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitProj 
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.mkOverApplication = lcnf::to_lcnf::mk_over_application
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.etaIfUnderApplied = lcnf::to_lcnf::eta_if_under_applied
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppDefaultConst = lcnf::to_lcnf::visit_app_default_const
-Lean.Compiler.LCNF.instInhabitedLitValue.default = lcnf::basic::inst_inhabited_lit_value_default
 # Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse (INCREMENTAL.md 11). Every
 # entry that reaches a lookup or a save is ported (the original's internal calls stay internal).
 Lean.Compiler.LCNF.getDeclCore? = lcnf::phase_ext::get_decl_core
@@ -660,6 +659,8 @@ Lean.Compiler.LCNF.instBEqLitValue.beq = derived::lean_compiler_lcnf_inst_beq_li
 Lean.Compiler.LCNF.instBEqLitValue = derived::lean_compiler_lcnf_inst_beq_lit_value
 Lean.Compiler.LCNF.instHashableLitValue.hash = derived::lean_compiler_lcnf_inst_hashable_lit_value_hash
 Lean.Compiler.LCNF.instHashableLitValue = derived::lean_compiler_lcnf_inst_hashable_lit_value
+Lean.Compiler.LCNF.instInhabitedLitValue = derived::lean_compiler_lcnf_inst_inhabited_lit_value
+Lean.Compiler.LCNF.instInhabitedLitValue.default = derived::lean_compiler_lcnf_inst_inhabited_lit_value_default
 Lean.Compiler.LCNF.instInhabitedNormFVarResult = derived::lean_compiler_lcnf_inst_inhabited_norm_fvar_result
 Lean.Compiler.LCNF.instInhabitedNormFVarResult.default = derived::lean_compiler_lcnf_inst_inhabited_norm_fvar_result_default
 Lean.Compiler.LCNF.instInhabitedPassManager = derived::lean_compiler_lcnf_inst_inhabited_pass_manager
@@ -668,8 +669,8 @@ Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull = derived::lean_compiler_lcn
 Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull.default = derived::lean_compiler_lcnf_pull_fun_decls_inst_inhabited_to_pull_default
 Lean.Compiler.LCNF.instHashablePurity.hash = derived::lean_compiler_lcnf_inst_hashable_purity_hash
 Lean.Compiler.LCNF.instHashablePurity = derived::lean_compiler_lcnf_inst_hashable_purity
-# pending (init! would interpret): Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo = derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info
-# pending (init! would interpret): Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo.default = derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default
+Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo = derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info
+Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo.default = derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default
 Lean.Compiler.LCNF.instInhabitedSpecEntry = derived::lean_compiler_lcnf_inst_inhabited_spec_entry
 Lean.Compiler.LCNF.instInhabitedSpecEntry.default = derived::lean_compiler_lcnf_inst_inhabited_spec_entry_default
 Lean.Compiler.LCNF.instInhabitedSpecParamInfo = derived::lean_compiler_lcnf_inst_inhabited_spec_param_info

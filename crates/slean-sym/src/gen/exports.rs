@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7cc048acfd118533
+//! ports.txt fingerprint: 6a3ea04ed61f4f83
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -2680,9 +2680,13 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_ScopedEnvExtension] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant, l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry, l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry_default, l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant_default];
+    aliases [];
     globals [l_Lean_Meta_Sym_DSimp_symDSimpVariantExtension];
     scalar_globals [];
+    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_default;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_entry;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_entry_default;
     port "Lean.Meta.Sym.DSimp.getSymDSimpVariant?" = crate::d_simp::variant::get_sym_d_simp_variant_q {
         fn l_Lean_Meta_Sym_DSimp_getSymDSimpVariant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::sym::d_simp::variant::SymDSimpVariant>;
         boxed l_Lean_Meta_Sym_DSimp_getSymDSimpVariant_x3f___boxed;
@@ -4360,9 +4364,13 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_ScopedEnvExtension] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant, l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry, l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry_default, l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant_default];
+    aliases [];
     globals [l_Lean_Meta_Sym_Simp_symSimpVariantExtension];
     scalar_globals [];
+    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant;
+    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant_default = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_default;
+    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry;
+    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry_default = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry_default;
     port "Lean.Meta.Sym.Simp.getSymSimpVariant?" = crate::simp::variant::get_sym_simp_variant_q {
         fn l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::sym::simp::variant::SymSimpVariant>;
         boxed l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f___boxed;
@@ -6520,22 +6528,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_dsimp_variant_pending;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariant_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_default;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_entry;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedSymDSimpVariantEntry_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_sym_dsimp_variant_entry_default;
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_simp_variant_pending;
-    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant;
-    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariant_default = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry;
-    global l_Lean_Meta_Sym_Simp_instInhabitedSymSimpVariantEntry_default = crate::derived::lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry_default;
 }
 
 lean_obj::export! {

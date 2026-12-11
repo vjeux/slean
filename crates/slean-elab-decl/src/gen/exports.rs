@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ae76790b49412339
+//! ports.txt fingerprint: 3157f7253bf391f3
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -18,8 +18,10 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Elab_Command_instInhabitedCoinductiveElabData, l_Lean_Elab_Command_instInhabitedCoinductiveElabData_default];
+    globals [];
     scalar_globals [];
+    global l_Lean_Elab_Command_instInhabitedCoinductiveElabData = crate::derived::lean_elab_command_inst_inhabited_coinductive_elab_data;
+    global l_Lean_Elab_Command_instInhabitedCoinductiveElabData_default = crate::derived::lean_elab_command_inst_inhabited_coinductive_elab_data_default;
     port "Lean.Elab.Command.addFunctorPostfix" = crate::coinductive::add_functor_postfix {
         fn l_Lean_Elab_Command_addFunctorPostfix(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
     }
@@ -1036,12 +1038,6 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___boxed;
         red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_elab_coinductive_pending;
-    global l_Lean_Elab_Command_instInhabitedCoinductiveElabData = crate::derived::lean_elab_command_inst_inhabited_coinductive_elab_data;
-    global l_Lean_Elab_Command_instInhabitedCoinductiveElabData_default = crate::derived::lean_elab_command_inst_inhabited_coinductive_elab_data_default;
 }
 
 lean_obj::export! {

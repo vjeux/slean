@@ -284,6 +284,32 @@ impl TypeDb {
             code.entry(ind.module.clone()).or_default().push_str(&c);
             markers.entry(ind.module.clone()).or_default().push_str(&m);
         }
+        // One-field structures: `BEq` and `Hashable` through the field's type (spec 002 FR17).
+        let mut trivial: Vec<&String> = self.trivial.keys().collect();
+        trivial.sort();
+        for name in trivial {
+            let Some(rust) = self.trivial_field_rust(name) else {
+                continue;
+            };
+            let Some(classes) = self.derived.get(name) else {
+                continue;
+            };
+            for (c, borrow) in classes {
+                if *c == "BEq" || *c == "Hashable" {
+                    derive_emitted.push((
+                        name.clone(),
+                        // `trivial:<field type>|<view type>`: a type with a view wraps the field.
+                        format!(
+                            "{}{rust}|{}",
+                            crate::derive_attrs::TRIVIAL_PATH,
+                            self.view_path(name).unwrap_or_default()
+                        ),
+                        *c,
+                        borrow.clone(),
+                    ));
+                }
+            }
+        }
         self.derive_emitted = derive_emitted;
         let types = chosen.len();
         (

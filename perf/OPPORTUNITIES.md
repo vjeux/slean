@@ -10,6 +10,7 @@ Columns:
 
 | Opportunity | Evidence | Constraint | Owner, when |
 |---|---|---|---|
+| Switch on the derived `BEq`/`Hashable` of the one-field structures `FVarId`, `MVarId` and `LevelMVarId` (12 lines `# pending (perf: …)` in slean-data/ports.txt) | measured Dec 10, instructions:u, best of 3, same machine: on vs off +2.41% on tests/elab/librarySearch.lean, +1.44% try_user_suggestions, +0.95% grind_ematch1, +0.86% grind_cutsat_div_mod; the cost is compiled callers (hash maps keyed by these ids) going through the export glue for a one-line function | the 2% rule; they can go on once their hot callers are Rust (a direct Rust call) or the glue gets a cheaper path for such leaf functions | olean/db, after the callers move |
 | Inline `Name` equality: pointer equality, `Name.anonymous` and differing hashes decided inline | claimed: only 3.7M of 33.2M comparisons still call the runtime when compiling `Lean.Elab.App` ([mizchi/lean4#1] §3) | none (object code only; emitted C unchanged) | runtime, after the port |
 | Inline `ST.Ref` get/take/put for references not shared between threads | claimed: 655M instructions of out-of-line calls compiling `Lean.Elab.App` ([mizchi/lean4#1] §3) | none | runtime, after the port |
 | Inline `Array.push` and `ByteArray.push` fast paths (exclusive, spare capacity) | claimed: 30% of an LZ77 kernel, 15% of lean-zstd ([mizchi/lean4#1] §1.5, §7) | none | runtime, after the port |

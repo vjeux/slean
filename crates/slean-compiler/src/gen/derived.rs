@@ -252,6 +252,16 @@ pub fn lean_compiler_lcnf_inst_hashable_lit_value()
 -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::LitValue> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::LitValue> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::basic::LitValue>>::mk(lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_lit_value_closure()))
 }
+/// `Lean.Compiler.LCNF.instInhabitedLitValue.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_lit_value_default()
+-> lean_types::lean::compiler::lcnf::basic::LitValue {
+    <lean_types::lean::compiler::lcnf::basic::LitValue as Inhabited>::default_value()
+}
+/// `Lean.Compiler.LCNF.instInhabitedLitValue`: its default (a one-field class is its field).
+pub fn lean_compiler_lcnf_inst_inhabited_lit_value()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::LitValue> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::LitValue> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::basic::LitValue>>::mk(<lean_types::lean::compiler::lcnf::basic::LitValue as Inhabited>::default_value())
+}
 /// `Lean.Compiler.LCNF.instInhabitedNormFVarResult.default`.
 pub fn lean_compiler_lcnf_inst_inhabited_norm_fvar_result_default()
 -> lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult {

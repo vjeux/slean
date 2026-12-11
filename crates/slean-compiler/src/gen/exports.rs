@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0eb6659fc1f41956
+//! ports.txt fingerprint: de3ad69e6d35057d
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -645,7 +645,7 @@ lean_obj::export! {
         l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqFunDecl(u8, O, O) -> u8; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqFunDecl def (UInt8, @& Object, @& Object) : UInt8
         l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqFunDecl___boxed(O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqFunDecl (boxed)
     ];
-    aliases [l_Lean_Compiler_LCNF_instInhabitedLitValue, l_Lean_Compiler_LCNF_instToStringPurity];
+    aliases [l_Lean_Compiler_LCNF_instToStringPurity];
     globals [];
     scalar_globals [l_Lean_Compiler_LCNF_instInhabitedPurity: u8, l_Lean_Compiler_LCNF_instInhabitedPurity_default: u8];
     port "Lean.Compiler.LCNF.instBEqCtorInfo.beq" = crate::derived::lean_compiler_lcnf_inst_beq_ctor_info_beq {
@@ -676,6 +676,8 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_instHashableLitValue_hash___boxed;
     }
     global l_Lean_Compiler_LCNF_instHashableLitValue = crate::derived::lean_compiler_lcnf_inst_hashable_lit_value;
+    global l_Lean_Compiler_LCNF_instInhabitedLitValue = crate::derived::lean_compiler_lcnf_inst_inhabited_lit_value;
+    global l_Lean_Compiler_LCNF_instInhabitedLitValue_default = crate::derived::lean_compiler_lcnf_inst_inhabited_lit_value_default;
     port "Lean.Compiler.LCNF.instHashablePurity.hash" = crate::derived::lean_compiler_lcnf_inst_hashable_purity_hash {
         fn l_Lean_Compiler_LCNF_instHashablePurity_hash(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> u64;
         boxed l_Lean_Compiler_LCNF_instHashablePurity_hash___boxed;
@@ -923,7 +925,6 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_attachCodeDecls___boxed;
         red_arg l_Lean_Compiler_LCNF_attachCodeDecls___redArg(x1 borrowed, x2) boxed l_Lean_Compiler_LCNF_attachCodeDecls___redArg___boxed;
     }
-    global l_Lean_Compiler_LCNF_instInhabitedLitValue_default = crate::lcnf::basic::inst_inhabited_lit_value_default;
 }
 
 lean_obj::export! {
@@ -4093,8 +4094,10 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_Simp_isJpCases_x3f___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Simp.isJpCases?._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Compiler_LCNF_Simp_instInhabitedJpCasesInfo, l_Lean_Compiler_LCNF_Simp_instInhabitedJpCasesInfo_default];
+    globals [];
     scalar_globals [];
+    global l_Lean_Compiler_LCNF_Simp_instInhabitedJpCasesInfo = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info;
+    global l_Lean_Compiler_LCNF_Simp_instInhabitedJpCasesInfo_default = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default;
     port "Lean.Compiler.LCNF.Simp.simpJpCases?" = crate::lcnf::simp::jp_cases::simp_jp_cases_entry {
         fn l_Lean_Compiler_LCNF_Simp_simpJpCases_x3f(x0: lean_types::lean::compiler::lcnf::basic::Code, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::Code> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_simpJpCases_x3f___boxed;
@@ -5163,12 +5166,6 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_inferVisibility___lam__0(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_inferVisibility___lam__0___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_compiler_lcnf_simp_jpcases_pending;
-    global l_Lean_Compiler_LCNF_Simp_instInhabitedJpCasesInfo = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info;
-    global l_Lean_Compiler_LCNF_Simp_instInhabitedJpCasesInfo_default = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default;
 }
 
 lean_obj::export! {

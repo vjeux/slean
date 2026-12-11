@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e5390092c05bf16a
+//! ports.txt fingerprint: 49e2e31d0d5c9a5c
 
 lean_obj::export! {
     module lean = "Lean";
@@ -1003,10 +1003,13 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    global l_Lean_instInhabitedJson = crate::derived::lean_inst_inhabited_json;
+    global l_Lean_instInhabitedJson_default = crate::derived::lean_inst_inhabited_json_default;
     port "Lean.instHashableJsonNumber.hash" = crate::derived::lean_inst_hashable_json_number_hash {
         fn l_Lean_instHashableJsonNumber_hash(x0: &lean_types::lean::data::json::basic::JsonNumber) -> u64;
         boxed l_Lean_instHashableJsonNumber_hash___boxed;
     }
+    global l_Lean_instHashableJsonNumber = crate::derived::lean_inst_hashable_json_number;
     port "Lean.JsonNumber.fromNat" = crate::data::json::from_nat {
         fn l_Lean_JsonNumber_fromNat(x0: lean_obj::Nat) -> lean_types::lean::data::json::basic::JsonNumber;
     }
@@ -1096,7 +1099,6 @@ lean_obj::export! {
         fn l_Lean_instDecidableEqJsonNumber(x0: &lean_types::lean::data::json::basic::JsonNumber, x1: &lean_types::lean::data::json::basic::JsonNumber) -> bool;
         boxed l_Lean_instDecidableEqJsonNumber___boxed;
     }
-    global l_Lean_instHashableJsonNumber = crate::data::json::inst_hashable_json_number;
     global l_Lean_JsonNumber_instCoeNat = crate::data::json::inst_coe_nat_json_number;
     global l_Lean_JsonNumber_instCoeInt = crate::data::json::inst_coe_int_json_number;
     port "Lean.JsonNumber.instOfNat" = crate::data::json::inst_of_nat_json_number {
@@ -1178,8 +1180,6 @@ lean_obj::export! {
     port "Lean.Json.instOfNat" = crate::data::json::inst_of_nat {
         fn l_Lean_Json_instOfNat(x0: lean_obj::Nat) -> lean_types::init::prelude::OfNat<lean_types::lean::data::json::basic::Json>;
     }
-    global l_Lean_instInhabitedJson = crate::data::json::inst_inhabited_json;
-    global l_Lean_instInhabitedJson_default = crate::data::json::inst_inhabited_json_default;
     port "Lean.Json.instCoeArrayStructured._lam_0" = crate::data::json::inst_coe_array_structured_lam_0 {
         fn l_Lean_Json_instCoeArrayStructured___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -7163,21 +7163,24 @@ lean_obj::export! {
         l_Lean_Doc_instReprPart_repr___redArg(O, O, O, O, O) -> O; // Lean.Doc.instReprPart.repr._redArg def (Object, Object, Object, Object, @& TObject) : TObject
         l_Lean_Doc_instReprPart_repr___redArg___boxed(O, O, O, O, O) -> O; // Lean.Doc.instReprPart.repr._redArg (boxed)
     ];
-    aliases [l_Lean_Doc_instBEqMathMode, l_Lean_Doc_instHashableMathMode, l_Lean_Doc_instOrdMathMode, l_Lean_Doc_instReprMathMode];
+    aliases [l_Lean_Doc_instOrdMathMode];
     globals [];
     scalar_globals [];
     port "Lean.Doc.instBEqMathMode.beq" = crate::derived::lean_doc_inst_beq_math_mode_beq {
         fn l_Lean_Doc_instBEqMathMode_beq(x0: u8 as lean_types::lean::doc_string::types::MathMode, x1: u8 as lean_types::lean::doc_string::types::MathMode) -> bool;
         boxed l_Lean_Doc_instBEqMathMode_beq___boxed;
     }
+    global l_Lean_Doc_instBEqMathMode = crate::derived::lean_doc_inst_beq_math_mode;
     port "Lean.Doc.instHashableMathMode.hash" = crate::derived::lean_doc_inst_hashable_math_mode_hash {
         fn l_Lean_Doc_instHashableMathMode_hash(x0: u8 as lean_types::lean::doc_string::types::MathMode) -> u64;
         boxed l_Lean_Doc_instHashableMathMode_hash___boxed;
     }
+    global l_Lean_Doc_instHashableMathMode = crate::derived::lean_doc_inst_hashable_math_mode;
     port "Lean.Doc.instReprMathMode.repr" = crate::derived::lean_doc_inst_repr_math_mode_repr {
         fn l_Lean_Doc_instReprMathMode_repr(x0: u8 as lean_types::lean::doc_string::types::MathMode, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_instReprMathMode_repr___boxed;
     }
+    global l_Lean_Doc_instReprMathMode = crate::derived::lean_doc_inst_repr_math_mode;
     port "Lean.Doc.Inline.cast" = crate::doc_string_types::inline_cast {
         fn l_Lean_Doc_Inline_cast(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::lean::doc_string::types::Inline<lean_obj::Obj>;
         boxed l_Lean_Doc_Inline_cast___boxed;
@@ -7514,10 +7517,6 @@ lean_obj::export! {
         l_Lean_MVarIdSet_ofArray___boxed(O) -> O; // Lean.MVarIdSet.ofArray (boxed)
         l_Lean_MVarIdSet_ofList(O) -> O; // Lean.MVarIdSet.ofList def (@& TObject) : TObject
         l_Lean_MVarIdSet_ofList___boxed(O) -> O; // Lean.MVarIdSet.ofList (boxed)
-        l_Lean_instBEqFVarId_beq(O, O) -> u8; // Lean.instBEqFVarId.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_instBEqFVarId_beq___boxed(O, O) -> O; // Lean.instBEqFVarId.beq (boxed)
-        l_Lean_instBEqMVarId_beq(O, O) -> u8; // Lean.instBEqMVarId.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_instBEqMVarId_beq___boxed(O, O) -> O; // Lean.instBEqMVarId.beq (boxed)
         l_Lean_instDecidableLtLiteral(O, O) -> u8; // Lean.instDecidableLtLiteral def (@& Object, @& Object) : UInt8
         l_Lean_instDecidableLtLiteral___boxed(O, O) -> O; // Lean.instDecidableLtLiteral (boxed)
         l_Lean_instEmptyCollectionFVarIdMap(O) -> O; // Lean.instEmptyCollectionFVarIdMap def (Erased) : TObject
@@ -7532,10 +7531,6 @@ lean_obj::export! {
         l_Lean_instForInMVarIdMapProdMVarIdOfMonad___redArg(O) -> O; // Lean.instForInMVarIdMapProdMVarIdOfMonad._redArg def (Object) : TObject
         l_Lean_instForInMVarIdSetMVarIdOfMonad(O, O) -> O; // Lean.instForInMVarIdSetMVarIdOfMonad def (Erased, Object) : TObject
         l_Lean_instForInMVarIdSetMVarIdOfMonad___redArg(O) -> O; // Lean.instForInMVarIdSetMVarIdOfMonad._redArg def (Object) : TObject
-        l_Lean_instHashableFVarId_hash(O) -> u64; // Lean.instHashableFVarId.hash def (@& TObject) : UInt64
-        l_Lean_instHashableFVarId_hash___boxed(O) -> O; // Lean.instHashableFVarId.hash (boxed)
-        l_Lean_instHashableMVarId_hash(O) -> u64; // Lean.instHashableMVarId.hash def (@& TObject) : UInt64
-        l_Lean_instHashableMVarId_hash___boxed(O) -> O; // Lean.instHashableMVarId.hash (boxed)
         l_Lean_instInhabitedFVarIdMap(O) -> O; // Lean.instInhabitedFVarIdMap def (Erased) : TObject
         l_Lean_instInhabitedFVarIdMap___redArg() -> O; // Lean.instInhabitedFVarIdMap._redArg def (Void) : TObject
         l_Lean_instInhabitedFVarIdMap___redArg___boxed(O) -> O; // Lean.instInhabitedFVarIdMap._redArg (boxed)
@@ -7624,7 +7619,7 @@ lean_obj::export! {
         l_Lean_Expr_mkData___boxed = lean_expr_mk_data(u64, O, u32, u8, u8, u8, u8) -> u64; // Lean.Expr.mkData (boxed, over its extern symbol)
         l_Lean_Expr_quickLt___boxed = lean_expr_quick_lt(O borrowed, O borrowed) -> u8; // Lean.Expr.quickLt (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_ExprStructEq_instBEq, l_Lean_ExprStructEq_instHashable, l_Lean_ExprStructEq_instToString, l_Lean_Expr_instBEq, l_Lean_Expr_instHashable, l_Lean_Expr_instToString, l_Lean_instBEqData__1, l_Lean_instBEqFVarId, l_Lean_instBEqMVarId, l_Lean_instCoeExprExprStructEq, l_Lean_instHashableBinderInfo, l_Lean_instHashableFVarId, l_Lean_instHashableLiteral, l_Lean_instHashableMVarId, l_Lean_instReprData__1, l_Lean_instReprExpr, l_Lean_instReprFVarId, l_Lean_instReprMVarId, l_Lean_instSingletonFVarIdFVarIdSet];
+    aliases [l_Lean_ExprStructEq_instBEq, l_Lean_ExprStructEq_instHashable, l_Lean_ExprStructEq_instToString, l_Lean_Expr_instBEq, l_Lean_Expr_instHashable, l_Lean_Expr_instToString, l_Lean_instBEqData__1, l_Lean_instCoeExprExprStructEq, l_Lean_instHashableBinderInfo, l_Lean_instHashableLiteral, l_Lean_instReprData__1, l_Lean_instReprExpr, l_Lean_instReprFVarId, l_Lean_instReprMVarId, l_Lean_instSingletonFVarIdFVarIdSet];
     globals [l_Lean_Int_mkInstAdd, l_Lean_Int_mkInstDiv, l_Lean_Int_mkInstHAdd, l_Lean_Int_mkInstHDiv, l_Lean_Int_mkInstHMod, l_Lean_Int_mkInstHMul, l_Lean_Int_mkInstHPow, l_Lean_Int_mkInstHSub, l_Lean_Int_mkInstLE, l_Lean_Int_mkInstLT, l_Lean_Int_mkInstMod, l_Lean_Int_mkInstMul, l_Lean_Int_mkInstNatCast, l_Lean_Int_mkInstNeg, l_Lean_Int_mkInstPow, l_Lean_Int_mkInstPowNat, l_Lean_Int_mkInstSub, l_Lean_Int_mkType, l_Lean_MData_empty, l_Lean_Nat_mkInstAdd, l_Lean_Nat_mkInstDiv, l_Lean_Nat_mkInstHAdd, l_Lean_Nat_mkInstHDiv, l_Lean_Nat_mkInstHMod, l_Lean_Nat_mkInstHMul, l_Lean_Nat_mkInstHPow, l_Lean_Nat_mkInstHSub, l_Lean_Nat_mkInstLE, l_Lean_Nat_mkInstLT, l_Lean_Nat_mkInstMod, l_Lean_Nat_mkInstMul, l_Lean_Nat_mkInstNatPow, l_Lean_Nat_mkInstPow, l_Lean_Nat_mkInstSub, l_Lean_Nat_mkType, l_Lean_eagerReflBoolFalse, l_Lean_eagerReflBoolTrue, l_Lean_instEmptyCollectionFVarIdHashSet, l_Lean_instEmptyCollectionFVarIdSet, l_Lean_instEmptyCollectionMVarIdSet, l_Lean_instInhabitedExpr, l_Lean_instInhabitedExprStructEq, l_Lean_instInhabitedExprStructEq_default, l_Lean_instInhabitedFVarId, l_Lean_instInhabitedFVarIdHashSet, l_Lean_instInhabitedFVarIdSet, l_Lean_instInhabitedFVarId_default, l_Lean_instInhabitedMVarId, l_Lean_instInhabitedMVarIdSet, l_Lean_instInhabitedMVarId_default, l_Lean_instLTLiteral, l_Lean_reflBoolFalse, l_Lean_reflBoolTrue, l_Lean_instEmptyCollectionFVarIdHashSet___aux__1, l_Lean_instEmptyCollectionFVarIdSet___aux__1, l_Lean_instEmptyCollectionMVarIdSet___aux__1, l_Lean_instInhabitedFVarIdHashSet___aux__1, l_Lean_instInhabitedFVarIdSet___aux__1, l_Lean_instInhabitedMVarIdSet___aux__1, l___private_Lean_Expr_0__Lean_intAddFn, l___private_Lean_Expr_0__Lean_intDivFn, l___private_Lean_Expr_0__Lean_intEqPred, l___private_Lean_Expr_0__Lean_intLEPred, l___private_Lean_Expr_0__Lean_intLTPred, l___private_Lean_Expr_0__Lean_intModFn, l___private_Lean_Expr_0__Lean_intMulFn, l___private_Lean_Expr_0__Lean_intNatCastFn, l___private_Lean_Expr_0__Lean_intNegFn, l___private_Lean_Expr_0__Lean_intPowNatFn, l___private_Lean_Expr_0__Lean_intSubFn, l___private_Lean_Expr_0__Lean_natAddFn, l___private_Lean_Expr_0__Lean_natEqPred, l___private_Lean_Expr_0__Lean_natLEPred, l___private_Lean_Expr_0__Lean_natMulFn, l___private_Lean_Expr_0__Lean_natPowFn, l___private_Lean_Expr_0__Lean_natSubFn, l___private_Lean_Expr_0__Lean_propEq];
     scalar_globals [l_Lean_instInhabitedBinderInfo: u8, l_Lean_instInhabitedBinderInfo_default: u8, l_Lean_instInhabitedData__1: u64, l_Lean_instInhabitedData__1___aux__1: u64];
     port "Lean.instBEqBinderInfo.beq" = crate::derived::lean_inst_beq_binder_info_beq {
@@ -7637,6 +7632,16 @@ lean_obj::export! {
         boxed l_Lean_instReprBinderInfo_repr___boxed;
     }
     global l_Lean_instReprBinderInfo = crate::derived::lean_inst_repr_binder_info;
+    port "Lean.instBEqFVarId.beq" = crate::derived::lean_inst_beq_fvar_id_beq {
+        fn l_Lean_instBEqFVarId_beq(x0: &lean_types::lean::expr::FVarId, x1: &lean_types::lean::expr::FVarId) -> bool;
+        boxed l_Lean_instBEqFVarId_beq___boxed;
+    }
+    global l_Lean_instBEqFVarId = crate::derived::lean_inst_beq_fvar_id;
+    port "Lean.instHashableFVarId.hash" = crate::derived::lean_inst_hashable_fvar_id_hash {
+        fn l_Lean_instHashableFVarId_hash(x0: &lean_types::lean::expr::FVarId) -> u64;
+        boxed l_Lean_instHashableFVarId_hash___boxed;
+    }
+    global l_Lean_instHashableFVarId = crate::derived::lean_inst_hashable_fvar_id;
     port "Lean.instBEqLiteral.beq" = crate::derived::lean_inst_beq_literal_beq {
         fn l_Lean_instBEqLiteral_beq(x0: &lean_types::lean::expr::Literal, x1: &lean_types::lean::expr::Literal) -> bool;
         boxed l_Lean_instBEqLiteral_beq___boxed;
@@ -7649,6 +7654,16 @@ lean_obj::export! {
         boxed l_Lean_instReprLiteral_repr___boxed;
     }
     global l_Lean_instReprLiteral = crate::derived::lean_inst_repr_literal;
+    port "Lean.instBEqMVarId.beq" = crate::derived::lean_inst_beq_mvar_id_beq {
+        fn l_Lean_instBEqMVarId_beq(x0: &lean_types::lean::expr::MVarId, x1: &lean_types::lean::expr::MVarId) -> bool;
+        boxed l_Lean_instBEqMVarId_beq___boxed;
+    }
+    global l_Lean_instBEqMVarId = crate::derived::lean_inst_beq_mvar_id;
+    port "Lean.instHashableMVarId.hash" = crate::derived::lean_inst_hashable_mvar_id_hash {
+        fn l_Lean_instHashableMVarId_hash(x0: &lean_types::lean::expr::MVarId) -> u64;
+        boxed l_Lean_instHashableMVarId_hash___boxed;
+    }
+    global l_Lean_instHashableMVarId = crate::derived::lean_inst_hashable_mvar_id;
     port "Lean.Expr.ctorName" = crate::vocab::expr::ctor_name {
         fn l_Lean_Expr_ctorName(x0: &lean_types::lean::expr::Expr) -> lean_obj::LString;
         boxed l_Lean_Expr_ctorName___boxed;
@@ -8240,8 +8255,6 @@ lean_obj::export! {
         l_Lean_Level_succ_elim___redArg(O, O) -> O; // Lean.Level.succ.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Level_zero_elim(O, O, O, O) -> O; // Lean.Level.zero.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Level_zero_elim___redArg(O, O) -> O; // Lean.Level.zero.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_instBEqLevelMVarId_beq(O, O) -> u8; // Lean.instBEqLevelMVarId.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_instBEqLevelMVarId_beq___boxed(O, O) -> O; // Lean.instBEqLevelMVarId.beq (boxed)
         l_Lean_instEmptyCollectionLMVarIdMap(O) -> O; // Lean.instEmptyCollectionLMVarIdMap def (Erased) : TObject
         l_Lean_instEmptyCollectionLMVarIdMap___redArg() -> O; // Lean.instEmptyCollectionLMVarIdMap._redArg def (Void) : TObject
         l_Lean_instEmptyCollectionLMVarIdMap___redArg___boxed(O) -> O; // Lean.instEmptyCollectionLMVarIdMap._redArg (boxed)
@@ -8249,8 +8262,6 @@ lean_obj::export! {
         l_Lean_instForInLMVarIdMapProdLMVarIdOfMonad___redArg(O) -> O; // Lean.instForInLMVarIdMapProdLMVarIdOfMonad._redArg def (Object) : TObject
         l_Lean_instForInLMVarIdSetLMVarIdOfMonad(O, O) -> O; // Lean.instForInLMVarIdSetLMVarIdOfMonad def (Erased, Object) : TObject
         l_Lean_instForInLMVarIdSetLMVarIdOfMonad___redArg(O) -> O; // Lean.instForInLMVarIdSetLMVarIdOfMonad._redArg def (Object) : TObject
-        l_Lean_instHashableLevelMVarId_hash(O) -> u64; // Lean.instHashableLevelMVarId.hash def (@& TObject) : UInt64
-        l_Lean_instHashableLevelMVarId_hash___boxed(O) -> O; // Lean.instHashableLevelMVarId.hash (boxed)
         l_Lean_instInhabitedLMVarIdMap(O) -> O; // Lean.instInhabitedLMVarIdMap def (Erased) : TObject
         l_Lean_instInhabitedLMVarIdMap___redArg() -> O; // Lean.instInhabitedLMVarIdMap._redArg def (Void) : TObject
         l_Lean_instInhabitedLMVarIdMap___redArg___boxed(O) -> O; // Lean.instInhabitedLMVarIdMap._redArg (boxed)
@@ -8281,9 +8292,19 @@ lean_obj::export! {
         l_Lean_Level_beq___boxed = lean_level_eq(O borrowed, O borrowed) -> u8; // Lean.Level.beq (boxed, over its extern symbol)
         l_Lean_Level_mkData___boxed = lean_level_mk_data(u64, O, u8, u8) -> u64; // Lean.Level.mkData (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Level_instBEq, l_Lean_Level_instHashable, l_Lean_Level_instQuoteMkStr1, l_Lean_Level_instToFormat, l_Lean_Level_instToString, l_Lean_instBEqData, l_Lean_instBEqLevelMVarId, l_Lean_instHashableLevelMVarId, l_Lean_instReprData, l_Lean_instReprLMVarId, l_Lean_instReprLevel, l_Lean_instReprLevelMVarId];
+    aliases [l_Lean_Level_instBEq, l_Lean_Level_instHashable, l_Lean_Level_instQuoteMkStr1, l_Lean_Level_instToFormat, l_Lean_Level_instToString, l_Lean_instBEqData, l_Lean_instReprData, l_Lean_instReprLMVarId, l_Lean_instReprLevel, l_Lean_instReprLevelMVarId];
     globals [l_Lean_Level_one, l_Lean_instEmptyCollectionLMVarIdSet, l_Lean_instInhabitedLMVarIdSet, l_Lean_instInhabitedLevel, l_Lean_instInhabitedLevelMVarId, l_Lean_instInhabitedLevelMVarId_default, l_Lean_instInhabitedLevel_default, l_Lean_levelOne, l_Lean_levelZero, l_Lean_Level_zero___override, l_Lean_instEmptyCollectionLMVarIdSet___aux__1, l_Lean_instInhabitedLMVarIdSet___aux__1];
     scalar_globals [l_Lean_instInhabitedData: u64, l_Lean_instInhabitedData___aux__1: u64];
+    port "Lean.instBEqLevelMVarId.beq" = crate::derived::lean_inst_beq_level_mvar_id_beq {
+        fn l_Lean_instBEqLevelMVarId_beq(x0: &lean_types::lean::level::LevelMVarId, x1: &lean_types::lean::level::LevelMVarId) -> bool;
+        boxed l_Lean_instBEqLevelMVarId_beq___boxed;
+    }
+    global l_Lean_instBEqLevelMVarId = crate::derived::lean_inst_beq_level_mvar_id;
+    port "Lean.instHashableLevelMVarId.hash" = crate::derived::lean_inst_hashable_level_mvar_id_hash {
+        fn l_Lean_instHashableLevelMVarId_hash(x0: &lean_types::lean::level::LevelMVarId) -> u64;
+        boxed l_Lean_instHashableLevelMVarId_hash___boxed;
+    }
+    global l_Lean_instHashableLevelMVarId = crate::derived::lean_inst_hashable_level_mvar_id;
     port "Lean.Nat.imax" = crate::vocab::level::nat_imax {
         fn l_Lean_Nat_imax(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> lean_obj::Nat;
         boxed l_Lean_Nat_imax___boxed;
@@ -12050,13 +12071,6 @@ lean_obj::export! {
         boxed l_Lean_PersistentHashMap_forIn___boxed;
         red_arg l_Lean_PersistentHashMap_forIn___redArg(x6, x7 borrowed, x8, x9) boxed l_Lean_PersistentHashMap_forIn___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_docstring_types_pending;
-    global l_Lean_Doc_instBEqMathMode = crate::derived::lean_doc_inst_beq_math_mode;
-    global l_Lean_Doc_instHashableMathMode = crate::derived::lean_doc_inst_hashable_math_mode;
-    global l_Lean_Doc_instReprMathMode = crate::derived::lean_doc_inst_repr_math_mode;
 }
 
 lean_obj::export! {

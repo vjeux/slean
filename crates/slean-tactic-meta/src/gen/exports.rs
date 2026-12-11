@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 08503480f4bc22d2
+//! ports.txt fingerprint: de8c29835f778b2e
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1497,9 +1497,13 @@ lean_obj::export! {
         l_Lean_Meta_Ext_instReprExtTheorem_repr___boxed(O, O) -> O; // Lean.Meta.Ext.instReprExtTheorem.repr (boxed)
         l_Lean_Meta_Ext_instReprExtTheorem_repr___redArg(O) -> O; // Lean.Meta.Ext.instReprExtTheorem.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lean_Meta_Ext_instBEqExtTheorem, l_Lean_Meta_Ext_instHashableExtTheorem, l_Lean_Meta_Ext_instInhabitedExtTheorem, l_Lean_Meta_Ext_instInhabitedExtTheorem_default, l_Lean_Meta_Ext_instReprExtTheorem];
-    globals [l_Lean_Meta_Ext_extExtension, l_Lean_Meta_Ext_instInhabitedExtTheorems, l_Lean_Meta_Ext_instInhabitedExtTheorems_default];
+    aliases [l_Lean_Meta_Ext_instBEqExtTheorem, l_Lean_Meta_Ext_instHashableExtTheorem, l_Lean_Meta_Ext_instReprExtTheorem];
+    globals [l_Lean_Meta_Ext_extExtension];
     scalar_globals [];
+    global l_Lean_Meta_Ext_instInhabitedExtTheorem = crate::derived::lean_meta_ext_inst_inhabited_ext_theorem;
+    global l_Lean_Meta_Ext_instInhabitedExtTheorem_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorem_default;
+    global l_Lean_Meta_Ext_instInhabitedExtTheorems = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems;
+    global l_Lean_Meta_Ext_instInhabitedExtTheorems_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems_default;
     port "Lean.Meta.Ext.getExtTheorems" = crate::meta::tactic::ext::exports::get_ext_theorems {
         fn l_Lean_Meta_Ext_getExtTheorems(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::ext::ExtTheorem> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Ext_getExtTheorems___boxed;
@@ -1818,14 +1822,6 @@ lean_obj::export! {
     global l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase = crate::derived::lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase;
     global l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs = crate::derived::lean_meta_tactic_cbv_inst_inhabited_cbv_simprocs;
     global l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default = crate::derived::lean_meta_tactic_cbv_inst_inhabited_cbv_simprocs_default;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_ext_pending;
-    global l_Lean_Meta_Ext_instInhabitedExtTheorem = crate::derived::lean_meta_ext_inst_inhabited_ext_theorem;
-    global l_Lean_Meta_Ext_instInhabitedExtTheorem_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorem_default;
-    global l_Lean_Meta_Ext_instInhabitedExtTheorems = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems;
-    global l_Lean_Meta_Ext_instInhabitedExtTheorems_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems_default;
 }
 
 lean_obj::export! {
