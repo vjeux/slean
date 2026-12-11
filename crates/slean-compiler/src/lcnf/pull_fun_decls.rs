@@ -413,4 +413,9 @@ pub mod entries {
     pub fn add_to_pull(m: &mut PullFunDeclsM<'_>, is_fun: bool, decl: FunDecl) -> Res<()> {
         on_state(m, |cm, st| super::add_to_pull(cm, st, is_fun, &decl))
     }
+
+    /// `PullFunDecls.pull code`.
+    pub fn pull_entry(m: &mut PullFunDeclsM<'_>, code: Code) -> Res<Code> {
+        on_state(m, |cm, st| super::pull(cm, st, &code))
+    }
 }

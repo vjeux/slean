@@ -386,11 +386,25 @@ pub mod entries {
         r
     }
 
-    /// `StructProjCases.visitCode code`.
+    /// `StructProjCases.visitDecl decl` from Lean's state is `visit_decl`; `visitCode code`.
     pub fn visit_code_entry(m: &mut StructProjCasesM<'_>, code: Code) -> Res<Code> {
         let mut st = take(m);
         let r = visit_code(m.inner_mut(), &mut st, &code);
         put(m, st);
+        r
+    }
+
+    /// `StructProjCases.M.run x`: `x |>.run' {}`, the Lean action from an empty state.
+    pub fn m_run(m: &mut CompilerM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+        use lean_obj::Value as _;
+        use lean_obj::monad::MonadHandle as _;
+        use lean_types::lean::compiler::lcnf::struct_proj_cases::State as LState;
+        let st = LState::mk(LMap::empty(), LMap::empty());
+        let (r, _) = lean_obj::monad::StateLayer::run(st, m.reborrow(), |l| {
+            lean_obj::closure::Closure::cast_ref(&x)
+                .call(l, Vec::new())
+                .map_err(Exception::from_obj)
+        });
         r
     }
 
