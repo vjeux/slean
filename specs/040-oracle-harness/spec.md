@@ -87,7 +87,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR29 | `a_second_corpus_run_waits_for_the_first`; `the_niceness_is_read_from_proc_stat` | unit |
 | FR31 | `xtask oracle lean-tests --repeat` | manual |
 | FR32 | `empty_quick_slean_failures_are_transient` | unit |
-| FR33 | `refscan_counts_only_other_functions`; `module_liveness_stops_at_on_declarations`; `unreferenced_entries_count_as_done` | unit |
+| FR33 | `refscan_counts_only_other_functions`; `module_liveness_stops_at_on_declarations`; `module_nodes_follow_inner_blocks_and_static_closures`; `unreferenced_entries_count_as_done`; `cargo xtask refscan --verify` on main (every recorded line still unreferenced) | unit, run |
 | FR34 | `crashed_slean_runs_are_crashes` | unit |
 | FR30 | `performance_offs_are_told_apart`; `xtask perf-ports` | unit |
 

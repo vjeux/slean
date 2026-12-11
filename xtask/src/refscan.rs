@@ -104,13 +104,14 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
-    let root = crate::util::repo_root();
     let value = |flag: &str| {
         args.iter()
             .position(|a| a == flag)
             .and_then(|i| args.get(i + 1))
             .map(PathBuf::from)
     };
+    // --root DIR: the slean tree whose ports.txt, forward lists and Rust are read.
+    let root = value("--root").unwrap_or_else(crate::util::repo_root);
     let lean_c = value("--lean-c")
         .unwrap_or_else(|| root.join("target/lean4/build/release/stage1/lib/temp"));
     let mathlib = value("--mathlib")
@@ -132,6 +133,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .position(|a| a == "--module")
         .and_then(|i| args.get(i + 1))
         .cloned();
+    // --verify: every `# unreferenced (…)` line in the crates' ports.txt re-judged now.
+    if args.iter().any(|a| a == "--verify") {
+        return verify(&root, &lean_c, &mathlib);
+    }
     if let Some(m) = &module {
         // --all: also every source declaration with compiled code (Lean sources from --lean-src,
         // default target/lean4/src).
@@ -270,6 +275,23 @@ mod tests {
 
     /// spec 040 FR33 (the coordinator's 17:52 rule): in a module's call graph, code reached only
     /// through an On declaration is dead; an outside reference makes its chain live (positive
+    /// spec 040 FR33: Lean's C leaves bodies unindented (a reference after an inner block still
+    /// counts), a live constant reaches its static closure's `m_fun`, and `extern "C" {` opens no
+    /// function (positive control: without the constant's outside reference nothing is live).
+    #[test]
+    fn module_nodes_follow_inner_blocks_and_static_closures() {
+        let c = "#ifdef __cplusplus\nextern \"C\" {\n#endif\nLEAN_EXPORT lean_object* l_M_f(lean_object* x_1) {\n_start:\n{\nif (x_1 == 0)\n{\nreturn x_1;\n}\nx_2 = l_M_g(x_1);\n}\n}\nLEAN_EXPORT lean_object* l_M_g(lean_object* x_1) {\nreturn x_1;\n}\nstatic const lean_closure_object l_M_pass___closed__0_value = {.m_header = {.m_rc = 0}, .m_fun = (void*)l_M_f, .m_arity = 1};\nLEAN_EXPORT const lean_object* l_M_pass = (const lean_object*)&l_M_pass___closed__0_value;\n#ifdef __cplusplus\n}\n#endif\n";
+        let none = std::collections::HashSet::new();
+        assert!(super::module_live(c, &std::collections::HashMap::new(), &none).is_empty());
+        let out: std::collections::HashMap<String, String> =
+            [("l_M_pass".to_string(), "x.c".to_string())].into();
+        let live = super::module_live(c, &out, &none);
+        assert!(
+            live.contains_key("l_M_f") && live.contains_key("l_M_g"),
+            "{live:?}"
+        );
+    }
+
     /// control).
     #[test]
     fn module_liveness_stops_at_on_declarations() {
@@ -340,7 +362,8 @@ pub fn owner_symbols(func: &str) -> Vec<String> {
     .min()
     .unwrap_or(f.len());
     out.push(f[..cut].to_string());
-    if let Some(p) = f.find("___at___") {
+    // The innermost owner: `A___at___B_spec_N` where B may itself be `C___at___D_spec_M`.
+    if let Some(p) = f.rfind("___at___") {
         let b = f[p + "___at___".len()..].trim_start_matches("00");
         let end = b.find("_spec").unwrap_or(b.len());
         out.push(format!("l_{}", &b[..end]));
@@ -453,41 +476,99 @@ fn code_owner(func: &str) -> String {
 /// whose code is live: referenced from outside the module (`outside`) or run at startup (an
 /// `initFn`), and everything their code references in the module, never through an On (ported)
 /// declaration, whose compiled body slean replaces.
+pub fn module_nodes(text: &str) -> Vec<(String, Vec<String>)> {
+    // Functions: name and the l_ symbols its body names. Static data (closed terms: closure, ctor
+    // and string objects, `l_X = (const lean_object*)&l_X___closed__0_value`) are nodes too, whose
+    // references are their initializer's: a live constant reaches its closure's `m_fun` (build,
+    // Dec 10: enumsPass's `run` and an initFn's registered action were dropped).
+    let mut funcs: Vec<(String, Vec<String>)> = vec![];
+    let mut current: Option<(String, Vec<String>)> = None;
+    let mut data: Option<(String, Vec<String>)> = None;
+    // Lean's C leaves function bodies unindented, inner blocks included: a function ends where
+    // its braces balance, not at the first `}` in column 0 (Dec 10: every reference after a
+    // function's first inner block was dropped).
+    let mut depth: i64 = 0;
+    let braces = |l: &str| -> i64 {
+        l.bytes()
+            .map(|b| match b {
+                b'{' => 1,
+                b'}' => -1,
+                _ => 0,
+            })
+            .sum()
+    };
+    for l in text.lines() {
+        if let Some((_, refs)) = current.as_mut() {
+            refs.extend(l_tokens(l).map(str::to_string));
+            depth += braces(l);
+            if depth <= 0 {
+                funcs.extend(current.take());
+                depth = 0;
+            }
+            continue;
+        }
+        if let Some((_, refs)) = data.as_mut() {
+            refs.extend(l_tokens(l).map(str::to_string));
+            if l.trim_end().ends_with(';') {
+                funcs.extend(data.take());
+            }
+            continue;
+        }
+        let top = !l.starts_with(' ') && !l.starts_with('\t');
+        // `extern "C" {` (C++ guards) and preprocessor lines open no function.
+        if !top || l.starts_with('#') || l.starts_with("extern \"C\"") {
+            continue;
+        }
+        if l.trim_end().ends_with('{') {
+            // A function: named by its first l_ symbol (`_init_l_X` keeps its prefix); the module
+            // initializer (`initialize_<Module>`) and other non-l_ functions are skipped whole.
+            let name = match l.find("_init_l_") {
+                Some(i) => {
+                    let rest = &l[i..];
+                    Some(rest[..rest.find('(').unwrap_or(rest.len())].to_string())
+                }
+                None => l_tokens(l).next().map(str::to_string),
+            };
+            let named = name.filter(|n| l.contains(&format!("{n}(")));
+            current = Some((named.unwrap_or_default(), vec![]));
+            depth = braces(l);
+            continue;
+        }
+        if let Some((lhs, rhs)) = l.split_once(" = ")
+            && let Some(name) = l_tokens(lhs).last()
+        {
+            let entry = (
+                name.to_string(),
+                l_tokens(rhs).map(str::to_string).collect(),
+            );
+            if l.trim_end().ends_with(';') {
+                funcs.push(entry);
+            } else {
+                data = Some(entry);
+            }
+        }
+    }
+    funcs.retain(|(n, _)| !n.is_empty());
+    funcs
+}
+
+/// spec 040 FR33: the live declarations of a module's compiled C (module_nodes), from the
+/// outside references and startup initializers, never through an On declaration.
 pub fn module_live(
     text: &str,
     outside: &std::collections::HashMap<String, String>,
     on: &std::collections::HashSet<String>,
 ) -> std::collections::HashMap<String, String> {
+    module_live_nodes(module_nodes(text), outside, on)
+}
+
+/// [`module_live`] over already parsed nodes.
+pub fn module_live_nodes(
+    funcs: Vec<(String, Vec<String>)>,
+    outside: &std::collections::HashMap<String, String>,
+    on: &std::collections::HashSet<String>,
+) -> std::collections::HashMap<String, String> {
     use std::collections::{HashMap, HashSet};
-    // Functions: name and the l_ symbols its body names.
-    let mut funcs: Vec<(String, Vec<String>)> = vec![];
-    let mut current: Option<(String, Vec<String>)> = None;
-    for l in text.lines() {
-        let top = !l.starts_with(' ') && !l.starts_with('\t');
-        if top && l.trim_end().ends_with('{') && current.is_none() {
-            if let Some(i) = l.find("l_") {
-                let rest = &l[i..];
-                let end = rest.find('(').unwrap_or(rest.len());
-                let name = rest[..end].to_string();
-                let name = if l[..i].ends_with("_init_") {
-                    format!("_init_{name}")
-                } else {
-                    name
-                };
-                current = Some((name, vec![]));
-                continue;
-            }
-        }
-        if top && l.starts_with('}') {
-            if let Some(c) = current.take() {
-                funcs.push(c);
-            }
-            continue;
-        }
-        if let Some((_, refs)) = current.as_mut() {
-            refs.extend(l_tokens(l).map(str::to_string));
-        }
-    }
     let decls: HashSet<String> = funcs.iter().map(|(f, _)| code_owner(f)).collect();
     let mut by_owner: HashMap<String, Vec<usize>> = HashMap::new();
     for (i, (f, _)) in funcs.iter().enumerate() {
@@ -539,14 +620,10 @@ fn run_module(
     use std::collections::HashSet;
     let file = lean_c.join(module.replace('.', "/") + ".c");
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-    let decls: HashSet<String> = text
-        .lines()
-        .filter(|l| !l.starts_with(' ') && l.trim_end().ends_with('{'))
-        .filter_map(|l| {
-            let i = l.find("l_")?;
-            let rest = &l[i..];
-            Some(code_owner(&rest[..rest.find('(').unwrap_or(rest.len())]))
-        })
+    // The same nodes module_live judges (functions and static data).
+    let decls: HashSet<String> = module_nodes(&text)
+        .iter()
+        .map(|(n, _)| code_owner(n))
         .collect();
     let mut files = vec![];
     c_files(lean_c, &mut files);
@@ -568,19 +645,15 @@ fn run_module(
         let Ok(t) = std::fs::read_to_string(f) else {
             continue;
         };
-        let mut current = String::from("<top level>");
-        for l in t.lines() {
-            if !l.starts_with(' ')
-                && !l.starts_with('\t')
-                && l.trim_end().ends_with('{')
-                && let Some(i) = l.find("l_")
-            {
-                let rest = &l[i..];
-                current = rest[..rest.find('(').unwrap_or(rest.len())].to_string();
+        // Each reference from another file's function or static data, unless that code is On
+        // (its symbol or its declaration: an On lambda counts, kernel Dec 10).
+        for (current, refs) in module_nodes(&t) {
+            if on.contains(&current) || on.contains(&code_owner(&current)) {
+                continue;
             }
-            for tok in l_tokens(l) {
+            for tok in &refs {
                 let o = code_owner(tok);
-                if decls.contains(&o) && !on.contains(&code_owner(&current)) && current != tok {
+                if decls.contains(&o) && current != *tok {
                     outside
                         .entry(o)
                         .or_insert_with(|| format!("{} ({current})", f.display()));
@@ -611,6 +684,14 @@ fn run_module(
         }
     }
     let live = module_live(&text, &outside, &on);
+    // SLEAN_REFSCAN_DEBUG=1: every compiled declaration with its verdict.
+    if std::env::var_os("SLEAN_REFSCAN_DEBUG").is_some() {
+        let mut all: Vec<&String> = decls.iter().collect();
+        all.sort();
+        for d in all {
+            println!("debug: {d}: {}", live.get(d).map_or("dead", String::as_str));
+        }
+    }
     let head = std::process::Command::new("git")
         .args(["rev-parse", "--short=8", "HEAD"])
         .current_dir(root)
@@ -700,4 +781,133 @@ fn run_module(
         judged.len()
     );
     Ok(())
+}
+
+/// `refscan --verify` (spec 040 FR33): re-judges every `# unreferenced (…): <name>` line in the
+/// crates' ports.txt against the compiled C now (Lean's and Mathlib's, every file parsed once)
+/// and slean's hand-written Rust, and lists the ones that are live, with the chain to their
+/// root; exits nonzero when any is. Dec 10: the module parser had dropped every reference after a
+/// function's first inner block and through static closures, so earlier evidence needs this.
+fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
+    use std::collections::{HashMap, HashSet};
+    let mut files = vec![];
+    c_files(lean_c, &mut files);
+    let lean_n = files.len();
+    if let Ok(rd) = std::fs::read_dir(mathlib) {
+        for e in rd.flatten() {
+            c_files(&e.path().join(".lake/build/ir"), &mut files);
+        }
+    }
+    let parsed: Vec<Vec<(String, Vec<String>)>> = files
+        .iter()
+        .map(|f| module_nodes(&std::fs::read_to_string(f).unwrap_or_default()))
+        .collect();
+    // The Lean file defining each declaration.
+    let mut defined: HashMap<String, usize> = HashMap::new();
+    for (i, nodes) in parsed.iter().enumerate().take(lean_n) {
+        for (n, _) in nodes {
+            defined.entry(code_owner(n)).or_insert(i);
+        }
+    }
+    let on = on_symbols(root);
+    let mut rs = vec![];
+    rust_files(&root.join("crates"), &mut rs);
+    let rust: HashSet<String> = rs
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(f).ok())
+        .flat_map(|t| l_tokens(&t).map(code_owner).collect::<Vec<_>>())
+        .collect();
+    // The recorded lines: (crate, name) by defining file.
+    let mut by_file: HashMap<usize, Vec<(String, String)>> = HashMap::new();
+    let mut unknown = vec![];
+    let mut total = 0;
+    if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+        for d in dirs.flatten() {
+            let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+                continue;
+            };
+            let krate = d.file_name().to_string_lossy().to_string();
+            for l in text.lines().map(str::trim) {
+                let Some(rest) = l.strip_prefix("# unreferenced (") else {
+                    continue;
+                };
+                let Some((_, name)) = rest.split_once("): ") else {
+                    continue;
+                };
+                let name = name.split_whitespace().next().unwrap_or("").to_string();
+                total += 1;
+                match defined.get(&code_owner(&c_symbol(&name))) {
+                    Some(&i) => by_file.entry(i).or_default().push((krate.clone(), name)),
+                    None => unknown.push((krate.clone(), name)),
+                }
+            }
+        }
+    }
+    let mut live_lines = vec![];
+    for (&i, names) in &by_file {
+        let decls: HashSet<String> = parsed[i].iter().map(|(n, _)| code_owner(n)).collect();
+        let mut outside: HashMap<String, String> = HashMap::new();
+        for (j, nodes) in parsed.iter().enumerate() {
+            if j == i {
+                continue;
+            }
+            for (current, refs) in nodes {
+                if on.contains(current) || on.contains(&code_owner(current)) {
+                    continue;
+                }
+                for tok in refs {
+                    let o = code_owner(tok);
+                    if decls.contains(&o) && current != tok {
+                        outside
+                            .entry(o)
+                            .or_insert_with(|| format!("{} ({current})", files[j].display()));
+                    }
+                }
+            }
+        }
+        for d in &decls {
+            if rust.contains(d) {
+                outside
+                    .entry(d.clone())
+                    .or_insert_with(|| "hand-written Rust".to_string());
+            }
+        }
+        let live = module_live_nodes(parsed[i].clone(), &outside, &on);
+        for (krate, name) in names {
+            let o = code_owner(&c_symbol(name));
+            if live.contains_key(&o) {
+                let mut chain = vec![];
+                let mut cur = o.clone();
+                for _ in 0..8 {
+                    let Some(why) = live.get(&cur) else { break };
+                    chain.push(why.clone());
+                    match why.strip_prefix("called by ") {
+                        Some(p) => cur = p.to_string(),
+                        None => break,
+                    }
+                }
+                live_lines.push(format!("{krate}: {name}: live: {}", chain.join(" <- ")));
+            }
+        }
+    }
+    live_lines.sort();
+    for l in &live_lines {
+        println!("{l}");
+    }
+    for (k, n) in &unknown {
+        println!("{k}: {n}: no compiled code found (check the name)");
+    }
+    println!(
+        "refscan --verify: {total} unreferenced line(s), {} live now, {} without compiled code",
+        live_lines.len(),
+        unknown.len()
+    );
+    if live_lines.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} unreferenced line(s) are live",
+            live_lines.len()
+        ))
+    }
 }
