@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f02b0ff42cd918c6
+//! ports.txt fingerprint: c44baf9bcef95965
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -316,6 +316,9 @@ lean_obj::export! {
     port "Lean.Linter.EnvLinter.getEnvLinter" = crate::env_linter_frontend::entries::get_env_linter {
         fn l_Lean_Linter_EnvLinter_getEnvLinter(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::linter::env_linter::basic::NamedEnvLinter via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Linter_EnvLinter_getEnvLinter___boxed;
+    }
+    port "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.487034324._hygCtx._hyg.2" = crate::env_linter_frontend::basic_startup::init_fn_env_linter_ext {
+        fn l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn_00___x40_Lean_Linter_EnvLinter_Basic_487034324____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 
@@ -982,6 +985,12 @@ lean_obj::export! {
         boxed l_Lean_Linter_logCodeQualityEntry___boxed;
         red_arg l_Lean_Linter_logCodeQualityEntry___redArg(x2, x3);
     }
+    port "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.3011828955._hygCtx._hyg.2" = crate::persistent_lint_log::init_fn_lint_log_ext {
+        fn l___private_Lean_Linter_PersistentLintLog_0__Lean_Linter_initFn_00___x40_Lean_Linter_PersistentLintLog_3011828955____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::linter::persistent_lint_log::LintEntry, lean_types::lean::linter::persistent_lint_log::LintEntry, lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::LintEntry>>;
+    }
+    port "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.2419959412._hygCtx._hyg.2" = crate::persistent_lint_log::init_fn_code_quality_log_ext {
+        fn l___private_Lean_Linter_PersistentLintLog_0__Lean_Linter_initFn_00___x40_Lean_Linter_PersistentLintLog_2419959412____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry, lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry, lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>;
+    }
 }
 
 lean_obj::export! {
@@ -1217,13 +1226,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_linter_envlinter_basic_pending;
-    port "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.487034324._hygCtx._hyg.2" = crate::env_linter_frontend::basic_startup::init_fn_env_linter_ext {
-        fn l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn_00___x40_Lean_Linter_EnvLinter_Basic_487034324____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
     pending lean_linter_extra_dupnamespace_pending;
     port "_private.Lean.Linter.Extra.DupNamespace.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.DupNamespace.8692490._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_extra_dup_namespace_consecutive_only {
         fn l___private_Lean_Linter_Extra_DupNamespace_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_DupNamespace_8692490____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -1301,16 +1303,6 @@ lean_obj::export! {
     pending lean_linter_omit_pending;
     port "_private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3596935212._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_omit {
         fn l___private_Lean_Linter_Omit_0__Lean_Linter_initFn_00___x40_Lean_Linter_Omit_3596935212____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_linter_persistentlintlog_pending;
-    port "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.3011828955._hygCtx._hyg.2" = crate::persistent_lint_log::init_fn_lint_log_ext {
-        fn l___private_Lean_Linter_PersistentLintLog_0__Lean_Linter_initFn_00___x40_Lean_Linter_PersistentLintLog_3011828955____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::linter::persistent_lint_log::LintEntry, lean_types::lean::linter::persistent_lint_log::LintEntry, lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::LintEntry>>;
-    }
-    port "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.2419959412._hygCtx._hyg.2" = crate::persistent_lint_log::init_fn_code_quality_log_ext {
-        fn l___private_Lean_Linter_PersistentLintLog_0__Lean_Linter_initFn_00___x40_Lean_Linter_PersistentLintLog_2419959412____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry, lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry, lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>;
     }
 }
 

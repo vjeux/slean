@@ -1257,4 +1257,4 @@ Lean.Compiler.LCNF.CacheExtension.find? = lcnf::compiler_m_ports::m_entries::cac
 _private.Lean.Compiler.LCNF.BaseTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.BaseTypes.124699504._hygCtx._hyg.2 = lcnf::base_types::init_fn
 
 # Lean.Compiler.LCNF.Specialize's trace classes (tactic-meta)
-# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Specialize.4224660852._hygCtx._hyg.2 = lcnf::specialize::startup::init_fn_trace_classes
+_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Specialize.4224660852._hygCtx._hyg.2 = lcnf::specialize::startup::init_fn_trace_classes
