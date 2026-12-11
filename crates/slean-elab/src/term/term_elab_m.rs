@@ -5455,18 +5455,10 @@ pub fn add_message_context_full(
     m: &mut lean_types::monad::MetaM<'_>,
     msg: MessageData,
 ) -> MessageData {
-    use lean_types::lean::message::{
-        MessageDataApi as _, MessageDataContext, MessageDataContextApi as _,
-    };
-    // The environment not recording dependencies and the unrestricted options: rendering only.
-    let env = lean_calls::lean::environment::set_recording_deps(
-        m.inner().with_state(|s| s.env().clone()),
-        false,
-    );
-    let mctx = m.with_state(|s| s.mctx().clone());
-    let lctx = m.ctx().lctx().clone();
-    let opts = m.inner().ctx().to_cold().options().clone();
-    MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts), msg)
+    // slean_core's shared MetaM `addMessageContextFull` (it never throws)
+    use slean_core::rt::trace::TraceM as _;
+    m.add_message_context(msg)
+        .expect("addMessageContextFull in MetaM does not throw")
 }
 
 /// `throwError msg` in `MetaM` (`Lean.throwError` through
@@ -5475,10 +5467,7 @@ pub fn meta_throw_error<T>(
     m: &mut lean_types::monad::MetaM<'_>,
     msg: MessageData,
 ) -> TermResult<T> {
-    use lean_types::lean::exception::ExceptionApi as _;
-    let r = m.inner().ctx().r#ref().clone();
-    let msg = add_message_context_full(m, msg);
-    Err(Exception::error(r, msg))
+    slean_meta::synth_instance::throw_error(m, msg)
 }
 
 /// `Lean.throwError` specialized in `throwTypeMismatchError` (`MetaM`; the symbol hand-written Rust
