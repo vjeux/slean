@@ -1788,3 +1788,6 @@ Lean.Elab.withEnableInfoTree._redArg._lam_2 = info_tree::main::with_enable_info_
 Lean.Elab.withEnableInfoTree._redArg._lam_3 = info_tree::main::with_enable_info_tree_run
 Lean.Elab.withEnableInfoTree._redArg = info_tree::main::with_enable_info_tree_red_arg
 Lean.Elab.withEnableInfoTree = info_tree::main::with_enable_info_tree_entry
+Lean.Elab.addConstInfo._redArg._lam_0 = info_tree::main::add_const_info_push
+Lean.Elab.addConstInfo._redArg = info_tree::main::add_const_info_red_arg
+Lean.Elab.addConstInfo = info_tree::main::add_const_info_entry

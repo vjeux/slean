@@ -1907,3 +1907,84 @@ pub fn with_enable_info_tree_entry(
         x,
     )
 }
+
+mod add_const_info_paps {
+    lean_obj::import! {
+        pub pap fn push(stx: lean_obj::Obj, expected_type_q: lean_obj::Obj, inst_monad: lean_obj::Obj, inst_info_tree: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_addConstInfo___redArg___lam__0" / 5;
+    }
+}
+
+/// `addConstInfo`'s continuation after `mkConstWithLevelParams n` (its `_lam_0`): the constant's
+/// term info leaf (`elaborator := .anonymous`, the empty local context).
+pub fn add_const_info_push(
+    stx: lean_obj::Obj,
+    expected_type_q: lean_obj::Obj,
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    e: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        ElabInfo, ElabInfoApi as _, Info, InfoApi as _, TermInfo, TermInfoApi as _,
+    };
+    let info = TermInfo::mk(
+        ElabInfo::mk(
+            Name::anonymous(),
+            lean_types::init::prelude::Syntax::from_obj(stx),
+        ),
+        lean_calls::lean::local_context::EMPTY.get().clone(),
+        lean_types::Option::from_obj(expected_type_q),
+        lean_types::lean::expr::Expr::from_obj(e),
+        false,
+        false,
+    );
+    push_info_leaf_red_arg(
+        inst_monad,
+        inst_info_tree,
+        Info::of_term_info(info).into_obj(),
+    )
+}
+
+/// `addConstInfo stx n expectedType?` without its erased monad (its `_redArg`).
+#[allow(clippy::too_many_arguments)]
+pub fn add_const_info_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    inst_env: lean_obj::Obj,
+    inst_error: lean_obj::Obj,
+    stx: lean_obj::Obj,
+    n: lean_obj::Obj,
+    expected_type_q: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let (to_bind, _, _, _) = info_tree_ops(&inst_monad, &inst_info_tree);
+    let k = add_const_info_paps::push(stx, expected_type_q, inst_monad.clone(), inst_info_tree);
+    let c = lean_calls::lean::monad_env::mk_const_with_level_params::<lean_obj::Obj>(
+        lean_obj::Value::from_obj(inst_monad),
+        lean_obj::Value::from_obj(inst_env),
+        lean_obj::Value::from_obj(inst_error),
+        Name::from_obj(n),
+    );
+    bind(&to_bind, c.into_obj(), k.into_obj())
+}
+
+/// `addConstInfo stx n expectedType?` (its erased monad dropped).
+#[allow(clippy::too_many_arguments)]
+pub fn add_const_info_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    stx: lean_types::init::prelude::Syntax,
+    n: Name,
+    expected_type_q: lean_types::Option<lean_types::lean::expr::Expr>,
+) -> lean_obj::Obj {
+    add_const_info_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        inst_env.into_obj(),
+        inst_error.into_obj(),
+        stx.into_obj(),
+        n.into_obj(),
+        expected_type_q.into_obj(),
+    )
+}
