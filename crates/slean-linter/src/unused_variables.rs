@@ -995,3 +995,62 @@ pub fn get_unused_variables_ignore_fns(
         empty,
     ))
 }
+
+// ---------------------------------------------------------------------------------------------
+// mkIgnoreFnImpl: an `IgnoreFunction` interpreted from the environment.
+
+/// `mkIgnoreFnImpl constName` (`ImportM`, the implementation of the opaque `mkIgnoreFn`): the
+/// value of the constant, which must have type `Lean.Linter.IgnoreFunction`.
+pub fn mk_ignore_fn_impl(
+    const_name: Name,
+    ctx: &lean_types::lean::environment::Context,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::environment::ContextApi as _;
+    let user_error =
+        |s: String| lean_types::init::system::io_error::Error::user_error(LString::new(&s));
+    let shown = || lean_calls::init::data::to_string::name::to_string(const_name.clone(), true);
+    let Some(info) = lean_calls::lean::environment::environment_find_q_(
+        ctx.env().clone(),
+        const_name.clone(),
+        false,
+    )
+    .get()
+    .cloned() else {
+        return Err(user_error(format!(
+            "Unknown constant `{}`",
+            shown().as_str()
+        )));
+    };
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ignore_fn = Name::str(
+        Name::str(
+            Name::str(Name::anonymous(), LString::new("Lean")),
+            LString::new("Linter"),
+        ),
+        LString::new("IgnoreFunction"),
+    );
+    if !matches!(ty.view(), ExprView::Const { decl_name, .. } if *decl_name == ignore_fn) {
+        return Err(user_error(format!(
+            "unexpected unused_variables_ignore_fn at '{}', must be of type `Lean.Linter.IgnoreFunction`",
+            shown().as_str()
+        )));
+    }
+    let r =
+        lean_calls::lean::environment::eval_const::<Obj>(ctx.env(), ctx.opts(), &const_name, true);
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(lean_types::init::system::io_error::Error::user_error(
+            a0.clone(),
+        )),
+        ExceptView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `mkIgnoreFnImpl constName`.
+pub fn entry_mk_ignore_fn_impl(
+    const_name: Name,
+    ctx: &lean_types::lean::environment::Context,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_ignore_fn_impl(const_name, ctx)
+}

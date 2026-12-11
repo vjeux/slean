@@ -251,6 +251,29 @@ pub mod entries {
     pub fn strip_binder_name(s: LString) -> LString {
         LString::new(super::strip_binder_name(s.as_str()))
     }
+
+    fn to_list(v: Vec<(Syntax, Name)>) -> lean_types::List<lean_types::Prod<Syntax, Name>> {
+        lean_types::ListApi::from_vec(
+            v.into_iter()
+                .map(|(s, n)| lean_types::Prod::new(s, n))
+                .collect(),
+        )
+    }
+
+    /// `numericalIndices t`: the syntax and user names of the free variables used as indices.
+    pub fn numerical_indices(t: InfoTree) -> lean_types::List<lean_types::Prod<Syntax, Name>> {
+        to_list(super::collect(&t, INDEX_FNS))
+    }
+
+    /// `numericalWidths t`: the syntax and user names of the free variables used as widths.
+    pub fn numerical_widths(t: InfoTree) -> lean_types::List<lean_types::Prod<Syntax, Name>> {
+        to_list(super::collect(&t, WIDTH_FNS))
+    }
+
+    /// `bitVecWidths t`: the syntax and user names of the free variables used as `BitVec` widths.
+    pub fn bit_vec_widths(t: InfoTree) -> lean_types::List<lean_types::Prod<Syntax, Name>> {
+        to_list(super::collect(&t, BITVEC_FNS))
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
