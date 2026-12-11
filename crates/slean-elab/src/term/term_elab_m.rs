@@ -6272,3 +6272,31 @@ pub fn mk_fresh_ident_red_arg(inst_monad: Obj, inst_quot: Obj, r: Obj, canonical
     );
     Closure::cast_ref(&to_bind).apply(vec![Obj::boxed(0), Obj::boxed(0), name, k.into_obj()])
 }
+
+/// `instMonadMacroAdapterTermElabM`'s `getNextMacroScope` (its `_lam_0`): Core's
+/// `nextMacroScope`.
+pub fn inst_monad_macro_adapter_lam_0(m: &mut TermM<'_>) -> TermResult<Obj> {
+    use lean_types::lean::core_m::StateApi as _;
+    Ok(m.inner()
+        .inner()
+        .with_state(|s| s.next_macro_scope().clone())
+        .into_obj())
+}
+
+/// `instMonadMacroAdapterTermElabM`'s `setNextMacroScope next` (its `_lam_1`): Core's
+/// `nextMacroScope` set to `next`.
+pub fn inst_monad_macro_adapter_lam_1(m: &mut TermM<'_>, next: Obj) -> TermResult<Obj> {
+    use lean_types::lean::core_m::StateApi as _;
+    let next = lean_obj::Nat::from_obj(next);
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_next_macro_scope(next));
+    Ok(Obj::boxed(0))
+}
+
+/// `instInhabitedTermElabM`'s `default := throw default` (its `_redArg._lam_0`): the captured
+/// default exception, thrown.
+pub fn inst_inhabited_term_elab_m_lam_0(_m: &mut TermM<'_>, ex: Obj) -> TermResult<Obj> {
+    Err(Exception::from_obj(ex))
+}
