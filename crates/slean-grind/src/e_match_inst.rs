@@ -569,7 +569,8 @@ pub fn check_constraints(
         return Ok(true);
     };
     let (decl_name, us) = (decl_name.clone(), us.clone());
-    let info = crate::ctor::get_const_info(g, &decl_name)?;
+    let info =
+        slean_core::rt::monad_env::get_const_info(crate::handles::meta(g), decl_name.clone())?;
     let lps = lean_calls::lean::declaration::level_params(&info);
     for cnstr in thm.cnstrs().iter() {
         let ok = match cnstr.view() {
@@ -637,7 +638,8 @@ pub fn collect_guards(
     if !any {
         return Ok(List::nil());
     }
-    let info = crate::ctor::get_const_info(g, &decl_name)?;
+    let info =
+        slean_core::rt::monad_env::get_const_info(crate::handles::meta(g), decl_name.clone())?;
     let lps = lean_calls::lean::declaration::level_params(&info);
     let subst = LArray::from_vec(args.to_vec());
     let mut result = Vec::new();

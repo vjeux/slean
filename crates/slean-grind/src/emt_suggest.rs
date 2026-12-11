@@ -355,10 +355,7 @@ pub fn extension_add_ematch_attr_and_suggest(
     is_param: bool,
 ) -> Res<()> {
     use lean_types::lean::declaration::ConstantInfoView;
-    let info = lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
-        m,
-        decl_name.clone(),
-    )?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let env = m.inner().env().clone();
     let is_ctor_or_axiom = matches!(
         info.view(),

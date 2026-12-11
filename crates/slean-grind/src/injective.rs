@@ -133,10 +133,7 @@ fn symbols_to_names(s: &List<HeadIndex>) -> Vec<Name> {
 
 /// `mkInjectiveTheorem declName`.
 pub fn mk_injective_theorem(m: &mut MetaM<'_>, decl_name: Name) -> Res<InjectiveTheorem> {
-    let info = lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
-        m,
-        decl_name.clone(),
-    )?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let proof = crate::theorems::get_proof_for_decl(m, decl_name.clone())?;
     let has_universes = !matches!(
         lean_calls::lean::declaration::level_params(&info).view(),

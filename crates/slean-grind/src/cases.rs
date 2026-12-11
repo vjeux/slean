@@ -302,11 +302,7 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
             return throw_inductive_expected(m);
         };
         let decl_name = decl_name.clone();
-        let cinfo =
-            lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
-                m,
-                decl_name.clone(),
-            )?;
+        let cinfo = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
         if !matches!(cinfo.view(), ConstantInfoView::InductInfo { .. }) {
             return throw_inductive_expected(m);
         }

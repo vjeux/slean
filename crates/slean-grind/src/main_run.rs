@@ -335,7 +335,7 @@ pub fn mk_result(
             &split_diags,
             &ematch_diags,
         )? {
-            lean_calls::lean::meta::diagnostics::log_info_at_report_diag(grind_meta(m), msg)?;
+            slean_core::rt::log::log_info(grind_meta(m), msg)?;
         }
     }
     let rings =

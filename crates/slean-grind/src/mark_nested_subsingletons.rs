@@ -10,9 +10,7 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::Res;
-use lean_calls::lean::environment::{
-    constant_info_instantiate_type_level_params, environment_find_q_,
-};
+use lean_calls::lean::environment::constant_info_instantiate_type_level_params;
 use lean_calls::lean::expr::instantiate_rev;
 use lean_calls::lean::meta::basic::{
     get_type as fvar_get_type, infer_type, mk_forall_f_vars, mk_lambda_f_vars,
@@ -27,13 +25,12 @@ use lean_containers::HashMapExt;
 use lean_obj::LArray;
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;
-use slean_core::m;
 use slean_meta::basic::MetaOps;
 use slean_sym::expr_match::safe::{app_of, spine};
 use slean_sym::name;
@@ -106,17 +103,6 @@ enum Quick {
     Undef,
 }
 
-/// `getConstInfo n` for the constants of a term (always in the environment).
-fn get_const_info(m: &mut MetaM<'_>, n: &Name) -> Res<ConstantInfo> {
-    let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
-    match environment_find_q_(env, n.clone(), false).get().cloned() {
-        Some(info) => Ok(info),
-        None => {
-            slean_meta::synth_instance::throw_error(m, m!("Unknown constant `", n.clone(), "`"))
-        }
-    }
-}
-
 /// `classifyResultType rt` (private).
 fn classify_result_type(m: &mut MetaM<'_>, rt: &Expr) -> Res<Quick> {
     let (f, _) = app_fn_num_args(rt);
@@ -132,7 +118,7 @@ fn classify_result_type(m: &mut MetaM<'_>, rt: &Expr) -> Res<Quick> {
                 let ExprView::Const { decl_name, .. } = f.view() else {
                     return Ok(Quick::Undef);
                 };
-                let info = get_const_info(m, decl_name)?;
+                let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
                 Ok(
                     if matches!(info.view(), ConstantInfoView::InductInfo { .. }) {
                         Quick::No
@@ -191,7 +177,7 @@ fn is_proof_or_decidable_quick(m: &mut MetaM<'_>, e: &Expr) -> Res<Quick> {
             classify_result_type(m, &t)
         }
         ExprView::Const { decl_name, us } => {
-            let info = get_const_info(m, decl_name)?;
+            let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
             let t = constant_info_instantiate_type_level_params(&info, us.clone());
             classify_result_type(m, &t)
         }
@@ -199,7 +185,7 @@ fn is_proof_or_decidable_quick(m: &mut MetaM<'_>, e: &Expr) -> Res<Quick> {
             let (f, args) = app_spine(e);
             match f.view() {
                 ExprView::Const { decl_name, us } => {
-                    let info = get_const_info(m, decl_name)?;
+                    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
                     let t = constant_info_instantiate_type_level_params(&info, us.clone());
                     classify_arrow(m, &t, &args)
                 }

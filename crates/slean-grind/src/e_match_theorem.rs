@@ -602,11 +602,8 @@ pub fn extension_add_e_match_attr(
             add_eq(m, false)
         }
         _ => {
-            let info = lean_calls::lean::meta::tactic::grind::e_match_theorem::get_async_const_info_at_add_e_match_attr(
-                m,
-                decl_name.clone(),
-                false,
-            )?;
+            let info =
+                slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
             if !matches!(
                 info.kind(),
                 ConstantKind::Thm | ConstantKind::Ctor | ConstantKind::Axiom
@@ -689,8 +686,7 @@ pub fn log_pattern_when(
         ": ",
         lean_calls::lean::message::of_list(List::from_vec(pats))
     );
-    lean_calls::lean::meta::tactic::grind::e_match_theorem::log_info_at_log_pattern_when(m, msg)
-        .map(|_| ())
+    slean_core::rt::log::log_info(m, msg)
 }
 
 /// `ext.getEMatchTheoremsForNamespace namespaceName` (tactic-meta track): the E-matching theorems

@@ -310,24 +310,12 @@ pub fn get_proof_with_fresh_mvar_levels(
     thm: Obj,
 ) -> crate::handles::Res<lean_types::lean::expr::Expr> {
     use lean_types::lean::expr::{Expr, ExprView};
-    use slean_core::rt::core_m::CoreOps;
     let proof = Expr::from_obj(Closure::cast_ref(inst.get_proof()).apply1(thm.clone()));
     let us = LArray::<Name>::from_obj(Closure::cast_ref(inst.get_level_params()).apply1(thm));
     if us.is_empty() {
         if let ExprView::Const { decl_name, .. } = proof.view() {
             let decl_name = decl_name.clone();
-            let env = m.inner_mut().env();
-            let Some(info) =
-                lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-                    .get()
-                    .cloned()
-            else {
-                use slean_core::rt::trace::TraceM;
-                let r = m.inner_mut().ref_();
-                let msg =
-                    m.add_message_context(slean_core::m!("Unknown constant `", decl_name, "`"))?;
-                return Err(lean_types::lean::exception::Exception::error(r, msg));
-            };
+            let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
             if matches!(
                 lean_calls::lean::declaration::level_params(&info).view(),
                 ListView::Nil
