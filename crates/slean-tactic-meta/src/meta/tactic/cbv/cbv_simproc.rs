@@ -766,11 +766,3 @@ pub fn inst_to_format_cbv_simproc_entry() -> Obj {
     })
     .into_obj()
 }
-
-/// Global ports of src/Lean/Meta/Tactic/Cbv/CbvSimproc.lean's scalar constants.
-pub mod scalar_globals {
-    /// `instInhabitedCbvSimprocPhase` (`deriving Inhabited`: the first constructor, `.pre`).
-    pub fn inst_inhabited_cbv_simproc_phase() -> u8 {
-        0
-    }
-}
