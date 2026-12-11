@@ -84,6 +84,15 @@ pub mod entries {
     pub fn get_tactic_extension_string(env: LeanEnvironment, tactic: Name) -> LString {
         LString::new(&super::get_tactic_extension_string(env, tactic))
     }
+    /// `getTacticExtensionString.bullet str` (private; tactic-meta, module handed over by runtime).
+    pub fn bullet(s: LString) -> LString {
+        LString::new(&super::bullet(s.as_str()))
+    }
+    /// `getTacticExtensionString.indentLine str` (private; its slice copied).
+    pub fn indent_line(s: &lean_types::init::data::string::defs::Slice) -> LString {
+        let s = lean_calls::init::data::string::basic::slice_copy(s);
+        LString::new(&super::indent_line(s.as_str()))
+    }
 }
 
 lean_obj::global! {
@@ -237,4 +246,141 @@ lean_obj::global! {
 pub fn get_tactic_extensions_rs(env: LeanEnvironment, tactic: Name) -> LArray<LString> {
     use lean_obj::Value as _;
     LArray::from_obj(name_map_ext_lookup(TACTIC_DOC_EXT_EXT.get(), env, &tactic).into_obj())
+}
+
+// ---------------------------------------------------------------------------------------------
+// tagInfo and customTacticName (tactic-meta track, module handed over by runtime on Dec 10).
+
+lean_obj::global! {
+    /// `knownTacticTagExt : PersistentEnvExtension (Name × String × Option String) (…)
+    /// (NameMap (String × Option String))`.
+    pub static KNOWN_TACTIC_TAG_EXT: lean_obj::Obj = "l_Lean_Parser_Tactic_Doc_knownTacticTagExt";
+    /// `tacticNameExt : PersistentEnvExtension (Name × String) (Name × String) (NameMap String)`.
+    pub static TACTIC_NAME_EXT: lean_obj::Obj = "l_Lean_Parser_Tactic_Doc_tacticNameExt";
+}
+
+/// `match env.getModuleIdxFor? key with | some i => (ext.getModuleEntries env i).binSearch (key,
+/// default) (Name.quickLt ·.1 ·.1) |>.map (·.2) | none => ext.getState env |>.find? key` for a
+/// `PersistentEnvExtension (Name × β) (Name × β) (NameMap β)` (`alternativeOfTactic`'s lookup).
+fn name_map_ext_find(
+    ext: &lean_obj::Obj,
+    env: LeanEnvironment,
+    key: &Name,
+) -> Option<lean_obj::Obj> {
+    use lean_containers::name::quick_cmp;
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+    use lean_types::lean::environment::PersistentEnvExtension;
+    use lean_types::{Prod, ProdApi as _};
+    type Map = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, lean_obj::Obj>;
+    type Ext = PersistentEnvExtension<Prod<Name, lean_obj::Obj>, Prod<Name, lean_obj::Obj>, Map>;
+    let ext = Ext::cast_ref(ext);
+    let inst = || Inhabited::mk(Map::empty());
+    match lean_calls::lean::environment::get_module_idx_for_q(&env, key)
+        .get()
+        .cloned()
+    {
+        Some(mod_idx) => {
+            // `level := .exported`
+            let entries =
+                lean_calls::lean::environment::get_module_entries(inst(), ext, &env, &mod_idx, 0);
+            let (mut lo, mut hi) = (0usize, entries.len());
+            while lo < hi {
+                let mid = lo + (hi - lo) / 2;
+                let e = entries.get(mid).expect("in bounds");
+                match quick_cmp(e.fst(), key) {
+                    std::cmp::Ordering::Less => lo = mid + 1,
+                    std::cmp::Ordering::Greater => hi = mid,
+                    std::cmp::Ordering::Equal => return Some(e.snd().clone()),
+                }
+            }
+            None
+        }
+        None => {
+            use lean_types::lean::environment::{
+                EnvExtensionApi as _, PersistentEnvExtensionApi as _,
+            };
+            let mode = ext.to_env_extension().async_mode().clone();
+            let st = lean_calls::lean::environment::get_state(
+                inst(),
+                ext,
+                env,
+                &mode,
+                Name::anonymous(),
+                false,
+            );
+            st.get(quick_cmp, key).cloned()
+        }
+    }
+}
+
+/// `do let env ← getEnv; pure (f caps env)` at a monad with `Monad` and `MonadEnv` (`f` sees the
+/// captured values `caps`).
+fn with_env_pure(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    caps: Vec<lean_obj::Obj>,
+    f: fn(&[lean_obj::Obj], LeanEnvironment) -> lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{
+        ApplicativeApi as _, BindApi as _, MonadApi as _, PureApi as _,
+    };
+    use lean_types::lean::environment::MonadEnvApi as _;
+    let pure = inst_monad.to_applicative().to_pure().pure().clone();
+    let mut caps = caps;
+    caps.push(pure);
+    let k = Closure::from_fn_with(caps, 1, move |caps, args| {
+        let env = LeanEnvironment::from_obj(args[0].clone());
+        let n = caps.len();
+        let v = f(&caps[..n - 1], env);
+        Closure::cast_ref(&caps[n - 1]).apply2(lean_obj::Obj::boxed(0), v)
+    });
+    Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        inst_env.get_env().clone(),
+        k.into_obj(),
+    )
+}
+
+/// Entries of `tagInfo` and `customTacticName`.
+pub mod lookup_entries {
+    use super::*;
+    use lean_obj::Value as _;
+
+    fn find_entry(
+        ext: &lean_obj::Obj,
+        caps: &[lean_obj::Obj],
+        env: LeanEnvironment,
+    ) -> lean_obj::Obj {
+        match name_map_ext_find(ext, env, Name::cast_ref(&caps[0])) {
+            Some(v) => lean_types::Option::some(v).into_obj(),
+            None => lean_types::Option::<lean_obj::Obj>::none().into_obj(),
+        }
+    }
+
+    /// `tagInfo tag`: the tag's user-facing name and docstring (`knownTacticTagExt`).
+    pub fn tag_info(
+        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+        tag: Name,
+    ) -> lean_obj::Obj {
+        with_env_pure(inst_monad, inst_env, vec![tag.into_obj()], |caps, env| {
+            find_entry(KNOWN_TACTIC_TAG_EXT.get(), caps, env)
+        })
+    }
+
+    /// `customTacticName tac`: the tactic's custom name (`tacticNameExt`).
+    pub fn custom_tactic_name(
+        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+        tac: Name,
+    ) -> lean_obj::Obj {
+        with_env_pure(inst_monad, inst_env, vec![tac.into_obj()], |caps, env| {
+            find_entry(TACTIC_NAME_EXT.get(), caps, env)
+        })
+    }
 }
