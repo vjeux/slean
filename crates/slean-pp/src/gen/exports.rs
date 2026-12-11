@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 81735f739518c5b6
+//! ports.txt fingerprint: ace78e943533e1cc
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -1153,42 +1153,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_SubExpr] meta [];
     forward [
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_descend(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.descend def (Erased, Erased, TObject, Object, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_descend___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.descend._redArg def (TObject, Object, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_nextExtraPos(O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.nextExtraPos def (Erased, Object, Object) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_nextExtraPos___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.nextExtraPos._redArg def (Object, Object) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppArg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withAppArg def (Erased, Erased, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppArg___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withAppArg._redArg def (Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFn(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withAppFn def (Erased, Erased, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFnArgs(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withAppFnArgs def (Erased, Erased, Object, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFnArgs___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withAppFnArgs._redArg def (Object, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFn___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withAppFn._redArg def (Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody def (Erased, Erased, Object, TObject, TObject, Object, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody___redArg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody._redArg def (Object, TObject, TObject, Object, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody_x27(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody' def (Erased, Erased, Object, TObject, TObject, Object, Erased, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody_x27___redArg(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody'._redArg def (Object, TObject, TObject, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingDomain(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBindingDomain def (Erased, Erased, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingDomain___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBindingDomain._redArg def (Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFn(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFn def (Erased, Erased, Object, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFnArgs(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFnArgs def (Erased, Erased, Object, TObject, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFnArgs___redArg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFnArgs._redArg def (Object, TObject, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFn___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFn._redArg def (Object, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetBody(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withLetBody def (Erased, TObject, Erased, Object, TObject, TObject, Object, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetBody___redArg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withLetBody._redArg def (TObject, Object, TObject, TObject, Object, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetValue(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withLetValue def (Erased, TObject, Erased, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetValue___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withLetValue._redArg def (TObject, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetVarType(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withLetVarType def (Erased, TObject, Erased, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetVarType___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withLetVarType._redArg def (TObject, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withMDataExpr(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withMDataExpr def (Erased, TObject, Erased, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withMDataExpr___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withMDataExpr._redArg def (TObject, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryArg(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withNaryArg def (Erased, Erased, Object, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryArg___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withNaryArg._redArg def (Object, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryFn(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withNaryFn def (Erased, Erased, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryFn___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withNaryFn._redArg def (Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withProj(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withProj def (Erased, TObject, Erased, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withProj___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withProj._redArg def (TObject, Object, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withType(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withType def (Erased, Erased, Object, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_withType___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withType._redArg def (Object, TObject, TObject, TObject, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_PrettyPrinter_Delaborator_SubExpr_instInhabitedHoleIterator, l_Lean_PrettyPrinter_Delaborator_SubExpr_instInhabitedHoleIterator_default];
@@ -1213,6 +1177,78 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Delaborator.SubExpr.getPos" = crate::delab_consts::sub_expr_get_pos {
         fn l_Lean_PrettyPrinter_Delaborator_SubExpr_getPos(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_getPos___redArg(x1, x2);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.descend" = crate::sub_expr_generic::entries::descend {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_descend(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Nat, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_descend___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withAppFn" = crate::sub_expr_generic::entries::with_app_fn {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFn(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFn___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withAppArg" = crate::sub_expr_generic::entries::with_app_arg {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppArg(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppArg___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withType" = crate::sub_expr_generic::entries::with_type {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withType(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withType___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withAppFnArgs" = crate::sub_expr_generic::entries::with_app_fn_args {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFnArgs(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFnArgs___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFnArgs" = crate::sub_expr_generic::entries::with_bounded_app_fn_args {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFnArgs(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Nat, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFnArgs___redArg(x2, x3, x4, x5, x6, x7);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFn" = crate::sub_expr_generic::entries::with_bounded_app_fn {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFn(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Nat, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFn___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBindingDomain" = crate::sub_expr_generic::entries::with_binding_domain {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingDomain(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingDomain___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody'" = crate::sub_expr_generic::entries::with_binding_body_prime {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody_x27(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x6: _ O, x7: lean_types::init::prelude::Name, x8: lean_obj::Obj, x9: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody_x27___redArg(x2, x3, x4, x5, x7, x8, x9);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody" = crate::sub_expr_generic::entries::with_binding_body {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x6: lean_types::init::prelude::Name, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody___redArg(x2, x3, x4, x5, x6, x7);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withProj" = crate::sub_expr_generic::entries::with_proj {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withProj(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withProj___redArg(x1, x3, x4, x5, x6);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withMDataExpr" = crate::sub_expr_generic::entries::with_m_data_expr {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withMDataExpr(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withMDataExpr___redArg(x1, x3, x4, x5, x6);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withLetVarType" = crate::sub_expr_generic::entries::with_let_var_type {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetVarType(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetVarType___redArg(x1, x3, x4, x5, x6);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withLetValue" = crate::sub_expr_generic::entries::with_let_value {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetValue(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetValue___redArg(x1, x3, x4, x5, x6);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withLetBody" = crate::sub_expr_generic::entries::with_let_body {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetBody(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetBody___redArg(x1, x3, x4, x5, x6, x7);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withNaryFn" = crate::sub_expr_generic::entries::with_nary_fn {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryFn(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryFn___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.withNaryArg" = crate::sub_expr_generic::entries::with_nary_arg {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryArg(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Nat, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryArg___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.nextExtraPos" = crate::sub_expr_generic::entries::next_extra_pos {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_nextExtraPos(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadStateOf<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_nextExtraPos___redArg(x1, x2);
     }
 }
 
@@ -2517,82 +2553,6 @@ lean_obj::export! {
     }
     port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1858164116._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_motives_all {
         fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1858164116____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_delaborator_subexpr_pending;
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.descend" = crate::sub_expr_generic::entries::descend {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_descend(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Nat, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_descend___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withAppFn" = crate::sub_expr_generic::entries::with_app_fn {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFn(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFn___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withAppArg" = crate::sub_expr_generic::entries::with_app_arg {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppArg(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppArg___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withType" = crate::sub_expr_generic::entries::with_type {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withType(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withType___redArg(x2, x3, x4, x5, x6);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withAppFnArgs" = crate::sub_expr_generic::entries::with_app_fn_args {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFnArgs(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppFnArgs___redArg(x2, x3, x4, x5, x6);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFnArgs" = crate::sub_expr_generic::entries::with_bounded_app_fn_args {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFnArgs(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Nat, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFnArgs___redArg(x2, x3, x4, x5, x6, x7);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFn" = crate::sub_expr_generic::entries::with_bounded_app_fn {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFn(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Nat, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBoundedAppFn___redArg(x2, x3, x4, x5, x6);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBindingDomain" = crate::sub_expr_generic::entries::with_binding_domain {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingDomain(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingDomain___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody'" = crate::sub_expr_generic::entries::with_binding_body_prime {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody_x27(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x6: _ O, x7: lean_types::init::prelude::Name, x8: lean_obj::Obj, x9: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody_x27___redArg(x2, x3, x4, x5, x7, x8, x9);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody" = crate::sub_expr_generic::entries::with_binding_body {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x6: lean_types::init::prelude::Name, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withBindingBody___redArg(x2, x3, x4, x5, x6, x7);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withProj" = crate::sub_expr_generic::entries::with_proj {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withProj(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withProj___redArg(x1, x3, x4, x5, x6);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withMDataExpr" = crate::sub_expr_generic::entries::with_m_data_expr {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withMDataExpr(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withMDataExpr___redArg(x1, x3, x4, x5, x6);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withLetVarType" = crate::sub_expr_generic::entries::with_let_var_type {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetVarType(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetVarType___redArg(x1, x3, x4, x5, x6);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withLetValue" = crate::sub_expr_generic::entries::with_let_value {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetValue(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetValue___redArg(x1, x3, x4, x5, x6);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withLetBody" = crate::sub_expr_generic::entries::with_let_body {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetBody(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x5: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x6: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withLetBody___redArg(x1, x3, x4, x5, x6, x7);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withNaryFn" = crate::sub_expr_generic::entries::with_nary_fn {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryFn(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryFn___redArg(x2, x3, x4, x5);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.withNaryArg" = crate::sub_expr_generic::entries::with_nary_arg {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryArg(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>, x4: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x5: lean_obj::Nat, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_withNaryArg___redArg(x2, x3, x4, x5, x6);
-    }
-    port "Lean.PrettyPrinter.Delaborator.SubExpr.nextExtraPos" = crate::sub_expr_generic::entries::next_extra_pos {
-        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_nextExtraPos(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadStateOf<lean_obj::Obj>) -> lean_obj::Obj;
-        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_nextExtraPos___redArg(x1, x2);
     }
 }
 
