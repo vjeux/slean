@@ -27,5 +27,6 @@ pub fn init_ports() {
     });
 }
 
+pub mod auto_try_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;

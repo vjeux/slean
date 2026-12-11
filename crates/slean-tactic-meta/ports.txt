@@ -301,3 +301,10 @@ Lean.Meta.Try.Collector.saveFunInd = meta::tactic::r#try::collect::m_entries::sa
 Lean.Meta.Try.Collector.saveLibSearchCandidates = meta::tactic::r#try::collect::m_entries::save_lib_search_candidates
 Lean.Meta.Try.Collector.visitApp = meta::tactic::r#try::collect::m_entries::visit_app
 Lean.Meta.Try.Collector.checkInductive = meta::tactic::r#try::collect::m_entries::check_inductive
+
+# AutoTry's startup code (compiler-ir, for tactic-meta): option and trace-class initFns
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3400009768._hygCtx._hyg.4 = auto_try_startup::init_fn_auto_try_on_empty_proof
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.419759358._hygCtx._hyg.4 = auto_try_startup::init_fn_auto_try_on_unsolved_goal
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3925664777._hygCtx._hyg.4 = auto_try_startup::init_fn_auto_try_on_sorry
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.1514339415._hygCtx._hyg.4 = auto_try_startup::init_fn_debug_auto_try_show_edits
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.938150806._hygCtx._hyg.2 = auto_try_startup::init_fn_auto_try_trace_class
