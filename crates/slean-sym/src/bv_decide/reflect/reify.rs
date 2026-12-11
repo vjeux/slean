@@ -196,18 +196,20 @@ fn opt(e: Option<Expr>) -> lean_types::Option<Expr> {
     }
 }
 
-/// A lazy proof: `f` as a `ReifyM (Option Expr)` action.
+/// A lazy proof: `f` as a `ReifyM (Option Expr)` action. Thread-local (spec 003 FR13): the
+/// reification runs it on its own thread, and the expressions it captures are not `Send`.
 fn proof_closure(f: impl Fn(&mut ReifyM<'_>) -> Res<Option<Expr>> + 'static) -> Obj {
-    Closure::from_monadic_fn::<ReifyFamily>(0, move |m, _| match f(m) {
+    Closure::from_monadic_fn_local::<ReifyFamily>(0, move |m, _| match f(m) {
         Ok(v) => Ok(opt(v).into_obj()),
         Err(e) => Err(e.into_obj()),
     })
     .into_obj()
 }
 
-/// A lazy satisfiability proof: `f` as a `ReifyM Expr` action.
+/// A lazy satisfiability proof: `f` as a `ReifyM Expr` action, thread-local as
+/// [`proof_closure`].
 fn sat_closure(f: impl Fn(&mut ReifyM<'_>) -> Res<Expr> + 'static) -> Obj {
-    Closure::from_monadic_fn::<ReifyFamily>(0, move |m, _| match f(m) {
+    Closure::from_monadic_fn_local::<ReifyFamily>(0, move |m, _| match f(m) {
         Ok(v) => Ok(v.into_obj()),
         Err(e) => Err(e.into_obj()),
     })
