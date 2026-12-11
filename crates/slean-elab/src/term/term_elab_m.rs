@@ -6300,3 +6300,36 @@ pub fn inst_monad_macro_adapter_lam_1(m: &mut TermM<'_>, next: Obj) -> TermResul
 pub fn inst_inhabited_term_elab_m_lam_0(_m: &mut TermM<'_>, ex: Obj) -> TermResult<Obj> {
     Err(Exception::from_obj(ex))
 }
+
+/// `useTraceSynthMsg`'s lazy message (its `_lam_2`): nothing when `trace.Meta.synthInstance` is
+/// on in the context's options, otherwise the hint to set it.
+pub fn use_trace_synth_msg_lam_2(ctx: &Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::data::pp_context::PPContextApi as _;
+    let ctx = lean_types::lean::data::pp_context::PPContext::cast_ref(ctx);
+    let name = crate::options::name_of(&["trace", "Meta", "synthInstance"]);
+    if slean_core::rt::options::get_bool(ctx.opts(), &name, false) {
+        return lean_calls::lean::message::NIL.get().clone().into_obj();
+    }
+    let s = format!(
+        "Type class instance resolution failures can be inspected with the `set_option {} true` command.",
+        lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+    );
+    let msg = lean_calls::lean::message::of_format(Format::text(LString::new(&s)));
+    lean_calls::lean::message::hint_prime(msg).into_obj()
+}
+
+/// `MessageData.lazy`'s default `hasSyntheticSorry := fun _ => false` (`useTraceSynthMsg._lam_1`).
+pub fn use_trace_synth_msg_lam_1(_mctx: &Obj) -> u8 {
+    0
+}
+
+/// `MessageData.lazy`'s default `onMissingContext` (`useTraceSynthMsg._lam_0`): the message
+/// "(invalid MessageData.lazy, missing context)".
+pub fn use_trace_synth_msg_lam_0(_unit: Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    lean_calls::lean::message::of_format(Format::text(LString::new(
+        "(invalid MessageData.lazy, missing context)",
+    )))
+    .into_obj()
+}
