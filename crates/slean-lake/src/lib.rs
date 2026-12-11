@@ -37,3 +37,6 @@ pub mod gen_constants;
 
 #[path = "gen/encoders.rs"]
 pub mod gen_encoders;
+
+#[path = "gen/decoders.rs"]
+pub mod gen_decoders;

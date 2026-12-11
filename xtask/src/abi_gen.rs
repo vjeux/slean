@@ -722,6 +722,8 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     // constants.rs and ports.txt's generated section) instead of its exports, from every crate;
     // `--on` switches every generated entry on (the landing gate's switch).
     let constants = args.iter().any(|a| a == "--constants");
+    // spec 016 FR50/FR51: slean-lake's configuration generators run whatever the exports' state.
+    let lake_gen = args.iter().any(|a| a == "--encoders" || a == "--decoders");
     let constants_on = constants && args.iter().any(|a| a == "--on");
     // spec 016 FR40: `--monads A,B` adds the crates with a port in one of those monads (a changed
     // row of handles.txt or import-handles.txt), decided once Lean's declarations are loaded.
@@ -757,7 +759,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .join(", ")
             ));
         }
-    } else if monads.is_empty() && !force && !constants {
+    } else if monads.is_empty() && !force && !constants && !lake_gen {
         crates.retain(|d| !exports_up_to_date(d));
         if crates.is_empty() {
             eprintln!(
@@ -793,10 +795,15 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         &search,
     )?;
     stamp("FileEnv::open_modules", t1);
-    // spec 016 FR50: `--encoders` writes slean-lake's configuration encoders instead of exports.
+    // spec 016 FR50: `--encoders` writes slean-lake's configuration encoders instead of exports;
+    // FR51: `--decoders` its configuration TOML decoders.
     if args.iter().any(|a| a == "--encoders") {
         let enc = tdb.lake_encoders(&env)?;
-        return write_encoders(&enc, args.iter().any(|a| a == "--on"));
+        return write_lake_gen(&ENCODERS_GEN, &enc, args.iter().any(|a| a == "--on"));
+    }
+    if args.iter().any(|a| a == "--decoders") {
+        let dec = tdb.lake_decoders(&env)?;
+        return write_lake_gen(&DECODERS_GEN, &dec, args.iter().any(|a| a == "--on"));
     }
     let t1 = std::time::Instant::now();
     // Each module's imports in emitInitFn's order (`lean_patches::import_order`), from one
@@ -1507,6 +1514,43 @@ const ENCODERS: Section = Section {
 const ENCODERS_PENDING: &str = "# pending (generated encoders, off until their landing gate): ";
 const ENCODERS_MOD: &str = "#[path = \"gen/encoders.rs\"]\npub mod gen_encoders;\n";
 
+/// spec 016 FR51: slean-lake's generated configuration TOML decoders.
+const DECODERS: Section = Section {
+    begin: "# ---- generated decoders: `cargo xtask abi-gen --exports --decoders` (spec 016 FR51); do not edit ----",
+    end: "# ---- end of generated decoders ----",
+};
+const DECODERS_PENDING: &str = "# pending (generated decoders, off until their landing gate): ";
+const DECODERS_MOD: &str = "#[path = \"gen/decoders.rs\"]\npub mod gen_decoders;\n";
+
+/// Where a generator of slean-lake's writes: its ports.txt section and pending prefix, its
+/// module (declared by `src/lib.rs`) and file, and its log line's name.
+struct LakeGen {
+    section: &'static Section,
+    pending: &'static str,
+    module_decl: &'static str,
+    module: &'static str,
+    file: &'static str,
+    what: &'static str,
+}
+
+const ENCODERS_GEN: LakeGen = LakeGen {
+    section: &ENCODERS,
+    pending: ENCODERS_PENDING,
+    module_decl: ENCODERS_MOD,
+    module: "gen_encoders",
+    file: "encoders.rs",
+    what: "encoders",
+};
+
+const DECODERS_GEN: LakeGen = LakeGen {
+    section: &DECODERS,
+    pending: DECODERS_PENDING,
+    module_decl: DECODERS_MOD,
+    module: "gen_decoders",
+    file: "decoders.rs",
+    what: "decoders",
+};
+
 /// A ports.txt without a generated section.
 fn without_section(text: &str, s: &Section) -> String {
     match text.split_once(s.begin) {
@@ -1565,31 +1609,43 @@ fn rewrite_constants_section(text: &str, pending: &str, entries: &[String]) -> S
 /// spec 016 FR50: slean-lake's generated encoders written: `src/gen/encoders.rs` (declared by its
 /// `src/lib.rs`) and their ports in ports.txt's generated section, new ones pending until their
 /// landing gate (`on`: every one switched on).
-fn write_encoders(enc: &lean_abi_gen::encoders::Encoders, on: bool) -> Result<(), String> {
+/// spec 016 FR50/FR51: one of slean-lake's configuration generators' output written: its
+/// `src/gen/<file>` (declared by `src/lib.rs`) and its entries in ports.txt's generated section,
+/// new ones pending until their landing gate (`on`: every one switched on).
+fn write_lake_gen(
+    g: &LakeGen,
+    enc: &lean_abi_gen::encoders::Encoders,
+    on: bool,
+) -> Result<(), String> {
     let dir = std::path::Path::new("crates/slean-lake");
     let path = dir.join("ports.txt");
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let entries: Vec<String> = enc
         .fns
         .iter()
-        .map(|(lean, rust, _)| format!("{lean} = gen_encoders::{rust}"))
+        .map(|(lean, rust, _)| format!("{lean} = {}::{rust}", g.module))
         .collect();
-    let pending = if on { "" } else { ENCODERS_PENDING };
-    let ports = rewrite_section(&text, &ENCODERS, pending, &entries);
+    let pending = if on { "" } else { g.pending };
+    let ports = rewrite_section(&text, g.section, pending, &entries);
     if ports != text {
         std::fs::write(&path, &ports).map_err(|e| e.to_string())?;
     }
-    let file = dir.join("src").join("gen").join("encoders.rs");
-    std::fs::write(&file, enc.file()).map_err(|e| format!("{}: {e}", file.display()))?;
+    let file = dir.join("src").join("gen").join(g.file);
+    std::fs::write(&file, enc.file(g.what)).map_err(|e| format!("{}: {e}", file.display()))?;
     let lib = dir.join("src").join("lib.rs");
     let lib_text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
-    if !lib_text.contains(ENCODERS_MOD) {
-        std::fs::write(&lib, format!("{}\n\n{ENCODERS_MOD}", lib_text.trim_end()))
-            .map_err(|e| e.to_string())?;
+    if !lib_text.contains(g.module_decl) {
+        std::fs::write(
+            &lib,
+            format!("{}\n\n{}", lib_text.trim_end(), g.module_decl),
+        )
+        .map_err(|e| e.to_string())?;
     }
     eprintln!(
-        "abi-gen --encoders: {} encoders, {} imports, {} globals",
+        "abi-gen --{}: {} {}, {} imports, {} globals",
+        g.what,
         enc.fns.len(),
+        g.what,
         enc.imports.len(),
         enc.globals.len()
     );
