@@ -1,8 +1,8 @@
 //! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Var.lean` and
 //! `DenoteExpr.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), the latter for
-//! `LinearM`: linarith's variables, and the terms its polynomials and constraints denote.
-//! `CommRing.Poly.denoteAsIntModuleExpr`/`toIntModuleExpr` (through the ring's `MonadRing`)
-//! stay Lean's.
+//! `LinearM`: linarith's variables, and the terms its polynomials and constraints denote, ring
+//! polynomials included (`CommRing.Poly.denoteAsIntModuleExpr`/`toIntModuleExpr`, their monomials
+//! through `LinearM`'s `MonadRing` by the module's compiled `denoteMon` specialization).
 //!
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
@@ -213,4 +213,52 @@ pub fn denote_num(m: &mut LinearM<'_>, k: &Int) -> Res<Expr> {
         Expr::app(s.zsmul_fn().clone(), mk_int_lit(k)),
         one,
     ))
+}
+
+lean_obj::import! {
+    /// `Sym.Arith.denoteMon mn` at `LinearM` (through its `MonadRing`; the module's
+    /// specialization).
+    fn denote_mon_linear(m: &mut LinearM<'_>, mn: lean_types::init::grind::ring::comm_solver::Mon) -> Res<lean_types::lean::expr::Expr> = "l_Lean_Meta_Sym_Arith_denoteMon___at___00Lean_Grind_CommRing_Poly_denoteAsIntModuleExpr_spec__0"(mn, m..11);
+}
+
+/// `CommRing.Poly.denoteAsIntModuleExpr p`: the ring polynomial as a module term (each monomial
+/// scaled by its coefficient with `zsmul`).
+pub fn poly_denote_as_int_module_expr(
+    m: &mut LinearM<'_>,
+    p: lean_types::init::grind::ring::comm_solver::Poly,
+) -> Res<lean_types::lean::expr::Expr> {
+    use lean_types::init::grind::ring::comm_solver::PolyView as RPolyView;
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::meta::tactic::grind::arith::linear::types::StructApi;
+    match p.view() {
+        RPolyView::Num { k } => denote_num(m, k),
+        RPolyView::Add { k, v, p } => {
+            let (k, v, p) = (k.clone(), v.clone(), p.clone());
+            let add = get_struct(m)?.add_fn().clone();
+            let zsmul = get_struct(m)?.zsmul_fn().clone();
+            let mon = denote_mon_linear(m, v)?;
+            let rest = poly_denote_as_int_module_expr(m, p)?;
+            let term = Expr::app(Expr::app(zsmul, mk_int_lit(&k)), mon);
+            Ok(Expr::app(Expr::app(add, term), rest))
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `CommRing.Poly.toIntModuleExpr p generation`: the denoted term, lightly preprocessed and
+/// internalized under the module's virtual parent.
+pub fn poly_to_int_module_expr(
+    m: &mut LinearM<'_>,
+    p: lean_types::init::grind::ring::comm_solver::Poly,
+    generation: Nat,
+) -> Res<lean_types::lean::expr::Expr> {
+    let e = poly_denote_as_int_module_expr(m, p)?;
+    let e = crate::simp::preprocess_light(m.inner_mut(), e)?;
+    lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+        m.inner_mut(),
+        e.clone(),
+        generation,
+        lean_types::Option::some(crate::arith::util::get_int_module_virtual_parent()),
+    )?;
+    Ok(e)
 }

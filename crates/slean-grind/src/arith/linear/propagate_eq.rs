@@ -14,6 +14,7 @@ use super::linear_m::{
 };
 use super::of_nat_module::norm_nat_module_diseq;
 use super::reify::reify_q;
+use super::var::poly_to_int_module_expr as to_int_module_expr;
 use super::var::{
     diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denote_expr, poly_denote_expr,
 };
@@ -26,7 +27,6 @@ use lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::reify_q as r
 use lean_calls::lean::meta::tactic::grind::arith::linear::den::{
     ring_diseq_cnstr_cleanup_denominators, ring_eq_cnstr_cleanup_denominators,
 };
-use lean_calls::lean::meta::tactic::grind::arith::linear::denote_expr::to_int_module_expr;
 use lean_calls::lean::meta::tactic::grind::arith::linear::of_nat_module::{
     get_nat_struct, in_same_nat_struct_q, of_nat_module,
 };

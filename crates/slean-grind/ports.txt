@@ -2000,3 +2000,5 @@ Lean.Meta.Grind.normalizeImp = normalizer::normalize_imp
 # pending: Lean.Meta.Grind.instBEqPreInstance._lam_1 = types_ematch::pre_instance_beq
 # pending: Lean.Meta.Grind.instHashablePreInstance = types_ematch::inst_hashable_pre_instance
 # pending: Lean.Meta.Grind.instBEqPreInstance = types_ematch::inst_beq_pre_instance
+# pending: Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr = arith::linear::var::poly_denote_as_int_module_expr
+# pending: Lean.Grind.CommRing.Poly.toIntModuleExpr = arith::linear::var::poly_to_int_module_expr

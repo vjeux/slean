@@ -11,12 +11,12 @@ use super::linear_m::{
     modify_struct_with, poly_update_occs, reset_assignment_from, run,
 };
 use super::var::ineq_cnstr_denote_expr;
+use super::var::poly_to_int_module_expr as to_int_module_expr;
 use crate::handles::{Res, config, trace};
 use lean_calls::init::grind::ordered::linarith::expr_norm;
 use lean_calls::init::grind::ring::comm_solver::to_poly;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::reify_q as ring_reify_q;
 use lean_calls::lean::meta::tactic::grind::arith::linear::den::ring_ineq_cnstr_cleanup_denominators;
-use lean_calls::lean::meta::tactic::grind::arith::linear::denote_expr::to_int_module_expr;
 use lean_calls::lean::meta::tactic::grind::arith::linear::of_nat_module::{
     get_nat_struct, of_nat_module,
 };
