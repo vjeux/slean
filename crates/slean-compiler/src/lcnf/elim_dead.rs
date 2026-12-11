@@ -195,3 +195,65 @@ pub fn decl_elim_dead_vars(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> Res
     };
     Ok(decl.with_value(value))
 }
+
+/// Port entries of ElimDead's pure functions, over Lean's `UsedLocalDecls` (an `FVarIdSet`).
+pub mod entries {
+    use super::*;
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+
+    /// `FVarIdSet`'s order: `Name.quickCmp` of the names.
+    fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    /// `collectLocalDeclsArg s arg`: a variable argument is used; types and erased ones are not.
+    pub fn collect_local_decls_arg(_pu: Purity, s: TreeSet<FVarId>, arg: Arg) -> TreeSet<FVarId> {
+        match arg.view() {
+            ArgView::Fvar { fvar_id } => s.insert(fvar_cmp, fvar_id.clone()),
+            _ => s,
+        }
+    }
+
+    /// `collectLocalDeclsArgs s args`: the arguments in order.
+    pub fn collect_local_decls_args(
+        pu: Purity,
+        s: TreeSet<FVarId>,
+        args: &LArray<Arg>,
+    ) -> TreeSet<FVarId> {
+        args.iter()
+            .fold(s, |s, a| collect_local_decls_arg(pu, s, a.clone()))
+    }
+
+    /// `collectLocalDeclsLetValue s e`: the variables `e` reads, a head variable before its
+    /// arguments.
+    pub fn collect_local_decls_let_value(
+        pu: Purity,
+        s: TreeSet<FVarId>,
+        e: LetValue,
+    ) -> TreeSet<FVarId> {
+        match e.view() {
+            LetValueView::Erased | LetValueView::Lit { .. } => s,
+            LetValueView::Proj { r#struct: f, .. }
+            | LetValueView::Reset { var: f, .. }
+            | LetValueView::Sproj { var: f, .. }
+            | LetValueView::Uproj { var: f, .. }
+            | LetValueView::Oproj { var: f, .. }
+            | LetValueView::Box { fvar_id: f, .. }
+            | LetValueView::Unbox { fvar_id: f }
+            | LetValueView::IsShared { fvar_id: f } => s.insert(fvar_cmp, f.clone()),
+            LetValueView::Const { args, .. } => collect_local_decls_args(pu, s, args),
+            LetValueView::Fvar { fvar_id: f, args } | LetValueView::Reuse { var: f, args, .. } => {
+                collect_local_decls_args(pu, s.insert(fvar_cmp, f.clone()), args)
+            }
+            LetValueView::Fap { args, .. }
+            | LetValueView::Pap { args, .. }
+            | LetValueView::Ctor { args, .. } => collect_local_decls_args(pu, s, args),
+        }
+    }
+
+    /// `LetValue.safeToElim`.
+    pub fn let_value_safe_to_elim(pu: Purity, v: &LetValue) -> bool {
+        super::safe_to_elim(pu, v)
+    }
+}
