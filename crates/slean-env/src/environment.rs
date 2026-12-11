@@ -3821,3 +3821,113 @@ pub fn mk_thm_or_unsafe_def(
         slean_data::monad::Dict::new(&monad).pure(decl.into_obj())
     })
 }
+
+// ----- `withExporting`, `withoutExporting` (Lean source: src/Lean/Environment.lean), over any
+// monad -----
+
+/// `(·.setExporting b)` as a Lean closure.
+fn set_exporting_fn(b: bool) -> Obj {
+    Closure::from_fn_with(vec![], 1, move |_c, mut args| {
+        set_exporting(LeanEnvironment::from_obj(args.remove(0)), b).into_obj()
+    })
+    .into_obj()
+}
+
+/// `withExporting x isExporting`: outside the module system, or when exporting already is
+/// `isExporting`, just `x` (no `modifyEnv`, which would clear the caches); otherwise `x` with
+/// exporting set, `try x finally` restoring it.
+pub fn with_exporting(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    mfin: lean_types::init::control::except::MonadFinally<Obj>,
+    _mopts: &lean_types::lean::data::options::MonadOptions<Obj>,
+    x: Obj,
+    is_exporting: bool,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    let get_env = menv.get_env().clone();
+    let caps = vec![monad.into_obj(), menv.into_obj(), mfin.into_obj(), x];
+    d.bind_with(get_env, caps, move |c, env| {
+        use lean_types::init::control::except::{MonadFinally, MonadFinallyApi};
+        use lean_types::init::prelude::{ApplicativeApi, FunctorApi, Monad, MonadApi};
+        let env = LeanEnvironment::from_obj(env);
+        let old = env.is_exporting();
+        if !header(&env).is_module() || old == is_exporting {
+            return c[3].clone();
+        }
+        let monad = Monad::<Obj>::cast_ref(&c[0]).clone();
+        let menv = lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[1]).clone();
+        let modify = Closure::cast_ref(menv.modify_env()).clone();
+        let set = modify.apply1(set_exporting_fn(is_exporting));
+        let restore = modify.apply1(set_exporting_fn(old));
+        let mfin = MonadFinally::<Obj>::cast_ref(&c[2]).clone();
+        let x = c[3].clone();
+        let d = slean_data::monad::Dict::new(&monad);
+        d.bind_with(
+            set,
+            vec![monad.into_obj(), mfin.into_obj(), x, restore],
+            |c, _| {
+                let monad = Monad::<Obj>::cast_ref(&c[0]);
+                let mfin = MonadFinally::<Obj>::cast_ref(&c[1]);
+                // `tryFinally x restore`: `(·.1) <$> tryFinally' x (fun _ => restore)`
+                let finalizer = Closure::from_fn_with(vec![c[3].clone()], 1, |c, _| c[0].clone());
+                let y = Closure::cast_ref(mfin.try_finally_prime()).apply4(
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                    c[2].clone(),
+                    finalizer.into_obj(),
+                );
+                let fst = Closure::from_fn_with(vec![], 1, |_c, mut args| {
+                    lean_types::Prod::<Obj, Obj>::from_obj(args.remove(0))
+                        .fst()
+                        .clone()
+                });
+                Closure::cast_ref(monad.to_applicative().to_functor().map()).apply4(
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                    fst.into_obj(),
+                    y,
+                )
+            },
+        )
+    })
+}
+
+/// `withoutExporting x when`: `withExporting (isExporting := false) x` when `when`, else `x`.
+pub fn without_exporting(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    mfin: lean_types::init::control::except::MonadFinally<Obj>,
+    mopts: &lean_types::lean::data::options::MonadOptions<Obj>,
+    x: Obj,
+    when: bool,
+) -> Obj {
+    if when {
+        with_exporting(monad, menv, mfin, mopts, x, false)
+    } else {
+        x
+    }
+}
+
+lean_obj::import! {
+    /// `Kernel.isDefEq env lctx a b` (an extern of the kernel).
+    fn kernel_is_def_eq_e(env: LeanEnvironment, lctx: lean_types::lean::local_context::LocalContext, a: Expr, b: Expr) -> Obj = "lean_kernel_is_def_eq";
+}
+
+/// `Kernel.isDefEqGuarded env lctx a b`: the kernel's answer, `false` on a kernel exception.
+pub fn kernel_is_def_eq_guarded(
+    env: LeanEnvironment,
+    lctx: lean_types::lean::local_context::LocalContext,
+    a: Expr,
+    b: Expr,
+) -> bool {
+    use lean_types::init::prelude::ExceptView;
+    let r = lean_types::init::prelude::Except::<Obj, Obj>::from_obj(kernel_is_def_eq_e(
+        env, lctx, a, b,
+    ));
+    match r.view() {
+        ExceptView::Ok { a0 } => a0.unbox() != Some(0),
+        ExceptView::Error { .. } => false,
+    }
+}
