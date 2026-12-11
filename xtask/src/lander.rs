@@ -812,7 +812,7 @@ fn dedupe_manifests(dir: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
-    /// spec 004 FR19: identical lines a merge doubled within a crate's Cargo.toml section, and
+    /// spec 004 FR20: identical lines a merge doubled within a crate's Cargo.toml section, and
     /// ports.txt entries repeated verbatim, are deduplicated in the composed union; distinct lines
     /// and comments stay (positive control: a clean tree changes nothing).
     #[test]
