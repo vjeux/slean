@@ -919,3 +919,14 @@ Lean.Elab.Tactic.BVDecide.BVTrace.getLratFileName = elab::tactic::bv_decide::exp
 Lean.Elab.Tactic.BVDecide.BVTrace.mkContext = elab::tactic::bv_decide::exports::bv_trace_mk_context
 Lean.Elab.Tactic.BVDecide.BVTrace.evalBvTrace = elab::tactic::bv_decide::exports::eval_bv_trace
 Lean.Elab.Tactic.BVDecide.evalBvTraceTactic = elab::tactic::bv_decide::entry_eval_bv_trace_tactic
+
+# Meta.Tactic.Util's and Elab.Tactic.Simp's startup code (compiler-ir, for tactics and tactic-meta): option and trace-class initFns
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.2566314605._hygCtx._hyg.4 = tactic_util_startup::init_fn_debug_terminal_tactics_as_sorry
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.3824588779._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_skip_assigned_instances
+# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.1901113268._hygCtx._hyg.2 = tactic_util_startup::init_fn_meta_tactic_trace_class
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.271252928._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_bool
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2643535988._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_nat
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2800514583._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_int
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.3099127345._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_user_example_string
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.4244491504._hygCtx._hyg.4 = tactic_util_startup::init_fn_tactic_simp_trace
+# pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2166378999._hygCtx._hyg.4 = tactic_util_startup::init_fn_linter_unused_simp_args

@@ -124,3 +124,4 @@ pub fn init_ports() {
 
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod tactic_util_startup;
