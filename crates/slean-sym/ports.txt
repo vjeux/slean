@@ -1262,7 +1262,7 @@ Lean.Meta.Sym.Arith.MonadVar = module
 # pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure.default = elab::pre_definition::inhabited_defaults::guess_lex_basic_measure_default
 # pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure = elab::pre_definition::inhabited_defaults::guess_lex_inst_inhabited_basic_measure
 # bv batch 11: compiled lambdas and specializations replaced
-# pending (bv batch 11): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_0 = bv_decide::prover::cegar::function::congr_tactic_proof_lam_0 (via Lean.Meta.MetaM)
-# pending (bv batch 11): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_1 = bv_decide::prover::cegar::function::congr_grind_proof_lam_1 (via Lean.Meta.MetaM)
-# pending (bv batch 11): Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0 = bv_decide::normalize::rewrite::rewrite_rules_stats_header (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM) (value-only)
-# pending (bv batch 11): Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_1 = bv_decide::normalize::rewrite::rewrite_rules_pre (via Lean.Meta.Sym.Simp.SimpM) (value-only)
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_0 = bv_decide::prover::cegar::function::congr_tactic_proof_lam_0 (via Lean.Meta.MetaM)
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_1 = bv_decide::prover::cegar::function::congr_grind_proof_lam_1 (via Lean.Meta.MetaM)
+Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0 = bv_decide::normalize::rewrite::rewrite_rules_stats_header (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM) (value-only)
+Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_1 = bv_decide::normalize::rewrite::rewrite_rules_pre (via Lean.Meta.Sym.Simp.SimpM) (value-only)
