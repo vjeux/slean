@@ -1697,6 +1697,9 @@ fn content_key(parts: &[&[u8]]) -> String {
 
 /// The sccache binary, when installed (`~/.cargo/bin/sccache` or on PATH).
 fn sccache() -> Option<String> {
+    // Opt-in (SLEAN_SCCACHE=1): sccache 0.10 failed a whole build zipping slean-tactic's
+    // outputs ("I/O error (os error 5)", Dec 10), so it is no default.
+    std::env::var_os("SLEAN_SCCACHE")?;
     let home =
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin/sccache");
     if home.exists() {
