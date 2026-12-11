@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3388fc7bd81a7f23
+//! ports.txt fingerprint: b6a4b71635a1ba70
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -1095,6 +1095,15 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2896192001._hygCtx._hyg.2" = crate::meta_startup::init_fn_cbv_eval_ext {
         fn l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2896192001____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
+    port "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2" = crate::meta_startup::cbv_eval_attr_add {
+        fn l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: u8, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_2._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2" = crate::meta_startup::cbv_eval_attr_erase {
+        fn l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__2_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2" = crate::meta_startup::init_fn_cbv_eval_attr {
+        fn l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
 }
 
 lean_obj::export! {
@@ -1440,6 +1449,15 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.Opaque.1973793274._hygCtx._hyg.2" = crate::meta_startup::init_fn_cbv_opaque_ext {
         fn l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Opaque_1973793274____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2" = crate::meta_startup::cbv_opaque_attr_add {
+        fn l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._lam_2._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2" = crate::meta_startup::cbv_opaque_attr_erase {
+        fn l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn___lam__2_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2" = crate::meta_startup::init_fn_cbv_opaque_attr {
+        fn l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
