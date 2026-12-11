@@ -98,7 +98,43 @@ pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
                 pending,
             })
         })
-        .collect()
+        .collect::<Result<Vec<Port>, String>>()
+        .and_then(one_per_declaration)
+}
+
+/// spec 016 FR48: one entry per declaration. A repeated identical entry (as a line-union merge
+/// leaves) reads as one, a pending line beside the same entry switched on as the switched-on
+/// entry; two entries differing in anything else fail with the declaration's name.
+fn one_per_declaration(ports: Vec<Port>) -> Result<Vec<Port>, String> {
+    let same_but_pending = |a: &Port, b: &Port| {
+        a.rust == b.rust
+            && a.unchecked == b.unchecked
+            && a.value_only == b.value_only
+            && a.via == b.via
+    };
+    let mut first: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut out: Vec<Port> = Vec::with_capacity(ports.len());
+    for p in ports {
+        match first.get(&p.lean) {
+            Some(&i) if same_but_pending(&out[i], &p) => {
+                // The switched-on entry wins over a pending line left beside it.
+                if out[i].pending && !p.pending {
+                    out[i] = p;
+                }
+            }
+            Some(&i) => {
+                return Err(format!(
+                    "ports.txt: `{}` has two different entries (`{}` and `{}`)",
+                    p.lean, out[i].rust, p.rust
+                ));
+            }
+            None => {
+                first.insert(p.lean.clone(), out.len());
+                out.push(p);
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// The C type of an IR type, as `export!` spells it (`O` for an object).
@@ -484,6 +520,26 @@ mod tests {
 
     fn param(i: u32, borrow: bool, ty: IrType) -> Param {
         Param { x: i, borrow, ty }
+    }
+
+    /// spec 016 FR48: a repeated identical entry (as a line-union merge leaves) reads as one
+    /// entry, a pending line beside its switched-on entry as the switched-on one; a different
+    /// entry for the same declaration fails, naming it.
+    #[test]
+    fn ports_entries_are_one_per_declaration() {
+        let repeated = "A.f = m::f\nA.g = m::g\nA.f = m::f\n";
+        let ports = read_ports(repeated).expect("a repeat of the same entry");
+        let names: Vec<&str> = ports.iter().map(|p| p.lean.as_str()).collect();
+        assert_eq!(names, ["A.f", "A.g"]);
+        let switched_on = "# pending (startup): A.f = m::f\nA.f = m::f\n";
+        let ports = read_ports(switched_on).expect("a pending line beside its switched-on entry");
+        assert_eq!(ports.len(), 1);
+        assert!(!ports[0].pending);
+        let different = "A.f = m::f\nA.f = m::f2\n";
+        let err = read_ports(different).expect_err("two different entries for A.f");
+        assert!(err.contains("`A.f`"), "{err}");
+        let pending_elsewhere = "# pending: A.f = m::f\nA.f = m::g\n";
+        assert!(read_ports(pending_elsewhere).is_err());
     }
 
     /// spec 016 FR1: a `(via Monad)` suffix parses before the check flags.
