@@ -51,7 +51,7 @@ pub fn elab_extra_term(
         expected_type_q,
     )?;
     for c_name in lean_calls::lean::util::fold_consts::get_used_constants(e.clone()).iter() {
-        c::term_record_extra_mod_use_from_decl(t, c_name.clone(), false)?;
+        crate::term_dicts::record_extra_mod_use_from_decl(t, c_name.clone(), false)?;
     }
     Ok(e)
 }

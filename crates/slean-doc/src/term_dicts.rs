@@ -318,3 +318,58 @@ pub fn resolve_name_using_namespaces_core(
     );
     run(t, a).map(lean_types::init::prelude::Name::from_obj)
 }
+
+/// `MonadTrace TermElabM`: `CoreM`'s trace state (in `Core.State`) and its cached inherited trace
+/// options (in `Core.Context`).
+pub fn trace() -> lean_types::lean::util::trace::MonadTrace<Obj> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::util::trace::MonadTraceApi as _;
+    lean_types::lean::util::trace::MonadTrace::mk(
+        action(1, |t, args| {
+            let f = Closure::from_obj(args[0].clone());
+            t.inner_mut().inner_mut().state().update(|s| {
+                let ts = lean_types::lean::util::trace::TraceState::from_obj(
+                    f.apply1(s.trace_state().clone().into_obj()),
+                );
+                s.with_trace_state(ts)
+            });
+            Ok(Obj::boxed(0))
+        }),
+        action(0, |t, _| {
+            Ok(t.inner()
+                .inner()
+                .with_state(|s| s.trace_state().clone())
+                .into_obj())
+        }),
+        action(0, |t, _| {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            Ok(t.inner()
+                .inner()
+                .ctx()
+                .to_cold()
+                .inherited_trace_options()
+                .clone()
+                .into_obj())
+        }),
+    )
+}
+
+/// `recordExtraModUseFromDecl declName isMeta` at `TermElabM` (the generic declaration over these
+/// dictionaries).
+pub fn record_extra_mod_use_from_decl(
+    t: &mut TermM<'_>,
+    decl_name: lean_types::init::prelude::Name,
+    is_meta: bool,
+) -> R<()> {
+    let a = lean_calls::lean::extra_mod_uses::record_extra_mod_use_from_decl::<Obj>(
+        monad(),
+        env(),
+        trace(),
+        options(),
+        monad_ref(),
+        add_message_context(),
+        decl_name,
+        is_meta,
+    );
+    run(t, a).map(drop)
+}
