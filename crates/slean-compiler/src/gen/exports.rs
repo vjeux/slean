@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3716a289c0ab2405
+//! ports.txt fingerprint: 7329136ce756955f
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -6428,9 +6428,41 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_compiler_lcnf_phaseext_pending;
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.3496178540._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_base_transparent_decls_ext {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PhaseExt_3496178540____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
+    }
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.1977385844._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_mono_transparent_decls_ext {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PhaseExt_1977385844____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
+    }
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.975450157._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_impure_transparent_decls_ext {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PhaseExt_975450157____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
+    }
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.1453085006._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_base_ext {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PhaseExt_1453085006____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.3223139564._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_mono_ext {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PhaseExt_3223139564____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.346366741._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_impure_sig_ext {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PhaseExt_346366741____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.2540780834._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_decl_order_ext {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PhaseExt_2540780834____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
+    }
+}
+
+lean_obj::export! {
     pending lean_compiler_lcnf_probing_pending;
     port "_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.initFn._@.Lean.Compiler.LCNF.Probing.4008565020._hygCtx._hyg.2" = crate::lcnf_trace_startup::init_fn_probe {
         fn l___private_Lean_Compiler_LCNF_Probing_0__Lean_Compiler_LCNF_Probe_initFn_00___x40_Lean_Compiler_LCNF_Probing_4008565020____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_lcnf_publicdeclsext_pending;
+    port "_private.Lean.Compiler.LCNF.PublicDeclsExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PublicDeclsExt.3962556520._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_public_decls_ext {
+        fn l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PublicDeclsExt_3962556520____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
     }
 }
 
