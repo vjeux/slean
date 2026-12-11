@@ -940,46 +940,27 @@ pub fn reduce_field_projs(
     zeta_delta: bool,
     s: StructState,
 ) -> StructR<Expr> {
-    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
     let e = term::instantiate_mvars(m.inner_mut(), e);
-    let s2 = s.clone();
-    let (pre, _scope_pre) =
-        slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, |_, _| {
-            Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj())
-        });
-    let (post, _scope_post) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
-        1,
-        move |m, args| {
-            let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
-            reduce_field_projs_post(m, e, zeta_delta, &s2)
-                .map(|r| r.into_obj())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    let r = lean_calls::lean::elab::r#match::transform_at_elab_discrs(
-        m,
-        e,
-        pre.into_obj(),
-        post.into_obj(),
-        false,
-        false,
-    )?;
+    // `Meta.transform e (post := postVisit)` (slean-meta's): the post-visit only reads `MetaM`
+    let mut pre = slean_meta::transform::meta_continue;
+    let mut post =
+        |mm: &mut MetaM<'_>, e: &Expr| reduce_field_projs_post(mm, e.clone(), zeta_delta, &s);
+    let r = slean_meta::transform::transform(m.inner_mut(), &e, &mut pre, &mut post, false, false)?;
     Ok(Prod::new(r, s))
 }
 
 /// `reduceFieldProjs.postVisit e`.
 fn reduce_field_projs_post(
-    m: &mut TermM<'_>,
+    m: &mut MetaM<'_>,
     e: Expr,
     zeta_delta: bool,
     s: &StructState,
-) -> R<lean_types::lean::meta::transform::TransformStep> {
+) -> R<slean_meta::transform::Step> {
     use lean_containers::tree_map::TreeMapExt;
     use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi};
-    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
     use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
     use slean_core::rt::CoreOps;
-    let cont = || TransformStep::r#continue(lean_types::Option::none());
+    let cont = || slean_meta::transform::Step::Continue(None);
     let f = lean_calls::lean::expr::get_app_fn(&e);
     let ExprView::Const {
         decl_name: proj_name,
@@ -988,7 +969,7 @@ fn reduce_field_projs_post(
     else {
         return Ok(cont());
     };
-    let env = m.inner().inner().env();
+    let env = m.inner().env();
     let Some(proj_info) = lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(
         env.clone(),
         proj_name.clone(),
@@ -1005,15 +986,15 @@ fn reduce_field_projs_post(
     let cval = match cinfo.get().map(|c| c.view()) {
         Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
         _ => {
-            let msg = unreachable_msg(
-                "Lean.Elab.Structure",
+            // `unreachable!`: the panic reported, then the monad's default action (an error).
+            return slean_meta::imports::panic_meta(
+                m,
                 "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.reduceFieldProjs",
+                "Lean.Elab.Structure",
                 568,
                 79,
+                "unreachable code has been reached",
             );
-            // `unreachable!`: the panic reported, then the monad's default action (an error).
-            lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
-            return Ok(cont());
         }
     };
     let Some(idx) = name_map(s.ancestor_field_idx())
@@ -1030,7 +1011,7 @@ fn reduce_field_projs_post(
     };
     let major = if zeta_delta && lean_calls::lean::expr::eqv(&major, info.fvar()) {
         let id = lean_calls::lean::expr::fvar_id_bang(&major);
-        match lean_calls::lean::meta::basic::get_value_q(m.inner_mut(), id, false)?
+        match lean_calls::lean::meta::basic::get_value_q(m, id, false)?
             .get()
             .cloned()
         {
@@ -1053,10 +1034,9 @@ fn reduce_field_projs_post(
         return Ok(cont());
     };
     let rest: Vec<Expr> = args.iter().skip(np + 1).cloned().collect();
-    Ok(TransformStep::visit(lean_calls::lean::expr::mk_app_n(
-        a,
-        &LArray::from_vec(rest),
-    )))
+    Ok(slean_meta::transform::Step::Visit(
+        lean_calls::lean::expr::mk_app_n(a, &LArray::from_vec(rest)),
+    ))
 }
 
 /// `fieldNormalizeExpr e zetaDelta`: parent projections reduced (`reduceFieldProjs`), then parent
@@ -1128,7 +1108,7 @@ fn instantiate_lctx_mvars(
                             &text,
                         );
                         // `panic!` in the monad: the message reported, then its default action (an error).
-                        lean_calls::lean::elab::r#match::panic_at_to_pattern(m, msg)?;
+                        panic_meta_msg::<()>(msg)?;
                         return Ok(out);
                     };
                     out = lean_calls::lean::local_context::mk_aux_decl(
@@ -2115,7 +2095,7 @@ pub fn mk_remaining_projections(
                             1479,
                             65,
                         );
-                        lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+                        panic_meta_msg::<()>(msg)?;
                         continue;
                     };
                     let info = field_at(&s2, &idx);
@@ -2201,7 +2181,7 @@ fn instantiate_struct_default_value_fn_q(
             lean_obj::Nat::from_u64(2),
             &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
         );
-        lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+        panic_meta_msg::<()>(msg)?;
         return Ok(None);
     }
     let mut val = lean_calls::lean::core_m::instantiate_value_level_params(
@@ -3562,7 +3542,7 @@ fn with_struct_k(
                 lean_obj::Nat::from_u64(4),
                 &LString::new("assertion violation: structFieldName != info.name\n    "),
             );
-            lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+            panic_meta_msg::<()>(msg)?;
         }
         let msg = cat(
             slean_core::m!(
@@ -3770,7 +3750,7 @@ fn with_struct_fields_k(
             703,
             43,
         );
-        lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+        panic_meta_msg::<()>(msg)?;
         return k(m, struct_type, s);
     };
     let us = us.clone();
@@ -3806,7 +3786,7 @@ fn with_struct_fields_k(
             lean_obj::Nat::from_u64(2),
             &LString::new("assertion violation: fieldMVars.size == fields.size\n  "),
         );
-        lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+        panic_meta_msg::<()>(msg)?;
     }
     let ctx = std::rc::Rc::new(WithStructFieldsCtx {
         view: view.clone(),
@@ -4586,7 +4566,7 @@ fn elab_struct_field_default(
             1094,
             51,
         );
-        lean_calls::lean::elab::r#match::panic_at_to_pattern(m.inner_mut(), msg)?;
+        panic_meta_msg::<()>(msg)?;
         return Ok(Prod::new(unit(), s));
     };
     if info.default_q().get().is_some() {

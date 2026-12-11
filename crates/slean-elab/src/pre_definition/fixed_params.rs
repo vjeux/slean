@@ -540,14 +540,7 @@ pub fn get_fixed_param_perms(
     };
     const DECL: &str = "Lean.Elab.getFixedParamPerms";
     let panic_m = |m: &mut lean_types::monad::MetaM<'_>, line: u64, col: u64, msg: &str| {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
-            &lean_obj::LString::new(MODULE),
-            &lean_obj::LString::new(DECL),
-            Nat::from_u64(line),
-            Nat::from_u64(col),
-            &lean_obj::LString::new(msg),
-        );
-        aux::panic_at_get_fixed_param_perms(m, msg)
+        slean_meta::imports::panic_meta(m, DECL, MODULE, line as usize, col as usize, msg)
     };
     let info = aux::get_fixed_params_info(m, pre_defs.clone())?;
     let first = match pre_defs.get(0) {
@@ -628,19 +621,7 @@ fn panic_meta<T>(
     col: u64,
     msg: &str,
 ) -> Result<T, lean_types::lean::exception::Exception> {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
-        &lean_obj::LString::new(MODULE),
-        &lean_obj::LString::new(decl),
-        Nat::from_u64(line),
-        Nat::from_u64(col),
-        &lean_obj::LString::new(msg),
-    );
-    match lean_calls::lean::elab::pre_definition::fixed_params::panic_at_get_fixed_param_perms(
-        m, msg,
-    ) {
-        Err(e) => Err(e),
-        Ok(_) => unreachable!("MetaM's default action throws"),
-    }
+    slean_meta::imports::panic_meta(m, decl, MODULE, line as usize, col as usize, msg)
 }
 
 fn perm_mask(perm: &LArray<LOption<Nat>>) -> Vec<Option<usize>> {
@@ -919,11 +900,9 @@ pub fn get_fixed_params_info(
     m: &mut lean_types::monad::MetaM<'_>,
     pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
 ) -> Result<Info, lean_types::lean::exception::Exception> {
-    use lean_obj::Value;
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use lean_types::lean::expr::{Expr, ExprView};
-    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
-    use lean_types::monad::MetaFamily;
+    use lean_types::monad::MetaM;
     use std::cell::RefCell;
     use std::rc::Rc;
     let mut rev_deps = Vec::with_capacity(pre_defs.len());
@@ -951,8 +930,8 @@ pub fn get_fixed_params_info(
                 );
             }
             let (info, arities, names, params) = (info.clone(), arities.clone(), names.clone(), params.clone());
-            let (pre, _scope_pre) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, move |m, args| {
-                let e = Expr::cast_ref(&args[0]).clone();
+            let mut pre = move |m: &mut MetaM<'_>, e: &Expr| {
+                let e = e.clone();
                 let r = (|| -> Result<(), lean_types::lean::exception::Exception> {
                     let f = lean_calls::lean::expr::get_app_fn(&e);
                     let ExprView::Const { decl_name: n, .. } = f.view() else {
@@ -1067,22 +1046,10 @@ pub fn get_fixed_params_info(
                     }
                     Ok(())
                 })();
-                match r {
-                    Ok(()) => Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj()),
-                    Err(ex) => Err(ex.into_obj()),
-                }
-            });
-            let (post, _scope_post) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, |_m, args| {
-                Ok(TransformStep::done(Expr::cast_ref(&args[0]).clone()).into_obj())
-            });
-            lean_calls::lean::elab::pre_definition::fixed_params::transform_at_get_fixed_params_info(
-                m,
-                body,
-                pre.into_obj(),
-                post.into_obj(),
-                false,
-                true,
-            )?;
+                r.map(|()| slean_meta::transform::Step::Continue(None))
+            };
+            let mut post = |_m: &mut MetaM<'_>, e: &Expr| Ok(slean_meta::transform::Step::Done(e.clone()));
+            slean_meta::transform::transform(m, &body, &mut pre, &mut post, false, true)?;
             Ok(())
         })?;
     }
@@ -1235,15 +1202,14 @@ fn panic_forall_telescope_impl(
     col: u64,
     msg: &str,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
-        &lean_obj::LString::new(MODULE),
-        &lean_obj::LString::new(GO_FORALL_TELESCOPE_IMPL),
-        Nat::from_u64(line),
-        Nat::from_u64(col),
-        &lean_obj::LString::new(msg),
-    );
-    lean_calls::lean::elab::pre_definition::fixed_params::panic_at_get_fixed_param_perms(m, msg)
-        .map(|v| v.into_obj())
+    slean_meta::imports::panic_meta(
+        m,
+        GO_FORALL_TELESCOPE_IMPL,
+        MODULE,
+        line as usize,
+        col as usize,
+        msg,
+    )
 }
 
 /// `FixedParamPerm.forallTelescopeImpl.go perm k i type xs`.

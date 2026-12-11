@@ -13,7 +13,6 @@ use lean_types::lean::elab::def_view::DefKind;
 use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
 use lean_types::lean::util::collect_level_params::StateApi as _;
 use lean_types::monad::{CoreFamily, CoreM, MetaFamily, MetaM, TermM};
 use lean_types::prelude::*;
@@ -198,7 +197,17 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
         }
         Ok(Obj::boxed(0))
     });
-    aux::for_each_expr_at_ensure_no_rec_fn(m, e, f.into_obj()).map(|_| ())
+    // `forEachExpr` (the generic declaration on `MetaM`'s dictionaries)
+    let action = lean_calls::lean::meta::for_each_expr::for_each_expr::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        slean_meta::dicts::lift_t_refl(),
+        slean_meta::dicts::meta_control_t_refl(),
+        e,
+        f.into_obj(),
+    );
+    slean_meta::dicts::run_meta(m, action).map(|_| ())
 }
 
 /// `eraseRecAppSyntaxExpr e`: the `RecApp` annotations with syntax removed.
@@ -212,19 +221,17 @@ pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
     {
         return Ok(e);
     }
-    let (pre, _scope_pre) = crate::scoped::scoped_monadic_fn::<CoreFamily>(1, |_m, _args| {
-        Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj())
-    });
-    let (post, _scope_post) = crate::scoped::scoped_monadic_fn::<CoreFamily>(1, |_m, args| {
-        let e = Expr::cast_ref(&args[0]).clone();
-        let e = if crate::rec_app_syntax::has_rec_app_syntax(&e) {
-            lean_calls::lean::expr::mdata_expr_bang(&e)
+    // `Core.transform e (post := fun e => return .done (if hasRecAppSyntax e then e.mdataExpr! else e))`
+    let mut pre = slean_meta::transform::core_continue;
+    let mut post = |_m: &mut CoreM<'_>, e: &Expr| {
+        let e = if crate::rec_app_syntax::has_rec_app_syntax(e) {
+            lean_calls::lean::expr::mdata_expr_bang(e)
         } else {
-            e
+            e.clone()
         };
-        Ok(TransformStep::done(e).into_obj())
-    });
-    aux::core_transform_at_erase_rec_app_syntax_expr(m, e, pre.into_obj(), post.into_obj())
+        Ok(slean_meta::transform::Step::Done(e))
+    };
+    slean_meta::transform::core_transform(m, &e, &mut pre, &mut post)
 }
 
 /// `eraseRecAppSyntax preDef`.

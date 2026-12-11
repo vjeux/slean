@@ -261,7 +261,7 @@ pub fn push_new_arg(m: &mut M<'_>, accessible: bool, ctx: Context, arg: Arg) -> 
                 11,
             );
             let _ = ctx;
-            compiled::panic_at_push_new_arg(m, msg)
+            panic_meta_msg(msg)
         }
     }
 }
@@ -952,7 +952,7 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
             }
             _ => {
                 let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 332, 15);
-                named_new.push(compiled::panic_at_process_ctor_app(m, msg)?);
+                named_new.push(panic_meta_msg(msg)?);
             }
         }
     }
@@ -962,7 +962,7 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
             ArgView::Stx { val } => args_new.push(collect(m, val.clone())?),
             _ => {
                 let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 333, 74);
-                args_new.push(compiled::panic_at_process_ctor_app(m, msg)?);
+                args_new.push(panic_meta_msg(msg)?);
             }
         }
     }

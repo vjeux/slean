@@ -14,7 +14,7 @@ use lean_types::lean::elab::mutual_def::{DefViewElabHeader, DefViewElabHeaderApi
 use lean_types::lean::exception::{Exception, ExceptionApi, ExceptionView};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::{MessageData, MessageDataApi};
-use lean_types::monad::{MetaFamily, MetaM, TermM};
+use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
@@ -209,14 +209,14 @@ pub fn is_example_params_q(views: &LArray<DefView>) -> LOption<List<Name>> {
 
 /// `cleanupOfNat type`: `OfNat T (OfNat.ofNat Nat n ..)` becomes `OfNat T n` (for instance types).
 pub fn cleanup_of_nat(m: &mut MetaM<'_>, r#type: Expr) -> Result<Expr> {
-    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
-    let (pre, _scope_pre) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, |m, args| {
-        let e = Expr::cast_ref(&args[0]).clone();
-        (|| -> Result<Obj> {
+    use slean_meta::transform::Step;
+    let mut pre = |m: &mut MetaM<'_>, e: &Expr| -> Result<Step> {
+        let e = e.clone();
+        {
             use lean_calls::lean::expr::{
                 app_arg_bang, app_fn_bang, get_app_args, is_app_of_arity, is_const_of,
             };
-            let cont = || TransformStep::r#continue(LOption::none()).into_obj();
+            let cont = || Step::Continue(None);
             if !is_app_of_arity(&e, OF_NAT.get(), Nat::from_u64(2)) {
                 return Ok(cont());
             }
@@ -238,21 +238,11 @@ pub fn cleanup_of_nat(m: &mut MetaM<'_>, r#type: Expr) -> Result<Expr> {
                 .cloned()
                 .expect("OfNat.ofNat has three arguments");
             let e_new = lean_calls::lean::expr::mk_app(app_fn_bang(&e), a1);
-            Ok(TransformStep::done(e_new).into_obj())
-        })()
-        .map_err(|e| e.into_obj())
-    });
-    let (post, _scope_post) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, |_m, args| {
-        Ok(TransformStep::done(Expr::cast_ref(&args[0]).clone()).into_obj())
-    });
-    lean_calls::lean::elab::mutual_def::transform_at_cleanup_of_nat(
-        m,
-        r#type,
-        pre.into_obj(),
-        post.into_obj(),
-        false,
-        false,
-    )
+            Ok(Step::Done(e_new))
+        }
+    };
+    let mut post = slean_meta::transform::meta_done;
+    slean_meta::transform::transform(m, &r#type, &mut pre, &mut post, false, false)
 }
 
 /// `isExample views`.

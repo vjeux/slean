@@ -2,15 +2,14 @@
 //! Microsoft Corporation, Apache 2.0): the preprocessing of a structurally recursive definition's
 //! body before `elimRecursion`.
 
-use lean_calls::lean::elab::pre_definition::structural::preprocess as aux;
 use lean_calls::lean::expr::{beta, get_app_args, get_app_fn, head_beta, is_head_beta_target};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView};
-use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
-use lean_types::monad::{CoreFamily, CoreM};
-use lean_types::{Option as LOption, OptionApi};
+
+use lean_types::OptionApi;
+use lean_types::monad::CoreM;
 
 type CoreResult<T> = Result<T, Exception>;
 
@@ -53,28 +52,26 @@ pub fn preprocess(
         num_fixed_params,
         e,
     )?;
-    let (pre, _scope_pre) = crate::scoped::scoped_monadic_fn::<CoreFamily>(1, move |_m, args| {
-        let e = Expr::cast_ref(&args[0]).clone();
-        let step = if should_beta_reduce(&e, rec_fn_names.clone()) {
-            TransformStep::visit(head_beta(e))
+    use slean_meta::transform::Step;
+    let mut pre = move |_m: &mut CoreM<'_>, e: &Expr| {
+        Ok(if should_beta_reduce(e, rec_fn_names.clone()) {
+            Step::Visit(head_beta(e.clone()))
         } else {
-            TransformStep::r#continue(LOption::none())
-        };
-        Ok(step.into_obj())
-    });
-    let (post, _scope_post) = crate::scoped::scoped_monadic_fn::<CoreFamily>(1, |_m, args| {
-        let e = Expr::cast_ref(&args[0]).clone();
+            Step::Continue(None)
+        })
+    };
+    let mut post = |_m: &mut CoreM<'_>, e: &Expr| {
         if let ExprView::App { .. } = e.view() {
-            let f = get_app_fn(&e);
+            let f = get_app_fn(e);
             if let ExprView::Mdata { data_0: data, expr } = f.view() {
                 if crate::rec_app_syntax::mdata_is_rec_app(data) {
                     let args = get_app_args(e.clone());
                     let body = beta(expr.clone(), args);
-                    return Ok(TransformStep::done(Expr::mdata(data.clone(), body)).into_obj());
+                    return Ok(Step::Done(Expr::mdata(data.clone(), body)));
                 }
             }
         }
-        Ok(TransformStep::r#continue(LOption::none()).into_obj())
-    });
-    aux::core_transform_at_preprocess(m, e, pre.into_obj(), post.into_obj())
+        Ok(Step::Continue(None))
+    };
+    slean_meta::transform::core_transform(m, &e, &mut pre, &mut post)
 }

@@ -14,8 +14,7 @@ use lean_types::lean::elab::pre_definition::termination_hint::{
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::{Level, LevelApi, LevelView};
-use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
-use lean_types::monad::{MetaFamily, MetaM};
+use lean_types::monad::MetaM;
 use lean_types::{Option as LOption, OptionApi};
 
 type MetaResult<T> = Result<T, Exception>;
@@ -82,30 +81,26 @@ pub fn beta_reduce_let_rec_apps(
             out.push(pre_def.clone());
             continue;
         }
+        // `Core.transform preDef.value (pre := ...) (post := fun e => return .done e)` (slean-meta's)
         let pds = pre_defs.clone();
-        let (pre, _scope_pre) =
-            crate::scoped::scoped_monadic_fn::<MetaFamily>(1, move |_m, args| {
-                let e = Expr::cast_ref(&args[0]).clone();
-                let redex = matches!(e.view(), ExprView::App { .. })
-                    && matches!(get_app_fn(&e).view(), ExprView::Lam { .. })
-                    && get_app_args(e.clone())
-                        .iter()
-                        .all(|a| is_rec_fn_const(&get_app_fn(a), &pds));
-                let step = if redex {
-                    TransformStep::visit(head_beta(e))
-                } else {
-                    TransformStep::r#continue(LOption::none())
-                };
-                Ok(step.into_obj())
-            });
-        let (post, _scope_post) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, |_m, args| {
-            Ok(TransformStep::done(Expr::cast_ref(&args[0]).clone()).into_obj())
-        });
-        let value = aux::core_transform_at_beta_reduce_let_rec_apps(
-            m,
-            pre_def.value().clone(),
-            pre.into_obj(),
-            post.into_obj(),
+        let mut pre = move |_m: &mut CoreM<'_>, e: &Expr| {
+            let redex = matches!(e.view(), ExprView::App { .. })
+                && matches!(get_app_fn(e).view(), ExprView::Lam { .. })
+                && get_app_args(e.clone())
+                    .iter()
+                    .all(|a| is_rec_fn_const(&get_app_fn(a), &pds));
+            Ok(if redex {
+                slean_meta::transform::Step::Visit(head_beta(e.clone()))
+            } else {
+                slean_meta::transform::Step::Continue(None)
+            })
+        };
+        let mut post = slean_meta::transform::core_done;
+        let value = slean_meta::transform::core_transform(
+            m.inner_mut(),
+            pre_def.value(),
+            &mut pre,
+            &mut post,
         )?;
         out.push(pre_def.clone().with_value(value));
     }

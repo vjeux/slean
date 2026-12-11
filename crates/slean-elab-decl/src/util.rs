@@ -402,3 +402,17 @@ pub(crate) fn meta_monad_env() -> (
             .clone(),
     )
 }
+
+/// `panic! msg` in a monad at or above `MetaM`, with Lean's formatted message
+/// (`mkPanicMessageWithDecl`): reported as Lean reports it (`panicCore`), then the monad's default
+/// action, which throws the default exception (as slean-meta's `panic_meta`).
+pub(crate) fn panic_meta_msg<T>(msg: LString) -> R<T> {
+    let _: Nat = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+        msg,
+    );
+    Err(Exception::error(
+        Syntax::missing(),
+        slean_core::rt::message::of_format(lean_types::init::data::format::basic::Format::nil()),
+    ))
+}

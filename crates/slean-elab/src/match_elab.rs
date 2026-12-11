@@ -524,17 +524,9 @@ pub fn elab_discrs(
 
 /// `transform (usedLetOnly := true) e` in `TermElabM` (default `pre` and `post`).
 fn transform_used_let_only(m: &mut TermM<'_>, e: Expr) -> Result<Expr> {
-    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
-    let (pre, _scope_pre) =
-        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, |_, _| {
-            Ok(TransformStep::r#continue(LOption::none()).into_obj())
-        });
-    let (post, _scope_post) =
-        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, |_, args| {
-            let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
-            Ok(TransformStep::done(e).into_obj())
-        });
-    compiled::transform_at_elab_discrs(m, e, pre.into_obj(), post.into_obj(), true, false)
+    let mut pre = slean_meta::transform::meta_continue;
+    let mut post = slean_meta::transform::meta_done;
+    slean_meta::transform::transform(m.inner_mut(), &e, &mut pre, &mut post, true, false)
 }
 
 // --------------------------------------------------------------------------------- alternatives
@@ -1196,16 +1188,14 @@ pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Pattern> {
     match match_const_ctor(&env, &e) {
         None => {
             // `unreachable!` in `MetaM`: Lean's panic, whose result is `MetaM`'s default action.
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
-                &LString::new("Lean.Elab.Match"),
-                &LString::new(
-                    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.toPattern",
-                ),
-                Nat::from_u64(622),
-                Nat::from_u64(44),
-                &LString::new("unreachable code has been reached"),
-            );
-            compiled::panic_at_to_pattern(m, msg)
+            slean_meta::imports::panic_meta(
+                m,
+                "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.toPattern",
+                "Lean.Elab.Match",
+                622,
+                44,
+                "unreachable code has been reached",
+            )
         }
         Some((v, us)) => {
             use lean_types::lean::declaration::ConstructorValApi;

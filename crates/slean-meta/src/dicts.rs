@@ -126,3 +126,29 @@ pub fn get_const_info_meta(
         None => crate::imports::throw_unknown_constant(m, c),
     }
 }
+
+/// `MonadLiftT m m` (`instMonadLiftT`, the reflexive lift), for generic declarations instantiated
+/// at the monad they lift from (`MonadLiftT MetaM MetaM`, `MonadLiftT CoreM CoreM`).
+pub fn lift_t_refl() -> lean_types::init::prelude::MonadLiftT<Obj, Obj> {
+    lean_calls::init::prelude::inst_monad_lift_t::<Obj>()
+}
+
+/// `MonadControlT m m` from the monad's `Pure` (`instMonadControlTOfPure`).
+fn control_t_refl(
+    monad: &lean_types::init::prelude::Monad<Obj>,
+) -> lean_types::init::control::basic::MonadControlT<Obj, Obj> {
+    use lean_types::init::prelude::{ApplicativeApi as _, MonadApi as _};
+    lean_calls::init::control::basic::inst_monad_control_t_of_pure::<Obj>(
+        monad.to_applicative().to_pure().clone(),
+    )
+}
+
+/// `MonadControlT MetaM MetaM`.
+pub fn meta_control_t_refl() -> lean_types::init::control::basic::MonadControlT<Obj, Obj> {
+    control_t_refl(lean_calls::lean::meta::basic::INST_MONAD_META_M.get())
+}
+
+/// `MonadControlT CoreM CoreM`.
+pub fn core_control_t_refl() -> lean_types::init::control::basic::MonadControlT<Obj, Obj> {
+    control_t_refl(lean_calls::lean::core_m::INST_MONAD_CORE_M.get())
+}
