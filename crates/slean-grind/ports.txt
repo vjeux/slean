@@ -2077,3 +2077,4 @@ Lean.Meta.Grind.GrindM.run._redArg._lam_1 = main_run::default_dsimproc_lam (via 
 # pending: _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkRewriter._redArg._lam_0 = homomorphism::mk_rewriter_lam_0 (via Lean.Meta.Sym.Simp.SimpM)
 # pending: _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.ematchCore = ematch_round::entry_ematch_core
 # pending: _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignUnassignedLevelMVars = e_match_add::assign_unassigned_level_mvars
+# unreferenced (oracle refscan e90ffd83: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.ematchOnly.go
