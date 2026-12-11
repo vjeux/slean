@@ -1262,3 +1262,5 @@ Lean.Parser.registerBuiltinParserAttribute._lam_0 = safe::extension::attr_lams::
 Lean.Parser.registerBuiltinParserAttribute._lam_1 = safe::extension::attr_lams::builtin_add_lam_1 (via Lean.Core.CoreM)
 Lean.Parser.mkParserAttributeImpl._lam_0 = safe::extension::attr_lams::add_lam_0 (via Lean.Core.CoreM)
 Lean.Parser.evalInsideQuot._lam_1 = safe::extension::eval_inside_quot_lam_1
+# Lean.DocString.Links' manualRoot (tactic-meta)
+# pending (startup, off until its landing gate): _private.Lean.DocString.Links.0.Lean.initFn._@.Lean.DocString.Links.3730308748._hygCtx._hyg.2 = safe::links::init_fn_manual_root

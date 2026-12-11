@@ -162,16 +162,11 @@ pub fn error_explanation_manual_domain() -> lean_obj::LString {
     lean_obj::LString::new("Manual.errorExplanation")
 }
 
-/// `manualDomains`: `domainMap.keys`, bucket by bucket, each from its head.
+/// `manualDomains`: `domainMap.keys`, in the map's order (`["section", "errorExplanation"]`,
+/// as Lean prints it).
 pub fn manual_domains() -> lean_types::List<lean_obj::LString> {
-    use lean_obj::Value;
-    use lean_types::prelude::*;
-    let m = lean_calls::lean::doc_string::links::DOMAIN_MAP.get();
-    let keys = lean_containers::hash_map::raw::fold(m.obj(), Vec::new(), |mut acc, k, _| {
-        acc.push(lean_obj::LString::from_obj(k.clone()));
-        acc
-    });
-    lean_types::List::from_vec(keys)
+    use lean_types::ListApi as _;
+    lean_types::List::from_vec(DOMAINS.iter().map(|(k, _)| LString::new(k)).collect())
 }
 
 /// `validateBuiltinDocString docString`: an error listing the manual links that do not resolve.
@@ -241,4 +236,22 @@ pub mod entries {
             .map(|()| Obj::boxed(0))
             .map_err(|m| lean_calls::init::system::io_error::user_error(LString::new(&m)))
     }
+}
+
+/// `builtin_initialize manualRoot : String ← …`: its `initFn`. `LEAN_MANUAL_ROOT` from the
+/// environment, else the root configured for this executable (`getManualRoot ()`, the runtime's
+/// `LEAN_MANUAL_ROOT` constant), else `fallbackManualRoot`; with a trailing `/`.
+pub fn init_fn_manual_root() -> Result<LString, lean_types::init::system::io_error::Error> {
+    let r = match std::env::var_os("LEAN_MANUAL_ROOT") {
+        Some(root) => root.to_string_lossy().into_owned(),
+        None => {
+            let root = slean_rt::lean::LEAN_MANUAL_ROOT;
+            if root.is_empty() {
+                "https://lean-lang.org/doc/reference/latest/".to_string()
+            } else {
+                root.to_string()
+            }
+        }
+    };
+    Ok(LString::new(&if r.ends_with('/') { r } else { r + "/" }))
 }
