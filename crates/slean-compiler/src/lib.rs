@@ -82,6 +82,7 @@ pub mod lcnf_trace_startup;
 pub mod main_startup;
 pub mod mono_types_startup;
 pub mod phase_ext_startup;
+pub mod spec_info_startup;
 
 /// A closed term of Lean's compiled code whose identity can reach saved data (a binder name's
 /// prefix in an LCNF declaration, spec 019 FR2): one object per site, shared by every call, as the
