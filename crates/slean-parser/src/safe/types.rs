@@ -152,6 +152,14 @@ fn drop_of(st: &SyntaxStack) -> usize {
 static EMPTY_RAW: lean_obj::LeanLazy<LArray<Syntax>> = lean_obj::LeanLazy::new(LArray::new);
 static EMPTY_STACK: lean_obj::LeanLazy<SyntaxStack> =
     lean_obj::LeanLazy::new(|| SyntaxStack::mk(LArray::new(), Nat::small(0)));
+/// The persistent empty parser cache: `withResetCacheFn`'s `{}` and the take-out placeholder of a
+/// cache insert (the first insert into it copies it, as into compiled code's `{}` closed term).
+static EMPTY_PARSER_CACHE: lean_obj::LeanLazy<
+    lean_types::lean_std::data::hash_map::basic::HashMap<ParserCacheKey, ParserCacheEntry>,
+> = lean_obj::LeanLazy::new(|| {
+    use lean_containers::hash_map::HashMapExt;
+    HashMapExt::empty()
+});
 
 pub fn stack_empty() -> SyntaxStack {
     EMPTY_STACK.get().clone()
@@ -224,7 +232,8 @@ pub fn stack_extract(st: &SyntaxStack, start: usize, stop: usize) -> LArray<Synt
         (d + start).min(st.raw().len()),
         (d + stop).min(st.raw().len()),
     );
-    let mut a = LArray::new();
+    // `Array.extract`: one allocation at the exact size
+    let mut a = LArray::with_capacity(e.max(b) - b);
     for i in b..e.max(b) {
         a = a.push(st.raw().get(i).cloned().expect("in bounds"));
     }
@@ -568,12 +577,14 @@ pub fn with_reset_cache_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    use lean_containers::hash_map::HashMapExt;
     with_stack_drop(
         0,
         |c, s| {
             let parser_cache = s.cache().parser_cache().clone();
-            let cache = s.cache().clone().with_parser_cache(HashMapExt::empty());
+            let cache = s
+                .cache()
+                .clone()
+                .with_parser_cache(EMPTY_PARSER_CACHE.get().clone());
             let s = p(c, s.with_cache(cache));
             let cache = s.cache().clone().with_parser_cache(parser_cache);
             s.with_cache(cache)
@@ -639,7 +650,10 @@ pub fn with_cache_fn(
         s.error_msg().clone(),
     );
     let pc = s.cache().parser_cache().clone();
-    let cache = s.cache().clone().with_parser_cache(HashMapExt::empty());
+    let cache = s
+        .cache()
+        .clone()
+        .with_parser_cache(EMPTY_PARSER_CACHE.get().clone());
     let s = s.with_cache(cache);
     let cache = s.cache().clone().with_parser_cache(pc.insert(key, entry));
     s.with_cache(cache)
