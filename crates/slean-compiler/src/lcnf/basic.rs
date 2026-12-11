@@ -124,7 +124,7 @@ pub(crate) fn attach(decls: &[CodeDecl], code: Code) -> Code {
 
 /// `Code.size.go`: `n` plus the size of `c`. Lean's `go k (n + 1)` is a tail call, so the
 /// continuation spine is a loop here; only declaration values and alternatives recurse.
-fn size_go(mut c: &Code, mut n: u64) -> u64 {
+pub(crate) fn size_go(mut c: &Code, mut n: u64) -> u64 {
     loop {
         match c.view() {
             CodeView::Let { k, .. }
@@ -162,7 +162,7 @@ pub fn code_size(_pu: Purity, c: &Code) -> Nat {
 
 /// `Code.sizeLe.go`: counts `c`'s instructions into `count`, failing as soon as the count exceeds
 /// `limit` (`inc` in Lean, which throws at the first increment past `n`).
-fn size_le_go(mut c: &Code, count: &mut u64, limit: u64) -> Result<(), ()> {
+pub(crate) fn size_le_go(mut c: &Code, count: &mut u64, limit: u64) -> Result<(), ()> {
     let inc = |count: &mut u64| {
         *count += 1;
         if *count <= limit { Ok(()) } else { Err(()) }
@@ -618,7 +618,7 @@ const MODULE: &str = "Lean.Compiler.LCNF.Basic";
 
 /// `collectType` (private): adds the free variables of the LCNF type `e` to `s`. The last call of
 /// each branch is a tail call in Lean: the spine is a loop here.
-fn collect_type(mut e: &Expr, mut s: FVarIdHashSet) -> FVarIdHashSet {
+pub(crate) fn collect_type(mut e: &Expr, mut s: FVarIdHashSet) -> FVarIdHashSet {
     loop {
         if !e.has_fvar() {
             return s;
@@ -657,7 +657,7 @@ fn collect_type(mut e: &Expr, mut s: FVarIdHashSet) -> FVarIdHashSet {
 }
 
 /// `collectArg` (private).
-fn collect_arg(arg: &Arg, s: FVarIdHashSet) -> FVarIdHashSet {
+pub(crate) fn collect_arg(arg: &Arg, s: FVarIdHashSet) -> FVarIdHashSet {
     match arg.view() {
         ArgView::Erased => s,
         ArgView::Fvar { fvar_id } => s.insert(fvar_id.clone()),
@@ -666,12 +666,12 @@ fn collect_arg(arg: &Arg, s: FVarIdHashSet) -> FVarIdHashSet {
 }
 
 /// `collectArgs` (private).
-fn collect_args(args: &LArray<Arg>, s: FVarIdHashSet) -> FVarIdHashSet {
+pub(crate) fn collect_args(args: &LArray<Arg>, s: FVarIdHashSet) -> FVarIdHashSet {
     args.iter().fold(s, |s, a| collect_arg(a, s))
 }
 
 /// `collectLetValue` (private).
-fn collect_let_value(e: &LetValue, s: FVarIdHashSet) -> FVarIdHashSet {
+pub(crate) fn collect_let_value(e: &LetValue, s: FVarIdHashSet) -> FVarIdHashSet {
     match e.view() {
         LetValueView::Fvar { fvar_id, args } => collect_args(args, s.insert(fvar_id.clone())),
         LetValueView::Const { args, .. }
@@ -694,7 +694,7 @@ fn collect_let_value(e: &LetValue, s: FVarIdHashSet) -> FVarIdHashSet {
 }
 
 /// `collectParams` (private).
-fn collect_params(ps: &LArray<Param>, s: FVarIdHashSet) -> FVarIdHashSet {
+pub(crate) fn collect_params(ps: &LArray<Param>, s: FVarIdHashSet) -> FVarIdHashSet {
     ps.iter().fold(s, |s, p| collect_type(p.r#type(), s))
 }
 

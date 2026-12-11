@@ -2,8 +2,8 @@ import Lean
 /-!
 spec 002 FR16 / spec 019: LCNF.Basic's accessors and predicates (`FunDecl.*`, `Cases.*`,
 `CtorInfo.isRef/isScalar/type`, `Param.toExpr/toArg`, `Arg.toLetValue`, `CodeDecl.fvarId`,
-`Code.isDecl/isFun/isReturnOf`, `Decl.size/getArity` and the inline-attribute queries), called from
-Lean.
+`Code.isDecl/isFun/isReturnOf/toCodeDecl!`, `Decl.size/getArity/isCasesOnParam?`, the
+inline-attribute queries) and the CoreM `hasLocalInst`/`Decl.isTemplateLike`, called from Lean.
 -/
 open Lean Compiler LCNF
 
@@ -38,5 +38,22 @@ def runTest : IO Unit := do
   IO.println s!"Decl: size {decl.size} arity {decl.getArity} inline {decl.inlineAttr} noinline {decl.noinlineAttr} inlineIfReduce {decl.inlineIfReduceAttr} alwaysInline {decl.alwaysInlineAttr} inlineable {decl.inlineable}"
   let decl2 := { decl with inlineAttr? := some .noinline }
   IO.println s!"Decl noinline: noinline {decl2.noinlineAttr} inlineable {decl2.inlineable} / none: {({ decl with inlineAttr? := none }).inlineable}"
+  IO.println s!"Code.toCodeDecl!: {(l.toCodeDecl!).fvarId.name} {(jp' f r).toCodeDecl!.fvarId.name}"
+  let casesCode : Code .pure := .let d (.cases ⟨``Bool, ty, x, #[.default r]⟩)
+  let decl3 : Decl .pure := { decl with params := #[p, { p with fvarId := x }], value := .code casesCode }
+  IO.println s!"Decl.isCasesOnParam?: {decl3.isCasesOnParam?} {decl.isCasesOnParam?}"
+where
+  jp' (f : FunDecl .pure) (k : Code .pure) : Code .pure := .jp f k
 
 #eval runTest
+
+open Lean Meta in
+#eval show CoreM Unit from do
+  -- `hasLocalInst`: an instance-implicit binder, an implicit binder whose type is a class, none.
+  let t1 ← (MetaM.run' do
+    let ty ← Meta.inferType (mkConst ``List.sum [.zero])
+    return ty)
+  IO.println s!"hasLocalInst List.sum: {← hasLocalInst t1}"
+  IO.println s!"hasLocalInst Nat → Nat: {← hasLocalInst (.forallE `n (.const ``Nat []) (.const ``Nat []) .default)}"
+  let some d := getDeclCore? (← getEnv) baseExt ``List.sum | IO.println "no base decl"
+  IO.println s!"isTemplateLike List.sum: {← d.isTemplateLike}"

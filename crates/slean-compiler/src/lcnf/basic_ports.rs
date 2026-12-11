@@ -15,9 +15,12 @@ pub mod entries {
         Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl,
         DeclValue, DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
     };
-    use lean_types::lean::expr::{Expr, FVarId};
+    use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
     use lean_types::lean::level::Level;
     use lean_types::prelude::*;
+    use slean_core::rt::core_m::CoreOps;
+
+    use crate::lcnf::basic::FVarIdHashSet;
 
     const MODULE: &str = "Lean.Compiler.LCNF.Basic";
 
@@ -927,5 +930,202 @@ pub mod entries {
     /// `Decl.inlineable` (line 1051): any inline attribute but `noinline`.
     pub fn decl_inlineable(_pu: Purity, d: &Decl) -> bool {
         matches!(inline_kind(d), Some(k) if k != InlineAttributeKind::Noinline)
+    }
+
+    /// `Code.toCodeDecl!` (lines 484–495): the declaration a code's head binds, else Lean's
+    /// `unreachable!` under the definition's public name.
+    pub fn code_to_code_decl_x21(pu: Purity, c: &Code) -> CodeDecl {
+        match c.view() {
+            CodeView::Let { decl, .. } => CodeDecl::r#let(decl.clone()),
+            CodeView::Fun { decl, .. } => CodeDecl::fun(decl.clone()),
+            CodeView::Jp { decl, .. } => CodeDecl::jp(decl.clone()),
+            CodeView::Oset { fvar_id, i, y, .. } => {
+                CodeDecl::oset(fvar_id.clone(), i.clone(), y.clone())
+            }
+            CodeView::Uset { fvar_id, i, y, .. } => {
+                CodeDecl::uset(fvar_id.clone(), i.clone(), y.clone())
+            }
+            CodeView::Sset {
+                fvar_id,
+                i,
+                offset,
+                y,
+                ty,
+                ..
+            } => CodeDecl::sset(
+                fvar_id.clone(),
+                i.clone(),
+                offset.clone(),
+                y.clone(),
+                ty.clone(),
+            ),
+            CodeView::SetTag { fvar_id, cidx, .. } => {
+                CodeDecl::set_tag(fvar_id.clone(), cidx.clone())
+            }
+            CodeView::Inc {
+                fvar_id,
+                n,
+                check,
+                persistent,
+                ..
+            } => CodeDecl::inc(fvar_id.clone(), n.clone(), check, persistent),
+            CodeView::Dec {
+                fvar_id,
+                n,
+                check,
+                persistent,
+                objs_q,
+                ..
+            } => CodeDecl::dec(
+                fvar_id.clone(),
+                n.clone(),
+                check,
+                persistent,
+                objs_q.clone(),
+            ),
+            CodeView::Del { fvar_id, .. } => CodeDecl::del(fvar_id.clone()),
+            _ => crate::panic_at(
+                lb::inst_inhabited_code_decl(pu as u8).default().clone(),
+                "Lean.Compiler.LCNF.Code.toCodeDecl!",
+                MODULE,
+                495,
+                9,
+                "unreachable code has been reached",
+            ),
+        }
+    }
+
+    /// `Code.size.go` (lines 841–848): `n` plus the code's weight.
+    pub fn code_size_go(_pu: Purity, c: &Code, n: Nat) -> Nat {
+        let n = n.to_u64().unwrap_or(u64::MAX);
+        Nat::from_u64(crate::lcnf::basic::size_go(c, n))
+    }
+
+    type SizeLeResult = lean_types::init::prelude::Result<lean_obj::Obj, Nat, lean_obj::Obj>;
+
+    /// `Code.sizeLe.inc` (lines 856–858): the count plus one, an `EStateM` error (with that count)
+    /// once it passes `n`.
+    pub fn code_size_le_inc(n: &Nat, s: &Nat) -> SizeLeResult {
+        let s = s.add(&Nat::from_u64(1));
+        if s <= *n {
+            SizeLeResult::ok(lean_obj::Obj::boxed(0), s)
+        } else {
+            SizeLeResult::error(lean_obj::Obj::boxed(0), s)
+        }
+    }
+
+    /// `Code.sizeLe.go` (lines 860–867), from the count `s`: the final count, or an error with the
+    /// count that passed `n`.
+    pub fn code_size_le_go(_pu: Purity, n: &Nat, c: &Code, s: Nat) -> SizeLeResult {
+        let mut count = s.to_u64().unwrap_or(u64::MAX);
+        let limit = n.to_u64().unwrap_or(u64::MAX);
+        match crate::lcnf::basic::size_le_go(c, &mut count, limit) {
+            Ok(()) => SizeLeResult::ok(lean_obj::Obj::boxed(0), Nat::from_u64(count)),
+            Err(()) => SizeLeResult::error(lean_obj::Obj::boxed(0), Nat::from_u64(count)),
+        }
+    }
+
+    /// `Decl.isCasesOnParam?` (lines 1076–1085): the index of the parameter a code made of
+    /// declarations then `cases` cases on.
+    pub fn decl_is_cases_on_param_q(_pu: Purity, d: &Decl) -> lean_types::Option<Nat> {
+        let DeclValueView::Code { code } = d.value().view() else {
+            return lean_types::Option::none();
+        };
+        let mut c = code;
+        loop {
+            match c.view() {
+                CodeView::Let { k, .. } | CodeView::Jp { k, .. } | CodeView::Fun { k, .. } => c = k,
+                CodeView::Cases { cases } => {
+                    let params = d.to_signature().params();
+                    return match params
+                        .iter()
+                        .position(|p| p.fvar_id().key_eq(cases.discr()))
+                    {
+                        Some(i) => lean_types::Option::some(Nat::from_u64(i as u64)),
+                        None => lean_types::Option::none(),
+                    };
+                }
+                _ => return lean_types::Option::none(),
+            }
+        }
+    }
+
+    /// `hasLocalInst` (lines 1096–1102): whether the arrow type has an instance-implicit binder,
+    /// or an implicit one whose type is an arrow to a class. `isArrowClass? d` runs first in each
+    /// binder: Lean hoists the nested action out of the disjunction.
+    pub fn has_local_inst(
+        m: &mut lean_types::monad::CoreM<'_>,
+        ty: Expr,
+    ) -> Result<bool, lean_types::lean::exception::Exception> {
+        let mut ty = ty;
+        loop {
+            let ExprView::ForallE {
+                binder_type,
+                body,
+                binder_info,
+                ..
+            } = ty.view()
+            else {
+                return Ok(false);
+            };
+            let arrow =
+                lean_calls::lean::compiler::lcnf::types::is_arrow_class_q(m, binder_type.clone())?;
+            if binder_info == BinderInfo::InstImplicit
+                || (binder_info == BinderInfo::Implicit && arrow.get().is_some())
+            {
+                return Ok(true);
+            }
+            let next = body.clone();
+            ty = next;
+        }
+    }
+
+    /// `Decl.isTemplateLike` (lines 1107–1116), in Lean's order. `hasLocalInst decl.type` runs
+    /// first (the first condition's nested action is hoisted), `isInstanceReducible` only when
+    /// the first condition fails.
+    pub fn decl_is_template_like(
+        m: &mut lean_types::monad::CoreM<'_>,
+        pu: Purity,
+        d: Decl,
+    ) -> Result<bool, lean_types::lean::exception::Exception> {
+        use lean_calls::lean::compiler::specialize::{
+            has_nospecialize_attribute, has_specialize_attribute,
+        };
+        use lean_calls::lean::reducibility_attrs::is_instance_reducible_core;
+        let name = d.to_signature().name().clone();
+        let env = m.env().clone();
+        let local_inst = has_local_inst(m, d.to_signature().r#type().clone())?;
+        if !has_nospecialize_attribute(env.clone(), name.clone()) && local_inst {
+            return Ok(true);
+        }
+        if is_instance_reducible_core(m.env().clone(), name.clone()) {
+            return Ok(true);
+        }
+        Ok(decl_inlineable(pu, &d) || has_specialize_attribute(env, name))
+    }
+
+    /// `collectType` (lines 1118–1129).
+    pub fn collect_type(e: Expr, s: FVarIdHashSet) -> FVarIdHashSet {
+        crate::lcnf::basic::collect_type(&e, s)
+    }
+
+    /// `collectArg`.
+    pub fn collect_arg(_pu: Purity, arg: Arg, s: FVarIdHashSet) -> FVarIdHashSet {
+        crate::lcnf::basic::collect_arg(&arg, s)
+    }
+
+    /// `collectArgs`.
+    pub fn collect_args(_pu: Purity, args: &LArray<Arg>, s: FVarIdHashSet) -> FVarIdHashSet {
+        crate::lcnf::basic::collect_args(args, s)
+    }
+
+    /// `collectLetValue`.
+    pub fn collect_let_value(_pu: Purity, e: LetValue, s: FVarIdHashSet) -> FVarIdHashSet {
+        crate::lcnf::basic::collect_let_value(&e, s)
+    }
+
+    /// `collectParams`.
+    pub fn collect_params(_pu: Purity, ps: &LArray<Param>, s: FVarIdHashSet) -> FVarIdHashSet {
+        crate::lcnf::basic::collect_params(ps, s)
     }
 }
