@@ -27,6 +27,7 @@ use super::ring_m::{
     check_coeff_dvd, check_max_degree, check_max_steps, get_comm_ring, get_comm_ring_state,
     get_prime, get_term_ring_id_q, has_char, inc_steps, is_field, is_queue_empty, no_zero_divisors,
 };
+use super::semiring_m::expr_denote_as_ring_expr as denote_as_ring_expr;
 use super::semiring_m::{get_comm_semiring, get_semiring_state, get_term_semiring_id_q};
 use super::types::{
     modify_comm_ring_state, non_comm_ring_m_run, non_comm_semiring_m_run, poly_derivation_p,
@@ -43,7 +44,6 @@ use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_m::{get_next_q
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::safe_poly::{
     simp_m_q, spol_m, to_poly_m_q,
 };
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::semiring_m::denote_as_ring_expr;
 use lean_calls::lean::meta::tactic::grind::diseq::mk_diseq_proof;
 use lean_calls::lean::meta::tactic::grind::types::{
     grind_get_generation, grind_internalize, is_eqv, is_inconsistent, push_eq,

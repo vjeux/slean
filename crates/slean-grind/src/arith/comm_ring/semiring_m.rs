@@ -1,7 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/SemiringM.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: `SemiringM`'s semiring records and
-//! solver states, and the semiring of each term. `mkSVarCore` (generic) and
-//! `Expr.denoteAsRingExpr` (through the semiring's `MonadCanon`/function getters) stay Lean's.
+//! solver states, the semiring of each term, and `Expr.denoteAsRingExpr` (the ring operations
+//! through the module's compiled `Sym.Arith` getter specializations). `mkSVarCore` (generic)
+//! stays Lean's.
 //!
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
@@ -151,4 +152,105 @@ pub fn entry_modify_semiring_state(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> R
         SemiringState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))
     });
     Ok(())
+}
+
+lean_obj::import! {
+    /// `Sym.Arith.denoteNum k` at `SemiringM` (the module's specialization).
+    fn denote_num_s(m: &mut SemiringM<'_>, k: lean_obj::Int) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_denoteNum___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__0"(k, m..11);
+    /// `Sym.Arith.getToQFn` at `SemiringM`.
+    fn get_to_q_fn_s(m: &mut SemiringM<'_>) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_getToQFn___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__2"(m..11);
+    /// `Sym.Arith.getAddFn` at `SemiringM`.
+    fn get_add_fn_s(m: &mut SemiringM<'_>) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_getAddFn___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__3"(m..11);
+    /// `Sym.Arith.getMulFn` at `SemiringM`.
+    fn get_mul_fn_s(m: &mut SemiringM<'_>) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_getMulFn___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__4"(m..11);
+    /// `Sym.Arith.getPowFn` at `SemiringM`.
+    fn get_pow_fn_s(m: &mut SemiringM<'_>) -> Res<Expr> = "l_Lean_Meta_Sym_Arith_getPowFn___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM_0__Lean_Grind_CommRing_Expr_denoteAsRingExpr_go_spec__5"(m..11);
+}
+
+/// `Expr.denoteAsRingExpr.go e` (private): the semiring expression as a term of the ring it
+/// embeds in (`toQ` on variables, which are internalized with generation `gen`).
+fn denote_as_ring_expr_go(
+    m: &mut SemiringM<'_>,
+    gen_: &Nat,
+    e: &lean_types::init::grind::ring::comm_solver::Expr,
+) -> Res<Expr> {
+    use lean_types::init::grind::ring::comm_solver::ExprView as RExpr;
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringStateApi;
+    match e.view() {
+        RExpr::Num { k } => denote_num_s(m, k.clone()),
+        RExpr::NatCast { k } => denote_num_s(m, lean_obj::Int::of_nat(k)),
+        RExpr::Var { i } => {
+            let to_q = get_to_q_fn_s(m)?;
+            let s = get_semiring_state(m)?;
+            let vars = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
+                s.vars(),
+            );
+            // `vars[x]!`: `default` (with Lean's out-of-bounds panic) past the end.
+            let v = match i
+                .to_small()
+                .and_then(|i| lean_containers::PersistentArrayExt::get(vars, i).cloned())
+            {
+                Some(v) => v,
+                None => lean_calls::init::prelude::panic::<Expr>(
+                    lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                    lean_obj::LString::new(
+                        "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
+                    ),
+                ),
+            };
+            let e = lean_calls::lean::meta::sym::sym_m::share_common(
+                crate::handles::sym(m.inner_mut()),
+                Expr::app(to_q, v),
+            )?;
+            lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+                m.inner_mut(),
+                e.clone(),
+                gen_.clone(),
+                LOption::none(),
+            )?;
+            Ok(e)
+        }
+        RExpr::Add { a, b } => {
+            let f = get_add_fn_s(m)?;
+            let a = denote_as_ring_expr_go(m, gen_, a)?;
+            let b = denote_as_ring_expr_go(m, gen_, b)?;
+            Ok(Expr::app(Expr::app(f, a), b))
+        }
+        RExpr::Mul { a, b } => {
+            let f = get_mul_fn_s(m)?;
+            let a = denote_as_ring_expr_go(m, gen_, a)?;
+            let b = denote_as_ring_expr_go(m, gen_, b)?;
+            Ok(Expr::app(Expr::app(f, a), b))
+        }
+        RExpr::Pow { a, k } => {
+            let f = get_pow_fn_s(m)?;
+            let a = denote_as_ring_expr_go(m, gen_, a)?;
+            Ok(Expr::app(
+                Expr::app(f, a),
+                lean_calls::lean::expr::mk_nat_lit(k.clone()),
+            ))
+        }
+        _ => crate::handles::panic_m(
+            "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM.0.Lean.Grind.CommRing.Expr.denoteAsRingExpr.go Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM:131:39: unreachable code has been reached",
+        ),
+    }
+}
+
+/// `CommRing.Expr.denoteAsRingExpr e gen`: [`denote_as_ring_expr_go`], maximally shared.
+pub fn expr_denote_as_ring_expr(
+    m: &mut SemiringM<'_>,
+    e: lean_types::init::grind::ring::comm_solver::Expr,
+    gen_: Nat,
+) -> Res<Expr> {
+    let r = denote_as_ring_expr_go(m, &gen_, &e)?;
+    lean_calls::lean::meta::sym::sym_m::share_common(crate::handles::sym(m.inner_mut()), r)
+}
+
+/// `Expr.denoteAsRingExpr.go`'s C entry signature.
+pub fn entry_denote_as_ring_expr_go(
+    m: &mut SemiringM<'_>,
+    gen_: Nat,
+    e: lean_types::init::grind::ring::comm_solver::Expr,
+) -> Res<Expr> {
+    denote_as_ring_expr_go(m, &gen_, &e)
 }
