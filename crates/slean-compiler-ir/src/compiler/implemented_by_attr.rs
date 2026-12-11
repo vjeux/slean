@@ -102,7 +102,7 @@ pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
 
 /// `withoutExporting x` in `CoreM` (`withExporting (isExporting := false)`): the environment
 /// updates are skipped when they would be no-ops.
-fn without_exporting<T>(
+pub(crate) fn without_exporting<T>(
     m: &mut CoreM<'_>,
     k: impl FnOnce(&mut CoreM<'_>) -> Result<T, Exception>,
 ) -> Result<T, Exception> {

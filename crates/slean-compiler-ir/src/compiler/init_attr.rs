@@ -174,3 +174,219 @@ pub fn get_regular_init_attr_mod_idxs(env: &LeanEnvironment) -> LArray<Nat> {
     }
     LArray::from_vec(idxs)
 }
+
+// Startup code (the module's `builtin_initialize` blocks and the attribute they register).
+
+/// `registerInitAttrUnsafe` (`@[implemented_by]` of `registerInitAttrInner`, which
+/// `registerInitAttr` calls): an `[init]`-style attribute, `preserveOrder := true` so that `[init]`
+/// runs in declaration order.
+pub fn register_init_attr_unsafe(
+    attr_name: Name,
+    run_after_import: bool,
+    r: Name,
+) -> Result<ParametricAttribute<Name>, IoError> {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImplCore, AttributeImplCoreApi as _,
+        ParametricAttributeImpl, ParametricAttributeImplApi as _,
+    };
+    let core = AttributeImplCore::mk(
+        r,
+        attr_name,
+        LString::new("initialization procedure for global references"),
+        AttributeApplicationTime::AfterTypeChecking,
+    );
+    let r#impl = ParametricAttributeImpl::mk(
+        core,
+        register_init_attr_get_param().into_obj(),
+        register_init_attr_after_set().into_obj(),
+        true,
+        register_init_attr_filter_export(run_after_import as u8, 1).into_obj(),
+    );
+    lean_calls::lean::attributes::register_parametric_attribute(crate::shared(r#impl))
+}
+
+/// `registerInitAttrUnsafe`'s `getParam` body (under `withoutExporting`, see
+/// [`register_init_attr_unsafe_lam_1`]): the initialization function an `[init f]` names, whose
+/// type must be `IO` of the declaration's type, or `Name.anonymous` for an `IO Unit` declaration
+/// without one.
+pub fn register_init_attr_unsafe_lam_0(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Obj,
+    stx: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::declaration::{ConstantInfo, ConstantValApi as _};
+    let decl = init_attr_get_const_info(m, Name::from_obj(decl_name))?;
+    let decl_type = lean_calls::lean::declaration::to_constant_val(&decl)
+        .r#type()
+        .clone();
+    let ident = lean_calls::lean::attributes::get_ident_q(
+        m,
+        lean_types::init::prelude::Syntax::from_obj(stx),
+    )?;
+    match ident.get().cloned() {
+        Some(init_fn_stx) => {
+            let init_fn_name =
+                lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                    m,
+                    init_fn_stx,
+                    LOption::none(),
+                )?;
+            let init_decl: ConstantInfo = init_attr_get_const_info(m, init_fn_name.clone())?;
+            let init_type = lean_calls::lean::declaration::to_constant_val(&init_decl)
+                .r#type()
+                .clone();
+            match get_io_type_arg(&init_type) {
+                None => {
+                    let msg = slean_core::m!(
+                        "initialization function `",
+                        init_fn_name,
+                        "` must have type of the form `IO <type>`"
+                    );
+                    crate::throw_error(m, msg)
+                }
+                Some(init_type_arg) => {
+                    if lean_calls::lean::expr::eqv(&decl_type, init_type_arg) {
+                        Ok(init_fn_name.into_obj())
+                    } else {
+                        let msg = slean_core::m!(
+                            "initialization function `",
+                            init_fn_name,
+                            "` type mismatch"
+                        );
+                        crate::throw_error(m, msg)
+                    }
+                }
+            }
+        }
+        None => {
+            if is_io_unit(&decl_type) {
+                Ok(Name::anonymous().into_obj())
+            } else {
+                let msg = slean_core::m!("initialization function must have type `IO Unit`");
+                crate::throw_error(m, msg)
+            }
+        }
+    }
+}
+
+/// `registerInitAttrUnsafe`'s `getParam`: [`register_init_attr_unsafe_lam_0`] under
+/// `withoutExporting`.
+pub fn register_init_attr_unsafe_lam_1(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Obj,
+    stx: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    crate::compiler::implemented_by_attr::without_exporting(m, |m| {
+        register_init_attr_unsafe_lam_0(m, decl_name, stx)
+    })
+}
+
+/// `registerInitAttrUnsafe`'s `afterSet`, the default `fun _ _ => pure ()`.
+pub fn register_init_attr_unsafe_lam_2(
+    _m: &mut lean_types::monad::CoreM<'_>,
+    _decl_name: &Obj,
+    _value: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    Ok(Obj::boxed(0))
+}
+
+/// `registerInitAttrUnsafe`'s `filterExport := fun env declName _ => !runAfterImport ||
+/// isMarkedMeta env declName` (`t` is the lifted `true`).
+pub fn register_init_attr_unsafe_lam_3(
+    run_after_import: u8,
+    t: u8,
+    env: Obj,
+    decl_name: Obj,
+    _param: &Obj,
+) -> u8 {
+    if run_after_import == 0 {
+        t
+    } else {
+        crate::compiler::meta_attr::is_marked_meta(
+            LeanEnvironment::from_obj(env),
+            Name::from_obj(decl_name),
+        ) as u8
+    }
+}
+
+/// `builtin_initialize interpretedModInits : IO.Ref NameSet ← IO.mkRef {}`: its `initFn`.
+pub fn init_fn_interpreted_mod_inits() -> Result<Obj, IoError> {
+    let empty = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+        .get()
+        .clone()
+        .into_obj();
+    Ok(lean_obj::monad::LeanRef::<Obj>::alloc(empty)
+        .as_obj()
+        .clone())
+}
+
+slean_core::static_name! {
+    INIT = "init";
+    BUILTIN_INIT = "builtin_init";
+    LEAN_REGULAR_INIT_ATTR = "Lean.regularInitAttr";
+    LEAN_BUILTIN_INIT_ATTR = "Lean.builtinInitAttr";
+}
+
+// `builtin_initialize regularInitAttr : ParametricAttribute Name ← registerInitAttr `init true`
+// (`ref := decl_name%`): its `initFn`, and its `@[builtin_doc]` (the doc string below, the
+// declaration's ranges).
+/// Registers an initialization procedure. Initialization procedures are run in files that import the
+/// file they are defined in.
+///
+/// This attribute comes in two kinds: Without arguments, the tagged declaration should have type
+/// `IO Unit` and are simply run during initialization. With a declaration name as a argument, the
+/// tagged declaration should be an opaque constant and the provided declaration name an action in `IO`
+/// that returns a value of the type of the tagged declaration. Such initialization procedures store
+/// the resulting value and make it accessible through the tagged declaration.
+///
+/// The `initialize` command should usually be preferred over using this attribute directly.
+#[lean_obj::builtin_doc(
+    decl = "Lean.regularInitAttr",
+    lean_src = "Lean/Compiler/InitAttr.lean:88",
+    doc,
+    range = "88:0-101:91",
+    selection = "101:19-101:34"
+)]
+pub fn init_fn_regular_init_attr() -> Result<ParametricAttribute<Name>, IoError> {
+    register_init_attr_unsafe(
+        INIT.get().clone(),
+        true,
+        LEAN_REGULAR_INIT_ATTR.get().clone(),
+    )
+}
+
+// `builtin_initialize builtinInitAttr : ParametricAttribute Name ← registerInitAttr `builtin_init
+// false`: its `initFn`, and its `@[builtin_doc]`.
+/// Registers a builtin initialization procedure.
+///
+/// This attribute is used internally to define builtin initialization procedures for bootstrapping and
+/// should not be used otherwise.
+#[lean_obj::builtin_doc(
+    decl = "Lean.builtinInitAttr",
+    lean_src = "Lean/Compiler/InitAttr.lean:103",
+    doc,
+    range = "103:0-110:100",
+    selection = "110:19-110:34"
+)]
+pub fn init_fn_builtin_init_attr() -> Result<ParametricAttribute<Name>, IoError> {
+    register_init_attr_unsafe(
+        BUILTIN_INIT.get().clone(),
+        false,
+        LEAN_BUILTIN_INIT_ATTR.get().clone(),
+    )
+}
+
+/// `registerInitAttr`'s `ref := by exact decl_name%`: the auto-parameter's tactic block, a
+/// compiled constant (own constant, spec 002 FR16).
+pub fn register_init_attr_auto_1() -> lean_types::init::prelude::Syntax {
+    crate::decl_name_auto_param()
+}
+
+lean_obj::import! {
+    /// `getConstInfo` at `CoreM`, as compiled `registerInitAttrUnsafe` specializes it.
+    fn init_attr_get_const_info(m: &mut lean_types::monad::CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> =
+        "l_Lean_getConstInfo___at___00Lean_registerInitAttrUnsafe_spec__0"(c, m..2);
+    pap fn register_init_attr_get_param() -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__1___boxed" / 5;
+    pap fn register_init_attr_after_set() -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__2___boxed" / 5;
+    pap fn register_init_attr_filter_export(run_after_import: u8, t: u8) -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__3___boxed" / 5;
+}
