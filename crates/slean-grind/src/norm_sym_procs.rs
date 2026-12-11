@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/NormSymProcs.lean`: the simprocs of
 //! grind's normalizer on the `Sym` simplifier: `eraseMData`, `preMatchCond`, `simpEq` (with
-//! `isBoolEqTarget`), `simpDIte`, `pushNot`, `simpOr` and `simpExists`. `simpMatchDiscrsOnly`,
-//! `reduceCtorEq` and `simpForall` stay Lean's.
+//! `isBoolEqTarget`), `simpDIte`, `pushNot`, `simpOr`, `simpExists`, `reduceCtorEq` and
+//! `isForallOrNot?`. `simpMatchDiscrsOnly` and `simpForall` stay Lean's.
 //!
 //! Terms are built shared (`Sym.Internal`'s `mkConstS`, `mkAppS`, …). Safe code over lean-types
 //! handles (`Sym.Simp`'s `SimpM`); entries from export!.
@@ -598,4 +598,77 @@ pub fn simp_exists(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         }
     }
     Ok(rfl())
+}
+
+name! {
+    H_NAME = "h",
+    A_NAME = "a",
+}
+
+/// `reduceCtorEq e`: `c₁ … = c₂ …` for distinct constructors `c₁` and `c₂` is `False`, by
+/// `noConfusion`. Only `mkEqFalse'` runs under `withDefault` (the nested actions run first).
+pub fn reduce_ctor_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    use lean_calls::lean::meta::app_builder::{mk_eq_false_prime, mk_no_confusion};
+    use lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q;
+    use lean_types::init::meta_types::TransparencyMode;
+    use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
+    use slean_meta::basic::MetaOps;
+    let (f, a) = spine(&e);
+    let Some([_, lhs, rhs]) = app_of(&f, &a, EQ.get(), 3) else {
+        return Ok(rfl());
+    };
+    let (lhs, rhs) = (lhs.clone(), rhs.clone());
+    let Some(c1) = is_constructor_app_q(meta(d), lhs)?.get().cloned() else {
+        return Ok(rfl());
+    };
+    let Some(c2) = is_constructor_app_q(meta(d), rhs)?.get().cloned() else {
+        return Ok(rfl());
+    };
+    if c1.to_constant_val().name() == c2.to_constant_val().name() {
+        return Ok(rfl());
+    }
+    let h = meta(d).with_local_decl(H_NAME.get().clone(), BinderInfo::Default, e, |m, h| {
+        let nc = mk_no_confusion(m, konst(FALSE.get(), List::nil()), h.clone())?;
+        let lam = slean_meta::binding::mk_lambda_fvars(
+            m,
+            &LArray::from_vec(vec![h]),
+            nc,
+            false,
+            true,
+            false,
+            true,
+            BinderInfo::Implicit,
+        )?;
+        m.with_transparency(TransparencyMode::Default, |m| mk_eq_false_prime(m, lam))
+    })?;
+    let fls = get_false_expr(sym(d))?;
+    Ok(step_done(fls, h))
+}
+
+/// `isForallOrNot? e` (private): a `∀`'s binder name, domain and body, or `¬ p` as `a : p` to
+/// `False`.
+pub fn is_forall_or_not_q(
+    e: &Expr,
+) -> lean_types::Option<lean_types::Prod<Name, lean_types::Prod<Expr, Expr>>> {
+    use lean_types::ProdApi;
+    if let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        ..
+    } = e.view()
+    {
+        return lean_types::Option::some(lean_types::Prod::new(
+            binder_name.clone(),
+            lean_types::Prod::new(binder_type.clone(), body.clone()),
+        ));
+    }
+    let (f, a) = spine(e);
+    if app_of(&f, &a, NOT.get(), 1).is_some() {
+        return lean_types::Option::some(lean_types::Prod::new(
+            A_NAME.get().clone(),
+            lean_types::Prod::new(a[0].clone(), konst(FALSE.get(), List::nil())),
+        ));
+    }
+    lean_types::Option::none()
 }
