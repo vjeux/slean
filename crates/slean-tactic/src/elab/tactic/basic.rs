@@ -941,9 +941,8 @@ pub fn eval(
                         f.call(t, vec![stx.clone().into_obj()])
                             .map_err(Exception::from_obj)?;
                         if !eval_fn.is_builtin() {
-                            slean_env::extra_mod_uses::record_extra_mod_use_from_decl(
-                                t, &decl_name, true,
-                            )?;
+                            // TacticM's `modifyEnv` is MetaM's: the Meta cache is reset too.
+                            record_extra_mod_use_from_decl(t, &decl_name, true)?;
                         }
                         Ok(())
                     })
