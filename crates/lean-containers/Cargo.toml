@@ -1,0 +1,14 @@
+[package]
+name = "lean-containers"
+description = "Lean's containers (PersistentHashMap/Set, Std.HashMap/Set) as safe Rust over Lean's own objects (SAFETY.md tier 3): the same nodes and buckets as Lean's compiled code, updated in place when exclusive; no unsafe code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+
+[dev-dependencies]
+slean-rt = { path = "../slean-rt", features = ["abi"] }

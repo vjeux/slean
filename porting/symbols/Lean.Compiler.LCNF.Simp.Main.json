@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.Simp.Main", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Simp.Main","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_Simp_Main"},
+{"boxed":"l_Lean_Compiler_LCNF_Simp_simp___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Simp.simp","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Simp_simp"}
+]}

@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Linear.Types", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Arith.Linear.Types","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean_hash___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean.hash","form":"call","modules":1,"references":3,"symbol":"l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean_hash"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean_hash___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean.hash","form":"call","modules":2,"references":6,"symbol":"l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean_hash"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Arith.Linear.instInhabitedStruct.default","form":"global","modules":3,"references":4,"symbol":"l_Lean_Meta_Grind_Arith_Linear_instInhabitedStruct_default"},
+{"boxed":null,"by_library":{"Lean":50},"decl":"Lean.Meta.Grind.Arith.Linear.linearExt","form":"global","modules":15,"references":50,"symbol":"l_Lean_Meta_Grind_Arith_Linear_linearExt"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.IR.Checker", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.IR.Checker","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_IR_Checker"},
+{"boxed":"l_Lean_IR_checkDecls___boxed","by_library":{"Lean":1},"decl":"Lean.IR.checkDecls","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_checkDecls"}
+]}

@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.HaveTelescope", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.HaveTelescope","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_HaveTelescope"},
+{"boxed":"l_Lean_Meta_HaveTelescopeInfo_computeFixedUsed___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.HaveTelescopeInfo.computeFixedUsed","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_HaveTelescopeInfo_computeFixedUsed"},
+{"boxed":"l_Lean_Meta_getHaveTelescopeInfo___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.getHaveTelescopeInfo","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getHaveTelescopeInfo"},
+{"boxed":"l_Lean_Meta_zetaUnused___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.zetaUnused","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_zetaUnused"},
+{"boxed":"l___private_Lean_Meta_HaveTelescope_0__Lean_Meta_SimpHaveResult_toResult___boxed","by_library":{"Lean":3},"decl":"_private.Lean.Meta.HaveTelescope.0.Lean.Meta.SimpHaveResult.toResult","form":"call","modules":1,"references":3,"symbol":"l___private_Lean_Meta_HaveTelescope_0__Lean_Meta_SimpHaveResult_toResult"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"_private.Lean.Meta.HaveTelescope.0.Lean.Meta.instInhabitedSimpHaveResult","form":"global","modules":1,"references":1,"symbol":"l___private_Lean_Meta_HaveTelescope_0__Lean_Meta_instInhabitedSimpHaveResult"}
+]}

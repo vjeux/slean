@@ -1,0 +1,227 @@
+//! Hand-written ports of the grammar constants `cargo xtask grammar-gen` does not generate (a
+//! function value, a lambda or a structure literal in their definitions), from Lean v4.36.0's
+//! `src/Lean/Parser/Term/Basic.lean`, `src/Lean/Parser/Term.lean` and `src/Lean/Parser/Command.lean`
+//! (Copyright Microsoft Corporation, Apache 2.0). Each builds the parser compiled Lean's
+//! initializer builds, with the same closures (`paps`).
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LString, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::parser::types::{Parser, ParserApi, ParserInfo, ParserInfoApi};
+use lean_types::prelude::*;
+
+mod paps {
+    lean_obj::import! {
+        pub pap fn is_ident() -> lean_obj::closure::Closure = "l_Lean_Parser_Term_isIdent___boxed" / 1;
+        pub pap fn is_ident_or_dot_ident_or_proj() -> lean_obj::closure::Closure = "l_Lean_Parser_Term_isIdentOrDotIdentOrProj___boxed" / 1;
+        pub pap fn skip_until_lam_2() -> lean_obj::closure::Closure = "l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntil___lam__2___boxed" / 1;
+        pub pap fn skip_until_ws_or_delim_lam_0() -> lean_obj::closure::Closure = "l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntilWsOrDelim___lam__0___boxed" / 1;
+        pub pap fn decl_id_lam_0(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_Command_declId___lam__0___boxed" / 2;
+        pub pap fn comment_body_fn() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_commentBodyFn" / 2;
+        pub pap fn verso_comment_body_fn() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_versoCommentBodyFn" / 2;
+        pub pap fn verso_comment_body_lam_0(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_Command_versoCommentBody___lam__0" / 2;
+    }
+}
+
+use lean_calls::lean::parser::basic as pb;
+use lean_calls::lean::parser::extra as px;
+
+/// A `Name` literal.
+fn name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+fn s(x: &str) -> LString {
+    LString::new(x)
+}
+
+/// `_private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.binderDefaultM := binderDefault`.
+pub fn binder_default_m() -> Parser {
+    crate::term_basic::term_binder_default()
+}
+
+/// `Lean.Parser.Term.namedPattern`: `trailing_parser checkStackTop isIdent "expected preceding
+/// identifier" >> checkNoWsBefore "no space before '@'" >> "@" >> optional (atomic (Term.ident >> ":"))
+/// >> termParser maxPrec`.
+pub fn term_named_pattern() -> Parser {
+    let body = pb::andthen(
+        pb::check_stack_top(
+            paps::is_ident().into_obj(),
+            s("expected preceding identifier"),
+        ),
+        pb::andthen(
+            pb::check_no_ws_before(s("no space before '@'")),
+            pb::andthen(
+                pb::symbol(s("@")),
+                pb::andthen(
+                    px::optional(pb::atomic(pb::andthen(
+                        crate::term::term_ident(),
+                        pb::symbol(s(":")),
+                    ))),
+                    pb::term_parser(Nat::small(1024)),
+                ),
+            ),
+        ),
+    );
+    pb::trailing_node(
+        name(&["Lean", "Parser", "Term", "namedPattern"]),
+        Nat::small(1024),
+        Nat::small(0),
+        body,
+    )
+}
+
+/// `Lean.Parser.Term.explicitUniv`: `trailing_parser checkStackTop isIdentOrDotIdentOrProj
+/// "expected preceding identifier" >> explicitUnivSuffix`.
+pub fn term_explicit_univ() -> Parser {
+    let body = pb::andthen(
+        pb::check_stack_top(
+            paps::is_ident_or_dot_ident_or_proj().into_obj(),
+            s("expected preceding identifier"),
+        ),
+        crate::term::term_explicit_univ_suffix(),
+    );
+    pb::trailing_node(
+        name(&["Lean", "Parser", "Term", "explicitUniv"]),
+        Nat::small(1024),
+        Nat::small(0),
+        body,
+    )
+}
+
+/// `_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWs := skipUntil Char.isWhitespace`.
+pub fn skip_until_ws() -> Parser {
+    lean_calls::lean::parser::command::skip_until(paps::skip_until_lam_2().into_obj())
+}
+
+/// `_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWsOrDelim`: `skipUntil` until
+/// whitespace or one of `()`, `:`, `{}`, `|`.
+pub fn skip_until_ws_or_delim() -> Parser {
+    lean_calls::lean::parser::command::skip_until(paps::skip_until_ws_or_delim_lam_0().into_obj())
+}
+
+/// `Lean.Parser.Command.declId`: `leading_parser ident >> optional (checkNoWsBefore "no space before
+/// '.{'" >> ".{" >> sepBy1 (recover ident (skipUntil (fun c => c.isWhitespace || c ∈ [',', '}'])))
+/// ", " >> "}")`.
+pub fn command_decl_id() -> Parser {
+    let k = name(&["Lean", "Parser", "Command", "declId"]);
+    let ident = || lean_calls::lean::parser::extra::IDENT.get().clone();
+    // the compiled closure's fixed argument is `true`, the value of `c.isWhitespace ||` (4.36's
+    // `declId._lam_0` keeps `[',', '}']` as a closed term of its own)
+    let recover_to = lean_calls::lean::parser::command::skip_until(
+        paps::decl_id_lam_0(Obj::boxed(1)).into_obj(),
+    );
+    let univs = pb::andthen(
+        pb::check_no_ws_before(s("no space before '.{'")),
+        pb::andthen(
+            pb::symbol(s(".{")),
+            pb::andthen(
+                pb::sep_by1(
+                    pb::recover(ident(), recover_to),
+                    s(", "),
+                    pb::symbol(s(", ")),
+                    false,
+                ),
+                pb::symbol(s("}")),
+            ),
+        ),
+    );
+    let body = pb::andthen(ident(), px::optional(univs));
+    lean_calls::lean::parser::types::with_cache(
+        k.clone(),
+        pb::with_antiquot(
+            pb::mk_antiquot(s("declId"), k.clone(), true, false),
+            pb::leading_node(k, Nat::small(1024), body),
+        ),
+    )
+}
+
+/// The default `ParserInfo` (`{}`): identity collectors and unknown first tokens, as epsilonInfo's
+/// collectors.
+fn default_info() -> ParserInfo {
+    let eps = lean_calls::lean::parser::basic::EPSILON_INFO.get();
+    ParserInfo::mk(
+        eps.collect_tokens().clone(),
+        eps.collect_kinds().clone(),
+        lean_types::lean::parser::types::FirstTokens::unknown(),
+    )
+}
+
+/// `Lean.Parser.Command.commentBody`: `node `Lean.Parser.Command.commentBody { fn := commentBodyFn }`.
+pub fn command_comment_body() -> Parser {
+    pb::node(
+        name(&["Lean", "Parser", "Command", "commentBody"]),
+        Parser::mk(default_info(), paps::comment_body_fn().into_obj()),
+    )
+}
+
+/// `Lean.Parser.Command.versoCommentBody`: `node `Lean.Parser.Command.versoCommentBody { info, fn :=
+/// versoCommentBodyFn }`, where `info` is `Doc.Parser.documentInfo` collecting
+/// `Doc.parseFailureKind` too (compiled Lean's lambda over documentInfo's collectKinds).
+pub fn command_verso_comment_body() -> Parser {
+    let doc = lean_calls::lean::doc_string::parser::DOCUMENT_INFO
+        .get()
+        .clone();
+    let info = ParserInfo::mk(
+        doc.collect_tokens().clone(),
+        paps::verso_comment_body_lam_0(doc.collect_kinds().clone()).into_obj(),
+        doc.first_tokens().clone(),
+    );
+    pb::node(
+        name(&["Lean", "Parser", "Command", "versoCommentBody"]),
+        Parser::mk(info, paps::verso_comment_body_fn().into_obj()),
+    )
+}
+
+/// Port entries of the lambdas Lean.Parser.Command's and Lean.Parser.Term's parsers close over
+/// (src/Lean/Parser/Command.lean, src/Lean/Parser/Term.lean), so their closures are native.
+pub mod aux_lams {
+    /// `Char.isWhitespace`: space, tab, carriage return, line feed.
+    fn is_whitespace(c: u32) -> bool {
+        c == 32 || c == 9 || c == 13 || c == 10
+    }
+
+    /// `skipUntil._lam_2`: `Char.isWhitespace` (its `takeWhileFn`'s predicate).
+    pub fn skip_until_lam_2(c: u32) -> u8 {
+        is_whitespace(c) as u8
+    }
+
+    /// `skipUntilWsOrDelim._lam_0`: `fun c => c.isWhitespace || c == '(' || c == ')' || c == ':'
+    /// || c == '{' || c == '}' || c == '|'`.
+    pub fn skip_until_ws_or_delim_lam_0(c: u32) -> u8 {
+        (is_whitespace(c)
+            || [b'(', b')', b':', b'{', b'}', b'|']
+                .iter()
+                .any(|&d| c == d as u32)) as u8
+    }
+
+    /// `declId._lam_0`: `fun c => c.isWhitespace || c ∈ [',', '}']`, the closure's `true` passed
+    /// as `x`.
+    pub fn decl_id_lam_0(x: u8, c: u32) -> u8 {
+        if is_whitespace(c) {
+            x
+        } else {
+            (c == b',' as u32 || c == b'}' as u32) as u8
+        }
+    }
+
+    /// `versoCommentBody._lam_0`: `(Doc.Parser.documentInfo.collectKinds · |>.insert
+    /// Doc.parseFailureKind)`, `collectKinds` captured.
+    pub fn verso_comment_body_lam_0(
+        collect_kinds: lean_obj::Obj,
+        x: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        use lean_obj::Value as _;
+        let s = lean_obj::closure::Closure::from_obj(collect_kinds).apply1(x);
+        lean_calls::lean::parser::types::insert(
+            lean_obj::Value::from_obj(s),
+            lean_calls::lean::doc_string::syntax::PARSE_FAILURE_KIND
+                .get()
+                .clone(),
+        )
+        .into_obj()
+    }
+}

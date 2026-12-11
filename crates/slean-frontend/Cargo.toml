@@ -1,0 +1,41 @@
+[package]
+name = "slean-frontend"
+description = "Lean's frontend running on slean's runtime, kernel, IR engine and database"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-ir = { path = "../slean-ir", features = ["capi"] }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-image = { path = "../slean-image" }
+slean-meta = { path = "../slean-meta" }
+slean-core = { path = "../slean-core" }
+slean-elab = { path = "../slean-elab" }
+slean-elab-do = { path = "../slean-elab-do" }
+slean-elab-decl = { path = "../slean-elab-decl" }
+slean-lean-core = { path = "../slean-lean-core" }
+slean-kernel-lean = { path = "../slean-kernel-lean" }
+slean-grind = { path = "../slean-grind" }
+slean-grind-elab = { path = "../slean-grind-elab" }
+slean-sym = { path = "../slean-sym" }
+slean-doc = { path = "../slean-doc" }
+slean-olean-abi = { path = "../slean-olean-abi" }
+slean-parser = { path = "../slean-parser" }
+slean-grammar = { path = "../slean-grammar" }
+slean-pp = { path = "../slean-pp" }
+slean-linter = { path = "../slean-linter" }
+slean-tactic = { path = "../slean-tactic" }
+slean-tactic-meta = { path = "../slean-tactic-meta" }
+slean-tactic-do = { path = "../slean-tactic-do" }
+slean-meta-match = { path = "../slean-meta-match" }
+slean-simp = { path = "../slean-simp" }
+slean-compiler = { path = "../slean-compiler" }
+slean-server = { path = "../slean-server" }
+slean-compiler-ir = { path = "../slean-compiler-ir" }
+slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

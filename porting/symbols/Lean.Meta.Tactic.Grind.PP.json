@@ -1,0 +1,10 @@
+{"module": "Lean.Meta.Tactic.Grind.PP", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.Grind.PP","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_Grind_PP"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_pp_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.pp?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_pp_x3f"},
+{"boxed":"l_Lean_Meta_Grind_Goal_ppState___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Goal.ppState","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Goal_ppState"},
+{"boxed":"l_Lean_Meta_Grind_goalToMessageData___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.goalToMessageData","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_goalToMessageData"},
+{"boxed":"l_Lean_Meta_Grind_isSupportApp___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.isSupportApp","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_isSupportApp"},
+{"boxed":"l_Lean_Meta_Grind_ppENodeRef___redArg___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.Grind.ppENodeRef._redArg","form":"call","modules":1,"references":7,"symbol":"l_Lean_Meta_Grind_ppENodeRef___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Grind.ppEqc","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_ppEqc"},
+{"boxed":"l_Lean_Meta_Grind_ppExprArray___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.ppExprArray","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_ppExprArray"}
+]}

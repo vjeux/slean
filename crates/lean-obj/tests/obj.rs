@@ -1,0 +1,441 @@
+//! Tests of lean-obj's checked core (SAFETY.md section 3), on slean-rt alone.
+
+// The runtime functions on the safe API, whose C entries the inline arithmetic calls.
+use lean_obj::{LArray, LString, Obj, Value};
+use slean_rt_full as _;
+
+// Init is not linked: the runtime's panic path needs this symbol.
+#[unsafe(no_mangle)]
+pub extern "C" fn lean_io_eprintln(
+    _s: *mut slean_rt::lean::lean_object,
+) -> *mut slean_rt::lean::lean_object {
+    slean_rt::lean::lean_box(0)
+}
+
+#[test]
+fn ctor_fields_and_scalars_are_checked() {
+    let a = LString::new("a").into_obj();
+    let b = Obj::boxed(7);
+    let o = Obj::new_ctor(3, [a, b], 9)
+        .u8(8, 42)
+        .u64(0, 1 << 40)
+        .finish();
+    let c = o.ctor().expect("a constructor");
+    assert_eq!((c.tag(), c.num_objs()), (3, 2));
+    assert!(c.has_shape(2, 9));
+    assert!(!c.has_shape(1, 0));
+    assert_eq!(LString::cast_ref(c.field(0)).as_str(), "a");
+    assert_eq!(c.field(1).unbox(), Some(7));
+    assert_eq!((c.u8(8), c.u64(0)), (42, 1 << 40));
+    assert!(Obj::boxed(1).ctor().is_none());
+}
+
+#[test]
+#[should_panic(expected = "field 2 of a constructor with 2 fields")]
+fn out_of_range_fields_panic() {
+    let o = Obj::new_ctor(0, [Obj::boxed(1), Obj::boxed(2)], 0).finish();
+    let _ = o.ctor().unwrap().field(2);
+}
+
+#[test]
+#[should_panic(expected = "scalar bytes")]
+fn out_of_range_scalars_panic() {
+    let o = Obj::new_ctor(0, [], 8).finish();
+    let _ = o.ctor().unwrap().u64(8);
+}
+
+/// spec 003 FR4: constructors take exactly their arguments' references; make_mut copies a shared
+/// object and leaves the other holder's value unchanged.
+#[test]
+fn make_mut_copies_shared_objects() {
+    let s = LString::new("x").into_obj();
+    let mut o = Obj::new_ctor(1, [s.clone(), Obj::boxed(0)], 0).finish();
+    let shared = o.clone();
+    o.make_mut().unwrap().set(1, Obj::boxed(5));
+    assert_eq!(o.ctor().unwrap().field(1).unbox(), Some(5));
+    assert_eq!(shared.ctor().unwrap().field(1).unbox(), Some(0));
+    assert!(!o.ptr_eq(&shared));
+    drop(shared);
+    // Now exclusive: updated in place.
+    let before = o.addr();
+    o.make_mut().unwrap().set(1, Obj::boxed(6));
+    assert_eq!(o.addr(), before);
+    assert_eq!(LString::cast_ref(o.ctor().unwrap().field(0)).as_str(), "x");
+    drop(o);
+    // The string is still alive through `s`.
+    assert_eq!(LString::cast_ref(&s).as_str(), "x");
+}
+
+#[test]
+fn arrays_push_and_iterate() {
+    let a: LArray<LString> = LArray::from_vec(vec![LString::new("p"), LString::new("q")]);
+    assert_eq!(a.len(), 2);
+    let v: Vec<&str> = a.iter().map(|s| s.as_str()).collect();
+    assert_eq!(v, ["p", "q"]);
+    assert!(a.get(2).is_none());
+}
+
+#[test]
+fn nat_and_int_arithmetic() {
+    use lean_obj::{Int, Nat};
+    let a = Nat::from_u64(u64::MAX);
+    let b = Nat::from_u64(2);
+    let big = a.mul(&b);
+    assert_eq!(big.to_u64(), None);
+    assert_eq!(big.div(&b), a);
+    assert_eq!(a.add(&b).sub(&b), a);
+    assert_eq!(Nat::small(12).gcd(&Nat::small(18)).to_small(), Some(6));
+    assert!(Nat::small(3) < Nat::small(4));
+    let m = Int::from_i64(-7);
+    let d = Int::from_i64(2);
+    assert_eq!(m.ediv(&d).to_i64(), Some(-4));
+    assert_eq!(m.emod(&d).to_i64(), Some(1));
+    assert_eq!(m.div(&d).to_i64(), Some(-3));
+    assert_eq!(m.neg().to_i64(), Some(7));
+    assert_eq!(m.nat_abs().to_small(), Some(7));
+    assert_eq!(m.to_nat().to_small(), Some(0));
+    let huge = Int::of_nat(&big).neg();
+    assert_eq!(huge.to_i64(), None);
+    assert!(huge < m);
+    assert_eq!(Int::from_i64(i64::MIN).to_i64(), Some(i64::MIN));
+    assert_eq!(
+        Int::from_i64(12).gcd(&Int::from_i64(-18)).to_small(),
+        Some(6)
+    );
+}
+
+#[test]
+fn ptr_maps_key_by_identity() {
+    let mut m = lean_obj::PtrMap::new();
+    let a = LString::new("k");
+    let b = LString::new("k");
+    m.insert(a.clone(), 1);
+    assert_eq!(m.get(&a), Some(&1));
+    assert_eq!(m.get(&b), None);
+}
+
+#[test]
+fn numbers_print_in_decimal() {
+    use lean_obj::{Int, Nat};
+    assert_eq!(Nat::small(0).to_string(), "0");
+    assert_eq!(Nat::from_u64(u64::MAX).to_string(), "18446744073709551615");
+    let big = Nat::from_u64(u64::MAX).mul(&Nat::from_u64(u64::MAX));
+    assert_eq!(big.to_string(), "340282366920938463426481119284349108225");
+    let ten18 = Nat::from_u64(1_000_000_000_000_000_000);
+    assert_eq!(
+        ten18.mul(&ten18).to_string(),
+        "1000000000000000000000000000000000000"
+    );
+    assert_eq!(Int::from_i64(-42).to_string(), "-42");
+    assert_eq!(
+        Int::of_nat(&big).neg().to_string(),
+        "-340282366920938463426481119284349108225"
+    );
+}
+
+/// spec 003 FR12: a runtime function that consumes its argument gets an owned reference of its
+/// own, so converting a big number leaves the original alive and shared, not freed twice.
+#[test]
+fn conversions_give_consuming_runtime_functions_their_own_reference() {
+    use lean_obj::{Int, Nat};
+    let big = Nat::from_u64(u64::MAX).mul(&Nat::from_u64(u64::MAX));
+    let i = big.to_int();
+    // A non-negative big integer is the big number itself: two owners now.
+    assert!(!big.as_obj().is_exclusive() || !i.as_obj().ptr_eq(big.as_obj()));
+    let n = i.to_nat();
+    assert!(!i.as_obj().is_exclusive() || !n.as_obj().ptr_eq(i.as_obj()));
+    drop(i);
+    drop(n);
+    assert!(big.as_obj().is_exclusive());
+    assert_eq!(big.to_string(), "340282366920938463426481119284349108225");
+    let _ = Int::from_i64(1);
+}
+
+/// spec 003 FR4: `replicate` holds one reference per slot; `make_mut` copies a shared array
+/// (retaining its elements) and leaves the other holder's array unchanged.
+#[test]
+fn arrays_update_in_place_or_copy() {
+    let s = LString::new("e");
+    let a: LArray<LString> = LArray::replicate(3, s.clone());
+    assert_eq!(a.len(), 3);
+    assert!(a.iter().all(|x| x.as_str() == "e"));
+    let shared = a.clone();
+    let mut b = a;
+    {
+        let mut m = b.make_mut();
+        m.set(1, LString::new("x"));
+        let taken = m.take(2);
+        assert_eq!(taken.as_str(), "e");
+        m.set(2, LString::new("y"));
+        m.push(LString::new("z"));
+        assert_eq!(m.len(), 4);
+        assert_eq!(m.pop().map(|z| z.as_str().to_string()), Some("z".into()));
+    }
+    let got: Vec<&str> = b.iter().map(|x| x.as_str()).collect();
+    assert_eq!(got, ["e", "x", "y"]);
+    let kept: Vec<&str> = shared.iter().map(|x| x.as_str()).collect();
+    assert_eq!(kept, ["e", "e", "e"]);
+    // An exclusive array is updated in place: same object, no copy.
+    let addr = b.as_objs().as_obj().addr();
+    let b = b.set(0, LString::new("w"));
+    assert_eq!(b.as_objs().as_obj().addr(), addr);
+    assert_eq!(b.get(0).unwrap().as_str(), "w");
+    let empty: LArray<LString> = LArray::replicate(0, s);
+    assert!(empty.is_empty());
+}
+
+/// spec 003 FR5: an array read as untyped objects and back checks each element's shape at its
+/// typed read; out-of-bounds updates panic instead of writing.
+#[test]
+#[should_panic(expected = "index 3 of an array of 3 elements")]
+fn array_updates_are_bounds_checked() {
+    let a: LArray<Obj> = LArray::replicate(3, Obj::boxed(5));
+    let mut a: LArray<Obj> = a.as_objs().clone().assume_elems::<Obj>();
+    assert_eq!(a.get(2).and_then(|o| o.unbox()), Some(5));
+    a.make_mut().set(3, Obj::boxed(1));
+}
+
+/// spec 003 FR5: string bytes and lengths; pushes and appends update an exclusive string in
+/// place and copy a shared one, leaving the other holder's value alone.
+#[test]
+fn strings_grow_in_place_or_by_copy() {
+    let s = LString::new("héllo");
+    assert_eq!(s.as_bytes(), "héllo".as_bytes());
+    assert_eq!(s.utf8_len(), 5);
+    let shared = s.clone();
+    let t = s.push('!').append(" wörld");
+    assert_eq!(t.as_str(), "héllo! wörld");
+    assert_eq!(t.utf8_len(), 12);
+    assert_eq!(shared.as_str(), "héllo");
+    let mut u = LString::with_capacity(64);
+    let p = u.as_obj().addr();
+    for c in "abc".chars() {
+        u = u.push(c);
+    }
+    assert_eq!(u.as_str(), "abc");
+    assert_eq!(
+        u.as_obj().addr(),
+        p,
+        "pushes within capacity reuse the exclusive string"
+    );
+    assert_eq!(LString::new("").append("").as_str(), "");
+}
+
+/// spec 003 FR5: scalar arrays: contents, pushes past capacity, copy-on-shared updates.
+#[test]
+fn scalar_arrays() {
+    use lean_obj::{LByteArray, LFloatArray};
+    let a = LByteArray::from_slice(&[1, 2, 3]);
+    let b = a.clone().push(4).push(5);
+    assert_eq!(a.as_slice(), &[1, 2, 3]);
+    assert_eq!(b.as_slice(), &[1, 2, 3, 4, 5]);
+    let mut c = b.clone();
+    c.make_mut()[0] = 9;
+    assert_eq!(c.as_slice(), &[9, 2, 3, 4, 5]);
+    assert_eq!(b.as_slice(), &[1, 2, 3, 4, 5]);
+    let f = LFloatArray::new().push(1.5).push(-2.0);
+    assert_eq!(f.as_slice(), &[1.5, -2.0]);
+    assert_eq!(f.len(), 2);
+}
+
+/// spec 003 FR5: big numbers by their limbs, small ones boxed, agreeing with the runtime's
+/// arithmetic.
+#[test]
+fn nat_limbs_round_trip() {
+    use lean_obj::Nat;
+    assert_eq!(Nat::from_limbs(&[5, 0, 0]).as_obj().unbox(), Some(5));
+    assert!(Nat::from_limbs(&[]).is_zero());
+    assert_eq!(Nat::small(7).limbs(), None);
+    let two64 = Nat::from_limbs(&[0, 1]);
+    assert_eq!(two64, Nat::from_u64(u64::MAX).add(&Nat::small(1)));
+    assert_eq!(two64.limbs(), Some(&[0u64, 1][..]));
+    let big = Nat::from_u64(u64::MAX).mul(&Nat::from_u64(u64::MAX));
+    let again = Nat::from_limbs(big.limbs().unwrap());
+    assert_eq!(again, big);
+    assert_eq!(again.to_string(), "340282366920938463426481119284349108225");
+    assert_eq!(
+        Nat::from_limbs(&[u64::MAX]).to_string(),
+        "18446744073709551615"
+    );
+}
+
+/// spec 003 FR4: fixed-arity applications consume exactly their arguments and keep the closure.
+#[test]
+fn fixed_arity_applications() {
+    use lean_obj::closure::Closure;
+    let cat = Closure::from_fn(2, |args: Vec<Obj>| {
+        let a = LString::cast_ref(&args[0]).as_str().to_string();
+        let b = LString::cast_ref(&args[1]).as_str().to_string();
+        LString::new(&(a + &b)).into_obj()
+    });
+    let x = LString::new("x");
+    let r = cat.apply2(x.clone().into_obj(), LString::new("y").into_obj());
+    assert_eq!(LString::cast_ref(&r).as_str(), "xy");
+    assert!(
+        x.as_obj().is_exclusive(),
+        "the argument's reference was consumed, the caller's kept"
+    );
+    let partial = cat.apply1(LString::new("p").into_obj());
+    let partial = lean_obj::closure::Closure::from_obj(partial);
+    let r = partial.apply1(LString::new("q").into_obj());
+    assert_eq!(LString::cast_ref(&r).as_str(), "pq");
+    let r = cat.apply2(LString::new("a").into_obj(), LString::new("b").into_obj());
+    assert_eq!(LString::cast_ref(&r).as_str(), "ab");
+}
+
+/// spec 003 FR5: Lean's string growth: a shared string is copied with capacity
+/// `(size + extra) * 2`, an exclusive one without room grows to `capacity + size + extra`, and
+/// an ASCII byte is set in place when exclusive.
+#[test]
+fn strings_follow_leans_growth_rules() {
+    let s = LString::new("ab");
+    let shared = s.clone();
+    let t = s.append("cd");
+    assert_eq!(t.as_str(), "abcd");
+    assert_eq!(shared.as_str(), "ab");
+    let u = LString::new("xyz").reserve(10);
+    assert!(u.as_obj().is_exclusive());
+    let p = u.as_obj().addr();
+    let u = u.append("0123456789");
+    assert_eq!(u.as_obj().addr(), p, "the reserved room is used in place");
+    assert_eq!(u.as_str(), "xyz0123456789");
+    let v = u.set_ascii_byte(0, b'X');
+    assert_eq!(v.as_str(), "Xyz0123456789");
+    assert_eq!(v.as_obj().addr(), p);
+    let w = v.clone().set_ascii_byte(1, b'Y');
+    assert_eq!(w.as_str(), "XYz0123456789");
+    assert_eq!(v.as_str(), "Xyz0123456789");
+    assert!(!w.is_marked_linear());
+    let x = LString::new("é").push('ü').push('!');
+    assert_eq!((x.as_str(), x.utf8_len()), ("éü!", 3));
+}
+
+/// spec 003 FR5: big integers by sign and magnitude, small ones boxed, zero unsigned,
+/// agreeing with the runtime's arithmetic.
+#[test]
+fn int_parts_round_trip() {
+    use lean_obj::{Int, Nat};
+    assert_eq!(Int::from_parts(true, &[5]).to_i64(), Some(-5));
+    assert_eq!(Int::from_parts(true, &[0, 0]).to_i64(), Some(0));
+    assert_eq!(Int::from_parts(true, &[0]).parts(), None);
+    assert_eq!(Int::from_i64(-7).parts(), None);
+    let big = Int::of_nat(&Nat::from_u64(u64::MAX).mul(&Nat::from_u64(3))).neg();
+    let (neg, mag) = big.parts().unwrap();
+    assert!(neg);
+    let again = Int::from_parts(neg, mag);
+    assert_eq!(again, big);
+    assert_eq!(again.to_string(), "-55340232221128654845");
+    assert_eq!(Int::from_parts(false, &[1 << 40]).to_i64(), Some(1 << 40));
+    assert_eq!(
+        Int::from_parts(false, &[1 << 40]).parts(),
+        Some((false, &[1u64 << 40][..]))
+    );
+}
+
+/// spec 003 FR5: a task's value is read through a checked handle: `Task.pure` gives a finished
+/// task whose value `get` borrows; a non-task object panics instead of being read as one.
+#[test]
+fn tasks_pure_and_get() {
+    use lean_obj::LTask;
+    let t = LTask::pure(LString::new("done"));
+    assert_eq!(t.get().as_str(), "done");
+    let shared = t.clone();
+    assert_eq!(shared.get().as_str(), "done");
+}
+
+#[test]
+#[should_panic(expected = "not a task")]
+fn a_non_task_is_not_read_as_a_task() {
+    use lean_obj::LTask;
+    let t = LTask::<LString>::from_obj(LString::new("x").into_obj());
+    let _ = t.get();
+}
+
+/// spec 003 FR5: String.markLinear sets the linear bit in place when exclusive, on a copy when
+/// shared (the other holder's string stays unmarked), and copies keep it.
+#[test]
+fn strings_marked_linear() {
+    let s = LString::new("abc");
+    let shared = s.clone();
+    let m = s.mark_linear();
+    assert!(m.is_marked_linear());
+    assert!(!shared.is_marked_linear());
+    let grown = m.append("def");
+    assert!(grown.is_marked_linear(), "growth keeps the mark");
+    assert_eq!(grown.as_str(), "abcdef");
+}
+
+/// spec 003 FR5: pushes onto shared copies of a scalar array grow its capacity from its size, as
+/// the runtime's `lean_byte_array_push` does: 200 pushes, each onto a copy whose original stays
+/// alive, used to double the capacity every time (out of memory by the 60th).
+#[test]
+fn scalar_array_shared_pushes_grow_from_the_size() {
+    use lean_obj::LByteArray;
+    let mut kept = Vec::new();
+    let mut a = LByteArray::from_slice(&[0, 1]);
+    for i in 0..200u8 {
+        kept.push(a.clone());
+        a = a.push(i);
+    }
+    assert_eq!(a.len(), 202);
+    assert_eq!(a.as_slice()[201], 199);
+    assert_eq!(kept[100].len(), 102);
+}
+
+/// spec 002 FR14: a closure built from a Rust function is recognized as one (check mode compares
+/// such closures by arity); other objects are not.
+#[test]
+fn rust_closures_are_recognized() {
+    use lean_obj::closure::{Closure, is_rust_closure};
+    let f = Closure::from_fn(1, |args: Vec<Obj>| args[0].clone());
+    assert!(is_rust_closure(&f.into_obj()));
+    assert!(!is_rust_closure(&Obj::boxed(3)));
+    assert!(!is_rust_closure(&LString::new("closure").into_obj()));
+}
+
+static mut FORCED_SLOT: *mut lean_obj::ffi::lean_object = std::ptr::null_mut();
+
+fn forced_slot() -> &'static *mut lean_obj::ffi::lean_object {
+    // SAFETY: the test's own 'static slot, written only by `force_slot`, before this read.
+    unsafe { &*core::ptr::addr_of!(FORCED_SLOT) }
+}
+
+fn force_slot() {
+    // SAFETY: the test's own slot; a boxed scalar (5) is a valid persistent object.
+    unsafe { FORCED_SLOT = lean_obj::ffi::into_raw(lean_obj::Nat::small(5)) }
+}
+
+/// spec 016 FR22: a global defined in Rust that Rust code reads before its module's initializer
+/// stored it (Parser.Basic's `epsilonInfo`, read by the ported `mkAtomicInfo` that a compiled
+/// closed term calls during the compiled initializer) is computed by its registered forcer
+/// instead of panicking.
+#[test]
+fn a_rust_global_read_before_its_store_is_forced() {
+    use lean_obj::ffi::{Global, register_global_forcer};
+    static G: Global<lean_obj::Nat> = Global::new(forced_slot);
+    register_global_forcer(core::ptr::addr_of!(FORCED_SLOT), force_slot);
+    assert_eq!(*G.get(), lean_obj::Nat::small(5));
+}
+
+/// The 18 arguments of [`a_pap_of_more_than_16_parameters_takes_an_args_array`]'s closure, as
+/// compiled Lean's `___boxed` form takes them above 16: one array of owned boxed objects.
+unsafe extern "C" fn sum18(
+    args: *mut *mut lean_obj::ffi::lean_object,
+) -> *mut lean_obj::ffi::lean_object {
+    // SAFETY: the closure's apply passes its 18 boxed scalars as an array.
+    let s: usize = (0..18).map(|i| unsafe { *args.add(i) } as usize >> 1).sum();
+    ((s << 1) | 1) as *mut lean_obj::ffi::lean_object
+}
+
+/// spec 016 FR21: an `import!` `pap` of more than 16 parameters (grind's 18-parameter MonadMkVar
+/// lambdas) is a closure whose function takes its arguments as one array, as compiled Lean's
+/// `___boxed` form for such a function does; it used to panic at its construction.
+#[test]
+fn a_pap_of_more_than_16_parameters_takes_an_args_array() {
+    // SAFETY: `sum18` takes all 18 arguments, boxed scalars, as one array.
+    let c = unsafe {
+        lean_obj::closure::Closure::pap(sum18 as *const core::ffi::c_void, 18, vec![Obj::boxed(1)])
+    };
+    let r = c.apply((2..=18).map(Obj::boxed).collect());
+    assert_eq!(r.unbox(), Some((1..=18).sum()));
+}
