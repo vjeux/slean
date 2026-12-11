@@ -187,6 +187,20 @@ Lean.PrettyPrinter.Delaborator.OmissionReason.toString = delab_basic::entries::o
 Lean.PrettyPrinter.Delaborator.isShallowExpression = delab_basic::entries::is_shallow_expression
 Lean.PrettyPrinter.Delaborator.shouldOmitExpr = delab_basic::entries::should_omit_expr
 Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.next = delab_basic::entries::hole_iterator_next
+# TopDownAnalyze's startup code (compiler-ir, for tactic-meta: the option and exception-id initFns)
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.4187059859._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.412378933._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_check_instances
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.1112195661._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_type_ascriptions
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.857132795._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_trust_subst
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.563016277._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_trust_of_nat
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.671733626._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_trust_of_scientific
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.2484951916._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_trust_subtype_mk
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.2449300229._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_trust_id
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.3262915106._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_trust_known_fo_type2_type_ho_funs
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.1201310447._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_omit_max
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.4125211731._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_knows_type
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.3687531986._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_explicit_holes
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.198108741._hygCtx._hyg.2 = delab_options::init_fn_analyze_failure_id
 # Delaborator: Metavariable, the first builtins, TopDownAnalyze options, FieldNotation projections, PrettyPrinter.noContext (batch switched on after its landing gate):
 _private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.noContext = pretty_printer::entries::no_context
 Lean.PrettyPrinter.Delaborator.delabBVar = delab_builtins::entries::delab_bvar

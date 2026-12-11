@@ -237,3 +237,71 @@ pub fn get_pp_analysis_block_implicit(x: &Options) -> bool {
 pub fn get_pp_analysis_no_dot(x: &Options) -> bool {
     analysis(x, "noDot")
 }
+
+// Startup code of `Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`: the analysis options'
+// `register_builtin_option` blocks (each `initFn` registers the option and returns it; `ref :=
+// decl_name%`, the option's `Lean.pp.analyze…` constant) and `analyzeFailureId`.
+
+macro_rules! analyze_options {
+    ($($(#[$doc:meta])* $init:ident = [$($part:literal),*], $def:literal, $descr:literal;)*) => {$(
+        $(#[$doc])*
+        pub fn $init() -> Result<LeanOption<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
+            slean_data::data::options::register_builtin_bool_option(
+                slean_core::rt::names::name(&["pp", "analyze" $(, $part)*]),
+                $def,
+                $descr,
+                slean_core::rt::names::name(&["Lean", "pp", "analyze" $(, $part)*]),
+            )
+        }
+    )*};
+}
+
+analyze_options! {
+    /// `register_builtin_option pp.analyze : Bool`.
+    init_fn_pp_analyze = [], false,
+        "(pretty printer analyzer) try to determine annotations sufficient to ensure round-tripping";
+    /// `register_builtin_option pp.analyze.checkInstances : Bool`.
+    init_fn_pp_analyze_check_instances = ["checkInstances"], false,
+        "(pretty printer analyzer) confirm that instances can be re-synthesized";
+    /// `register_builtin_option pp.analyze.typeAscriptions : Bool`.
+    init_fn_pp_analyze_type_ascriptions = ["typeAscriptions"], true,
+        "(pretty printer analyzer) add type ascriptions when deemed necessary";
+    /// `register_builtin_option pp.analyze.trustSubst : Bool`.
+    init_fn_pp_analyze_trust_subst = ["trustSubst"], false,
+        "(pretty printer analyzer) always 'pretend' applications that can delab to ▸ are 'regular'";
+    /// `register_builtin_option pp.analyze.trustOfNat : Bool`.
+    init_fn_pp_analyze_trust_of_nat = ["trustOfNat"], true,
+        "(pretty printer analyzer) always 'pretend' `OfNat.ofNat` applications can elab bottom-up";
+    /// `register_builtin_option pp.analyze.trustOfScientific : Bool`.
+    init_fn_pp_analyze_trust_of_scientific = ["trustOfScientific"], true,
+        "(pretty printer analyzer) always 'pretend' `OfScientific.ofScientific` applications can elab bottom-up";
+    /// `register_builtin_option pp.analyze.trustSubtypeMk : Bool`.
+    init_fn_pp_analyze_trust_subtype_mk = ["trustSubtypeMk"], true,
+        "(pretty printer analyzer) assume the implicit arguments of Subtype.mk can be inferred";
+    /// `register_builtin_option pp.analyze.trustId : Bool`.
+    init_fn_pp_analyze_trust_id = ["trustId"], true,
+        "(pretty printer analyzer) always assume an implicit `fun x => x` can be inferred";
+    /// `register_builtin_option pp.analyze.trustKnownFOType2TypeHOFuns : Bool`.
+    init_fn_pp_analyze_trust_known_fo_type2_type_ho_funs = ["trustKnownFOType2TypeHOFuns"], true,
+        "(pretty printer analyzer) omit higher-order functions whose values seem to be knownType2Type";
+    /// `register_builtin_option pp.analyze.omitMax : Bool`.
+    init_fn_pp_analyze_omit_max = ["omitMax"], true,
+        "(pretty printer analyzer) omit universe `max` annotations (these constraints can actually hurt)";
+    /// `register_builtin_option pp.analyze.knowsType : Bool`.
+    init_fn_pp_analyze_knows_type = ["knowsType"], true,
+        "(pretty printer analyzer) assume the type of the original expression is known";
+    /// `register_builtin_option pp.analyze.explicitHoles : Bool`.
+    init_fn_pp_analyze_explicit_holes = ["explicitHoles"], false,
+        "(pretty printer analyzer) use `_` for explicit arguments that can be inferred";
+}
+
+/// `builtin_initialize analyzeFailureId : InternalExceptionId ← registerInternalExceptionId
+/// `analyzeFailure`: its `initFn`.
+pub fn init_fn_analyze_failure_id() -> Result<
+    lean_types::lean::internal_exception_id::InternalExceptionId,
+    lean_types::init::system::io_error::Error,
+> {
+    lean_calls::lean::internal_exception_id::register_internal_exception_id(
+        lean_obj::Shared::new(slean_core::rt::names::name(&["analyzeFailure"])).into_inner(),
+    )
+}

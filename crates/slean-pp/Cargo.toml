@@ -19,3 +19,5 @@ slean-rt = { path = "../slean-rt" }
 slean-core = { path = "../slean-core" }
 # MetaOps (forallTelescopeReducing, withTransparency, whnf) for the delaborator's parameter kinds.
 slean-meta = { path = "../slean-meta" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
