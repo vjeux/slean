@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 952dace982b5ce64
+//! ports.txt fingerprint: 7bbe0d8365d5c171
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -15070,6 +15070,86 @@ lean_obj::export! {
         fn l_Lake_mkFacetJobConfig(x0: _ O, x1: lean_types::init::prelude::Name, x2: _ O, x3: &lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: _ O, x7: _ O, x8: lean_obj::Obj, x9: bool, x10: bool) -> lean_obj::Obj;
         boxed l_Lake_mkFacetJobConfig___boxed;
         red_arg l_Lake_mkFacetJobConfig___redArg(x1, x4, x5, x8, x9, x10) boxed l_Lake_mkFacetJobConfig___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_util_task_pending;
+    global l_Lake_instMonadTask__lake = crate::util::task::inst_monad_task;
+    port "Lake.instMonadTask_lake._lam_0" = crate::util::task::lam_0 {
+        fn l_Lake_instMonadTask__lake___lam__0(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadTask_lake._lam_1" = crate::util::task::lam_1 {
+        fn l_Lake_instMonadTask__lake___lam__1(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadTask_lake._lam_2" = crate::util::task::lam_2 {
+        fn l_Lake_instMonadTask__lake___lam__2(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadTask_lake._lam_3" = crate::util::task::lam_3 {
+        fn l_Lake_instMonadTask__lake___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadTask_lake._lam_4" = crate::util::task::lam_4 {
+        fn l_Lake_instMonadTask__lake___lam__4(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadTask_lake._lam_5" = crate::util::task::lam_5 {
+        fn l_Lake_instMonadTask__lake___lam__5(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadTask_lake._lam_6" = crate::util::task::lam_6 {
+        fn l_Lake_instMonadTask__lake___lam__6(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instMonadTask__lake___lam__6___boxed;
+    }
+    port "Lake.instMonadTask_lake._lam_7" = crate::util::task::lam_7 {
+        fn l_Lake_instMonadTask__lake___lam__7(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadTask_lake._lam_8" = crate::util::task::lam_8 {
+        fn l_Lake_instMonadTask__lake___lam__8(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadTask_lake._lam_9" = crate::util::task::lam_9 {
+        fn l_Lake_instMonadTask__lake___lam__9(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instMonadTask__lake___lam__9___boxed;
+    }
+    port "Lake.instMonadTask_lake._lam_10" = crate::util::task::lam_10 {
+        fn l_Lake_instMonadTask__lake___lam__10(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lake_instMonadBaseIOTask = crate::util::task::inst_monad_base_io_task;
+    port "Lake.instMonadBaseIOTask._aux_1" = crate::util::task::aux_1 {
+        fn l_Lake_instMonadBaseIOTask___aux__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadBaseIOTask___aux__1___redArg(x2, x3);
+    }
+    port "Lake.instMonadBaseIOTask._aux_3" = crate::util::task::aux_3 {
+        fn l_Lake_instMonadBaseIOTask___aux__3(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadBaseIOTask___aux__3___redArg(x2, x3);
+    }
+    port "Lake.instMonadBaseIOTask._aux_5" = crate::util::task::aux_5 {
+        fn l_Lake_instMonadBaseIOTask___aux__5(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadBaseIOTask___aux__5___redArg(x1);
+    }
+    port "Lake.instMonadBaseIOTask._aux_7" = crate::util::task::aux_7 {
+        fn l_Lake_instMonadBaseIOTask___aux__7(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadBaseIOTask___aux__7___redArg(x2, x3);
+    }
+    port "Lake.instMonadBaseIOTask._aux_7._redArg._lam_0" = crate::util::task::aux_7_lam_0 {
+        fn l_Lake_instMonadBaseIOTask___aux__7___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadBaseIOTask._aux_9" = crate::util::task::aux_9 {
+        fn l_Lake_instMonadBaseIOTask___aux__9(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadBaseIOTask___aux__9___redArg(x2, x3);
+    }
+    port "Lake.instMonadBaseIOTask._aux_11" = crate::util::task::aux_11 {
+        fn l_Lake_instMonadBaseIOTask___aux__11(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadBaseIOTask___aux__11___redArg(x2, x3);
+    }
+    port "Lake.instMonadBaseIOTask._aux_13" = crate::util::task::aux_13 {
+        fn l_Lake_instMonadBaseIOTask___aux__13(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadBaseIOTask___aux__13___redArg(x2, x3);
+    }
+    port "Lake.instInhabitedBaseIOTask" = crate::util::task::inst_inhabited_base_io_task {
+        fn l_Lake_instInhabitedBaseIOTask(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        red_arg l_Lake_instInhabitedBaseIOTask___redArg(x1);
+    }
+    port "Lake.instInhabitedOptionIOTask" = crate::util::task::inst_inhabited_option_io_task {
+        fn l_Lake_instInhabitedOptionIOTask(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        red_arg l_Lake_instInhabitedOptionIOTask___redArg(void) boxed l_Lake_instInhabitedOptionIOTask___redArg___boxed;
     }
 }
 

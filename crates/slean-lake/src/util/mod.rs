@@ -32,5 +32,6 @@ pub mod reservoir;
 pub mod store;
 pub mod store_insts;
 pub mod string;
+pub mod task;
 pub mod url;
 pub mod version;
