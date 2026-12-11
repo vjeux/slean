@@ -1501,3 +1501,5 @@ Lean.Meta.forallTelescopeCompatibleAux = decl_util::forall_telescope_compatible_
 Lean.Meta.forallTelescopeCompatibleAux._redArg = decl_util::forall_telescope_compatible_aux_red_arg (via Lean.Meta.MetaM)
 Lean.Elab.Command.wrapAsyncAsSnapshot._redArg._lam_0 = command::wrap_async_as_snapshot_desc_msg (via Lean.Elab.Command.CommandElabM)
 Lean.Elab.Command.wrapAsyncAsSnapshot._redArg = command::wrap_async_as_snapshot_red_arg (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.mkElabAttribute._redArg._lam_0 = util::mk_elab_attribute_on_added (via Lean.Core.CoreM)
+Lean.Elab.mkElabAttribute._redArg = util::mk_elab_attribute_red_arg

@@ -320,3 +320,56 @@ pub fn mk_macro_attribute_unsafe(
         r#ref,
     )
 }
+
+mod elab_attribute_imports {
+    lean_obj::import! {
+        /// `declareBuiltinDocStringAndRanges declName` (`AttrM`).
+        pub fn declare_builtin_doc_string_and_ranges(m: &mut lean_types::monad::CoreM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_declareBuiltinDocStringAndRanges"(decl_name, m..2);
+        pub pap fn on_added() -> lean_obj::closure::Closure = "l_Lean_Elab_mkElabAttribute___redArg___lam__0___boxed" / 6;
+        pub pap fn eval_key(parser_namespace: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_mkElabAttribute___redArg___lam__1___boxed" / 6;
+    }
+}
+
+/// The `onAdded` of `mkElabAttribute`'s attributes (its `_lam_0`): a builtin elaborator's doc
+/// string and ranges are declared.
+pub fn mk_elab_attribute_on_added(
+    m: &mut lean_types::monad::CoreM<'_>,
+    builtin: u8,
+    decl_name: lean_obj::Obj,
+    _kind: &lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    if builtin == 0 {
+        return Ok(lean_obj::Obj::boxed(0));
+    }
+    elab_attribute_imports::declare_builtin_doc_string_and_ranges(m, Name::from_obj(decl_name))
+}
+
+/// `mkElabAttribute γ attrBuiltinName attrName parserNamespace typeName kind attrDeclName` without
+/// its erased type (its `_redArg`): the keyed attribute of `kind` elaborators (keys resolved by
+/// the compiled `evalKey` lambda, as an `import!` pap).
+pub fn mk_elab_attribute_red_arg(
+    attr_builtin_name: lean_obj::Obj,
+    attr_name: lean_obj::Obj,
+    parser_namespace: lean_obj::Obj,
+    type_name: lean_obj::Obj,
+    kind: lean_obj::Obj,
+    attr_decl_name: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
+    let kind = lean_obj::LString::from_obj(kind);
+    let descr = lean_obj::LString::new(&format!("{} elaborator", kind.as_str()));
+    let def = Def::<lean_obj::Obj>::mk(
+        Name::from_obj(attr_builtin_name),
+        Name::from_obj(attr_name),
+        descr,
+        Name::from_obj(type_name),
+        elab_attribute_imports::eval_key(parser_namespace).into_obj(),
+        elab_attribute_imports::on_added().into_obj(),
+    );
+    let r = lean_calls::lean::keyed_decls_attribute::init(def, Name::from_obj(attr_decl_name));
+    lean_obj::closure::est_out(
+        r.map(lean_obj::Value::into_obj)
+            .map_err(lean_obj::Value::into_obj),
+    )
+}
