@@ -79,6 +79,7 @@ pub mod config_options_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod lcnf_trace_startup;
+pub mod main_startup;
 pub mod mono_types_startup;
 pub mod phase_ext_startup;
 
