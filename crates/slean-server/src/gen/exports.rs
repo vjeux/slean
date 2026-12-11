@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 11b3d7dc120d4df8
+//! ports.txt fingerprint: b9570fb253aea1e4
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -5109,6 +5109,57 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_widget_types = "Lean.Widget.Types";
+    initializers runtime_initialize_Lean_Widget_Types, meta_initialize_Lean_Widget_Types, initialize_Lean_Widget_Types;
+    imports [
+        Lean_Server_Rpc_Basic: runtime_initialize_Lean_Server_Rpc_Basic, initialize_Lean_Server_Rpc_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_Rpc_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Json.getObjValAs?._at_.Lean.Widget.instFromJsonRpcEncodablePacket.fromJson.«_@».Lean.Widget.Types.3328362917._hygCtx._hyg.14.spec_0" = crate::widget::types::get_obj_val_as_q {
+        fn l_Lean_Json_getObjValAs_x3f___at___00Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_Types_3328362917____hygCtx___hyg_14__spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Json_getObjValAs_x3f___at___00Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_Types_3328362917____hygCtx___hyg_14__spec__0___boxed;
+    }
+    port "Lean.Widget.instFromJsonRpcEncodablePacket.fromJson._@.Lean.Widget.Types.3328362917._hygCtx._hyg.14" = crate::widget::types::from_json {
+        fn l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_Types_3328362917____hygCtx___hyg_14_(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::widget::types::_1>;
+    }
+    global l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Widget_Types_3328362917____hygCtx___hyg_14_ = crate::widget::types::inst_from_json;
+    port "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Widget.instToJsonRpcEncodablePacket.toJson.«_@».Lean.Widget.Types.3328362917._hygCtx._hyg.33.spec_0" = crate::widget::types::flat_map_tr_go {
+        fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_Types_3328362917____hygCtx___hyg_33__spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.Types.3328362917._hygCtx._hyg.33" = crate::widget::types::to_json {
+        fn l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_Types_3328362917____hygCtx___hyg_33_(x0: &lean_types::lean::widget::types::_1) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Widget_Types_3328362917____hygCtx___hyg_33_ = crate::widget::types::inst_to_json;
+    port "Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::widget::types::enc {
+        fn l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_types::lean::widget::types::WidgetInstance, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableWidgetInstance.dec._redArg._lam_0._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::widget::types::dec_lam_0 {
+        fn l_Lean_Widget_instRpcEncodableWidgetInstance_dec___redArg___lam__0_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableWidgetInstance.dec._redArg._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::widget::types::dec_red_arg {
+        fn l_Lean_Widget_instRpcEncodableWidgetInstance_dec___redArg_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableWidgetInstance.dec._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::widget::types::dec {
+        fn l_Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "MonadExcept.ofExcept._at_.Lean.Widget.instRpcEncodableWidgetInstance.dec.«_@».Lean.Widget.Types.2243429567._hygCtx._hyg.1.spec_0" = crate::widget::types::of_except {
+        fn l_MonadExcept_ofExcept___at___00Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1__spec__0(x0: _ O, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_MonadExcept_ofExcept___at___00Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1__spec__0___boxed;
+    }
+    port "MonadExcept.ofExcept._at_.Lean.Widget.instRpcEncodableWidgetInstance.dec.«_@».Lean.Widget.Types.2243429567._hygCtx._hyg.1.spec_0._redArg" = crate::widget::types::of_except_red_arg {
+        fn l_MonadExcept_ofExcept___at___00Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1__spec__0___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_MonadExcept_ofExcept___at___00Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1__spec__0___redArg___boxed;
+    }
+    global l_Lean_Widget_instRpcEncodableWidgetInstance = crate::widget::types::inst_rpc_encodable_widget_instance;
+}
+
+lean_obj::export! {
     module lean_widget_userwidget = "Lean.Widget.UserWidget";
     initializers runtime_initialize_Lean_Widget_UserWidget, meta_initialize_Lean_Widget_UserWidget, initialize_Lean_Widget_UserWidget;
     imports [
@@ -5220,5 +5271,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_ir_emitllvm, lean_librarysuggestions_basic, lean_librarysuggestions_mepo, lean_librarysuggestions_sinequanon, lean_librarysuggestions_symbolfrequency, lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_protocoloverview, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_basic, lean_widget_commands, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
+    entry_points [lean_compiler_ir_emitllvm, lean_librarysuggestions_basic, lean_librarysuggestions_mepo, lean_librarysuggestions_sinequanon, lean_librarysuggestions_symbolfrequency, lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_protocoloverview, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_basic, lean_widget_commands, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_types, lean_widget_userwidget];
 }
