@@ -542,3 +542,187 @@ pub fn elab_term_for_eval(
     }
     Ok(e)
 }
+
+// ----- `addAndCompileExprForEval`
+
+lean_obj::import! {
+    /// `panic msg` in TermElabM (this module's specialization).
+    fn term_panic(m: &mut lean_types::monad::TermM<'_>, msg: LString) -> Result<lean_obj::Obj, Exception> =
+        "l_panic___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_addAndCompileExprForEval_spec__1"(msg, m..6);
+    /// `collectAxioms n` in TermElabM (this module's specialization).
+    fn term_collect_axioms(m: &mut lean_types::monad::TermM<'_>, n: Name) -> Result<lean_obj::LArray<Name>, Exception> =
+        "l_Lean_collectAxioms___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_addAndCompileExprForEval_spec__2"(n, m..6);
+}
+
+/// `def $(mkIdent (`_root_ ++ declName)) := $value` as `Parser.Command.definition` syntax (the
+/// quotation's nodes, with the reference's source information).
+fn eval_definition_syntax(
+    info: &lean_types::init::prelude::SourceInfo,
+    decl_name: &Name,
+    value: Syntax,
+) -> Syntax {
+    use lean_types::init::prelude::SourceInfo;
+    let node = |k: &[&str], args: Vec<Syntax>| {
+        Syntax::node(info.clone(), name(k), lean_obj::LArray::from_vec(args))
+    };
+    let null = node(&["null"], vec![]);
+    let id = lean_calls::init::meta::defs::lean_mk_ident(lean_calls::init::prelude::name_append(
+        name(&["_root_"]),
+        decl_name.clone(),
+    ));
+    let id = <Syntax as lean_obj::Value>::from_obj(lean_obj::Value::into_obj(id));
+    let decl_id = Syntax::node(
+        SourceInfo::none(),
+        name(&["Lean", "Parser", "Command", "declId"]),
+        lean_obj::LArray::from_vec(vec![
+            id,
+            Syntax::node(
+                SourceInfo::none(),
+                name(&["null"]),
+                lean_obj::LArray::from_vec(vec![]),
+            ),
+        ]),
+    );
+    let sig = node(
+        &["Lean", "Parser", "Command", "optDeclSig"],
+        vec![null.clone(), null.clone()],
+    );
+    let suffix = node(
+        &["Lean", "Parser", "Termination", "suffix"],
+        vec![null.clone(), null.clone()],
+    );
+    let val = node(
+        &["Lean", "Parser", "Command", "declValSimple"],
+        vec![
+            Syntax::atom(info.clone(), LString::new(":=")),
+            value,
+            suffix,
+            null.clone(),
+        ],
+    );
+    node(
+        &["Lean", "Parser", "Command", "definition"],
+        vec![
+            Syntax::atom(info.clone(), LString::new("def")),
+            decl_id,
+            sig,
+            val,
+            null,
+        ],
+    )
+}
+
+/// `addAndCompileExprForEval declName value allowSorry` (private): `value` elaborated as the
+/// private, unsafe, meta definition `declName` (through `elabMutualDef`, so `let rec` works),
+/// compiled with the permissive meta-phase checks; a value depending on `sorryAx` is refused
+/// unless `allowSorry`. Returns the private name.
+pub fn add_and_compile_expr_for_eval(
+    m: &mut lean_types::monad::TermM<'_>,
+    decl_name: Name,
+    value: lean_types::lean::expr::Expr,
+    allow_sorry: bool,
+) -> R<Name> {
+    use lean_types::lean::elab::decl_modifiers::{ComputeKind, Modifiers, RecKind, Visibility};
+    let value = lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(m, value)?;
+    let r = {
+        use lean_types::lean::core_m::ContextApi as _;
+        m.inner().inner().ctx().r#ref().clone()
+    };
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let stx = eval_definition_syntax(
+        &info,
+        &decl_name,
+        <Syntax as lean_obj::Value>::from_obj(lean_obj::Value::into_obj(value)),
+    );
+    let modifiers = Modifiers::mk(
+        <lean_types::init::prelude::TSyntax as lean_obj::Value>::from_obj(lean_obj::Obj::boxed(0)),
+        lean_types::Option::none(),
+        Visibility::Private,
+        false,
+        ComputeKind::Meta,
+        RecKind::Default,
+        true,
+        lean_obj::LArray::from_vec(vec![]),
+    );
+    let view = lean_calls::lean::elab::def_view::mk_def_view_of_def(modifiers, stx);
+    let env = m.inner().inner().with_state(|st| st.env().clone());
+    let priv_name = lean_calls::lean::modifiers::mk_private_name(&env, decl_name);
+    let scope = lean_types::lean::elab::command::scope::Scope::mk(
+        LString::new(""),
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+        Name::anonymous(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_obj::LArray::from_vec(vec![]),
+        lean_obj::LArray::from_vec(vec![]),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        false,
+        false,
+        false,
+        lean_types::List::nil(),
+    );
+    let views = lean_obj::LArray::from_vec(vec![view]);
+    crate::port_util::with_options_t(
+        m,
+        |opts| {
+            use lean_calls::lean::data::options::{options_get_bool, set_bool};
+            if options_get_bool(&opts, &name(&["Elab", "inServer"]), false) {
+                set_bool(opts, name(&["compiler", "checkMeta"]), false)
+            } else {
+                set_bool(opts, name(&["compiler", "relaxedMetaCheck"]), true)
+            }
+        },
+        |m| {
+            crate::port_util::with_options_t(
+                m,
+                |opts| {
+                    lean_calls::lean::data::options::set_bool(
+                        opts,
+                        name(&["compiler", "postponeCompile"]),
+                        false,
+                    )
+                },
+                |m| {
+                    lean_calls::lean::elab::mutual_def::term_elab_mutual_def(
+                        m,
+                        lean_obj::LArray::from_vec(vec![]),
+                        scope,
+                        views,
+                    )
+                },
+            )
+        },
+    )?;
+    let env = m.inner().inner().with_state(|st| st.env().clone());
+    if !lean_calls::lean::environment::contains(env, priv_name.clone(), true) {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &LString::new("Lean.Elab.BuiltinEvalCommand"),
+            &LString::new(
+                "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.addAndCompileExprForEval",
+            ),
+            lean_obj::Nat::from_u64(106),
+            lean_obj::Nat::from_u64(2),
+            &LString::new(
+                "assertion violation: ( __do_lift._@.Lean.Elab.BuiltinEvalCommand.4170699708._hygCtx._hyg.197.0 ).contains declName\n  ",
+            ),
+        );
+        term_panic(m, msg)?;
+    }
+    if !allow_sorry {
+        let axioms = term_collect_axioms(m, priv_name.clone())?;
+        let sorry = name(&["sorryAx"]);
+        if axioms
+            .iter()
+            .any(|a| lean_calls::init::prelude::name_beq(a, &sorry))
+        {
+            return term_throw_error(
+                m,
+                msg_text(
+                    "Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command.",
+                ),
+            );
+        }
+    }
+    Ok(priv_name)
+}
