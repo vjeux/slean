@@ -62,6 +62,34 @@ impl Graph {
             .and_then(|(_, v)| Nat::cast_ref(v).to_small())
     }
 
+    /// `InstGraph.registerNode graph info`: `info.insert target { children := {}, lctx }`.
+    fn register_node(&mut self, info: &EMatchDiagInfo) {
+        let empty = lean_containers::hash_map::raw::empty(8);
+        match self.index(info.target()) {
+            Some(i) => {
+                self.infos[i] = NodeInfo {
+                    children: empty,
+                    lctx: info.lctx().clone(),
+                }
+            }
+            None => {
+                let i = self.infos.len();
+                self.infos.push(NodeInfo {
+                    children: empty,
+                    lctx: info.lctx().clone(),
+                });
+                let map = std::mem::replace(&mut self.map, Obj::boxed(0));
+                self.map = lean_containers::hash_map::raw::insert(
+                    &NodeOps,
+                    map,
+                    info.target().obj().clone(),
+                    Nat::small(i).into_obj(),
+                    true,
+                );
+            }
+        }
+    }
+
     /// `InstGraph.ofTrace trace`.
     fn of_trace(trace: &[EMatchDiagInfo]) -> Graph {
         let mut g = Graph {
@@ -69,31 +97,7 @@ impl Graph {
             infos: Vec::new(),
         };
         for info in trace {
-            // `registerNode`: `info.insert target { children := {}, lctx }`.
-            let empty = lean_containers::hash_map::raw::empty(8);
-            match g.index(info.target()) {
-                Some(i) => {
-                    g.infos[i] = NodeInfo {
-                        children: empty,
-                        lctx: info.lctx().clone(),
-                    }
-                }
-                None => {
-                    let i = g.infos.len();
-                    g.infos.push(NodeInfo {
-                        children: empty,
-                        lctx: info.lctx().clone(),
-                    });
-                    let map = std::mem::replace(&mut g.map, Obj::boxed(0));
-                    g.map = lean_containers::hash_map::raw::insert(
-                        &NodeOps,
-                        map,
-                        info.target().obj().clone(),
-                        Nat::small(i).into_obj(),
-                        true,
-                    );
-                }
-            }
+            g.register_node(info);
         }
         for entry in trace {
             for source in entry.sources().iter() {
@@ -350,7 +354,7 @@ fn counter_msgs(counters: &Counters) -> MessageData {
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::expr::FVarId;
     let names = PersistentHashMap::<FVarId, Name>::cast_ref(counters.fvar_user_names());
-    let mut data: Vec<(bool, Name, Nat)> =
+    let data: Vec<(bool, Name, Nat)> =
         lean_containers::phash_map::raw::foldl(counters.thm(), Vec::new(), |mut acc, k, v| {
             let origin = lean_types::lean::meta::tactic::grind::theorems::Origin::cast_ref(k);
             let c = Nat::cast_ref(v).clone();
@@ -365,6 +369,16 @@ fn counter_msgs(counters: &Counters) -> MessageData {
             }
             acc
         });
+    counters_with_origin_to_message_data("Theorem Instance Count", CLS_THM.get(), data)
+}
+
+/// `countersWithOriginToMessageData header cls data`: the counts by count (descending) then name,
+/// a declaration's name as a constant (`.decl` origins, the flag).
+fn counters_with_origin_to_message_data(
+    header: &str,
+    cls: &Name,
+    mut data: Vec<(bool, Name, Nat)>,
+) -> MessageData {
     crate::main_result::lean_qsort(
         &mut data,
         &|a: &(bool, Name, Nat), b: &(bool, Name, Nat)| {
@@ -391,10 +405,10 @@ fn counter_msgs(counters: &Counters) -> MessageData {
                     c.to_string()
                 )
             };
-            crate::main_result::trace_node(CLS_THM.get(), body, Vec::new())
+            crate::main_result::trace_node(cls, body, Vec::new())
         })
         .collect();
-    crate::main_result::trace_node(CLS_THM.get(), m!("Theorem Instance Count"), msgs)
+    crate::main_result::trace_node(cls, slean_core::rt::message::of_str(header), msgs)
 }
 
 /// `mkEMatchDiagMessages trace counters`.

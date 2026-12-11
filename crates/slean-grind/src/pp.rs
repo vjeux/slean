@@ -693,20 +693,10 @@ pub fn goal_diag_to_message_data(
     pp_eqcs(m, goal, &mut out, collapsed_main)?;
     pp_cases_trace(goal, &mut out);
     pp_active_theorem_patterns(goal, &mut out);
-    if let Some(msg) = cutsat_pp_q(m, goal)?.get() {
-        out.push(msg.clone());
-    }
-    if let Some(msg) = crate::arith::linear::pp::pp_q(m, goal)? {
-        out.push(msg);
-    }
-    if let Some(msg) =
-        lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(m, goal, rings)?.get()
-    {
-        out.push(msg.clone());
-    }
-    if let Some(msg) = crate::ac::pp::pp_q(m, goal)? {
-        out.push(msg);
-    }
+    pp_cutsat(m, goal, &mut out)?;
+    pp_linarith(m, goal, &mut out)?;
+    pp_comm_ring(m, goal, rings, &mut out)?;
+    pp_ac(m, goal, &mut out)?;
     pp_thresholds(m, goal, config, &mut out)?;
     Ok(trace_node(CLS_GRIND.get(), false, of_str(header), out))
 }
@@ -805,4 +795,48 @@ pub fn is_gadget(decl_name: &lean_types::init::prelude::Name) -> bool {
 /// `isBuiltin declName` (private, `PP.lean`).
 pub fn is_builtin(decl_name: &lean_types::init::prelude::Name) -> bool {
     decl_name == ITE.get() || decl_name == DITE.get() || decl_name == CAST.get()
+}
+
+/// `pushMsg m` (private): the report's next message.
+fn push_msg(out: &mut Vec<MessageData>, msg: MessageData) {
+    out.push(msg);
+}
+
+/// `ppCutsat` (private): cutsat's assignment, when complete.
+fn pp_cutsat(m: &mut MetaM<'_>, goal: &Goal, out: &mut Vec<MessageData>) -> Res<()> {
+    if let Some(msg) = cutsat_pp_q(m, goal)?.get() {
+        push_msg(out, msg.clone());
+    }
+    Ok(())
+}
+
+/// `ppLinarith` (private): linarith's report.
+fn pp_linarith(m: &mut MetaM<'_>, goal: &Goal, out: &mut Vec<MessageData>) -> Res<()> {
+    if let Some(msg) = crate::arith::linear::pp::pp_q(m, goal)? {
+        push_msg(out, msg);
+    }
+    Ok(())
+}
+
+/// `ppCommRing rings` (private): the rings' report.
+fn pp_comm_ring(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    rings: &Rings,
+    out: &mut Vec<MessageData>,
+) -> Res<()> {
+    if let Some(msg) =
+        lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(m, goal, rings)?.get()
+    {
+        push_msg(out, msg.clone());
+    }
+    Ok(())
+}
+
+/// `ppAC` (private): the AC solver's report.
+fn pp_ac(m: &mut MetaM<'_>, goal: &Goal, out: &mut Vec<MessageData>) -> Res<()> {
+    if let Some(msg) = crate::ac::pp::pp_q(m, goal)? {
+        push_msg(out, msg);
+    }
+    Ok(())
 }
