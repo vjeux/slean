@@ -1319,6 +1319,7 @@ dependencies = [
  "slean-build",
  "slean-core",
  "slean-coverage",
+ "slean-elab",
  "slean-frontend",
  "slean-ir",
  "slean-leanexport",
