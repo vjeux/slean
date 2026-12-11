@@ -683,6 +683,12 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Linter.Sets", "tactic-meta"),
     ("Lean.Linter.CoreInternal", "tactic-meta"),
     ("Lean.Linter.PersistentLintLog", "tactic-meta"),
+    ("Lean.Linter.UnusedVariables", "kernel perf"),
+    ("Lean.Linter.List", "kernel perf"),
+    ("Lean.Linter.Deprecated", "kernel perf"),
+    ("Lean.Linter.Util", "kernel perf"),
+    ("Lean.Linter.Builtin", "kernel perf"),
+    ("Lean.Linter.Omit", "kernel perf"),
     ("Lean.DocString.Links", "tactic-meta"),
     // 10:06 (runtime): the config-eval derive handlers to docstring.
     ("Lean.Elab.ConfigEval.DeriveEvalConfigItem", "docstring"),
