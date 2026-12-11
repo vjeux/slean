@@ -1195,3 +1195,54 @@ pub fn add_macro_stack_entry(
         macro_stack.into_obj(),
     )
 }
+
+mod macro_adapter_paps {
+    lean_obj::import! {
+        pub pap fn set_next(set_next_macro_scope: lean_obj::Obj, lift: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instMonadMacroAdapterOfMonadLiftOfMonadQuotation___redArg___lam__0" / 3;
+    }
+}
+
+/// The lifted `setNextMacroScope` (its `_lam_0`): `liftM (setNextMacroScope s)`.
+pub fn inst_monad_macro_adapter_lift_set_next(
+    set_next_macro_scope: lean_obj::Obj,
+    lift: lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x = lean_obj::closure::Closure::cast_ref(&set_next_macro_scope).apply(vec![s]);
+    lean_obj::closure::Closure::cast_ref(&lift).apply(vec![lean_obj::Obj::boxed(0), x])
+}
+
+/// `instMonadMacroAdapterOfMonadLiftOfMonadQuotation` without its erased monads (its `_redArg`):
+/// the adapter of `m` lifted to `n`.
+pub fn inst_monad_macro_adapter_lift_red_arg(
+    lift: lean_obj::Obj,
+    inst_quotation: lean_obj::Obj,
+    inst_adapter: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::elab::util::{MonadMacroAdapter, MonadMacroAdapterApi as _};
+    let a = MonadMacroAdapter::<lean_obj::Obj>::from_obj(inst_adapter);
+    let get = lean_obj::closure::Closure::cast_ref(&lift).apply(vec![
+        lean_obj::Obj::boxed(0),
+        a.get_next_macro_scope().clone(),
+    ]);
+    let set = macro_adapter_paps::set_next(a.set_next_macro_scope().clone(), lift);
+    MonadMacroAdapter::<lean_obj::Obj>::mk(
+        lean_obj::Value::from_obj(inst_quotation),
+        get,
+        set.into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instMonadMacroAdapterOfMonadLiftOfMonadQuotation` (its erased monads dropped).
+pub fn inst_monad_macro_adapter_lift_entry(
+    lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
+    inst_quotation: lean_types::init::prelude::MonadQuotation<lean_obj::Obj>,
+    inst_adapter: lean_types::lean::elab::util::MonadMacroAdapter<lean_obj::Obj>,
+) -> lean_types::lean::elab::util::MonadMacroAdapter<lean_obj::Obj> {
+    lean_obj::Value::from_obj(inst_monad_macro_adapter_lift_red_arg(
+        lift.into_obj(),
+        inst_quotation.into_obj(),
+        inst_adapter.into_obj(),
+    ))
+}

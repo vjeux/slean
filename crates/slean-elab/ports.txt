@@ -1917,3 +1917,6 @@ Lean.Elab.addMacroStack._redArg._lam_0 = util::add_macro_stack_while_expanding
 Lean.Elab.addMacroStack._redArg._lam_1 = util::add_macro_stack_add
 Lean.Elab.addMacroStack._redArg = util::add_macro_stack_red_arg
 Lean.Elab.addMacroStack = util::add_macro_stack_entry
+Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg._lam_0 = util::inst_monad_macro_adapter_lift_set_next
+Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg = util::inst_monad_macro_adapter_lift_red_arg
+Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation = util::inst_monad_macro_adapter_lift_entry
