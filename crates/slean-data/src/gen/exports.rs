@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 448a54061dcbb77e
+//! ports.txt fingerprint: bed44f17945b0b71
 
 lean_obj::export! {
     module lean = "Lean";
@@ -1649,6 +1649,15 @@ lean_obj::export! {
     port "Lean.JsonRpc.MessageKind.ofMessage" = crate::data::json_rpc::message_kind_of_message {
         fn l_Lean_JsonRpc_MessageKind_ofMessage(x0: &lean_types::lean::data::json_rpc::Message) -> u8 as lean_types::lean::data::json_rpc::MessageKind;
         boxed l_Lean_JsonRpc_MessageKind_ofMessage___boxed;
+    }
+    port "_private.Lean.Data.JsonRpc.0.Lean.JsonRpc.messageMetaDataParser" = crate::data::json_rpc::message_meta_data_parser {
+        fn l___private_Lean_Data_JsonRpc_0__Lean_JsonRpc_messageMetaDataParser(x0: lean_obj::LString, x1: lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_types::lean::data::json_rpc::MessageMetaData, lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>>;
+    }
+    port "_private.Lean.Data.JsonRpc.0.Lean.JsonRpc.messageMetaDataParser.parseStr" = crate::data::json_rpc::message_meta_data_parser_parse_str {
+        fn l___private_Lean_Data_JsonRpc_0__Lean_JsonRpc_messageMetaDataParser_parseStr(x0: lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::LString, lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>>;
+    }
+    port "_private.Lean.Data.JsonRpc.0.Lean.JsonRpc.messageMetaDataParser.parseRequestID" = crate::data::json_rpc::message_meta_data_parser_parse_request_id {
+        fn l___private_Lean_Data_JsonRpc_0__Lean_JsonRpc_messageMetaDataParser_parseRequestID(x0: lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_types::lean::data::json_rpc::RequestID, lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>>;
     }
     port "Lean.JsonRpc.parseMessageMetaData" = crate::data::json_rpc::parse_message_meta_data {
         fn l_Lean_JsonRpc_parseMessageMetaData(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::json_rpc::MessageMetaData>;
