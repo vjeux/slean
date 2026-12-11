@@ -1363,3 +1363,33 @@ mod def_deriving {
     #[allow(dead_code)]
     fn _name(_: Name) {}
 }
+
+/// Startup code of `Lean.Elab.Deriving.Basic`.
+pub mod startup {
+    /// `builtin_initialize derivingHandlersRef : IO.Ref (NameMap (List DerivingHandler)) ←
+    /// IO.mkRef {}`: its `initFn`.
+    pub fn init_fn_deriving_handlers_ref()
+    -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+        // `{} : NameMap _`: the empty red-black tree (`leaf`, a boxed scalar).
+        Ok(
+            lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(lean_obj::Obj::boxed(0))
+                .as_obj()
+                .clone(),
+        )
+    }
+
+    /// `builtin_initialize registerTraceClass `Elab.Deriving`: its `initFn`.
+    pub fn init_fn_trace_class() -> Result<(), lean_types::init::system::io_error::Error> {
+        lean_calls::lean::util::trace::register_trace_class(
+            lean_obj::Shared::new(slean_core::rt::names::name(&["Elab", "Deriving"])).into_inner(),
+            false,
+            slean_core::rt::names::hygienic_private_name(
+                &["Lean", "Elab", "Deriving", "Basic"],
+                &["Lean", "Elab", "initFn"],
+                1443173927,
+                2,
+            ),
+        )
+        .map(drop)
+    }
+}

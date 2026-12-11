@@ -1058,3 +1058,32 @@ fn mk_key(
     let (key, us) = crate::lcnf::level::norm_level_params(&key);
     Ok((key, List::from_vec(us)))
 }
+
+/// Startup code of `Lean.Compiler.LCNF.Specialize`.
+pub mod startup {
+    /// `builtin_initialize registerTraceClass `Compiler.specialize (inherited := true);
+    /// registerTraceClass `Compiler.specialize.candidate; registerTraceClass
+    /// `Compiler.specialize.step`: its `initFn`.
+    pub fn init_fn_trace_classes() -> Result<(), lean_types::init::system::io_error::Error> {
+        let r = || {
+            slean_core::rt::names::hygienic_private_name(
+                &["Lean", "Compiler", "LCNF", "Specialize"],
+                &["Lean", "Compiler", "LCNF", "initFn"],
+                4224660852,
+                2,
+            )
+        };
+        for (c, inherited) in [
+            (&["Compiler", "specialize"][..], true),
+            (&["Compiler", "specialize", "candidate"][..], false),
+            (&["Compiler", "specialize", "step"][..], false),
+        ] {
+            lean_calls::lean::util::trace::register_trace_class(
+                lean_obj::Shared::new(slean_core::rt::names::name(c)).into_inner(),
+                inherited,
+                r(),
+            )?;
+        }
+        Ok(())
+    }
+}
