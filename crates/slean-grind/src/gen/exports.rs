@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 59d4c652dcc2f579
+//! ports.txt fingerprint: 8002a268e8f20bad
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10133,6 +10133,14 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkVarRename" = crate::var_rename::mk_var_rename {
         fn l_Lean_Meta_Grind_mkVarRename(x0: &lean_obj::LArray<lean_obj::Nat>) -> lean_types::lean::meta::tactic::grind::var_rename::VarRename;
         boxed l_Lean_Meta_Grind_mkVarRename___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_commring_action_pending;
+    port "Lean.Meta.Grind.Action.ring._lam_0" = crate::arith::comm_ring::action::ring_lam_0 {
+        fn l_Lean_Meta_Grind_Action_ring___lam__0(x0: slot, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_Action_ring___lam__0___boxed;
     }
 }
 

@@ -2049,3 +2049,4 @@ Lean.Meta.Grind.NormSym.simpForall = norm_sym_procs::simp_forall
 # pending: Lean.Meta.Grind.registerSolverExtension._redArg._lam_2 = types_solvers::default_mbtc_lam (via Lean.Meta.Grind.GoalM)
 # pending: Lean.Meta.Grind.registerSolverExtension._redArg._lam_3 = types_solvers::default_check_inv_lam (via Lean.Meta.Grind.GoalM)
 # pending: Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_3 = types_solvers::default_action_lam (via Lean.Meta.Grind.GrindM)
+# pending: Lean.Meta.Grind.Action.ring._lam_0 = arith::comm_ring::action::ring_lam_0 (via Lean.Meta.Grind.GrindM)
