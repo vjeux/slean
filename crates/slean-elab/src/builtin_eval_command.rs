@@ -184,3 +184,79 @@ pub mod proj_entries {
         delta_proj(m, &["Lean", "ToExpr"], &["Lean", "ToExpr", "toExpr"], e, ty)
     }
 }
+
+// ----- `mkMessageData`
+
+lean_obj::import! {
+    /// `saveState` (MetaM).
+    fn meta_save_state(m: &mut lean_types::monad::MetaM<'_>) -> Result<lean_obj::Obj, Exception> = "l_Lean_Meta_saveState"(m..4);
+    /// `SavedState.restore s` (MetaM).
+    fn meta_restore(m: &mut lean_types::monad::MetaM<'_>, s: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> = "l_Lean_Meta_SavedState_restore"(s, m..4);
+    /// `throwError msg` in MetaM (this module's specialization).
+    fn meta_throw_error<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, Exception> =
+        "l_Lean_throwError___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkDeltaInstProj_spec__0___redArg"(msg, m..4);
+    /// `mkFormat e` (this module's, compiled).
+    fn mk_format(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr) -> Result<lean_types::lean::expr::Expr, Exception> =
+        "l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkFormat"(e, m..4);
+}
+
+/// Whether `ex` must propagate through `<|>` (an interrupt or a runtime exception).
+fn is_uncatchable(ex: &Exception) -> bool {
+    lean_calls::lean::exception::is_interrupt(ex)
+        || lean_calls::lean::core_m::is_runtime(ex.clone())
+}
+
+/// `mkMessageData`'s first alternative: `guard eval.pp; mkAppM ``MessageData.ofExpr #[← mkToExpr e]`.
+fn message_data_of_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: &lean_types::lean::expr::Expr,
+) -> R<lean_types::lean::expr::Expr> {
+    let opts = m.inner().ctx().to_cold().options().clone();
+    if !lean_calls::lean::data::options::options_get_bool(&opts, &name(&["eval", "pp"]), true) {
+        // `guard`'s `failure` in MetaM.
+        let msg = lean_calls::lean::message::string_to_message_data(LString::new("failed"));
+        return meta_throw_error(m, msg);
+    }
+    let te = proj_entries::mk_to_expr(m, e.clone(), lean_types::Option::none())?;
+    let args = lean_obj::LArray::from_vec(vec![te]);
+    lean_calls::lean::meta::app_builder::mk_app_m(m, name(&["Lean", "MessageData", "ofExpr"]), args)
+}
+
+/// `mkMessageData e` (private): an expression for `e`'s `MessageData`: `MessageData.ofExpr
+/// (toExpr e)` when `eval.pp` is set, else `MessageData.ofFormat` of `mkFormat e`, else the
+/// error. Each alternative restores the state the failed one changed (`<|>` in MetaM).
+pub fn mk_message_data(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> R<lean_types::lean::expr::Expr> {
+    let s1 = meta_save_state(m)?;
+    match message_data_of_expr(m, &e) {
+        Ok(r) => return Ok(r),
+        Err(ex) if is_uncatchable(&ex) => return Err(ex),
+        Err(_) => {
+            meta_restore(m, s1)?;
+        }
+    }
+    let s2 = meta_save_state(m)?;
+    match mk_format(m, e.clone()) {
+        Ok(f) => {
+            let of_format = lean_calls::lean::expr::mk_const(
+                name(&["Lean", "MessageData", "ofFormat"]),
+                lean_types::List::nil(),
+            );
+            return Ok(lean_calls::lean::expr::mk_app(of_format, f));
+        }
+        Err(ex) if is_uncatchable(&ex) => return Err(ex),
+        Err(_) => {
+            meta_restore(m, s2)?;
+        }
+    }
+    let ty = lean_calls::lean::meta::basic::infer_type(m, e)?;
+    let msg = lean_types::lean::message::MessageData::compose(
+        lean_calls::lean::message::string_to_message_data(LString::new(
+            "Could not synthesize a `ToExpr`, `Repr`, or `ToString` instance for type",
+        )),
+        lean_calls::lean::message::indent_expr(ty),
+    );
+    meta_throw_error(m, msg)
+}
