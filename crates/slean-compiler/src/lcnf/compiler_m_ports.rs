@@ -5,7 +5,7 @@
 
 use crate::lcnf::compiler_m::{
     FVarSubst, NormFVarResult, find_param, lctx_add_fun_decl, lctx_add_let_decl, lctx_add_param,
-    mk_fresh_fvar_id, modify_lctx, next_idx, norm_code, throw_error,
+    mk_fresh_fvar_id, modify_lctx, next_idx, throw_error,
 };
 use lean_containers::hash_map::HashMapExt;
 use lean_obj::{LArray, LString, Obj, Value};
@@ -707,12 +707,32 @@ pub mod entries {
     /// `replaceFVars`.
     pub fn replace_fvars(
         m: &mut CompilerM<'_>,
-        _pu: Purity,
+        pu: Purity,
         code: Code,
         s: &Obj,
         translator: bool,
     ) -> Res<Code> {
-        norm_code(m, &subst(s), &code, translator)
+        crate::lcnf::compiler_m::norm_code_at(m, pu, &subst(s), &code, translator)
+    }
+    /// `normFunDeclImp decl` in `NormalizerM pu t` (the handle's context the substitution).
+    pub fn norm_fun_decl_imp(
+        m: &mut lean_types::monad::NormalizerM<'_>,
+        pu: Purity,
+        t: bool,
+        decl: FunDecl,
+    ) -> Res<FunDecl> {
+        let s = subst(m.ctx());
+        crate::lcnf::compiler_m::norm_fun_decl_at(m.inner_mut(), pu, &s, &decl, t)
+    }
+    /// `normCodeImp code` in `NormalizerM pu t` (the handle's context the substitution).
+    pub fn norm_code_imp(
+        m: &mut lean_types::monad::NormalizerM<'_>,
+        pu: Purity,
+        t: bool,
+        code: Code,
+    ) -> Res<Code> {
+        let s = subst(m.ctx());
+        crate::lcnf::compiler_m::norm_code_at(m.inner_mut(), pu, &s, &code, t)
     }
     /// `mkFreshJpName`.
     pub fn mk_fresh_jp_name(m: &mut CompilerM<'_>) -> Res<Name> {
