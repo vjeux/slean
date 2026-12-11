@@ -1336,23 +1336,3 @@ pub fn import_m_run_core_m(
         }
     }
 }
-
-// ----- `OptionFlags`'s derived `BEq` and `Hashable` (Lean source: src/Lean/CoreM.lean) -----
-
-/// `mixHash` (`lean_uint64_mix_hash`, lean.h).
-fn of_mix_hash(mut h: u64, mut k: u64) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    k = k.wrapping_mul(M);
-    k ^= k >> 47;
-    k ^= M;
-    h ^= k;
-    h.wrapping_mul(M)
-}
-/// `instHashableOptionFlags.hash f` (derived): `mixHash 0 (hash f.toUInt16)`.
-pub fn inst_hashable_option_flags_hash(f: u16) -> u64 {
-    of_mix_hash(0, f as u64)
-}
-/// `instBEqOptionFlags.beq a b` (derived).
-pub fn inst_beq_option_flags_beq(a: u16, b: u16) -> bool {
-    a == b
-}
