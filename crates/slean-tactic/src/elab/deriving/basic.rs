@@ -1370,12 +1370,16 @@ pub mod startup {
     /// IO.mkRef {}`: its `initFn`.
     pub fn init_fn_deriving_handlers_ref()
     -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-        // `{} : NameMap _`: the empty red-black tree (`leaf`, a boxed scalar).
-        Ok(
-            lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(lean_obj::Obj::boxed(0))
-                .as_obj()
-                .clone(),
-        )
+        // `{} : NameMap _`: the empty `Std.TreeMap` (`Impl.leaf`, its second constructor).
+        use lean_containers::TreeMapExt as _;
+        let empty = lean_types::lean_std::data::tree_map::basic::TreeMap::<
+            lean_types::init::prelude::Name,
+            lean_obj::Obj,
+        >::empty()
+        .into_obj();
+        Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(empty)
+            .as_obj()
+            .clone())
     }
 
     /// `builtin_initialize registerTraceClass `Elab.Deriving`: its `initFn`.

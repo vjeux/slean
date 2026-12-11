@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9bee517ce6b4184c
+//! ports.txt fingerprint: 5ee19e928f3597d9
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -1184,6 +1184,13 @@ lean_obj::export! {
     pending lean_linter_checkunivs_pending;
     port "_private.Lean.Linter.CheckUnivs.0.Lean.Linter.initFn._@.Lean.Linter.CheckUnivs.1878690737._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_check_univs {
         fn l___private_Lean_Linter_CheckUnivs_0__Lean_Linter_initFn_00___x40_Lean_Linter_CheckUnivs_1878690737____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_linter_codequality_frontend_pending;
+    port "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2" = crate::code_quality_frontend::init_fn_package_check_ext {
+        fn l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn_00___x40_Lean_Linter_CodeQuality_Frontend_282274628____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 

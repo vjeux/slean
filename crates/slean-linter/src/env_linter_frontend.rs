@@ -800,14 +800,14 @@ pub mod entries {
 
 /// Startup code of `Lean.Linter.EnvLinter.Basic`.
 pub mod basic_startup {
-    use lean_containers::rbmap::RBMapExt as _;
+    use lean_containers::TreeMapExt as _;
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Obj, Value};
     use lean_types::init::prelude::{Inhabited, Name};
     use lean_types::prelude::*;
 
-    /// `NameMap Name` (an `RBMap`, represented by its tree).
-    type NameMap = lean_types::lean::data::rb_map::RBNode<Name, Name>;
+    /// `NameMap Name` (`Std.TreeMap Name Name Name.quickCmp`).
+    type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>;
 
     /// `addEntryFn := fun m (optName, declName) => m.insert optName declName`.
     fn add_entry(m: NameMap, e: &Obj) -> NameMap {
