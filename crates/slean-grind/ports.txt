@@ -2036,3 +2036,4 @@ Lean.Meta.Grind.mkLetOfMap = arith::linear::proof::entry_mk_let_of_map
 # pending: Lean.Meta.Grind.instHashableOrigin._lam_0 = theorems::inst_hashable_origin_lam
 # pending: Lean.Meta.Grind.instBEqOrigin = theorems::inst_beq_origin
 # pending: Lean.Meta.Grind.instHashableOrigin = theorems::inst_hashable_origin
+# pending: Lean.Meta.Grind.NormSym.simpForall = norm_sym_procs::simp_forall

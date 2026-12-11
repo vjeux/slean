@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/NormSymProcs.lean`: the simprocs of
 //! grind's normalizer on the `Sym` simplifier: `eraseMData`, `preMatchCond`, `simpEq` (with
 //! `isBoolEqTarget`), `simpDIte`, `pushNot`, `simpOr`, `simpExists`, `reduceCtorEq`,
-//! `isForallOrNot?` and `simpMatchDiscrsOnly`. `simpForall` stays Lean's.
+//! `isForallOrNot?`, `simpMatchDiscrsOnly` and `simpForall`.
 //!
 //! Terms are built shared (`Sym.Internal`'s `mkConstS`, `mkAppS`, …). Safe code over lean-types
 //! handles (`Sym.Simp`'s `SimpM`); entries from export!.
@@ -718,4 +718,244 @@ pub fn simp_match_discrs_only(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         } => SResult::step(e_prime.clone(), proof.clone(), true, context_dependent),
         _ => unreachable!(),
     })
+}
+
+name! {
+    TRUE_IMP_EQ = "Lean.Grind.true_imp_eq",
+    FALSE_IMP_EQ = "Lean.Grind.false_imp_eq",
+    IMPLIES_TRUE = "implies_true",
+    IMP_FALSE_EQ = "Lean.Grind.imp_false_eq",
+    IMP_SELF_EQ = "Lean.Grind.imp_self_eq",
+    TRUE_INTRO = "True.intro",
+    FORALL_TRUE = "Lean.Grind.forall_true",
+    FORALL_FALSE = "forall_false",
+    FORALL_FORALL_OR = "Lean.Grind.forall_forall_or",
+    FORALL_OR_FORALL = "Lean.Grind.forall_or_forall",
+}
+
+/// A `match_expr` scrutinee in a `do` block: `instantiateMVarsIfMVarApp`, then
+/// `cleanupAnnotations`.
+fn match_expr_scrutinee(d: &mut SimpM<'_>, e: &Expr) -> Expr {
+    let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(d), e);
+    lean_calls::lean::expr::cleanup_annotations(e)
+}
+
+/// `e.isConstOf n`.
+fn is_const_of(e: &Expr, n: &Name) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `isProp e` (`Meta.isProp`).
+fn is_prop_m(d: &mut SimpM<'_>, e: &Expr) -> Res<bool> {
+    lean_calls::lean::meta::infer_type::is_prop(meta(d), e.clone())
+}
+
+/// The quantified-disjunct cases of `simpForall` (`Grind.forall_forall_or` when the quantified
+/// side is on the left, `Grind.forall_or_forall` on the right): `∀ x : α, (∀ y : β, q) ∨ p` as
+/// `∀ x y, q ∨ p`, lifting `p` under the new binder.
+#[allow(clippy::too_many_arguments)]
+fn simp_forall_or(
+    d: &mut SimpM<'_>,
+    var_name: &Name,
+    info: BinderInfo,
+    alpha: &Expr,
+    b_name: Name,
+    beta_raw: Expr,
+    q_raw: Expr,
+    p_raw: Expr,
+    quantified_left: bool,
+) -> Res<SResult> {
+    use slean_meta::basic::MetaOps;
+    let p = Expr::lam(var_name.clone(), alpha.clone(), p_raw.clone(), info);
+    let q = Expr::lam(
+        var_name.clone(),
+        alpha.clone(),
+        Expr::lam(
+            b_name.clone(),
+            beta_raw.clone(),
+            q_raw.clone(),
+            BinderInfo::Default,
+        ),
+        info,
+    );
+    let beta = Expr::lam(var_name.clone(), alpha.clone(), beta_raw.clone(), info);
+    let u = slean_sym::infer_type::get_level(sym(d), alpha.clone())?;
+    let v = meta(d).with_local_decl(
+        var_name.clone(),
+        BinderInfo::Default,
+        alpha.clone(),
+        |m, a| {
+            let t = lean_calls::lean::expr::instantiate1(&beta_raw, &a);
+            lean_calls::lean::meta::infer_type::get_level(m, t)
+        },
+    )?;
+    let lifted = lean_calls::lean::expr::lift_loose_b_vars(&p_raw, &Nat::small(0), &Nat::small(1));
+    let lifted = slean_sym::sym_m::share(sym(d), lifted)?;
+    let body = if quantified_left {
+        mk_or_s(d, q_raw, lifted)?
+    } else {
+        mk_or_s(d, lifted, q_raw)?
+    };
+    let inner = mk_forall_s(sym(d), b_name, BinderInfo::Default, beta_raw, body)?;
+    let e2 = mk_forall_s(sym(d), var_name.clone(), info, alpha.clone(), inner)?;
+    let thm = if quantified_left {
+        FORALL_FORALL_OR.get()
+    } else {
+        FORALL_OR_FORALL.get()
+    };
+    Ok(step(
+        e2,
+        app_n(
+            konst(thm, List::from_vec(vec![u, v])),
+            &[alpha.clone(), beta, p, q],
+        ),
+    ))
+}
+
+/// `simpForall e`: implications from or to `True`/`False`, `p → p`, quantifiers over `True` and
+/// `False`, quantified disjuncts (`simp_forall_or`) and `∀ xs, a ∧ b` splits (`forallImpAnd?`).
+pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        binder_info,
+    } = e.view()
+    else {
+        return Ok(rfl());
+    };
+    let (var_name, dom, b, info) = (
+        binder_name.clone(),
+        binder_type.clone(),
+        body.clone(),
+        binder_info,
+    );
+    if b.loose_bvar_range() == 0 {
+        let dm = match_expr_scrutinee(d, &dom);
+        if is_const_of(&dm, TRUE.get()) {
+            if is_prop_m(d, &b)? {
+                let h = Expr::app(konst(TRUE_IMP_EQ.get(), List::nil()), b.clone());
+                return Ok(step_done(b, h));
+            }
+        } else if is_const_of(&dm, FALSE.get()) {
+            if is_prop_m(d, &b)? {
+                let t = get_true_expr(sym(d))?;
+                return Ok(step_done(
+                    t,
+                    Expr::app(konst(FALSE_IMP_EQ.get(), List::nil()), b),
+                ));
+            }
+        } else {
+            let bm = match_expr_scrutinee(d, &b);
+            if is_const_of(&bm, TRUE.get()) {
+                // `d` may be a type, e.g. after `∀ t : α, p t`'s body became `True`.
+                let t = get_true_expr(sym(d))?;
+                let lvl = lean_calls::lean::meta::infer_type::get_level(meta(d), dom.clone())?;
+                return Ok(step_done(
+                    t,
+                    Expr::app(konst(IMPLIES_TRUE.get(), List::from_vec(vec![lvl])), dom),
+                ));
+            } else if is_const_of(&bm, FALSE.get()) {
+                if is_prop_m(d, &dom)? {
+                    let n = mk_not_s(d, dom.clone())?;
+                    return Ok(step(
+                        n,
+                        Expr::app(konst(IMP_FALSE_EQ.get(), List::nil()), dom),
+                    ));
+                }
+            } else if {
+                // `isProp d` runs first (the do block lifts `(← isProp d)` out of the condition).
+                let is_p = is_prop_m(d, &dom)?;
+                // Maximally shared terms: structural equality is pointer equality.
+                dom.ptr_eq(&b) && is_p
+            } {
+                let t = get_true_expr(sym(d))?;
+                return Ok(step_done(
+                    t,
+                    Expr::app(konst(IMP_SELF_EQ.get(), List::nil()), dom),
+                ));
+            }
+        }
+    } else {
+        let dm = match_expr_scrutinee(d, &dom);
+        if is_const_of(&dm, TRUE.get()) {
+            let ti = const_s(d, TRUE_INTRO.get(), List::nil())?;
+            let p_true = slean_sym::instantiate_s::instantiate_rev_beta_s(
+                sym(d),
+                &b,
+                &LArray::from_vec(vec![ti]),
+            )?;
+            if is_prop_m(d, &p_true)? {
+                let p = Expr::lam(var_name.clone(), dom.clone(), b.clone(), info);
+                return Ok(step_done(
+                    p_true,
+                    Expr::app(konst(FORALL_TRUE.get(), List::nil()), p),
+                ));
+            }
+        } else if is_const_of(&dm, FALSE.get()) {
+            let p = Expr::lam(var_name.clone(), dom.clone(), b.clone(), info);
+            let ty = lean_calls::lean::meta::basic::infer_type(meta(d), p.clone())?;
+            let expected = Expr::forall_e(
+                var_name.clone(),
+                dom.clone(),
+                Expr::sort(Level::zero()),
+                info,
+            );
+            if lean_calls::lean::meta::basic::is_expr_def_eq(meta(d), ty, expected)? {
+                let t = get_true_expr(sym(d))?;
+                return Ok(step_done(
+                    t,
+                    Expr::app(konst(FORALL_FALSE.get(), List::nil()), p),
+                ));
+            }
+        }
+    }
+    let (bf, bargs) = spine(&b);
+    if bargs.len() == 2 {
+        let ExprView::Const { decl_name, .. } = bf.view() else {
+            return Ok(rfl());
+        };
+        if decl_name == OR.get() {
+            let (left, right) = (bargs[0].clone(), bargs[1].clone());
+            if let Some(t) = is_forall_or_not_q(&left).get() {
+                use lean_types::ProdApi;
+                let (b_name, rest) = (t.fst().clone(), t.snd().clone());
+                return simp_forall_or(
+                    d,
+                    &var_name,
+                    info,
+                    &dom,
+                    b_name,
+                    rest.fst().clone(),
+                    rest.snd().clone(),
+                    right,
+                    true,
+                );
+            } else if let Some(t) = is_forall_or_not_q(&right).get() {
+                use lean_types::ProdApi;
+                let (b_name, rest) = (t.fst().clone(), t.snd().clone());
+                return simp_forall_or(
+                    d,
+                    &var_name,
+                    info,
+                    &dom,
+                    b_name,
+                    rest.fst().clone(),
+                    rest.snd().clone(),
+                    left,
+                    false,
+                );
+            }
+        }
+    }
+    if let Some(t) = crate::forall_and::forall_imp_and_q(meta(d), e)?.get() {
+        use lean_types::ProdApi;
+        let (lhs, rest) = (t.fst().clone(), t.snd().clone());
+        let (rhs, h) = (rest.fst().clone(), rest.snd().clone());
+        let lhs = slean_sym::sym_m::share(sym(d), lhs)?;
+        let rhs = slean_sym::sym_m::share(sym(d), rhs)?;
+        let a = mk_and_s(d, lhs, rhs)?;
+        return Ok(step(a, h));
+    }
+    Ok(rfl())
 }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 336bacb4fea8eba6
+//! ports.txt fingerprint: 2c83069304841f5a
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10124,6 +10124,10 @@ lean_obj::export! {
     port "Lean.Meta.Grind.NormSym.simpMatchDiscrsOnly" = crate::norm_sym_procs::simp_match_discrs_only {
         fn l_Lean_Meta_Grind_NormSym_simpMatchDiscrsOnly(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Grind_NormSym_simpMatchDiscrsOnly___boxed;
+    }
+    port "Lean.Meta.Grind.NormSym.simpForall" = crate::norm_sym_procs::simp_forall {
+        fn l_Lean_Meta_Grind_NormSym_simpForall(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Grind_NormSym_simpForall___boxed;
     }
 }
 
