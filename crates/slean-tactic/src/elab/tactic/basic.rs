@@ -488,7 +488,6 @@ lean_obj::import! {
     // `recordExtraModUseFromDecl` at `TacticM` (this module's specialization).
     #[slot]
     fn record_extra_mod_use_from_decl(m: &mut TacticM<'_>, decl: Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, Exception> = "l_Lean_recordExtraModUseFromDecl___at___00__private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_evalTactic_eval_spec__3"(decl, is_meta, m..8);
-    fn is_deprecated_syntax(env: lean_types::lean::environment::LeanEnvironment, k: &Name) -> bool = "l_Lean_Elab_isDeprecatedSyntax";
 }
 
 type TacticFn = lean_types::lean::keyed_decls_attribute::AttributeEntry<lean_obj::Obj>;
@@ -773,7 +772,8 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         );
                     }
                     let s = t.save_state()?;
-                    let deprecated = is_deprecated_syntax(meta(t).env(), &kind);
+                    let deprecated =
+                        slean_elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind);
                     if deprecated {
                         with_term_ctx(
                             t,
