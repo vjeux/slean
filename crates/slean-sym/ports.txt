@@ -1054,3 +1054,8 @@ Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps = bv_decide::prover::cegar::lemma
 # pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.insert = bv_decide::prover::cegar::function::entry_fun_model_insert
 # pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma = bv_decide::prover::cegar::function::entry_add_function_congruence_lemma
 # pending (bv batch 7): Lean.Meta.Tactic.BVDecide.Cegar.checkUf = bv_decide::prover::cegar::function::entry_check_uf
+# bv batch 7: Prover.Cegar.BitVec (the incremental bitvector solver)
+# pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.pushNewCnf = bv_decide::prover::cegar::bit_vec::entry_push_new_cnf
+# pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.getAssignment = bv_decide::prover::cegar::bit_vec::entry_get_assignment
+# pending (bv batch 7): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.runSatSolver = bv_decide::prover::cegar::bit_vec::entry_run_sat_solver
+# pending (bv batch 7): Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec = bv_decide::prover::cegar::bit_vec::entry_check_bit_vec
