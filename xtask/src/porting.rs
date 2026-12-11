@@ -909,6 +909,13 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.DocString.Builtin.Keywords", "server"),
     ("Lean.DocString!", "server"),
     // 22:21 (build, the coordinator's rebalance): the DocString modules above and these to server.
+    // 22:33 (IR, the coordinator's load balance): six LCNF modules to meta-match.
+    ("Lean.Compiler.LCNF.WithPtrEq", "meta-match"),
+    ("Lean.Compiler.LCNF.LambdaLifting", "meta-match"),
+    ("Lean.Compiler.LCNF.LCtx", "meta-match"),
+    ("Lean.Compiler.LCNF.ConfigOptions", "meta-match"),
+    ("Lean.Compiler.LCNF.Renaming", "meta-match"),
+    ("Lean.Compiler.LCNF.AuxDeclCache", "meta-match"),
     // The generic runtime rows after the specific moves above (first match wins: they shadowed
     // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
     ("Lean.Data", "runtime"),
