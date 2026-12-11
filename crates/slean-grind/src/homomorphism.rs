@@ -1031,3 +1031,16 @@ pub fn add_homo_attr(
     )
     .map(|_| ())
 }
+
+/// `getThms` (private): the homomorphism theorems (loaded once).
+fn get_thms(g: &mut GoalM<'_>) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
+    init(g)?;
+    Ok(get_state(g)?.thms().clone())
+}
+
+/// `getThms`' C entry signature.
+pub fn entry_get_thms(
+    g: &mut GoalM<'_>,
+) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
+    get_thms(g)
+}

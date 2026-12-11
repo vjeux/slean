@@ -86,6 +86,12 @@ impl St<'_> {
     fn found_bvar(&self, idx: &Nat) -> bool {
         self.bvars_found.iter().any(|b| b == idx)
     }
+    /// `saveBVar idx` (private): `bvarsFound.insert idx` (a set: kept once, in insertion order).
+    fn save_bvar(&mut self, idx: Nat) {
+        if !self.found_bvar(&idx) {
+            self.bvars_found.push(idx);
+        }
+    }
 }
 
 /// `isCandidateSymbol declName root` (private).
@@ -306,9 +312,7 @@ fn go_arg(
         if in_support && st.found_bvar(&idx) && parent_kind != ParentKind::GenPattern {
             return Ok(dont_care());
         }
-        if !st.found_bvar(&idx) {
-            st.bvars_found.push(idx);
-        }
+        st.save_bvar(idx);
         return Ok(arg.clone());
     }
     if get_pattern_fn_q(m, st, arg, in_support, false, arg_kind)?.is_some() {

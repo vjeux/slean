@@ -2037,3 +2037,6 @@ Lean.Meta.Grind.instHashableOrigin._lam_0 = theorems::inst_hashable_origin_lam
 Lean.Meta.Grind.instBEqOrigin = theorems::inst_beq_origin
 Lean.Meta.Grind.instHashableOrigin = theorems::inst_hashable_origin
 Lean.Meta.Grind.NormSym.simpForall = norm_sym_procs::simp_forall
+# pending: _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.getThms = homomorphism::entry_get_thms
+# pending: Lean.Meta.Grind.instHasAnchorSplitCandidateWithAnchor._lam_0 = split_anchor::split_candidate_get_anchor_lam
+# pending: Lean.Meta.Grind.instHasAnchorSplitCandidateWithAnchor = split_anchor::inst_has_anchor_split_candidate_with_anchor

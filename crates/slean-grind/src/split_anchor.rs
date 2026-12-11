@@ -392,3 +392,23 @@ pub fn entry_get_num_digits_for_anchors(
         .collect();
     lean_obj::Nat::from_u64(num_digits_for_anchors(&anchors) as u64)
 }
+
+lean_obj::import! {
+    pap fn split_candidate_anchor_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHasAnchorSplitCandidateWithAnchor___lam__0___boxed" / 1;
+}
+
+/// `instHasAnchorSplitCandidateWithAnchor`'s `getAnchor e := e.anchor`.
+pub fn split_candidate_get_anchor_lam(e: &lean_obj::Obj) -> u64 {
+    use lean_obj::Value;
+    use lean_types::lean::meta::tactic::grind::split::{
+        SplitCandidateWithAnchor, SplitCandidateWithAnchorApi,
+    };
+    SplitCandidateWithAnchor::cast_ref(e).anchor()
+}
+
+/// `instHasAnchorSplitCandidateWithAnchor` (a one-field class: the closure).
+pub fn inst_has_anchor_split_candidate_with_anchor() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_candidate_anchor_closure()));
+    V.get().clone()
+}
