@@ -9340,6 +9340,8 @@ lean_obj::export! {
         l_Lean_instMonadLCtxOfMonadLift(O, O, O, O) -> O; // Lean.instMonadLCtxOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
         l_Lean_instMonadLCtxOfMonadLift___redArg(O, O) -> O; // Lean.instMonadLCtxOfMonadLift._redArg def (TObject, TObject) : TObject
         l_Lean_mkLocalDeclEx___boxed(O, O, O, O, O) -> O; // Lean.mkLocalDeclEx (boxed)
+        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg def (Object, @& TObject) : Object
+        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg___boxed(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg (boxed)
         lean_local_ctx_find(O, O) -> O; // Lean.LocalContext.find? def (Object, TObject) : TObject
         lean_local_ctx_num_indices(O) -> O; // Lean.LocalContext.numIndices def (Object) : TObject
         lean_local_decl_binder_info(O) -> u8; // Lean.LocalDecl.binderInfoEx def (Object) : UInt8
