@@ -1273,6 +1273,17 @@ Lean.Meta.Sym.Arith.DenoteExpr = module
 Lean.Meta.Sym.Arith.Functions = module
 Lean.Meta.Sym.Arith.Reify = module
 # PreDefinition structures' derived Inhabited instances (elab-decl batch 46)
+# pending (batch off until the landing gate): Lean.Elab.PartialFixpoint.instInhabitedEqnInfo.default = elab::pre_definition::inhabited_defaults::partial_fixpoint_eqn_info_default
+# pending (batch off until the landing gate): Lean.Elab.PartialFixpoint.instInhabitedEqnInfo = elab::pre_definition::inhabited_defaults::partial_fixpoint_inst_inhabited_eqn_info
+# pending (batch off until the landing gate): Lean.Elab.Structural.instInhabitedEqnInfo.default = elab::pre_definition::inhabited_defaults::structural_eqn_info_default
+# pending (batch off until the landing gate): Lean.Elab.Structural.instInhabitedEqnInfo = elab::pre_definition::inhabited_defaults::structural_inst_inhabited_eqn_info
+# pending (batch off until the landing gate): Lean.Elab.WF.instInhabitedEqnInfo.default = elab::pre_definition::inhabited_defaults::wf_eqn_info_default
+# pending (batch off until the landing gate): Lean.Elab.WF.instInhabitedEqnInfo = elab::pre_definition::inhabited_defaults::wf_inst_inhabited_eqn_info
+# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure.default = elab::pre_definition::inhabited_defaults::guess_lex_basic_measure_default
+# pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure = elab::pre_definition::inhabited_defaults::guess_lex_inst_inhabited_basic_measure
+# bv batch 11: compiled lambdas and specializations replaced
+# pending (bv batch 11): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_0 = bv_decide::prover::cegar::function::congr_tactic_proof_lam_0 (via Lean.Meta.MetaM)
+# pending (bv batch 11): _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_1 = bv_decide::prover::cegar::function::congr_grind_proof_lam_1 (via Lean.Meta.MetaM)
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
 Lean.Meta.Tactic.BVDecide = module
