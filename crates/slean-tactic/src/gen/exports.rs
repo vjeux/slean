@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9cfd4baf79eaeb81
+//! ports.txt fingerprint: b59fabf9378f789e
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -2747,6 +2747,12 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_applyPreTac(x0: &lean_types::init::prelude::Syntax, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>> via lean_types::monad::TacticM<'_>;
         boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_applyPreTac___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.28371769._hygCtx._hyg.4" = crate::options_startup::init_fn_tactic_custom_eliminators {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_initFn_00___x40_Lean_Elab_Tactic_Induction_28371769____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3941137370._hygCtx._hyg.4" = crate::options_startup::init_fn_tactic_fun_induction_unfolding {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_3941137370____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
 }
 
 lean_obj::export! {
@@ -3888,6 +3894,24 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_elabSimpConfig(x0: lean_types::init::prelude::Syntax, x1: u8 as lean_types::lean::elab::tactic::simp::SimpKind, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::elab::tactic::simp::SimpConfigWithOptions via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_elabSimpConfig___boxed;
         red_arg l_Lean_Elab_Tactic_elabSimpConfig___redArg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_elabSimpConfig___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.271252928._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_bool {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_271252928____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2643535988._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_nat {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2643535988____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2800514583._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_int {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2800514583____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Int>;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.3099127345._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_string {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_3099127345____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::LString>;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.4244491504._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_trace {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_4244491504____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2166378999._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_linter_unused_simp_args {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2166378999____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 
@@ -5915,6 +5939,18 @@ lean_obj::export! {
         fn l_Lean_MVarId_liftReflToEq(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_liftReflToEq___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2" = crate::meta::tactic::rfl::startup::init_fn_refl_ext {
+        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_1712517898____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_3._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::refl_attr_add {
+        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__3_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_4._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::refl_attr_erase {
+        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__4_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::init_fn_refl_attr {
+        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
 }
 
 lean_obj::export! {
@@ -5932,7 +5968,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_Sum, runtime_initialize_Lean_LabelAttribute, runtime_initialize_Lean_Meta_Tactic_Backtrack, runtime_initialize_Lean_Meta_Tactic_Constructor, runtime_initialize_Lean_Meta_Tactic_Repeat, runtime_initialize_Lean_Meta_Tactic_Symm, runtime_initialize_Lean_Elab_Term] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_SolveByElim_SolveByElimConfig_instCoeBacktrackConfig];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_initFn_00___x40_Lean_Meta_Tactic_SolveByElim_1979843508____hygCtx___hyg_2_] meta [];
@@ -6017,6 +6053,7 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_mkAssumptionSet_elab_x27(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_mkAssumptionSet_elab_x27___boxed;
     }
+    global l_Lean_Meta_SolveByElim_SolveByElimConfig_instCoeBacktrackConfig = crate::meta::tactic::solve_by_elim::inst_coe_backtrack_config;
     port "_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.initFn._@.Lean.Meta.Tactic.SolveByElim.1979843508._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_solve_by_elim {
         fn l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_initFn_00___x40_Lean_Meta_Tactic_SolveByElim_1979843508____hygCtx___hyg_2_(x0: void) -> eio ();
     }
@@ -6234,6 +6271,9 @@ lean_obj::export! {
     port "Lean.Meta.SplitKind.considerMatch" = crate::meta::tactic::split_if::exports::split_kind_consider_match {
         fn l_Lean_Meta_SplitKind_considerMatch(x0: u8 as lean_types::lean::meta::tactic::split_if::SplitKind) -> bool;
         boxed l_Lean_Meta_SplitKind_considerMatch___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.4163081528._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_split {
+        fn l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_SplitIf_4163081528____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
     port "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.3526097586._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_split_if {
         fn l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_SplitIf_3526097586____hygCtx___hyg_2_(x0: void) -> eio ();
@@ -6534,15 +6574,14 @@ lean_obj::export! {
         fn l_Lean_Meta_saturate(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_saturate___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_induction_pending;
-    port "_private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.28371769._hygCtx._hyg.4" = crate::options_startup::init_fn_tactic_custom_eliminators {
-        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_initFn_00___x40_Lean_Elab_Tactic_Induction_28371769____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.2566314605._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_debug_terminal_tactics_as_sorry {
+        fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_2566314605____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
-    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3941137370._hygCtx._hyg.4" = crate::options_startup::init_fn_tactic_fun_induction_unfolding {
-        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_3941137370____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.3824588779._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_skip_assigned_instances {
+        fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_3824588779____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.1901113268._hygCtx._hyg.2" = crate::tactic_util_startup::init_fn_meta_tactic_trace_class {
+        fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_1901113268____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
@@ -6593,24 +6632,6 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___boxed;
         red_arg l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___redArg___boxed;
     }
-    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.271252928._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_bool {
-        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_271252928____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2643535988._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_nat {
-        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2643535988____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
-    }
-    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2800514583._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_int {
-        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2800514583____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Int>;
-    }
-    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.3099127345._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_string {
-        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_3099127345____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::LString>;
-    }
-    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.4244491504._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_trace {
-        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_4244491504____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2166378999._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_linter_unused_simp_args {
-        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2166378999____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
 }
 
 lean_obj::export! {
@@ -6630,41 +6651,6 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_tactic_librarysearch_pending;
     global l_Lean_Meta_LibrarySearch_instOrdDeclMod = crate::derived::lean_meta_library_search_inst_ord_decl_mod;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_rfl_pending;
-    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2" = crate::meta::tactic::rfl::startup::init_fn_refl_ext {
-        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_1712517898____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-    }
-    port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::init_fn_refl_attr {
-        fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_solvebyelim_pending;
-    global l_Lean_Meta_SolveByElim_SolveByElimConfig_instCoeBacktrackConfig = crate::meta::tactic::solve_by_elim::inst_coe_backtrack_config;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_splitif_pending;
-    port "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.4163081528._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_split {
-        fn l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_SplitIf_4163081528____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_util_pending;
-    port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.2566314605._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_debug_terminal_tactics_as_sorry {
-        fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_2566314605____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.3824588779._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_skip_assigned_instances {
-        fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_3824588779____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.1901113268._hygCtx._hyg.2" = crate::tactic_util_startup::init_fn_meta_tactic_trace_class {
-        fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_1901113268____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
 }
 
 lean_obj::export! {

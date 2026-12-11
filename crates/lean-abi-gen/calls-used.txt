@@ -740,6 +740,7 @@ lean::attributes::erase
 lean::attributes::get_attr_param_opt_prio
 lean::attributes::get_attribute_impl
 lean::attributes::get_attribute_names
+lean::attributes::get_builtin_attribute_impl
 lean::attributes::get_id
 lean::attributes::get_ident
 lean::attributes::get_ident_q
@@ -2007,7 +2008,6 @@ lean::doc_string::extension::snippet_add_part
 lean::doc_string::extension::snippet_terminal_nesting
 lean::doc_string::extension::verso_module_docs_terminal_nesting
 lean::doc_string::find_doc_string_q
-lean::doc_string::links::DOMAIN_MAP
 lean::doc_string::links::MANUAL_DOMAINS
 lean::doc_string::links::MANUAL_ROOT
 lean::doc_string::links::manual_link

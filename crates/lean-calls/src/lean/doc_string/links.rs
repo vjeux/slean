@@ -25,6 +25,4 @@ lean_obj::global! {
     pub static MANUAL_ROOT: lean_obj::LString = "l_Lean_manualRoot";
     /// `Lean.manualDomains`
     pub static MANUAL_DOMAINS: lean_types::List<lean_obj::LString> = "l_Lean_manualDomains";
-    /// `_private.Lean.DocString.Links.0.Lean.domainMap`
-    pub static DOMAIN_MAP: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::LString> = "l___private_Lean_DocString_Links_0__Lean_domainMap";
 }

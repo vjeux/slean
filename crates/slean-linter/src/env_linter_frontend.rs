@@ -808,6 +808,8 @@ pub mod basic_startup {
 
     /// `NameMap Name` (`Std.TreeMap Name Name Name.quickCmp`).
     type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>;
+    /// [`NameMap`], for the attribute.
+    pub(crate) type NameMapPub = NameMap;
 
     /// `addEntryFn := fun m (optName, declName) => m.insert optName declName`.
     fn add_entry(m: NameMap, e: &Obj) -> NameMap {
@@ -870,5 +872,350 @@ pub mod basic_startup {
             &Inhabited::<Obj>::from_obj(NameMap::empty().into_obj()),
             descr,
         )
+    }
+}
+
+/// The `builtin_env_linter` attribute (`builtin_initialize registerBuiltinAttribute { name :=
+/// `builtin_env_linter, … }` in `Lean.Linter.EnvLinter.Basic`).
+pub mod builtin_env_linter_attr {
+    use lean_containers::TreeMapExt as _;
+
+    use lean_obj::{LString, Obj, Value};
+    use lean_types::List;
+    use lean_types::init::prelude::{Name, Syntax};
+    use lean_types::lean::attributes::AttributeKind;
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::monad::{CoreM, MetaM};
+    use lean_types::prelude::*;
+    use slean_core::rt::trace::TraceM as _;
+
+    type R<T> = Result<T, Exception>;
+
+    fn s(t: &str) -> MessageData {
+        lean_calls::lean::message::string_to_message_data(LString::new(t))
+    }
+
+    fn cat(parts: Vec<MessageData>) -> MessageData {
+        parts
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("a message")
+    }
+
+    fn name(parts: &[&str]) -> Name {
+        parts
+            .iter()
+            .fold(Name::anonymous(), |p, x| Name::str(p, LString::new(x)))
+    }
+
+    /// `throwError msg` at `CoreM` (its `AddErrorMessageContext`: the message in its context).
+    pub(crate) fn throw_core<T>(c: &mut CoreM<'_>, msg: MessageData) -> R<T> {
+        use lean_types::lean::core_m::ContextApi as _;
+        let r = c.ctx().r#ref().clone();
+        let msg = c.add_message_context(msg)?;
+        Err(Exception::error(r, msg))
+    }
+
+    /// `MetaM.run' x` (the default context and state).
+    pub(crate) fn run_meta<T>(c: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
+        use lean_obj::monad::MonadHandle as _;
+        let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+            .get()
+            .clone();
+        let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+            .get()
+            .clone();
+        let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
+            let mut m3 = m2.reborrow();
+            f(&mut m3)
+        });
+        r
+    }
+
+    /// `ConstantInfo.type`.
+    pub(crate) fn ci_type(
+        info: &lean_types::lean::declaration::ConstantInfo,
+    ) -> lean_types::lean::expr::Expr {
+        use lean_types::lean::declaration::ConstantInfoView as V;
+        let cv = match info.view() {
+            V::AxiomInfo { val } => val.view().to_constant_val.clone(),
+            V::DefnInfo { val } => val.view().to_constant_val.clone(),
+            V::ThmInfo { val } => val.view().to_constant_val.clone(),
+            V::OpaqueInfo { val } => val.view().to_constant_val.clone(),
+            V::QuotInfo { val } => val.view().to_constant_val.clone(),
+            V::InductInfo { val } => val.view().to_constant_val.clone(),
+            V::CtorInfo { val } => val.view().to_constant_val.clone(),
+            V::RecInfo { val } => val.view().to_constant_val.clone(),
+        };
+        cv.view().r#type.clone()
+    }
+
+    /// `Elab.addConstInfo stx n` at `CoreM`: a term-info leaf for `mkConstWithLevelParams n`,
+    /// when info trees are enabled.
+    pub(crate) fn add_const_info(c: &mut CoreM<'_>, stx: &Syntax, n: &Name) -> R<()> {
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::elab::info_tree::types::{
+            ElabInfo, ElabInfoApi as _, Info, InfoApi as _, InfoStateApi as _, InfoTree,
+            InfoTreeApi as _, TermInfo, TermInfoApi as _,
+        };
+        // `mkConstWithLevelParams n`: `getConstVal n` first (its unknown-constant error).
+        let env = c.with_state(|st| st.env().clone());
+        let Some(val) = lean_calls::lean::environment::find_const_val_q(env, n.clone(), false)
+            .get()
+            .cloned()
+        else {
+            return slean_core::rt::monad_env::throw_unknown_constant(c, n.clone());
+        };
+        use lean_types::lean::declaration::ConstantValApi as _;
+        let levels: Vec<lean_types::lean::level::Level> = val
+            .level_params()
+            .iter()
+            .map(|p| lean_types::lean::level::Level::param(p.clone()))
+            .collect();
+        let e = lean_types::lean::expr::Expr::r#const(n.clone(), List::from_vec(levels));
+        if !c.with_state(|st| st.info_state().enabled()) {
+            return Ok(());
+        }
+        let info = TermInfo::mk(
+            ElabInfo::mk(Name::anonymous(), stx.clone()),
+            lean_calls::lean::local_context::EMPTY.get().clone(),
+            lean_types::Option::none(),
+            e,
+            false,
+            false,
+        );
+        let tree = InfoTree::node(
+            Info::of_term_info(info),
+            lean_calls::lean::data::persistent_array::empty(),
+        );
+        c.state().update(|st: lean_types::lean::core_m::State| {
+            let is = st.info_state().clone();
+            let trees = lean_containers::persistent_array::PersistentArrayExt::push(
+                is.trees().clone(),
+                tree,
+            );
+            st.with_info_state(is.with_trees(trees))
+        });
+        Ok(())
+    }
+
+    /// The attribute's `add decl stx kind`.
+    fn add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKind) -> R<()> {
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::environment::{
+            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
+            WriteLogApi as _,
+        };
+        if kind != AttributeKind::Global {
+            return throw_core(
+                c,
+                s("invalid attribute `builtin_env_linter`, must be global"),
+            );
+        }
+        // `(attr| builtin_env_linter $id:ident)`
+        let kind_name = name(&["Lean", "Linter", "EnvLinter", "builtin_env_linter"]);
+        let opt_name = {
+            if !lean_calls::init::prelude::is_of_kind(stx.clone(), &kind_name) {
+                return throw_core(
+                    c,
+                    s("invalid `builtin_env_linter` syntax: expected an option name argument"),
+                );
+            }
+            let id = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1));
+            if !lean_calls::init::prelude::is_of_kind(id.clone(), &name(&["ident"])) {
+                return throw_core(
+                    c,
+                    s("invalid `builtin_env_linter` syntax: expected an option name argument"),
+                );
+            }
+            lean_calls::init::prelude::get_id(&id)
+        };
+        let env = c.with_state(|st| st.env().clone());
+        if !lean_calls::lean::environment::contains(env.clone(), opt_name.clone(), true) {
+            return throw_core(
+                c,
+                cat(vec![
+                    s("invalid attribute `builtin_env_linter`, no constant named `"),
+                    lean_calls::lean::message::of_name(opt_name.clone()),
+                    s("`; did you forget `register_builtin_option "),
+                    lean_calls::lean::message::of_name(opt_name.clone()),
+                    s(" : Bool := ...`?"),
+                ]),
+            );
+        }
+        let ext_obj = lean_calls::lean::linter::env_linter::basic::ENV_LINTER_EXT
+            .get()
+            .clone();
+        let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext_obj);
+        // `(envLinterExt.getState env).find? optName`
+        let mode = ext.to_env_extension().async_mode().clone();
+        let inh = lean_types::init::prelude::Inhabited::from_obj(
+            super::basic_startup::NameMapPub::empty().into_obj(),
+        );
+        let map: super::basic_startup::NameMapPub = lean_calls::lean::env_extension::get_state(
+            inh,
+            ext.as_obj(),
+            env.clone(),
+            &mode,
+            Name::anonymous(),
+        );
+        if let Some(decl_name) = map
+            .get(lean_containers::name::quick_cmp, &opt_name)
+            .cloned()
+        {
+            add_const_info(c, &stx, &decl_name)?;
+            return throw_core(
+                c,
+                cat(vec![
+                    s("invalid attribute `builtin_env_linter`, linter `"),
+                    lean_calls::lean::message::of_name(opt_name.clone()),
+                    s("` has already been declared"),
+                ]),
+            );
+        }
+        let is_public = !lean_calls::lean::private_name::is_private_name(&decl);
+        let is_meta =
+            lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), decl.clone());
+        if !(is_public && is_meta) {
+            return throw_core(
+                c,
+                cat(vec![
+                    s("invalid attribute `builtin_env_linter`, declaration `"),
+                    lean_calls::lean::message::of_const_name(decl.clone(), false),
+                    s("` must be marked as `public` and `meta`"),
+                    s(if is_public {
+                        " but is only marked `public`"
+                    } else {
+                        ""
+                    }),
+                    s(if is_meta {
+                        " but is only marked `meta`"
+                    } else {
+                        ""
+                    }),
+                ]),
+            );
+        }
+        let ci = slean_core::rt::monad_env::get_const_info(c, decl.clone())?;
+        let ty = ci_type(&ci);
+        let env_linter = lean_types::lean::expr::Expr::r#const(
+            name(&["Lean", "Linter", "EnvLinter", "EnvLinter"]),
+            List::nil(),
+        );
+        let ty2 = ty.clone();
+        let ok = run_meta(c, |m| {
+            use slean_meta::basic::MetaOps as _;
+            m.is_def_eq(ty2, env_linter)
+        })?;
+        if !ok {
+            return throw_core(
+                c,
+                cat(vec![
+                    s("`"),
+                    lean_calls::lean::message::of_const_name(decl.clone(), false),
+                    s("` must have type `"),
+                    lean_calls::lean::message::of_const_name(
+                        name(&["Lean", "Linter", "EnvLinter", "EnvLinter"]),
+                        false,
+                    ),
+                    s("`, got `"),
+                    lean_calls::lean::message::of_expr(ty),
+                    s("`"),
+                ]),
+            );
+        }
+        // `modifyEnv fun env => envLinterExt.addEntry env (optName, decl)`
+        let entry = lean_types::Prod::<Name, Name>::new(opt_name, decl).into_obj();
+        use slean_core::rt::core_m::CoreOps as _;
+        c.modify_env(|env| {
+            slean_env::environment::add_entry(
+                ext,
+                env,
+                entry,
+                &mode,
+                Name::anonymous(),
+                WriteLog::missing(),
+            )
+        });
+        Ok(())
+    }
+
+    /// The attribute's `initFn`.
+    /// The attribute's `add` (`_lam_1`; eight hoisted values first: the anonymous name, the
+    /// strings `Lean`, `Linter`, `EnvLinter`, 0, two empty `NameMap`s, `builtin_env_linter`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn builtin_env_linter_attr_add(
+        c: &mut CoreM<'_>,
+        _x0: Obj,
+        _x1: Obj,
+        _x2: Obj,
+        _x3: Obj,
+        _x4: Obj,
+        _x5: Obj,
+        _x6: Obj,
+        _x7: Obj,
+        decl: Obj,
+        stx: Obj,
+        kind: u8,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        add(
+            c,
+            Name::from_obj(decl),
+            Syntax::from_obj(stx),
+            AttributeKind::from_repr(kind),
+        )
+        .map(|()| Obj::boxed(0))
+    }
+
+    /// The attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
+    pub fn builtin_env_linter_attr_erase(
+        c: &mut CoreM<'_>,
+        attr: Obj,
+        _decl: &Obj,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        slean_meta::startup::attr_cannot_be_erased(c, &attr)
+    }
+
+    /// The attribute's `initFn`: `add`/`erase` are paps of the initFn lambdas' exported entries
+    /// with the compiled closed term's values (spec 002 FR26).
+    pub fn init_fn_builtin_env_linter_attr()
+    -> Result<Obj, lean_types::init::system::io_error::Error> {
+        let attr_name = name(&["builtin_env_linter"]);
+        let r#ref = slean_core::rt::names::hygienic_private_name(
+            &["Lean", "Linter", "EnvLinter", "Basic"],
+            &["Lean", "Linter", "EnvLinter", "initFn"],
+            3183030336,
+            2,
+        );
+        let str_ = |s: &str| {
+            lean_obj::Shared::new(LString::new(s))
+                .into_inner()
+                .into_obj()
+        };
+        slean_meta::startup::register_builtin_attribute(
+            r#ref,
+            attr_name.clone(),
+            "Use this declaration as a linting test in `lake builtin-lint`",
+            lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+            builtin_env_linter_attr_add_pap(
+                Obj::boxed(0),
+                str_("Lean"),
+                str_("Linter"),
+                str_("EnvLinter"),
+                Obj::boxed(0),
+                Obj::boxed(1),
+                Obj::boxed(1),
+                str_("builtin_env_linter"),
+            ),
+            builtin_env_linter_attr_erase_pap(
+                lean_obj::Shared::new(attr_name).into_inner().into_obj(),
+            ),
+        )
+    }
+
+    lean_obj::import! {
+        pap fn builtin_env_linter_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__1_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2____boxed" / 14;
+        pap fn builtin_env_linter_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__2_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2____boxed" / 5;
     }
 }
