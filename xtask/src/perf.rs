@@ -90,6 +90,12 @@ struct PerfArgs {
     /// ported module; `--rust-bisect`'s measurements skip it).
     #[arg(long)]
     no_port_progress: bool,
+    /// What these ports cost (comma-separated modules, spec 040 FR35): the items measured with
+    /// `SLEAN_RUST=all,-<a module no port has>` and `SLEAN_RUST=all,-<each module>`, one switch
+    /// form on both sides. Comparing the default with `SLEAN_RUST=all,-M` measures the list's
+    /// per-call lookup too.
+    #[arg(long, value_delimiter = ',')]
+    ports_off: Vec<String>,
 }
 
 fn git(args: &[&str]) -> String {
@@ -115,8 +121,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let load = slean_oracle::machine::refuse_if_busy(
         "timing measurements",
         "would include other jobs' noise",
-        // --rust-bisect compares instruction counts only, which other jobs do not change.
-        a.busy_ok || a.rust_bisect,
+        // --rust-bisect and --ports-off compare instruction counts only, which other jobs do not
+        // change.
+        a.busy_ok || a.rust_bisect || !a.ports_off.is_empty(),
     )?;
     if let Some(l) = load {
         eprintln!("perf: 1-minute load at the start: {l:.2}");
@@ -136,7 +143,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let work = work_dir(a.work_dir);
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     let work = work.canonicalize().map_err(|e| e.to_string())?;
-    if a.rust_bisect {
+    if a.rust_bisect || !a.ports_off.is_empty() {
         let bin = match &a.slean {
             Some(p) => p.clone(),
             None => build_slean()?,
@@ -160,6 +167,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         args.push(bin.display().to_string());
         args.push("--work-dir".into());
         args.push(work.display().to_string());
+        if !a.ports_off.is_empty() {
+            return crate::perf_bisect::ports_off(&args, &work, &a.ports_off);
+        }
         return crate::perf_bisect::main(
             &bin,
             &args,

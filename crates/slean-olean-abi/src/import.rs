@@ -584,19 +584,11 @@ pub unsafe extern "C" fn slean_import_const_maps(
     }
 }
 
-/// Whether the Rust port of `module` is in use: `SLEAN_RUST=<modules|all|none>` (PORTING.md,
-/// "Switching"; default all). A hook of a module that is switched off returns to Lean's code.
+/// Whether the Rust port of `module` is in use: `SLEAN_RUST=<modules|all|none>`, `-M`
+/// exclusions included (PORTING.md, "Switching"; default all), read by slean-leanobj's switch so
+/// that every hook and entry point agrees (spec 002 FR21; this parser treated an `all` item as
+/// every port while slean-leanobj's read `all,-M` as no port). A hook of a module that is
+/// switched off returns to Lean's code.
 pub fn port_enabled(module: &str) -> bool {
-    static SWITCH: std::sync::OnceLock<Option<Vec<String>>> = std::sync::OnceLock::new();
-    let s = SWITCH.get_or_init(|| {
-        let v = std::env::var("SLEAN_RUST").ok()?;
-        match v.as_str() {
-            "" | "all" => None,
-            _ => Some(v.split(',').map(|m| m.trim().to_string()).collect()),
-        }
-    });
-    match s {
-        None => true,
-        Some(list) => list.iter().any(|m| m == module || m == "all"),
-    }
+    slean_leanobj::port::enabled(module)
 }

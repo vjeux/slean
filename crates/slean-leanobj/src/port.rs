@@ -4,7 +4,10 @@
 //! `cargo xtask slean` keeps the original linked with its symbols renamed `slean_lean_<sym>`.
 //!
 //! - `SLEAN_RUST=<modules|all|none>` (comma-separated module names; default `all`): the ports
-//!   in use. A disabled port forwards every entry point to the original.
+//!   in use. `-M` excludes module `M`, so `all,-M` is every port but `M` (spec 002 FR21). A
+//!   disabled port forwards every entry point to the original. A value other than `all` or
+//!   `none` costs a set lookup at every entry-point call: compare a list only with a list
+//!   (`cargo xtask perf --ports-off`).
 //! - `SLEAN_RUST_CHECK=<modules|all>`: run the original and the port at every call of those
 //!   modules' entry points, compare their results structurally, and keep the original's result,
 //!   so the output never changes.
@@ -22,30 +25,59 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// A module set from an environment variable: `None` when unset.
+#[derive(Debug, PartialEq)]
 enum Set {
     All,
+    /// `all,-M,…`: every module but these.
+    AllExcept(crate::fx::FxHashSet<String>),
     // A hash set: entry points ask on every call, and scanning a list of dozens of modules each
     // time cost 10% of a run's instructions (elaborator core, typeclass-grh with 46 modules).
     Some(crate::fx::FxHashSet<String>),
 }
 
 fn parse(var: &str) -> Option<Set> {
-    let v = std::env::var(var).ok()?;
-    let v = v.trim();
-    if v == "all" {
-        return Some(Set::All);
+    Some(parse_value(&std::env::var(var).ok()?))
+}
+
+/// A switch's value (spec 002 FR21): comma-separated items, each `all`, `none` (nothing so
+/// far), a module name, or `-M` (not module `M`, whatever else the value says).
+fn parse_value(v: &str) -> Set {
+    let mut all = false;
+    let mut include = crate::fx::FxHashSet::default();
+    let mut exclude = crate::fx::FxHashSet::default();
+    for item in v.split(',').map(str::trim).filter(|i| !i.is_empty()) {
+        match item {
+            "all" => all = true,
+            "none" => {
+                all = false;
+                include.clear();
+            }
+            _ => match item.strip_prefix('-') {
+                Some(m) => {
+                    exclude.insert(m.trim().to_string());
+                }
+                None => {
+                    include.insert(item.to_string());
+                }
+            },
+        }
     }
-    if v == "none" || v.is_empty() {
-        return Some(Set::Some(Default::default()));
+    if all {
+        if exclude.is_empty() {
+            Set::All
+        } else {
+            Set::AllExcept(exclude)
+        }
+    } else {
+        include.retain(|m| !exclude.contains(m));
+        Set::Some(include)
     }
-    Some(Set::Some(
-        v.split(',').map(|s| s.trim().to_string()).collect(),
-    ))
 }
 
 fn contains(set: &Set, module: &str) -> bool {
     match set {
         Set::All => true,
+        Set::AllExcept(v) => !v.contains(module),
         Set::Some(v) => !v.is_empty() && v.contains(module),
     }
 }
@@ -1454,4 +1486,35 @@ mod plan_tests {
 fn lean_from(h0: u64) -> u64 {
     set_heartbeats(h0);
     h0
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::{Set, contains, parse_value};
+
+    /// spec 002 FR21: `SLEAN_RUST` reads `all`, `none`, module names and `-M` exclusions;
+    /// `all,-M` is every port but `M` (it was the literal set {"all", "-M"}, every port off).
+    #[test]
+    fn port_switch_reads_exclusions() {
+        assert_eq!(parse_value("all"), Set::All);
+        let all_but = parse_value("all,-Lean.Data.Json.Basic");
+        assert!(!contains(&all_but, "Lean.Data.Json.Basic"));
+        assert!(contains(&all_but, "Lean.Environment"));
+        let two = parse_value(" all , -A,-B ");
+        assert!(!contains(&two, "A") && !contains(&two, "B") && contains(&two, "C"));
+        let list = parse_value("A,B");
+        assert!(contains(&list, "A") && contains(&list, "B") && !contains(&list, "C"));
+        let list_but = parse_value("A,B,-B");
+        assert!(contains(&list_but, "A") && !contains(&list_but, "B"));
+        for none in ["none", "", "A,none"] {
+            let n = parse_value(none);
+            assert!(
+                !contains(&n, "A") && !contains(&n, "Lean.Environment"),
+                "{none}"
+            );
+        }
+        // A list naming no port still switches every port off.
+        assert!(!contains(&parse_value("bogus"), "Lean.Environment"));
+        assert!(contains(&parse_value("none,all"), "Lean.Environment"));
+    }
 }

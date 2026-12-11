@@ -86,12 +86,32 @@ pub fn search(
 /// Measures one configuration: a child `cargo xtask perf` over the selected items with
 /// `SLEAN_RUST=<on>`; the sum of slean's instructions over the items.
 fn measure_one(xtask: &Path, args: &[String], on: &[String], json: &Path) -> Result<u64, String> {
-    let _ = std::fs::remove_file(json);
     let rust = if on.is_empty() {
         "none".to_string()
     } else {
         on.join(",")
     };
+    let report = measure_report(xtask, args, &rust, json)
+        .map_err(|e| format!("{e} ({} port(s) on)", on.len()))?;
+    let mut sum = 0;
+    for i in &report.items {
+        match i.slean_instructions {
+            Some(n) => sum += n,
+            None => return Err(format!("{}: {} was not measured", json.display(), i.id)),
+        }
+    }
+    Ok(sum)
+}
+
+/// A child `cargo xtask perf` over the selected items (slean only, one round) with
+/// `SLEAN_RUST=<rust>`: its report.
+fn measure_report(
+    xtask: &Path,
+    args: &[String],
+    rust: &str,
+    json: &Path,
+) -> Result<slean_oracle::perf::PerfReport, String> {
+    let _ = std::fs::remove_file(json);
     let log = json.with_extension("log");
     let tag = json
         .file_stem()
@@ -126,25 +146,85 @@ fn measure_one(xtask: &Path, args: &[String], on: &[String], json: &Path) -> Res
             .map(String::from)
             .collect();
         format!(
-            "a perf run ({status}, {} port(s) on) wrote no report: {e}; {}: {}",
-            on.len(),
+            "a perf run ({status}, SLEAN_RUST={rust}) wrote no report: {e}; {}: {}",
             log.display(),
             tail.into_iter().rev().collect::<Vec<_>>().join(" | ")
         )
     })?;
     let report: slean_oracle::perf::PerfReport =
         serde_json::from_str(&text).map_err(|e| format!("{}: {e}", json.display()))?;
-    let mut sum = 0;
-    for i in &report.items {
-        match i.slean_instructions {
-            Some(n) => sum += n,
-            None => return Err(format!("{}: {} was not measured", json.display(), i.id)),
-        }
-    }
     if report.items.is_empty() {
         return Err(format!("{}: no item measured", json.display()));
     }
-    Ok(sum)
+    Ok(report)
+}
+
+/// The module `perf --ports-off`'s control side excludes: no port has this name.
+const PORTS_OFF_CONTROL: &str = "Slean.PortsOffControl";
+
+/// `perf --ports-off`'s two switch values (spec 040 FR35): every port but a module no port has,
+/// and every port but `modules`. Both are exclusion lists, so both sides pay the same per-call
+/// switch lookup, which the default (no `SLEAN_RUST`) does not pay.
+pub fn ports_off_switches(modules: &[String]) -> (String, String) {
+    let off: Vec<String> = modules.iter().map(|m| format!("-{}", m.trim())).collect();
+    (
+        format!("all,-{PORTS_OFF_CONTROL}"),
+        format!("all,{}", off.join(",")),
+    )
+}
+
+/// `cargo xtask perf --ports-off <modules>`: the selected items measured with every port on and
+/// with every port but `modules` on, both in one switch form, and what the ports cost per item. `args` select the items and the
+/// binary, as for `--rust-bisect`.
+pub fn ports_off(args: &[String], work: &Path, modules: &[String]) -> Result<(), String> {
+    let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir: PathBuf = work.join("perf-ports-off");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let (control, off) = ports_off_switches(modules);
+    // One after the other: the first run's oracle checks fill the cache the second reads (run at
+    // once, the second read the first's checks unfinished and measured nothing).
+    let a = measure_report(&xtask, args, &control, &dir.join("control.json"))?;
+    let b = measure_report(&xtask, args, &off, &dir.join("off.json"))?;
+    for r in [&a, &b] {
+        if let Some(i) = r.items.iter().find(|i| i.slean_instructions.is_none()) {
+            return Err(format!(
+                "perf ports-off: {} was not measured ({})",
+                i.id,
+                i.notes.join("; ")
+            ));
+        }
+    }
+    println!("perf ports-off: SLEAN_RUST={control} (on) against SLEAN_RUST={off} (off)");
+    println!("| item | mode | ports on | ports off | cost of the ports |");
+    println!("|---|---|--:|--:|--:|");
+    let (mut ton, mut toff) = (0u64, 0u64);
+    for i in &a.items {
+        let Some(j) = b.items.iter().find(|j| j.id == i.id && j.mode == i.mode) else {
+            continue;
+        };
+        let (Some(on), Some(offn)) = (i.slean_instructions, j.slean_instructions) else {
+            continue;
+        };
+        ton += on;
+        toff += offn;
+        println!(
+            "| {} | {:?} | {:.3} G | {:.3} G | {:+.3} G ({:+.2}%) |",
+            i.id,
+            i.mode,
+            on as f64 / 1e9,
+            offn as f64 / 1e9,
+            (on as f64 - offn as f64) / 1e9,
+            (on as f64 - offn as f64) / offn.max(1) as f64 * 100.0
+        );
+    }
+    println!(
+        "| **all** | | {:.3} G | {:.3} G | {:+.3} G ({:+.2}%) |",
+        ton as f64 / 1e9,
+        toff as f64 / 1e9,
+        (ton as f64 - toff as f64) / 1e9,
+        (ton as f64 - toff as f64) / toff.max(1) as f64 * 100.0
+    );
+    Ok(())
 }
 
 /// `cargo xtask perf --rust-bisect`: `args` are the perf arguments that select the items and the
@@ -257,6 +337,17 @@ mod tests {
 
     /// spec 040 FR24: the search names the ports whose cost is over the threshold, with that
     /// cost, and reports the groups that save instructions.
+    #[test]
+    fn ports_off_sides_share_the_switch_form() {
+        // spec 040 FR35: both sides of `perf --ports-off` are exclusion lists (the default pays
+        // no switch lookup, a list does), and the off side excludes exactly the modules.
+        let (control, off) =
+            super::ports_off_switches(&["Lean.A".to_string(), " Lean.B ".to_string()]);
+        assert!(control.starts_with("all,-") && off.starts_with("all,-"));
+        assert_eq!(off, "all,-Lean.A,-Lean.B");
+        assert_eq!(control.matches(',').count(), 1);
+    }
+
     #[test]
     fn the_perf_bisect_names_the_costly_ports() {
         let modules: Vec<String> = (0..20).map(|i| format!("M{i}")).collect();
