@@ -1,6 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/CheckTactic.lean` (Copyright (c) 2024 Lean FRO, LLC,
-//! Apache 2.0; author Joe Hendrix): the `#check_simp` macros. `elabCheckTactic` and
-//! `elabCheckTacticFailure` stay compiled for now.
+//! Apache 2.0; author Joe Hendrix): the `#check_tactic` and `#check_tactic_failure` elaborators and
+//! the `#check_simp` macros.
 
 use crate::macro_m::{MResult, MacroM};
 use crate::quot::{arg, is_of_kind, name};
@@ -86,4 +86,318 @@ pub fn expand_check_simp_failure(
         ))
     })();
     m.finish(r)
+}
+
+mod check_goal_imports {
+    lean_obj::import! {
+        /// `Lean.Meta.CheckTactic.mkCheckGoalType val type`: `CheckGoalType type val` at a fresh
+        /// universe.
+        pub fn mk_check_goal_type(
+            m: &mut lean_types::monad::MetaM<'_>,
+            val: lean_types::lean::expr::Expr,
+            ty: lean_types::lean::expr::Expr,
+        ) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> =
+            "l_Lean_Meta_CheckTactic_mkCheckGoalType"(val, ty, m..4);
+        /// `Lean.Meta.CheckTactic.matchCheckGoalType stx goalType`: `(val, type, u)`.
+        pub fn match_check_goal_type(
+            m: &mut lean_types::monad::MetaM<'_>,
+            stx: lean_types::init::prelude::Syntax,
+            goal_type: lean_types::lean::expr::Expr,
+        ) -> core::result::Result<
+            lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::level::Level>>,
+            lean_types::lean::exception::Exception,
+        > = "l_Lean_Meta_CheckTactic_matchCheckGoalType"(stx, goal_type, m..4);
+    }
+}
+
+use lean_types::ListApi as _;
+use lean_types::OptionApi as _;
+use lean_types::init::prelude::NameApi as _;
+use lean_types::lean::message::MessageDataApi as _;
+
+type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
+type MessageData = lean_types::lean::message::MessageData;
+
+/// `toMessageData "…"` (`stringToMessageData`).
+fn text(s: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+}
+
+/// `m!"…"`: the interpolated pieces joined left to right.
+fn msg(parts: Vec<MessageData>) -> MessageData {
+    let mut it = parts.into_iter();
+    let first = it.next().expect("m! has a piece");
+    it.fold(first, MessageData::compose)
+}
+
+/// `throwErrorAt stx msg`.
+fn throw_error_at<T>(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: &Syntax,
+    msg: MessageData,
+) -> TermResult<T> {
+    crate::term::term_elab_m::with_ref(m, stx, |m| {
+        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+    })?;
+    unreachable!("throwError returns no value")
+}
+
+/// `withoutModifyingEnv x` in `CommandElabM`: `x` with the environment restored after it (also
+/// when it throws).
+fn without_modifying_env(
+    m: &mut lean_types::monad::CommandM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::CommandM<'_>) -> TermResult<lean_obj::Obj>,
+) -> TermResult<lean_obj::Obj> {
+    use lean_types::lean::elab::command::StateApi as _;
+    let env = m.with_state(|s| s.env().clone());
+    let r = x(m);
+    m.state().update(|s| s.with_env(env));
+    r
+}
+
+/// `runTermElabM fun _ => body` for a Rust `body` (run synchronously).
+fn run_term_elab_m(
+    m: &mut lean_types::monad::CommandM<'_>,
+    body: impl Fn(&mut lean_types::monad::TermM<'_>) -> TermResult<()> + 'static,
+) -> TermResult<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let f = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+        1,
+        move |m, _| {
+            body(m)
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    crate::command::run_term_elab_m(m, f.into_obj())
+}
+
+/// `{}` as a `Term.State`.
+fn default_term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
+    use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
+    TermState::mk(
+        lean_types::List::nil(),
+        lean_obj::Obj::boxed(1),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_obj::Obj::boxed(1),
+        lean_types::List::nil(),
+    )
+}
+
+/// The goal `CheckGoalType type val` of `#check_tactic`/`#check_tactic_failure` (`mkCheckGoalType`,
+/// then `mkFreshExprMVar`).
+fn mk_check_goal(
+    m: &mut lean_types::monad::TermM<'_>,
+    val: lean_types::lean::expr::Expr,
+    ty: lean_types::lean::expr::Expr,
+) -> TermResult<lean_types::lean::expr::MVarId> {
+    let check_goal_type = check_goal_imports::mk_check_goal_type(m.inner_mut(), val, ty)?;
+    let mvar = slean_meta::meta_basic::mk_fresh_expr_mvar(
+        m.inner_mut(),
+        Some(check_goal_type),
+        0,
+        Name::anonymous(),
+    );
+    Ok(lean_calls::lean::expr::mvar_id_bang(&mvar))
+}
+
+/// `Lean.Elab.runTactic mvarId tac` (the default term context and state): the remaining goals.
+fn run_check_tactic(
+    m: &mut lean_types::monad::TermM<'_>,
+    mvar_id: lean_types::lean::expr::MVarId,
+    tac: Syntax,
+) -> TermResult<lean_types::List<lean_types::lean::expr::MVarId>> {
+    use lean_types::ProdApi as _;
+    let r = lean_calls::lean::elab::tactic::meta::run_tactic_meta(
+        m.inner_mut(),
+        mvar_id,
+        tac,
+        crate::term::term_elab_m::default_term_context(),
+        default_term_state(),
+    )?;
+    Ok(r.fst().clone())
+}
+
+/// `elabCheckTactic`: `#check_tactic t ~> result by tac` elaborates `t`, runs `tac` on the goal
+/// `CheckGoalType type t` and checks that the one remaining goal's value is reducibly `result`
+/// (the environment restored after).
+pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> TermResult<()> {
+    if !is_of_kind(&stx, CHECK_TACTIC.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let (t, result, tac) = (arg(&stx, 1), arg(&stx, 3), arg(&stx, 5));
+    without_modifying_env(m, move |m| {
+        run_term_elab_m(m, move |m| {
+            use lean_types::ListApi as _;
+            use lean_types::ProdApi as _;
+            use slean_meta::basic::MetaOps as _;
+            let u = crate::synthetic_m_vars::with_synthesize(
+                m,
+                |m| {
+                    crate::term::term_elab_m::elab_term(
+                        m,
+                        t.clone(),
+                        lean_types::Option::none(),
+                        true,
+                        true,
+                    )
+                },
+                1,
+            )?;
+            let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), u.clone())?;
+            let mvar_id = mk_check_goal(m, u, ty.clone())?;
+            let exp_term = crate::term::term_elab_m::elab_term(
+                m,
+                result.clone(),
+                lean_types::Option::some(ty),
+                true,
+                true,
+            )?;
+            let goals = run_check_tactic(m, mvar_id, tac.clone())?;
+            let goals: Vec<_> = goals.iter().cloned().collect();
+            let of_tac = || lean_calls::lean::message::of_syntax(tac.clone());
+            match goals.as_slice() {
+                [] => throw_error_at(
+                    m,
+                    &stx,
+                    msg(vec![
+                        of_tac(),
+                        text(" closed goal, but is expected to reduce to "),
+                        lean_calls::lean::message::indent_expr(exp_term),
+                        text("."),
+                    ]),
+                ),
+                [next] => {
+                    let goal_ty = lean_calls::lean::meta::tactic::util::get_type(
+                        m.inner_mut(),
+                        next.clone(),
+                    )?;
+                    let p = check_goal_imports::match_check_goal_type(
+                        m.inner_mut(),
+                        stx.clone(),
+                        goal_ty,
+                    )?;
+                    let val = p.fst().clone();
+                    let eq = m.inner_mut().with_reducible(|mm| {
+                        lean_calls::lean::meta::basic::is_expr_def_eq(
+                            mm,
+                            val.clone(),
+                            exp_term.clone(),
+                        )
+                    })?;
+                    if !eq {
+                        let p = m.inner_mut().with_reducible(|mm| {
+                            lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                                mm,
+                                val.clone(),
+                                exp_term.clone(),
+                            )
+                        })?;
+                        let (val, exp_term) = (p.fst().clone(), p.snd().clone());
+                        return throw_error_at(
+                            m,
+                            &stx,
+                            msg(vec![
+                                text("Term reduces to"),
+                                lean_calls::lean::message::indent_expr(val),
+                                text("\nbut is expected to reduce to "),
+                                lean_calls::lean::message::indent_expr(exp_term),
+                            ]),
+                        );
+                    }
+                    Ok(())
+                }
+                _ => throw_error_at(
+                    m,
+                    &stx,
+                    msg(vec![
+                        of_tac(),
+                        text(" produced multiple goals, but is expected to reduce to "),
+                        lean_calls::lean::message::indent_expr(exp_term),
+                        text("."),
+                    ]),
+                ),
+            }
+        })
+    })?;
+    Ok(())
+}
+
+/// `elabCheckTacticFailure`: `#check_tactic_failure t by tac` elaborates `t` and checks that
+/// `tac` fails on the goal `CheckGoalType type t` (the environment restored after).
+pub fn elab_check_tactic_failure(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: Syntax,
+) -> TermResult<()> {
+    if !is_of_kind(&stx, CHECK_TACTIC_FAILURE.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let (t, tactic) = (arg(&stx, 1), arg(&stx, 3));
+    without_modifying_env(m, move |m| {
+        run_term_elab_m(m, move |m| {
+            use lean_types::ProdApi as _;
+            use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+            let val = crate::term::term_elab_m::elab_term(
+                m,
+                t.clone(),
+                lean_types::Option::none(),
+                true,
+                true,
+            )?;
+            let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
+            let mvar_id = mk_check_goal(m, val, ty)?;
+            // `try (Term.withoutErrToSorry (some <$> act)) catch _ => pure none`
+            let gls = lean_obj::except::try_catch(
+                m,
+                |m| {
+                    let ctx = m.ctx().clone().with_err_to_sorry(false);
+                    m.with_ctx(&ctx, |m| {
+                        run_check_tactic(m, mvar_id.clone(), tactic.clone())
+                    })
+                    .map(Some)
+                },
+                |_, _| Ok(None),
+            )?;
+            let Some(gls) = gls else {
+                return Ok(());
+            };
+            let gls: Vec<_> = gls.iter().cloned().collect();
+            let pp_goal = |m: &mut lean_types::monad::TermM<'_>,
+                           g: &lean_types::lean::expr::MVarId|
+             -> TermResult<MessageData> {
+                let goal_ty =
+                    lean_calls::lean::meta::tactic::util::get_type(m.inner_mut(), g.clone())?;
+                let p =
+                    check_goal_imports::match_check_goal_type(m.inner_mut(), stx.clone(), goal_ty)?;
+                Ok(lean_calls::lean::message::indent_expr(p.fst().clone()))
+            };
+            let head = |s: &str| {
+                msg(vec![
+                    lean_calls::lean::message::of_syntax(tactic.clone()),
+                    text(" expected to fail on "),
+                    lean_calls::lean::message::of_syntax(t.clone()),
+                    text(s),
+                ])
+            };
+            let message = match gls.as_slice() {
+                [] => head(", but closed goal."),
+                [g] => {
+                    let pg = pp_goal(m, g)?;
+                    MessageData::compose(head(", but returned: "), pg)
+                }
+                gls => {
+                    let mut acc = head(", but returned goals:");
+                    for g in gls {
+                        let pg = pp_goal(m, g)?;
+                        acc = MessageData::compose(acc, pg);
+                    }
+                    acc
+                }
+            };
+            throw_error_at(m, &stx, message)
+        })
+    })?;
+    Ok(())
 }
