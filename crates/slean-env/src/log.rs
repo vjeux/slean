@@ -141,3 +141,57 @@ pub fn log_error_at(
 ) -> Obj {
     lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 2, false)
 }
+
+/// `logNamedErrorAt ref name msgData`: `logAt ref (msgData.tagWithErrorName name) .error`.
+pub fn log_named_error_at(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    r: Syntax,
+    name: Name,
+    msg: MessageData,
+) -> Obj {
+    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 2, false)
+}
+
+/// `logNamedWarningAt ref name msgData`: `logAt ref (msgData.tagWithErrorName name) .warning`.
+pub fn log_named_warning_at(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    r: Syntax,
+    name: Name,
+    msg: MessageData,
+) -> Obj {
+    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 1, false)
+}
+
+/// `logNamedError name msgData`: `log (msgData.tagWithErrorName name) .error`.
+pub fn log_named_error(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    name: Name,
+    msg: MessageData,
+) -> Obj {
+    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 2, false)
+}
+
+/// `logNamedWarning name msgData`: `log (msgData.tagWithErrorName name) .warning`.
+pub fn log_named_warning(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    name: Name,
+    msg: MessageData,
+) -> Obj {
+    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 1, false)
+}

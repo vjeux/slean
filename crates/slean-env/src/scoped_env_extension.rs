@@ -845,3 +845,93 @@ pub fn add(
         Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
     })
 }
+
+/// `pushScope`/`popScope`/`setDelimitsLocal`/`activateScoped`'s loop (src/Lean/ScopedEnvExtension.lean):
+/// `for ext in (← scopedEnvExtensionsRef.get) do modifyEnv (op ext ·)`, the reference read through
+/// `MonadLiftT (ST IO.RealWorld) m` and `op` chosen by `tag` (0 `pushScope`, 1 `popScope`,
+/// 2 `setDelimitsLocal arg`, 3 `activateScoped arg`).
+fn for_each_scoped_ext(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    lift: Obj,
+    tag: usize,
+    arg: Obj,
+) -> Obj {
+    fn step(_: &slean_data::monad::Dict, c: &[Obj], _: Obj, ext: &Obj) -> Obj {
+        use lean_types::lean::environment::MonadEnvApi as _;
+        let menv = lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[0]);
+        let caps = vec![ext.clone(), c[1].clone(), c[2].clone()];
+        let f = Closure::from_fn_with(caps, 1, |c, a| {
+            let ext = Ext::from_obj(c[0].clone());
+            let env = LeanEnvironment::from_obj(a[0].clone());
+            match c[1].unbox() {
+                Some(0) => push_scope(ext, env),
+                Some(1) => pop_scope(ext, env),
+                Some(2) => set_delimits_local(ext, env, Nat::from_obj(c[2].clone())),
+                _ => activate_scoped(ext, env, Name::from_obj(c[2].clone())),
+            }
+            .into_obj()
+        });
+        Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
+    }
+    let d = slean_data::monad::Dict::new(&monad);
+    // `scopedEnvExtensionsRef.get`: an `ST IO.RealWorld` action (its value returned directly)
+    let get = Closure::from_fn_with(Vec::new(), 1, |_, _| {
+        lean_obj::monad::LeanRef::new(
+            lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+                .get()
+                .clone(),
+        )
+        .expect("scopedEnvExtensionsRef: an IO.Ref")
+        .get()
+    });
+    let lifted = Closure::cast_ref(&lift).apply2(Obj::boxed(0), get.into_obj());
+    let caps = vec![d.inst(), menv.into_obj(), Obj::boxed(tag), arg];
+    d.bind_with(lifted, caps, |c, exts| {
+        slean_data::monad::Dict::of(&c[0]).fold_with(
+            LArray::<Obj>::from_obj(exts),
+            0,
+            Obj::boxed(0),
+            c[1..].to_vec(),
+            step,
+        )
+    })
+}
+
+/// `pushScope`: every scoped extension's `pushScope` on the environment.
+pub fn push_scope_m(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+) -> Obj {
+    for_each_scoped_ext(monad, menv, lift.into_obj(), 0, Obj::boxed(0))
+}
+
+/// `popScope`: every scoped extension's `popScope` on the environment.
+pub fn pop_scope_m(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+) -> Obj {
+    for_each_scoped_ext(monad, menv, lift.into_obj(), 1, Obj::boxed(0))
+}
+
+/// `setDelimitsLocal depth`: every scoped extension's `setDelimitsLocal · depth`.
+pub fn set_delimits_local_m(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    depth: Nat,
+) -> Obj {
+    for_each_scoped_ext(monad, menv, lift.into_obj(), 2, depth.into_obj())
+}
+
+/// `activateScoped namespaceName`: every scoped extension's `activateScoped · namespaceName`.
+pub fn activate_scoped_m(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    ns: Name,
+) -> Obj {
+    for_each_scoped_ext(monad, menv, lift.into_obj(), 3, ns.into_obj())
+}

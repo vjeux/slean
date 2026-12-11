@@ -767,6 +767,14 @@ _private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._h
 # pending (runtime, elab-do handoff batch 20): Lean.Attribute.Builtin.getId? = attributes::rest_entries::get_id_q
 # pending (runtime, elab-do handoff batch 20): Lean.matchConstStructure = monad_env::match_const_structure
 # pending (runtime, elab-do handoff batch 20): Lean.matchConstNonRecStructure = monad_env::match_const_non_rec_structure
+# pending (runtime, elab-do handoff batch 20): Lean.logNamedErrorAt = log::log_named_error_at
+# pending (runtime, elab-do handoff batch 20): Lean.logNamedWarningAt = log::log_named_warning_at
+# pending (runtime, elab-do handoff batch 20): Lean.logNamedError = log::log_named_error
+# pending (runtime, elab-do handoff batch 20): Lean.logNamedWarning = log::log_named_warning
+# pending (runtime, elab-do handoff batch 20): Lean.pushScope = scoped_env_extension::push_scope_m
+# pending (runtime, elab-do handoff batch 20): Lean.popScope = scoped_env_extension::pop_scope_m
+# pending (runtime, elab-do handoff batch 20): Lean.setDelimitsLocal = scoped_env_extension::set_delimits_local_m
+# pending (runtime, elab-do handoff batch 20): Lean.activateScoped = scoped_env_extension::activate_scoped_m
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry
