@@ -361,3 +361,56 @@ pub fn entry_mon_to_expr(m: Mon) -> Expr {
 pub fn entry_poly_to_expr(p: Poly) -> Expr {
     poly_to_expr(&p)
 }
+
+// ----- The `where` helpers' entries: their compiled symbols are lean-calls slots.
+
+/// `Poly.numTerms.go p acc`: `acc` plus the number of monomials of `p`.
+pub fn poly_num_terms_go(p: &Poly, acc: Nat) -> Nat {
+    acc.add(&poly_num_terms(p))
+}
+
+/// `Mon.toExpr.go m acc`: `acc` times the powers of `m`, left-nested.
+pub fn mon_to_expr_go(m: Mon, acc: Expr) -> Expr {
+    let mut acc = acc;
+    let mut m = m;
+    loop {
+        let next = match m.view() {
+            MonView::Unit => return acc,
+            MonView::Mult { p: pw, m: rest } => {
+                acc = Expr::mul(acc, power_to_expr(pw));
+                rest.clone()
+            }
+            _ => unreachable!("Mon has two constructors"),
+        };
+        m = next;
+    }
+}
+
+/// `Poly.toExpr.goTerm k m`.
+pub fn poly_to_expr_go_term(k: Int, m: Mon) -> Expr {
+    term_to_expr(&k, &m)
+}
+
+/// `Poly.toExpr.go p acc`: `acc` plus the terms of `p`, left-nested, the constant last unless it
+/// is `0`.
+pub fn poly_to_expr_go(p: Poly, acc: Expr) -> Expr {
+    let mut acc = acc;
+    let mut p = p;
+    loop {
+        let next = match p.view() {
+            PolyView::Num { k } => {
+                return if *k == int(0) {
+                    acc
+                } else {
+                    Expr::add(acc, Expr::num(k.clone()))
+                };
+            }
+            PolyView::Add { k, v: m, p: rest } => {
+                acc = Expr::add(acc, term_to_expr(k, m));
+                rest.clone()
+            }
+            _ => unreachable!("Poly has two constructors"),
+        };
+        p = next;
+    }
+}

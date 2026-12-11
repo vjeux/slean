@@ -288,3 +288,19 @@ pub fn entry_is_offset_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<lean_types::P
         is_offset_q(s, &e)?.map(|(t, k)| lean_types::Prod::new(t, k)),
     ))
 }
+
+/// `evalNatCore e` (private, `OptionT SymM Nat`): its compiled symbol is a lean-calls slot.
+pub fn entry_eval_nat_core(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Nat>> {
+    eval_nat_core(s, &e).map(LOption::from_option)
+}
+
+/// `evalIntCore e` (private, `OptionT SymM Int`).
+pub fn entry_eval_int_core(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Int>> {
+    eval_int_core(s, &e).map(LOption::from_option)
+}
+
+/// `getOffset e` (private): `e` and its offset, `(e, 0)` when it is not an offset.
+pub fn entry_get_offset(s: &mut SymM<'_>, e: Expr) -> Res<lean_types::Prod<Expr, Nat>> {
+    let (t, k) = get_offset(s, &e)?;
+    Ok(lean_types::Prod::new(t, k))
+}
