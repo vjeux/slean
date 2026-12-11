@@ -102,7 +102,7 @@ fn ready(dir: &Path) -> Result<Vec<Branch>, String> {
         dir,
         &[
             "for-each-ref",
-            "--format=%(refname:strip=3) %(objectname) %(committerdate:unix)",
+            "--format=%(refname:strip=4) %(objectname) %(committerdate:unix)",
             "refs/remotes/origin/land/",
         ],
     )?;
