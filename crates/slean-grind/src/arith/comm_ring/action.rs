@@ -1,9 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Action.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver as a `grind` action.
 //!
-//! `Action.ring`'s closures are the ones Lean's compiled code passes: `CommRing.check` and the
-//! `(grind| ring)` quotation (`ring._lam_0`). Safe code over lean-types handles; entries from
-//! export!.
+//! `Action.ring` passes `CommRing.check` as its closure and the `(grind| ring)` quotation
+//! (`ring._lam_0`) as a Rust closure. Safe code over lean-types handles; entries from export!.
 
 use crate::handles::Res;
 use lean_obj::{LArray, Obj, Value};
@@ -14,8 +13,6 @@ use lean_types::monad::GrindM;
 lean_obj::import! {
     /// `Arith.CommRing.check` as a closure.
     pap fn check_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_check___boxed" / 11;
-    /// `(grind| ring)` as a `GrindM` closure (`ring._lam_0`).
-    pap fn ring_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_ring___lam__0___boxed" / 10;
 }
 
 slean_sym::name! {
@@ -34,10 +31,15 @@ pub fn ring_lam_0(g: &mut GrindM<'_>) -> Res<TSyntax> {
 
 /// `Action.ring`: `solverAction Arith.CommRing.check (grind| ring)`.
 pub fn ring(g: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
+    let quote = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::GrindFamily>(
+        vec![],
+        0,
+        |g, _, _| ring_lam_0(g).map(Value::into_obj).map_err(Value::into_obj),
+    );
     lean_calls::lean::meta::tactic::grind::action::solver_action(
         g,
         check_pap().into_obj(),
-        ring_lam_0_pap().into_obj(),
+        quote.into_obj(),
         goal,
         kna,
         kp,

@@ -1770,10 +1770,11 @@ fn num_args_of(stx: &Syntax) -> usize {
     args(stx).len()
 }
 
-lean_obj::import! {
-    /// `mkGrindParams`'s library-suggestion filter `fun _ => pure true`, as Lean's compiled code
-    /// builds it (over the boxed `suggestions` flag).
-    pap fn mk_grind_params_lam_0_pap(b: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_mkGrindParams___lam__0___boxed" / 7;
+/// `LibrarySuggestions.Config`'s default `filter`, `fun _ => pure true`, as a `MetaM` closure.
+fn suggestions_filter_all() -> Obj {
+    lean_obj::Value::into_obj(lean_obj::closure::Closure::from_monadic_fn_with::<
+        lean_types::monad::MetaFamily,
+    >(vec![], 1, |_, _, _| Ok(Obj::boxed(1))))
 }
 
 slean_sym::name! {
@@ -1790,7 +1791,6 @@ pub fn mk_grind_params(
     mvar_id: lean_types::lean::expr::MVarId,
     extensions: Option<LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>>,
 ) -> Res<lean_types::lean::meta::tactic::grind::main::Params> {
-    use lean_obj::Value;
     use lean_types::init::grind::config::ConfigApi;
     use lean_types::lean::library_suggestions::basic::{
         Config as LsConfig, ConfigApi as LsConfigApi,
@@ -1814,7 +1814,7 @@ pub fn mk_grind_params(
     };
     let mut params = crate::param::elab_grind_params(m, params, ps, only, config.lax(), false)?;
     if config.suggestions() {
-        let filter = mk_grind_params_lam_0_pap(Obj::boxed(usize::from(config.suggestions())));
+        let filter = suggestions_filter_all();
         let max = match config.max_suggestions().get() {
             Some(n) => n.clone(),
             None => Nat::small(100),
@@ -1822,7 +1822,7 @@ pub fn mk_grind_params(
         let ls_config = LsConfig::mk(
             max,
             lean_types::Option::some(lean_obj::LString::new("grind")),
-            filter.into_obj(),
+            filter,
             lean_types::Option::none(),
         );
         let suggestions = lean_calls::lean::library_suggestions::basic::select(
