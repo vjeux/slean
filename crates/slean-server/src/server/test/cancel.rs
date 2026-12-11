@@ -347,20 +347,9 @@ fn log_meta(m: &mut MetaM<'_>, msg: &str) -> TResult<()> {
         .map_err(Exception::from_obj)
 }
 
-/// `logInfo msg` in `CoreM`.
+/// `logInfo msg` in `CoreM`: runtime's (`slean_core::rt::log`).
 fn log_info_core(core: &mut CoreM<'_>, msg: &str) -> TResult<()> {
-    use lean_calls::lean::core_m as cm;
-    let act = lean_calls::lean::log::log_info::<Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_LOG_CORE_M.get().clone(),
-        cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-        msg_of_str(msg),
-    );
-    Closure::from_obj(act)
-        .call(core, vec![])
-        .map(drop)
-        .map_err(Exception::from_obj)
+    slean_core::rt::log::log_info(core, msg_of_str(msg))
 }
 
 /// `unreachable!` at `line:col` of `elab` in a `TermElabM`-based or `CoreM` monad: the panic

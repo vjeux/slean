@@ -953,33 +953,9 @@ fn default_config() -> Config {
     )
 }
 
-/// `logInfo msg` at `MetaM`: the message with its context, logged at the current reference.
+/// `logInfo msg` at `MetaM`: runtime's (`slean_core::rt::log`).
 fn log_info(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> R<()> {
-    use lean_calls::lean::core_m as cm;
-    use lean_types::lean::core_m::ContextApi as _;
-    use slean_core::rt::trace::TraceM as _;
-    let data = m.add_message_context(msg)?;
-    let r = m.inner_mut().ctx().r#ref().clone();
-    let id_ctx = Value::from_obj(
-        crate::support::closure_fn(4, |a| {
-            lean_obj::closure::est_out(Ok(a.into_iter().next().expect("the message")))
-        })
-        .into_obj(),
-    );
-    let act = lean_calls::lean::log::log_at::<Obj>(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_LOG_CORE_M.get().clone(),
-        id_ctx,
-        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-        r,
-        data,
-        0, // MessageSeverity.information
-        false,
-    );
-    Closure::from_obj(act)
-        .call(m.inner_mut(), vec![])
-        .map(drop)
-        .map_err(Value::from_obj)
+    slean_core::rt::log::log_info(m, msg)
 }
 
 /// `Lean.LibrarySuggestions.evalSuggestions`: the registered selector's suggestions for the main
@@ -1041,23 +1017,13 @@ fn float_to_string(x: f64) -> String {
 
 // ## The `set_library_suggestions` command
 
-/// `logWarning msg` in `CommandElabM` (over its `Monad`, `MonadLog`, `AddMessageContext` and
-/// `MonadOptions` instances).
+/// `logWarning msg` in `CommandElabM`: runtime's (`slean_core::rt::log`, with `CommandElabM`'s
+/// instances).
 fn log_warning_cmd(
     m: &mut lean_types::monad::CommandM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> Result<Obj, Exception> {
-    use lean_calls::lean::elab::command as cmd;
-    let action = lean_calls::lean::log::log_warning::<Obj>(
-        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
-        msg,
-    );
-    lean_obj::closure::Closure::from_obj(action)
-        .call(m, vec![])
-        .map_err(Exception::from_obj)
+    slean_core::rt::log::log_warning(m, msg).map(|()| Obj::boxed(0))
 }
 
 /// `Lean.LibrarySuggestions.elabSetLibrarySuggestions`: `set_library_suggestions selector` elaborates

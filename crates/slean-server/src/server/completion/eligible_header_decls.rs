@@ -30,11 +30,9 @@ use slean_meta::basic::MetaOps;
 
 type EligibleHeaderDecls = HashMap<Name, EligibleDecl>;
 
+/// `getConstInfo n` at `MetaM`: runtime's (`slean_core::rt::monad_env`).
 fn get_const_info(m: &mut MetaM<'_>, n: Name) -> Result<ConstantInfo, Exception> {
-    match env_calls::environment_find_q_(m.env(), n.clone(), false).get() {
-        Some(ci) => Ok(ci.clone()),
-        None => slean_meta::imports::throw_unknown_constant(m, n),
-    }
+    slean_core::rt::monad_env::get_const_info(m, n)
 }
 
 /// `isEnumType declName` (`Lean/MonadEnv.lean`) at `MetaM`.

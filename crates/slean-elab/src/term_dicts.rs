@@ -427,45 +427,45 @@ pub fn is_well_formed(
     run(t, a).map(|b| b.unbox() == Some(1))
 }
 
-/// `throwUnknownConstantAt ref constName` at `TermElabM` (the generic declaration over these
-/// dictionaries).
+/// `TermElabM`'s `AddErrorMessageContext.add ref msg` (`getBetterRef` from the macro stack,
+/// `addMessageContextFull`, `addMacroStack`): the compiled instance, a declaration.
+pub fn term_add_error_context(
+    t: &mut TermM<'_>,
+    r: lean_types::init::prelude::Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> R<(
+    lean_types::init::prelude::Syntax,
+    lean_types::lean::message::MessageData,
+)> {
+    use lean_types::ProdApi as _;
+    let inst = add_error_message_context();
+    let p = Closure::cast_ref(inst.as_obj())
+        .call(t, vec![r.into_obj(), msg.into_obj()])
+        .map_err(Exception::from_obj)?;
+    let p = lean_types::Prod::<
+        lean_types::init::prelude::Syntax,
+        lean_types::lean::message::MessageData,
+    >::from_obj(p);
+    Ok((p.fst().clone(), p.snd().clone()))
+}
+
+/// `throwUnknownConstantAt ref constName` at `TermElabM`: `withRef ref` around runtime's
+/// `throwUnknownConstant` (`slean_core::rt::monad_env`) with `TermElabM`'s error context.
 pub fn throw_unknown_constant_at<T>(
     t: &mut TermM<'_>,
     r: lean_types::init::prelude::Syntax,
     n: lean_types::init::prelude::Name,
 ) -> R<T> {
-    let a = lean_calls::lean::exception::throw_unknown_constant_at::<Obj>(
-        monad(),
-        env(),
-        error(),
-        r,
-        n,
-    );
-    run(t, a)?;
-    unreachable!("throwUnknownConstantAt returned")
+    crate::term::term_elab_m::with_ref(t, &r, |t| {
+        slean_core::rt::monad_env::throw_unknown_constant_with(t, n, &mut term_add_error_context)
+    })
 }
 
-/// `getConstInfo constName` at `TermElabM`: the environment's declaration, else
-/// `throwUnknownConstant` (the generic declaration over these dictionaries).
+/// `getConstInfo constName` at `TermElabM`: runtime's (`slean_core::rt::monad_env`) with
+/// `TermElabM`'s error context.
 pub fn get_const_info(
     t: &mut TermM<'_>,
     n: lean_types::init::prelude::Name,
 ) -> R<lean_types::lean::declaration::ConstantInfo> {
-    use lean_types::OptionApi as _;
-    use slean_core::rt::core_m::CoreOps as _;
-    let env = t.inner().inner().env().clone();
-    if let Some(info) = lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
-        .get()
-        .cloned()
-    {
-        return Ok(info);
-    }
-    let a = lean_calls::lean::exception::throw_unknown_constant::<Obj>(
-        monad(),
-        self::env(),
-        error(),
-        n,
-    );
-    run(t, a)?;
-    unreachable!("throwUnknownConstant returned")
+    slean_core::rt::monad_env::get_const_info_with(t, n, &mut term_add_error_context)
 }

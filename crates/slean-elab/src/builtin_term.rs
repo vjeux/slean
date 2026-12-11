@@ -56,7 +56,7 @@ impl crate::set_option::SetOptionM for TermM<'_> {
         throw_error(self, msg)
     }
     fn log_warning(&mut self, msg: MessageData) -> Result<()> {
-        crate::log_at::log_warning(self, msg)
+        slean_core::rt::log::log_warning(self, msg)
     }
 }
 
