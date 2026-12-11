@@ -180,5 +180,35 @@ impl BacktrackConfigApi for BacktrackConfig {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Meta.Tactic.Backtrack.BacktrackConfig", rust = crate::lean::meta::tactic::backtrack::BacktrackConfig, structure)]
+    #[lean(field = "maxDepth", get = max_depth, ty = lean_obj::Nat)]
+    #[lean(field = "proc", get = proc, ty = lean_obj::Obj)]
+    #[lean(field = "suspend", get = suspend, ty = lean_obj::Obj)]
+    #[lean(field = "discharge", get = discharge, ty = lean_obj::Obj)]
+    #[lean(field = "commitIndependentGoals", get = commit_independent_goals, ty = bool)]
+    #[lean(
+        proj = "Lean.Meta.Tactic.Backtrack.BacktrackConfig.maxDepth",
+        of = "maxDepth"
+    )]
+    #[lean(proj = "Lean.Meta.Tactic.Backtrack.BacktrackConfig.proc", of = "proc")]
+    #[lean(
+        proj = "Lean.Meta.Tactic.Backtrack.BacktrackConfig.suspend",
+        of = "suspend"
+    )]
+    #[lean(
+        proj = "Lean.Meta.Tactic.Backtrack.BacktrackConfig.discharge",
+        of = "discharge"
+    )]
+    #[lean(
+        proj = "Lean.Meta.Tactic.Backtrack.BacktrackConfig.commitIndependentGoals",
+        of = "commitIndependentGoals"
+    )]
+    #[lean(arg = max_depth, ty = lean_obj::Nat)]
+    #[lean(arg = proc, ty = lean_obj::Obj)]
+    #[lean(arg = suspend, ty = lean_obj::Obj)]
+    #[lean(arg = discharge, ty = lean_obj::Obj)]
+    #[lean(arg = commit_independent_goals, ty = bool)]
+    #[lean(struct_ctor = "Lean.Meta.Tactic.Backtrack.BacktrackConfig.mk")]
     pub struct BacktrackConfig;
 }

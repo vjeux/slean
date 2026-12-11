@@ -1534,6 +1534,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Meta.Grind.Arith.CommRing.reify?" = crate::arith::comm_ring::reify::reify_q {
         fn l_Lean_Meta_Grind_Arith_CommRing_reify_x3f(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::init::grind::ring::comm_solver::Expr> via lean_types::monad::RingM<'_>;
         boxed l_Lean_Meta_Grind_Arith_CommRing_reify_x3f___boxed;

@@ -759,5 +759,14 @@ pub mod kinds {
     pub struct Decl<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct OptionDecl;
     pub struct OptionDeprecation;
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Options", rust = crate::lean::data::options::Options, structure)]
+    #[lean(field = "map", get = map, ty = lean_obj::Obj)]
+    #[lean(field = "hasTrace", get = has_trace, ty = bool)]
+    #[lean(proj = "Lean.Options.map", of = "map")]
+    #[lean(proj = "Lean.Options.hasTrace", of = "hasTrace")]
+    #[lean(arg = map, ty = lean_obj::Obj)]
+    #[lean(arg = has_trace, ty = bool)]
+    #[lean(struct_ctor = "_private.Lean.Data.Options.0.Lean.Options.mk")]
     pub struct Options;
 }

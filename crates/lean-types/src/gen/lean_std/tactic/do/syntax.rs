@@ -474,6 +474,47 @@ impl MRefinePatApi for MRefinePat {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Elab.Tactic.Do.VCGen.Config", rust = crate::lean_std::tactic::r#do::syntax::Config, structure)]
+    #[lean(field = "trivial", get = trivial, ty = bool)]
+    #[lean(field = "leave", get = leave, ty = bool)]
+    #[lean(field = "elimLets", get = elim_lets, ty = bool)]
+    #[lean(field = "jp", get = jp, ty = bool)]
+    #[lean(field = "stepLimit", get = step_limit, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(field = "errorOnMissingSpec", get = error_on_missing_spec, ty = bool)]
+    #[lean(field = "debug", get = debug, ty = bool)]
+    #[lean(field = "internalize", get = internalize, ty = bool)]
+    #[lean(proj = "Lean.Elab.Tactic.Do.VCGen.Config.trivial", of = "trivial")]
+    #[lean(proj = "Lean.Elab.Tactic.Do.VCGen.Config.leave", of = "leave")]
+    #[lean(proj = "Lean.Elab.Tactic.Do.VCGen.Config.elimLets", of = "elimLets")]
+    #[lean(proj = "Lean.Elab.Tactic.Do.VCGen.Config.jp", of = "jp")]
+    #[lean(proj = "Lean.Elab.Tactic.Do.VCGen.Config.stepLimit", of = "stepLimit")]
+    #[lean(
+        proj = "Lean.Elab.Tactic.Do.VCGen.Config.errorOnMissingSpec",
+        of = "errorOnMissingSpec"
+    )]
+    #[lean(proj = "Lean.Elab.Tactic.Do.VCGen.Config.debug", of = "debug")]
+    #[lean(
+        proj = "Lean.Elab.Tactic.Do.VCGen.Config.internalize",
+        of = "internalize"
+    )]
+    #[lean(arg = trivial, ty = bool)]
+    #[lean(arg = leave, ty = bool)]
+    #[lean(arg = elim_lets, ty = bool)]
+    #[lean(arg = jp, ty = bool)]
+    #[lean(arg = step_limit, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(arg = error_on_missing_spec, ty = bool)]
+    #[lean(arg = debug, ty = bool)]
+    #[lean(arg = internalize, ty = bool)]
+    #[lean(struct_ctor = "Lean.Elab.Tactic.Do.VCGen.Config.mk")]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = false)]
+    #[lean(dflt_arg = crate::Option::none())]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = false)]
+    #[lean(dflt_arg = true)]
     pub struct Config;
     pub struct MCasesPat;
     pub struct MRefinePat;

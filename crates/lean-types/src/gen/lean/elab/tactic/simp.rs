@@ -1101,6 +1101,30 @@ pub mod kinds {
     pub struct ResolveSimpIdResult;
     pub struct DischargeWrapper;
     pub struct UnusedSimpArgsInfo;
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Meta.DSimp.ConfigWithOptions", rust = crate::lean::elab::tactic::simp::DSimpConfigWithOptions, structure)]
+    #[lean(field = "config", get = config, ty = crate::init::meta_types::DSimpConfig)]
+    #[lean(field = "userConfig", get = user_config, ty = crate::lean::data::options::Options)]
+    #[lean(proj = "Lean.Meta.DSimp.ConfigWithOptions.config", of = "config")]
+    #[lean(
+        proj = "Lean.Meta.DSimp.ConfigWithOptions.userConfig",
+        of = "userConfig"
+    )]
+    #[lean(arg = config, ty = crate::init::meta_types::DSimpConfig)]
+    #[lean(arg = user_config, ty = crate::lean::data::options::Options)]
+    #[lean(struct_ctor = "Lean.Meta.DSimp.ConfigWithOptions.mk")]
     pub struct DSimpConfigWithOptions;
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Meta.Simp.ConfigWithOptions", rust = crate::lean::elab::tactic::simp::SimpConfigWithOptions, structure)]
+    #[lean(field = "config", get = config, ty = crate::init::meta_types::SimpConfig)]
+    #[lean(field = "userConfig", get = user_config, ty = crate::lean::data::options::Options)]
+    #[lean(proj = "Lean.Meta.Simp.ConfigWithOptions.config", of = "config")]
+    #[lean(
+        proj = "Lean.Meta.Simp.ConfigWithOptions.userConfig",
+        of = "userConfig"
+    )]
+    #[lean(arg = config, ty = crate::init::meta_types::SimpConfig)]
+    #[lean(arg = user_config, ty = crate::lean::data::options::Options)]
+    #[lean(struct_ctor = "Lean.Meta.Simp.ConfigWithOptions.mk")]
     pub struct SimpConfigWithOptions;
 }

@@ -149,13 +149,23 @@ impl ApplyConfigApi for ApplyConfig {
 
 /// `Lean.Meta.ApplyNewGoals` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::LeanConfig)]
+#[lean(name = "Lean.Meta.ApplyNewGoals", rust = crate::init::meta::defs::ApplyNewGoals, enumeration)]
 pub enum ApplyNewGoals {
     /// `Lean.Meta.ApplyNewGoals.nonDependentFirst`
+    #[lean(
+        ctor = "nonDependentFirst",
+        full = "Lean.Meta.ApplyNewGoals.nonDependentFirst"
+    )]
     NonDependentFirst = 0,
     /// `Lean.Meta.ApplyNewGoals.nonDependentOnly`
+    #[lean(
+        ctor = "nonDependentOnly",
+        full = "Lean.Meta.ApplyNewGoals.nonDependentOnly"
+    )]
     NonDependentOnly = 1,
     /// `Lean.Meta.ApplyNewGoals.all`
+    #[lean(ctor = "all", full = "Lean.Meta.ApplyNewGoals.all")]
     All = 2,
 }
 
@@ -605,8 +615,70 @@ impl<T0: lean_obj::Value> QuoteApi<T0> for Quote<T0> {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Meta.ApplyConfig", rust = crate::init::meta::defs::ApplyConfig, structure)]
+    #[lean(field = "newGoals", get = new_goals, ty = crate::init::meta::defs::ApplyNewGoals)]
+    #[lean(field = "synthAssignedInstances", get = synth_assigned_instances, ty = bool)]
+    #[lean(field = "allowSynthFailures", get = allow_synth_failures, ty = bool)]
+    #[lean(field = "approx", get = approx, ty = bool)]
+    #[lean(proj = "Lean.Meta.ApplyConfig.newGoals", of = "newGoals")]
+    #[lean(
+        proj = "Lean.Meta.ApplyConfig.synthAssignedInstances",
+        of = "synthAssignedInstances"
+    )]
+    #[lean(
+        proj = "Lean.Meta.ApplyConfig.allowSynthFailures",
+        of = "allowSynthFailures"
+    )]
+    #[lean(proj = "Lean.Meta.ApplyConfig.approx", of = "approx")]
+    #[lean(arg = new_goals, ty = crate::init::meta::defs::ApplyNewGoals)]
+    #[lean(arg = synth_assigned_instances, ty = bool)]
+    #[lean(arg = allow_synth_failures, ty = bool)]
+    #[lean(arg = approx, ty = bool)]
+    #[lean(struct_ctor = "Lean.Meta.ApplyConfig.mk")]
+    #[lean(dflt_arg = crate::init::meta::defs::ApplyNewGoals::NonDependentFirst)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = false)]
+    #[lean(dflt_arg = true)]
     pub struct ApplyConfig;
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Meta.Omega.OmegaConfig", rust = crate::init::meta::defs::OmegaConfig, structure)]
+    #[lean(field = "splitDisjunctions", get = split_disjunctions, ty = bool)]
+    #[lean(field = "splitNatSub", get = split_nat_sub, ty = bool)]
+    #[lean(field = "splitNatAbs", get = split_nat_abs, ty = bool)]
+    #[lean(field = "splitMinMax", get = split_min_max, ty = bool)]
+    #[lean(
+        proj = "Lean.Meta.Omega.OmegaConfig.splitDisjunctions",
+        of = "splitDisjunctions"
+    )]
+    #[lean(proj = "Lean.Meta.Omega.OmegaConfig.splitNatSub", of = "splitNatSub")]
+    #[lean(proj = "Lean.Meta.Omega.OmegaConfig.splitNatAbs", of = "splitNatAbs")]
+    #[lean(proj = "Lean.Meta.Omega.OmegaConfig.splitMinMax", of = "splitMinMax")]
+    #[lean(arg = split_disjunctions, ty = bool)]
+    #[lean(arg = split_nat_sub, ty = bool)]
+    #[lean(arg = split_nat_abs, ty = bool)]
+    #[lean(arg = split_min_max, ty = bool)]
+    #[lean(struct_ctor = "Lean.Meta.Omega.OmegaConfig.mk")]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
     pub struct OmegaConfig;
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Meta.Rewrite.Config", rust = crate::init::meta::defs::Config, structure)]
+    #[lean(field = "transparency", get = transparency, ty = crate::init::meta_types::TransparencyMode)]
+    #[lean(field = "offsetCnstrs", get = offset_cnstrs, ty = bool)]
+    #[lean(field = "occs", get = occs, ty = crate::init::meta_types::Occurrences)]
+    #[lean(field = "newGoals", get = new_goals, ty = crate::init::meta::defs::ApplyNewGoals)]
+    #[lean(proj = "Lean.Meta.Rewrite.Config.transparency", of = "transparency")]
+    #[lean(proj = "Lean.Meta.Rewrite.Config.offsetCnstrs", of = "offsetCnstrs")]
+    #[lean(proj = "Lean.Meta.Rewrite.Config.occs", of = "occs")]
+    #[lean(proj = "Lean.Meta.Rewrite.Config.newGoals", of = "newGoals")]
+    #[lean(arg = transparency, ty = crate::init::meta_types::TransparencyMode)]
+    #[lean(arg = offset_cnstrs, ty = bool)]
+    #[lean(arg = occs, ty = crate::init::meta_types::Occurrences)]
+    #[lean(arg = new_goals, ty = crate::init::meta::defs::ApplyNewGoals)]
+    #[lean(struct_ctor = "Lean.Meta.Rewrite.Config.mk")]
     pub struct Config;
     pub struct MonadNameGenerator<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Quote<T0>(core::marker::PhantomData<fn() -> (T0,)>);

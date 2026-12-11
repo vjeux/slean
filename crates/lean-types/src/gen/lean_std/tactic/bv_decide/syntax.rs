@@ -442,13 +442,23 @@ impl BVDecideConfigApi for BVDecideConfig {
 
 /// `Lean.Elab.Tactic.BVDecide.SolverMode` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::LeanConfig)]
+#[lean(name = "Lean.Elab.Tactic.BVDecide.SolverMode", rust = crate::lean_std::tactic::bv_decide::syntax::SolverMode, enumeration)]
 pub enum SolverMode {
     /// `Lean.Elab.Tactic.BVDecide.SolverMode.proof`
+    #[lean(ctor = "proof", full = "Lean.Elab.Tactic.BVDecide.SolverMode.proof")]
     Proof = 0,
     /// `Lean.Elab.Tactic.BVDecide.SolverMode.counterexample`
+    #[lean(
+        ctor = "counterexample",
+        full = "Lean.Elab.Tactic.BVDecide.SolverMode.counterexample"
+    )]
     Counterexample = 1,
     /// `Lean.Elab.Tactic.BVDecide.SolverMode.default`
+    #[lean(
+        ctor = "default",
+        full = "Lean.Elab.Tactic.BVDecide.SolverMode.default"
+    )]
     Default = 2,
 }
 
@@ -475,5 +485,104 @@ impl crate::BoxedScalar for SolverMode {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::LeanConfig)]
+    #[lean(name = "Lean.Elab.Tactic.BVDecide.BVDecideConfig", rust = crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig, structure)]
+    #[lean(field = "timeout", get = timeout, ty = lean_obj::Nat)]
+    #[lean(field = "trimProofs", get = trim_proofs, ty = bool)]
+    #[lean(field = "binaryProofs", get = binary_proofs, ty = bool)]
+    #[lean(field = "acNf", get = ac_nf, ty = bool)]
+    #[lean(field = "andFlattening", get = and_flattening, ty = bool)]
+    #[lean(field = "embeddedConstraintSubst", get = embedded_constraint_subst, ty = bool)]
+    #[lean(field = "structures", get = structures, ty = bool)]
+    #[lean(field = "fixedInt", get = fixed_int, ty = bool)]
+    #[lean(field = "enums", get = enums, ty = bool)]
+    #[lean(field = "graphviz", get = graphviz, ty = bool)]
+    #[lean(field = "maxSteps", get = max_steps, ty = lean_obj::Nat)]
+    #[lean(field = "shortCircuit", get = short_circuit, ty = bool)]
+    #[lean(field = "solverMode", get = solver_mode, ty = crate::lean_std::tactic::bv_decide::syntax::SolverMode)]
+    #[lean(field = "uf", get = uf, ty = bool)]
+    #[lean(field = "cegarRounds", get = cegar_rounds, ty = lean_obj::Nat)]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.timeout",
+        of = "timeout"
+    )]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.trimProofs",
+        of = "trimProofs"
+    )]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.binaryProofs",
+        of = "binaryProofs"
+    )]
+    #[lean(proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.acNf", of = "acNf")]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.andFlattening",
+        of = "andFlattening"
+    )]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.embeddedConstraintSubst",
+        of = "embeddedConstraintSubst"
+    )]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.structures",
+        of = "structures"
+    )]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.fixedInt",
+        of = "fixedInt"
+    )]
+    #[lean(proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.enums", of = "enums")]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.graphviz",
+        of = "graphviz"
+    )]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.maxSteps",
+        of = "maxSteps"
+    )]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.shortCircuit",
+        of = "shortCircuit"
+    )]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.solverMode",
+        of = "solverMode"
+    )]
+    #[lean(proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.uf", of = "uf")]
+    #[lean(
+        proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.cegarRounds",
+        of = "cegarRounds"
+    )]
+    #[lean(arg = timeout, ty = lean_obj::Nat)]
+    #[lean(arg = trim_proofs, ty = bool)]
+    #[lean(arg = binary_proofs, ty = bool)]
+    #[lean(arg = ac_nf, ty = bool)]
+    #[lean(arg = and_flattening, ty = bool)]
+    #[lean(arg = embedded_constraint_subst, ty = bool)]
+    #[lean(arg = structures, ty = bool)]
+    #[lean(arg = fixed_int, ty = bool)]
+    #[lean(arg = enums, ty = bool)]
+    #[lean(arg = graphviz, ty = bool)]
+    #[lean(arg = max_steps, ty = lean_obj::Nat)]
+    #[lean(arg = short_circuit, ty = bool)]
+    #[lean(arg = solver_mode, ty = crate::lean_std::tactic::bv_decide::syntax::SolverMode)]
+    #[lean(arg = uf, ty = bool)]
+    #[lean(arg = cegar_rounds, ty = lean_obj::Nat)]
+    #[lean(struct_ctor = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.mk")]
+    #[lean(dflt_arg = lean_obj::Nat::from_u64(10))]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = false)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = true)]
+    #[lean(dflt_arg = false)]
+    #[lean(dflt_arg = lean_obj::Nat::from_u64(100000))]
+    #[lean(dflt_arg = false)]
+    #[lean(dflt_arg = crate::lean_std::tactic::bv_decide::syntax::SolverMode::Proof)]
+    #[lean(dflt_arg = false)]
+    #[lean(dflt_arg = lean_obj::Nat::from_u64(64))]
     pub struct BVDecideConfig;
 }
