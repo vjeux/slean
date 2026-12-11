@@ -43,6 +43,7 @@ pub mod pattern;
 pub mod proof_inst_info;
 pub mod reduce;
 pub mod replace_s;
+pub mod selftest;
 pub mod simp;
 pub mod sym_m;
 pub mod synth_instance;
@@ -50,5 +51,7 @@ pub mod util;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    exports::entry_points()
+    let mut v = exports::entry_points();
+    v.extend(selftest::probes());
+    v
 }

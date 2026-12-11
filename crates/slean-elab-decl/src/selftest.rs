@@ -27,6 +27,8 @@ lean_obj::export! {
     native fn l_SleanElabDecl_withTypeRefOrig(_m: _ O, _a: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, r: lean_types::init::prelude::MonadRef<lean_obj::Obj>, view: lean_types::lean::elab::mutual_inductive::InductiveView, k: lean_obj::Obj) -> lean_obj::Obj = crate::selftest::with_type_ref_orig;
     native fn l_SleanElabDecl_withViewTypeRef(_m: _ O, _a: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, r: lean_types::init::prelude::MonadRef<lean_obj::Obj>, views: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, k: lean_obj::Obj) -> lean_obj::Obj = crate::mutual_inductive::with_view_type_ref_generic;
     native fn l_SleanElabDecl_withViewTypeRefOrig(_m: _ O, _a: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, r: lean_types::init::prelude::MonadRef<lean_obj::Obj>, views: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, k: lean_obj::Obj) -> lean_obj::Obj = crate::selftest::with_view_type_ref_orig;
+    native fn l_SleanElabDecl_elabTerminationHints(_m: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, error: lean_types::lean::exception::MonadError<lean_obj::Obj>, stx: lean_types::init::prelude::TSyntax) -> lean_obj::Obj = slean_elab::pre_definition::termination_hint::elab_termination_hints_generic;
+    native fn l_SleanElabDecl_elabTerminationHintsOrig(_m: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, error: lean_types::lean::exception::MonadError<lean_obj::Obj>, stx: lean_types::init::prelude::TSyntax) -> lean_obj::Obj = crate::selftest::elab_termination_hints_orig;
 }
 
 use lean_calls::lean::elab::mutual_inductive as calls;
@@ -107,5 +109,18 @@ pub fn probes() -> Vec<*const ()> {
         l_SleanElabDecl_withTypeRefOrig as *const (),
         l_SleanElabDecl_withViewTypeRef as *const (),
         l_SleanElabDecl_withViewTypeRefOrig as *const (),
+        l_SleanElabDecl_elabTerminationHints as *const (),
+        l_SleanElabDecl_elabTerminationHintsOrig as *const (),
     ]
+}
+
+/// `elabTerminationHints` through its generic symbol.
+pub fn elab_termination_hints_orig(
+    monad: Monad<Obj>,
+    error: MonadError<Obj>,
+    stx: lean_types::init::prelude::TSyntax,
+) -> Obj {
+    lean_calls::lean::elab::pre_definition::termination_hint::elab_termination_hints::<Obj>(
+        monad, error, stx,
+    )
 }

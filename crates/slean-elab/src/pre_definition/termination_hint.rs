@@ -112,6 +112,34 @@ pub fn elab_termination_hints_t(
     m: &mut lean_types::monad::TermM<'_>,
     stx: lean_types::init::prelude::Syntax,
 ) -> Result<TerminationHints, lean_types::lean::exception::Exception> {
+    use lean_types::lean::exception::{Exception, ExceptionApi};
+    use slean_core::rt::CoreOps;
+    use slean_core::rt::trace::TraceM;
+    let cell = std::cell::RefCell::new(m);
+    // `throwErrorAt ref msg`: the message's context added where it is thrown.
+    let throw = |r: &lean_types::init::prelude::Syntax,
+                 msg: lean_types::lean::message::MessageData|
+     -> Exception {
+        let mut guard = cell.borrow_mut();
+        let m: &mut lean_types::monad::TermM<'_> = &mut guard;
+        let r = lean_calls::init::prelude::replace_ref(r, &m.trace_core().ref_());
+        match m.add_message_context(msg) {
+            Ok(msg) => Exception::error(r, msg),
+            Err(e) => e,
+        }
+    };
+    elab_termination_hints_core(stx, &throw)
+}
+
+/// `elabTerminationHints stx`'s checks, each failure reported through `throw_at` (`throwErrorAt
+/// ref msg` in the caller's monad), whose exception is returned.
+fn elab_termination_hints_core(
+    stx: lean_types::init::prelude::Syntax,
+    throw_at: &dyn Fn(
+        &lean_types::init::prelude::Syntax,
+        lean_types::lean::message::MessageData,
+    ) -> lean_types::lean::exception::Exception,
+) -> Result<TerminationHints, lean_types::lean::exception::Exception> {
     use lean_types::Option as LOption;
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::init::prelude::{Syntax, SyntaxView};
@@ -128,17 +156,6 @@ pub fn elab_termination_hints_t(
     let matches_null = |s: &Syntax, n: usize| {
         lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(n as u64))
     };
-    let throw_at = |m: &mut lean_types::monad::TermM<'_>,
-                    r: &Syntax,
-                    msg: lean_types::lean::message::MessageData|
-     -> Result<(), lean_types::lean::exception::Exception> {
-        use lean_types::lean::exception::{Exception, ExceptionApi};
-        use slean_core::rt::CoreOps;
-        use slean_core::rt::trace::TraceM;
-        let r = lean_calls::init::prelude::replace_ref(r, &m.trace_core().ref_());
-        let msg = m.add_message_context(msg)?;
-        Err(Exception::error(r, msg))
-    };
     let text =
         |s: &str| lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)));
     let tsyntax = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
@@ -153,12 +170,7 @@ pub fn elab_termination_hints_t(
             true,
         ));
     }
-    let unexpected_suffix = |m: &mut lean_types::monad::TermM<'_>,
-                             stx: &Syntax|
-     -> Result<
-        TerminationHints,
-        lean_types::lean::exception::Exception,
-    > {
+    let unexpected_suffix = |stx: &Syntax| -> lean_types::lean::exception::Exception {
         let f =
             lean_calls::init::data::format::syntax::format_stx(stx.clone(), LOption::none(), false);
         let shown = lean_calls::init::data::format::basic::pretty(
@@ -176,11 +188,10 @@ pub fn elab_termination_hints_t(
             shown.as_str(),
             kind.as_str()
         );
-        throw_at(m, stx, text(&msg))?;
-        unreachable!("throwErrorAt throws")
+        throw_at(stx, text(&msg))
     };
     if !kind_is(&stx, "suffix") {
-        return unexpected_suffix(m, &stx);
+        return Err(unexpected_suffix(&stx));
     }
     // `$[$t?]?`
     let t_opt = arg(&stx, 0);
@@ -189,7 +200,7 @@ pub fn elab_termination_hints_t(
     } else if matches_null(&t_opt, 1) {
         Some(arg(&t_opt, 0))
     } else {
-        return unexpected_suffix(m, &stx);
+        return Err(unexpected_suffix(&stx));
     };
     // `$[$d?:decreasingBy]?`
     let d_opt = arg(&stx, 1);
@@ -198,19 +209,18 @@ pub fn elab_termination_hints_t(
     } else if matches_null(&d_opt, 1) {
         let d = arg(&d_opt, 0);
         if !kind_is(&d, "decreasingBy") {
-            return unexpected_suffix(m, &stx);
+            return Err(unexpected_suffix(&stx));
         }
         Some(d)
     } else {
-        return unexpected_suffix(m, &stx);
+        return Err(unexpected_suffix(&stx));
     };
     let termination_by_q_q = match &t {
         Some(t) if kind_is(t, "terminationBy?") => LOption::some(t.clone()),
         _ => LOption::none(),
     };
-    let unexpected_term_by = |m: &mut lean_types::monad::TermM<'_>, t: &Syntax| {
+    let unexpected_term_by = |t: &Syntax| {
         throw_at(
-            m,
             t,
             lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
                 "unexpected `termination_by` syntax",
@@ -231,21 +241,18 @@ pub fn elab_termination_hints_t(
             } else if matches_null(&s_opt, 1) {
                 true
             } else {
-                unexpected_term_by(m, t)?;
-                unreachable!("throwErrorAt throws")
+                return Err(unexpected_term_by(t));
             };
             let binders = arg(t, 2);
             if matches_null(&binders, 2) {
                 let vars = arg(&binders, 0);
                 if matches_null(&vars, 0) {
-                    throw_at(
-                        m,
+                    return Err(throw_at(
                         t,
                         lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
                             "no extra parameters bounds, please omit the `=>`",
                         )),
-                    )?;
-                    unreachable!("throwErrorAt throws")
+                    ));
                 }
                 let vars = lean_calls::init::prelude::get_args(&vars);
                 LOption::some(TerminationBy::mk(
@@ -264,8 +271,7 @@ pub fn elab_termination_hints_t(
                     false,
                 ))
             } else {
-                unexpected_term_by(m, t)?;
-                unreachable!("throwErrorAt throws")
+                return Err(unexpected_term_by(t));
             }
         }
         Some(t) if kind_is(t, "terminationBy?") => LOption::none(),
@@ -278,8 +284,7 @@ pub fn elab_termination_hints_t(
             LOption::none()
         }
         Some(t) => {
-            unexpected_term_by(m, t)?;
-            unreachable!("throwErrorAt throws")
+            return Err(unexpected_term_by(t));
         }
     };
     let partial_fixpoint_q: LOption<PartialFixpoint> = match &t {
@@ -319,14 +324,12 @@ pub fn elab_termination_hints_t(
             if kind_is(&d, "decreasingBy") {
                 LOption::some(DecreasingBy::mk(d.clone(), tsyntax(arg(&d, 1))))
             } else {
-                throw_at(
-                    m,
+                return Err(throw_at(
                     &d,
                     lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
                         "unexpected `decreasing_by` syntax",
                     )),
-                )?;
-                unreachable!("throwErrorAt throws")
+                ));
             }
         }
     };
@@ -339,6 +342,47 @@ pub fn elab_termination_hints_t(
         Nat::from_u64(0),
         true,
     ))
+}
+
+/// `elabTerminationHints stx` in any `[Monad m] [MonadError m]` (the compiled generic definition,
+/// which callers in other modules reach): the hints in `pure`, or the first failed check's
+/// `throwErrorAt ref msg` in `m`.
+pub fn elab_termination_hints_generic(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    stx: lean_types::init::prelude::TSyntax,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{ApplicativeApi as _, MonadApi as _, PureApi as _};
+    let stx = lean_types::init::prelude::Syntax::from_obj(stx.into_obj());
+    use lean_types::lean::exception::{Exception, ExceptionApi as _};
+    let failure: std::cell::RefCell<
+        Option<(
+            lean_types::init::prelude::Syntax,
+            lean_types::lean::message::MessageData,
+        )>,
+    > = std::cell::RefCell::new(None);
+    let record = |r: &lean_types::init::prelude::Syntax,
+                  msg: lean_types::lean::message::MessageData|
+     -> Exception {
+        failure.borrow_mut().get_or_insert((r.clone(), msg.clone()));
+        Exception::error(r.clone(), msg)
+    };
+    match elab_termination_hints_core(stx, &record) {
+        Ok(hints) => {
+            lean_obj::closure::Closure::cast_ref(inst_monad.to_applicative().to_pure().pure())
+                .apply2(lean_obj::Obj::boxed(0), lean_obj::Value::into_obj(hints))
+        }
+        Err(_) => {
+            let (r, msg) = failure
+                .borrow_mut()
+                .take()
+                .expect("a failed check reports its error");
+            lean_calls::lean::exception::throw_error_at::<lean_obj::Obj>(
+                inst_monad, inst_error, r, msg,
+            )
+        }
+    }
 }
 
 /// `TerminationHints.none`: no hints (`Inhabited`'s default as well).
