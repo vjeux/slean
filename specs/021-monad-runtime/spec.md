@@ -28,6 +28,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 - **FR11 — A state layer run from a value.** `StateRefT.run x init` from the inner monad (`GoalM.run goal x` from `GrindM`), and `(x ctx).run init` for a `ReaderT C (StateRefT S I)` layer (`ParenthesizerM`/`FormatterM` from `CoreM`), MUST run `x` on a layer over a fresh `ST.Ref` holding `init` (and over `ctx`) and return `x`'s result with the final state read from that cell; the layer's borrow of the cell MUST NOT outlive the run, and the cell MUST be released when the run returns or unwinds (`StateLayer::run`, `Layer::run`).
 - **FR12 — References.** A Lean `IO.Ref`/`ST.Ref` (a builtin reference such as `Lean.Parser.parserAliasesRef`, or a new one) MUST be readable and writable from safe Rust as `ST.Ref.get` (a new reference), `ST.Ref.set` and `ST.Ref.modify` (the value taken out while the function runs, then replaced) do, and an object that is not a reference MUST be refused (`LeanRef`).
 - **FR13 — One throwError.** *(review)* Typed Rust monads MUST throw through slean-core's `rt::monad_env::throw_error` / `throw_error_at` (any `TraceM`: the message's context added, at the current reference, `throw_error_at` replacing it as `withRef` does). slean-env's `exception` module serves the forms that are generic over Lean's instances. No crate MUST define its own.
+- **FR14 — `liftMacroM` from any elaborator handle.** `Lean.Elab.liftMacroM x` MUST be callable from safe Rust on any handle implementing `slean_elab::util::MacroLiftM` (today `TermElabM`, `TacticM` and `DoElabM`; a layer over `TermElabM` forwards every method to it), with Lean's semantics. The `Macro.Context` is built from the handle: its methods `expandMacro?`, `getCurrNamespace`, `hasDecl`, `resolveNamespace` and `resolveGlobalName` over the environment, checked options, current namespace and open declarations; its reference; its current macro scope; the Core context's `quotContext` (not the main module); and its recursion depth and maximum. The macro starts from the handle's next macro scope, and its final scope is written back. `Macro.Exception.error ref msg` MUST surface as the handle's `throwErrorAt ref msg`, and `unsupportedSyntax` as `throwUnsupportedSyntax`. The macro's recorded extra module uses MUST be recorded and its trace messages added to the handle's trace log, in order.
 
 ## Verification plan
 
@@ -46,6 +47,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR11 | `state_layer_run_owns_a_fresh_cell`; `layer_run_owns_a_fresh_cell` | unit |
 | FR12 | `lean_ref_gets_sets_and_modifies` | unit |
 | FR13 | the oracle's hourly duplicate-helper listing; `review: no crate defines its own throwError` | unit, review |
+| FR14 | `oracle lean-tests` (tests/pkg/*: hygiene of macros expanded in module-system private scopes, which caught the main-module quotation context on Dec 11; 4561/0/2) | integration |
 
 ## Decision log
 
