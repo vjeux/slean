@@ -78,12 +78,6 @@ lean_obj::import! {
     pap fn save_mono_run_pap() -> Closure = "l_Lean_Compiler_LCNF_Pass_saveMono___lam__0___boxed" / 6;
     /// `Pass.saveImpure`'s `run` (its lambda).
     pap fn save_impure_run_pap() -> Closure = "l_Lean_Compiler_LCNF_Pass_saveImpure___lam__0___boxed" / 6;
-    /// `getConstInfo` in `CoreM` (this module's specialization).
-    fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_addPass_spec__0"(c, m..2);
-    /// `throwAttrDeclNotOfExpectedType` in `CoreM` (this module's specialization).
-    fn throw_attr_decl_not_of_expected_type(m: &mut CoreM<'_>, attr: Name, decl: Name, given: Expr, expected: Expr) -> Result<Obj, Exception> =
-        "l_Lean_throwAttrDeclNotOfExpectedType___at___00Lean_Compiler_LCNF_addPass_spec__1___redArg"(attr, decl, given, expected, m..2);
 }
 
 const BASE: u8 = Phase::Base as u8;
@@ -389,4 +383,142 @@ pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
         )
     });
     Ok(())
+}
+
+// ----- Lean/MonadEnv.lean and Lean/Exception.lean at `CoreM` (the compiled specializations'
+// bodies, so the ports reach none of them).
+
+/// `getConstInfo c` in `CoreM`: the environment's declaration, or `throwUnknownConstant c`.
+fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<ConstantInfo, Exception> {
+    let env = m.env().clone();
+    match lean_calls::lean::environment::environment_find_q_(env, c.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(info) => Ok(info),
+        None => throw_unknown_constant(m, &c),
+    }
+}
+
+/// `throwError msg` in `CoreM`: an error at the current reference, the message in its context.
+fn throw_error_core<T>(
+    m: &mut CoreM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<T, Exception> {
+    use lean_types::lean::core_m::ContextApi as _;
+    use slean_core::rt::trace::TraceM;
+    let r = m.trace_core().ctx().r#ref().clone();
+    let msg = m.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `mkUnknownIdentifierMessageCore msg declHint`: a note when `declHint` exists but is not
+/// accessible here (private, or imported privately).
+fn mk_unknown_identifier_message_core(
+    m: &mut CoreM<'_>,
+    msg: lean_types::lean::message::MessageData,
+    decl_hint: &Name,
+) -> lean_types::lean::message::MessageData {
+    use lean_calls::lean::message::{of_const_name, of_name};
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    use lean_types::lean::message::MessageData;
+    let env = m.env().clone();
+    if matches!(
+        decl_hint.view(),
+        lean_types::init::prelude::NameView::Anonymous
+    ) || !env.is_exporting()
+    {
+        return msg;
+    }
+    let private_env = lean_calls::lean::environment::set_exporting(env.clone(), false);
+    if !lean_calls::lean::environment::contains(private_env.clone(), decl_hint.clone(), true) {
+        return msg;
+    }
+    let c = MessageData::with_context(
+        lean_types::lean::message::MessageDataContext::mk(
+            private_env,
+            slean_core::rt::imports::metavar_context_default(),
+            lean_calls::lean::local_context::EMPTY.get().clone(),
+            lean_calls::lean::data::options::EMPTY.get().clone(),
+        ),
+        of_const_name(decl_hint.clone(), false),
+    );
+    let note = match lean_calls::lean::environment::get_module_idx_for_q(&env, decl_hint).get() {
+        None => slean_core::m!(
+            "A private declaration `",
+            c,
+            "` (from the current module) exists but would need to be public to access here."
+        ),
+        Some(idx) => {
+            let header = lean_calls::lean::environment::header(&env);
+            let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
+            let module = header
+                .module_names()
+                .iter()
+                .nth(i)
+                .cloned()
+                .unwrap_or_else(Name::anonymous);
+            if lean_calls::lean::private_name::is_private_name(decl_hint) {
+                slean_core::m!(
+                    "A private declaration `",
+                    c,
+                    "` (from `",
+                    of_name(module),
+                    "`) exists but would need to be public to access here."
+                )
+            } else {
+                slean_core::m!(
+                    "A public declaration `",
+                    c,
+                    "` exists but is imported privately; consider adding `public import ",
+                    of_name(module),
+                    "`."
+                )
+            }
+        }
+    };
+    MessageData::compose(msg, lean_calls::lean::message::note(note))
+}
+
+/// `throwUnknownConstant c`: `throwUnknownConstantAt (← getRef) c`, an unknown-identifier error
+/// (`throwUnknownIdentifierAt (declHint := c)`; its reference is the current one).
+fn throw_unknown_constant<T>(m: &mut CoreM<'_>, c: &Name) -> Result<T, Exception> {
+    let msg = slean_core::m!(
+        "Unknown constant `",
+        lean_calls::lean::message::of_const_name(c.clone(), false),
+        "`"
+    );
+    let msg = mk_unknown_identifier_message_core(m, msg, c);
+    let msg = lean_types::lean::message::MessageData::tagged(
+        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+            .get()
+            .clone(),
+        msg,
+    );
+    throw_error_core(m, msg)
+}
+
+/// `throwAttrDeclNotOfExpectedType attrName declName givenType expectedType`
+/// (`src/Lean/Attributes.lean`).
+fn throw_attr_decl_not_of_expected_type(
+    m: &mut CoreM<'_>,
+    attr: Name,
+    decl: Name,
+    given: Expr,
+    expected: Expr,
+) -> Result<Obj, Exception> {
+    use lean_calls::lean::message::{indent_expr, of_const_name, of_name};
+    let msg = slean_core::m!(
+        "Cannot add attribute `[",
+        of_name(attr.clone()),
+        "]`: Declaration `",
+        of_const_name(decl, false),
+        "` has type",
+        indent_expr(given),
+        "\nbut `[",
+        of_name(attr),
+        "]` can only be added to declarations of type",
+        indent_expr(expected)
+    );
+    throw_error_core(m, msg)
 }

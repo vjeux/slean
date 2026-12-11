@@ -370,9 +370,6 @@ lean_obj::global! {
 lean_obj::import! {
     /// `toMessageData s` (`instToMessageDataSuggestion`: `toMessageData s.toTryThisSuggestion`).
     fn suggestion_to_message_data(s: Obj) -> lean_types::lean::message::MessageData = "l_Lean_Meta_Hint_instToMessageDataSuggestion___lam__0";
-    /// `return json` in `StateM Server.RpcObjectStore` (`fun s => (json, s)`): a widget's props.
-    pap fn widget_props(json: lean_types::lean::data::json::basic::Json) -> lean_obj::closure::Closure =
-        "l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Meta_Hint_mkSuggestionsMessage_spec__2___lam__0" / 2;
 }
 
 /// `name.str`s of `a.b.c`.
@@ -765,4 +762,12 @@ pub mod exports {
 #[allow(dead_code)]
 fn _unused(_: Obj) -> Option<LArray<Obj>> {
     None.map(Value::from_obj)
+}
+
+/// `return json` in `StateM Server.RpcObjectStore` (`fun s => (json, s)`): a widget's props.
+fn widget_props(json: lean_types::lean::data::json::basic::Json) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn_with(vec![json.into_obj()], 1, |caps, mut args| {
+        let s = args.pop().expect("the object store");
+        lean_types::Prod::new(caps[0].clone(), s).into_obj()
+    })
 }
