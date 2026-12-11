@@ -319,6 +319,31 @@ pub fn throw_unsupported_expr_inst(
 /// Port entries of the configuration items and evaluation helpers.
 pub mod entries {
     use super::*;
+
+    /// `foldConfigM init cfg k onErr` (`[Monad m] [MonadRef m]`).
+    pub fn fold_config_m(
+        monad: lean_types::init::prelude::Monad<Obj>,
+        mref: lean_types::init::prelude::MonadRef<Obj>,
+        init: Obj,
+        cfg: Syntax,
+        k: Obj,
+        on_err: Obj,
+    ) -> Obj {
+        super::fold_config_m_generic(&monad, &mref, init, &cfg, &k, &on_err)
+    }
+
+    /// `foldConfigsM init cfgs k onErr` (`[Monad m] [MonadRef m]`).
+    pub fn fold_configs_m(
+        monad: lean_types::init::prelude::Monad<Obj>,
+        mref: lean_types::init::prelude::MonadRef<Obj>,
+        init: Obj,
+        cfgs: lean_obj::LArray<Syntax>,
+        k: Obj,
+        on_err: Obj,
+    ) -> Obj {
+        let cfgs: Vec<Syntax> = cfgs.iter().cloned().collect();
+        super::fold_configs_m_generic(&monad, &mref, init, &cfgs, &k, &on_err)
+    }
     use lean_obj::Obj;
 
     /// `ConfigEval.throwUnsupportedExpr`.
@@ -533,6 +558,134 @@ pub fn fold_config(
         return k(m, init, mk_item(cfg.clone(), ident, value, Some(true)));
     }
     do_fail(m, init, on_err)
+}
+
+/// `foldConfigM init cfg k onErr` at a generic monad (`[Monad m] [MonadRef m]`): the same
+/// interpretation as [`fold_config`], building the action through the dictionaries (`k` and
+/// `onErr` are the caller's closures, `onErr` under `withRef cfg`).
+pub fn fold_config_m_generic(
+    monad: &lean_types::init::prelude::Monad<lean_obj::Obj>,
+    mref: &lean_types::init::prelude::MonadRef<lean_obj::Obj>,
+    init: lean_obj::Obj,
+    cfg: &Syntax,
+    k: &lean_obj::Obj,
+    on_err: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use crate::quot::{arg, args, is_of_kind, null_kind, num_args};
+    use lean_obj::closure::Closure;
+    let call_k = |init: lean_obj::Obj, item: ConfigItem| {
+        Closure::cast_ref(k).apply(vec![init, item.into_obj()])
+    };
+    let do_fail = |init: lean_obj::Obj| {
+        let x = Closure::cast_ref(on_err).apply(vec![init, cfg.clone().into_obj()]);
+        lean_calls::init::prelude::with_ref::<lean_obj::Obj>(
+            monad.clone(),
+            mref.clone(),
+            cfg.clone(),
+            x,
+        )
+    };
+    if is_of_kind(cfg, &null_kind()) {
+        return fold_configs_m_generic(monad, mref, init, &args(cfg), k, on_err);
+    }
+    let n = num_args(cfg);
+    if n == 1 {
+        return fold_config_m_generic(monad, mref, init, &arg(cfg, 0), k, on_err);
+    }
+    if n >= 1 {
+        let a0 = arg(cfg, 0);
+        if let SyntaxView::Atom { val, .. } = a0.view() {
+            let v = val.as_str();
+            let pos_neg = match v {
+                "+" => Some(true),
+                "-" => Some(false),
+                _ => None,
+            };
+            if let Some(b) = pos_neg {
+                if n == 2 {
+                    if let Some(ident) = get_ident_q(&arg(cfg, 1)) {
+                        let value = c_ident_from(&a0, b);
+                        return call_k(init, mk_item(cfg.clone(), ident, value, Some(b)));
+                    }
+                }
+            } else if v == "(" && n <= 5 {
+                if let Some(ident) = get_ident_q(&arg(cfg, 1)) {
+                    return call_k(init, mk_item(cfg.clone(), ident, arg(cfg, 3), None));
+                }
+            }
+        }
+        return do_fail(init);
+    }
+    if let SyntaxView::Atom { info, val } = cfg.view() {
+        let ident = atom_as_ident(info, val);
+        let value = c_ident_from(cfg, true);
+        return call_k(init, mk_item(cfg.clone(), ident, value, Some(true)));
+    }
+    do_fail(init)
+}
+
+/// `foldConfigsM init cfgs k onErr` at a generic monad: `cfgs.foldlM` (`Array.foldlM`'s loop:
+/// each item's action bound to the next, `pure` at the end).
+pub fn fold_configs_m_generic(
+    monad: &lean_types::init::prelude::Monad<lean_obj::Obj>,
+    mref: &lean_types::init::prelude::MonadRef<lean_obj::Obj>,
+    init: lean_obj::Obj,
+    cfgs: &[Syntax],
+    k: &lean_obj::Obj,
+    on_err: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    fold_configs_loop(
+        monad,
+        mref,
+        lean_obj::LArray::from_vec(cfgs.to_vec()),
+        0,
+        init,
+        k,
+        on_err,
+    )
+}
+
+fn fold_configs_loop(
+    monad: &lean_types::init::prelude::Monad<lean_obj::Obj>,
+    mref: &lean_types::init::prelude::MonadRef<lean_obj::Obj>,
+    cfgs: lean_obj::LArray<Syntax>,
+    i: usize,
+    acc: lean_obj::Obj,
+    k: &lean_obj::Obj,
+    on_err: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let Some(cfg) = cfgs.get(i).cloned() else {
+        return slean_meta::generic::monad_pure(monad, acc);
+    };
+    let x = fold_config_m_generic(monad, mref, acc, &cfg, k, on_err);
+    if i + 1 == cfgs.len() {
+        return x;
+    }
+    // The rest runs when `x` produced the next accumulator (its Lean values are captures).
+    let rest = lean_obj::closure::Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            mref.clone().into_obj(),
+            cfgs.into_obj(),
+            lean_obj::Obj::boxed(i + 1),
+            k.clone(),
+            on_err.clone(),
+        ],
+        1,
+        |caps, args| {
+            let acc = args.into_iter().next().expect("the accumulator");
+            fold_configs_loop(
+                lean_types::init::prelude::Monad::cast_ref(&caps[0]),
+                lean_types::init::prelude::MonadRef::cast_ref(&caps[1]),
+                lean_obj::LArray::<Syntax>::cast_ref(&caps[2]).clone(),
+                caps[3].unbox().unwrap_or(0),
+                acc,
+                &caps[4],
+                &caps[5],
+            )
+        },
+    );
+    slean_meta::generic::monad_bind(monad, x, rest)
 }
 
 /// `foldConfigsM init cfgs k onErr` at `TermElabM`.
