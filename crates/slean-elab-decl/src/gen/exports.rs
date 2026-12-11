@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c775cc532c5f154c
+//! ports.txt fingerprint: 566091bd6672f3f1
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -780,6 +780,7 @@ lean_obj::export! {
     aliases [l_Lean_Elab_Command_Structure_instInhabitedState_default, l_Lean_Elab_Command_Structure_instReprStructFieldDefault, l_Lean_Elab_Command_Structure_instReprStructFieldKind];
     globals [l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo, l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo_default, l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind, l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind_default, l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo, l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo_default, l_Lean_Elab_Command_Structure_instInhabitedStructView, l_Lean_Elab_Command_Structure_instInhabitedStructView_default, l_Lean_Elab_Command_structureDiamondWarning, l_Lean_Elab_Command_structure_strictResolutionOrder];
     scalar_globals [];
+    global l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_defaultCtorName = crate::structure::default_ctor_name;
     port "Lean.Elab.Command.Structure.StructView.ctor" = crate::structure::struct_view_ctor {
         fn l_Lean_Elab_Command_Structure_StructView_ctor(x0: &lean_types::lean::elab::structure::StructView) -> lean_types::lean::elab::mutual_inductive::CtorView;
         boxed l_Lean_Elab_Command_Structure_StructView_ctor___boxed;
@@ -1027,11 +1028,6 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___boxed;
         red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_elab_structure_pending;
-    global l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_defaultCtorName = crate::structure::default_ctor_name;
 }
 
 lean_obj::export! {
