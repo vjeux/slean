@@ -1224,3 +1224,80 @@ pub fn context_info_run_meta_m_red_arg(
             .map_err(lean_obj::Value::into_obj),
     )
 }
+
+mod reset_info_trees_paps {
+    lean_obj::import! {
+        pub pap fn cont(to_pure: lean_obj::Obj, modify_info_state: lean_obj::Obj, reset: lean_obj::Obj, to_bind: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_getResetInfoTrees___redArg___lam__2" / 5;
+        pub pap fn ret(to_pure: lean_obj::Obj, trees: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_getResetInfoTrees___redArg___lam__1" / 3;
+        pub pap fn reset() -> lean_obj::closure::Closure = "l_Lean_Elab_getResetInfoTrees___redArg___lam__0" / 1;
+    }
+}
+
+/// `getResetInfoTrees`'s state update (its `_lam_0`): `{ s with trees := {} }`.
+pub fn get_reset_info_trees_reset(s: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    InfoState::from_obj(s)
+        .with_trees(lean_types::lean::data::persistent_array::PersistentArray::empty())
+        .into_obj()
+}
+
+/// `getResetInfoTrees`'s last step (its `_lam_1`): `pure trees`.
+pub fn get_reset_info_trees_ret(
+    to_pure: lean_obj::Obj,
+    trees: lean_obj::Obj,
+    _r: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    lean_obj::closure::Closure::cast_ref(&to_pure).apply(vec![lean_obj::Obj::boxed(0), trees])
+}
+
+/// `getResetInfoTrees`'s continuation after `getInfoState` (its `_lam_2`): the trees kept, the
+/// state's trees reset, then the kept trees returned.
+pub fn get_reset_info_trees_cont(
+    to_pure: lean_obj::Obj,
+    modify_info_state: lean_obj::Obj,
+    reset: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    let trees = InfoState::from_obj(s).trees().clone().into_obj();
+    let k = reset_info_trees_paps::ret(to_pure, trees);
+    let x = lean_obj::closure::Closure::cast_ref(&modify_info_state).apply(vec![reset]);
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x,
+        k.into_obj(),
+    ])
+}
+
+/// `getResetInfoTrees` without its erased monad (its `_redArg`): the action that takes the info
+/// trees and leaves none, built from the `Monad` and `MonadInfoTree` instances.
+pub fn get_reset_info_trees_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
+    use lean_types::lean::elab::info_tree::types::{MonadInfoTree, MonadInfoTreeApi as _};
+    let inst_monad = Monad::<lean_obj::Obj>::from_obj(inst_monad);
+    let inst_info_tree = MonadInfoTree::<lean_obj::Obj>::from_obj(inst_info_tree);
+    let to_bind = inst_monad.to_bind().clone().into_obj();
+    let to_pure = inst_monad.to_applicative().to_pure().clone().into_obj();
+    let get_info_state = inst_info_tree.get_info_state().clone();
+    let k = reset_info_trees_paps::cont(
+        to_pure,
+        inst_info_tree.modify_info_state().clone(),
+        reset_info_trees_paps::reset().into_obj(),
+        to_bind.clone(),
+    );
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        get_info_state,
+        k.into_obj(),
+    ])
+}

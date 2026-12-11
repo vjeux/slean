@@ -1595,3 +1595,7 @@ Lean.Elab.Term.Quotation.precheckLeftact = quotation::precheck::entries::prechec
 Lean.Elab.Term.Quotation.precheckRightact = quotation::precheck::entries::precheck_rightact
 Lean.Elab.Term.Quotation.precheckUnop = quotation::precheck::entries::precheck_unop
 Lean.Elab.Term.Quotation.precheckHygieneInfo = quotation::precheck::entries::precheck_hygiene_info
+Lean.Elab.getResetInfoTrees._redArg._lam_0 = info_tree::main::get_reset_info_trees_reset
+Lean.Elab.getResetInfoTrees._redArg._lam_1 = info_tree::main::get_reset_info_trees_ret
+Lean.Elab.getResetInfoTrees._redArg._lam_2 = info_tree::main::get_reset_info_trees_cont
+Lean.Elab.getResetInfoTrees._redArg = info_tree::main::get_reset_info_trees_red_arg
