@@ -1112,3 +1112,29 @@ pub mod exports {
         super::cbv_decide_goal(m, &goal).map(|()| Obj::boxed(0))
     }
 }
+
+/// Global ports of the `register_builtin_option` values of src/Lean/Meta/Tactic/Cbv/Main.lean
+/// (`Lean.Option` structures; the options' registration stays the compiled initializer's).
+pub mod option_globals {
+    use lean_obj::{LString, Nat};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
+    use lean_types::prelude::*;
+
+    fn name2(a: &str, b: &str) -> Name {
+        Name::str(
+            Name::str(Name::anonymous(), LString::new(a)),
+            LString::new(b),
+        )
+    }
+
+    /// `cbv.warning : Option Bool` (`defValue := false`).
+    pub fn cbv_warning() -> LeanOption<lean_types::Boxed<bool>> {
+        LeanOption::mk(name2("cbv", "warning"), lean_types::Boxed::new(false))
+    }
+
+    /// `cbv.maxSteps : Option Nat` (`defValue := 100_000`).
+    pub fn cbv_max_steps() -> LeanOption<Nat> {
+        LeanOption::mk(name2("cbv", "maxSteps"), Nat::from_u64(100_000))
+    }
+}

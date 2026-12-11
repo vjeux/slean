@@ -915,3 +915,4 @@ _private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.docCommentMarkdown = elab::
 Lean.Elab.registerDerivingHandler = elab::deriving::basic::exports::register_deriving_handler
 Lean.Elab.Term.processDefDeriving = elab::deriving::basic::exports::process_def_deriving
 _private.Lean.Elab.Deriving.Basic.0.Lean.Elab.elabDefDeriving = elab::deriving::basic::exports::elab_def_deriving
+# pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.traceHint = elab::tactic::split::trace_hint

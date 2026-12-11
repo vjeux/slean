@@ -3838,3 +3838,19 @@ pub fn inst_monad_backtrack_saved_state_try_tactic_m()
     );
     MonadBacktrack::mk(save.into_obj(), restore.into_obj())
 }
+
+/// Global ports of src/Lean/Elab/Tactic/Try.lean's `register_builtin_option` values.
+pub mod option_globals {
+    use lean_obj::LString;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
+    use lean_types::prelude::*;
+
+    /// `debug.tactic.try.onlyUserSuggestions : Option Bool` (`defValue := false`).
+    pub fn only_user_suggestions() -> LeanOption<lean_types::Boxed<bool>> {
+        let n = ["debug", "tactic", "try", "onlyUserSuggestions"]
+            .iter()
+            .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
+        LeanOption::mk(n, lean_types::Boxed::new(false))
+    }
+}
