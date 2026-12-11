@@ -238,12 +238,12 @@ fn lcs_u(ops: &Ops, left: &Sub, right: &Sub) -> Vec<Obj> {
     for i in 0..right.size() {
         hist = add_right_u(ops, hist, i, right.get(i));
     }
-    // `hist.toList`: the fold's order, reversed.
-    let mut pairs: Vec<(Obj, Obj)> = raw::fold(&hist, Vec::new(), |mut v, k, x| {
+    // `hist.toList`: `foldRev` consing each mapping (Std.DHashMap.Raw.toList), so the fold's own
+    // order. The first of the least-counted common elements in that order is the split point.
+    let pairs: Vec<(Obj, Obj)> = raw::fold(&hist, Vec::new(), |mut v, k, x| {
         v.push((k.clone(), x.clone()));
         v
     });
-    pairs.reverse();
     let mut best: Option<(Nat, Obj, usize, usize)> = None;
     for (k, x) in &pairs {
         let c = x.ctor().expect("a histogram entry");

@@ -14,12 +14,64 @@ use slean_core::rt::views::*;
 
 type Edit = Prod<Boxed<Action>, LString>;
 
-lean_obj::import! {
-    /// `Diff.diff` on `Array String` (`readableDiff.wordDiff`'s specialization).
-    fn diff_words(original: LArray<LString>, edited: LArray<LString>) -> LArray<Prod<Boxed<Action>, LString>> = "l_Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_wordDiff_spec__1";
-    /// `Diff.diff` on `Array Char` (`readableDiff.mkWhitespaceDiff`'s specialization, which
-    /// `charDiff` shares).
-    fn diff_chars(original: LArray<Boxed<u32>>, edited: LArray<Boxed<u32>>) -> LArray<Prod<Boxed<Action>, Boxed<u32>>> = "l_Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1";
+/// `Diff.diff` over `Array α` with `α`'s `BEq` (a Rust closure: byte or code-point equality) and
+/// `Hashable` (Lean's instance), as the compiled specializations inline them.
+fn diff_generic(
+    beq: fn(&Obj, &Obj) -> bool,
+    hash: Obj,
+    default: Obj,
+    original: Obj,
+    edited: Obj,
+) -> Obj {
+    use lean_types::init::prelude::{BEq, Hashable, Inhabited};
+    let beq = lean_obj::closure::Closure::from_fn_with(vec![], 2, move |_, a| {
+        Obj::boxed(usize::from(beq(&a[0], &a[1])))
+    });
+    slean_data::util::diff::diff(
+        BEq::from_obj(beq.into_obj()),
+        Hashable::from_obj(hash),
+        Inhabited::from_obj(default),
+        LArray::from_obj(original),
+        LArray::from_obj(edited),
+    )
+    .into_obj()
+}
+
+/// `Diff.diff` on `Array String` (`readableDiff.wordDiff`'s specialization).
+fn diff_words(
+    original: LArray<LString>,
+    edited: LArray<LString>,
+) -> LArray<Prod<Boxed<Action>, LString>> {
+    let hash = lean_calls::init::prelude::INST_HASHABLE_STRING
+        .get()
+        .as_obj()
+        .clone();
+    LArray::from_obj(diff_generic(
+        |a, b| LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str(),
+        hash,
+        LString::new("").into_obj(),
+        original.into_obj(),
+        edited.into_obj(),
+    ))
+}
+
+/// `Diff.diff` on `Array Char` (`readableDiff.mkWhitespaceDiff`'s specialization, which
+/// `charDiff` shares).
+fn diff_chars(
+    original: LArray<Boxed<u32>>,
+    edited: LArray<Boxed<u32>>,
+) -> LArray<Prod<Boxed<Action>, Boxed<u32>>> {
+    let hash = lean_calls::init::data::hashable::INST_HASHABLE_CHAR
+        .get()
+        .as_obj()
+        .clone();
+    LArray::from_obj(diff_generic(
+        |a, b| a.unbox() == b.unbox(),
+        hash,
+        Obj::boxed(65),
+        original.into_obj(),
+        edited.into_obj(),
+    ))
 }
 
 fn action_of(b: &Boxed<Action>) -> Action {
