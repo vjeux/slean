@@ -1295,3 +1295,30 @@ pub fn term_add_const_info(
     crate::info_tree::main::push_info_leaf(m, Info::of_term_info(info));
     Ok(())
 }
+
+/// `withExporting (isExporting := e) x` at `TermElabM` (src/Lean/Environment.lean): as
+/// `slean_meta::imports::with_exporting` (no `modifyEnv` outside a `module` file or when the flag
+/// already has the value), `modifyEnv` being `MetaM`'s; the flag restored after `x`, error or not.
+pub fn term_with_exporting<T>(
+    m: &mut lean_types::monad::TermM<'_>,
+    is_exporting: bool,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let env = m.trace_core().with_state(|s| s.env().clone());
+    let (is_module, old) = (
+        lean_calls::lean::environment::header(&env).is_module(),
+        env.is_exporting(),
+    );
+    if !is_module || old == is_exporting {
+        return x(m);
+    }
+    slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+        lean_calls::lean::environment::set_exporting(env, is_exporting)
+    });
+    let r = x(m);
+    slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+        lean_calls::lean::environment::set_exporting(env, old)
+    });
+    r
+}

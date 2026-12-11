@@ -1172,10 +1172,8 @@ fn elab_attr_ident(
     attrs: &LArray<lean_types::lean::elab::attributes::Attribute>,
     to_erase: &LArray<Name>,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
-    use lean_obj::Value as _;
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::elab::attributes::AttributeApi as _;
-    use lean_types::monad::TermFamily;
     // HACK (Lean's): allows `attribute` to disable built-in simprocs.
     let decl_names = match lean_calls::lean::elab::info_tree::main::realize_global_const_with_infos(
         t.inner_mut().inner_mut(),
@@ -1208,13 +1206,10 @@ fn elab_attr_ident(
     let exporting = !lean_calls::lean::private_name::is_private_name(&decl_name)
         && attrs.iter().any(|a| a.kind() != AttributeKind::Local);
     let n = lean_obj::Shared::new(decl_name.clone());
-    let rec = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
-        lean_calls::lean::elab::doc_string::builtin::term_record_extra_mod_use_from_decl(
-            t,
-            n.get().clone(),
-            false,
-        )
-        .map_err(|e| e.into_obj())
+    let rec = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+        slean_env::extra_mod_uses::record_extra_mod_use_from_decl(t, n.get(), false)
+            .map(|()| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
     });
     crate::term::term_elab_m::with_exporting(t, rec.into_obj(), exporting)?;
     lean_calls::lean::elab::term::term_elab_m::apply_attributes(
