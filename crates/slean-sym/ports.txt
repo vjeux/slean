@@ -974,3 +974,9 @@ Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas = bv_decide::normalize:
 # Batch U (kernel-perf): BVDecide Prover.Bitblast's lratBitblaster.
 # pending: Lean.Meta.Tactic.BVDecide.lratBitblaster = bv_decide::prover::bitblast::entry_lrat_bitblaster
 # pending: _private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl = bv_decide::prover::bitblast::entry_mk_aux_decl
+# Batch U (kernel-perf): BVDecide Cegar.Basic's TheoryState.new, the cache resets and CegarM.run.
+# pending: _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new = bv_decide::prover::cegar::basic::entry_theory_state_new
+# pending: Lean.Meta.Tactic.BVDecide.CegarM.modifyTheoryState = bv_decide::prover::cegar::basic::entry_modify_theory_state
+# pending: Lean.Meta.Tactic.BVDecide.CegarM.clearCaches = bv_decide::prover::cegar::basic::entry_clear_caches
+# pending: Lean.Meta.Tactic.BVDecide.CegarM.takePreProcessCaches = bv_decide::prover::cegar::basic::entry_take_pre_process_caches
+# pending: Lean.Meta.Tactic.BVDecide.CegarM.run = bv_decide::prover::cegar::basic::entry_cegar_m_run
