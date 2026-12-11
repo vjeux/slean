@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9b037d2b2a028ed5
+//! ports.txt fingerprint: fd7645ba6bc38b27
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -1026,6 +1026,10 @@ lean_obj::export! {
     }
     port "Lean.Linter.List.bitVecWidths" = crate::list::entries::bit_vec_widths {
         fn l_Lean_Linter_List_bitVecWidths(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::init::prelude::Name>>;
+    }
+    port "Lean.Linter.List.binders" = crate::list::list_entries::binders {
+        fn l_Lean_Linter_List_binders(x0: lean_types::lean::elab::info_tree::types::InfoTree, x1: lean_obj::Obj, x2: void) -> eio lean_types::List<lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>>>;
+        boxed l_Lean_Linter_List_binders___boxed;
     }
 }
 

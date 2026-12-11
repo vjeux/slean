@@ -161,3 +161,5 @@ Lean.Linter.getEnvLinterSnapshotEntry? = init::get_env_linter_snapshot_entry_q
 # pending: _private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint? = deprecated::hint_entries::mk_deprecation_hint_q
 # Batch V (kernel-perf): Linter.UnusedVariables' mkIgnoreFnImpl (mkIgnoreFn's implementation).
 # pending: Lean.Linter.mkIgnoreFnImpl = unused_variables::entry_mk_ignore_fn_impl
+# Batch V (kernel-perf): Linter.List's binders.
+# pending: Lean.Linter.List.binders = list::list_entries::binders

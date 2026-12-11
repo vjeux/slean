@@ -279,10 +279,106 @@ pub mod entries {
 // ---------------------------------------------------------------------------------------------
 // The list-variables linter (List.lean: listVariablesLinter)
 
-lean_obj::import! {
-    /// `binders t p` (IO): the binders the info tree elaborates whose type satisfies `p`.
-    fn binders(t: InfoTree, p: Obj) -> Result<lean_types::List<lean_types::Prod<Syntax, lean_types::Prod<Name, Expr>>>, lean_types::init::system::io_error::Error> =
-        "l_Lean_Linter_List_binders";
+/// `InfoTree.foldInfoM f init` (Util.lean): `f` on every node under a context, in preorder,
+/// threading the accumulator; nodes outside any context are skipped.
+fn fold_info<A, E>(
+    t: &InfoTree,
+    ctx: Option<ContextInfo>,
+    a: A,
+    f: &mut dyn FnMut(&ContextInfo, &Info, A) -> Result<A, E>,
+) -> Result<A, E> {
+    use lean_types::lean::elab::info_tree::types::InfoTreeView;
+    let opt = |o: Option<ContextInfo>| match o {
+        Some(c) => lean_types::Option::some(c),
+        None => lean_types::Option::none(),
+    };
+    match t.view() {
+        InfoTreeView::Context { i, t } => {
+            let ctx =
+                lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(i.clone(), opt(ctx));
+            fold_info(t, ctx.get().cloned(), a, f)
+        }
+        InfoTreeView::Node { i, children } => {
+            let a = match &ctx {
+                None => a,
+                Some(c) => f(c, i, a)?,
+            };
+            let ctx2 = lean_calls::lean::elab::info_tree::basic::update_context_q(opt(ctx), i)
+                .get()
+                .cloned();
+            let cs: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
+                v.push(c.clone());
+                v
+            });
+            let mut a = a;
+            for c in &cs {
+                a = fold_info(c, ctx2.clone(), a, f)?;
+            }
+            Ok(a)
+        }
+        _ => Ok(a),
+    }
+}
+
+/// `binders t p` (IO): the binders the info tree elaborates (syntax, user name and type, the
+/// latest first) whose type, without annotations, satisfies `p`. A type that cannot be inferred
+/// becomes `Unit`, as Lean's does.
+pub fn binders_rs(
+    t: &InfoTree,
+    p: &dyn Fn(&Expr) -> bool,
+) -> Result<Vec<(Syntax, Name, Expr)>, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::elab::info_tree::types::{ElabInfoApi as _, TermInfoApi as _};
+    let mut found = fold_info(t, None, Vec::new(), &mut |ctx,
+                                                         info,
+                                                         mut acc: Vec<(
+        Syntax,
+        Name,
+        Expr,
+    )>| {
+        let InfoView::OfTermInfo { i: ti } = info.view() else {
+            return Ok(acc);
+        };
+        if !ti.is_binder() {
+            return Ok(acc);
+        }
+        let e = ti.expr().clone();
+        let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(
+            0,
+            move |m, _| {
+                use lean_obj::except::LeanException as _;
+                use slean_meta::basic::MetaOps as _;
+                let ty = match m.infer_type(e.clone()) {
+                    Err(ex) if !(ex.is_interrupt() || ex.is_runtime()) => {
+                        Expr::r#const(name(&["Unit"]), lean_types::List::nil())
+                    }
+                    r => r.map_err(lean_obj::Value::into_obj)?,
+                };
+                Ok(lean_obj::Value::into_obj(m.instantiate_mvars(ty)))
+            },
+        );
+        let ty: Expr = lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
+            ctx.clone(),
+            ti.lctx().clone(),
+            lean_obj::Value::into_obj(x),
+        )?;
+        if !p(&lean_calls::lean::expr::cleanup_annotations(ty.clone())) {
+            return Ok(acc);
+        }
+        if let ExprView::Fvar { fvar_id } = ti.expr().view()
+            && let Some(ld) =
+                lean_calls::lean::local_context::find_q(ti.lctx().clone(), fvar_id.clone()).get()
+        {
+            acc.push((
+                ti.to_elab_info().stx().clone(),
+                lean_calls::lean::local_context::user_name(ld),
+                ty,
+            ));
+        }
+        Ok(acc)
+    })?;
+    // `a :: result`: the latest binder first.
+    found.reverse();
+    Ok(found)
 }
 
 lean_obj::global! {
@@ -332,24 +428,13 @@ pub fn list_variables_linter(m: &mut CommandM<'_>) -> R<()> {
     });
     let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
     for t in ts {
-        let p = lean_obj::closure::Closure::from_fn(1, |_| Obj::boxed(1));
-        let bs = binders(t, lean_obj::Value::into_obj(p)).map_err(|e| {
+        let bs = binders_rs(&t, &|_| true).map_err(|e| {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let msg = lean_calls::lean::message::of_format(Format::text(
                 lean_calls::init::system::io_error::to_string(e),
             ));
             Exception::error(m.ctx().r#ref().clone(), msg)
         })?;
-        let bs: Vec<(Syntax, Name, Expr)> = bs
-            .iter()
-            .map(|b| {
-                (
-                    b.fst().clone(),
-                    b.snd().fst().clone(),
-                    b.snd().snd().clone(),
-                )
-            })
-            .collect();
         let kinds: [(&str, &[&str], &str); 3] = [
             (
                 "List",
@@ -405,5 +490,26 @@ pub mod list_entries {
     /// `listVariablesLinter._lam_0` (the linter body under `withSetOptionIn`).
     pub fn list_variables_linter_lam_0(m: &mut CommandM<'_>, _stx: &Obj) -> R<Obj> {
         super::list_variables_linter(m).map(|()| Obj::boxed(0))
+    }
+
+    /// `binders t p` (IO), `p` a compiled predicate.
+    pub fn binders(
+        t: InfoTree,
+        p: Obj,
+    ) -> Result<
+        lean_types::List<lean_types::Prod<Syntax, lean_types::Prod<Name, Expr>>>,
+        lean_types::init::system::io_error::Error,
+    > {
+        let p: lean_obj::closure::Closure = lean_obj::Value::from_obj(p);
+        let pred = |e: &Expr| {
+            let b = p.apply1(lean_obj::Value::into_obj(e.clone()));
+            b.unbox() == Some(1)
+        };
+        let bs = super::binders_rs(&t, &pred)?;
+        Ok(lean_types::ListApi::from_vec(
+            bs.into_iter()
+                .map(|(s, n, ty)| lean_types::Prod::new(s, lean_types::Prod::new(n, ty)))
+                .collect(),
+        ))
     }
 }
