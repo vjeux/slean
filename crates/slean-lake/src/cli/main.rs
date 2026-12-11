@@ -971,11 +971,11 @@ lean_obj::import! {
     /// `Lake.Workspace.augmentedLeanSrcPath`
     fn ws_augmented_lean_src_path(ws: &Obj) -> Obj = "l_Lake_Workspace_augmentedLeanSrcPath";
     /// `Lake.buildSpecs` (FetchM), its arguments fixed
-    pap fn build_specs_pap(specs: Obj) -> Closure = "l_Lake_buildSpecs" / 8;
+    pap fn build_specs_pap(specs: Obj) -> Closure = "l_Lake_buildSpecs___boxed" / 8;
     /// `Lake.querySpecs` (FetchM), its arguments fixed
     pap fn query_specs_pap(specs: Obj, fmt: Obj) -> Closure = "l_Lake_querySpecs___boxed" / 9;
     /// `Lake.LeanExe.fetch` (FetchM), its argument fixed
-    pap fn lean_exe_fetch_pap(exe: Obj) -> Closure = "l_Lake_LeanExe_fetch" / 8;
+    pap fn lean_exe_fetch_pap(exe: Obj) -> Closure = "l_Lake_LeanExe_fetch___boxed" / 8;
     /// `IO.setRef` (`ST.Prim.Ref.set`, the runtime's `put`)
     fn st_ref_put(r: &Obj, v: Obj) -> Obj = "lean_st_ref_put";
 

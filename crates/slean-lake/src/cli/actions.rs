@@ -189,11 +189,11 @@ lean_obj::import! {
     /// `Lake.Workspace.runBuild` (IO)
     fn ws_run_build(erased: Obj, ws: Obj, build: Obj, cfg: Obj) -> Result<Obj, IoError> = "l_Lake_Workspace_runBuild";
     /// `Lake.LeanExe.fetch` (FetchM), its argument fixed
-    pap fn lean_exe_fetch_pap(exe: Obj) -> lean_obj::closure::Closure = "l_Lake_LeanExe_fetch" / 8;
+    pap fn lean_exe_fetch_pap(exe: Obj) -> lean_obj::closure::Closure = "l_Lake_LeanExe_fetch___boxed" / 8;
     /// `Lake.LeanLib.fetch` (FetchM), its argument fixed
-    pap fn lean_lib_fetch_pap(lib: Obj) -> lean_obj::closure::Closure = "l_Lake_LeanLib_fetch" / 8;
+    pap fn lean_lib_fetch_pap(lib: Obj) -> lean_obj::closure::Closure = "l_Lake_LeanLib_fetch___boxed" / 8;
     /// `Lake.prepareLeanCommand` (FetchM), its arguments fixed
-    pap fn prepare_lean_command_pap(file: Obj, args: Obj) -> lean_obj::closure::Closure = "l_Lake_prepareLeanCommand" / 9;
+    pap fn prepare_lean_command_pap(file: Obj, args: Obj) -> lean_obj::closure::Closure = "l_Lake_prepareLeanCommand___boxed" / 9;
     /// `Lean.NameMap.find?` (`Std.TreeMap.get?`)
     fn name_map_find_q(e: Obj, m: &Obj, k: &Name) -> Obj = "l_Lean_NameMap_find_x3f";
 }
