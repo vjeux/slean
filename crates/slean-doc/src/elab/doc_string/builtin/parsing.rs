@@ -551,3 +551,257 @@ pub fn parse_str_lit_prime(
     let contents = lean_calls::init::meta::defs::get_string(s);
     parse_content_prime(m, p, s.raw(), &contents)
 }
+
+// ----- `parseQuotedStrLit` over its caller's instances (live from Builtin.Scopes' compiled code;
+// from build, Dec 10) -----
+
+lean_obj::import! {
+    fn string_utf8_get(s: &lean_obj::Obj, p: &lean_obj::Obj) -> u32 = "lean_string_utf8_get";
+    fn string_utf8_next(s: &lean_obj::Obj, p: &lean_obj::Obj) -> lean_obj::Obj = "lean_string_utf8_next";
+}
+
+/// `x >>= k` over a `Monad` instance, `k` a closure of its captures and the value.
+fn bind_with(
+    inst: &lean_obj::Obj,
+    x: lean_obj::Obj,
+    caps: Vec<lean_obj::Obj>,
+    k: impl Fn(&[lean_obj::Obj], lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::prelude::*;
+    let m = lean_types::init::prelude::Monad::<lean_obj::Obj>::cast_ref(inst);
+    let k =
+        lean_obj::closure::Closure::from_fn_with(caps, 1, move |c, mut args| k(c, args.remove(0)));
+    lean_obj::closure::Closure::cast_ref(m.to_bind().bind()).apply4(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x,
+        k.into_obj(),
+    )
+}
+
+/// `pure a` over a `Monad` instance.
+fn pure_of(inst: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::prelude::*;
+    let m = lean_types::init::prelude::Monad::<lean_obj::Obj>::cast_ref(inst);
+    lean_obj::closure::Closure::cast_ref(m.to_applicative().to_pure().pure())
+        .apply2(lean_obj::Obj::boxed(0), a)
+}
+
+/// `throwError (.ofFormat (.text msg))` over the caller's instances.
+fn throw_text(inst_monad: &lean_obj::Obj, inst_err: &lean_obj::Obj, msg: LString) -> lean_obj::Obj {
+    use lean_types::prelude::*;
+    let msg = lean_calls::lean::message::of_format(
+        lean_types::init::data::format::basic::Format::text(msg),
+    );
+    lean_calls::lean::exception::throw_error(
+        lean_obj::Value::from_obj(inst_monad.clone()),
+        lean_obj::Value::from_obj(inst_err.clone()),
+        msg,
+    )
+}
+
+/// `parseQuotedStrLit p strLit`: the literal's contents parsed by `p` (the string itself when the
+/// literal has no source position, `parseFromContents`), with the resulting positions moved back
+/// into the file after the opening quote (and `r#…#` of a raw literal); parse errors repositioned
+/// the same way and thrown.
+#[allow(clippy::too_many_arguments)]
+pub fn parse_quoted_str_lit_generic(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_fm: lean_types::lean::data::position::MonadFileMap<lean_obj::Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst_err: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    inst_log: lean_types::lean::log::MonadLog<lean_obj::Obj>,
+    inst_opts: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    p: lean_obj::Obj,
+    str_lit: TSyntax,
+) -> lean_obj::Obj {
+    use lean_obj::{Obj, Value};
+    use lean_types::lean::environment::MonadEnvApi as _;
+    let raw = Syntax::from_obj(str_lit.clone().into_obj());
+    if lean_calls::init::prelude::syntax_get_pos_q(&raw, true)
+        .get()
+        .is_none()
+    {
+        let contents = lean_calls::init::meta::defs::get_string(&str_lit);
+        return lean_calls::lean::elab::doc_string::builtin::parsing::parse_from_contents(
+            inst_monad, inst_env, inst_err, inst_log, inst_opts, p, contents,
+        );
+    }
+    let m = inst_monad.clone().into_obj();
+    let get_file_map = inst_fm.as_obj().clone();
+    let get_env = inst_env.get_env().clone();
+    let caps = vec![
+        m.clone(),
+        inst_fm.into_obj(),
+        get_env,
+        inst_err.into_obj(),
+        inst_log.into_obj(),
+        inst_opts.into_obj(),
+        p,
+        str_lit.into_obj(),
+    ];
+    bind_with(&m, get_file_map, caps, |c, text| {
+        let mut caps = c.to_vec();
+        caps.push(text);
+        bind_with(&c[0], c[2].clone(), caps, |c, env| {
+            let range = lean_calls::lean::elab::doc_string::builtin::parsing::str_lit_range(
+                Value::from_obj(c[0].clone()),
+                Value::cast_ref(&c[1]),
+                TSyntax::cast_ref(&c[7]),
+            );
+            let mut caps = c.to_vec();
+            caps.push(env);
+            bind_with(&c[0], range, caps, |c, range| {
+                let text = FileMap::cast_ref(&c[8]);
+                let source = text.source().clone().into_obj();
+                let mut pos = range.ctor().expect("a Syntax.Range").field(0).clone();
+                // `if pos.get text.source == 'r' then pos := pos.next …; while pos.get … == '#' …`.
+                if string_utf8_get(&source, &pos) == 'r' as u32 {
+                    pos = string_utf8_next(&source, &pos);
+                    while string_utf8_get(&source, &pos) == '#' as u32 {
+                        pos = string_utf8_next(&source, &pos);
+                    }
+                }
+                if string_utf8_get(&source, &pos) != '"' as u32 {
+                    let raw = Syntax::from_obj(c[7].clone());
+                    let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+                        "Not a quoted string literal",
+                    ));
+                    return lean_calls::lean::exception::throw_error_at(
+                        Value::from_obj(c[0].clone()),
+                        Value::from_obj(c[3].clone()),
+                        raw,
+                        msg,
+                    );
+                }
+                let pos = string_utf8_next(&source, &pos);
+                use lean_types::lean::log::MonadLogApi as _;
+                let get_file_name = lean_types::lean::log::MonadLog::<Obj>::cast_ref(&c[4])
+                    .get_file_name()
+                    .clone();
+                let mut caps = c.to_vec();
+                caps.push(pos);
+                bind_with(&c[0], get_file_name, caps, |c, file_name| {
+                    use lean_types::lean::data::options::MonadOptionsApi as _;
+                    let get_opts =
+                        lean_types::lean::data::options::MonadOptions::<Obj>::cast_ref(&c[5])
+                            .get_options()
+                            .clone();
+                    let mut caps = c.to_vec();
+                    caps.push(file_name);
+                    bind_with(&c[0], get_opts, caps, |c, opts| {
+                        parse_quoted_str_lit_run(c, opts)
+                    })
+                })
+            })
+        })
+    })
+}
+
+/// `parseQuotedStrLit`'s parse of the literal's contents, its captures the instances, `p`, the
+/// literal, the file map, the environment, the contents' position in the file and the file name.
+fn parse_quoted_str_lit_run(c: &[lean_obj::Obj], opts: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::{Obj, Value};
+    let (m, err, p) = (&c[0], &c[3], c[6].clone());
+    let text = FileMap::cast_ref(&c[8]);
+    let env = lean_types::lean::environment::LeanEnvironment::from_obj(c[9].clone());
+    let pos_of_str = PosRaw::from_obj(c[10].clone());
+    let file_name = LString::from_obj(c[11].clone());
+    let str = lean_calls::init::meta::defs::get_string(TSyntax::cast_ref(&c[7]));
+    let end = PosRaw::mk(Nat::from_u64(str.as_str().len() as u64));
+    let ictx =
+        lean_calls::lean::parser::extension::mk_input_context(str.clone(), file_name, true, end);
+    let s = lean_calls::lean::parser::extension::mk_parser_state(&str);
+    let pmctx = lean_types::lean::parser::types::ParserModuleContext::from_obj(
+        Obj::new_ctor(
+            0,
+            [env.clone().into_obj(), opts, Obj::boxed(0), Obj::boxed(0)],
+            0,
+        )
+        .finish(),
+    );
+    let tokens = lean_calls::lean::parser::extension::get_token_table(env);
+    let s = lean_calls::lean::parser::types::run(p, ictx.clone(), pmctx, tokens, s);
+    if !lean_calls::lean::parser::types::all_errors(s.clone()).is_empty() {
+        // `{ s with pos, recoveredErrors, errorMsg }` repositioned into the file.
+        let fields = s.as_obj().ctor().expect("a ParserState");
+        let stx_stack = fields.field(0).clone();
+        let lhs_prec = fields.field(1).clone();
+        let new_pos = parse_quoted_str_lit_reposition(
+            text,
+            pos_of_str.clone(),
+            &str,
+            PosRaw::from_obj(fields.field(2).clone()),
+        );
+        let cache = fields.field(3).clone();
+        let error_msg = match fields.field(4).ctor() {
+            None => Obj::boxed(0),
+            Some(e) => {
+                let e = e.field(0).ctor().expect("a Parser.Error");
+                let tk = parse_quoted_str_lit_reposition_syntax(
+                    text,
+                    pos_of_str.clone(),
+                    &str,
+                    Syntax::from_obj(e.field(0).clone()),
+                );
+                let e = Obj::new_ctor(
+                    0,
+                    [tk.into_obj(), e.field(1).clone(), e.field(2).clone()],
+                    0,
+                )
+                .finish();
+                Obj::new_ctor(1, [e], 0).finish()
+            }
+        };
+        let recovered: Vec<Obj> = LArray::<Obj>::cast_ref(fields.field(5))
+            .iter()
+            .map(|r| {
+                let r = r.ctor().expect("a Prod");
+                let ep = parse_quoted_str_lit_reposition(
+                    text,
+                    pos_of_str.clone(),
+                    &str,
+                    PosRaw::from_obj(r.field(0).clone()),
+                );
+                Obj::new_ctor(0, [ep.into_obj(), r.field(1).clone()], 0).finish()
+            })
+            .collect();
+        let s = lean_types::lean::parser::types::ParserState::from_obj(
+            Obj::new_ctor(
+                0,
+                [
+                    stx_stack,
+                    lhs_prec,
+                    new_pos.into_obj(),
+                    cache,
+                    error_msg,
+                    LArray::from_vec(recovered).into_obj(),
+                ],
+                0,
+            )
+            .finish(),
+        );
+        return throw_text(
+            m,
+            err,
+            lean_calls::lean::parser::types::to_error_msg(ictx, s),
+        );
+    }
+    let s_pos = PosRaw::from_obj(s.as_obj().ctor().expect("a ParserState").field(2).clone());
+    if lean_calls::lean::parser::types::at_end(&ictx, &s_pos) {
+        let stack = lean_types::lean::parser::types::SyntaxStack::from_obj(
+            s.as_obj().ctor().expect("a ParserState").field(0).clone(),
+        );
+        let back = lean_calls::lean::parser::types::back(&stack);
+        let stx = parse_quoted_str_lit_reposition_syntax(text, pos_of_str, &str, back);
+        return pure_of(m, stx.into_obj());
+    }
+    let s = lean_calls::lean::parser::types::mk_error(s, LString::new("end of input"));
+    throw_text(
+        m,
+        err,
+        lean_calls::lean::parser::types::to_error_msg(ictx, s),
+    )
+}

@@ -4616,7 +4616,9 @@ pub fn name_or_builtin_name(
     use lean_types::lean::environment::MonadEnvApi as _;
     let pure = inst_monad.to_applicative().to_pure().pure().clone();
     let k = Closure::from_fn_with(vec![x.into_obj(), pure], 1, |c, mut args| {
-        let env = lean_types::lean::environment::LeanEnvironment::from_obj(args.pop().expect("the environment"));
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+            args.pop().expect("the environment"),
+        );
         let x = Name::from_obj(c[0].clone());
         let n = if lean_calls::lean::environment::contains(env, x.clone(), true) {
             x
@@ -4625,5 +4627,10 @@ pub fn name_or_builtin_name(
         };
         Closure::cast_ref(&c[1]).apply2(Obj::boxed(0), n.into_obj())
     });
-    Closure::cast_ref(inst_monad.to_bind().bind()).apply4(Obj::boxed(0), Obj::boxed(0), inst_env.get_env().clone(), k.into_obj())
+    Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        inst_env.get_env().clone(),
+        k.into_obj(),
+    )
 }

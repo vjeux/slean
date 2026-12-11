@@ -3,7 +3,7 @@
 //! of `RegistrySrc`, `RegistryPkg` and `RegistryVer` stay compiled (evidenced unreferenced in
 //! ports.txt); the instances over them, the URLs and the fetches are here.
 
-use crate::util::elog::{error_with_log, trim_ascii, Failed, Log, ERROR, TRACE};
+use crate::util::elog::{ERROR, Failed, Log, TRACE, error_with_log, trim_ascii};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 
@@ -40,7 +40,10 @@ pub fn inst_from_json_registry_ver() -> Obj {
 /// `RegistryPkg.gitSrc? pkg`: the package's first Git source (`pkg.sources.find? (·.isGit)`).
 pub fn registry_pkg_git_src_q(pkg: &Obj) -> Obj {
     let sources = LArray::<Obj>::cast_ref(pkg.ctor().expect("a RegistryPkg").field(2));
-    match sources.iter().find(|s| s.ctor().is_some_and(|c| c.tag() == 0)) {
+    match sources
+        .iter()
+        .find(|s| s.ctor().is_some_and(|c| c.tag() == 0))
+    {
         Some(s) => Obj::new_ctor(1, [s.clone()], 0).finish(),
         None => Obj::boxed(0),
     }
@@ -48,13 +51,24 @@ pub fn registry_pkg_git_src_q(pkg: &Obj) -> Obj {
 
 /// `lakeEnv.reservoirApiUrl` (`Lake.Env`'s field 3).
 fn reservoir_api_url(lake_env: &Obj) -> String {
-    LString::cast_ref(lake_env.ctor().expect("a Lake.Env").field(3)).as_str().to_string()
+    LString::cast_ref(lake_env.ctor().expect("a Lake.Env").field(3))
+        .as_str()
+        .to_string()
 }
 
 /// `{lakeEnv.reservoirApiUrl}/packages/{uriEncode owner}/{uriEncode pkg}`.
 fn pkg_url(lake_env: &Obj, owner: &LString, pkg: &LString) -> String {
-    let enc = |s: &LString| crate::util::url::uri_encode(s, LString::new("")).as_str().to_string();
-    format!("{}/packages/{}/{}", reservoir_api_url(lake_env), enc(owner), enc(pkg))
+    let enc = |s: &LString| {
+        crate::util::url::uri_encode(s, LString::new(""))
+            .as_str()
+            .to_string()
+    };
+    format!(
+        "{}/packages/{}/{}",
+        reservoir_api_url(lake_env),
+        enc(owner),
+        enc(pkg)
+    )
 }
 
 /// `Reservoir.pkgApiUrl lakeEnv owner pkg`: the package's Reservoir API endpoint.
@@ -76,7 +90,9 @@ fn lookup(log: &mut Log, url: LString, owner: &str, pkg: &str) -> Result<String,
     if c.tag() == 0 {
         return Ok(LString::cast_ref(c.field(0)).as_str().to_string());
     }
-    let pos = lean_obj::Nat::cast_ref(c.field(0)).to_u64().unwrap_or(u64::MAX) as usize;
+    let pos = lean_obj::Nat::cast_ref(c.field(0))
+        .to_u64()
+        .unwrap_or(u64::MAX) as usize;
     log.push(ERROR, &format!("{owner}/{pkg}: Reservoir lookup failed"));
     Err(Failed(pos))
 }
@@ -84,11 +100,26 @@ fn lookup(log: &mut Log, url: LString, owner: &str, pkg: &str) -> Result<String,
 /// The decoded response (`.data` or `.error status msg`) of a lookup's body `out` by `decode`
 /// (`ReservoirResp.fromJson?` at the response type); invalid or unsupported JSON logged with the
 /// body (`errorWithLog`).
-fn decode_resp(log: &mut Log, out: &str, owner: &str, pkg: &str, decode: fn(Obj) -> Obj) -> Result<Obj, Failed> {
+fn decode_resp(
+    log: &mut Log,
+    out: &str,
+    owner: &str,
+    pkg: &str,
+    decode: fn(Obj) -> Obj,
+) -> Result<Obj, Failed> {
     let fail = |log: &mut Log, what: &str, e: &str| {
         error_with_log(log, |log| {
-            log.push(ERROR, &format!("{owner}/{pkg}: Reservoir lookup failed; server returned {what}: {e}"));
-            log.push(TRACE, &format!("{owner}/{pkg}: Reservoir responded with:\n{}", trim_ascii(out)));
+            log.push(
+                ERROR,
+                &format!("{owner}/{pkg}: Reservoir lookup failed; server returned {what}: {e}"),
+            );
+            log.push(
+                TRACE,
+                &format!(
+                    "{owner}/{pkg}: Reservoir responded with:\n{}",
+                    trim_ascii(out)
+                ),
+            );
         })
     };
     let json = lean_calls::lean::data::json::parser::parse(LString::new(out)).into_obj();
@@ -99,7 +130,11 @@ fn decode_resp(log: &mut Log, out: &str, owner: &str, pkg: &str, decode: fn(Obj)
     let resp = decode(jc.field(0).clone());
     let rc = resp.ctor().expect("an Except");
     if rc.tag() == 0 {
-        return fail(log, "unsupported JSON", LString::cast_ref(rc.field(0)).as_str());
+        return fail(
+            log,
+            "unsupported JSON",
+            LString::cast_ref(rc.field(0)).as_str(),
+        );
     }
     Ok(rc.field(0).clone())
 }
@@ -111,7 +146,13 @@ pub fn fetch_pkg_q(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Ob
     let r = (|| {
         let url = pkg_api_url(lake_env, &owner, pkg);
         let out = lookup(&mut log, url, owner.as_str(), pkg.as_str())?;
-        let resp = decode_resp(&mut log, &out, owner.as_str(), pkg.as_str(), reservoir_resp_from_json_q_pkg)?;
+        let resp = decode_resp(
+            &mut log,
+            &out,
+            owner.as_str(),
+            pkg.as_str(),
+            reservoir_resp_from_json_q_pkg,
+        )?;
         let c = resp.ctor().expect("a ReservoirResp");
         if c.tag() == 0 {
             return Ok(Obj::new_ctor(1, [c.field(0).clone()], 0).finish());
@@ -121,7 +162,11 @@ pub fn fetch_pkg_q(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Ob
             return Ok(Obj::boxed(0));
         }
         let msg = LString::cast_ref(c.field(1)).as_str().to_string();
-        Err(log.error(&format!("{}/{}: Reservoir lookup failed: {msg}", owner.as_str(), pkg.as_str())))
+        Err(log.error(&format!(
+            "{}/{}: Reservoir lookup failed: {msg}",
+            owner.as_str(),
+            pkg.as_str()
+        )))
     })();
     log.finish(r)
 }
@@ -133,7 +178,13 @@ pub fn fetch_pkg_versions(lake_env: Obj, owner: LString, pkg: &LString, log: Obj
     let r = (|| {
         let url = pkg_versions_api_url(lake_env, &owner, pkg);
         let out = lookup(&mut log, url, owner.as_str(), pkg.as_str())?;
-        let resp = decode_resp(&mut log, &out, owner.as_str(), pkg.as_str(), reservoir_resp_from_json_q_vers)?;
+        let resp = decode_resp(
+            &mut log,
+            &out,
+            owner.as_str(),
+            pkg.as_str(),
+            reservoir_resp_from_json_q_vers,
+        )?;
         let c = resp.ctor().expect("a ReservoirResp");
         if c.tag() == 0 {
             return Ok(c.field(0).clone());

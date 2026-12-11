@@ -1102,7 +1102,10 @@ lean_obj::import! {
 
 /// A `DecodeToml` instance (one field: its `decode`, a function of the value and the error array).
 fn decoder(f: fn(Obj, Obj) -> Obj) -> Obj {
-    lean_obj::closure::Closure::from_fn_with(vec![], 2, move |_, args| f(args[0].clone(), args[1].clone())).into_obj()
+    lean_obj::closure::Closure::from_fn_with(vec![], 2, move |_, args| {
+        f(args[0].clone(), args[1].clone())
+    })
+    .into_obj()
 }
 
 /// `instance : DecodeToml Glob := ⟨Glob.decodeToml⟩`.

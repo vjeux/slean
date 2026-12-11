@@ -111,6 +111,7 @@ _private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.reposi
 _private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.nextn = elab::doc_string::builtin::parsing::parse_quoted_str_lit_nextn
 _private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.posIndex = elab::doc_string::builtin::parsing::parse_quoted_str_lit_pos_index
 _private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.argumentRange.isBlank = elab::doc_string::builtin::parsing::argument_range_is_blank
+Lean.Doc.parseQuotedStrLit = elab::doc_string::builtin::parsing::parse_quoted_str_lit_generic
 # Lean.Elab.DocString.Builtin:
 _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.elabExtraTerm = elab::doc_string::builtin::elab_extra_term
 _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.mkIdentFrom' = elab::doc_string::builtin::mk_ident_from_prime

@@ -11,9 +11,9 @@ pub mod cli;
 pub mod config;
 pub mod dsl;
 pub mod load;
+pub mod reservoir;
 pub mod toml;
 pub mod util;
-pub mod reservoir;
 pub mod version;
 
 /// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):

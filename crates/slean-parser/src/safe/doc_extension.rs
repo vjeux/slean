@@ -686,7 +686,8 @@ pub fn get_doc_string_text(
         && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
     {
         let text: LString = val.clone();
-        let pure = lean_obj::closure::Closure::cast_ref(inst_monad.to_applicative().to_pure().pure());
+        let pure =
+            lean_obj::closure::Closure::cast_ref(inst_monad.to_applicative().to_pure().pure());
         return pure.apply2(Obj::boxed(0), text.into_obj());
     }
     let msg = lean_types::lean::message::MessageData::compose(

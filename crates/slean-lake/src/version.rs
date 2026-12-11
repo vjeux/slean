@@ -48,7 +48,11 @@ pub fn version_string_core() -> LString {
 pub fn version_string() -> LString {
     let desc = special_desc();
     if !desc.as_str().is_empty() {
-        LString::new(&format!("{}-{}", version_string_core().as_str(), desc.as_str()))
+        LString::new(&format!(
+            "{}-{}",
+            version_string_core().as_str(),
+            desc.as_str()
+        ))
     } else {
         version_string_core()
     }
