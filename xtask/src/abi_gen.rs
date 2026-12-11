@@ -766,17 +766,35 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     }
     // The modules as the linked objects were compiled: the Lean build's own .oleans and .ir, with
     // slean's lean-patches (a patch can add an import, as 0040 does to Lean.Elab.Import).
+    // `SLEAN_ABI_GEN_TIMES=1` prints each phase's time (the lander's generation step).
+    let times = std::env::var_os("SLEAN_ABI_GEN_TIMES").is_some();
+    let t0 = std::time::Instant::now();
+    let stamp = |what: &str, since: std::time::Instant| {
+        if times {
+            eprintln!(
+                "abi-gen time: {what}: {:.2} s",
+                since.elapsed().as_secs_f64()
+            );
+        }
+    };
     let search = vec![lean_build.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
+    stamp("TypeDb::load", t0);
+    let t1 = std::time::Instant::now();
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    stamp("emit_views", t1);
+    let t1 = std::time::Instant::now();
     // LakeMain: Lake.CLI.Main's modules are imported only from there.
     let env = slean_ir::fileenv::FileEnv::open_modules(
         &["Init", "Std", "Lean", "Lake", "LakeMain", "LeanExport"]
             .map(slean_ir::name::Name::from_dotted),
         &search,
     )?;
+    stamp("FileEnv::open_modules", t1);
+    let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
     let referenced = crate::lean_patches::referenced_symbols(&obj, &lean_build)?;
+    stamp("referenced_symbols", t1);
     if !monads.is_empty() {
         // spec 016 FR41/FR42: a port is in a changed monad's crate when its type mentions every
         // name of that monad's group: a named monad itself; an unnamed stack's key (`StateRefT
@@ -820,6 +838,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         );
     }
     for dir in crates {
+        let tc = std::time::Instant::now();
         let text = std::fs::read_to_string(dir.join("ports.txt")).map_err(|e| e.to_string())?;
         let ports = lean_abi_gen::calls::exports::read_ports(&text)?;
         let mut by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
@@ -1147,7 +1166,9 @@ fn write_exports(args: &[String]) -> Result<(), String> {
             path.display(),
             mods.len()
         );
+        stamp(&dir.display().to_string(), tc);
     }
+    stamp("total", t0);
     Ok(())
 }
 
