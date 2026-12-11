@@ -917,3 +917,191 @@ mod code_quality {
         pub static CODE_QUALITY_LOG_EXT: lean_obj::Obj = "l_Lean_Linter_codeQualityLogExt";
     }
 }
+
+// ---- Frontend.FrontendM (`ReaderT Frontend.Context (StateRefT Frontend.State IO)`) ----
+
+use lean_types::monad::FrontendM;
+
+type CommandState = lean_types::lean::elab::command::State;
+
+/// `Frontend.setCommandState commandState`.
+pub fn frontend_set_command_state(
+    m: &mut FrontendM<'_>,
+    command_state: CommandState,
+) -> Result<(), IoError> {
+    m.state().update(|s| s.with_command_state(command_state));
+    Ok(())
+}
+
+/// `Frontend.runCommandElabM x` for a Rust `x`: `x` on the frontend's command state, under a
+/// command context at the current command position (no snapshot, no cancellation token); an
+/// exception escaping it is an internal error.
+fn run_command_elab<R>(
+    m: &mut FrontendM<'_>,
+    x: impl FnOnce(
+        &mut lean_types::monad::CommandM<'_>,
+    ) -> Result<R, lean_types::lean::exception::Exception>,
+) -> Result<R, IoError> {
+    use lean_types::lean::parser::types::InputContextApi as _;
+    let ictx = m.ctx().input_ctx().clone();
+    let s = m.get_state();
+    let cmd_ctx = lean_types::lean::elab::command::Context::mk(
+        ictx.file_name().clone(),
+        ictx.file_map().clone(),
+        Nat::small(0),
+        s.cmd_pos().clone(),
+        lean_types::List::nil(),
+        LOption::none(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        Syntax::missing(),
+        LOption::none(),
+        LOption::none(),
+        false,
+    );
+    let (r, s_new) = lean_obj::monad::Layer::run_io(&cmd_ctx, s.command_state().clone(), x);
+    match r {
+        Err(e) => {
+            let msg = lean_calls::lean::exception::to_message_data(e);
+            let text = lean_calls::lean::message::message_data_to_string(msg);
+            Err(IoError::user_error(LString::new(&format!(
+                "unexpected internal error: {}",
+                text.as_str()
+            ))))
+        }
+        Ok(a) => {
+            frontend_set_command_state(m, s_new)?;
+            Ok(a)
+        }
+    }
+}
+
+/// `Frontend.runCommandElabM x`.
+pub fn frontend_run_command_elab_m(m: &mut FrontendM<'_>, x: Obj) -> Result<Obj, IoError> {
+    let x = lean_obj::closure::Closure::from_obj(x);
+    run_command_elab(m, |cm| {
+        x.call(cm, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
+
+/// `Frontend.elabCommandAtFrontend stx`.
+pub fn frontend_elab_command_at_frontend(
+    m: &mut FrontendM<'_>,
+    stx: Syntax,
+) -> Result<(), IoError> {
+    run_command_elab(m, |cm| {
+        lean_calls::lean::elab::command::elab_command_top_level(cm, stx).map(drop)
+    })
+}
+
+/// `Frontend.updateCmdPos`.
+pub fn frontend_update_cmd_pos(m: &mut FrontendM<'_>) -> Result<(), IoError> {
+    use lean_types::lean::parser::module::ModuleParserStateApi as _;
+    m.state().update(|s| {
+        let pos = s.parser_state().pos().clone();
+        s.with_cmd_pos(pos)
+    });
+    Ok(())
+}
+
+/// `Frontend.getParserState`.
+pub fn frontend_get_parser_state(m: &mut FrontendM<'_>) -> Result<ModuleParserState, IoError> {
+    Ok(m.get_state().parser_state().clone())
+}
+
+/// `Frontend.getCommandState`.
+pub fn frontend_get_command_state(m: &mut FrontendM<'_>) -> Result<CommandState, IoError> {
+    Ok(m.get_state().command_state().clone())
+}
+
+/// `Frontend.setParserState ps`.
+pub fn frontend_set_parser_state(
+    m: &mut FrontendM<'_>,
+    ps: ModuleParserState,
+) -> Result<(), IoError> {
+    m.state().update(|s| s.with_parser_state(ps));
+    Ok(())
+}
+
+/// `Frontend.setMessages msgs`.
+pub fn frontend_set_messages(m: &mut FrontendM<'_>, msgs: MessageLog) -> Result<(), IoError> {
+    use lean_types::lean::elab::command::StateApi as _;
+    m.state().update(|s| {
+        let cs = s.command_state().clone().with_messages(msgs);
+        s.with_command_state(cs)
+    });
+    Ok(())
+}
+
+/// `Frontend.getInputContext`.
+pub fn frontend_get_input_context(m: &mut FrontendM<'_>) -> Result<InputContext, IoError> {
+    Ok(m.ctx().input_ctx().clone())
+}
+
+/// `Frontend.processCommand`: the next command parsed (under `profileit "parsing"`) and
+/// elaborated; whether it was the terminal one.
+pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> {
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::lean::parser::types::ParserModuleContextApi as _;
+    frontend_update_cmd_pos(m)?;
+    let cmd_state = frontend_get_command_state(m)?;
+    let ictx = frontend_get_input_context(m)?;
+    let pstate = frontend_get_parser_state(m)?;
+    let scope = lean_calls::init::data::list::basic_aux::head_bang(
+        lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+        cmd_state.scopes(),
+    );
+    let pmctx = lean_types::lean::parser::types::ParserModuleContext::mk(
+        cmd_state.env().clone(),
+        scope.opts().clone(),
+        scope.curr_namespace().clone(),
+        scope.open_decls().clone(),
+    );
+    let parse = lean_obj::closure::Closure::from_fn_with(
+        vec![
+            ictx.into_obj(),
+            pmctx.into_obj(),
+            pstate.into_obj(),
+            cmd_state.messages().clone().into_obj(),
+        ],
+        1,
+        |caps, _| {
+            lean_calls::lean::parser::module::parse_command(
+                Value::from_obj(caps[0].clone()),
+                Value::from_obj(caps[1].clone()),
+                Value::from_obj(caps[2].clone()),
+                Value::from_obj(caps[3].clone()),
+            )
+            .into_obj()
+        },
+    );
+    let r: Prod<Syntax, Prod<ModuleParserState, MessageLog>> =
+        lean_calls::lean::util::profile::profileit(
+            &LString::new("parsing"),
+            scope.opts(),
+            parse.into_obj(),
+            Name::anonymous(),
+        );
+    let (cmd, ps, messages) = (
+        r.fst().clone(),
+        r.snd().fst().clone(),
+        r.snd().snd().clone(),
+    );
+    m.state().update(|s| {
+        let commands = s.commands().clone().push(cmd.clone());
+        s.with_commands(commands)
+    });
+    frontend_set_parser_state(m, ps)?;
+    frontend_set_messages(m, messages)?;
+    frontend_elab_command_at_frontend(m, cmd.clone())?;
+    Ok(lean_calls::lean::parser::module::is_terminal_command(cmd))
+}
+
+/// `Frontend.processCommands`: commands processed until the terminal one.
+pub fn frontend_process_commands(m: &mut FrontendM<'_>) -> Result<(), IoError> {
+    while !frontend_process_command(m)? {}
+    Ok(())
+}
