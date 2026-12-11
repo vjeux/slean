@@ -358,3 +358,183 @@ pub mod startup {
         slean_env::scoped_env_extension::register_simple_scoped_env_extension(descr)
     }
 }
+
+/// The `refl` attribute (`builtin_initialize registerBuiltinAttribute { name := `refl, … }`).
+pub mod refl_attr {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LString, Obj, Value};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::attributes::AttributeKind;
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::monad::{CoreFamily, CoreM, MetaM};
+    use lean_types::prelude::*;
+    use slean_meta::basic::{MetaOps as _, TransparencyMode};
+
+    fn str_msg(s: &str) -> MessageData {
+        lean_calls::lean::message::string_to_message_data(LString::new(s))
+    }
+
+    fn name(parts: &[&str]) -> Name {
+        parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    }
+
+    /// `MetaM.run' x` (the default context and state).
+    fn run_meta<T>(
+        core: &mut CoreM<'_>,
+        f: impl FnOnce(&mut MetaM<'_>) -> Result<T, Exception>,
+    ) -> Result<T, Exception> {
+        use lean_obj::monad::MonadHandle as _;
+        let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+            .get()
+            .clone();
+        let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+            .get()
+            .clone();
+        let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+            let mut m3 = m2.reborrow();
+            f(&mut m3)
+        });
+        r
+    }
+
+    /// `ConstantInfo.type`.
+    fn ci_type(info: &lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::expr::Expr {
+        use lean_types::lean::declaration::ConstantInfoView as V;
+        let cv = match info.view() {
+            V::AxiomInfo { val } => val.view().to_constant_val.clone(),
+            V::DefnInfo { val } => val.view().to_constant_val.clone(),
+            V::ThmInfo { val } => val.view().to_constant_val.clone(),
+            V::OpaqueInfo { val } => val.view().to_constant_val.clone(),
+            V::QuotInfo { val } => val.view().to_constant_val.clone(),
+            V::InductInfo { val } => val.view().to_constant_val.clone(),
+            V::CtorInfo { val } => val.view().to_constant_val.clone(),
+            V::RecInfo { val } => val.view().to_constant_val.clone(),
+        };
+        cv.view().r#type.clone()
+    }
+
+    /// The attribute's `add decl _ kind`.
+    fn add(c: &mut CoreM<'_>, decl: Name, kind: AttributeKind) -> Result<(), Exception> {
+        run_meta(c, |m| {
+            let decl_ty = ci_type(&slean_core::rt::monad_env::get_const_info(m, decl.clone())?);
+            let (_, _, target_ty) = m.with_transparency(TransparencyMode::Reducible, |m| {
+                slean_meta::meta_telescope::forall_meta_telescope_reducing_aux(
+                    m,
+                    decl_ty.clone(),
+                    true,
+                    None,
+                    lean_types::lean::metavar_context::MetavarKind::Natural,
+                )
+            })?;
+            let fail = |m: &mut MetaM<'_>| -> Result<(), Exception> {
+                crate::meta::tactic::util::throw_error(
+                    m,
+                    MessageData::compose(
+                        str_msg(
+                            "`[refl]` attribute only applies to lemmas of the form `x ∼ x`, but this declaration is not:",
+                        ),
+                        slean_data::vocab::message_inline::inline_expr_trailing(
+                            decl_ty.clone(),
+                            lean_obj::Nat::small(30),
+                        ),
+                    ),
+                )
+            };
+            let ExprView::App { r#fn: f1, arg: rhs } = target_ty.view() else {
+                return fail(m);
+            };
+            let ExprView::App {
+                r#fn: rel,
+                arg: lhs,
+            } = f1.view()
+            else {
+                return fail(m);
+            };
+            let (rel, lhs, rhs) = (rel.clone(), lhs.clone(), rhs.clone());
+            if let ExprView::App { r#fn: h, .. } = rel.view() {
+                if let ExprView::Const { decl_name, us } = h.view() {
+                    if *decl_name == name(&["Eq"]) && us.iter().count() == 1 {
+                        return crate::meta::tactic::util::throw_error(
+                            m,
+                            str_msg("`[refl]` attribute may not be used on `Eq.refl`"),
+                        );
+                    }
+                }
+            }
+            if !m.with_new_mctx_depth(false, |m| m.is_def_eq(lhs.clone(), rhs.clone()))? {
+                return fail(m);
+            }
+            let key = slean_meta::discr_tree::main::mk_path(m, rel, false)?;
+            // `reflExt.add (decl, key) kind`: `modifyEnv (ext.addCore · b kind (← getCurrNamespace))`
+            let ns = {
+                use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+                m.inner().ctx().to_cold().curr_namespace().clone()
+            };
+            let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
+                lean_calls::lean::meta::tactic::rfl::REFL_EXT.get().clone(),
+            );
+            let entry = lean_types::Prod::<
+                Name,
+                lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>,
+            >::new(decl.clone(), key)
+            .into_obj();
+            slean_meta::imports::meta_modify_env(m, |env| {
+                slean_env::scoped_env_extension::add_core(env, ext, entry, kind, ns)
+            });
+            Ok(())
+        })
+    }
+
+    /// The attribute's `initFn`.
+    pub fn init_fn_refl_attr() -> Result<Obj, lean_types::init::system::io_error::Error> {
+        use lean_types::lean::attributes::{
+            AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+            AttributeImplCoreApi as _,
+        };
+        let attr_name = name(&["refl"]);
+        let add = Closure::from_monadic_fn::<CoreFamily>(3, |c, mut args| {
+            let kind = AttributeKind::from_repr(
+                args.pop().expect("three arguments").unbox().unwrap_or(0) as u8,
+            );
+            let _stx = args.pop();
+            let decl = Name::from_obj(args.pop().expect("three arguments"));
+            add(c, decl, kind)
+                .map(|()| Obj::boxed(0))
+                .map_err(Value::into_obj)
+        });
+        // `erase` (its default): throwError "Attribute `[{name}]` cannot be erased"
+        let n = attr_name.clone();
+        let erase = Closure::from_monadic_fn::<CoreFamily>(1, move |c, _| {
+            use lean_types::lean::core_m::ContextApi as _;
+            use slean_core::rt::trace::TraceM as _;
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    str_msg("Attribute `["),
+                    lean_calls::lean::message::of_name(n.clone()),
+                ),
+                str_msg("]` cannot be erased"),
+            );
+            let r = c.ctx().r#ref().clone();
+            let msg = c.add_message_context(msg).map_err(Value::into_obj)?;
+            Err(Exception::error(r, msg).into_obj())
+        });
+        let r#ref = slean_core::rt::names::hygienic_private_name(
+            &["Lean", "Meta", "Tactic", "Rfl"],
+            &["Lean", "Meta", "Rfl", "initFn"],
+            914023288,
+            2,
+        );
+        let core = AttributeImplCore::mk(
+            r#ref,
+            attr_name,
+            LString::new("reflexivity relation"),
+            AttributeApplicationTime::AfterTypeChecking,
+        );
+        let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+        lean_calls::lean::attributes::register_builtin_attribute(attr)
+    }
+}
