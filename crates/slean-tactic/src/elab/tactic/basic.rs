@@ -2406,3 +2406,91 @@ pub fn reset_meta_cache_if_env_changed(
         meta(t).state().update(|s| s.with_cache(cache));
     }
 }
+
+/// The paps TacticM's `Monad` instance is built from: its exported `pure` and `bind` lambdas.
+mod tactic_m_monad_paps {
+    lean_obj::import! {
+        pub pap fn pure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instMonadTacticM___lam__0___boxed" / 11;
+        pub pap fn bind() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instMonadTacticM___lam__1___boxed" / 13;
+    }
+}
+
+/// `instance : Monad TacticM := let i : Monad TacticM := inferInstance; { pure := i.pure, bind :=
+/// i.bind }`: the ReaderT-over-StateRefT instance over TermElabM's (Init's compiled builders), its
+/// `pure` and `bind` the exported `_lam_0`/`_lam_1`.
+pub fn inst_monad_tactic_m() -> lean_types::init::prelude::Monad<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
+    let term = lean_calls::lean::elab::term::term_elab_m::INST_MONAD_TERM_ELAB_M
+        .get()
+        .clone();
+    let inner = lean_calls::init::control::state_ref::inst_monad(term);
+    let i = lean_calls::init::prelude::reader_t_inst_monad(inner);
+    let app: Applicative<lean_obj::Obj> = i.to_applicative().clone();
+    let app = app.with_to_pure(lean_types::init::prelude::Pure::from_obj(
+        tactic_m_monad_paps::pure().into_obj(),
+    ));
+    Monad::mk(
+        app,
+        lean_types::init::prelude::Bind::from_obj(tactic_m_monad_paps::bind().into_obj()),
+    )
+}
+
+/// TacticM's `pure` and `bind` (`instMonadTacticM._lam_0`/`_lam_1`), over its eight context
+/// arguments (Tactic, Term, Meta and Core: each a context and a state reference).
+pub mod monad_lambdas {
+    use lean_obj::{Obj, Value as _};
+
+    /// `pure a`: the value, whatever the contexts.
+    #[allow(clippy::too_many_arguments)]
+    pub fn inst_monad_tactic_m_pure(
+        a: Obj,
+        _c0: &Obj,
+        _c1: &Obj,
+        _c2: &Obj,
+        _c3: &Obj,
+        _c4: &Obj,
+        _c5: &Obj,
+        _c6: &Obj,
+        _c7: &Obj,
+    ) -> Obj {
+        lean_obj::closure::est_out(Ok(a))
+    }
+
+    /// `bind x f`: `x` run with the eight contexts, then `f a` on its value; an exception passes
+    /// through.
+    #[allow(clippy::too_many_arguments)]
+    pub fn inst_monad_tactic_m_bind(
+        x: Obj,
+        f: Obj,
+        c0: &Obj,
+        c1: &Obj,
+        c2: &Obj,
+        c3: &Obj,
+        c4: &Obj,
+        c5: &Obj,
+        c6: &Obj,
+        c7: &Obj,
+    ) -> Obj {
+        let args = |v: Option<Obj>| {
+            let mut a: Vec<Obj> = v.into_iter().collect();
+            a.extend([
+                c0.clone(),
+                c1.clone(),
+                c2.clone(),
+                c3.clone(),
+                c4.clone(),
+                c5.clone(),
+                c6.clone(),
+                c7.clone(),
+                Obj::boxed(0),
+            ]);
+            a
+        };
+        let r = lean_obj::closure::Closure::from_obj(x).apply(args(None));
+        match lean_obj::closure::decode_est_out(r) {
+            Ok(a) => lean_obj::closure::Closure::from_obj(f).apply(args(Some(a))),
+            Err(e) => lean_obj::closure::est_out(Err(e)),
+        }
+    }
+}

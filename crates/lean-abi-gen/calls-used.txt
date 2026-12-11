@@ -5453,6 +5453,7 @@ lean::meta::tactic::grind::pp::pp_expr_array
 lean::meta::tactic::grind::pp::pp_q
 lean::meta::tactic::grind::pp::pp_state
 lean::meta::tactic::grind::propagator_attr::BUILTIN_PROPAGATORS_REF
+lean::meta::tactic::grind::propagator_attr::add_builtin
 lean::meta::tactic::grind::propagator_attr::register_builtin_downward_propagator
 lean::meta::tactic::grind::propagator_attr::register_builtin_upward_propagator
 lean::meta::tactic::grind::simp::preprocess_light
@@ -5719,6 +5720,7 @@ lean::meta::tactic::simp::simproc::SIMPROC_DECL_EXT
 lean::meta::tactic::simp::simproc::SIMPROC_EXTENSION
 lean::meta::tactic::simp::simproc::SIMPROC_EXTENSION_MAP_REF
 lean::meta::tactic::simp::simproc::SIMPROC_S_EVAL_EXTENSION
+lean::meta::tactic::simp::simproc::add_builtin
 lean::meta::tactic::simp::simproc::add_s_evalproc_builtin_attr
 lean::meta::tactic::simp::simproc::add_simproc_builtin_attr
 lean::meta::tactic::simp::simproc::get_s_eval_simprocs
