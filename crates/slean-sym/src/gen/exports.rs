@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3fa9c289566a2b3f
+//! ports.txt fingerprint: 4ba31e1ccbb2ee52
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -168,6 +168,103 @@ lean_obj::export! {
     }
     global l_Lean_Cadical_State_instToString = crate::cadical::basic::state_inst_to_string;
     global l_Lean_Cadical_Status_instToString = crate::cadical::basic::status_inst_to_string;
+}
+
+lean_obj::export! {
+    module lean_cadical_internal = "Lean.Cadical.Internal";
+    initializers runtime_initialize_Lean_Cadical_Internal, meta_initialize_Lean_Cadical_Internal, initialize_Lean_Cadical_Internal;
+    imports [
+        Init_Data_String_Bootstrap: runtime_initialize_Init_Data_String_Bootstrap, initialize_Init_Data_String_Bootstrap;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Bootstrap, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_System_IO] meta [];
+    forward [
+        l_Lean_Cadical_Internal_Status_ctorElim(O, O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Cadical_Internal_Status_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Cadical.Internal.Status.ctorElim (boxed)
+        l_Lean_Cadical_Internal_Status_ctorElim___redArg(O) -> O; // Lean.Cadical.Internal.Status.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Cadical_Internal_Status_ctorElim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.ctorElim._redArg (boxed)
+        l_Lean_Cadical_Internal_Status_ofNat(O) -> u8; // Lean.Cadical.Internal.Status.ofNat def (@& TObject) : UInt8
+        l_Lean_Cadical_Internal_Status_ofNat___boxed(O) -> O; // Lean.Cadical.Internal.Status.ofNat (boxed)
+        l_Lean_Cadical_Internal_Status_satisfiable_elim(O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Cadical_Internal_Status_satisfiable_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim (boxed)
+        l_Lean_Cadical_Internal_Status_satisfiable_elim___redArg(O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim._redArg def (@& TObject) : TObject
+        l_Lean_Cadical_Internal_Status_satisfiable_elim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.satisfiable.elim._redArg (boxed)
+        l_Lean_Cadical_Internal_Status_unknown_elim(O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.unknown.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Cadical_Internal_Status_unknown_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Internal.Status.unknown.elim (boxed)
+        l_Lean_Cadical_Internal_Status_unknown_elim___redArg(O) -> O; // Lean.Cadical.Internal.Status.unknown.elim._redArg def (@& TObject) : TObject
+        l_Lean_Cadical_Internal_Status_unknown_elim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.unknown.elim._redArg (boxed)
+        l_Lean_Cadical_Internal_Status_unsatisfiable_elim(O, u8, O, O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Cadical_Internal_Status_unsatisfiable_elim___boxed(O, O, O, O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim (boxed)
+        l_Lean_Cadical_Internal_Status_unsatisfiable_elim___redArg(O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim._redArg def (@& TObject) : TObject
+        l_Lean_Cadical_Internal_Status_unsatisfiable_elim___redArg___boxed(O) -> O; // Lean.Cadical.Internal.Status.unsatisfiable.elim._redArg (boxed)
+        l_Lean_Cadical_Internal_instDecidableEqStatus(u8, u8) -> u8; // Lean.Cadical.Internal.instDecidableEqStatus def (UInt8, UInt8) : UInt8
+        l_Lean_Cadical_Internal_instDecidableEqStatus___boxed(O, O) -> O; // Lean.Cadical.Internal.instDecidableEqStatus (boxed)
+    ];
+    extern_boxed [
+        l_Lean_Cadical_Internal_Solver_active___boxed = lean_cadical_solver_active(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.active (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_add___boxed = lean_cadical_solver_add(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.add (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_assume___boxed = lean_cadical_solver_assume(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.assume (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_clause___boxed = lean_cadical_solver_clause(O borrowed, O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.clause (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_conclude___boxed = lean_cadical_solver_conclude(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.conclude (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_configurations___boxed = lean_cadical_solver_configurations(void) -> O; // Lean.Cadical.Internal.Solver.configurations (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_configure___boxed = lean_cadical_solver_configure(O borrowed, O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.configure (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_constrain___boxed = lean_cadical_solver_constrain(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.constrain (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_constraintFailed___boxed = lean_cadical_solver_constraint_failed(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.constraintFailed (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_failed___boxed = lean_cadical_solver_failed(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.failed (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_fixed___boxed = lean_cadical_solver_fixed(O borrowed, u32, void) -> u32; // Lean.Cadical.Internal.Solver.fixed (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_flip___boxed = lean_cadical_solver_flip(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.flip (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_flippable___boxed = lean_cadical_solver_flippable(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.flippable (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_freeze___boxed = lean_cadical_solver_freeze(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.freeze (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_frozen___boxed = lean_cadical_solver_frozen(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.frozen (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_get___boxed = lean_cadical_solver_get(O borrowed, O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.get (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_inconsistent___boxed = lean_cadical_solver_inconsistent(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.inconsistent (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_irredundant___boxed = lean_cadical_solver_irredundant(O borrowed, void) -> u64; // Lean.Cadical.Internal.Solver.irredundant (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_isPreprocessingOption___boxed = lean_cadical_solver_is_preprocessing_option(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isPreprocessingOption (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_isValidConfiguration___boxed = lean_cadical_solver_is_valid_configuration(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isValidConfiguration (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_isValidLimit___boxed = lean_cadical_solver_is_valid_limit(O borrowed, O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.isValidLimit (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_isValidLongOption___boxed = lean_cadical_solver_is_valid_long_option(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isValidLongOption (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_isValidOption___boxed = lean_cadical_solver_is_valid_option(O borrowed) -> u8; // Lean.Cadical.Internal.Solver.isValidOption (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_limit___boxed = lean_cadical_solver_limit(O borrowed, O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.limit (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_lookahead___boxed = lean_cadical_solver_lookahead(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.lookahead (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_melt___boxed = lean_cadical_solver_melt(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.melt (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_new___boxed = lean_cadical_solver_new(void) -> O; // Lean.Cadical.Internal.Solver.new (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_optimize___boxed = lean_cadical_solver_optimize(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.optimize (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_phase___boxed = lean_cadical_solver_phase(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.phase (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_redundant___boxed = lean_cadical_solver_redundant(O borrowed, void) -> u64; // Lean.Cadical.Internal.Solver.redundant (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_resetAssumptions___boxed = lean_cadical_solver_reset_assumptions(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.resetAssumptions (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_resetConstraint___boxed = lean_cadical_solver_reset_constraint(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.resetConstraint (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_resize___boxed = lean_cadical_solver_resize(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.resize (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_resources___boxed = lean_cadical_solver_resources(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.resources (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_setLongOption___boxed = lean_cadical_solver_set_long_option(O borrowed, O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.setLongOption (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_set___boxed = lean_cadical_solver_set(O borrowed, O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.set (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_simplify___boxed = lean_cadical_solver_simplify(O borrowed, u32, void) -> u8; // Lean.Cadical.Internal.Solver.simplify (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_solve___boxed = lean_cadical_solver_solve(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.solve (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_state___boxed = lean_cadical_solver_state(O borrowed, void) -> u16; // Lean.Cadical.Internal.Solver.state (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_statistics___boxed = lean_cadical_solver_statistics(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.statistics (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_status___boxed = lean_cadical_solver_status(O borrowed, void) -> u8; // Lean.Cadical.Internal.Solver.status (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_terminate___boxed = lean_cadical_solver_terminate(O borrowed, void) -> O; // Lean.Cadical.Internal.Solver.terminate (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_unphase___boxed = lean_cadical_solver_unphase(O borrowed, u32, void) -> O; // Lean.Cadical.Internal.Solver.unphase (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_usage___boxed = lean_cadical_solver_usage(void) -> O; // Lean.Cadical.Internal.Solver.usage (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_val___boxed = lean_cadical_solver_val(O borrowed, u32, void) -> u32; // Lean.Cadical.Internal.Solver.val (boxed, over its extern symbol)
+        l_Lean_Cadical_Internal_Solver_vars___boxed = lean_cadical_solver_vars(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.vars (boxed, over its extern symbol)
+    ];
+    aliases [l_Lean_Cadical_Internal_instHashableStatus, l_Lean_Cadical_Internal_instReprStatus];
+    globals [l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl];
+    scalar_globals [l_Lean_Cadical_Internal_instInhabitedStatus: u8, l_Lean_Cadical_Internal_instInhabitedStatus_default: u8];
+    port "Lean.Cadical.Internal.Status.toInt32" = crate::cadical::basic::entry_internal_status_to_int32 {
+        fn l_Lean_Cadical_Internal_Status_toInt32(x0: u8 as lean_types::lean::cadical::internal::Status) -> u32;
+        boxed l_Lean_Cadical_Internal_Status_toInt32___boxed;
+    }
+    global l_Lean_Cadical_Internal_signature = crate::cadical::basic::entry_internal_signature;
+    port "Lean.Cadical.Internal.instHashableStatus.hash" = crate::cadical::basic::entry_internal_inst_hashable_status_hash {
+        fn l_Lean_Cadical_Internal_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::internal::Status) -> u64;
+        boxed l_Lean_Cadical_Internal_instHashableStatus_hash___boxed;
+    }
+    port "Lean.Cadical.Internal.instReprStatus.repr" = crate::cadical::basic::entry_internal_inst_repr_status_repr {
+        fn l_Lean_Cadical_Internal_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::internal::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Cadical_Internal_instReprStatus_repr___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1216,8 +1313,6 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Internal_mkAppRevRangeS___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppRevRangeS._redArg (boxed)
         l_Lean_Meta_Sym_Internal_mkAppRevS(O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppRevS def (Erased, Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkAppRevS___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppRevS._redArg def (Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkAppS(O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppS def (Erased, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkAppS___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppS._redArg def (Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkAppS_u2081_u2080(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppS₁₀ def (Erased, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkAppS_u2081_u2080___redArg(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppS₁₀._redArg def (Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkAppS_u2081_u2081(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppS₁₁ def (Erased, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object) : TObject
@@ -1238,34 +1333,14 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Internal_mkAppS_u2088___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppS₈._redArg def (Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkAppS_u2089(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppS₉ def (Erased, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkAppS_u2089___redArg(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkAppS₉._redArg def (Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkBVarS(O, O, O) -> O; // Lean.Meta.Sym.Internal.mkBVarS def (Erased, Object, TObject) : TObject
-        l_Lean_Meta_Sym_Internal_mkBVarS___redArg(O, O) -> O; // Lean.Meta.Sym.Internal.mkBVarS._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Sym_Internal_mkConstS(O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkConstS def (Erased, Object, TObject, TObject) : TObject
         l_Lean_Meta_Sym_Internal_mkConstS___redArg(O, O, O) -> O; // Lean.Meta.Sym.Internal.mkConstS._redArg def (Object, TObject, TObject) : TObject
-        l_Lean_Meta_Sym_Internal_mkFVarS(O, O, O) -> O; // Lean.Meta.Sym.Internal.mkFVarS def (Erased, Object, TObject) : TObject
-        l_Lean_Meta_Sym_Internal_mkFVarS___redArg(O, O) -> O; // Lean.Meta.Sym.Internal.mkFVarS._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Sym_Internal_mkForallS(O, O, O, O, u8, O, O) -> O; // Lean.Meta.Sym.Internal.mkForallS def (Erased, Object, Object, TObject, UInt8, Object, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkForallS___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkForallS (boxed)
-        l_Lean_Meta_Sym_Internal_mkForallS___redArg(O, O, O, u8, O, O) -> O; // Lean.Meta.Sym.Internal.mkForallS._redArg def (Object, Object, TObject, UInt8, Object, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkForallS___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkForallS._redArg (boxed)
         l_Lean_Meta_Sym_Internal_mkHaveS(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkHaveS def (Erased, Object, Object, TObject, Object, Object, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkHaveS___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkHaveS._redArg def (Object, Object, TObject, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkLambdaS(O, O, O, O, u8, O, O) -> O; // Lean.Meta.Sym.Internal.mkLambdaS def (Erased, Object, Object, TObject, UInt8, Object, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkLambdaS___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkLambdaS (boxed)
-        l_Lean_Meta_Sym_Internal_mkLambdaS___redArg(O, O, O, u8, O, O) -> O; // Lean.Meta.Sym.Internal.mkLambdaS._redArg def (Object, Object, TObject, UInt8, Object, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkLambdaS._redArg (boxed)
-        l_Lean_Meta_Sym_Internal_mkLetS(O, O, O, O, O, O, O, u8) -> O; // Lean.Meta.Sym.Internal.mkLetS def (Erased, Object, Object, TObject, Object, Object, Object, UInt8) : TObject
-        l_Lean_Meta_Sym_Internal_mkLetS___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkLetS (boxed)
-        l_Lean_Meta_Sym_Internal_mkLetS___redArg(O, O, O, O, O, O, u8) -> O; // Lean.Meta.Sym.Internal.mkLetS._redArg def (Object, Object, TObject, Object, Object, Object, UInt8) : TObject
-        l_Lean_Meta_Sym_Internal_mkLetS___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkLetS._redArg (boxed)
         l_Lean_Meta_Sym_Internal_mkLitS(O, O, O) -> O; // Lean.Meta.Sym.Internal.mkLitS def (Erased, Object, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkLitS___redArg(O, O) -> O; // Lean.Meta.Sym.Internal.mkLitS._redArg def (Object, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkMDataS(O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkMDataS def (Erased, Object, Object, TObject, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkMDataS___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkMDataS._redArg def (Object, Object, TObject, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkMVarS(O, O, O) -> O; // Lean.Meta.Sym.Internal.mkMVarS def (Erased, Object, TObject) : TObject
         l_Lean_Meta_Sym_Internal_mkMVarS___redArg(O, O) -> O; // Lean.Meta.Sym.Internal.mkMVarS._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Sym_Internal_mkProjS(O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkProjS def (Erased, Object, Object, TObject, TObject, Object) : TObject
-        l_Lean_Meta_Sym_Internal_mkProjS___redArg(O, O, O, O, O) -> O; // Lean.Meta.Sym.Internal.mkProjS._redArg def (Object, Object, TObject, TObject, Object) : TObject
         l_Lean_Meta_Sym_Internal_mkSortS(O, O, O) -> O; // Lean.Meta.Sym.Internal.mkSortS def (Erased, Object, TObject) : TObject
         l_Lean_Meta_Sym_Internal_mkSortS___redArg(O, O) -> O; // Lean.Meta.Sym.Internal.mkSortS._redArg def (Object, TObject) : TObject
     ];
@@ -1305,6 +1380,113 @@ lean_obj::export! {
     }
     port "Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_1" = crate::alpha_share_builder::inst_monad_share_common_of_monad_lift_lam_1 {
         fn l_Lean_Meta_Sym_Internal_instMonadShareCommonOfMonadLift___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkBVarS._redArg" = crate::alpha_share_builder::generic::mk_bvar_s_red_arg {
+        fn l_Lean_Meta_Sym_Internal_mkBVarS___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkBVarS" = crate::alpha_share_builder::generic::mk_bvar_s {
+        fn l_Lean_Meta_Sym_Internal_mkBVarS(x0: _ O, x1: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>, x2: lean_obj::Nat) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkFVarS._redArg" = crate::alpha_share_builder::generic::mk_fvar_s_red_arg {
+        fn l_Lean_Meta_Sym_Internal_mkFVarS___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkFVarS" = crate::alpha_share_builder::generic::mk_fvar_s {
+        fn l_Lean_Meta_Sym_Internal_mkFVarS(x0: _ O, x1: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>, x2: lean_types::lean::expr::FVarId) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_0" = crate::alpha_share_builder::generic::mk_mdata_s_lam_0 {
+        fn l_Lean_Meta_Sym_Internal_mkMDataS___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_1" = crate::alpha_share_builder::generic::mk_mdata_s_lam_1 {
+        fn l_Lean_Meta_Sym_Internal_mkMDataS___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_2" = crate::alpha_share_builder::generic::mk_mdata_s_lam_2 {
+        fn l_Lean_Meta_Sym_Internal_mkMDataS___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: u8) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkMDataS___redArg___lam__2___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkMDataS._redArg" = crate::alpha_share_builder::generic::mk_mdata_s_red_arg {
+        fn l_Lean_Meta_Sym_Internal_mkMDataS___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkMDataS" = crate::alpha_share_builder::generic::mk_mdata_s {
+        fn l_Lean_Meta_Sym_Internal_mkMDataS(x0: _ O, x1: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::data::kv_map::KVMap, x4: lean_types::lean::expr::Expr) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkProjS._redArg._lam_0" = crate::alpha_share_builder::generic::mk_proj_s_lam_0 {
+        fn l_Lean_Meta_Sym_Internal_mkProjS___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkProjS._redArg._lam_2" = crate::alpha_share_builder::generic::mk_proj_s_lam_2 {
+        fn l_Lean_Meta_Sym_Internal_mkProjS___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: u8) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkProjS___redArg___lam__2___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkProjS._redArg" = crate::alpha_share_builder::generic::mk_proj_s_red_arg {
+        fn l_Lean_Meta_Sym_Internal_mkProjS___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkProjS" = crate::alpha_share_builder::generic::mk_proj_s {
+        fn l_Lean_Meta_Sym_Internal_mkProjS(x0: _ O, x1: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: lean_obj::Nat, x5: lean_types::lean::expr::Expr) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkAppS._redArg._lam_0" = crate::alpha_share_builder::generic::mk_app_s_lam_0 {
+        fn l_Lean_Meta_Sym_Internal_mkAppS___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkAppS._redArg._lam_1" = crate::alpha_share_builder::generic::mk_app_s_lam_1 {
+        fn l_Lean_Meta_Sym_Internal_mkAppS___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: u8) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkAppS___redArg___lam__1___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkAppS._redArg._lam_2" = crate::alpha_share_builder::generic::mk_app_s_lam_2 {
+        fn l_Lean_Meta_Sym_Internal_mkAppS___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkAppS._redArg" = crate::alpha_share_builder::generic::mk_app_s_red_arg {
+        fn l_Lean_Meta_Sym_Internal_mkAppS___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkAppS" = crate::alpha_share_builder::generic::mk_app_s {
+        fn l_Lean_Meta_Sym_Internal_mkAppS(x0: _ O, x1: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_0" = crate::alpha_share_builder::generic::mk_lambda_s_lam_0 {
+        fn l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_1" = crate::alpha_share_builder::generic::mk_lambda_s_lam_1 {
+        fn l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: u8) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___lam__1___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_2" = crate::alpha_share_builder::generic::mk_lambda_s_lam_2 {
+        fn l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkLambdaS._redArg" = crate::alpha_share_builder::generic::mk_lambda_s_red_arg {
+        fn l_Lean_Meta_Sym_Internal_mkLambdaS___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkLambdaS___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkLambdaS" = crate::alpha_share_builder::generic::mk_lambda_s {
+        fn l_Lean_Meta_Sym_Internal_mkLambdaS(x0: _ O, x1: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: u8 as lean_types::lean::expr::BinderInfo, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkLambdaS___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkForallS._redArg._lam_0" = crate::alpha_share_builder::generic::mk_forall_s_lam_0 {
+        fn l_Lean_Meta_Sym_Internal_mkForallS___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkForallS___redArg___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkForallS._redArg" = crate::alpha_share_builder::generic::mk_forall_s_red_arg {
+        fn l_Lean_Meta_Sym_Internal_mkForallS___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkForallS___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkForallS" = crate::alpha_share_builder::generic::mk_forall_s {
+        fn l_Lean_Meta_Sym_Internal_mkForallS(x0: _ O, x1: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: u8 as lean_types::lean::expr::BinderInfo, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkForallS___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkLetS._redArg._lam_0" = crate::alpha_share_builder::generic::mk_let_s_lam_0 {
+        fn l_Lean_Meta_Sym_Internal_mkLetS___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkLetS___redArg___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkLetS._redArg._lam_1" = crate::alpha_share_builder::generic::mk_let_s_lam_1 {
+        fn l_Lean_Meta_Sym_Internal_mkLetS___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: u8) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkLetS___redArg___lam__1___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkLetS._redArg._lam_3" = crate::alpha_share_builder::generic::mk_let_s_lam_3 {
+        fn l_Lean_Meta_Sym_Internal_mkLetS___redArg___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Internal.mkLetS._redArg" = crate::alpha_share_builder::generic::mk_let_s_red_arg {
+        fn l_Lean_Meta_Sym_Internal_mkLetS___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: u8) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkLetS___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Internal.mkLetS" = crate::alpha_share_builder::generic::mk_let_s {
+        fn l_Lean_Meta_Sym_Internal_mkLetS(x0: _ O, x1: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: bool) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Internal_mkLetS___boxed;
     }
 }
 
@@ -2151,9 +2333,6 @@ lean_obj::export! {
         l_Lean_Meta_Sym_DSimp_Result_rfl_elim___redArg(O, O) -> O; // Lean.Meta.Sym.DSimp.Result.rfl.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Sym_DSimp_Result_step_elim(O, O, O, O) -> O; // Lean.Meta.Sym.DSimp.Result.step.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Sym_DSimp_Result_step_elim___redArg(O, O) -> O; // Lean.Meta.Sym.DSimp.Result.step.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM(O) -> O; // Lean.Meta.Sym.DSimp.instInhabitedDSimpM def (Erased) : Object
-        l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM___redArg() -> O; // Lean.Meta.Sym.DSimp.instInhabitedDSimpM._redArg def (Void) : TObject
-        l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM___redArg___boxed(O) -> O; // Lean.Meta.Sym.DSimp.instInhabitedDSimpM._redArg (boxed)
     ];
     extern_boxed [
         l_Lean_Meta_Sym_DSimp_dsimp___boxed = lean_sym_dsimp(O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Sym.DSimp.dsimp (boxed, over its extern symbol)
@@ -2208,6 +2387,13 @@ lean_obj::export! {
     port "Lean.Meta.Sym.dsimp" = crate::d_simp::d_simp_m::entry_sym_dsimp {
         fn l_Lean_Meta_Sym_dsimp(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, x2: lean_types::lean::meta::sym::d_simp::d_simp_m::Config, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_dsimp___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.instInhabitedDSimpM._redArg" = crate::d_simp::d_simp_m::inst_inhabited_d_simp_m_red_arg {
+        fn l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.instInhabitedDSimpM" = crate::d_simp::d_simp_m::inst_inhabited_d_simp_m {
+        fn l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
     }
 }
 
@@ -4189,9 +4375,6 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Simp_Result_rfl_elim___redArg(O, O) -> O; // Lean.Meta.Sym.Simp.Result.rfl.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Sym_Simp_Result_step_elim(O, O, O, O) -> O; // Lean.Meta.Sym.Simp.Result.step.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Sym_Simp_Result_step_elim___redArg(O, O) -> O; // Lean.Meta.Sym.Simp.Result.step.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Sym_Simp_instInhabitedSimpM(O) -> O; // Lean.Meta.Sym.Simp.instInhabitedSimpM def (Erased) : Object
-        l_Lean_Meta_Sym_Simp_instInhabitedSimpM___redArg() -> O; // Lean.Meta.Sym.Simp.instInhabitedSimpM._redArg def (Void) : TObject
-        l_Lean_Meta_Sym_Simp_instInhabitedSimpM___redArg___boxed(O) -> O; // Lean.Meta.Sym.Simp.instInhabitedSimpM._redArg (boxed)
     ];
     extern_boxed [
         l_Lean_Meta_Sym_Simp_simp___boxed = lean_sym_simp(O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Sym.Simp.simp (boxed, over its extern symbol)
@@ -4276,6 +4459,13 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Simp_withFreshTransientCache(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_withFreshTransientCache___boxed;
         red_arg l_Lean_Meta_Sym_Simp_withFreshTransientCache___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Sym_Simp_withFreshTransientCache___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.instInhabitedSimpM._redArg" = crate::simp::simp_m::inst_inhabited_simp_m_red_arg {
+        fn l_Lean_Meta_Sym_Simp_instInhabitedSimpM___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Simp_instInhabitedSimpM___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.instInhabitedSimpM" = crate::simp::simp_m::inst_inhabited_simp_m {
+        fn l_Lean_Meta_Sym_Simp_instInhabitedSimpM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
     }
 }
 
@@ -4472,17 +4662,12 @@ lean_obj::export! {
         l_Lean_Meta_Sym_CongrInfo_interlaced_elim___redArg(O, O) -> O; // Lean.Meta.Sym.CongrInfo.interlaced.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Meta_Sym_CongrInfo_none_elim(O, O, O, O) -> O; // Lean.Meta.Sym.CongrInfo.none.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_Sym_CongrInfo_none_elim___redArg(O, O) -> O; // Lean.Meta.Sym.CongrInfo.none.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Sym_expandReportDbgIssueMacro(O, O, O) -> O; // Lean.Meta.Sym.expandReportDbgIssueMacro def (TObject, @& Object, Object) : Object
-        l_Lean_Meta_Sym_expandReportDbgIssueMacro___boxed(O, O, O) -> O; // Lean.Meta.Sym.expandReportDbgIssueMacro (boxed)
         l_Lean_Meta_Sym_instInhabitedSymExtension(O) -> O; // Lean.Meta.Sym.instInhabitedSymExtension def (Erased) : Object
         l_Lean_Meta_Sym_instInhabitedSymExtension___redArg() -> O; // Lean.Meta.Sym.instInhabitedSymExtension._redArg def (Void) : Object
         l_Lean_Meta_Sym_instInhabitedSymExtension___redArg___boxed(O) -> O; // Lean.Meta.Sym.instInhabitedSymExtension._redArg (boxed)
         l_Lean_Meta_Sym_instInhabitedSymExtension_default(O) -> O; // Lean.Meta.Sym.instInhabitedSymExtension.default def (Erased) : Object
         l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg() -> O; // Lean.Meta.Sym.instInhabitedSymExtension.default._redArg def (Void) : Object
         l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___boxed(O) -> O; // Lean.Meta.Sym.instInhabitedSymExtension.default._redArg (boxed)
-        l_Lean_Meta_Sym_instInhabitedSymM(O) -> O; // Lean.Meta.Sym.instInhabitedSymM def (Erased) : Object
-        l_Lean_Meta_Sym_instInhabitedSymM___redArg() -> O; // Lean.Meta.Sym.instInhabitedSymM._redArg def (Void) : TObject
-        l_Lean_Meta_Sym_instInhabitedSymM___redArg___boxed(O) -> O; // Lean.Meta.Sym.instInhabitedSymM._redArg (boxed)
     ];
     aliases [l_Lean_Meta_Sym_instInhabitedConfig, l_Lean_Meta_Sym_instInhabitedConfig_default, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default, l_Lean_Meta_Sym_instInhabitedProofInstInfo, l_Lean_Meta_Sym_instInhabitedProofInstInfo_default];
     globals [l_Lean_Meta_Sym_sym_debug, l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef];
@@ -4697,6 +4882,21 @@ lean_obj::export! {
     }
     port "Lean.Meta.Sym.withoutShareCommonChecks" = crate::sym_m::without_share_common_checks {
         fn l_Lean_Meta_Sym_withoutShareCommonChecks(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.instInhabitedSymM._redArg" = crate::sym_m::inst_inhabited_sym_m_red_arg {
+        fn l_Lean_Meta_Sym_instInhabitedSymM___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_instInhabitedSymM___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.instInhabitedSymM" = crate::sym_m::inst_inhabited_sym_m {
+        fn l_Lean_Meta_Sym_instInhabitedSymM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+    }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro" = crate::sym_m::expand_report_issue_macro {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_expandReportIssueMacro(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_expandReportIssueMacro___boxed;
+    }
+    port "Lean.Meta.Sym.expandReportDbgIssueMacro" = crate::sym_m::expand_report_dbg_issue_macro {
+        fn l_Lean_Meta_Sym_expandReportDbgIssueMacro(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
+        boxed l_Lean_Meta_Sym_expandReportDbgIssueMacro___boxed;
     }
 }
 
@@ -7055,5 +7255,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_cadical_basic, lean_elab_predefinition_eqns, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_partialfixpoint_eqns, lean_elab_predefinition_partialfixpoint_induction, lean_elab_predefinition_partialfixpoint_main, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_eqns, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_terminationmeasure, lean_elab_predefinition_wf_basic, lean_elab_predefinition_wf_eqns, lean_elab_predefinition_wf_fix, lean_elab_predefinition_wf_guesslex, lean_elab_predefinition_wf_packmutual, lean_elab_predefinition_wf_preprocess, lean_elab_predefinition_wf_rel, lean_elab_predefinition_wf_unfold, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_insts, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_dsimproc, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_dsimp_variant, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_attr, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_debug, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_rewrite, lean_meta_sym_simp_simpm, lean_meta_sym_simp_simproc, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_simp_variant, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_attr, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_main, lean_meta_tactic_bvdecide_normalize, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_andflatten, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_collecthyps, lean_meta_tactic_bvdecide_normalize_embeddedconstraint, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_rewrite, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_basic, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_prover_cegar_bitvec, lean_meta_tactic_bvdecide_prover_cegar_function, lean_meta_tactic_bvdecide_prover_cegar_lemmas, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical, lean_meta_tactic_bvdecide_tacticcontext];
+    entry_points [lean_cadical_basic, lean_cadical_internal, lean_elab_predefinition_eqns, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_partialfixpoint_eqns, lean_elab_predefinition_partialfixpoint_induction, lean_elab_predefinition_partialfixpoint_main, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_eqns, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_terminationmeasure, lean_elab_predefinition_wf_basic, lean_elab_predefinition_wf_eqns, lean_elab_predefinition_wf_fix, lean_elab_predefinition_wf_guesslex, lean_elab_predefinition_wf_packmutual, lean_elab_predefinition_wf_preprocess, lean_elab_predefinition_wf_rel, lean_elab_predefinition_wf_unfold, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_insts, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_dsimproc, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_dsimp_variant, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_attr, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_debug, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_rewrite, lean_meta_sym_simp_simpm, lean_meta_sym_simp_simproc, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_simp_variant, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_attr, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_main, lean_meta_tactic_bvdecide_normalize, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_andflatten, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_collecthyps, lean_meta_tactic_bvdecide_normalize_embeddedconstraint, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_rewrite, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_basic, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_prover_cegar_bitvec, lean_meta_tactic_bvdecide_prover_cegar_function, lean_meta_tactic_bvdecide_prover_cegar_lemmas, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical, lean_meta_tactic_bvdecide_tacticcontext];
 }
