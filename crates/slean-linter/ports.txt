@@ -250,3 +250,7 @@ Lean.Linter.CodeQuality.runPackageChecks = code_quality_frontend::entries::run_p
 _private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.2385551297._hygCtx._hyg.4 = tactic_type_check::init_fn_linter_tactic_check_instances
 _private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.490307252._hygCtx._hyg.2 = tactic_type_check::init_fn_add_linter
 _private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.tacticCheckInstances = tactic_type_check::entries::tactic_check_instances
+
+# Lean.Linter.PersistentLintLog's startup code (tactic-meta): its two persistent extensions
+# pending (startup, off until its landing gate): _private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.3011828955._hygCtx._hyg.2 = persistent_lint_log::init_fn_lint_log_ext
+# pending (startup, off until its landing gate): _private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.2419959412._hygCtx._hyg.2 = persistent_lint_log::init_fn_code_quality_log_ext

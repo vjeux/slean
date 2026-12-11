@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c303e0004985c7e5
+//! ports.txt fingerprint: 4603572ca92f79e8
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -1294,6 +1294,16 @@ lean_obj::export! {
     pending lean_linter_omit_pending;
     port "_private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3596935212._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_omit {
         fn l___private_Lean_Linter_Omit_0__Lean_Linter_initFn_00___x40_Lean_Linter_Omit_3596935212____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_linter_persistentlintlog_pending;
+    port "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.3011828955._hygCtx._hyg.2" = crate::persistent_lint_log::init_fn_lint_log_ext {
+        fn l___private_Lean_Linter_PersistentLintLog_0__Lean_Linter_initFn_00___x40_Lean_Linter_PersistentLintLog_3011828955____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::linter::persistent_lint_log::LintEntry, lean_types::lean::linter::persistent_lint_log::LintEntry, lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::LintEntry>>;
+    }
+    port "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.2419959412._hygCtx._hyg.2" = crate::persistent_lint_log::init_fn_code_quality_log_ext {
+        fn l___private_Lean_Linter_PersistentLintLog_0__Lean_Linter_initFn_00___x40_Lean_Linter_PersistentLintLog_2419959412____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry, lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry, lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>;
     }
 }
 
