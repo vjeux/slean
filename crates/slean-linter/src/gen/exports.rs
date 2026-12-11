@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 104db5b60c76bfe0
+//! ports.txt fingerprint: c303e0004985c7e5
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -1010,6 +1010,31 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_linter_tactictypecheck = "Lean.Linter.TacticTypeCheck";
+    initializers runtime_initialize_Lean_Linter_TacticTypeCheck, meta_initialize_Lean_Linter_TacticTypeCheck, initialize_Lean_Linter_TacticTypeCheck;
+    imports [
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+        Lean_Linter_Util: runtime_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
+        Lean_Meta_Check: runtime_initialize_Lean_Meta_Check, initialize_Lean_Meta_Check;
+        Lean_Meta_Diagnostics: runtime_initialize_Lean_Meta_Diagnostics, initialize_Lean_Meta_Diagnostics;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_Meta_Check, runtime_initialize_Lean_Meta_Diagnostics] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_linter_tacticCheckInstances];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_2385551297____hygCtx___hyg_4_ -> l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_linter_tacticCheckInstances, init l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_490307252____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.2385551297._hygCtx._hyg.4" = crate::tactic_type_check::init_fn_linter_tactic_check_instances {
+        fn l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_2385551297____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.490307252._hygCtx._hyg.2" = crate::tactic_type_check::init_fn_add_linter {
+        fn l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_490307252____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    global l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_tacticCheckInstances = crate::tactic_type_check::entries::tactic_check_instances;
+}
+
+lean_obj::export! {
     module lean_linter_unusedsimpargs = "Lean.Linter.UnusedSimpArgs";
     initializers runtime_initialize_Lean_Linter_UnusedSimpArgs, meta_initialize_Lean_Linter_UnusedSimpArgs, initialize_Lean_Linter_UnusedSimpArgs;
     imports [
@@ -1273,17 +1298,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_linter_tactictypecheck_pending;
-    port "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.2385551297._hygCtx._hyg.4" = crate::tactic_type_check::init_fn_linter_tactic_check_instances {
-        fn l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_2385551297____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.490307252._hygCtx._hyg.2" = crate::tactic_type_check::init_fn_add_linter {
-        fn l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_490307252____hygCtx___hyg_2_(x0: void) -> eio ();
-    }
-    global l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_tacticCheckInstances = crate::tactic_type_check::entries::tactic_check_instances;
-}
-
-lean_obj::export! {
     pending lean_linter_unusedvariables_pending;
     port "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.745145867._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_unused_variables {
         fn l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedVariables_745145867____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -1300,5 +1314,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_linter_ambiguousopen, lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_codequality_frontend, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
+    entry_points [lean_linter_ambiguousopen, lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_codequality_frontend, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_tactictypecheck, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
 }
