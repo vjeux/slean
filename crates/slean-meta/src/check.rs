@@ -854,6 +854,56 @@ pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
 /// The compiled entries.
 pub mod exports {
 
+    /// `throwLetTypeMismatchMessage fvarId`: the `let` (or `have`, when nondependent) value's type
+    /// against the declared type, with `addPPExplicitToExposeDiff`; Lean's `unreachable!` when the
+    /// free variable is not a local definition.
+    pub fn throw_let_type_mismatch_message(
+        m: &mut MetaM<'_>,
+        fvar_id: lean_types::lean::expr::FVarId,
+    ) -> MetaResult<lean_obj::Obj> {
+        use lean_types::lean::local_context::LocalDeclView;
+        let decl = lean_calls::lean::local_context::find_q(m.lctx().clone(), fvar_id)
+            .get()
+            .cloned();
+        if let Some(decl) = decl
+            && let LocalDeclView::Ldecl {
+                r#type,
+                value,
+                nondep,
+                ..
+            } = decl.view()
+        {
+            let (t, v, nondep) = (r#type.clone(), value.clone(), nondep);
+            let v_type = m.infer_type(v.clone())?;
+            let (v_type, t) = super::add_pp_explicit_to_expose_diff(m, v_type, t)?;
+            let kind = if nondep { "have" } else { "let" };
+            return crate::imports::throw_error_meta(
+                m,
+                m!(
+                    "invalid ",
+                    kind,
+                    " declaration, term",
+                    slean_core::rt::message::indent_expr(&v),
+                    "\nhas type",
+                    slean_core::rt::message::indent_expr(&v_type),
+                    "\nbut is expected to have type",
+                    slean_core::rt::message::indent_expr(&t)
+                ),
+            );
+        }
+        use lean_types::init::prelude::InhabitedApi as _;
+        let _: Nat = lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+            lean_obj::LString::new(
+                "PANIC at Lean.Meta.throwLetTypeMismatchMessage Lean.Meta.Check:199:9: unreachable code has been reached",
+            ),
+        );
+        Err(lc::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone())
+    }
+
     /// `checkWithKernel e`.
     pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
         super::check_with_kernel(m, e)

@@ -1010,3 +1010,6 @@ Lean.Meta.whenUndefDo = expr_def_eq::exports::when_undef_do_e
 # pending (batch off until the landing gate): Lean.Meta.MetaM.run' = basic_misc::exports::meta_m_run_prime
 # pending (batch off until the landing gate): Lean.Meta.getListLitOf? = lit_values::exports::get_list_lit_of_q
 # pending (batch off until the landing gate): Lean.Meta.getArrayLitOf? = lit_values::exports::get_array_lit_of_q
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.Key.arity = discr_tree::main::exports::key_arity_e
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.insertIfSpecific = discr_tree::main::exports::insert_if_specific
+# pending (batch off until the landing gate): Lean.Meta.throwLetTypeMismatchMessage = check::exports::throw_let_type_mismatch_message

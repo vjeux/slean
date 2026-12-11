@@ -24,6 +24,7 @@ slean_core::static_name! {
     N_OF_NAT_OF_NAT = "OfNat.ofNat";
     N_ADD_ADD = "Add.add";
     N_HADD_HADD = "HAdd.hAdd";
+    N_EQ = "Eq";
 }
 
 /// `Key.arity`.
@@ -828,6 +829,43 @@ fn process<V: Value>(
 /// The ported declarations with the signatures of their compiled code (type parameters erased
 /// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
+
+    /// `Key.arity k`: the key's argument count as Lean's `Nat` (a projection counts its
+    /// structure).
+    pub fn key_arity_e(k: &Key) -> Nat {
+        match k.view() {
+            KeyView::Const { a1, .. } | KeyView::Fvar { a1, .. } => a1.clone(),
+            KeyView::Arrow => Nat::small(1),
+            KeyView::Proj { a2, .. } => Nat::small(1).add(a2),
+            _ => Nat::small(0),
+        }
+    }
+    /// `insertIfSpecific d e v noIndexAtArgs` (with its `BEq` instance): `e`'s path, unless it is
+    /// `[*]` or `[Eq, *, *, *]`, gets `v`.
+    pub fn insert_if_specific(
+        m: &mut MetaM<'_>,
+        beq: lean_types::init::prelude::BEq<lean_obj::Obj>,
+        d: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>,
+        e: Expr,
+        v: lean_obj::Obj,
+        no_index_at_args: bool,
+    ) -> MetaResult<lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>> {
+        let keys = super::mk_path(m, e, no_index_at_args)?;
+        let ks: Vec<Key> = keys.iter().cloned().collect();
+        let only_star = ks.len() == 1 && super::is_star(&ks[0]);
+        let eq_stars = ks.len() == 4
+            && matches!(ks[0].view(), KeyView::Const { a0, a1 } if a0 == N_EQ.get() && a1.to_small() == Some(3))
+            && ks[1..].iter().all(super::is_star);
+        if only_star || eq_stars {
+            return Ok(d);
+        }
+        Ok(crate::discr_tree::basic::insert_key_value(
+            lean_obj::Value::into_obj(beq),
+            d,
+            &keys,
+            v,
+        ))
+    }
     use super::*;
 
     /// `getMatch d e`.

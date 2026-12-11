@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4e020cad224202ba
+//! ports.txt fingerprint: ccea3156feea7ad5
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6257,6 +6257,28 @@ lean_obj::export! {
         fn l_Lean_Meta_MetaM_run_x27(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::basic::Context, x3: lean_types::lean::meta::basic::State, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_MetaM_run_x27___boxed;
         red_arg l_Lean_Meta_MetaM_run_x27___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_MetaM_run_x27___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_check_pending;
+    port "Lean.Meta.throwLetTypeMismatchMessage" = crate::check::exports::throw_let_type_mismatch_message {
+        fn l_Lean_Meta_throwLetTypeMismatchMessage(x0: _ O, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_throwLetTypeMismatchMessage___boxed;
+        red_arg l_Lean_Meta_throwLetTypeMismatchMessage___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_throwLetTypeMismatchMessage___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_discrtree_main_pending;
+    port "Lean.Meta.DiscrTree.Key.arity" = crate::discr_tree::main::exports::key_arity_e {
+        fn l_Lean_Meta_DiscrTree_Key_arity(x0: &lean_types::lean::meta::discr_tree::types::Key) -> lean_obj::Nat;
+        boxed l_Lean_Meta_DiscrTree_Key_arity___boxed;
+    }
+    port "Lean.Meta.DiscrTree.insertIfSpecific" = crate::discr_tree::main::exports::insert_if_specific {
+        fn l_Lean_Meta_DiscrTree_insertIfSpecific(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: bool, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_DiscrTree_insertIfSpecific___boxed;
+        red_arg l_Lean_Meta_DiscrTree_insertIfSpecific___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_DiscrTree_insertIfSpecific___redArg___boxed;
     }
 }
 
