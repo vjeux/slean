@@ -1503,3 +1503,4 @@ Lean.Elab.Command.wrapAsyncAsSnapshot._redArg._lam_0 = command::wrap_async_as_sn
 Lean.Elab.Command.wrapAsyncAsSnapshot._redArg = command::wrap_async_as_snapshot_red_arg (via Lean.Elab.Command.CommandElabM)
 Lean.Elab.mkElabAttribute._redArg._lam_0 = util::mk_elab_attribute_on_added (via Lean.Core.CoreM)
 Lean.Elab.mkElabAttribute._redArg = util::mk_elab_attribute_red_arg
+_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.forEachExprWithExposedLevelMVars.visitLevel = term::term_elab_m::for_each_expr_with_exposed_level_mvars_visit_level_export

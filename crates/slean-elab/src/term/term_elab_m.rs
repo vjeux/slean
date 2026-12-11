@@ -5343,3 +5343,14 @@ pub fn fixed_term_elab_ref_to_fixed_term_elab_impl(
         .map(Expr::from_obj)
         .map_err(Exception::from_obj)
 }
+
+/// `forEachExprWithExposedLevelMVars.visitLevel f u e` as compiled callers call it (private in
+/// Lean).
+pub fn for_each_expr_with_exposed_level_mvars_visit_level_export(
+    m: &mut TermM<'_>,
+    f: Obj,
+    u: &lean_types::lean::level::Level,
+    e: Expr,
+) -> TermResult<()> {
+    for_each_expr_with_exposed_level_mvars_visit_level(m, u, &e, &f)
+}
