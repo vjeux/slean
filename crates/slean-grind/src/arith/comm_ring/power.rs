@@ -1,0 +1,105 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Power.lean` (Copyright
+//! Amazon.com, Inc. or its affiliates, Apache 2.0): the propagator splitting `a ^ (b₁ + b₂)` into
+//! `a ^ b₁ * a ^ b₂` for every sum in the exponent's equivalence class.
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use crate::handles::get_enode;
+use crate::handles::{Res, meta};
+use lean_calls::lean::expr::cleanup_annotations;
+use lean_calls::lean::meta::app_builder::mk_mul;
+use lean_calls::lean::meta::nat_inst_testers::structural_is_inst_h_add_nat;
+use lean_calls::lean::meta::tactic::grind::arith::simproc::mk_semiring_thm;
+use lean_calls::lean::meta::tactic::grind::types::{
+    grind_get_generation, grind_internalize, mk_eq_proof, preprocess, push_eq,
+};
+use lean_calls::lean::meta::tactic::simp::types::get_proof as result_get_proof;
+use lean_types::Option as LOption;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::monad::GoalM;
+use lean_types::prelude::*;
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    HPOW = "HPow.hPow",
+    HADD = "HAdd.hAdd",
+    NAT = "Nat",
+    POW_ADD_CONGR = "Lean.Grind.Semiring.pow_add_congr",
+}
+
+fn app_fn(e: &Expr) -> Option<&Expr> {
+    match e.view() {
+        ExprView::App { r#fn, .. } => Some(r#fn),
+        _ => None,
+    }
+}
+
+/// `propagatePower e`.
+pub fn propagate_power(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let ec = cleanup_annotations(e.clone());
+    let (head, args) = spine(&ec);
+    let Some([alpha, n, alpha2, _, a, b]) = app_of(&head, &args, HPOW.get(), 6) else {
+        return Ok(());
+    };
+    let (alpha, n, alpha2, a, b) = (
+        alpha.clone(),
+        n.clone(),
+        alpha2.clone(),
+        a.clone(),
+        b.clone(),
+    );
+    let nc = cleanup_annotations(n.clone());
+    if !matches!(nc.view(), ExprView::Const { decl_name, .. } if decl_name == NAT.get()) {
+        return Ok(());
+    }
+    if !alpha.ptr_eq(&alpha2) {
+        return Ok(());
+    }
+    // `traverseEqc b f`: `f` on each node of `b`'s class, from `b` around its `next` ring.
+    let mut curr = b.clone();
+    loop {
+        let node = get_enode(g, curr.clone())?;
+        let b2 = node.self_().clone();
+        let bc = cleanup_annotations(b2.clone());
+        let (h2, a2) = spine(&bc);
+        if let Some([n1, n2, n3, inst, b1, b22]) = app_of(&h2, &a2, HADD.get(), 6)
+            && n.ptr_eq(n1)
+            && n.ptr_eq(n2)
+            && n.ptr_eq(n3)
+        {
+            let (inst, b1, b22) = (inst.clone(), b1.clone(), b22.clone());
+            if structural_is_inst_h_add_nat(meta(g), inst)? {
+                // `e.appFn!.appFn!`: `HPow.hPow α Nat α inst` (on `e` itself, not its cleanup).
+                let pw_fn = app_fn(&e)
+                    .and_then(app_fn)
+                    .cloned()
+                    .unwrap_or_else(|| e.clone());
+                let l = Expr::app(Expr::app(pw_fn.clone(), a.clone()), b1.clone());
+                let r = Expr::app(Expr::app(pw_fn, a.clone()), b22.clone());
+                let r = mk_mul(meta(g), l, r)?;
+                let r = preprocess(g, r)?;
+                let generation = grind_get_generation(g, &e)?;
+                grind_internalize(g, r.expr().clone(), generation, LOption::none())?;
+                if let Some(h) =
+                    mk_semiring_thm(meta(g), POW_ADD_CONGR.get().clone(), alpha.clone())?
+                        .get()
+                        .cloned()
+                {
+                    let hb = mk_eq_proof(g, b.clone(), b2.clone())?;
+                    let hr = result_get_proof(meta(g), r.clone())?;
+                    let h = [a.clone(), r.expr().clone(), b.clone(), b1, b22, hb, hr]
+                        .into_iter()
+                        .fold(h, Expr::app);
+                    push_eq(g, e.clone(), r.expr().clone(), h)?;
+                }
+            }
+        }
+        let next = node.next().clone();
+        if next.ptr_eq(&b) {
+            return Ok(());
+        }
+        curr = next;
+    }
+}

@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.PPGoal", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.PPGoal","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_PPGoal"},
+{"boxed":"l_Lean_Meta_getGoalPrefix___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.getGoalPrefix","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getGoalPrefix"},
+{"boxed":"l_Lean_Meta_ppGoal___boxed","by_library":{"Lean":4,"LeanSearchClient":1,"Mathlib":3},"decl":"Lean.Meta.ppGoal","form":"call","modules":5,"references":8,"symbol":"l_Lean_Meta_ppGoal"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.ppGoal._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_ppGoal___boxed"},
+{"boxed":"l_Lean_Meta_ppGoal_shouldShowLetValue___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.ppGoal.shouldShowLetValue._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ppGoal_shouldShowLetValue___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.pp.auxDecls","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_pp_auxDecls"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.pp.implementationDetailHyps","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_pp_implementationDetailHyps"}
+]}

@@ -1,0 +1,244 @@
+//! Port of Lean v4.36.0's `src/Lean/DocString/Links.lean` (Copyright Lean FRO, LLC, Apache 2.0) on
+//! lean-obj's safe API: the `lean-manual://` link rewriting applied to every docstring.
+
+#![forbid(unsafe_code)]
+
+use lean_calls::lean::doc_string::links as orig;
+use lean_obj::LString;
+
+/// `domainMap`, in its `toList` order (`Std.HashMap.ofList` of these two keys yields `section`
+/// first).
+const DOMAINS: [(&str, &str); 2] = [
+    ("section", "Verso.Genre.Manual.section"),
+    ("errorExplanation", "Manual.errorExplanation"),
+];
+
+fn domain(kind: &str) -> Option<&'static str> {
+    DOMAINS.iter().find(|(k, _)| *k == kind).map(|(_, d)| *d)
+}
+
+fn manual_root() -> String {
+    orig::MANUAL_ROOT.get().as_str().to_owned()
+}
+
+fn unknown_kind(kind: &str) -> String {
+    let acceptable: Vec<String> = DOMAINS.iter().map(|(k, _)| format!("`{k}`")).collect();
+    format!(
+        "Unknown documentation type `{kind}`. Expected one of the following: {}",
+        acceptable.join(", ")
+    )
+}
+
+/// `manualLink kind name`.
+pub fn manual_link(kind: &str, name: &str) -> Result<String, String> {
+    match domain(kind) {
+        Some(d) => Ok(format!("{}find/?domain={d}&name={name}", manual_root())),
+        None => Err(unknown_kind(kind)),
+    }
+}
+
+/// `rw path` (private): the manual path of a `lean-manual://` link.
+fn rw(path: &str) -> Result<String, String> {
+    let parts: Vec<&str> = path.split('/').collect();
+    match parts.as_slice() {
+        [] | [""] => Err("Missing documentation type".to_owned()),
+        [kind, args @ ..] => match domain(kind) {
+            Some(d) => {
+                if let [s] = args {
+                    if s.is_empty() {
+                        return Err(format!("Empty {kind} ID"));
+                    }
+                    Ok(format!("find/?domain={d}&name={s}"))
+                } else {
+                    Err(format!(
+                        "Expected one item after `{kind}`, but got [{}]",
+                        args.join(", ")
+                    ))
+                }
+            }
+            None => Err(unknown_kind(kind)),
+        },
+    }
+}
+
+/// `rewriteManualLinksCore.urlChar`.
+fn url_char(c: char) -> bool {
+    // `Char.isAlphanum` is ASCII letters and digits
+    c.is_ascii_alphanumeric()
+        || matches!(
+            c,
+            '-' | '.'
+                | '_'
+                | '~'
+                | ':'
+                | '/'
+                | '?'
+                | '#'
+                | '['
+                | ']'
+                | '@'
+                | '!'
+                | '$'
+                | '&'
+                | '\''
+                | '*'
+                | '+'
+                | ','
+                | ';'
+                | '='
+        )
+}
+
+/// `rewriteManualLinksCore s`: the errors (byte ranges and messages) and the rewritten string.
+pub fn rewrite_manual_links_core(s: &str) -> (Vec<((usize, usize), String)>, String) {
+    const SCHEME: &str = "lean-manual://";
+    let mut out = String::new();
+    let mut errors = Vec::new();
+    let mut iter = 0usize;
+    let root = manual_root();
+    while iter < s.len() {
+        let c = s[iter..].chars().next().unwrap_or('\0');
+        let pre = iter;
+        iter += c.len_utf8();
+        if !s[pre..].starts_with(SCHEME) {
+            out.push(c);
+            continue;
+        }
+        let start = pre + SCHEME.len();
+        let mut iter2 = start;
+        while iter2 < s.len() {
+            let c2 = s[iter2..].chars().next().unwrap_or('\0');
+            let pre2 = iter2;
+            iter2 += c2.len_utf8();
+            if url_char(c2) && iter2 < s.len() {
+                continue;
+            }
+            match rw(&s[start..pre2]) {
+                Err(err) => {
+                    errors.push(((pre, pre2), err));
+                    out.push(c);
+                }
+                Ok(path) => {
+                    out.push_str(&root);
+                    out.push_str(&path);
+                    out.push(c2);
+                    iter = iter2;
+                }
+            }
+            break;
+        }
+    }
+    (errors, out)
+}
+
+/// `rewriteManualLinks docString`: the rewritten docstring, with a report of the link errors.
+pub fn rewrite_manual_links(doc: &str) -> String {
+    let (errs, out) = rewrite_manual_links_core(doc);
+    if errs.is_empty() {
+        return out;
+    }
+    let mut report = String::from(
+        "**❌ Syntax Errors in Lean Language Reference Links**\n\nThe `lean-manual` URL scheme is used to link to the version of the Lean reference manual that\ncorresponds to this version of Lean. Errors occurred while processing the links in this documentation\ncomment:\n",
+    );
+    for ((b, e), msg) in &errs {
+        report.push_str(&format!(" * ```{}```: {msg}\n\n", &doc[*b..*e]));
+    }
+    format!("{out}\n\n{report}")
+}
+
+/// The entries' string types.
+pub fn ls(s: &str) -> LString {
+    LString::new(s)
+}
+
+/// Port entries of `Lean.DocString.Links`, with abi-gen's signatures.
+/// `fallbackManualRoot` (private).
+pub fn fallback_manual_root() -> lean_obj::LString {
+    lean_obj::LString::new("https://lean-lang.org/doc/reference/latest/")
+}
+
+/// `errorExplanationManualDomain`: the manual domain of error explanations.
+pub fn error_explanation_manual_domain() -> lean_obj::LString {
+    lean_obj::LString::new("Manual.errorExplanation")
+}
+
+/// `manualDomains`: `domainMap.keys`, bucket by bucket, each from its head.
+pub fn manual_domains() -> lean_types::List<lean_obj::LString> {
+    use lean_obj::Value;
+    use lean_types::prelude::*;
+    let m = lean_calls::lean::doc_string::links::DOMAIN_MAP.get();
+    let keys = lean_containers::hash_map::raw::fold(m.obj(), Vec::new(), |mut acc, k, _| {
+        acc.push(lean_obj::LString::from_obj(k.clone()));
+        acc
+    });
+    lean_types::List::from_vec(keys)
+}
+
+/// `validateBuiltinDocString docString`: an error listing the manual links that do not resolve.
+pub fn validate_builtin_doc_string(doc: &str) -> Result<(), String> {
+    let (errs, _) = rewrite_manual_links_core(doc);
+    if errs.is_empty() {
+        return Ok(());
+    }
+    let mut msg = String::from("Errors in builtin documentation comment:\n");
+    for ((b, e), m) in errs {
+        let quoted = lean_calls::init::data::repr::string_quote(lean_obj::LString::new(&doc[b..e]));
+        msg.push_str(&format!(" * {}:\n    {m}\n", quoted.as_str()));
+    }
+    Err(msg)
+}
+
+pub mod entries {
+    use super::super::types::pos;
+    use lean_obj::{LArray, LString, Obj};
+    use lean_types::containers::Prod;
+    use lean_types::init::prelude::Except;
+    use lean_types::lean::syntax::{Range, RangeApi};
+    use lean_types::prelude::*;
+
+    fn except(r: Result<String, String>) -> Except<LString, LString> {
+        match r {
+            Ok(s) => Except::ok(LString::new(&s)),
+            Err(e) => Except::error(LString::new(&e)),
+        }
+    }
+
+    /// `rewriteManualLinksCore`.
+    pub fn rewrite_manual_links_core(s: LString) -> Obj {
+        let (errs, out) = super::rewrite_manual_links_core(s.as_str());
+        let errs: Vec<Prod<Range, LString>> = errs
+            .into_iter()
+            .map(|((b, e), msg)| Prod::new(Range::mk(pos(b), pos(e)), LString::new(&msg)))
+            .collect();
+        Prod::new(LArray::from_vec(errs), LString::new(&out)).into_obj()
+    }
+
+    /// `manualLink`.
+    pub fn manual_link(kind: &LString, name: &LString) -> Except<LString, LString> {
+        except(super::manual_link(kind.as_str(), name.as_str()))
+    }
+
+    /// `rewriteManualLinks`.
+    pub fn rewrite_manual_links(doc: LString) -> LString {
+        LString::new(&super::rewrite_manual_links(doc.as_str()))
+    }
+
+    /// `rw` (private).
+    pub fn rw(path: LString) -> Except<LString, LString> {
+        except(super::rw(path.as_str()))
+    }
+
+    /// `rewriteManualLinksCore.urlChar` (private; tactic-meta).
+    pub fn url_char(c: char) -> bool {
+        super::url_char(c)
+    }
+
+    /// `validateBuiltinDocString`.
+    pub fn validate_builtin_doc_string(
+        doc: LString,
+    ) -> Result<Obj, lean_types::init::system::io_error::Error> {
+        super::validate_builtin_doc_string(doc.as_str())
+            .map(|()| Obj::boxed(0))
+            .map_err(|m| lean_calls::init::system::io_error::user_error(LString::new(&m)))
+    }
+}

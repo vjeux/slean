@@ -1,0 +1,11 @@
+[package]
+name = "lean-calls"
+description = "Calls into compiled Lean: one lean_obj::import! per Lean module, generated from the IR (SAFETY.md tier 2; cargo xtask abi-gen --calls)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }

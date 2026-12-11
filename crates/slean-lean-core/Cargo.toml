@@ -1,0 +1,17 @@
+[package]
+name = "slean-lean-core"
+description = "Lean's small core modules (Lean.PrivateName, Lean.Runtime, Lean.Hygiene, ...) ported to safe Rust over lean-types (SAFETY.md tier 3; frontend track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+slean-rt = { path = "../slean-rt", features = ["abi"] }

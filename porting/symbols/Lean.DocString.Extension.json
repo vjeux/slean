@@ -1,0 +1,22 @@
+{"module": "Lean.DocString.Extension", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.DocString.Extension","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_DocString_Extension"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.VersoModuleDocs.Snippet.addBlock","form":"call","modules":1,"references":1,"symbol":"l_Lean_VersoModuleDocs_Snippet_addBlock"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.VersoModuleDocs.Snippet.addPart","form":"call","modules":1,"references":1,"symbol":"l_Lean_VersoModuleDocs_Snippet_addPart"},
+{"boxed":"l_Lean_VersoModuleDocs_isEmpty___boxed","by_library":{"Lean":1},"decl":"Lean.VersoModuleDocs.isEmpty","form":"call","modules":1,"references":1,"symbol":"l_Lean_VersoModuleDocs_isEmpty"},
+{"boxed":"l_Lean_VersoModuleDocs_terminalNesting___boxed","by_library":{"Lean":1},"decl":"Lean.VersoModuleDocs.terminalNesting","form":"call","modules":1,"references":1,"symbol":"l_Lean_VersoModuleDocs_terminalNesting"},
+{"boxed":"l_Lean_addBuiltinDocString___boxed","by_library":{"Lean":350},"decl":"Lean.addBuiltinDocString","form":"call","modules":75,"references":350,"symbol":"l_Lean_addBuiltinDocString"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.addMainModuleDoc","form":"call","modules":1,"references":1,"symbol":"l_Lean_addMainModuleDoc"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.addVersoModuleDocSnippet","form":"call","modules":1,"references":2,"symbol":"l_Lean_addVersoModuleDocSnippet"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":8,"Mathlib":5},"decl":"Lean.docStringExt","form":"global","modules":12,"references":14,"symbol":"l_Lean_docStringExt"},
+{"boxed":null,"by_library":{"Mathlib":3},"decl":"Lean.doc.verso","form":"global","modules":2,"references":3,"symbol":"l_Lean_doc_verso"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.doc.verso.module","form":"global","modules":1,"references":1,"symbol":"l_Lean_doc_verso_module"},
+{"boxed":"l_Lean_findInternalDocString_x3f___boxed","by_library":{"Lean":8,"Mathlib":1},"decl":"Lean.findInternalDocString?","form":"call","modules":7,"references":9,"symbol":"l_Lean_findInternalDocString_x3f"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.getDocStringText._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_getDocStringText___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.getMainModuleDoc","form":"call","modules":1,"references":2,"symbol":"l_Lean_getMainModuleDoc"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.getMainVersoModuleDocs","form":"call","modules":2,"references":4,"symbol":"l_Lean_getMainVersoModuleDocs"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.instInhabitedVersoDocString.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_instInhabitedVersoDocString_default"},
+{"boxed":"l_Lean_isVersoDocComment___boxed","by_library":{"Lean":2},"decl":"Lean.isVersoDocComment","form":"call","modules":2,"references":2,"symbol":"l_Lean_isVersoDocComment"},
+{"boxed":"l_Lean_removeBuiltinDocString___boxed","by_library":{"Lean":1},"decl":"Lean.removeBuiltinDocString","form":"call","modules":1,"references":1,"symbol":"l_Lean_removeBuiltinDocString"},
+{"boxed":null,"by_library":{"Lean":6,"Mathlib":1},"decl":"Lean.versoDocStringExt","form":"global","modules":6,"references":7,"symbol":"l_Lean_versoDocStringExt"},
+{"boxed":null,"by_library":{"Lean":12},"decl":"_private.Lean.DocString.Extension.0.Lean.inheritDocStringExt","form":"global","modules":3,"references":12,"symbol":"l___private_Lean_DocString_Extension_0__Lean_inheritDocStringExt"}
+]}

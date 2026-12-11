@@ -1,0 +1,13 @@
+{"module": "Lean.Meta.Sym.Arith.Types", "symbols": [
+{"boxed":null,"by_library":{"Lean":10},"decl":"Lean.Meta.Sym.Arith.Types","form":"init","modules":10,"references":10,"symbol":"initialize_Lean_Meta_Sym_Arith_Types"},
+{"boxed":null,"by_library":{"Lean":77},"decl":"Lean.Meta.Sym.Arith.arithExt","form":"global","modules":10,"references":77,"symbol":"l_Lean_Meta_Sym_Arith_arithExt"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.getArithState._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_getArithState___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Arith_getArithState___redArg___boxed","by_library":{"Lean":121},"decl":"Lean.Meta.Sym.Arith.getArithState._redArg","form":"call","modules":10,"references":121,"symbol":"l_Lean_Meta_Sym_Arith_getArithState___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Arith_getExpThreshold___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.getExpThreshold._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_getExpThreshold___redArg"},
+{"boxed":null,"by_library":{"Lean":41},"decl":"Lean.Meta.Sym.Arith.instInhabitedCommRing.default","form":"global","modules":3,"references":41,"symbol":"l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default"},
+{"boxed":null,"by_library":{"Lean":20},"decl":"Lean.Meta.Sym.Arith.instInhabitedCommSemiring.default","form":"global","modules":3,"references":20,"symbol":"l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Arith.instInhabitedOrder.default","form":"global","modules":2,"references":3,"symbol":"l_Lean_Meta_Sym_Arith_instInhabitedOrder_default"},
+{"boxed":null,"by_library":{"Lean":28},"decl":"Lean.Meta.Sym.Arith.instInhabitedRing.default","form":"global","modules":3,"references":28,"symbol":"l_Lean_Meta_Sym_Arith_instInhabitedRing_default"},
+{"boxed":null,"by_library":{"Lean":16},"decl":"Lean.Meta.Sym.Arith.instInhabitedSemiring.default","form":"global","modules":3,"references":16,"symbol":"l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default"},
+{"boxed":"l_Lean_Meta_Sym_Arith_setExpThreshold___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.setExpThreshold._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_setExpThreshold___redArg"}
+]}

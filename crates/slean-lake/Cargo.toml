@@ -1,0 +1,61 @@
+[package]
+name = "slean-lake"
+description = "slean's `lake`: Lean's Lake on slean's runtime, replaced module by module by Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "lake"
+path = "src/main.rs"
+
+[dependencies]
+slean-panic = { path = "../slean-panic" }
+slean-build = { path = "../slean-build" }
+slean-frontend = { path = "../slean-frontend" }
+# The elaborator's Rust throwError/logAt/withIsolatedStreams, for the TOML and DSL elaborators
+# (no compiled specializations of those monad-generic helpers).
+slean-elab = { path = "../slean-elab" }
+# `CoreM`'s runtime operations (`withRef`), for the TOML elaborator.
+slean-core = { path = "../slean-core" }
+# Lean's parser state and combinators (`Lean.Parser.Types`, `Lean.Parser.Basic`), for the TOML
+# grammar's parser functions (`Lake.Toml.ParserUtil`, `Lake.Toml.Grammar`).
+slean-parser = { path = "../slean-parser" }
+# The formatter and parenthesizer runtime, for the TOML grammar's formatters.
+slean-pp = { path = "../slean-pp" }
+# Lean's maps and sets, updated into the structure Lean's own operations build.
+lean-containers = { path = "../lean-containers" }
+slean-leanobj = { path = "../slean-leanobj" }
+# Ports on the safe API (SAFETY.md tier 3): their generated entries are `lean_obj::export!`.
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+slean-rt-std = { path = "../slean-rt-std" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+# Only with `coverage` (`cargo xtask slean --coverage`), as for `slean-cli`.
+# The interpreter: `init!`'s constant evaluator, registered at startup (spec 016 FR22), and for
+# `memcheck`, the interpreter's own reference counting checks.
+slean-ir = { path = "../slean-ir" }
+slean-coverage = { path = "../slean-coverage", optional = true }
+# LeanExport's ports: `lake` links LeanExport's modules (libLake_shared), whose ported originals are renamed.
+slean-leanexport = { path = "../slean-leanexport" }
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.
+slean-runtime = ["slean-rt/lean-lib"]
+# Function coverage hooks (`cargo xtask slean --coverage`), as for `slean-cli`.
+coverage = ["dep:slean-coverage"]
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
+memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
+# memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
+# shadow memory too.
+asan = ["memcheck", "slean-rt/asan"]
+
+[dev-dependencies]
+# The runtime's C ABI, so tests can build Lean objects (as lean-types' tests do).
+slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }

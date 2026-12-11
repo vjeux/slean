@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.AbstractMVars", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.AbstractMVars","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_AbstractMVars"},
+{"boxed":null,"by_library":{"Aesop":1},"decl":"Lean.Meta.AbstractMVars.abstractExprMVars","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_AbstractMVars_abstractExprMVars"},
+{"boxed":"l_Lean_Meta_abstractMVars___boxed","by_library":{"Aesop":3,"Lean":13,"Mathlib":12},"decl":"Lean.Meta.abstractMVars","form":"call","modules":25,"references":28,"symbol":"l_Lean_Meta_abstractMVars"},
+{"boxed":"l_Lean_Meta_openAbstractMVarsResult___boxed","by_library":{"Aesop":1,"Lean":4},"decl":"Lean.Meta.openAbstractMVarsResult","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_openAbstractMVarsResult"}
+]}

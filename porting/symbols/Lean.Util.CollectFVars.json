@@ -1,0 +1,5 @@
+{"module": "Lean.Util.CollectFVars", "symbols": [
+{"boxed":null,"by_library":{"Batteries":2,"Lean":10},"decl":"Lean.Util.CollectFVars","form":"init","modules":12,"references":12,"symbol":"initialize_Lean_Util_CollectFVars"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.CollectFVars.State.add","form":"call","modules":3,"references":6,"symbol":"l_Lean_CollectFVars_State_add"},
+{"boxed":null,"by_library":{"Batteries":7,"Lean":43,"Mathlib":2},"decl":"Lean.collectFVars","form":"call","modules":22,"references":52,"symbol":"l_Lean_collectFVars"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.PrettyPrinter.Delaborator.Attributes", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.PrettyPrinter.Delaborator.Attributes","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_PrettyPrinter_Delaborator_Attributes"},
+{"boxed":"l_Lean_hasPPNoDotAttribute___boxed","by_library":{"Lean":1},"decl":"Lean.hasPPNoDotAttribute","form":"call","modules":1,"references":1,"symbol":"l_Lean_hasPPNoDotAttribute"},
+{"boxed":"l_Lean_hasPPUsingAnonymousConstructorAttribute___boxed","by_library":{"Lean":1},"decl":"Lean.hasPPUsingAnonymousConstructorAttribute","form":"call","modules":1,"references":1,"symbol":"l_Lean_hasPPUsingAnonymousConstructorAttribute"}
+]}
