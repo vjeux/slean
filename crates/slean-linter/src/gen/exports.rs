@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fd7645ba6bc38b27
+//! ports.txt fingerprint: f7b6a46742c72c23
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -1034,6 +1034,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_linter_omit_pending;
+    global l_Lean_Linter_omit = crate::constants::omit;
+}
+
+lean_obj::export! {
     pending lean_linter_persistentlintlog_pending;
     port "Lean.Linter.recordLints" = crate::persistent_lint_log::entries::record_lints {
         fn l_Lean_Linter_recordLints(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_obj::LArray<lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::lean::message::MessageLog>>, x3: void) -> lean_types::lean::environment::LeanEnvironment;
@@ -1047,6 +1052,7 @@ lean_obj::export! {
         fn l_Lean_Linter_mkIgnoreFnImpl(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_obj::Obj;
         boxed l_Lean_Linter_mkIgnoreFnImpl___boxed;
     }
+    global l_Lean_Linter_UnusedVariables_unusedVariables = crate::constants::unused_variables;
 }
 
 lean_obj::export! {

@@ -1,5 +1,6 @@
 //! Closed-term constants of Lean v4.36.0's `src/Lean/Linter/List.lean`,
-//! `src/Lean/Linter/InternalModule.lean` and `src/Lean/Linter/Coe.lean` (Copyright Microsoft
+//! `src/Lean/Linter/InternalModule.lean`, `src/Lean/Linter/Coe.lean`,
+//! `src/Lean/Linter/UnusedVariables.lean` and `src/Lean/Linter/Omit.lean` (Copyright Microsoft
 //! Corporation / Lean FRO, LLC, Apache 2.0), built from their definitions (spec 002 FR16) instead
 //! of copied from the compiled originals' globals.
 
@@ -190,5 +191,35 @@ pub fn unused_decidable_in_type_linter() -> lean_types::lean::elab::command::Lin
     linter(
         with_set_option_in(unused_decidable_in_type_lam()),
         "Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter",
+    )
+}
+
+// The unused-variables and `omit` linters: `run` is a closure of the ported lambda over the
+// argument compiled code fixes (the linter-sets state's default, `omit`'s syntax predicate).
+lean_obj::import! {
+    pap fn unused_variables_run(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Linter_UnusedVariables_unusedVariables___lam__0___boxed" / 5;
+    pap fn omit_pred() -> lean_obj::closure::Closure = "l_Lean_Linter_omit___lam__0___boxed" / 1;
+    pap fn omit_run(pred: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Linter_omit___lam__1___boxed" / 5;
+}
+
+lean_obj::global! {
+    /// `Lean.Linter.instInhabitedLinterSetsState.default`.
+    pub static INST_INHABITED_LINTER_SETS_STATE_DEFAULT: lean_obj::Obj =
+        "l_Lean_Linter_instInhabitedLinterSetsState_default";
+}
+
+/// `UnusedVariables.unusedVariables`.
+pub fn unused_variables() -> lean_types::lean::elab::command::Linter {
+    linter(
+        unused_variables_run(INST_INHABITED_LINTER_SETS_STATE_DEFAULT.get().clone()),
+        "Lean.Linter.UnusedVariables.unusedVariables",
+    )
+}
+/// `«omit»`.
+pub fn omit() -> lean_types::lean::elab::command::Linter {
+    linter(
+        omit_run(lean_obj::Value::into_obj(omit_pred())),
+        "Lean.Linter.omit",
     )
 }
