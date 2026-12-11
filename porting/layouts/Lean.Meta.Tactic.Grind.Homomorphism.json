@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.Homomorphism", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.Homomorphism":6},"ctor":"Lean.Meta.Grind.Homo.State.mk","field_reads":{"cache":{"Lean.Meta.Tactic.Grind.Homomorphism":3},"initialized":{"Lean.Meta.Tactic.Grind.Homomorphism":4},"internalized":{"Lean.Meta.Tactic.Grind.Homomorphism":5},"preds":{"Lean.Meta.Tactic.Grind.Homomorphism":4},"sourceTypes":{"Lean.Meta.Tactic.Grind.Homomorphism":4},"thms":{"Lean.Meta.Tactic.Grind.Homomorphism":4}},"fields":["cache","internalized","initialized","thms","preds","sourceTypes"],"matched_by":{"Lean.Meta.Tactic.Grind.Homomorphism":10}}],"type":"Lean.Meta.Grind.Homo.State"}
+]}

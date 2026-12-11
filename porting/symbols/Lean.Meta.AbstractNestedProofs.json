@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.AbstractNestedProofs", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.AbstractNestedProofs","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_AbstractNestedProofs"},
+{"boxed":"l_Lean_Meta_abstractNestedProofs___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.abstractNestedProofs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_abstractNestedProofs"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.abstractNestedProofs._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_abstractNestedProofs___boxed"}
+]}

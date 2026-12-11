@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.FunInfo", "symbols": [
+{"boxed":null,"by_library":{"Lean":8},"decl":"Lean.Meta.FunInfo","form":"init","modules":8,"references":8,"symbol":"initialize_Lean_Meta_FunInfo"},
+{"boxed":"l_Lean_Meta_FunInfo_getArity___boxed","by_library":{"Lean":3,"Mathlib":3},"decl":"Lean.Meta.FunInfo.getArity","form":"call","modules":5,"references":6,"symbol":"l_Lean_Meta_FunInfo_getArity"},
+{"boxed":"l_Lean_Meta_getFunInfo___boxed","by_library":{"Lean":16,"Mathlib":1},"decl":"Lean.Meta.getFunInfo","form":"call","modules":14,"references":17,"symbol":"l_Lean_Meta_getFunInfo"},
+{"boxed":"l_Lean_Meta_getFunInfoNArgs___boxed","by_library":{"Lean":36,"Mathlib":12,"Plausible":1},"decl":"Lean.Meta.getFunInfoNArgs","form":"call","modules":41,"references":49,"symbol":"l_Lean_Meta_getFunInfoNArgs"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.getFunInfoNArgs._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_getFunInfoNArgs___boxed"}
+]}

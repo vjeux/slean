@@ -1,0 +1,38 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/LetToHave.lean` (Copyright Amazon.com,
+//! Inc. or its affiliates, Apache 2.0): the `sym =>` mode's `let_to_have` tactic.
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+use crate::basic::{ensure_sym, get_main_goal, lift_sym_m, replace_main_goal, with_main_context};
+use crate::runtime::{Res, meta, throw_error};
+use lean_types::List;
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::meta::tactic::grind::types::GoalApi;
+use lean_types::lean::metavar_context::MetavarDeclApi;
+use lean_types::monad::GrindTacticM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_meta::basic::MetaOps;
+
+/// `evalSymLetToHave`: the main goal's target with its `let`s turned into `have`s, which must
+/// change it.
+pub fn eval_sym_let_to_have(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    with_main_context(t, |t| {
+        ensure_sym(t)?;
+        let goal = get_main_goal(t)?;
+        let target = meta(t).get_mvar_decl(goal.mvar_id())?.r#type().clone();
+        let e = target.clone();
+        let target_new = lift_sym_m(t, move |s| {
+            lean_calls::lean::meta::sym::let_to_have::let_to_have(s, e)
+        })?;
+        if target.ptr_eq(&target_new) {
+            return throw_error(t, m!("`let_to_have` made no progress"));
+        }
+        let mvar_id = lean_calls::lean::meta::tactic::replace::replace_target_def_eq(
+            meta(t),
+            goal.mvar_id().clone(),
+            target_new,
+        )?;
+        replace_main_goal(t, List::cons(goal.with_mvar_id(mvar_id), List::nil()))
+    })
+}

@@ -1,0 +1,708 @@
+//! The executable form of IR declarations.
+//!
+//! [`compile`] turns a [`Decl`] into [`Code`]: variables become 0-based frame slots, callees
+//! become process-wide interned ids ([`FnId`]), join points become per-function tables (Lean's
+//! join points are not recursive and their indices are unique within a declaration), literals
+//! are precomputed (objects are made persistent so compiled code can be shared by threads), and
+//! self tail calls are marked as the C++ interpreter detects them.
+
+use std::collections::HashMap;
+use std::sync::{OnceLock, RwLock};
+
+use crate::abi;
+use crate::name::Name;
+use crate::types::*;
+
+/// A process-wide interned function name.
+pub type FnId = u32;
+
+/// FxHash, the multiply-rotate hash of Firefox and rustc: fast for the small keys of the
+/// interpreter's tables (function ids, addresses, names).
+#[derive(Default, Clone, Copy)]
+pub struct FxHasher {
+    hash: u64,
+}
+
+impl FxHasher {
+    #[inline]
+    fn add(&mut self, w: u64) {
+        self.hash = (self.hash.rotate_left(5) ^ w).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+impl std::hash::Hasher for FxHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        let (words, rest) = bytes.as_chunks::<8>();
+        for w in words {
+            self.add(u64::from_le_bytes(*w));
+        }
+        if !rest.is_empty() {
+            let mut b = [0u8; 8];
+            b[..rest.len()].copy_from_slice(rest);
+            self.add(u64::from_le_bytes(b));
+        }
+    }
+
+    #[inline]
+    fn write_u8(&mut self, i: u8) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.add(i);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.hash
+    }
+}
+
+pub type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
+
+struct Interner {
+    ids: FxMap<Name, FnId>,
+    names: Vec<Name>,
+}
+
+fn interner() -> &'static RwLock<Interner> {
+    static I: OnceLock<RwLock<Interner>> = OnceLock::new();
+    I.get_or_init(|| {
+        RwLock::new(Interner {
+            ids: FxMap::default(),
+            names: Vec::new(),
+        })
+    })
+}
+
+/// The id of a function name.
+pub fn intern(n: &Name) -> FnId {
+    if let Some(&id) = interner().read().unwrap().ids.get(n) {
+        return id;
+    }
+    let mut i = interner().write().unwrap();
+    if let Some(&id) = i.ids.get(n) {
+        return id;
+    }
+    let id = i.names.len() as FnId;
+    i.names.push(n.clone());
+    i.ids.insert(n.clone(), id);
+    id
+}
+
+/// The name of a function id.
+pub fn name_of(id: FnId) -> Name {
+    interner().read().unwrap().names[id as usize].clone()
+}
+
+/// How a value is represented in a frame slot: the unboxed scalar kinds, or an object pointer
+/// (`object`, `tobject`, `tagged`, `void` and erased values alike).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ty {
+    Float,
+    Float32,
+    U8,
+    U16,
+    U32,
+    U64,
+    USize,
+    Obj,
+}
+
+impl Ty {
+    pub fn is_scalar(self) -> bool {
+        self != Ty::Obj
+    }
+}
+
+/// The slot type of IR type `t`.
+pub fn ty(t: &IrType) -> Result<Ty, String> {
+    Ok(match t {
+        IrType::Float => Ty::Float,
+        IrType::Float32 => Ty::Float32,
+        IrType::UInt8 => Ty::U8,
+        IrType::UInt16 => Ty::U16,
+        IrType::UInt32 => Ty::U32,
+        IrType::UInt64 => Ty::U64,
+        IrType::USize => Ty::USize,
+        IrType::Erased | IrType::Object | IrType::TObject | IrType::Tagged | IrType::Void => {
+            Ty::Obj
+        }
+        IrType::Struct(..) | IrType::Union(..) => return Err(UNSUPPORTED_TYPE.to_string()),
+    })
+}
+
+/// A frame slot, or an erased argument (passed as `box(0)`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum A {
+    Slot(u32),
+    Erased,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ParamInfo {
+    pub ty: Ty,
+    pub borrow: bool,
+    /// The IR type is `struct` or `union` ([`UNSUPPORTED_TYPE`] when native code is called).
+    pub unsupported: bool,
+}
+
+/// An expression whose value is stored into a slot.
+#[derive(Debug)]
+pub enum Ex {
+    /// A constructor without fields: `box(tag)`.
+    Tag(u32),
+    Ctor {
+        tag: u32,
+        objs: u32,
+        scalar_sz: u32,
+        args: Box<[A]>,
+    },
+    Reset(u32, u32),
+    Reuse {
+        x: u32,
+        ctor_tag: u32,
+        ctor_is_ref: bool,
+        objs: u32,
+        scalar_sz: u32,
+        update_header: bool,
+        args: Box<[A]>,
+    },
+    Proj(u32, u32),
+    UProj(u32, u32),
+    /// Byte offset from the start of the object fields.
+    SProj(u32, u32),
+    Fap(FnId, Box<[A]>),
+    /// A nullary function ("constant").
+    Const(FnId),
+    Pap(FnId, Box<[A]>),
+    Ap(u32, Box<[A]>),
+    Box(Ty, u32),
+    Unbox(u32),
+    /// A precomputed scalar (as slot bits) or persistent object.
+    Lit(u64),
+    /// An object of the IR (see [`LitObj`]), returned with a new reference.
+    LitObj(u64),
+    IsShared(u32),
+}
+
+#[derive(Debug)]
+pub enum Op {
+    Let(u32, Ty, Ex),
+    Set(u32, u32, A),
+    SetTag(u32, u32),
+    USet(u32, u32, u32),
+    /// Byte offset from the start of the object fields.
+    SSet(u32, u32, u32, Ty),
+    Inc(u32, u32),
+    Dec(u32, u32),
+    Del(u32),
+}
+
+#[derive(Debug)]
+pub enum Term {
+    Ret(A),
+    Jmp(u32, Box<[A]>),
+    /// Scrutinee slot, whether it holds an unboxed scalar, and the alternatives in order
+    /// (`None` is `default`).
+    Case(u32, bool, Box<[(Option<u32>, Block)]>),
+    /// A self tail call: `let x := f ys; ret x` inside `f`.
+    TailSelf(Box<[A]>),
+    /// Raises the interpreter error (`unreachable`, and instructions `ir_interpreter.cpp` rejects
+    /// when it runs them).
+    Throw(Box<str>),
+}
+
+/// `ir_interpreter.cpp`'s message for an IR type it cannot represent (`struct`, `union`), thrown
+/// where it reads the type.
+pub const UNSUPPORTED_TYPE: &str = "unsupported IRType";
+/// Its message for an instruction at a type it does not apply to.
+pub const INVALID: &str = "invalid instruction";
+/// Its message for `unreachable`.
+pub const UNREACHABLE: &str = "unreachable code";
+
+/// Whether compiling an expression failed with an error `ir_interpreter.cpp` raises when the
+/// instruction runs (so the compiled block raises it there).
+fn raised_when_run(msg: &str) -> bool {
+    msg == UNSUPPORTED_TYPE || msg == INVALID
+}
+
+#[derive(Debug)]
+pub struct Block {
+    pub ops: Box<[Op]>,
+    pub term: Term,
+}
+
+#[derive(Debug)]
+pub struct JoinPoint {
+    pub params: Box<[u32]>,
+    pub body: Block,
+}
+
+#[derive(Debug)]
+pub struct Body {
+    /// Number of slots (`DeclInfo.maxVar`).
+    pub frame: u32,
+    pub entry: Block,
+    pub jps: Box<[JoinPoint]>,
+}
+
+/// A compiled declaration: its signature, and its body compiled on first use (most functions an
+/// interpreter resolves run natively and never need theirs).
+pub struct Code {
+    pub name: Name,
+    pub id: FnId,
+    pub params: Box<[ParamInfo]>,
+    pub ret: Ty,
+    pub sorry_dep: Option<Name>,
+    /// An `extern` declaration (no body).
+    pub is_extern: bool,
+    /// The body is `⊥` (`mkDummyExternDecl`).
+    pub body_is_unreachable: bool,
+    /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code), or
+    /// 0 for code from IR files.
+    pub origin: usize,
+    /// Native code compiled for this declaration just in time (`SLEAN_JIT=1`), once it ran
+    /// often enough in the interpreter (`calls`).
+    pub jit: std::sync::OnceLock<Option<JitCode>>,
+    pub calls: std::sync::atomic::AtomicU32,
+    body: std::sync::OnceLock<Body>,
+    source: Option<BodySource>,
+}
+
+/// Native code compiled for a declaration just in time: the function (its C signature) and its
+/// boxed version (all arguments and the result boxed), which the interpreter calls, if it has one.
+#[derive(Clone, Copy, Debug)]
+pub struct JitCode {
+    pub unboxed: usize,
+    pub boxed: Option<usize>,
+}
+
+/// Compiles a body on demand.
+pub type BodySource = Box<dyn Fn() -> Result<Body, String> + Send + Sync>;
+
+impl std::fmt::Debug for Code {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Code")
+            .field("name", &self.name)
+            .field("params", &self.params)
+            .field("ret", &self.ret)
+            .field("is_extern", &self.is_extern)
+            .finish()
+    }
+}
+
+impl Code {
+    /// The body, compiled on first use; `None` for `extern` declarations. Compilation errors are
+    /// thrown as interpreter errors.
+    pub fn body(&self) -> Option<&Body> {
+        if self.is_extern {
+            return None;
+        }
+        Some(self.body.get_or_init(|| {
+            let src = self.source.as_ref().expect("a body or its source");
+            src().unwrap_or_else(|e| crate::interp::throw(e))
+        }))
+    }
+
+    /// A declaration whose body `source` compiles on first use. `params` and `ret` come from the
+    /// declaration's signature; `origin` is the `Decl` object `source` keeps alive (see
+    /// [`Code::origin`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn lazy(
+        name: Name,
+        params: &[Param],
+        ret: &IrType,
+        sorry_dep: Option<Name>,
+        is_extern: bool,
+        body_is_unreachable: bool,
+        origin: usize,
+        source: BodySource,
+    ) -> Result<Code, String> {
+        Ok(Code {
+            id: intern(&name),
+            name,
+            params: param_infos(params)?,
+            ret: ty(ret)?,
+            sorry_dep,
+            is_extern,
+            body_is_unreachable,
+            origin,
+            jit: std::sync::OnceLock::new(),
+            calls: std::sync::atomic::AtomicU32::new(0),
+            body: std::sync::OnceLock::new(),
+            source: Some(source),
+        })
+    }
+}
+
+fn param_infos(ps: &[Param]) -> Result<Box<[ParamInfo]>, String> {
+    ps.iter()
+        .map(|p| {
+            // `ir_interpreter.cpp` reads parameter types only to call native code, where a
+            // `struct` or `union` type is an error (`unsupported`); its slot holds an object.
+            let (ty, unsupported) = match ty(&p.ty) {
+                Ok(t) => (t, false),
+                Err(_) => (Ty::Obj, true),
+            };
+            Ok(ParamInfo {
+                ty,
+                borrow: p.borrow,
+                unsupported,
+            })
+        })
+        .collect()
+}
+
+struct Compiler<'a> {
+    self_id: FnId,
+    frame: u32,
+    jps: Vec<Option<JoinPoint>>,
+    scope: HashMap<JoinPointId, u32>,
+    decl: &'a Name,
+}
+
+impl Compiler<'_> {
+    fn slot(&self, x: VarId) -> Result<u32, String> {
+        if x == 0 || x > self.frame {
+            return Err(format!(
+                "variable x_{x} outside the frame of {} ({} slots)",
+                self.decl, self.frame
+            ));
+        }
+        Ok(x - 1)
+    }
+
+    fn arg(&self, a: &Arg) -> Result<A, String> {
+        Ok(match a {
+            Arg::Var(x) => A::Slot(self.slot(*x)?),
+            Arg::Erased => A::Erased,
+        })
+    }
+
+    fn args(&self, ys: &[Arg]) -> Result<Box<[A]>, String> {
+        ys.iter().map(|a| self.arg(a)).collect()
+    }
+
+    fn lit(&self, v: &LitVal, t: Ty) -> Result<u64, String> {
+        literal_bits(v, t)
+    }
+}
+
+/// The slot value of literal `v` of type `t`: scalars as their bits, objects persistent. Needs the
+/// runtime. Lean's C++ interpreter uses the IR's own literal objects, so these allocations are not
+/// heartbeats.
+pub fn literal_bits(v: &LitVal, t: Ty) -> Result<u64, String> {
+    abi::without_heartbeats(|| literal_bits_core(v, t))
+}
+
+fn literal_bits_core(v: &LitVal, t: Ty) -> Result<u64, String> {
+    // SAFETY: the runtime is loaded whenever code is compiled.
+    unsafe {
+        match v {
+            LitVal::Str(s) => {
+                let o = abi::mk_string(s);
+                abi::lean_mark_persistent(o);
+                Ok(o as u64)
+            }
+            LitVal::Num(n) => {
+                let o = match n {
+                    Nat::Small(v) => abi::lean_uint64_to_nat(*v),
+                    Nat::Big(_) => {
+                        let s = std::ffi::CString::new(n.to_decimal()).unwrap();
+                        abi::lean_cstr_to_nat(s.as_ptr())
+                    }
+                };
+                // The conversions borrow `o`.
+                let r = match t {
+                    Ty::Float => abi::lean_float_of_nat(o).to_bits(),
+                    Ty::Float32 => abi::lean_float32_of_nat(o).to_bits() as u64,
+                    Ty::U8 | Ty::U16 | Ty::U32 | Ty::USize => abi::lean_usize_of_nat(o) as u64,
+                    Ty::U64 => abi::lean_uint64_of_nat(o),
+                    Ty::Obj => {
+                        if !abi::lean_is_scalar(o) {
+                            abi::lean_mark_persistent(o);
+                        }
+                        return Ok(o as u64);
+                    }
+                };
+                abi::lean_dec(o);
+                Ok(r)
+            }
+        }
+    }
+}
+
+impl Compiler<'_> {
+    fn expr(&self, e: &Expr, t: Ty) -> Result<Ex, String> {
+        Ok(match e {
+            Expr::Ctor(i, ys) => {
+                if i.is_ref() {
+                    Ex::Ctor {
+                        tag: i.cidx,
+                        objs: i.size,
+                        scalar_sz: i.usize * 8 + i.ssize,
+                        args: self.args(ys)?,
+                    }
+                } else {
+                    Ex::Tag(i.cidx)
+                }
+            }
+            Expr::Reset(n, x) => Ex::Reset(*n, self.slot(*x)?),
+            Expr::Reuse(x, i, u, ys) => Ex::Reuse {
+                x: self.slot(*x)?,
+                ctor_tag: i.cidx,
+                ctor_is_ref: i.is_ref(),
+                objs: i.size,
+                scalar_sz: i.usize * 8 + i.ssize,
+                update_header: *u,
+                args: self.args(ys)?,
+            },
+            Expr::Proj(i, x) => Ex::Proj(*i, self.slot(*x)?),
+            Expr::UProj(i, x) => Ex::UProj(*i, self.slot(*x)?),
+            Expr::SProj(n, o, x) => {
+                if !t.is_scalar() || t == Ty::USize {
+                    return Err(INVALID.to_string());
+                }
+                Ex::SProj(n * 8 + o, self.slot(*x)?)
+            }
+            Expr::Fap(c, ys) => {
+                if ys.is_empty() {
+                    Ex::Const(intern(c))
+                } else {
+                    Ex::Fap(intern(c), self.args(ys)?)
+                }
+            }
+            Expr::Pap(c, ys) => Ex::Pap(intern(c), self.args(ys)?),
+            Expr::Ap(x, ys) => Ex::Ap(self.slot(*x)?, self.args(ys)?),
+            Expr::Box(bt, x) => Ex::Box(ty(bt)?, self.slot(*x)?),
+            Expr::Unbox(x) => Ex::Unbox(self.slot(*x)?),
+            Expr::Lit(_, obj) if obj.0 != 0 && t == Ty::Obj => Ex::LitObj(obj.0 as u64),
+            Expr::Lit(v, _) => Ex::Lit(self.lit(v, t)?),
+            Expr::IsShared(x) => Ex::IsShared(self.slot(*x)?),
+        })
+    }
+
+    fn block(&mut self, b: &FnBody) -> Result<Block, String> {
+        let mut ops = Vec::with_capacity(b.instrs.len());
+        let mut saved = Vec::new();
+        for (k, instr) in b.instrs.iter().enumerate() {
+            let op = match instr {
+                Instr::Vdecl(x, t, e) => {
+                    // `ir_interpreter.cpp` reads the type before evaluating the expression.
+                    let ir_ty = t;
+                    let t = match ty(t) {
+                        Ok(t) => t,
+                        Err(msg) => return Ok(self.throwing(ops, saved, msg)),
+                    };
+                    // Self tail call: `let x := f ys; ret x` with nothing in between.
+                    if let Expr::Fap(c, ys) = e
+                        && k + 1 == b.instrs.len()
+                        && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
+                        && !ys.is_empty()
+                        && intern(c) == self.self_id
+                    {
+                        let args = self.args(ys)?;
+                        for (n, v) in saved.into_iter().rev() {
+                            self.restore(n, v);
+                        }
+                        return Ok(Block {
+                            ops: ops.into_boxed_slice(),
+                            term: Term::TailSelf(args),
+                        });
+                    }
+                    // A `Nat` literal of an erased or `void` type.
+                    if matches!(e, Expr::Lit(LitVal::Num(_), _))
+                        && matches!(ir_ty, IrType::Erased | IrType::Void)
+                    {
+                        return Ok(self.throwing(ops, saved, INVALID.to_string()));
+                    }
+                    match self.expr(e, t) {
+                        Ok(ex) => Op::Let(self.slot(*x)?, t, ex),
+                        Err(msg) if raised_when_run(&msg) => {
+                            return Ok(self.throwing(ops, saved, msg));
+                        }
+                        Err(msg) => return Err(msg),
+                    }
+                }
+                Instr::Jdecl(j, xs, v) => {
+                    let params = xs
+                        .iter()
+                        .map(|p| self.slot(p.x))
+                        .collect::<Result<Box<[u32]>, String>>()?;
+                    let idx = self.jps.len() as u32;
+                    self.jps.push(None);
+                    let body = self.block(v)?;
+                    self.jps[idx as usize] = Some(JoinPoint { params, body });
+                    saved.push((*j, self.scope.insert(*j, idx)));
+                    continue;
+                }
+                Instr::Set(x, i, y) => Op::Set(self.slot(*x)?, *i, self.arg(y)?),
+                Instr::SetTag(x, c) => Op::SetTag(self.slot(*x)?, *c),
+                Instr::USet(x, i, y) => Op::USet(self.slot(*x)?, *i, self.slot(*y)?),
+                Instr::SSet(x, i, o, y, t) => {
+                    let t = match ty(t) {
+                        Ok(t) => t,
+                        Err(msg) => return Ok(self.throwing(ops, saved, msg)),
+                    };
+                    if !t.is_scalar() || t == Ty::USize {
+                        return Ok(self.throwing(ops, saved, INVALID.to_string()));
+                    }
+                    Op::SSet(self.slot(*x)?, i * 8 + o, self.slot(*y)?, t)
+                }
+                Instr::Inc { x, n, .. } => Op::Inc(self.slot(*x)?, *n),
+                Instr::Dec { x, n, .. } => Op::Dec(self.slot(*x)?, *n),
+                Instr::Del(x) => Op::Del(self.slot(*x)?),
+            };
+            ops.push(op);
+        }
+        let term = match &b.term {
+            Terminal::Ret(a) => Term::Ret(self.arg(a)?),
+            Terminal::Jmp(j, ys) => {
+                let idx = *self.scope.get(j).ok_or_else(|| {
+                    format!("jump to unknown join point block_{j} in {}", self.decl)
+                })?;
+                Term::Jmp(idx, self.args(ys)?)
+            }
+            Terminal::Case { x, x_ty, alts, .. } => {
+                let scalar = match ty(x_ty) {
+                    Ok(t) => t.is_scalar(),
+                    Err(msg) => return Ok(self.throwing(ops, saved, msg)),
+                };
+                let mut out = Vec::with_capacity(alts.len());
+                for alt in alts {
+                    match alt {
+                        Alt::Ctor(i, b) => out.push((Some(i.cidx), self.block(b)?)),
+                        Alt::Default(b) => out.push((None, self.block(b)?)),
+                    }
+                }
+                Term::Case(self.slot(*x)?, scalar, out.into_boxed_slice())
+            }
+            Terminal::Unreachable => Term::Throw(UNREACHABLE.into()),
+        };
+        for (n, v) in saved.into_iter().rev() {
+            self.restore(n, v);
+        }
+        Ok(Block {
+            ops: ops.into_boxed_slice(),
+            term,
+        })
+    }
+
+    /// The block that runs `ops`, then raises `msg` where `ir_interpreter.cpp` throws it, when the
+    /// instruction runs (the rest of the IR block is never reached).
+    fn throwing(
+        &mut self,
+        ops: Vec<Op>,
+        saved: Vec<(JoinPointId, Option<u32>)>,
+        msg: String,
+    ) -> Block {
+        for (n, v) in saved.into_iter().rev() {
+            self.restore(n, v);
+        }
+        Block {
+            ops: ops.into_boxed_slice(),
+            term: Term::Throw(msg.into()),
+        }
+    }
+
+    fn restore(&mut self, j: JoinPointId, prev: Option<u32>) {
+        match prev {
+            Some(p) => self.scope.insert(j, p),
+            None => self.scope.remove(&j),
+        };
+    }
+}
+
+/// Compiles a declaration. Needs the runtime (literals become Lean objects).
+pub fn compile(d: &Decl) -> Result<Code, String> {
+    let name = d.name().clone();
+    let id = intern(&name);
+    let params = param_infos(d.params())?;
+    let ret = ty(d.result_type())?;
+    match d {
+        Decl::Extern { .. } => Ok(Code {
+            name,
+            id,
+            params,
+            ret,
+            sorry_dep: None,
+            is_extern: true,
+            body_is_unreachable: false,
+            origin: 0,
+            jit: std::sync::OnceLock::new(),
+            calls: std::sync::atomic::AtomicU32::new(0),
+            body: std::sync::OnceLock::new(),
+            source: None,
+        }),
+        Decl::Fdecl { body, info, .. } => {
+            let unreachable = body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable);
+            let compiled = compile_body(d)?;
+            Ok(Code {
+                name,
+                id,
+                params,
+                ret,
+                sorry_dep: info.sorry_dep.clone(),
+                is_extern: false,
+                body_is_unreachable: unreachable,
+                origin: 0,
+                jit: std::sync::OnceLock::new(),
+                calls: std::sync::atomic::AtomicU32::new(0),
+                body: std::sync::OnceLock::from(compiled),
+                source: None,
+            })
+        }
+    }
+}
+
+/// Compiles the body of a function declaration.
+pub fn compile_body(d: &Decl) -> Result<Body, String> {
+    let Decl::Fdecl {
+        name,
+        params: ps,
+        body,
+        info,
+        ..
+    } = d
+    else {
+        return Err(format!("{} is an extern declaration", d.name()));
+    };
+    let id = intern(name);
+    let frame = info.max_var.max(ps.iter().map(|p| p.x).max().unwrap_or(0));
+    let mut c = Compiler {
+        self_id: id,
+        frame,
+        jps: Vec::new(),
+        scope: HashMap::new(),
+        decl: name,
+    };
+    for p in ps {
+        c.slot(p.x)?;
+    }
+    let entry = c.block(body)?;
+    let jps = c
+        .jps
+        .into_iter()
+        .map(|j| j.expect("join point compiled"))
+        .collect();
+    let ps_ok = ps.iter().enumerate().all(|(i, p)| p.x as usize == i + 1);
+    if !ps_ok {
+        return Err(format!(
+            "parameters of {name} are not x_1..x_n, which the calling convention needs"
+        ));
+    }
+    Ok(Body { frame, entry, jps })
+}

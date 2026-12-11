@@ -1,0 +1,9 @@
+{"module": "Lean.AddDecl", "symbols": [
+{"boxed":null,"by_library":{"Lean":15},"decl":"Lean.AddDecl","form":"init","modules":15,"references":15,"symbol":"initialize_Lean_AddDecl"},
+{"boxed":"l_Lean_addAndCompile___boxed","by_library":{"Lean":16,"Mathlib":9,"ProofWidgets":1},"decl":"Lean.addAndCompile","form":"call","modules":18,"references":26,"symbol":"l_Lean_addAndCompile"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.addAndCompile._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_addAndCompile___boxed"},
+{"boxed":"l_Lean_addDecl___boxed","by_library":{"Batteries":3,"Lean":102,"Mathlib":16},"decl":"Lean.addDecl","form":"call","modules":57,"references":121,"symbol":"l_Lean_addDecl"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.addDecl._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_addDecl___boxed"},
+{"boxed":"l_Lean_recordOriginalConstKind___boxed","by_library":{"Lean":1},"decl":"Lean.recordOriginalConstKind","form":"call","modules":1,"references":1,"symbol":"l_Lean_recordOriginalConstKind"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.warn.sorry","form":"global","modules":1,"references":3,"symbol":"l_Lean_warn_sorry"}
+]}
