@@ -1,8 +1,8 @@
 //! Startup code of `Lean.Elab.DocString` (src/Lean/Elab/DocString.lean, Copyright Lean FRO, LLC,
 //! Apache 2.0), continued: the `initFn`s of its sixteen `builtin_initialize registerBuiltinAttribute`
-//! blocks (the docstring extension attributes), each attribute's `add` and `erase` written in Rust
-//! (the compiled originals close over lambdas of this module: `initFn._lam_1`s and the shared
-//! "cannot be erased" `initFn._lam_2`).
+//! blocks (the docstring extension attributes), with the lambdas their closures run (`initFn._lam_1`s,
+//! the builtin Markdown forms' `_lam_0`s, the shared "cannot be erased" `initFn._lam_2`) as aux
+//! ports.
 //!
 //! Each `add` runs as the source's: the elaboration step (`checkSuggester`, `genWrapper`,
 //! `mkMdRendererWrapper`, all Rust in `elab::doc_string`) under `TermElabM.run {} {}` and
@@ -538,19 +538,223 @@ fn add_builtin_doc_block_md(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> R
     )
 }
 
+// ----- the attributes' closures, as aux ports -----
+
+/// The compiled closures each `initFn` registers, as aux ports (their own `ports.txt` lines): the
+/// `add` lambda (`initFn._lam_1`, the builtin Markdown forms' `_lam_0`) and the shared `erase`
+/// (`initFn._lam_2` of the first attribute). Each takes the closed terms the compiler captured
+/// (unused here: the add steps above build their own), then the attribute's arguments; the
+/// registered closures are paps of their boxed symbols, so what an `initFn` stores is an ordinary
+/// Lean closure (an environment snapshot compacts the attribute table: no Rust closure objects).
+pub mod attr_lams {
+    use super::*;
+
+    type CoreRes = Result<Obj, Exception>;
+
+    fn run(m: &mut CoreM<'_>, add: AddFn, decl: Obj, stx: Syntax) -> CoreRes {
+        add(m, Name::from_obj(decl), stx).map(|()| Obj::boxed(0))
+    }
+
+    /// The suggestion attributes' `add`s: five captures, then the declaration, the syntax
+    /// (borrowed) and the kind.
+    macro_rules! lams5 {
+        ($($f:ident => $add:ident;)*) => {$(
+            #[allow(clippy::too_many_arguments)]
+            pub fn $f(
+                m: &mut CoreM<'_>,
+                _c1: Obj,
+                _c2: Obj,
+                _c3: Obj,
+                _c4: Obj,
+                _c5: Obj,
+                decl: Obj,
+                stx: &Obj,
+                _kind: u8,
+            ) -> CoreRes {
+                run(m, super::$add, decl, Syntax::cast_ref(stx).clone())
+            }
+        )*};
+    }
+
+    /// The expander attributes' `add`s: six captures (the last borrowed), then the declaration,
+    /// the syntax and the kind.
+    macro_rules! lams6 {
+        ($($f:ident => $add:ident;)*) => {$(
+            #[allow(clippy::too_many_arguments)]
+            pub fn $f(
+                m: &mut CoreM<'_>,
+                _c1: Obj,
+                _c2: Obj,
+                _c3: Obj,
+                _c4: Obj,
+                _c5: Obj,
+                _c6: &Obj,
+                decl: Obj,
+                stx: Obj,
+                _kind: u8,
+            ) -> CoreRes {
+                run(m, super::$add, decl, Syntax::from_obj(stx))
+            }
+        )*};
+    }
+
+    lams5! {
+        doc_code_suggestions_lam_1 => add_doc_code_suggestions;
+        builtin_doc_code_suggestions_lam_1 => add_builtin_doc_code_suggestions;
+        doc_code_block_suggestions_lam_1 => add_doc_code_block_suggestions;
+        builtin_doc_code_block_suggestions_lam_1 => add_builtin_doc_code_block_suggestions;
+    }
+
+    lams6! {
+        doc_role_lam_1 => add_doc_role;
+        builtin_doc_role_lam_1 => add_builtin_doc_role;
+        doc_code_block_lam_1 => add_doc_code_block;
+        builtin_doc_code_block_lam_1 => add_builtin_doc_code_block;
+        doc_directive_lam_1 => add_doc_directive;
+        builtin_doc_directive_lam_1 => add_builtin_doc_directive;
+        doc_command_lam_1 => add_doc_command;
+        builtin_doc_command_lam_1 => add_builtin_doc_command;
+    }
+
+    /// `doc_inline_md`'s `add`: three captures, the declaration, the syntax (borrowed), the kind.
+    pub fn doc_inline_md_lam_1(
+        m: &mut CoreM<'_>,
+        _c1: Obj,
+        _c2: Obj,
+        _c3: Obj,
+        decl: Obj,
+        stx: &Obj,
+        _kind: u8,
+    ) -> CoreRes {
+        run(m, add_doc_inline_md, decl, Syntax::cast_ref(stx).clone())
+    }
+
+    /// `doc_block_md`'s `add`.
+    pub fn doc_block_md_lam_1(
+        m: &mut CoreM<'_>,
+        _c1: Obj,
+        _c2: Obj,
+        _c3: Obj,
+        decl: Obj,
+        stx: &Obj,
+        _kind: u8,
+    ) -> CoreRes {
+        run(m, add_doc_block_md, decl, Syntax::cast_ref(stx).clone())
+    }
+
+    /// `builtin_doc_inline_md`'s `add`: four captures, the declaration, the syntax (borrowed), the
+    /// kind.
+    #[allow(clippy::too_many_arguments)]
+    pub fn builtin_doc_inline_md_lam_0(
+        m: &mut CoreM<'_>,
+        _c1: Obj,
+        _c2: Obj,
+        _c3: Obj,
+        _c4: Obj,
+        decl: Obj,
+        stx: &Obj,
+        _kind: u8,
+    ) -> CoreRes {
+        run(
+            m,
+            add_builtin_doc_inline_md,
+            decl,
+            Syntax::cast_ref(stx).clone(),
+        )
+    }
+
+    /// `builtin_doc_block_md`'s `add`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn builtin_doc_block_md_lam_0(
+        m: &mut CoreM<'_>,
+        _c1: Obj,
+        _c2: Obj,
+        _c3: Obj,
+        _c4: Obj,
+        decl: Obj,
+        stx: &Obj,
+        _kind: u8,
+    ) -> CoreRes {
+        run(
+            m,
+            add_builtin_doc_block_md,
+            decl,
+            Syntax::cast_ref(stx).clone(),
+        )
+    }
+
+    /// The `erase` every attribute here shares (`AttributeImpl`'s default): ``throwError
+    /// m!"Attribute `[{attrName}]` cannot be erased"``.
+    pub fn erase_lam_2(m: &mut CoreM<'_>, attr_name: Obj, _decl: &Obj) -> CoreRes {
+        use lean_types::lean::message::{MessageData, MessageDataApi as _};
+        let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+        let msg = MessageData::compose(
+            MessageData::compose(
+                s("Attribute `["),
+                lean_calls::lean::message::of_name(Name::from_obj(attr_name)),
+            ),
+            s("]` cannot be erased"),
+        );
+        slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)
+    }
+}
+
 // ----- registration -----
 
 type AddFn = fn(&mut CoreM<'_>, Name, Syntax) -> R<()>;
 
+lean_obj::import! {
+    pap fn erase_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 5;
+    pap fn doc_code_suggestions_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 11;
+    pap fn builtin_doc_code_suggestions_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_3012667787____hygCtx___hyg_2____boxed" / 11;
+    pap fn doc_role_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_2433914457____hygCtx___hyg_2____boxed" / 12;
+    pap fn builtin_doc_role_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1425945125____hygCtx___hyg_2____boxed" / 12;
+    pap fn doc_code_block_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_4079295832____hygCtx___hyg_2____boxed" / 12;
+    pap fn builtin_doc_code_block_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1743325469____hygCtx___hyg_2____boxed" / 12;
+    pap fn doc_code_block_suggestions_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_3302344128____hygCtx___hyg_2____boxed" / 11;
+    pap fn builtin_doc_code_block_suggestions_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_117358691____hygCtx___hyg_2____boxed" / 11;
+    pap fn doc_directive_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1190586923____hygCtx___hyg_2____boxed" / 12;
+    pap fn builtin_doc_directive_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_4071728719____hygCtx___hyg_2____boxed" / 12;
+    pap fn doc_command_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_470231149____hygCtx___hyg_2____boxed" / 12;
+    pap fn builtin_doc_command_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_239944653____hygCtx___hyg_2____boxed" / 12;
+    pap fn doc_inline_md_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_2207032658____hygCtx___hyg_2____boxed" / 9;
+    pap fn builtin_doc_inline_md_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_647825297____hygCtx___hyg_2____boxed" / 10;
+    pap fn doc_block_md_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_6324635____hygCtx___hyg_2____boxed" / 9;
+    pap fn builtin_doc_block_md_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_627192069____hygCtx___hyg_2____boxed" / 10;
+}
+
 /// `registerBuiltinAttribute { ref := decl_name%, name, descr, applicationTime :=
-/// .afterCompilation, add }`, its `erase` `AttributeImpl`'s default (``throwError "Attribute
-/// `[{name}]` cannot be erased"``); `ref` is the `initFn`'s own name.
-fn register(hyg: u64, attr: &str, descr: &str, add: AddFn) -> Result<Obj, IoError> {
+/// .afterCompilation, add }` with `AttributeImpl`'s default `erase`; `ref` is the `initFn`'s own
+/// name, `add` the pap of its compiled lambda over `captures` closed terms (placeholders: the
+/// aux port builds its own).
+fn register(
+    hyg: u64,
+    attr: &str,
+    descr: &str,
+    add: Closure,
+    captures: usize,
+) -> Result<Obj, IoError> {
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
         AttributeImplCoreApi as _,
     };
-    use lean_types::monad::CoreFamily;
     let r = slean_core::rt::names::hygienic_private_name(
         &["Lean", "Elab", "DocString"],
         &["Lean", "Doc", "initFn"],
@@ -564,72 +768,55 @@ fn register(hyg: u64, attr: &str, descr: &str, add: AddFn) -> Result<Obj, IoErro
         LString::new(descr),
         AttributeApplicationTime::AfterCompilation,
     );
-    let add = Closure::from_monadic_fn_with::<CoreFamily>(Vec::new(), 3, move |m, _, args| {
-        let mut args = args.into_iter();
-        let decl = Name::from_obj(args.next().expect("decl"));
-        let stx = Syntax::from_obj(args.next().expect("stx"));
-        add(m, decl, stx)
-            .map(|()| Obj::boxed(0))
-            .map_err(Value::into_obj)
-    });
-    let erase =
-        Closure::from_monadic_fn_with::<CoreFamily>(vec![attr_name.into_obj()], 1, |m, caps, _| {
-            use lean_types::lean::message::{MessageData, MessageDataApi as _};
-            let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    s("Attribute `["),
-                    lean_calls::lean::message::of_name(Name::cast_ref(&caps[0]).clone()),
-                ),
-                s("]` cannot be erased"),
-            );
-            slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg).map_err(Value::into_obj)
-        });
-    let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+    let add = add.apply((0..captures).map(|_| Obj::boxed(0)).collect());
+    let erase = erase_pap().apply1(attr_name.into_obj());
+    let attr = AttributeImpl::mk(core, add, erase);
     let attr = lean_obj::Shared::new(attr).into_inner();
     lean_calls::lean::attributes::register_builtin_attribute(attr).map(|_| Obj::boxed(0))
 }
 
 macro_rules! attr_init_fns {
-    ($($f:ident = $hyg:literal, $attr:literal, $descr:literal, $add:ident;)*) => {$(
+    ($($f:ident = $hyg:literal, $attr:literal, $descr:literal, $pap:ident / $caps:literal;)*) => {$(
         #[doc = concat!("`builtin_initialize registerBuiltinAttribute { name := `", $attr, ", … }`.")]
         pub fn $f() -> Result<Obj, IoError> {
-            register($hyg, $attr, $descr, $add)
+            register($hyg, $attr, $descr, $pap(), $caps)
         }
     )*};
 }
 
 attr_init_fns! {
     init_fn_doc_code_suggestions = 406435892, "doc_code_suggestions",
-        "docstring code element suggestion provider", add_doc_code_suggestions;
+        "docstring code element suggestion provider", doc_code_suggestions_pap / 5;
     init_fn_builtin_doc_code_suggestions = 3012667787, "builtin_doc_code_suggestions",
-        "docstring code element suggestion provider", add_builtin_doc_code_suggestions;
-    init_fn_doc_role = 2433914457, "doc_role", "docstring role expander", add_doc_role;
+        "docstring code element suggestion provider", builtin_doc_code_suggestions_pap / 5;
+    init_fn_doc_role = 2433914457, "doc_role", "docstring role expander", doc_role_pap / 6;
     init_fn_builtin_doc_role = 1425945125, "builtin_doc_role", "docstring role expander",
-        add_builtin_doc_role;
+        builtin_doc_role_pap / 6;
     init_fn_doc_code_block = 4079295832, "doc_code_block", "docstring code block expander",
-        add_doc_code_block;
+        doc_code_block_pap / 6;
     init_fn_builtin_doc_code_block = 1743325469, "builtin_doc_code_block",
-        "docstring code block expander", add_builtin_doc_code_block;
+        "docstring code block expander", builtin_doc_code_block_pap / 6;
     init_fn_doc_code_block_suggestions = 3302344128, "doc_code_block_suggestions",
-        "docstring code block suggestion provider", add_doc_code_block_suggestions;
+        "docstring code block suggestion provider", doc_code_block_suggestions_pap / 5;
     init_fn_builtin_doc_code_block_suggestions = 117358691, "builtin_doc_code_block_suggestions",
-        "builtin docstring code block suggestion provider", add_builtin_doc_code_block_suggestions;
+        "builtin docstring code block suggestion provider",
+        builtin_doc_code_block_suggestions_pap / 5;
     init_fn_doc_directive = 1190586923, "doc_directive", "docstring directive expander",
-        add_doc_directive;
+        doc_directive_pap / 6;
     init_fn_builtin_doc_directive = 4071728719, "builtin_doc_directive",
-        "docstring directive expander", add_builtin_doc_directive;
-    init_fn_doc_command = 470231149, "doc_command", "docstring command expander", add_doc_command;
+        "docstring directive expander", builtin_doc_directive_pap / 6;
+    init_fn_doc_command = 470231149, "doc_command", "docstring command expander",
+        doc_command_pap / 6;
     init_fn_builtin_doc_command = 239944653, "builtin_doc_command",
-        "builtin docstring command expander", add_builtin_doc_command;
+        "builtin docstring command expander", builtin_doc_command_pap / 6;
     init_fn_doc_inline_md = 2207032658, "doc_inline_md",
         "Markdown renderer for a docstring inline element of type `InlineMdRendererOf X`",
-        add_doc_inline_md;
+        doc_inline_md_pap / 3;
     init_fn_builtin_doc_inline_md = 647825297, "builtin_doc_inline_md",
-        "builtin Markdown renderer for a docstring inline element", add_builtin_doc_inline_md;
+        "builtin Markdown renderer for a docstring inline element", builtin_doc_inline_md_pap / 4;
     init_fn_doc_block_md = 6324635, "doc_block_md",
         "Markdown renderer for a docstring block element of type `BlockMdRendererOf X`",
-        add_doc_block_md;
+        doc_block_md_pap / 3;
     init_fn_builtin_doc_block_md = 627192069, "builtin_doc_block_md",
-        "builtin Markdown renderer for a docstring block element", add_builtin_doc_block_md;
+        "builtin Markdown renderer for a docstring block element", builtin_doc_block_md_pap / 4;
 }
