@@ -1290,7 +1290,7 @@ fn run_script_once(
     if crashed {
         log_crash(ctx, &item.id, side, &r);
     }
-    if r.exit != Exit::Timeout && cached && !crashed && !transient(side.is_slean, &r) {
+    if cached && !crashed && cacheable(side.is_slean, &r, cpus()) {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
@@ -2148,6 +2148,34 @@ mod tests {
 
     /// spec 040 FR32: a failed slean run that produced nothing in almost no CPU time is a
     /// transient failure (never cached, run once more); a real failure or the reference is not.
+    /// spec 040 FR34: a failure recorded while the machine was overloaded is not replayed from the
+    /// cache (timing decided it as much as the code); the same failure at normal load is, and a
+    /// pass at any load is (positive control).
+    #[test]
+    fn overloaded_failures_are_not_cached() {
+        let run = |exit, load1: f64| ScriptRun {
+            exit,
+            usage: Usage {
+                wall_s: 11.0,
+                user_s: 3.3,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: Some(load1),
+            },
+            produced: Some("error: The SAT solver timed out".into()),
+            log: String::new(),
+            exercised: true,
+            declined: None,
+            artifacts: BTreeMap::new(),
+        };
+        assert!(!cacheable(true, &run(Exit::Code(1), 66.0), 40));
+        assert!(cacheable(true, &run(Exit::Code(1), 9.0), 40));
+        assert!(cacheable(true, &run(Exit::Code(0), 66.0), 40));
+    }
+
     #[test]
     fn empty_quick_slean_failures_are_transient() {
         let run = |exit, produced: Option<&str>, user_s| ScriptRun {
@@ -2376,4 +2404,19 @@ mod tests {
         assert_eq!(matches(Outcome::Either, Verdict::Rejected), Some(true));
         assert_eq!(matches(Outcome::Accept, Verdict::Timeout), None);
     }
+}
+
+/// The machine's CPU count, for [`cacheable`].
+fn cpus() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get())
+}
+
+/// Whether a script run's result may be replayed from the cache: not a timeout or a transient
+/// failure, and not a failure recorded while the machine was overloaded (1-minute load above
+/// its CPU count), which timing decides as much as the code: bv_decide's 10 s `sat.timeout` with
+/// cadical starved of CPU (lake-config, Dec 10: a load-32-to-66 gate's failure kept replaying).
+/// The failure still counts in the run that saw it; the next run executes again.
+fn cacheable(is_slean: bool, r: &ScriptRun, cpus: usize) -> bool {
+    let overloaded = r.usage.load1.is_some_and(|l| l > cpus as f64);
+    r.exit != Exit::Timeout && !transient(is_slean, r) && !(overloaded && r.exit != Exit::Code(0))
 }
