@@ -51,7 +51,7 @@ lean_obj::import! {
     pub fn is_gen_diseq(e0: lean_types::lean::expr::Expr) -> bool = "l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_isGenDiseq";
     /// `Lean.Meta.ElimEmptyInductive.elim`
     #[slot]
-    pub fn elim(mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Nat>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_ElimEmptyInductive_elim";
+    pub fn elim(m: &mut lean_types::monad::ElimEmptyInductiveM<'_>, mvar_id0: lean_types::lean::expr::MVarId, fvar_id1: lean_types::lean::expr::FVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_ElimEmptyInductive_elim"(mvar_id0, fvar_id1, m..5);
     /// `_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isElimEmptyInductiveCandidate`
     #[slot]
     pub fn is_elim_empty_inductive_candidate(m: &mut lean_types::monad::MetaM<'_>, fvar_id0: lean_types::lean::expr::FVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_isElimEmptyInductiveCandidate"(fvar_id0, m..4);
