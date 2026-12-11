@@ -2097,6 +2097,7 @@ _private.Lean.Expr.0.Lean.intEqPred = vocab::expr_consts::int_eq_pred
 # pending (runtime, reached batch 13): Lean.PersistentArray.foldrM = data::persistent_array::foldr_m
 # pending (runtime, reached batch 13): Lean.LocalContext.foldrM = vocab::local_context::lctx_foldr_m
 # pending (runtime, reached batch 13): Lean.LocalContext.foldr = vocab::local_context::lctx_foldr
+# pending (runtime, reached batch 13): Lean.Expr.numApps = util::num_objs::num_apps
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format

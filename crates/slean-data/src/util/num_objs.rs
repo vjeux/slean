@@ -112,3 +112,30 @@ pub fn num_apps_main(e: Expr) -> Obj {
 pub fn num_objs(e: Expr) -> Result<Nat, lean_types::init::system::io_error::Error> {
     Ok(num_objs_main(e))
 }
+
+/// `Expr.numApps e threshold : IO (Array (Name × Nat))` (src/Lean/Util/NumApps.lean): the
+/// application counts above `threshold`, in the counters' key order, then `qsort`ed by count,
+/// largest first.
+pub fn num_apps(
+    e: Expr,
+    threshold: &Nat,
+) -> Result<lean_obj::LArray<lean_types::Prod<Name, Nat>>, lean_types::init::system::io_error::Error>
+{
+    use lean_containers::TreeMapExt as _;
+    let counters = TreeMap::<Name, Nat>::from_obj(num_apps_main(e));
+    let mut result: Vec<lean_types::Prod<Name, Nat>> =
+        counters.foldl(Vec::new(), |mut acc, k, v| {
+            if v > threshold {
+                acc.push(<lean_types::Prod<Name, Nat> as lean_types::ProdApi<
+                    Name,
+                    Nat,
+                >>::new(k.clone(), v.clone()));
+            }
+            acc
+        });
+    crate::util::misc::lean_qsort(&mut result, &mut |a, b| {
+        use lean_types::ProdApi as _;
+        a.snd() > b.snd()
+    });
+    Ok(lean_obj::LArray::from_vec(result))
+}
