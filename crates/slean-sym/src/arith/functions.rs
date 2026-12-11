@@ -204,7 +204,7 @@ fn mk_smul_fn<'a, A: ArithM<'a>>(
 
 /// A cached ring function: the cached value, or `mk`'s, stored with `set`.
 macro_rules! ring_fn {
-    ($name:ident, $field:ident, $with:ident, |$d:ident, $r:ident| $mk:expr) => {
+    (fn $name:ident, $field:ident, $with:ident, |$d:ident, $r:ident| $mk:expr) => {
         #[doc = concat!("`", stringify!($name), "` over the monad's `MonadRing`.")]
         pub fn $name<'a, A: ArithM<'a>>($d: &mut A) -> Res<Expr> {
             let $r = $d.get_ring()?;
@@ -220,7 +220,7 @@ macro_rules! ring_fn {
 }
 
 ring_fn!(
-    get_nat_smul_fn,
+    fn get_nat_smul_fn,
     nat_s_mul_fn_q,
     with_nat_s_mul_fn_q,
     |d, r| {
@@ -229,7 +229,7 @@ ring_fn!(
     }
 );
 ring_fn!(
-    get_int_smul_fn,
+    fn get_int_smul_fn,
     int_s_mul_fn_q,
     with_int_s_mul_fn_q,
     |d, r| {
@@ -237,7 +237,7 @@ ring_fn!(
         mk_smul_fn(d, r.u(), r.r#type(), &cl(INT.get(), &[]), &e)?
     }
 );
-ring_fn!(get_add_fn, add_fn_q, with_add_fn_q, |d, r| {
+ring_fn!(fn get_add_fn, add_fn_q, with_add_fn_q, |d, r| {
     let ex = app(
         cl(INST_HADD.get(), &[r.u()]),
         &[
@@ -247,7 +247,7 @@ ring_fn!(get_add_fn, add_fn_q, with_add_fn_q, |d, r| {
     );
     mk_bin_homo_fn(d, r.r#type(), r.u(), HADD.get(), HADD_HADD.get(), &ex)?
 });
-ring_fn!(get_mul_fn, mul_fn_q, with_mul_fn_q, |d, r| {
+ring_fn!(fn get_mul_fn, mul_fn_q, with_mul_fn_q, |d, r| {
     let ex = app(
         cl(INST_HMUL.get(), &[r.u()]),
         &[
@@ -257,7 +257,7 @@ ring_fn!(get_mul_fn, mul_fn_q, with_mul_fn_q, |d, r| {
     );
     mk_bin_homo_fn(d, r.r#type(), r.u(), HMUL.get(), HMUL_HMUL.get(), &ex)?
 });
-ring_fn!(get_sub_fn, sub_fn_q, with_sub_fn_q, |d, r| {
+ring_fn!(fn get_sub_fn, sub_fn_q, with_sub_fn_q, |d, r| {
     let ex = app(
         cl(INST_HSUB.get(), &[r.u()]),
         &[
@@ -267,18 +267,18 @@ ring_fn!(get_sub_fn, sub_fn_q, with_sub_fn_q, |d, r| {
     );
     mk_bin_homo_fn(d, r.r#type(), r.u(), HSUB.get(), HSUB_HSUB.get(), &ex)?
 });
-ring_fn!(get_neg_fn, neg_fn_q, with_neg_fn_q, |d, r| {
+ring_fn!(fn get_neg_fn, neg_fn_q, with_neg_fn_q, |d, r| {
     let ex = app(cl(TO_NEG.get(), &[r.u()]), &[r.r#type(), r.ring_inst()]);
     mk_unary_fn(d, r.r#type(), r.u(), NEG.get(), NEG_NEG.get(), &ex)?
 });
-ring_fn!(get_pow_fn, pow_fn_q, with_pow_fn_q, |d, r| mk_pow_fn(
+ring_fn!(fn get_pow_fn, pow_fn_q, with_pow_fn_q, |d, r| mk_pow_fn(
     d,
     r.u(),
     r.r#type(),
     r.semiring_inst()
 )?);
 ring_fn!(
-    get_int_cast_fn,
+    fn get_int_cast_fn,
     int_cast_fn_q,
     with_int_cast_fn_q,
     |d, r| {
@@ -300,7 +300,7 @@ ring_fn!(
     }
 );
 ring_fn!(
-    get_nat_cast_fn,
+    fn get_nat_cast_fn,
     nat_cast_fn_q,
     with_nat_cast_fn_q,
     |d, r| mk_nat_cast_fn(d, r.u(), r.r#type(), r.semiring_inst())?
@@ -361,7 +361,7 @@ pub fn get_div_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
 
 /// A cached semiring function (the primed getters).
 macro_rules! semiring_fn {
-    ($name:ident, $field:ident, $with:ident, |$d:ident, $r:ident| $mk:expr) => {
+    (fn $name:ident, $field:ident, $with:ident, |$d:ident, $r:ident| $mk:expr) => {
         #[doc = concat!("`", stringify!($name), "` (primed) over the monad's `MonadSemiring`.")]
         pub fn $name<'a, A: ArithM<'a>>($d: &mut A) -> Res<Expr> {
             let $r = $d.get_semiring()?;
@@ -377,7 +377,7 @@ macro_rules! semiring_fn {
 }
 
 semiring_fn!(
-    get_nat_smul_fn_p,
+    fn get_nat_smul_fn_p,
     nat_s_mul_fn_q,
     with_nat_s_mul_fn_q,
     |d, r| {
@@ -385,7 +385,7 @@ semiring_fn!(
         mk_smul_fn(d, r.u(), r.r#type(), &nat_ty(), &e)?
     }
 );
-semiring_fn!(get_add_fn_p, add_fn_q, with_add_fn_q, |d, r| {
+semiring_fn!(fn get_add_fn_p, add_fn_q, with_add_fn_q, |d, r| {
     let ex = app(
         cl(INST_HADD.get(), &[r.u()]),
         &[
@@ -395,7 +395,7 @@ semiring_fn!(get_add_fn_p, add_fn_q, with_add_fn_q, |d, r| {
     );
     mk_bin_homo_fn(d, r.r#type(), r.u(), HADD.get(), HADD_HADD.get(), &ex)?
 });
-semiring_fn!(get_mul_fn_p, mul_fn_q, with_mul_fn_q, |d, r| {
+semiring_fn!(fn get_mul_fn_p, mul_fn_q, with_mul_fn_q, |d, r| {
     let ex = app(
         cl(INST_HMUL.get(), &[r.u()]),
         &[
@@ -405,14 +405,14 @@ semiring_fn!(get_mul_fn_p, mul_fn_q, with_mul_fn_q, |d, r| {
     );
     mk_bin_homo_fn(d, r.r#type(), r.u(), HMUL.get(), HMUL_HMUL.get(), &ex)?
 });
-semiring_fn!(get_pow_fn_p, pow_fn_q, with_pow_fn_q, |d, r| mk_pow_fn(
+semiring_fn!(fn get_pow_fn_p, pow_fn_q, with_pow_fn_q, |d, r| mk_pow_fn(
     d,
     r.u(),
     r.r#type(),
     r.semiring_inst()
 )?);
 semiring_fn!(
-    get_nat_cast_fn_p,
+    fn get_nat_cast_fn_p,
     nat_cast_fn_q,
     with_nat_cast_fn_q,
     |d, r| mk_nat_cast_fn(d, r.u(), r.r#type(), r.semiring_inst())?
