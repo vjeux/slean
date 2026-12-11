@@ -2237,4 +2237,8 @@ _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind.beq = derived::_pr
 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind = derived::_private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind
 # ---- end of derived instances ----
 
+
+# tactics share, unreferenced instances (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C found no reference
+# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.OpenDecl.instMonadResolveNameM
+
 Lean.Elab.Term.mkFreshBinderName._at_.Lean.Elab.Term.ElabElim.mkMotive.spec_2._redArg = app::mk_fresh_binder_name_core_spec (via Lean.Core.CoreM)
