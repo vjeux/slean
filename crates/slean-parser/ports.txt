@@ -550,6 +550,7 @@ _private.Lean.DocString.Syntax.0.Lean.Doc.unescapeVerso = safe::doc_syntax::entr
 Lean.isVersoDocComment = safe::doc_extension::entries::is_verso_doc_comment
 Lean.VersoModuleDocs.Snippet.canNestIn = safe::doc_extension::entries::snippet_can_nest_in
 Lean.VersoModuleDocs.Snippet.terminalNesting = safe::doc_extension::entries::snippet_terminal_nesting
+Lean.getDocStringText = safe::doc_extension::get_doc_string_text
 Lean.VersoModuleDocs.terminalNesting = safe::doc_extension::entries::terminal_nesting
 Lean.VersoModuleDocs.isEmpty = safe::doc_extension::entries::is_empty
 Lean.VersoModuleDocs.canAdd = safe::doc_extension::entries::can_add

@@ -48,8 +48,6 @@ Lean.Doc.registerDocMVar = elab::doc_string::register_doc_m_var
 _private.Lean.Elab.DocString.0.Lean.Doc.nameOrBuiltinName = elab::doc_string::name_or_builtin_name
 # Lean.DocString:
 Lean.findDocString? = doc_string::find_doc_string_q
-# Lean.DocString.Extension:
-Lean.getDocStringText = doc_string::extension::get_doc_string_text
 # Lean.DocString.Add:
 _private.Lean.DocString.Add.0.Lean.mkVersoParseMessage = doc_string::add::mk_verso_parse_message
 Lean.VersoDocstringMarkup.stx = doc_string::add::verso_docstring_markup_stx

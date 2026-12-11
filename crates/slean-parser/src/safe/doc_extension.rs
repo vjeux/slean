@@ -648,3 +648,50 @@ pub mod rest {
         }
     }
 }
+
+/// Whether `n` is `Lean.Parser.Command.commentBody`.
+fn is_comment_body(n: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    let mut parts = Vec::new();
+    let mut n = n.clone();
+    loop {
+        let next = match n.view() {
+            NameView::Str { pre, str } => {
+                parts.push(str.as_str().to_string());
+                pre.clone()
+            }
+            NameView::Anonymous => break,
+            _ => return false,
+        };
+        n = next;
+    }
+    parts == ["commentBody", "Command", "Parser", "Lean"]
+}
+
+/// `getDocStringText stx` (live from Lean.DocString.Add's compiled code; from build, Dec 10): the
+/// text of a Markdown doc comment's body (`commentBody #[.atom _ text, _]`), else
+/// `throwErrorAt stx "unexpected doc string{indentD stx}"`.
+pub fn get_doc_string_text(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    stx: TSyntax,
+) -> lean_obj::Obj {
+    use lean_obj::{Obj, Value};
+    use lean_types::init::prelude::SyntaxView;
+    let raw = Syntax::from_obj(stx.into_obj());
+    let body = lean_calls::init::prelude::get_arg(&raw, &Nat::from_u64(1));
+    if let SyntaxView::Node { kind, args, .. } = body.view()
+        && is_comment_body(kind)
+        && args.len() == 2
+        && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
+    {
+        let text: LString = val.clone();
+        let pure = lean_obj::closure::Closure::cast_ref(inst_monad.to_applicative().to_pure().pure());
+        return pure.apply2(Obj::boxed(0), text.into_obj());
+    }
+    let msg = lean_types::lean::message::MessageData::compose(
+        lean_calls::lean::message::string_to_message_data(LString::new("unexpected doc string")),
+        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(raw.clone())),
+    );
+    lean_calls::lean::exception::throw_error_at(inst_monad, inst_error, raw, msg)
+}
