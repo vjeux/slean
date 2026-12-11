@@ -249,3 +249,40 @@ pub fn hole_iterator_to_pos(
     use lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIteratorApi as _;
     iter.curr().clone()
 }
+
+/// `read >>= fun s => pure (field s)` in the monad of `inst` (`MonadReaderOf SubExpr m`'s
+/// instance is its `read` action), `field` the `SubExpr` field index.
+fn read_sub_expr_field(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    read: lean_types::init::prelude::MonadReaderOf<Obj>,
+    field: usize,
+) -> Obj {
+    use lean_types::init::prelude::{
+        ApplicativeApi as _, BindApi as _, MonadApi as _, PureApi as _,
+    };
+    let bind = Closure::cast_ref(inst.to_bind().bind()).clone();
+    let k = Closure::from_fn_with(vec![inst.into_obj()], 1, move |c, a| {
+        let inst = lean_types::init::prelude::Monad::<Obj>::cast_ref(&c[0]);
+        let pure = Closure::cast_ref(inst.to_applicative().to_pure().pure());
+        let s = a[0].ctor().expect("a SubExpr").field(field).clone();
+        pure.apply2(Obj::boxed(0), s)
+    });
+    bind.apply4(Obj::boxed(0), Obj::boxed(0), read.into_obj(), k.into_obj())
+}
+
+/// `SubExpr.getExpr : m Expr` (src/Lean/PrettyPrinter/Delaborator/SubExpr.lean): `return (←
+/// readThe SubExpr).expr`.
+pub fn sub_expr_get_expr(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    read: lean_types::init::prelude::MonadReaderOf<Obj>,
+) -> Obj {
+    read_sub_expr_field(inst, read, 0)
+}
+
+/// `SubExpr.getPos : m Pos`: `return (← readThe SubExpr).pos`.
+pub fn sub_expr_get_pos(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    read: lean_types::init::prelude::MonadReaderOf<Obj>,
+) -> Obj {
+    read_sub_expr_field(inst, read, 1)
+}
