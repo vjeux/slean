@@ -1007,3 +1007,11 @@ _private.Lean.Meta.Tactic.Subst.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Subst.163
 _private.Lean.Meta.Tactic.FunIndInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.FunIndInfo.2193198776._hygCtx._hyg.2 = meta_startup::init_fn_fun_ind_info_ext
 _private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.1692558223._hygCtx._hyg.2 = meta_startup::init_fn_custom_eliminator_ext
 _private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._@.Lean.Meta.Tactic.Symm.1414739777._hygCtx._hyg.2 = meta_startup::init_fn_symm_ext
+_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_0._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2 = meta_startup::symm_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_1._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2 = meta_startup::symm_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2 = meta_startup::init_fn_symm_attr
+_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2 = meta_startup::induction_eliminator_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2 = meta_startup::cases_eliminator_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2 = meta_startup::elim_info_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2 = meta_startup::init_fn_induction_eliminator_attr
+_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2 = meta_startup::init_fn_cases_eliminator_attr
