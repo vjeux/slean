@@ -193,18 +193,6 @@ pub(crate) fn term_throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
     unreachable!("throwError returns no value")
 }
 
-/// `logErrorAt ref msg` in `DoElabM`.
-pub(crate) fn log_error_at<S: Value>(m: &mut DoElabM<'_>, r: &S, msg: MessageData) -> R<()> {
-    orig::log_error_at_do(m, Syntax::cast_ref(r.as_obj()), msg)?;
-    Ok(())
-}
-
-/// `logWarningAt ref msg` in `DoElabM`.
-pub(crate) fn log_warning_at<S: Value>(m: &mut DoElabM<'_>, r: &S, msg: MessageData) -> R<()> {
-    orig::log_warning_at_do(m, Syntax::cast_ref(r.as_obj()), msg)?;
-    Ok(())
-}
-
 /// The `DoOps` of the context (`(← read).ops.toDoOps`).
 fn ops(m: &DoElabM<'_>) -> DoOps {
     DoOps::from_obj(dm::ctx(m).ops().clone())
@@ -637,7 +625,7 @@ pub fn do_elem_cont_ensure_has_type_at(
     if !dm::term_ctx(m).err_to_sorry() {
         return throw_error_at(m, r, err_message);
     }
-    log_error_at(m, r, err_message)?;
+    slean_core::rt::log::log_error_at(m, Syntax::cast_ref(r.as_obj()), err_message)?;
     let result_name = mk_fresh_user_name(m, name_of(&["__r"]))?;
     let kind = dec.kind();
     let k = do_fn(0, move |m, _| {
@@ -2023,7 +2011,7 @@ fn elab_do_elem_core(
                 let m_gamma = mk_monad_app(m, gamma)?;
                 let dead = dm::ctx(m).dead_code();
                 if dead == CodeLiveness::DeadSyntactically {
-                    log_warning_at(
+                    slean_core::rt::log::log_warning_at(
                         m,
                         &raw,
                         text(
@@ -2038,7 +2026,7 @@ fn elab_do_elem_core(
                     );
                 }
                 if dead == CodeLiveness::DeadSemantically {
-                    log_warning_at(
+                    slean_core::rt::log::log_warning_at(
                         m,
                         &raw,
                         text(

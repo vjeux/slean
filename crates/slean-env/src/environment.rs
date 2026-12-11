@@ -244,13 +244,10 @@ pub(crate) fn get_state_port(
             }
         }
     }
-    let found =
-        lean_calls::lean::environment::find_rec_and_parent_q(ac.clone(), async_decl.clone());
-    match found.get() {
-        Some(p) => {
-            let (c, parent) = (p.fst(), p.snd());
+    match find_rec_and_parent(ac, async_decl) {
+        Some((c, parent)) => {
             // `parentExts?`: the parent's, or the local state at the top.
-            let parent_exts = match parent.get() {
+            let parent_exts = match &parent {
                 Some(pc) => pc.exts_q().get().map(|t| t.get()),
                 None => Some(local),
             };
@@ -699,7 +696,7 @@ fn async_consts_find_rec(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
     if private_to_user_name(c.const_info().name()) == private_to_user_name(n) {
         return None;
     }
-    let nested = lean_calls::lean::environment::aconsts(c).get().clone();
+    let nested = aconsts_get(&c);
     async_consts_find_rec(&nested, n)
 }
 /// `env.asyncConstsMap.get env`.
@@ -1199,22 +1196,28 @@ pub fn async_consts_find_rec_and_parent_q(
     aconsts: AsyncConsts,
     n: Name,
 ) -> LOption<lean_types::Prod<AsyncConst, LOption<AsyncConst>>> {
-    let n = &n;
+    LOption::from_option(
+        find_rec_and_parent(&aconsts, &n)
+            .map(|(c, parent)| lean_types::Prod::new(c, LOption::from_option(parent))),
+    )
+}
+/// `findRecAndParent?` as Rust values (no `Option`/pair objects on the way).
+fn find_rec_and_parent(
+    aconsts: &AsyncConsts,
+    n: &Name,
+) -> Option<(AsyncConst, Option<AsyncConst>)> {
     let mut parent: Option<AsyncConst> = None;
-    let mut cur = aconsts;
+    let mut cur = aconsts.clone();
     loop {
-        let Some(c) = async_consts_find_prefix(&cur, n) else {
-            return LOption::none();
-        };
+        let c = async_consts_find_prefix(&cur, n)?;
         if c.const_info().name() == n {
-            return LOption::some(lean_types::Prod::new(c, LOption::from_option(parent)));
+            return Some((c, parent));
         }
+        // privacy the only difference: `n` does not exist (the `add` invariant)
         if private_to_user_name(c.const_info().name()) == private_to_user_name(n) {
-            return LOption::none();
+            return None;
         }
-        let nested = lean_calls::lean::environment::aconsts(c.clone())
-            .get()
-            .clone();
+        let nested = aconsts_get(&c);
         parent = Some(c);
         cur = nested;
     }
@@ -1241,9 +1244,7 @@ pub fn get_local_constant_infos(
             }
             acc.push(c.const_info().clone());
             if !(skip && c.const_info().kind() == ConstantKind::Thm) {
-                let nested = lean_calls::lean::environment::aconsts(c.clone())
-                    .get()
-                    .clone();
+                let nested = aconsts_get(c);
                 go(&nested, acc, seen, skip);
             }
         }
@@ -1923,12 +1924,16 @@ lean_obj::import! {
 /// `modifyCheckedAsync env f` (private): `f` over the checked environment (a synchronous task
 /// map) and over the private base.
 pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
+    // Each field is taken out of its (exclusive) parent before it is updated, as the compiled
+    // structure update does, so `f` updates the private base in place instead of copying it.
+    let placeholder = || Obj::boxed(0);
     let checked = task_map_core_e(f.clone(), env.checked().clone().into_obj(), 0, 1, 0);
-    let private = Closure::cast_ref(&f).apply1(env.base().private().clone().into_obj());
-    let base = env
-        .base()
-        .clone()
-        .with_private(KernelEnvironment::from_obj(private));
+    let base = env.base().clone();
+    let env = env.with_base(lean_obj::Lean::from_obj(placeholder()));
+    let private = base.private().clone();
+    let base = base.with_private(KernelEnvironment::from_obj(placeholder()));
+    let private = Closure::cast_ref(&f).apply1(private.into_obj());
+    let base = base.with_private(KernelEnvironment::from_obj(private));
     env.with_checked(lean_types::Task::from_obj(checked))
         .with_base(base)
 }
@@ -2796,7 +2801,7 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
         HashMap::<Name, ConstantInfo>::empty(),
         PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
     );
-    let ext_gens = lean_calls::lean::environment::ensure_gens_array_size(LArray::new())?;
+    let ext_gens = crate::environment::ensure_gens_array_size_port(LArray::new());
     let kenv = KernelEnvironment::mk(
         constants,
         false,
@@ -3334,11 +3339,12 @@ pub fn replay_kernel_port(
     let inh = lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE.get();
     for e in exts.iter() {
         if let Some(replay) = e.replay_q().get() {
-            let s_old = lean_calls::lean::environment::get_state_impl(inh, e, old.extensions());
-            let s_new = lean_calls::lean::environment::get_state_impl(inh, e, new.extensions());
+            let s_old = get_state_impl_port(inh, e, old.extensions());
+            let s_new = get_state_impl_port(inh, e, new.extensions());
             let f = Closure::cast_ref(replay).apply3(s_old, s_new, names.clone().into_obj());
-            let exts2 =
-                lean_calls::lean::environment::modify_state_impl(e, kenv.extensions().clone(), f);
+            let exts2 = modify_state_impl_port(e, kenv.extensions().clone(), |s| {
+                Closure::cast_ref(&f).apply1(s)
+            });
             kenv = kenv.with_extensions(exts2);
         }
     }
@@ -3572,4 +3578,125 @@ pub fn rcs_lam_3(
         1,
         0,
     )
+}
+
+// ----- `EnvExtension`'s state primitives (Lean source: src/Lean/Environment.lean; `unsafe` there,
+// the states being type-erased `EnvExtensionState`s) -----
+
+/// `invalidExtMsg`.
+const INVALID_EXT_MSG: &str = "invalid environment extension has been accessed";
+
+/// `panic! invalidExtMsg` in the private declaration `decl` at `line`, column 4.
+fn invalid_ext_panic<T: Value>(default: T, decl: &str, line: u32) -> T {
+    let msg = format!(
+        "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.{decl} Lean.Environment:{line}:4: \
+         {INVALID_EXT_MSG}"
+    );
+    let inh = lean_types::init::prelude::Inhabited::<T>::from_obj(default.into_obj());
+    lean_calls::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg))
+}
+
+fn ext_index<S: Value>(ext: &EnvExtension<S>, exts: &LArray<Obj>) -> Option<usize> {
+    use lean_types::lean::environment::EnvExtensionApi;
+    ext.idx()
+        .to_u64()
+        .map(|i| i as usize)
+        .filter(|&i| i < exts.len())
+}
+
+/// `ext.getStateImpl exts`: the state at the extension's index (out of range, the default after
+/// `panic! invalidExtMsg`).
+pub fn get_state_impl_port<S: Value>(
+    inh: &lean_types::init::prelude::Inhabited<Obj>,
+    ext: &EnvExtension<S>,
+    exts: &LArray<Obj>,
+) -> Obj {
+    match ext_index(ext, exts) {
+        Some(i) => exts.get(i).expect("index checked").clone(),
+        None => {
+            use lean_types::init::prelude::InhabitedApi;
+            invalid_ext_panic(inh.default().clone(), "getStateImpl", 1611)
+        }
+    }
+}
+
+/// `ext.setStateImpl exts s`: `s` at the extension's index (out of range, `exts` after
+/// `panic! invalidExtMsg`).
+pub fn set_state_impl_port<S: Value>(
+    ext: &EnvExtension<S>,
+    exts: LArray<Obj>,
+    s: Obj,
+) -> LArray<Obj> {
+    match ext_index(ext, &exts) {
+        Some(i) => exts.set(i, s),
+        None => invalid_ext_panic(exts, "setStateImpl", 1594),
+    }
+}
+
+/// `ext.modifyStateImpl exts f`: the state at the extension's index replaced by `f` of it, taken
+/// out first so `f` may update it in place (out of range, `exts` after `panic! invalidExtMsg`).
+pub fn modify_state_impl_port<S: Value>(
+    ext: &EnvExtension<S>,
+    exts: LArray<Obj>,
+    f: impl FnOnce(Obj) -> Obj,
+) -> LArray<Obj> {
+    match ext_index(ext, &exts) {
+        Some(i) => {
+            let mut exts = exts;
+            {
+                let mut m = exts.make_mut();
+                let s = m.take(i);
+                m.set(i, f(s));
+            }
+            exts
+        }
+        None => invalid_ext_panic(exts, "modifyStateImpl", 1605),
+    }
+}
+
+/// `dyn.get? AsyncConsts |>.getD default` (Lean source: src/Init/Dynamic.lean's `Dynamic.get?Impl`):
+/// the value when the `Dynamic`'s type name is `AsyncConsts`'s.
+fn async_consts_of_dynamic(dynamic: &Obj) -> AsyncConsts {
+    use lean_types::init::dynamic::TypeNameApi;
+    use lean_types::init::prelude::InhabitedApi;
+    // a `Dynamic` is a `Name × NonScalar`, and a `TypeName` instance its type's name
+    let p = lean_types::Prod::<Name, Obj>::cast_ref(dynamic);
+    let type_name = Name::cast_ref(
+        lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
+            .get()
+            .data(),
+    );
+    if p.fst() == type_name {
+        AsyncConsts::from_obj(p.snd().clone())
+    } else {
+        lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS
+            .get()
+            .default()
+            .clone()
+    }
+}
+
+/// `c.aconsts.get`: the constants nested under `c` (`AsyncConst.aconsts`'s task is a synchronous
+/// map of `aconstsImpl`, so this waits for that and converts).
+pub fn aconsts_get(c: &AsyncConst) -> AsyncConsts {
+    use lean_types::lean::environment::AsyncConstApi;
+    async_consts_of_dynamic(c.aconsts_impl().get())
+}
+
+/// `ensureGensArraySize gens`: `gens` padded with zero generations up to the number of
+/// generation-tracked extensions (`numTrackedExtsRef`).
+pub fn ensure_gens_array_size_port(gens: LArray<Nat>) -> LArray<Nat> {
+    let n = lean_obj::monad::LeanRef::<Nat>::new(
+        lean_calls::lean::environment::NUM_TRACKED_EXTS_REF
+            .get()
+            .clone(),
+    )
+    .expect("numTrackedExtsRef: an IO.Ref")
+    .get();
+    let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
+    let mut gens = gens;
+    while gens.len() < n {
+        gens = gens.push(Nat::small(0));
+    }
+    gens
 }

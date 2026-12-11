@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 32151e6146083b99
+//! ports.txt fingerprint: d8d14ff5e8ed4372
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -541,10 +541,6 @@ lean_obj::export! {
         l_Lean_Core_withCurrHeartbeats___redArg(O, O, O) -> O; // Lean.Core.withCurrHeartbeats._redArg def (Object, Object, TObject) : TObject
         l_Lean_Core_withIncRecDepth(O, O, O, O, O) -> O; // Lean.Core.withIncRecDepth def (Erased, Erased, Object, Object, TObject) : TObject
         l_Lean_Core_withIncRecDepth___redArg(O, O, O) -> O; // Lean.Core.withIncRecDepth._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Core_withOptionsUnrestricted(O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_withOptionsUnrestricted___boxed(O, O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted (boxed)
-        l_Lean_Core_withOptionsUnrestricted___redArg(O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_withOptionsUnrestricted___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted._redArg (boxed)
         l_Lean_DeclNameGenerator_next(O) -> O; // Lean.DeclNameGenerator.next def (Object) : Object
         l_Lean_DeclNameGenerator_ofPrefix(O) -> O; // Lean.DeclNameGenerator.ofPrefix def (TObject) : Object
         l_Lean_OptionFlags_diag(u16) -> u8; // Lean.OptionFlags.diag def (UInt16) : UInt8
@@ -823,6 +819,15 @@ lean_obj::export! {
     }
     global l_Lean_Core_instMonadLiftIOCoreM = crate::globals::core_inst_monad_lift_io_core_m;
     global l_Lean_Core_instMonadWithOptionsCoreM = crate::globals::core_inst_monad_with_options_core_m;
+    port "Lean.Core.instMonadWithOptionsCoreM._lam_0" = crate::globals::core_with_options_l {
+        fn l_Lean_Core_instMonadWithOptionsCoreM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_Core_instMonadWithOptionsCoreM___lam__0___boxed;
+    }
+    port "Lean.Core.withOptionsUnrestricted" = crate::core_m_ops::with_options_unrestricted {
+        fn l_Lean_Core_withOptionsUnrestricted(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_withOptionsUnrestricted___boxed;
+        red_arg l_Lean_Core_withOptionsUnrestricted___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_Core_withOptionsUnrestricted___redArg___boxed;
+    }
     global l_Lean_instMonadRuntimeExceptionCoreM = crate::globals::inst_monad_runtime_exception_core_m;
     global l_Lean_Core_Context_optionFlags__eq___autoParam = crate::globals::core_context_option_flags_eq_auto_param;
     global l_Lean_Core_mkSnapshot_x3f___auto__1 = crate::globals::core_mk_snapshot_q_auto_1;
@@ -2134,8 +2139,6 @@ lean_obj::export! {
         l_Lean_mkUnknownIdentifierMessageCore___redArg(O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessageCore._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_mkUnknownIdentifierMessage___boxed(O, O, O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessage (boxed)
         l_Lean_mkUnknownIdentifierMessage___redArg(O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessage._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_throwMaxRecDepthAt(O, O, O, O) -> O; // Lean.throwMaxRecDepthAt def (Erased, Erased, Object, TObject) : TObject
-        l_Lean_throwMaxRecDepthAt___redArg(O, O) -> O; // Lean.throwMaxRecDepthAt._redArg def (Object, TObject) : TObject
         l_Lean_withIncRecDepth(O, O, O, O, O, O) -> O; // Lean.withIncRecDepth def (Erased, Erased, Object, Object, Object, TObject) : TObject
         l_Lean_withIncRecDepth___redArg(O, O, O, O) -> O; // Lean.withIncRecDepth._redArg def (Object, Object, Object, TObject) : TObject
     ];
@@ -2158,6 +2161,10 @@ lean_obj::export! {
         fn l_Lean_throwInterruptException(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: &lean_types::lean::data::options::MonadOptions<lean_obj::Obj>) -> lean_obj::Obj;
         boxed l_Lean_throwInterruptException___boxed;
         red_arg l_Lean_throwInterruptException___redArg(x3);
+    }
+    port "Lean.throwMaxRecDepthAt" = crate::exception::throw_max_rec_depth_at {
+        fn l_Lean_throwMaxRecDepthAt(x0: _ O, x1: _ O, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Syntax) -> lean_obj::Obj;
+        red_arg l_Lean_throwMaxRecDepthAt___redArg(x2, x3);
     }
     port "Lean.throwError" = crate::exception::throw_error {
         fn l_Lean_throwError(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::message::MessageData) -> lean_obj::Obj;

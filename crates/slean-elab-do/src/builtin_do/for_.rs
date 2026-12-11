@@ -954,7 +954,7 @@ fn warn_intrinsic_experimental(m: &mut DoElabM<'_>, kw: &Syntax, what: MessageDa
             " is part of the experimental intrinsic verification syntax; `set_option experimental.intrinsic true` acknowledges its experimental status and silences this warning.",
         ),
     ]);
-    crate::do_::basic::log_warning_at(m, kw, msg)
+    slean_core::rt::log::log_warning_at(m, kw, msg)
 }
 
 fn hole(q: &Q) -> Syntax {
