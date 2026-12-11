@@ -36,6 +36,7 @@ pub mod frontend;
 pub mod guard_msgs;
 pub mod import;
 pub mod info_trees;
+pub mod open;
 pub mod info_tree {
     pub mod basic;
     pub mod inlay_hints;

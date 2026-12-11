@@ -442,7 +442,7 @@ pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let decl = get_arg(&stx, &Nat::from_u64(1));
-    let open_decls = lean_calls::lean::elab::builtin_command::elab_open_decl_at_elab_open(m, decl)?;
+    let open_decls = crate::open::elab_open_decl(m, &decl)?;
     modify_scope_r(m, move |scope| scope.with_open_decls(open_decls));
     Ok(())
 }
@@ -719,10 +719,7 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     let mut aliases: Vec<(Name, Name)> = Vec::new();
     for id_stx in ids.iter() {
         let id = lean_calls::init::prelude::get_id(id_stx);
-        let decl_name =
-            lean_calls::lean::elab::builtin_command::resolve_name_using_namespaces_at_elab_export(
-                m, &nss, id_stx,
-            )?;
+        let decl_name = crate::open::resolve_name_using_namespaces(m, &nss, id_stx)?;
         if m.get_info_state().enabled() {
             lean_calls::lean::elab::builtin_command::add_const_info_at_elab_docs_to_verso(
                 m,

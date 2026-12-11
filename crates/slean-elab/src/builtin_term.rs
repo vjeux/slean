@@ -1195,8 +1195,7 @@ pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
     let e = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(3));
     let r = (|| -> Result<Expr> {
         lean_calls::lean::elab::builtin_term::push_scope_at_elab_open(m)?;
-        let open_decls =
-            lean_calls::lean::elab::builtin_term::elab_open_decl_at_elab_open(m, decl)?;
+        let open_decls = crate::open::elab_open_decl(m, &decl)?;
         let core_ctx = m.inner().inner().ctx().clone();
         let cold = core_ctx.to_cold().clone().with_open_decls(open_decls);
         let core_ctx = core_ctx.with_to_cold(cold);
