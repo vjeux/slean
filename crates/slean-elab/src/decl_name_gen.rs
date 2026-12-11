@@ -215,12 +215,7 @@ pub fn mk_base_name_with_suffix(m: &mut MetaM<'_>, pre: LString, ty: Expr) -> Re
         lean_calls::init::meta::defs::get_root(&lean_calls::lean::environment::main_module(&env));
     let mut modules: Vec<LOption<Name>> = Vec::with_capacity(st.consts.len());
     for c in &st.consts {
-        modules.push(
-            lean_calls::lean::elab::info_tree::util::find_module_of_q_at_fmt_module_q(
-                m,
-                c.clone(),
-            )?,
-        );
+        modules.push(crate::info_tree::util::find_module_of(m, c.clone())?);
     }
     let is_module_local = modules.iter().any(|md| md.get().is_none());
     let is_project_local = is_module_local
