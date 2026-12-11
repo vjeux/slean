@@ -3,7 +3,6 @@
 //! transformations (`setLevelMVarsAtPreDef`, `betaReduceLetRecApps`). `addPreDefinitions` and the
 //! other phases stay compiled for now.
 
-use lean_calls::lean::elab::pre_definition::main as aux;
 use lean_calls::lean::expr::{get_app_args, get_app_fn, head_beta};
 use lean_obj::{HashEq, LArray, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -219,9 +218,13 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> MetaRes
 
 /// `logErrorAt ref msg` in `CoreM`.
 fn log_error_at(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<()> {
-    // `MessageSeverity.error`
-    aux::log_at_at_check_termination_by_hints(m, r, msg, 2, false)?;
-    Ok(())
+    crate::log_at::log_at(
+        m,
+        r,
+        msg,
+        lean_types::lean::message::MessageSeverity::Error,
+        false,
+    )
 }
 
 /// `throwAbortCommand`.
@@ -368,7 +371,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
     ) {
         Ok(_) => throw_abort_command(),
         Err(e) if catchable(&e) => {
-            aux::log_exception_at_ensure_no_unassigned_level_mvars_at_pre_def(m, e)?;
+            crate::log_at::log_exception(m, e)?;
             Ok(set_level_mvars_at_pre_def(pre_def))
         }
         Err(e) => Err(e),
@@ -652,20 +655,12 @@ pub fn ensure_fun_ind_reserved_names_available(
 ) -> MetaResult<()> {
     for p in pre_defs.iter() {
         with_ref_meta(m, p.r#ref(), |m| {
-            aux::ensure_reserved_name_available_at_ensure_fun_ind_reserved_names_available(
-                m,
-                p.decl_name().clone(),
-                LString::new("induct"),
-            )
+            ensure_reserved_name_available(m, p.decl_name().clone(), "induct")
         })?;
     }
     let first = get_pre_def(pre_defs, 0);
     with_ref_meta(m, first.r#ref(), |m| {
-        aux::ensure_reserved_name_available_at_ensure_fun_ind_reserved_names_available(
-            m,
-            first.decl_name().clone(),
-            LString::new("mutual_induct"),
-        )
+        ensure_reserved_name_available(m, first.decl_name().clone(), "mutual_induct")
     })?;
     Ok(())
 }
@@ -1214,7 +1209,7 @@ fn add_pre_definitions_core(
                 Ok(()) => {}
                 Err(ex) if !catchable(&ex) => return Err(ex),
                 Err(ex) => {
-                    aux::log_exception_at_ensure_no_unassigned_level_mvars_at_pre_def(m, ex)?;
+                    crate::log_at::log_exception(m, ex)?;
                     let s = crate::term::term_elab_m::save_state(m)?;
                     let fallback = (|| -> MetaResult<()> {
                         let def_or_inst = pre_defs
@@ -1261,4 +1256,25 @@ fn add_pre_definitions_core(
         }
     }
     Ok(())
+}
+
+/// `ensureReservedNameAvailable declName suffix` at `MetaM` (the generic declaration on `MetaM`'s
+/// dictionaries; Lean source: src/Lean/ResolveName.lean).
+fn ensure_reserved_name_available(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    suffix: &str,
+) -> MetaResult<()> {
+    let action = lean_calls::lean::resolve_name::ensure_reserved_name_available::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        slean_meta::dicts::meta_monad_error(),
+        decl_name,
+        LString::new(suffix),
+    );
+    slean_meta::dicts::run_meta(m, action).map(|_| ())
 }

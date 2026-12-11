@@ -58,10 +58,18 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
             })
         });
         if !user_set {
-            lean_calls::lean::elab::pre_definition::mutual::set_irreducible_attribute_at_add_pre_def_attributes(
-                m,
-                pre_def.decl_name().clone(),
-            )?;
+            // `setIrreducibleAttribute`: `setReducibilityStatus declName .irreducible`
+            use slean_core::rt::core_m::CoreOps;
+            let n = pre_def.decl_name().clone();
+            m.inner_mut().inner_mut().modify_env(|env| {
+                lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
+                    env,
+                    n,
+                    lean_types::lean::reducibility_attrs::ReducibilityStatus::Irreducible as u8,
+                    lean_types::lean::attributes::AttributeKind::Global as u8,
+                    Name::anonymous(),
+                )
+            });
         }
     }
     for pre_def in pre_defs.iter() {

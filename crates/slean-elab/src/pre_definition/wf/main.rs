@@ -6,7 +6,6 @@
 use crate::options::name_of;
 use crate::pre_definition::basic::DocCtx;
 use crate::term::term_elab_m::with_meta_ctx;
-use lean_calls::lean::elab::pre_definition::wf::main as aux;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{InhabitedApi, Name, Syntax};
 use lean_types::lean::elab::attributes::AttributeView;
@@ -393,7 +392,7 @@ fn wf_rel_k(
                         name_to_string(name.clone(), true).as_str()
                     );
                     let stx: Syntax = stx.clone();
-                    aux::log_warning_at_at_wf_recursion(
+                    crate::log_at::log_warning_at(
                         m,
                         &stx,
                         lean_calls::lean::message::string_to_message_data(LString::new(&s)),
