@@ -7154,3 +7154,16 @@ _private.Lake.CLI.Shake.0.Lake.Shake.instHashableNeedsKind = derived::_private_l
 _private.Lake.CLI.Shake.0.Lake.Shake.instReprNeedsKind.repr = derived::_private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind_repr
 _private.Lake.CLI.Shake.0.Lake.Shake.instReprNeedsKind = derived::_private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind
 # ---- end of derived instances ----
+
+# ---- generated decoders: `cargo xtask abi-gen --exports --decoders` (spec 016 FR51); do not edit ----
+Lake.CacheServiceConfig.decodeToml = gen_decoders::cache_service_config_decode_toml
+Lake.CacheConfig.decodeToml = gen_decoders::cache_config_decode_toml
+Lake.LakeConfig.decodeToml = gen_decoders::lake_config_decode_toml
+Lake.LeanConfig.decodeToml = gen_decoders::lean_config_decode_toml
+Lake.LeanLibConfig.decodeToml = gen_decoders::lean_lib_config_decode_toml
+Lake.LeanExeConfig.decodeToml = gen_decoders::lean_exe_config_decode_toml
+Lake.InputFileConfig.decodeToml = gen_decoders::input_file_config_decode_toml
+Lake.InputDirConfig.decodeToml = gen_decoders::input_dir_config_decode_toml
+Lake.WorkspaceConfig.decodeToml = gen_decoders::workspace_config_decode_toml
+Lake.PackageConfig.decodeToml = gen_decoders::package_config_decode_toml
+# ---- end of generated decoders ----
