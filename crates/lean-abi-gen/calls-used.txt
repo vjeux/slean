@@ -6954,6 +6954,7 @@ lean::pretty_printer::pp_category
 lean::pretty_printer::pp_expr
 lean::pretty_printer::pp_expr_with_infos
 lean::pretty_printer::pp_signature
+lean::pretty_printer::pp_tactic
 lean::pretty_printer::pp_term
 lean::pretty_printer::signature
 lean::private_name::PRIVATE_HEADER

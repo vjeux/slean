@@ -3,7 +3,7 @@ pub mod basic;
 pub mod delaborator;
 pub mod formatter;
 pub mod parenthesizer;
-// `Lean.PrettyPrinter`: 8 imports.
+// `Lean.PrettyPrinter`: 9 imports.
 lean_obj::import! {
     /// `Lean.MessageData.ofFormatWithInfosM`
     #[slot]
@@ -29,4 +29,7 @@ lean_obj::import! {
     /// `Lean.PrettyPrinter.ppCategory`
     #[slot]
     pub fn pp_category(m: &mut lean_types::monad::CoreM<'_>, cat0: lean_types::init::prelude::Name, stx1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppCategory"(cat0, stx1, m..2);
+    /// `Lean.PrettyPrinter.ppTactic`
+    #[slot]
+    pub fn pp_tactic(m: &mut lean_types::monad::CoreM<'_>, stx0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::data::format::basic::Format, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppTactic"(stx0, m..2);
 }

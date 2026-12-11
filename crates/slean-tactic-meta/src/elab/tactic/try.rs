@@ -2920,7 +2920,7 @@ pub fn collect_try_core_suggestions(
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 /// `Try.Config`'s defaults (`{}`).
-fn default_try_config() -> Config {
+pub(crate) fn default_try_config() -> Config {
     Config::mk(
         true,
         true,
