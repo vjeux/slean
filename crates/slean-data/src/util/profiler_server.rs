@@ -65,7 +65,6 @@ lean_obj::import! {
     fn response_builder_json(b: Obj, s: Obj) -> Obj = "l_Std_Http_Response_Builder_json";
     fn serve_spec(addr: Obj, handler: Obj, config: Obj, backlog: u32) -> Obj =
         "l_Std_Http_Server_serve___at___00Lean_Firefox_Profile_serve_spec__6";
-    fn of_replayable_body(b: Obj) -> Obj = "l_Std_Http_Body_Any_ofReplayableBody___at___00Lean_Firefox_Profile_serve_spec__5";
     fn socket_address_port(a: &Obj) -> u16 = "l_Std_Net_SocketAddress_port";
     fn ipv4_of_parts(a: u8, b: u8, c: u8, d: u8) -> Obj = "l_Std_Net_IPv4Addr_ofParts";
     fn async_sleep(ms: &Obj) -> Obj = "l_Std_Async_sleep";
@@ -442,4 +441,39 @@ fn eprintln_spec(s: LString) -> Result<Obj, IoError> {
         LString::new(&t),
     )?;
     Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn full_recv(b: Obj) -> Closure = "l_Std_Http_Body_Full_recv___boxed" / 2;
+    pap fn full_close(b: Obj) -> Closure = "l_Std_Http_Body_Full_close___boxed" / 2;
+    pap fn full_is_closed(b: Obj) -> Closure = "l_Std_Http_Body_Full_isClosed___boxed" / 2;
+    fn full_recv_selector(b: Obj) -> Obj = "l_Std_Http_Body_Full_recvSelector";
+    pap fn full_try_recv(b: Obj) -> Closure = "l_Std_Http_Body_Full_tryRecv___boxed" / 2;
+    pap fn full_get_known_size(b: Obj) -> Closure = "l_Std_Http_Body_Full_getKnownSize___boxed" / 2;
+    pap fn full_reset_in_place(b: Obj) -> Closure = "l_Std_Http_Body_Full_resetInPlace___boxed" / 2;
+}
+
+/// `Body.Any.ofReplayableBody body` at `Body.Full` (`serve`'s specialization): the body's `Full`
+/// operations, `setKnownSize` `Full`'s no-op (`fun _ _ => pure ()`, an already resolved task) and
+/// `reset? := some (resetInPlace body)`.
+fn of_replayable_body(body: Obj) -> Obj {
+    let set_known_size = Closure::from_fn_with(vec![], 2, |_, _| {
+        Obj::new_ctor(0, [Obj::new_ctor(1, [Obj::boxed(0)], 0).finish()], 0).finish()
+    });
+    let reset = Obj::new_ctor(1, [full_reset_in_place(body.clone()).into_obj()], 0).finish();
+    Obj::new_ctor(
+        0,
+        [
+            full_recv(body.clone()).into_obj(),
+            full_close(body.clone()).into_obj(),
+            full_is_closed(body.clone()).into_obj(),
+            full_recv_selector(body.clone()),
+            full_try_recv(body.clone()).into_obj(),
+            full_get_known_size(body).into_obj(),
+            set_known_size.into_obj(),
+            reset,
+        ],
+        0,
+    )
+    .finish()
 }
