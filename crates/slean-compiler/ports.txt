@@ -1198,6 +1198,33 @@ _private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compil
 _private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.MonoTypes.735612717._hygCtx._hyg.2 = mono_types_startup::init_fn_mono_type_ext
 _private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.MonoTypes.1308376395._hygCtx._hyg.2 = mono_types_startup::init_fn_trivial_structure_info_ext_lam_0
 _private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.MonoTypes.735612717._hygCtx._hyg.2 = mono_types_startup::init_fn_mono_type_ext_lam_0
+
+# Main's startup code (kernel perf, the Sym/LCNF startup slice): postponedCompileDeclsExt with its lambdas, and compileDeclsRef.set main
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_postponed_compile_decls_ext
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_0
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_1
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_2
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_3._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_3
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_4._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_4
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.1576105425._hygCtx._hyg.2 = main_startup::init_fn_compile_decls_ref
+
+# SpecInfo's startup code (kernel perf, the Sym/LCNF startup slice): specExtension with its lambdas
+_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2 = spec_info_startup::init_fn_spec_extension
+_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2 = spec_info_startup::init_fn_lam_0
+_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2 = spec_info_startup::init_fn_lam_1
+_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2 = spec_info_startup::init_fn_lam_2
+
+# ElimDeadBranches' startup code (kernel perf, the Sym/LCNF startup slice): functionSummariesExt with its lambdas
+_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2 = elim_dead_branches_startup::init_fn_function_summaries_ext
+_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_0._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2 = elim_dead_branches_startup::init_fn_lam_0
+_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_1._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2 = elim_dead_branches_startup::init_fn_lam_1
+_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_2._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2 = elim_dead_branches_startup::init_fn_lam_2
+_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_3._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2 = elim_dead_branches_startup::init_fn_lam_3
+_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_4._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2 = elim_dead_branches_startup::init_fn_lam_4
+
+# AuxDeclCache's startup code (kernel perf, the Sym/LCNF startup slice): auxDeclCacheExt
+_private.Lean.Compiler.LCNF.AuxDeclCache.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.AuxDeclCache.612039165._hygCtx._hyg.2 = aux_decl_cache_startup::init_fn_aux_decl_cache_ext
+
 # LCNF passes' trace classes (kernel, for compiler-ir's startup work): their registerTraceClass initFns
 _private.Lean.Compiler.LCNF.CSE.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.CSE.527537415._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_cse
 _private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ElimDead.792928910._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_elim_dead
