@@ -62,3 +62,18 @@ pub fn init_facet_configs() -> Obj {
     });
     MAP.get().clone()
 }
+
+/// `m.insert k v` on a `DNameMap` (`Std.DTreeMap.Internal.Impl.insert` under `Name.quickCmp`, as the
+/// facet groups' compiled specializations do).
+pub(crate) fn dname_map_insert(k: Obj, v: Obj, m: Obj) -> Obj {
+    use lean_containers::TreeMapExt;
+    type NameMap =
+        lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::init::prelude::Name, Obj>;
+    NameMap::from_obj(m)
+        .insert(
+            lean_containers::name::quick_cmp,
+            lean_types::init::prelude::Name::from_obj(k),
+            v,
+        )
+        .into_obj()
+}

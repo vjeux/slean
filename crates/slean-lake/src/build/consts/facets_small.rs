@@ -66,12 +66,6 @@ lean_obj::import! {
     pap fn format_input_file_pap() -> Closure = "l_Lake_formatQuery___at___00Lake_InputFile_defaultFacetConfig_spec__0___boxed" / 2;
     /// `formatQuery` at `Array FilePath`.
     pap fn format_input_dir_pap() -> Closure = "l_Lake_formatQuery___at___00Lake_InputDir_defaultFacetConfig_spec__0___boxed" / 2;
-    /// `DNameMap.insert` (the executable's facet map).
-    fn insert_exe(k: Obj, v: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_LeanExe_initFacetConfigs_spec__0___redArg";
-    /// `DNameMap.insert` (the extern library's facet map).
-    fn insert_extern_lib(k: Obj, v: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_ExternLib_initFacetConfigs_spec__0___redArg";
-    /// `DNameMap.insert` (the input file's and input directory's facet maps).
-    fn insert_input(k: Obj, v: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_InputFile_initFacetConfigs_spec__0___redArg";
 }
 
 /// A facet configuration.
@@ -259,4 +253,19 @@ pub fn input_dir_init_facet_configs() -> Obj {
         INPUT_DIR.get().clone(),
         empty_map(),
     )
+}
+
+/// The group's `DNameMap.insert`.
+fn insert_exe(k: Obj, v: Obj, t: Obj) -> Obj {
+    crate::build::init_facets::dname_map_insert(k, v, t)
+}
+
+/// The group's `DNameMap.insert`.
+fn insert_extern_lib(k: Obj, v: Obj, t: Obj) -> Obj {
+    crate::build::init_facets::dname_map_insert(k, v, t)
+}
+
+/// The group's `DNameMap.insert`.
+fn insert_input(k: Obj, v: Obj, t: Obj) -> Obj {
+    crate::build::init_facets::dname_map_insert(k, v, t)
 }

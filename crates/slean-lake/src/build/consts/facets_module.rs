@@ -154,7 +154,6 @@ lean_obj::import! {
     pap fn ir_fetch(ext: Obj, err: Obj, kind: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_irFacetConfig___lam__1___boxed" / 12;
     pap fn c_fetch(data_kind: Obj) -> Closure = "l_Lake_Module_cFacetConfig___lam__1___boxed" / 9;
     pap fn bc_fetch(data_kind: Obj) -> Closure = "l_Lake_Module_bcFacetConfig___lam__1___boxed" / 9;
-    fn insert(k: Obj, v: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_Module_initFacetConfigs_spec__0___redArg";
 }
 
 fn g(x: &'static lean_obj::ffi::Global<Obj>) -> Obj {
@@ -315,4 +314,9 @@ pub fn module_init_facet_configs() -> Obj {
 /// `Lake.initModuleFacetConfigs`: `Module.initFacetConfigs`.
 pub fn init_module_facet_configs() -> Obj {
     MAP.get().clone()
+}
+
+/// The group's `DNameMap.insert`.
+fn insert(k: Obj, v: Obj, t: Obj) -> Obj {
+    crate::build::init_facets::dname_map_insert(k, v, t)
 }

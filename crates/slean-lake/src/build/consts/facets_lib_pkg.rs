@@ -78,7 +78,6 @@ lean_obj::import! {
     pap fn lib_format_modules() -> Closure = "l_Lake_formatQuery___at___00__private_Lake_Build_Library_0__Lake_LeanLib_modulesFacetConfig_spec__0___boxed" / 2;
     pap fn lib_format_file_path() -> Closure = "l_Lake_formatQuery___at___00Lake_LeanLib_staticFacetConfig_spec__1___boxed" / 2;
     pap fn lib_format_dynlib() -> Closure = "l_Lake_formatQuery___at___00Lake_LeanLib_sharedFacetConfig_spec__0___boxed" / 2;
-    fn lib_insert(k: Obj, v: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_LeanLib_initFacetConfigs_spec__0___redArg";
 
     pap fn pkg_rec_fetch_deps() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recFetchDeps___boxed" / 8;
     pap fn pkg_rec_collect_default_modules() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recCollectDefaultModules___boxed" / 8;
@@ -95,7 +94,6 @@ lean_obj::import! {
     pap fn pkg_format_bool() -> Closure = "l_Lake_formatQuery___at___00Lake_Package_optBuildCacheFacetConfig_spec__0___boxed" / 2;
     /// The format of a `Unit` output (the package's).
     pap fn pkg_format_unit() -> Closure = "l_Lake_Package_extraDepFacetConfig___lam__0___boxed" / 2;
-    fn pkg_insert(k: Obj, v: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_Package_initFacetConfigs_spec__0___redArg";
 }
 
 fn g(x: &'static lean_obj::ffi::Global<Obj>) -> Obj {
@@ -243,4 +241,14 @@ pub fn package_init_facet_configs() -> Obj {
 /// `Lake.initPackageFacetConfigs`: `Package.initFacetConfigs`.
 pub fn init_package_facet_configs() -> Obj {
     PKG_MAP.get().clone()
+}
+
+/// The group's `DNameMap.insert`.
+fn lib_insert(k: Obj, v: Obj, t: Obj) -> Obj {
+    crate::build::init_facets::dname_map_insert(k, v, t)
+}
+
+/// The group's `DNameMap.insert`.
+fn pkg_insert(k: Obj, v: Obj, t: Obj) -> Obj {
+    crate::build::init_facets::dname_map_insert(k, v, t)
 }
