@@ -1782,7 +1782,12 @@ fn after_simp(
     if slean_core::rt::options::get_bool(&opts, OPT_SIMP_TRACE.get(), false) {
         return trace_simp_call(meta(t), stx, stats.used_theorems());
     }
-    let lopts = orig::get_linter_options_at_eval_simp(t)?;
+    // `getLinterOptions` at `TacticM`: the core options with the environment's linter sets.
+    let lopts = {
+        use slean_core::rt::core_m::CoreOps as _;
+        let core = meta(t).inner();
+        slean_linter::sets::to_linter_options(&core.env(), core.options().clone())
+    };
     if slean_linter::entries::get_linter_value(orig::UNUSED_SIMP_ARGS.get(), &lopts) {
         t.with_ref_tactic(stx, |t| {
             warn_unused_simp_args(meta(t), simp_args, stats.used_theorems())

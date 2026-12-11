@@ -83,3 +83,31 @@ pub mod entries {
         super::insert_linter_set(inst, set_name, linter_names.into_obj())
     }
 }
+
+/// `o.toLinterOptions` (`Lean/Linter/Init.lean`) given the environment:
+/// `{ toOptions := o, linterSets := (linterSetsExt.getState env).merged }`.
+pub fn to_linter_options(
+    env: &LeanEnvironment,
+    o: lean_types::lean::data::options::Options,
+) -> lean_types::lean::linter::init::LinterOptions {
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::lean::linter::init::{
+        LinterOptions, LinterOptionsApi as _, LinterSetsState, LinterSetsStateApi as _,
+    };
+    let ext = PersistentEnvExtension::<Obj, Obj, LinterSetsState>::cast_ref(LINTER_SETS_EXT.get());
+    let mode = ext.to_env_extension().async_mode().clone();
+    // `Inhabited LinterSetsState`: `{ merged := {}, localEntries := #[] }`.
+    let inh = lean_types::init::prelude::Inhabited::mk(LinterSetsState::mk(
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj(),
+        lean_obj::LArray::new(),
+    ));
+    let st = lean_calls::lean::environment::get_state(
+        inh,
+        ext,
+        env.clone(),
+        &mode,
+        Name::anonymous(),
+        false,
+    );
+    LinterOptions::mk(o, st.merged().clone())
+}
