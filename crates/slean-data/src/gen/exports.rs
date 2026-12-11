@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3389b627a3a43278
+//! ports.txt fingerprint: dae417e4ae59cfda
 
 lean_obj::export! {
     module lean = "Lean";
@@ -9353,8 +9353,6 @@ lean_obj::export! {
         l_Lean_instMonadLCtxOfMonadLift(O, O, O, O) -> O; // Lean.instMonadLCtxOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
         l_Lean_instMonadLCtxOfMonadLift___redArg(O, O) -> O; // Lean.instMonadLCtxOfMonadLift._redArg def (TObject, TObject) : TObject
         l_Lean_mkLocalDeclEx___boxed(O, O, O, O, O) -> O; // Lean.mkLocalDeclEx (boxed)
-        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg def (Object, @& TObject) : Object
-        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg___boxed(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg (boxed)
         lean_local_ctx_find(O, O) -> O; // Lean.LocalContext.find? def (Object, TObject) : TObject
         lean_local_ctx_num_indices(O) -> O; // Lean.LocalContext.numIndices def (Object) : TObject
         lean_local_decl_binder_info(O) -> u8; // Lean.LocalDecl.binderInfoEx def (Object) : UInt8
@@ -13474,6 +13472,14 @@ lean_obj::export! {
         fn l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_1056614795____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
     global l_Lean_instToFormatName__lean = crate::data::options::inst_to_format_name;
+}
+
+lean_obj::export! {
+    pending lean_data_loption_pending;
+    port "Lean.instToStringLOption" = crate::data::l_option::inst_to_string_l_option {
+        fn l_Lean_instToStringLOption(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>) -> lean_types::init::data::to_string::basic::ToString<lean_types::lean::data::l_option::LOption<lean_obj::Obj>>;
+        red_arg l_Lean_instToStringLOption___redArg(x1);
+    }
 }
 
 lean_obj::export! {
