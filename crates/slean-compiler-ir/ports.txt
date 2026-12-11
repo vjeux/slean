@@ -527,3 +527,4 @@ _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashab
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Compiler = module

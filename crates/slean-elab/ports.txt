@@ -2084,6 +2084,12 @@ Lean.Elab.Command.instBEqAssertExists.beq = derived::lean_elab_command_inst_beq_
 Lean.Elab.Command.instBEqAssertExists = derived::lean_elab_command_inst_beq_assert_exists
 Lean.Elab.Command.instHashableAssertExists.hash = derived::lean_elab_command_inst_hashable_assert_exists_hash
 Lean.Elab.Command.instHashableAssertExists = derived::lean_elab_command_inst_hashable_assert_exists
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Elab.PreDefinition.PartialFixpoint = module
+Lean.Elab.PreDefinition.Structural = module
+Lean.Elab = module
+Lean.Elab.InfoTree = module
+Lean.Elab.ConfigEval = module
 Lean.Elab.instBEqComputeKind.beq = derived::lean_elab_inst_beq_compute_kind_beq
 Lean.Elab.instBEqComputeKind = derived::lean_elab_inst_beq_compute_kind
 Lean.Elab.instReprComputeKind.repr = derived::lean_elab_inst_repr_compute_kind_repr
