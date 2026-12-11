@@ -1566,3 +1566,26 @@ pub fn meta_throw_error<T>(
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }
+
+/// `addConstInfo stx n expectedType?` at `TermElabM`.
+pub fn term_add_const_info(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: &Syntax,
+    n: &Name,
+    expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
+) -> Result<(), Exception> {
+    use lean_types::lean::elab::info_tree::types::{
+        ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo, TermInfoApi,
+    };
+    let expr = term_mk_const_with_level_params(m, n)?;
+    let info = TermInfo::mk(
+        ElabInfo::mk(Name::anonymous(), stx.clone()),
+        lean_calls::lean::local_context::EMPTY.get().clone(),
+        expected_type,
+        expr,
+        false,
+        false,
+    );
+    crate::info_tree::main::push_info_leaf(m, Info::of_term_info(info));
+    Ok(())
+}

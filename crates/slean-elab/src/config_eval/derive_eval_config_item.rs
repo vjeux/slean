@@ -15,10 +15,15 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-lean_obj::import! {
-    /// `addConstInfo stx n expectedType?` at `TermElabM`, as compiled `addConstInfo'` specializes it.
-    fn add_const_info(m: &mut TermM<'_>, stx: Syntax, n: Name, expected: Obj) -> Result<Obj, Exception> =
-        "l_Lean_Elab_addConstInfo___at___00Lean_Elab_ConfigEval_addConstInfo_x27_spec__0"(stx, n, expected, m..6);
+/// `addConstInfo stx n expectedType?` at `TermElabM`.
+fn add_const_info(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    n: Name,
+    expected: Obj,
+) -> Result<Obj, Exception> {
+    crate::log::term_add_const_info(m, &stx, &n, lean_types::Option::from_obj(expected))
+        .map(|()| Obj::boxed(0))
 }
 
 lean_obj::global! {
@@ -1304,10 +1309,16 @@ fn mk_cmd(
     Ok(q.node(command("declaration"), vec![mods, def]))
 }
 
+/// `logErrorAt ref msg` at `CommandElabM`.
+fn log_error_at(
+    m: &mut lean_types::monad::CommandM<'_>,
+    r: Syntax,
+    msg: MessageData,
+) -> Result<Obj, Exception> {
+    crate::log::log_error_at(m, &r, msg).map(|()| Obj::boxed(0))
+}
+
 lean_obj::import! {
-    /// `logErrorAt ref msg` at `CommandElabM`, as compiled `defEvalConfigItem` specializes it.
-    fn log_error_at(m: &mut lean_types::monad::CommandM<'_>, r: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logErrorAt___at___00Lean_Elab_ConfigEval_defEvalConfigItem_spec__0"(r, msg, m..2);
     /// `realizeGlobalConstNoOverloadWithInfo id expectedType?` (CoreM).
     fn realize_global_const_no_overload_with_info(m: &mut lean_types::monad::CoreM<'_>, id: Syntax, expected: Obj) -> Result<Name, Exception> =
         "l_Lean_Elab_realizeGlobalConstNoOverloadWithInfo"(id, expected, m..2);
