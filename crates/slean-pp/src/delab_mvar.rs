@@ -510,3 +510,20 @@ pub mod entries {
         )?))
     }
 }
+
+lean_obj::import! {
+    /// `describeMVar mvarId lctxInitIndices fromDelayed` as a `MetaM` action.
+    pap fn describe_mvar_pap(mvar: Obj, init_indices: Obj, from_delayed: Obj) -> Closure = "l___private_Lean_PrettyPrinter_Delaborator_Metavariable_0__Lean_PrettyPrinter_Delaborator_describeMVar___boxed" / 8;
+}
+
+/// `mkDescribeMVar._lam_0` (src/Lean/PrettyPrinter/Delaborator/Metavariable.lean): `fun ppCtx =>
+/// ppCtx.runMetaM do describeMVar mvarId lctxInitIndices (fromDelayed := fromDelayed)`.
+pub fn mk_describe_mvar_lam_0(mvar: Obj, init_indices: Obj, from_delayed: u8, pp_ctx: Obj) -> Obj {
+    let x = describe_mvar_pap(mvar, init_indices, Obj::boxed(usize::from(from_delayed)));
+    let r = lean_calls::lean::meta::basic::run_meta_m::<LString>(
+        lean_types::lean::data::pp_context::PPContext::from_obj(pp_ctx),
+        x.into_obj(),
+    );
+    // an `IO` result: `EST.Out`
+    lean_obj::closure::est_out(r.map(|s| s.into_obj()).map_err(|e| e.into_obj()))
+}

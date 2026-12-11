@@ -652,3 +652,93 @@ pub mod entries_basic {
         throw_error(m, msg)
     }
 }
+
+/// Port entries of the lambdas src/Lean/PrettyPrinter.lean's lazy messages close over
+/// (`ofFormatWithInfosM`, `signature`), so their closures are native.
+pub mod lazy_lams {
+    use lean_obj::{LString, Obj, Value};
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::data::pp_context::PPContext;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::lean::util::pp_ext::FormatWithInfos;
+
+    lean_obj::import! {
+        /// `PrettyPrinter.ppSignature c` as a `MetaM` action.
+        pap fn pp_signature_pap(c: Obj) -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_ppSignature___boxed" / 6;
+    }
+
+    fn str_msg(s: &str) -> MessageData {
+        lean_calls::lean::message::string_to_message_data(LString::new(s))
+    }
+
+    /// `toMessageData (ex : IO.Error)`: `MessageData.ofFormat (format ex)`, its `toString` as text.
+    fn io_error_msg(e: lean_types::init::system::io_error::Error) -> MessageData {
+        lean_calls::lean::message::of_format(Format::text(
+            lean_calls::init::system::io_error::to_string(e),
+        ))
+    }
+
+    /// `ofFormatWithInfosM._lam_0`: `fun ctx => do match (← ctx.runMetaM fmt |>.toBaseIO) with
+    /// | .ok fmt => return .ofFormatWithInfos fmt | .error ex => return m!"[Error pretty printing:
+    /// {ex}]"`.
+    pub fn of_format_with_infos_m_lam_0(fmt: Obj, ctx: Obj) -> Obj {
+        match lean_calls::lean::meta::basic::run_meta_m::<FormatWithInfos>(
+            PPContext::from_obj(ctx),
+            fmt,
+        ) {
+            Ok(f) => MessageData::of_format_with_infos(f).into_obj(),
+            Err(e) => MessageData::compose(
+                MessageData::compose(str_msg("[Error pretty printing: "), io_error_msg(e)),
+                str_msg("]"),
+            )
+            .into_obj(),
+        }
+    }
+
+    /// `ofFormatWithInfosM._lam_1`: `MessageData.lazy`'s default `hasSyntheticSorry`, `fun _ =>
+    /// false`.
+    pub fn of_format_with_infos_m_lam_1(_mctx: &Obj) -> u8 {
+        0
+    }
+
+    /// `ofFormatWithInfosM._lam_2`: `MessageData.lazy`'s default `onMissingContext`, `fun _ =>
+    /// pure (.ofFormat "(invalid MessageData.lazy, missing context)")`.
+    pub fn of_format_with_infos_m_lam_2(_x: Obj) -> Obj {
+        lean_calls::lean::message::of_format(Format::text(LString::new(
+            "(invalid MessageData.lazy, missing context)",
+        )))
+        .into_obj()
+    }
+
+    /// `signature._lam_0`: `fun ctx => do match (← ctx.runMetaM (PrettyPrinter.ppSignature c)
+    /// |>.toBaseIO) with | .ok fmt => return .ofFormatWithInfos fmt | .error ex => return
+    /// m!"[Error pretty printing signature: {ex}]{Format.line}{c}"`.
+    pub fn signature_lam_0(c: Obj, ctx: Obj) -> Obj {
+        let x = pp_signature_pap(c.clone());
+        match lean_calls::lean::meta::basic::run_meta_m::<FormatWithInfos>(
+            PPContext::from_obj(ctx),
+            x.into_obj(),
+        ) {
+            Ok(f) => MessageData::of_format_with_infos(f).into_obj(),
+            Err(e) => {
+                let comp = MessageData::compose;
+                comp(
+                    comp(
+                        comp(
+                            comp(
+                                str_msg("[Error pretty printing signature: "),
+                                io_error_msg(e),
+                            ),
+                            str_msg("]"),
+                        ),
+                        lean_calls::lean::message::of_format(Format::line()),
+                    ),
+                    lean_calls::lean::message::of_name(lean_types::init::prelude::Name::from_obj(
+                        c,
+                    )),
+                )
+                .into_obj()
+            }
+        }
+    }
+}

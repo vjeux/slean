@@ -1614,3 +1614,10 @@ pub fn pp_delab_level(
         find_level_index_pap(mctx.into_obj()).into_obj(),
     ))
 }
+
+/// `addDelabTermInfo._lam_0` (src/Lean/PrettyPrinter/Delaborator/Basic.lean): `fun _ => pure s`,
+/// the documentation closure made of `docString?`.
+pub fn add_delab_term_info_lam_0(s: Obj, _pp_ctx: &Obj) -> Obj {
+    // an `IO` result: `EST.Out`
+    lean_obj::closure::est_out(Ok(s))
+}
