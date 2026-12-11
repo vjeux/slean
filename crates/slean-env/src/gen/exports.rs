@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0d7d6d41762ab442
+//! ports.txt fingerprint: 430f2747095176e5
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2213,12 +2213,6 @@ lean_obj::export! {
         l_Lean_instMonadRecDepthStateRefT_x27OfMonad(O, O, O, O, O) -> O; // Lean.instMonadRecDepthStateRefT'OfMonad def (Erased, Erased, Erased, @& Object, Object) : Object
         l_Lean_instMonadRecDepthStateRefT_x27OfMonad___boxed(O, O, O, O, O) -> O; // Lean.instMonadRecDepthStateRefT'OfMonad (boxed)
         l_Lean_instMonadRecDepthStateRefT_x27OfMonad___redArg(O) -> O; // Lean.instMonadRecDepthStateRefT'OfMonad._redArg def (Object) : Object
-        l_Lean_mkUnknownIdentifierMessage(O, O, O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessage def (Erased, Object, Object, @& Object, Object, TObject) : TObject
-        l_Lean_mkUnknownIdentifierMessageCore(O, O, O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessageCore def (Erased, Object, Object, @& Object, Object, TObject) : TObject
-        l_Lean_mkUnknownIdentifierMessageCore___boxed(O, O, O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessageCore (boxed)
-        l_Lean_mkUnknownIdentifierMessageCore___redArg(O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessageCore._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_mkUnknownIdentifierMessage___boxed(O, O, O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessage (boxed)
-        l_Lean_mkUnknownIdentifierMessage___redArg(O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessage._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_withIncRecDepth(O, O, O, O, O, O) -> O; // Lean.withIncRecDepth def (Erased, Erased, Object, Object, Object, TObject) : TObject
         l_Lean_withIncRecDepth___redArg(O, O, O, O) -> O; // Lean.withIncRecDepth._redArg def (Object, Object, Object, TObject) : TObject
     ];
@@ -2241,6 +2235,16 @@ lean_obj::export! {
         fn l_Lean_throwInterruptException(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: &lean_types::lean::data::options::MonadOptions<lean_obj::Obj>) -> lean_obj::Obj;
         boxed l_Lean_throwInterruptException___boxed;
         red_arg l_Lean_throwInterruptException___redArg(x3);
+    }
+    port "Lean.mkUnknownIdentifierMessageCore" = crate::exception::mk_unknown_identifier_message_core {
+        fn l_Lean_mkUnknownIdentifierMessageCore(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: &lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::message::MessageData, x5: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lean_mkUnknownIdentifierMessageCore___boxed;
+        red_arg l_Lean_mkUnknownIdentifierMessageCore___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.mkUnknownIdentifierMessage" = crate::exception::mk_unknown_identifier_message {
+        fn l_Lean_mkUnknownIdentifierMessage(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: &lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::message::MessageData, x5: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lean_mkUnknownIdentifierMessage___boxed;
+        red_arg l_Lean_mkUnknownIdentifierMessage___redArg(x1, x2, x4, x5);
     }
     port "Lean.throwMaxRecDepthAt" = crate::exception::throw_max_rec_depth_at {
         fn l_Lean_throwMaxRecDepthAt(x0: _ O, x1: _ O, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::init::prelude::Syntax) -> lean_obj::Obj;

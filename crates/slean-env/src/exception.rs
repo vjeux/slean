@@ -353,13 +353,7 @@ pub fn throw_unknown_identifier_at(
     decl_hint: lean_types::init::prelude::Name,
 ) -> lean_obj::Obj {
     let d = slean_data::monad::Dict::new(&monad);
-    let m = lean_calls::lean::exception::mk_unknown_identifier_message(
-        monad.clone(),
-        menv,
-        &inst,
-        msg,
-        decl_hint,
-    );
+    let m = mk_unknown_identifier_message(monad.clone(), menv, &inst, msg, decl_hint);
     d.bind_with(
         m,
         vec![monad.into_obj(), inst.into_obj(), r#ref.into_obj()],
@@ -439,4 +433,57 @@ pub fn throw_max_rec_depth_at(
     let ex = slean_core::rt::core_m::max_rec_depth_error(r#ref);
     lean_obj::closure::Closure::cast_ref(inst.to_monad_except_of().throw())
         .apply2(lean_obj::Obj::boxed(0), ex.into_obj())
+}
+
+/// `mkUnknownIdentifierMessageCore msg declHint`: `msg`, with slean-core's note when `declHint` is
+/// a declaration the exporting view hides (private, or imported privately).
+pub fn mk_unknown_identifier_message_core(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    _inst: &lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    msg: lean_types::lean::message::MessageData,
+    decl_hint: lean_types::init::prelude::Name,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::lean::environment::MonadEnvApi;
+    let d = slean_data::monad::Dict::new(&monad);
+    let get_env = menv.get_env().clone();
+    d.bind_with(
+        get_env,
+        vec![monad.into_obj(), msg.into_obj(), decl_hint.into_obj()],
+        |c, env| {
+            let m = slean_core::rt::monad_env::mk_unknown_identifier_message_core(
+                &lean_types::lean::environment::LeanEnvironment::from_obj(env),
+                lean_types::lean::message::MessageData::from_obj(c[1].clone()),
+                lean_types::init::prelude::Name::cast_ref(&c[2]),
+            );
+            slean_data::monad::Dict::new(lean_types::init::prelude::Monad::cast_ref(&c[0]))
+                .pure(m.into_obj())
+        },
+    )
+}
+
+/// `mkUnknownIdentifierMessage msg declHint`: [`mk_unknown_identifier_message_core`]'s message,
+/// tagged `unknownIdentifierMessageTag`.
+pub fn mk_unknown_identifier_message(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst: &lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    msg: lean_types::lean::message::MessageData,
+    decl_hint: lean_types::init::prelude::Name,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let d = slean_data::monad::Dict::new(&monad);
+    let m = mk_unknown_identifier_message_core(monad.clone(), menv, inst, msg, decl_hint);
+    d.bind_with(m, vec![monad.into_obj()], |c, msg| {
+        use lean_types::lean::message::MessageDataApi;
+        let tagged = lean_types::lean::message::MessageData::tagged(
+            lean_types::init::prelude::Name::from_obj(
+                crate::globals::unknown_identifier_message_tag(),
+            ),
+            lean_types::lean::message::MessageData::from_obj(msg),
+        );
+        slean_data::monad::Dict::new(lean_types::init::prelude::Monad::cast_ref(&c[0]))
+            .pure(tagged.into_obj())
+    })
 }

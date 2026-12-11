@@ -43,7 +43,7 @@ fn str_msg(s: &str) -> MessageData {
 
 /// `mkUnknownIdentifierMessageCore msg declHint`: `msg` with a note when `declHint` is a
 /// declaration hidden by the exporting view (private, or imported privately).
-fn mk_unknown_identifier_message_core(
+pub fn mk_unknown_identifier_message_core(
     env: &LeanEnvironment,
     msg: MessageData,
     hint: &Name,
