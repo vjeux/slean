@@ -7,6 +7,8 @@
 //! Lean.Meta.Tactic.LibrarySearch Lean.Meta.Tactic.NormCast Lean.Meta.Tactic.Rewrites
 //! Lean.Meta.Tactic.SolveByElim Lean.Meta.Tactic.SplitIf Lean.Meta.Tactic.Subst
 
+#[allow(unused_imports)]
+use slean_meta::startup::*;
 slean_data::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "AC", "Main"];
     namespace ["Lean", "Meta", "AC"];
@@ -134,94 +136,6 @@ pub fn init_fn_rewrites_ref_1824551397()
 
 // ---- Extensions (their descriptors and initial states are global, so built `Shared`) ----
 
-/// `registerEnvExtension (pure initial) (asyncMode := mode) (logWrites := log_writes)` with
-/// `name := decl_name%` and no replay: the `IO` action returning `initial`, as the `initFn`'s
-/// `_lam_0` pap is.
-#[allow(dead_code)]
-fn register_pure_env_extension(
-    initial: lean_obj::Obj,
-    name: lean_types::init::prelude::Name,
-    mode: lean_types::lean::environment::AsyncMode,
-    log_writes: bool,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    let initial = lean_obj::Shared::new(initial).into_inner();
-    let mk_initial = lean_obj::closure::Closure::from_fn_with(vec![initial], 1, |caps, _world| {
-        lean_obj::closure::est_out(Ok(caps[0].clone()))
-    });
-    lean_calls::lean::environment::register_env_extension::<lean_obj::Obj>(
-        lean_obj::Shared::new(lean_obj::Value::into_obj(mk_initial)).into_inner(),
-        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
-        mode,
-        lean_obj::Shared::new(name).into_inner(),
-        false,
-        log_writes,
-    )
-    .map(lean_obj::Value::into_obj)
-}
-
-/// `mkTagDeclarationExtension name (asyncMode := mode)` (no `logWrites`).
-#[allow(dead_code)]
-fn mk_tag_declaration_extension(
-    name: lean_types::init::prelude::Name,
-    mode: lean_types::lean::environment::AsyncMode,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::env_extension::mk_tag_declaration_extension(
-        lean_obj::Shared::new(name).into_inner(),
-        mode,
-        false,
-    )
-}
-
-/// `mkMapDeclarationExtension name` (`asyncMode := .async .mainEnv`, no `logWrites`) with this
-/// `exportEntriesFn : Environment → NameMap α → OLeanEntries (Array (Name × α))`.
-#[allow(dead_code)]
-fn mk_map_declaration_extension(
-    name: lean_types::init::prelude::Name,
-    export_entries: impl Fn(lean_obj::Obj, &lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
-    let f = lean_obj::closure::Closure::from_fn_with(vec![], 2, move |_, args| {
-        let mut it = args.into_iter();
-        let env = it.next().expect("the environment");
-        let s = it.next().expect("the map");
-        export_entries(env, &s)
-    });
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<lean_obj::Obj>(
-        lean_obj::Shared::new(name).into_inner(),
-        AsyncMode::r#async(AsyncBranch::MainEnv),
-        false,
-        lean_obj::Shared::new(lean_obj::Value::into_obj(f)).into_inner(),
-    )
-    .map(lean_obj::Value::into_obj)
-}
-
-/// `_private.<module>.0.<name>`: a private declaration's name, multi-threaded.
-#[allow(dead_code)]
-fn private_name(module: &[&str], name: &[&str]) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::{Name, NameApi as _};
-    let mut n = Name::str(Name::anonymous(), lean_obj::LString::new("_private"));
-    for p in module {
-        n = Name::str(n, lean_obj::LString::new(p));
-    }
-    n = Name::num(n, lean_obj::Nat::from_u64(0));
-    for p in name {
-        n = Name::str(n, lean_obj::LString::new(p));
-    }
-    lean_obj::Shared::new(n).into_inner()
-}
-
-/// The empty `PHashMap` (`{}`: an entries root of 32 nulls).
-#[allow(dead_code)]
-fn empty_phash_map() -> lean_obj::Obj {
-    use lean_containers::PersistentHashMapExt as _;
-    lean_obj::Value::into_obj(
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-            lean_types::init::prelude::Name,
-            lean_obj::Obj,
-        >::empty(),
-    )
-}
-
 /// `builtin_initialize funIndInfoExt : MapDeclarationExtension FunIndInfo ←
 /// mkMapDeclarationExtension` (Lean.Meta.Tactic.FunIndInfo; the default `exportEntriesFn`): its
 /// `initFn`.
@@ -231,62 +145,6 @@ pub fn init_fn_fun_ind_info_ext() -> Result<lean_obj::Obj, lean_types::init::sys
         slean_core::rt::names::name(&["Lean", "Meta", "funIndInfoExt"]),
         |env, s| slean_meta::eqns_startup::init_fn_eqn_options_ext_lam_0(env, s),
     )
-}
-
-/// `registerSimpleScopedEnvExtension { name, addEntry, initial, finalizeImport, exportEntry? }`
-/// (`trackGen`/`logWrites` false, no `entryDecl?`). The closures are Rust: the extension object
-/// holds them (global, so the descriptor is `Shared`); the environment holds only states.
-#[allow(dead_code)]
-fn register_simple_scoped_env_extension(
-    name: lean_types::init::prelude::Name,
-    add_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-    initial: lean_obj::Obj,
-    finalize_import: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-    export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_obj::Value as _;
-    use lean_obj::closure::Closure;
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
-    let add = Closure::from_fn_with(vec![], 2, move |_, args| {
-        let mut it = args.into_iter();
-        let s = it.next().expect("the state");
-        let e = it.next().expect("the entry");
-        add_entry(s, e)
-    });
-    let fin = Closure::from_fn_with(vec![], 1, move |_, args| {
-        finalize_import(args.into_iter().next().expect("the state"))
-    });
-    let export = Closure::from_fn_with(vec![], 2, move |_, args| {
-        let mut it = args.into_iter();
-        let env = it.next().expect("the environment");
-        let e = it.next().expect("the entry");
-        export_entry(env, e)
-    });
-    let descr = SimpleScopedEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj>::mk(
-        name,
-        add.into_obj(),
-        initial,
-        fin.into_obj(),
-        export.into_obj(),
-        false,
-        false,
-        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
-    );
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension::<
-        lean_obj::Obj,
-        lean_obj::Obj,
-    >(lean_obj::Shared::new(descr).into_inner())
-}
-
-/// `exportEntry?`'s default, `fun _ a => .uniform (some a)`.
-#[allow(dead_code)]
-fn export_uniform(_env: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
-    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
-    let some = <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::some(a)
-        .into_obj();
-    OLeanEntries::<lean_obj::Obj>::mk(some.clone(), some.clone(), some).into_obj()
 }
 
 /// `builtin_initialize customEliminatorExt : SimpleScopedEnvExtension CustomEliminator
@@ -352,67 +210,6 @@ pub fn init_fn_symm_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_
 // `erase` are exported functions (their `initFn` lambdas' entries, the compiled closures' hoisted
 // constants among their arguments) and the registration holds paps of their symbols, never Rust
 // closures (an external object in the environment keeps the heap image from saving).
-
-type CoreR<T> = Result<T, lean_types::lean::exception::Exception>;
-
-/// `MetaM.run' x` (the default context and state).
-fn run_meta<T>(
-    c: &mut lean_types::monad::CoreM<'_>,
-    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> CoreR<T>,
-) -> CoreR<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
-}
-
-/// `registerBuiltinAttribute { ref, name, descr, applicationTime, add, erase }`.
-fn register_builtin_attribute(
-    r#ref: lean_types::init::prelude::Name,
-    name: lean_types::init::prelude::Name,
-    descr: &str,
-    time: lean_types::lean::attributes::AttributeApplicationTime,
-    add: lean_obj::closure::Closure,
-    erase: lean_obj::closure::Closure,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_obj::Value as _;
-    use lean_types::lean::attributes::{
-        AttributeImpl, AttributeImplApi as _, AttributeImplCore, AttributeImplCoreApi as _,
-    };
-    let core = AttributeImplCore::mk(r#ref, name, lean_obj::LString::new(descr), time);
-    let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
-    lean_calls::lean::attributes::register_builtin_attribute(
-        lean_obj::Shared::new(attr).into_inner(),
-    )
-    .map(lean_obj::Value::into_obj)
-}
-
-/// The default `erase` of an attribute named `attr` (a captured argument):
-/// ``throwError m!"Attribute `[{attr}]` cannot be erased"`` at `AttrM`.
-fn attr_cannot_be_erased(
-    c: &mut lean_types::monad::CoreM<'_>,
-    attr: &lean_obj::Obj,
-) -> CoreR<lean_obj::Obj> {
-    use lean_obj::Value as _;
-    use lean_types::lean::exception::ExceptionApi as _;
-    use slean_core::rt::trace::TraceM as _;
-    let msg = slean_core::m!(
-        "Attribute `[",
-        lean_calls::lean::message::of_name(lean_types::init::prelude::Name::cast_ref(attr).clone()),
-        "]` cannot be erased"
-    );
-    let r = slean_core::rt::core_m::CoreOps::ref_(c);
-    let msg = c.add_message_context(msg)?;
-    Err(lean_types::lean::exception::Exception::error(r, msg))
-}
 
 /// Symm's `symm` attribute's `add` (`_lam_0`; the first two arguments are hoisted constants):
 /// at `MetaM.run'`, the declaration's type a lemma `x ∼ y → y ∼ x` (its conclusion reduced),

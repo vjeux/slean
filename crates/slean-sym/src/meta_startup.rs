@@ -4,6 +4,8 @@
 //! (tactics, compiler-ir's Meta startup slice, each module's owner agreed). Modules:
 //! Lean.Meta.Tactic.BVDecide.Attr
 
+#[allow(unused_imports)]
+use slean_meta::startup::*;
 slean_data::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "BVDecide", "Attr"];
     namespace ["Lean", "Meta", "Tactic", "BVDecide"];
@@ -35,52 +37,6 @@ pub fn init_fn_int_to_bit_vec_meta_simp_attr()
 
 // ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
 // Rust closures, built `Shared`.
-
-type CoreR<T> = Result<T, lean_types::lean::exception::Exception>;
-
-/// `registerReservedNameAction act` (`act : Name → CoreM Bool`).
-#[allow(dead_code)]
-fn register_reserved_name_action(
-    act: impl Fn(&mut lean_types::monad::CoreM<'_>, lean_types::init::prelude::Name) -> CoreR<bool>
-    + Send
-    + Sync
-    + 'static,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_obj::Value as _;
-    let c = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
-        vec![],
-        1,
-        move |c, _, mut args| {
-            let n = lean_types::init::prelude::Name::from_obj(args.pop().expect("the name"));
-            act(c, n)
-                .map(|b| lean_obj::Obj::boxed(b as usize))
-                .map_err(lean_obj::Value::into_obj)
-        },
-    );
-    lean_calls::lean::reserved_name_action::register_reserved_name_action(
-        lean_obj::Shared::new(c.into_obj()).into_inner(),
-    )
-}
-
-/// `MetaM.run' x` (the default context and state).
-#[allow(dead_code)]
-fn run_meta<T>(
-    c: &mut lean_types::monad::CoreM<'_>,
-    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> CoreR<T>,
-) -> CoreR<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
-}
 
 const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 
