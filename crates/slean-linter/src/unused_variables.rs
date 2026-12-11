@@ -624,24 +624,16 @@ pub mod entries {
 // The linter (`unusedVariables._lam_0`, its `run`)
 
 mod run_imports {
+    pub use crate::rt_helpers::{get_linter_options, log_lint, to_linter_options};
     use lean_types::lean::exception::Exception;
     use lean_types::monad::CommandM;
     lean_obj::import! {
-        /// `getLinterOptions` at `CommandElabM`, as compiled `unusedVariables` specializes it.
-        pub fn get_linter_options(m: &mut CommandM<'_>) -> Result<lean_types::lean::linter::init::LinterOptions, Exception> =
-            "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__1"(m..2);
-        /// `Options.toLinterOptions` at `CommandElabM`, as compiled `unusedVariables` specializes it.
-        pub fn to_linter_options(m: &mut CommandM<'_>, o: lean_types::lean::data::options::Options) -> Result<lean_types::lean::linter::init::LinterOptions, Exception> =
-            "l_Lean_Options_toLinterOptions___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__5"(o, m..2);
         /// `collectMacroExpansions? range tree` at `CommandElabM`.
         pub fn collect_macro_expansions(m: &mut CommandM<'_>, range: lean_types::lean::syntax::Range, tree: lean_types::lean::elab::info_tree::types::InfoTree) -> Result<lean_types::Option<lean_types::List<lean_types::lean::elab::info_tree::types::MacroExpansionInfo>>, Exception> =
             "l_Lean_Linter_collectMacroExpansions_x3f___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__7"(range, tree, m..2);
         /// `getUnusedVariablesIgnoreFns`.
         pub fn get_ignore_fns(m: &mut CommandM<'_>) -> Result<lean_obj::LArray<lean_obj::Obj>, Exception> =
             "l_Lean_Linter_getUnusedVariablesIgnoreFns"(m..2);
-        /// `logLint` at `CommandElabM`, as compiled `unusedVariables` specializes it.
-        pub fn log_lint(m: &mut CommandM<'_>, opt: lean_obj::Obj, stx: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, Exception> =
-            "l_Lean_Linter_logLint___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__16"(opt, stx, msg, m..2);
         /// `liftCoreM x` at `CommandElabM`.
         pub fn lift_core_m(m: &mut CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> =
             "l_Lean_Elab_Command_liftCoreM___redArg"(x, m..2);
