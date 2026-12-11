@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Linter/Extra/UnusedDecidableInType.lean` (Copyright Lean FRO,
 //! Apache 2.0) on lean-obj's safe API: the off-by-default `linter.extra.unusedDecidableInType`,
 //! which flags theorems taking `Decidable*` instances their statement does not use. The pure
-//! binder analyses, the theorem collection, the messages and the linter body are ported; the
-//! telescope-based usage analysis (`onUnusedInstancesWhere`) stays compiled.
+//! binder analyses, the theorem collection, the messages, the telescope-based usage analysis
+//! (`onUnusedInstancesWhere`, `collectUnnecessaryInstanceBinderIdxsWhere`) and the linter body.
 
 #![forbid(unsafe_code)]
 
@@ -30,26 +30,62 @@ fn name(parts: &[&str]) -> Name {
 }
 
 lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `unusedDecidableInTypeLinter` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter_spec__0"(m..2);
-    /// `getInfoTrees` at `CommandElabM`, as compiled `unusedDecidableInTypeLinter` specializes it.
-    fn get_info_trees(m: &mut CommandM<'_>) -> Result<PersistentArray<InfoTree>, Exception> =
-        "l_Lean_Elab_getInfoTrees___at___00Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter_spec__1"(m..2);
     /// `liftTermElabM x` at `CommandElabM`.
     fn lift_term_elab_m(m: &mut CommandM<'_>, x: Obj) -> Result<Obj, Exception> =
         "l_Lean_Elab_Command_liftTermElabM___redArg"(x, m..2);
-    /// `onUnusedInstancesWhere decl p logOnUnused` (private, `TermElabM`).
-    fn on_unused_instances_where(m: &mut TermM<'_>, decl: ConstantVal, p: Obj, log_on_unused: Obj) -> Result<Obj, Exception> =
-        "l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_onUnusedInstancesWhere"(decl, p, log_on_unused, m..6);
-    /// `logLintIf` at `TermElabM`, as compiled `unusedDecidableInTypeLinter` specializes it.
-    fn log_lint_if(m: &mut TermM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLintIf___at___00Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter_spec__2"(opt, stx, msg, m..6);
     /// `getDeclsByBody t`.
     fn get_decls_by_body(t: InfoTree) -> lean_types::List<Name> = "l_Lean_Linter_getDeclsByBody";
-    /// `isDecidableVariant` as a predicate closure.
-    pap fn is_decidable_variant_pap() -> Closure =
-        "l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_isDecidableVariant___boxed" / 1;
+}
+
+/// A generic action (built over the monad's instances) run on the handle.
+fn run_action<H: lean_obj::monad::MonadHandle, T: Value>(m: &mut H, act: Obj) -> R<T> {
+    Closure::from_obj(act)
+        .call(m, Vec::new())
+        .map(Value::from_obj)
+        .map_err(Value::from_obj)
+}
+
+/// `getLinterOptions` at `CommandElabM`.
+fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
+    use lean_calls::lean::elab::command as cmd;
+    let act = lean_calls::lean::linter::init::get_linter_options::<Obj>(
+        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone(),
+    );
+    run_action(m, act)
+}
+
+/// `getInfoTrees` at `CommandElabM`.
+fn get_info_trees(m: &mut CommandM<'_>) -> R<PersistentArray<InfoTree>> {
+    use lean_calls::lean::elab::command as cmd;
+    let act = lean_calls::lean::elab::info_tree::main::get_info_trees::<Obj>(
+        cmd::INST_MONAD_INFO_TREE_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+    );
+    run_action(m, act)
+}
+
+/// `logLintIf linterOption stx msg` at `TermElabM`: TermElabM's instances are MetaM's lifted, so
+/// the generic function runs over MetaM's on the inner handle.
+fn log_lint_if(m: &mut TermM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> R<Obj> {
+    let act = lean_calls::lean::linter::init::log_lint_if::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        slean_meta::inst_globals::monad_log_meta_m(),
+        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
+            .get()
+            .clone(),
+        slean_meta::inst_globals::monad_options_meta_m(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        Value::from_obj(opt),
+        stx,
+        msg,
+    );
+    run_action(m.inner_mut(), act)
 }
 
 lean_obj::global! {
@@ -245,6 +281,164 @@ pub fn unused_instances_msg(decl_name: Name, params: &[Obj]) -> MessageData {
     MessageData::compose(m0, list)
 }
 
+/// `collectFVarsOutsideOfProofs e` (private, `StateRefT FVarIdSet MetaM`): the free variables
+/// of `e` outside proofs, into `set` (`Meta.forEachExpr'`; a subterm without free variables, a
+/// `sorry` or a proof is not entered, and a free variable is recorded, not entered).
+fn collect_fvars_outside_of_proofs(
+    m: &mut slean_meta::basic::MetaM<'_>,
+    e: &Expr,
+    set: &mut Vec<Name>,
+) -> R<()> {
+    slean_meta::for_each_expr::for_each_expr_prime(m, e, &mut |m, sub| {
+        use lean_types::expr_data::ExprDataApi as _;
+        if !(sub.has_fvar() && !slean_data::util::sorry::is_sorry(sub)) {
+            return Ok(false);
+        }
+        if slean_meta::infer_type::is_proof(m, sub)? {
+            return Ok(false);
+        }
+        if let ExprView::Fvar { fvar_id } = sub.view() {
+            let n = fvar_id.name().clone();
+            if !set.contains(&n) {
+                set.push(n);
+            }
+            return Ok(false);
+        }
+        Ok(true)
+    })
+}
+
+/// `InstanceOfConcern`: an instance binder's free variable and its index.
+struct InstanceOfConcern {
+    fvar_id: Name,
+    idx: usize,
+}
+
+/// `collectUnnecessaryInstanceBinderIdxsWhere.go e currentBinderIdx currentFVars`: instance
+/// binders satisfying `p` enter a telescope (their free variables tracked), the other binders and
+/// `let`s are instantiated with `sorry`, and every domain, `let` type and the final body record
+/// the free variables they use outside proofs.
+fn collect_go(
+    m: &mut slean_meta::basic::MetaM<'_>,
+    p: &dyn Fn(&Expr) -> bool,
+    e: Expr,
+    idx: usize,
+    mut fvars: Vec<InstanceOfConcern>,
+    set: &mut Vec<Name>,
+) -> R<Vec<InstanceOfConcern>> {
+    use slean_meta::basic::MetaOps as _;
+    let e = cleanup(&e);
+    match e.view() {
+        ExprView::ForallE {
+            binder_type,
+            body,
+            binder_info,
+            ..
+        } => {
+            collect_fvars_outside_of_proofs(m, binder_type, set)?;
+            if binder_info == BinderInfo::InstImplicit && p(binder_type) {
+                m.forall_telescope_reducing_aux(e.clone(), Some(1), false, false, |m, xs, b| {
+                    let fvar_id = match xs.first().map(|x| x.view()) {
+                        Some(ExprView::Fvar { fvar_id }) => fvar_id.name().clone(),
+                        _ => unreachable!("forallBoundedTelescope enters the one binder"),
+                    };
+                    fvars.push(InstanceOfConcern { fvar_id, idx });
+                    collect_go(m, p, b, idx + 1, fvars, set)
+                })
+            } else {
+                let sorry = slean_meta::sorry::mk_sorry(m, binder_type.clone(), false)?;
+                let e = lean_calls::lean::expr::instantiate1(body, &sorry);
+                collect_go(m, p, e, idx + 1, fvars, set)
+            }
+        }
+        ExprView::LetE { r#type, body, .. } => {
+            collect_fvars_outside_of_proofs(m, r#type, set)?;
+            let sorry = slean_meta::sorry::mk_sorry(m, r#type.clone(), false)?;
+            let e = lean_calls::lean::expr::instantiate1(body, &sorry);
+            collect_go(m, p, e, idx, fvars, set)
+        }
+        _ => {
+            collect_fvars_outside_of_proofs(m, &e, set)?;
+            Ok(fvars)
+        }
+    }
+}
+
+/// `collectUnnecessaryInstanceBinderIdxsWhere p e` (private): the indices, ascending, of the
+/// instance binders satisfying `p` that the rest of the type uses only inside proofs.
+pub fn collect_unnecessary_instance_binder_idxs_where(
+    m: &mut slean_meta::basic::MetaM<'_>,
+    p: &dyn Fn(&Expr) -> bool,
+    e: &Expr,
+) -> R<Vec<usize>> {
+    let mut set = Vec::new();
+    let instances = collect_go(m, p, e.clone(), 0, Vec::new(), &mut set)?;
+    Ok(instances
+        .into_iter()
+        .filter(|i| !set.contains(&i.fvar_id))
+        .map(|i| i.idx)
+        .collect())
+}
+
+/// `onUnusedInstancesWhere decl p logOnUnused` (private, `TermElabM`): the unnecessary instance
+/// binders of `decl`'s type satisfying `p`; when there are some and the type has no `sorry`,
+/// `logOnUnused` of their parameters (free variable and type in the telescope over the binders
+/// up to the last one, annotations cleaned up; `appearsInTypeProof` when the type mentions the
+/// binder at all).
+pub fn on_unused_instances_where(
+    tm: &mut TermM<'_>,
+    decl: &ConstantVal,
+    p: &dyn Fn(&Expr) -> bool,
+    log_on_unused: &Obj,
+) -> R<()> {
+    use lean_types::lean::linter::extra::unused_decidable_in_type::{Parameter, ParameterApi as _};
+    use slean_meta::basic::MetaOps as _;
+    let ty = decl.r#type().clone();
+    let unused = collect_unnecessary_instance_binder_idxs_where(tm.inner_mut(), p, &ty)?;
+    let Some(&max_idx) = unused.last() else {
+        return Ok(());
+    };
+    if slean_data::util::sorry::has_sorry(&ty) {
+        return Ok(());
+    }
+    // `forallBoundedTelescope decl.type (some (maxIdx + 1)) (cleanupAnnotations := true)`: the
+    // continuation runs in TermElabM under the telescope's Meta context.
+    let (tctx, xs) = tm.inner_mut().forall_telescope_reducing_aux(
+        ty.clone(),
+        Some(max_idx + 1),
+        false,
+        true,
+        |mm, xs, _| Ok((mm.ctx().clone(), xs.to_vec())),
+    )?;
+    tm.with_inner(
+        |meta| meta.rebind(&tctx),
+        |tm| {
+            let everywhere =
+                get_unused_forall_instance_binder_idxs_where_go(p, &ty, Nat::small(0), Vec::new());
+            let mut params = Vec::with_capacity(unused.len());
+            for &idx in &unused {
+                let fvar = xs.get(idx).cloned();
+                let ty_q = match &fvar {
+                    Some(f) => Some(tm.inner_mut().infer_type(f.clone())?),
+                    None => None,
+                };
+                let nidx = Nat::small(idx);
+                let appears = !everywhere.contains(&nidx);
+                params.push(Parameter::mk(
+                    lean_types::Option::from_option(fvar),
+                    lean_types::Option::from_option(ty_q),
+                    nidx,
+                    appears,
+                ));
+            }
+            Closure::cast_ref(log_on_unused)
+                .call(tm, vec![LArray::from_vec(params).into_obj()])
+                .map(drop)
+                .map_err(Value::from_obj)
+        },
+    )
+}
+
 /// `unusedDecidableInTypeLinter.run`'s body (`unusedDecidableInTypeLinter._lam_0`).
 pub fn run(m: &mut CommandM<'_>) -> R<()> {
     use lean_types::lean::elab::command::StateApi as _;
@@ -323,13 +517,8 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                                 .map_err(|e| e.into_obj())
                         },
                     );
-                    on_unused_instances_where(
-                        tm,
-                        thm.clone(),
-                        is_decidable_variant_pap().into_obj(),
-                        log.into_obj(),
-                    )
-                    .map_err(|e| e.into_obj())?;
+                    on_unused_instances_where(tm, thm, &is_decidable_variant, &log.into_obj())
+                        .map_err(|e| e.into_obj())?;
                 }
                 Ok(Obj::boxed(0))
             },
@@ -342,6 +531,30 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
 /// Port entries of the unused-`Decidable` linter.
 pub mod entries {
     use super::*;
+
+    /// `onUnusedInstancesWhere decl p logOnUnused` (private, `TermElabM`).
+    pub fn on_unused_instances_where(
+        m: &mut TermM<'_>,
+        decl: ConstantVal,
+        p: Obj,
+        log_on_unused: Obj,
+    ) -> R<()> {
+        super::on_unused_instances_where(m, &decl, &pred_expr(&p), &log_on_unused)
+    }
+
+    /// `collectUnnecessaryInstanceBinderIdxsWhere p e` (private, `MetaM`).
+    pub fn collect_unnecessary_instance_binder_idxs_where(
+        m: &mut slean_meta::basic::MetaM<'_>,
+        p: Obj,
+        e: Expr,
+    ) -> R<LArray<Nat>> {
+        Ok(LArray::from_vec(
+            super::collect_unnecessary_instance_binder_idxs_where(m, &pred_expr(&p), &e)?
+                .into_iter()
+                .map(Nat::small)
+                .collect(),
+        ))
+    }
 
     fn pred_name(p: &Obj) -> impl Fn(&Name) -> bool + '_ {
         move |n: &Name| {

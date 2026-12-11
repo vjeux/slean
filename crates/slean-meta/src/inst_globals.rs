@@ -536,7 +536,7 @@ pub fn inst_monad_meta_m() -> lean_types::init::prelude::Monad<Obj> {
 
 /// MetaM's `MonadOptions`, as `inferInstance` finds it: lifted twice
 /// (`instMonadOptionsOfMonadLift`) from CoreM's, through StateRefT's and ReaderT's `MonadLift`.
-fn monad_options_meta_m() -> lean_types::lean::data::options::MonadOptions<Obj> {
+pub fn monad_options_meta_m() -> lean_types::lean::data::options::MonadOptions<Obj> {
     let erased = || Obj::boxed(0);
     let core = lc::core_m::INST_MONAD_OPTIONS_CORE_M.get().clone();
     let lift1 = lean_types::init::prelude::MonadLift::from_obj(
@@ -546,6 +546,20 @@ fn monad_options_meta_m() -> lean_types::lean::data::options::MonadOptions<Obj> 
     let lift2 =
         lean_types::init::prelude::MonadLift::from_obj(meta_m_paps::reader_t_lift().into_obj());
     lc::data::options::inst_monad_options_of_monad_lift::<Obj, Obj>(lift2, mid)
+}
+
+/// MetaM's `MonadLog`, as `inferInstance` finds it: lifted twice (`instMonadLogOfMonadLift`)
+/// from CoreM's, through StateRefT's and ReaderT's `MonadLift`.
+pub fn monad_log_meta_m() -> lean_types::lean::log::MonadLog<Obj> {
+    let erased = || Obj::boxed(0);
+    let core = lc::core_m::INST_MONAD_LOG_CORE_M.get().clone();
+    let lift1 = lean_types::init::prelude::MonadLift::from_obj(
+        meta_m_paps::state_ref_t_lift(erased(), erased(), erased()).into_obj(),
+    );
+    let mid = lc::log::inst_monad_log_of_monad_lift::<Obj, Obj>(lift1, core);
+    let lift2 =
+        lean_types::init::prelude::MonadLift::from_obj(meta_m_paps::reader_t_lift().into_obj());
+    lc::log::inst_monad_log_of_monad_lift::<Obj, Obj>(lift2, mid)
 }
 
 /// `instance : AddMessageContext MetaM := ⟨addMessageContextFull⟩`: the generic
