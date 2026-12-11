@@ -84,25 +84,27 @@ fn to_pull_attach(p: &ToPull, k: Code) -> Code {
     }
 }
 
+/// `PullFunDecls.attach.visit i`: declaration `i` goes above the unvisited ones that use it.
+fn attach_visit(ps: &[ToPull], visited: &mut [bool], k: &mut Code, i: usize) {
+    if visited[i] {
+        return;
+    }
+    visited[i] = true;
+    let pi = &ps[i];
+    for j in 0..ps.len() {
+        if !visited[j] && ps[j].used.contains(pi.decl.fvar_id()) {
+            attach_visit(ps, visited, k, j);
+        }
+    }
+    *k = to_pull_attach(pi, k.clone());
+}
+
 /// `PullFunDecls.attach`: each declaration goes above the ones that use it.
 fn attach(ps: &[ToPull], k: Code) -> Code {
-    fn visit(ps: &[ToPull], visited: &mut [bool], k: &mut Code, i: usize) {
-        if visited[i] {
-            return;
-        }
-        visited[i] = true;
-        let pi = &ps[i];
-        for j in 0..ps.len() {
-            if !visited[j] && ps[j].used.contains(pi.decl.fvar_id()) {
-                visit(ps, visited, k, j);
-            }
-        }
-        *k = to_pull_attach(pi, k.clone());
-    }
     let mut visited = vec![false; ps.len()];
     let mut k = k;
     for i in 0..ps.len() {
-        visit(ps, &mut visited, &mut k, i);
+        attach_visit(ps, &mut visited, &mut k, i);
     }
     k
 }
@@ -231,4 +233,184 @@ pub fn pull_fun_decls() -> lean_types::lean::compiler::lcnf::pass_manager::Pass 
         lean_obj::Value::into_obj(decl_pull_fun_decls_closure()),
         lean_obj::Nat::small(0),
     )
+}
+
+/// Port entries of PullFunDecls' functions: those over `PullFunDeclsM` on its `List ToPull` state
+/// (the port's state, head first, converted in and back, also after an error), the others on
+/// Lean's values.
+pub mod entries {
+    use super::*;
+    use lean_obj::Obj;
+    use lean_types::lean::compiler::lcnf::pull_fun_decls::ToPull as LToPull;
+    use lean_types::monad::{CoreM, PullFunDeclsM};
+    use lean_types::{Boxed, List, Prod};
+
+    fn from_lean(p: &LToPull) -> ToPull {
+        ToPull {
+            is_fun: p.is_fun(),
+            decl: p.decl().clone(),
+            used: p.used().clone(),
+        }
+    }
+
+    fn to_lean(p: ToPull) -> LToPull {
+        LToPull::mk(p.is_fun, p.decl, p.used)
+    }
+
+    fn list(v: Vec<ToPull>) -> List<LToPull> {
+        List::from_vec(v.into_iter().map(to_lean).collect())
+    }
+
+    fn array(v: Vec<ToPull>) -> LArray<LToPull> {
+        LArray::from_vec(v.into_iter().map(to_lean).collect())
+    }
+
+    /// `run` on the handle's state as the port's, written back.
+    fn on_state<T>(
+        m: &mut PullFunDeclsM<'_>,
+        run: impl FnOnce(&mut CompilerM<'_>, &mut PullState) -> Res<T>,
+    ) -> Res<T> {
+        let mut st: PullState = m.with_state(|s| s.iter().map(from_lean).collect());
+        let r = run(m.inner_mut(), &mut st);
+        m.state().update(|_| list(st));
+        r
+    }
+
+    /// `findFVarDirectDeps fvarId`.
+    pub fn find_fvar_direct_deps(
+        m: &mut PullFunDeclsM<'_>,
+        fvar_id: &FVarId,
+    ) -> Res<List<LToPull>> {
+        on_state(m, |_, st| {
+            Ok(list(super::find_fvar_direct_deps(st, fvar_id)))
+        })
+    }
+
+    /// `findFVarDirectDeps.go fvarId as keep dep`: `as` split between `keep` and `dep`, each
+    /// prepended.
+    pub fn find_fvar_direct_deps_go(
+        _m: &mut CoreM<'_>,
+        fvar_id: &FVarId,
+        as_: List<LToPull>,
+        keep: List<LToPull>,
+        dep: List<LToPull>,
+    ) -> Res<Prod<List<LToPull>, List<LToPull>>> {
+        let (mut keep, mut dep) = (keep, dep);
+        for a in as_.iter() {
+            if a.used().contains(fvar_id) {
+                dep = List::cons(a.clone(), dep);
+            } else {
+                keep = List::cons(a.clone(), keep);
+            }
+        }
+        Ok(Prod::new(keep, dep))
+    }
+
+    /// `findFVarDepsFixpoint todo acc`: `acc` followed by what the fixpoint collects.
+    pub fn find_fvar_deps_fixpoint(
+        m: &mut PullFunDeclsM<'_>,
+        todo: List<LToPull>,
+        acc: LArray<LToPull>,
+    ) -> Res<LArray<LToPull>> {
+        on_state(m, |_, st| {
+            let found = super::find_fvar_deps_fixpoint(st, todo.iter().map(from_lean).collect());
+            let mut out: Vec<LToPull> = acc.iter().cloned().collect();
+            out.extend(found.into_iter().map(to_lean));
+            Ok(LArray::from_vec(out))
+        })
+    }
+
+    /// `findFVarDeps fvarId`.
+    pub fn find_fvar_deps(m: &mut PullFunDeclsM<'_>, fvar_id: &FVarId) -> Res<LArray<LToPull>> {
+        on_state(m, |_, st| Ok(array(super::find_fvar_deps(st, fvar_id))))
+    }
+
+    /// `findParamsDeps params`.
+    pub fn find_params_deps(
+        m: &mut PullFunDeclsM<'_>,
+        _pu: Purity,
+        params: &LArray<Param>,
+    ) -> Res<LArray<LToPull>> {
+        on_state(m, |_, st| Ok(array(super::find_params_deps(st, params))))
+    }
+
+    /// `ToPull.attach p k`.
+    pub fn to_pull_attach(p: &LToPull, k: Code) -> Code {
+        super::to_pull_attach(&from_lean(p), k)
+    }
+
+    /// `attach ps k`.
+    pub fn attach(ps: LArray<LToPull>, k: Code) -> Code {
+        let ps: Vec<ToPull> = ps.iter().map(from_lean).collect();
+        super::attach(&ps, k)
+    }
+
+    type AttachState = Prod<Code, LArray<Boxed<bool>>>;
+
+    fn attach_state(s: &AttachState) -> (Code, Vec<bool>) {
+        (s.fst().clone(), s.snd().iter().map(|b| b.get()).collect())
+    }
+
+    /// `StateM`'s `((), s)`.
+    fn unit_result(k: Code, visited: Vec<bool>) -> Obj {
+        let s: AttachState = Prod::new(
+            k,
+            LArray::from_vec(visited.into_iter().map(Boxed::new).collect()),
+        );
+        Prod::<Obj, AttachState>::new(Obj::boxed(0), s).into_obj()
+    }
+
+    fn index(i: &lean_obj::Nat) -> usize {
+        i.to_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .unwrap_or(usize::MAX)
+    }
+
+    /// `attach.go`: `visit i` for every declaration in order.
+    pub fn attach_go(ps: &LArray<LToPull>, s: AttachState) -> Obj {
+        let ps: Vec<ToPull> = ps.iter().map(from_lean).collect();
+        let (mut k, mut visited) = attach_state(&s);
+        for i in 0..ps.len() {
+            super::attach_visit(&ps, &mut visited, &mut k, i);
+        }
+        unit_result(k, visited)
+    }
+
+    /// `attach.visit i`.
+    pub fn attach_visit(ps: &LArray<LToPull>, i: &lean_obj::Nat, s: AttachState) -> Obj {
+        let ps: Vec<ToPull> = ps.iter().map(from_lean).collect();
+        let (mut k, mut visited) = attach_state(&s);
+        super::attach_visit(&ps, &mut visited, &mut k, index(i));
+        unit_result(k, visited)
+    }
+
+    /// `attach.visited i`: `(← get).2[i]!` (an index past the end reads `false`).
+    pub fn attach_visited(i: &lean_obj::Nat, s: AttachState) -> Obj {
+        let v = s.snd().get(index(i)).map(|b| b.get()).unwrap_or(false);
+        Prod::<Boxed<bool>, AttachState>::new(Boxed::new(v), s).into_obj()
+    }
+
+    /// `attachFVarDeps fvarId k`.
+    pub fn attach_fvar_deps(m: &mut PullFunDeclsM<'_>, fvar_id: &FVarId, k: Code) -> Res<Code> {
+        on_state(m, |_, st| Ok(super::attach_fvar_deps(st, fvar_id, k)))
+    }
+
+    /// `attachParamsDeps params k`.
+    pub fn attach_params_deps(
+        m: &mut PullFunDeclsM<'_>,
+        params: &LArray<Param>,
+        k: Code,
+    ) -> Res<Code> {
+        on_state(m, |_, st| Ok(super::attach_params_deps(st, params, k)))
+    }
+
+    /// `attachJps k`.
+    pub fn attach_jps(m: &mut PullFunDeclsM<'_>, k: Code) -> Res<Code> {
+        on_state(m, |_, st| Ok(super::attach_jps(st, k)))
+    }
+
+    /// `addToPull isFun decl`.
+    pub fn add_to_pull(m: &mut PullFunDeclsM<'_>, is_fun: bool, decl: FunDecl) -> Res<()> {
+        on_state(m, |cm, st| super::add_to_pull(cm, st, is_fun, &decl))
+    }
 }
