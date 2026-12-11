@@ -3931,3 +3931,49 @@ pub fn kernel_is_def_eq_guarded(
         ExceptView::Error { .. } => false,
     }
 }
+
+/// `toString n` of an extension's name, for the panic messages below.
+fn ext_name_string<S: Value>(ext: &EnvExtension<S>) -> String {
+    use lean_types::lean::environment::EnvExtensionApi;
+    lean_calls::init::data::to_string::name::to_string(ext.name().clone(), true)
+        .as_str()
+        .to_string()
+}
+
+/// `panicUnrecordedRead ext` (private): the panic about a read of `ext` that
+/// `Environment.isRecordingDeps` forbids, the `Inhabited` default after it.
+pub fn panic_unrecorded_read(
+    inh: &lean_types::init::prelude::Inhabited<Obj>,
+    ext: &EnvExtension<Obj>,
+) -> Obj {
+    use lean_types::lean::environment::EnvExtensionApi;
+    let msg = format!(
+        "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.panicUnrecordedRead \
+         Lean.Environment:1616:2: environment extension `{}` (index {}) read while recording \
+         dependencies, but it neither logs its writes (`logWrites`) nor is generation-tracked and \
+         read with `(genRecorded := true)` (see `Environment.isRecordingDeps`)",
+        ext_name_string(ext),
+        ext.idx()
+    );
+    lean_calls::init::prelude::panic_core(inh, lean_obj::LString::new(&msg))
+}
+
+/// `panicUnloggedWrite ext env` (private): the panic about an unnamed write to an extension that
+/// logs its writes, `env` after it.
+pub fn panic_unlogged_write(ext: EnvExtension<Obj>, env: &LeanEnvironment) -> LeanEnvironment {
+    let msg = format!(
+        "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite \
+         Lean.Environment:1692:2: environment extension `{}` logs writes, so a write must name \
+         its declaration (`log := .decl`) or be marked `.unlogged`",
+        ext_name_string(&ext)
+    );
+    let inh =
+        lean_types::init::prelude::Inhabited::<LeanEnvironment>::from_obj(env.clone().into_obj());
+    lean_calls::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg))
+}
+
+/// `mkInitialExtensionStates` (private): `EnvExtension.mkInitialExtStates`.
+pub fn mk_initial_extension_states()
+-> Result<LArray<Obj>, lean_types::init::system::io_error::Error> {
+    env_ext_mk_initial_ext_states()
+}

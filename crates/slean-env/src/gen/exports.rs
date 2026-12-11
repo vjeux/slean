@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b4e4f4dfe9a46ace
+//! ports.txt fingerprint: 2f0a69aa08df3ccc
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1452,8 +1452,6 @@ lean_obj::export! {
         l_Lean_throwAlreadyImported___redArg(O, O, O, O) -> O; // Lean.throwAlreadyImported._redArg def (@& Object, @& Object, @& TObject, TObject, Void) : Object
         l_Lean_throwAlreadyImported___redArg___boxed(O, O, O, O, O) -> O; // Lean.throwAlreadyImported._redArg (boxed)
         l_List_toString___at___00Lean_Environment_AddConstAsyncResult_commitConst_spec__1(O) -> O; // List.toString._at_.Lean.Environment.AddConstAsyncResult.commitConst.spec_1 def (TObject) : Object
-        l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite(O, O, O) -> O; // _private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite def (Erased, Object, @& Object) : Object
-        l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite___boxed(O, O, O) -> O; // _private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite (boxed)
         lake_environment_add(O, O) -> O; // _private.Lean.Environment.0.Lean.Environment.lakeAdd def (Object, Object) : Object
         lean_elab_environment_to_kernel_env(O) -> O; // Lean.Environment.toKernelEnv def (Object) : Object
         lean_environment_find(O, O) -> O; // Lean.Kernel.Environment.find? def (Object, TObject) : TObject
@@ -1803,6 +1801,20 @@ lean_obj::export! {
     port "Lean.EnvExtension.mkInitialExtStates" = crate::environment::env_ext_mk_initial_ext_states {
         fn l_Lean_EnvExtension_mkInitialExtStates(x0: void) -> eio lean_obj::LArray<lean_obj::Obj>;
         boxed l_Lean_EnvExtension_mkInitialExtStates___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.mkInitialExtensionStates" = crate::environment::mk_initial_extension_states {
+        fn l___private_Lean_Environment_0__Lean_mkInitialExtensionStates(x0: void) -> eio lean_obj::LArray<lean_obj::Obj>;
+        boxed l___private_Lean_Environment_0__Lean_mkInitialExtensionStates___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.EnvExtension.panicUnrecordedRead" = crate::environment::panic_unrecorded_read {
+        fn l___private_Lean_Environment_0__Lean_EnvExtension_panicUnrecordedRead(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::environment::EnvExtension<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l___private_Lean_Environment_0__Lean_EnvExtension_panicUnrecordedRead___boxed;
+        red_arg l___private_Lean_Environment_0__Lean_EnvExtension_panicUnrecordedRead___redArg(x1 borrowed, x2 borrowed) boxed l___private_Lean_Environment_0__Lean_EnvExtension_panicUnrecordedRead___redArg___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite" = crate::environment::panic_unlogged_write {
+        fn l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite(x0: _ O, x1: lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x2: &lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::environment::LeanEnvironment;
+        boxed l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite___boxed;
+        red_arg l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite___redArg(x1, x2 borrowed) boxed l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite___redArg___boxed;
     }
     port "Lean.registerEnvExtension" = crate::environment::register_env_extension {
         fn l_Lean_registerEnvExtension(x0: _ O, x1: lean_obj::Obj, x2: lean_types::Option<lean_obj::Obj>, x3: lean_types::lean::environment::AsyncMode, x4: lean_types::init::prelude::Name, x5: bool, x6: bool, x7: void) -> eio lean_types::lean::environment::EnvExtension<lean_obj::Obj>;
