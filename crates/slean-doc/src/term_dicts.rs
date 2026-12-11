@@ -201,3 +201,120 @@ pub fn resolve_local_name(
     );
     run(t, a).map(lean_types::Option::from_obj)
 }
+
+/// `MonadError TermElabM`: [`except_of`], [`monad_ref`] and [`add_error_message_context`].
+pub fn error() -> lean_types::lean::exception::MonadError<Obj> {
+    use lean_types::lean::exception::MonadErrorApi as _;
+    lean_types::lean::exception::MonadError::mk(
+        except_of(),
+        monad_ref(),
+        add_error_message_context(),
+    )
+}
+
+/// `MonadExceptOf Exception TermElabM`: exceptions thrown and caught as `EIO` does (`throw`,
+/// `tryCatch` with no state rollback).
+pub fn except_of() -> lean_types::init::prelude::MonadExceptOf<Obj> {
+    use lean_types::init::prelude::MonadExceptOfApi as _;
+    lean_types::init::prelude::MonadExceptOf::mk(
+        // `throw {α} e`.
+        action(2, |_, args| Err(Exception::from_obj(args[1].clone()))),
+        // `tryCatch {α} x h`.
+        action(3, |t, args| {
+            match Closure::cast_ref(&args[1]).call(t, vec![]) {
+                Ok(v) => Ok(v),
+                Err(e) => {
+                    let handler = Closure::cast_ref(&args[2]).apply1(e);
+                    Closure::from_obj(handler)
+                        .call(t, vec![])
+                        .map_err(Exception::from_obj)
+                }
+            }
+        }),
+    )
+}
+
+/// `MonadRef TermElabM`: `CoreM`'s reference (`withRef` through `replaceRef`).
+pub fn monad_ref() -> lean_types::init::prelude::MonadRef<Obj> {
+    use lean_types::init::prelude::MonadRefApi as _;
+    lean_types::init::prelude::MonadRef::mk(
+        action(0, |t, _| {
+            use lean_types::lean::core_m::ContextApi as _;
+            Ok(t.inner().inner().ctx().r#ref().clone().into_obj())
+        }),
+        // `withRef {α} ref x`.
+        action(3, |t, args| {
+            let r = lean_types::init::prelude::Syntax::from_obj(args[1].clone());
+            let x = args[2].clone();
+            crate::doc_string::add::term_with_ref(t, &r, |t| {
+                Closure::cast_ref(&x)
+                    .call(t, vec![])
+                    .map_err(Exception::from_obj)
+            })
+        }),
+    )
+}
+
+/// `AddErrorMessageContext TermElabM`.
+pub fn add_error_message_context() -> lean_types::lean::exception::AddErrorMessageContext<Obj> {
+    lean_calls::lean::elab::term::term_elab_m::INST_ADD_ERROR_MESSAGE_CONTEXT_TERM_ELAB_M
+        .get()
+        .clone()
+}
+
+/// `resolveGlobalConstNoOverload id` at `TermElabM` (the generic declaration over these
+/// dictionaries).
+pub fn resolve_global_const_no_overload(
+    t: &mut TermM<'_>,
+    id: lean_types::init::prelude::Syntax,
+) -> R<lean_types::init::prelude::Name> {
+    let a = lean_calls::lean::resolve_name::resolve_global_const_no_overload::<Obj>(
+        monad(),
+        resolve_name(),
+        env(),
+        options(),
+        log(),
+        add_message_context(),
+        error(),
+        id,
+    );
+    run(t, a).map(lean_types::init::prelude::Name::from_obj)
+}
+
+/// `resolveNamespace id` at `TermElabM` (the generic declaration over these dictionaries).
+pub fn resolve_namespace(
+    t: &mut TermM<'_>,
+    id: lean_types::init::prelude::TSyntax,
+) -> R<lean_types::List<lean_types::init::prelude::Name>> {
+    let a = lean_calls::lean::resolve_name::lean_resolve_namespace::<Obj>(
+        monad(),
+        resolve_name(),
+        env(),
+        error(),
+        id,
+    );
+    run(t, a).map(lean_types::List::from_obj)
+}
+
+/// `OpenDecl.resolveNameUsingNamespacesCore nss idStx` at `TermElabM` (the generic declaration
+/// over these dictionaries).
+pub fn resolve_name_using_namespaces_core(
+    t: &mut TermM<'_>,
+    nss: lean_types::List<lean_types::init::prelude::Name>,
+    id_stx: lean_types::init::prelude::Syntax,
+) -> R<lean_types::init::prelude::Name> {
+    let a = lean_calls::lean::elab::open::resolve_name_using_namespaces_core::<Obj>(
+        monad(),
+        env(),
+        except_of(),
+        monad_ref(),
+        add_error_message_context(),
+        add_message_context(),
+        log(),
+        options(),
+        resolve_name(),
+        nss,
+        id_stx,
+    );
+    run(t, a).map(lean_types::init::prelude::Name::from_obj)
+}

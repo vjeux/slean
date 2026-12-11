@@ -1692,7 +1692,7 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
     use lean_types::lean::elab::doc_string::StateApi;
     use slean_elab::info_tree::main::InfoTreeM;
     let scoped = scoped != 0;
-    let nss = c::doc_resolve_namespace(m, n)?;
+    let nss = crate::term_dicts::resolve_namespace(crate::elab::doc_string::term(m), n)?;
     if only.is_empty() {
         for ns in nss.iter() {
             if !scoped {
@@ -1712,7 +1712,11 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
             );
         }
         for id_stx in only.iter() {
-            let decl_name = c::doc_resolve_name_using_namespaces_core(m, &nss, id_stx)?;
+            let decl_name = crate::term_dicts::resolve_name_using_namespaces_core(
+                crate::elab::doc_string::term(m),
+                nss.clone(),
+                id_stx.raw().clone(),
+            )?;
             let d = OpenDecl::explicit(
                 lean_calls::init::prelude::get_id(id_stx.raw()),
                 decl_name.clone(),

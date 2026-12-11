@@ -1396,7 +1396,10 @@ pub fn suggestion_name(t: &mut TermM<'_>, name: Name) -> R<Name> {
             let id = lean_calls::init::meta::defs::lean_mk_ident(simple_name.clone());
             let resolved = try_catch(
                 t,
-                |t| c::term_resolve_global_const_no_overload(t, id.raw().clone()).map(Some),
+                |t| {
+                    crate::term_dicts::resolve_global_const_no_overload(t, id.raw().clone())
+                        .map(Some)
+                },
                 |_, _| Ok(None),
             )?;
             return Ok(match resolved {
