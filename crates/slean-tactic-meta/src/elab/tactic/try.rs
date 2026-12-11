@@ -2335,8 +2335,8 @@ fn expand_user_tactic(
     goal: &lean_types::lean::expr::MVarId,
 ) -> MetaResult<Vec<TSyntax>> {
     use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_obj::Value;
     use lean_obj::closure::Closure;
-    use lean_obj::{Obj, Value};
     use lean_types::ProdApi as _;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::{
@@ -2355,17 +2355,15 @@ fn expand_user_tactic(
             let initial_tree_size = PersistentArrayExt::size(&trees_of(t));
             let r = (|| -> MetaResult<Vec<TSyntax>> {
                 let (tac, goal) = (tac.clone(), goal.clone());
-                let run = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
-                    let tac = tac.clone();
+                // `withSaveInfoContext (Term.withoutErrToSorry? run goal (evalTactic tac))` at TermElabM
+                // through slean-tactic's Rust withSaveInfoContext.
+                slean_tactic::elab::tactic::basic::with_save_info_context_term(t, |t| {
                     let k = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
                         lean_calls::lean::elab::tactic::basic::eval_tactic(t, raw(&tac).clone())
                             .map_err(Value::into_obj)
                     });
-                    lean_calls::lean::elab::tactic::basic::run(t, goal.clone(), k.into_obj())
-                        .map(|_| Obj::boxed(0))
-                        .map_err(Value::into_obj)
-                });
-                let _ = orig::with_save_info_context_at_expand_user_tactic(t, run.into_obj())?;
+                    lean_calls::lean::elab::tactic::basic::run(t, goal.clone(), k.into_obj()).map(drop)
+                })?;
                 let trees = trees_of(t);
                 let env = slean_core::rt::core_m::CoreOps::env(t.inner().inner());
                 let mut acc: Vec<TSyntax> = Vec::new();
