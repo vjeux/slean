@@ -3,35 +3,45 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
-#[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+#[allow(unused_imports)]
+use slean_data::derive_rt::{Rt, except};
 /// `Lean.instInhabitedClosedTermCache.default`.
-pub fn lean_inst_inhabited_closed_term_cache_default() -> lean_types::lean::compiler::closed_term_cache::ClosedTermCache {
+pub fn lean_inst_inhabited_closed_term_cache_default()
+-> lean_types::lean::compiler::closed_term_cache::ClosedTermCache {
     <lean_types::lean::compiler::closed_term_cache::ClosedTermCache as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedClosedTermCache`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_closed_term_cache() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::closed_term_cache::ClosedTermCache> {
+pub fn lean_inst_inhabited_closed_term_cache() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::compiler::closed_term_cache::ClosedTermCache,
+> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::closed_term_cache::ClosedTermCache> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::closed_term_cache::ClosedTermCache>>::mk(<lean_types::lean::compiler::closed_term_cache::ClosedTermCache as Inhabited>::default_value())
 }
 /// `Lean.Compiler.CSimp.instInhabitedEntry.default`.
-pub fn lean_compiler_csimp_inst_inhabited_entry_default() -> lean_types::lean::compiler::c_simp_attr::Entry {
+pub fn lean_compiler_csimp_inst_inhabited_entry_default()
+-> lean_types::lean::compiler::c_simp_attr::Entry {
     <lean_types::lean::compiler::c_simp_attr::Entry as Inhabited>::default_value()
 }
 /// `Lean.Compiler.CSimp.instInhabitedEntry`: its default (a one-field class is its field).
-pub fn lean_compiler_csimp_inst_inhabited_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::c_simp_attr::Entry> {
+pub fn lean_compiler_csimp_inst_inhabited_entry()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::c_simp_attr::Entry> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::c_simp_attr::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::c_simp_attr::Entry>>::mk(<lean_types::lean::compiler::c_simp_attr::Entry as Inhabited>::default_value())
 }
 /// `Lean.Compiler.CSimp.instInhabitedState.default`.
-pub fn lean_compiler_csimp_inst_inhabited_state_default() -> lean_types::lean::compiler::c_simp_attr::State {
+pub fn lean_compiler_csimp_inst_inhabited_state_default()
+-> lean_types::lean::compiler::c_simp_attr::State {
     <lean_types::lean::compiler::c_simp_attr::State as Inhabited>::default_value()
 }
 /// `Lean.Compiler.CSimp.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_compiler_csimp_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::c_simp_attr::State> {
+pub fn lean_compiler_csimp_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::c_simp_attr::State> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::c_simp_attr::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::c_simp_attr::State>>::mk(<lean_types::lean::compiler::c_simp_attr::State as Inhabited>::default_value())
 }
 /// `Lean.Compiler.instBEqInlineAttributeKind.beq`.
-pub fn lean_compiler_inst_beq_inline_attribute_kind_beq(a: lean_types::lean::compiler::inline_attrs::InlineAttributeKind, b: lean_types::lean::compiler::inline_attrs::InlineAttributeKind) -> bool {
+pub fn lean_compiler_inst_beq_inline_attribute_kind_beq(
+    a: lean_types::lean::compiler::inline_attrs::InlineAttributeKind,
+    b: lean_types::lean::compiler::inline_attrs::InlineAttributeKind,
+) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -39,11 +49,21 @@ lean_obj::import! {
     pap fn lean_compiler_inst_beq_inline_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_instBEqInlineAttributeKind_beq___boxed" / 2;
 }
 /// `Lean.Compiler.instBEqInlineAttributeKind`: the closure over its one method.
-pub fn lean_compiler_inst_beq_inline_attribute_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>>>::mk(lean_obj::Value::into_obj(lean_compiler_inst_beq_inline_attribute_kind_closure()))
+pub fn lean_compiler_inst_beq_inline_attribute_kind() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_compiler_inst_beq_inline_attribute_kind_closure(),
+    ))
 }
 /// `Lean.Compiler.instHashableInlineAttributeKind.hash`.
-pub fn lean_compiler_inst_hashable_inline_attribute_kind_hash(x: lean_types::lean::compiler::inline_attrs::InlineAttributeKind) -> u64 {
+pub fn lean_compiler_inst_hashable_inline_attribute_kind_hash(
+    x: lean_types::lean::compiler::inline_attrs::InlineAttributeKind,
+) -> u64 {
     Hashable::hash(&x)
 }
 lean_obj::import! {
@@ -51,27 +71,51 @@ lean_obj::import! {
     pap fn lean_compiler_inst_hashable_inline_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_instHashableInlineAttributeKind_hash___boxed" / 1;
 }
 /// `Lean.Compiler.instHashableInlineAttributeKind`: the closure over its one method.
-pub fn lean_compiler_inst_hashable_inline_attribute_kind() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>>>::mk(lean_obj::Value::into_obj(lean_compiler_inst_hashable_inline_attribute_kind_closure()))
+pub fn lean_compiler_inst_hashable_inline_attribute_kind() -> lean_types::init::prelude::Hashable<
+    lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
+> {
+    <lean_types::init::prelude::Hashable<
+        lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
+    > as lean_types::init::prelude::HashableApi<
+        lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_compiler_inst_hashable_inline_attribute_kind_closure(),
+    ))
 }
 /// `Lean.Compiler.LCNF.instInhabitedCtorFieldInfo.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_field_info_default() -> lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo {
+pub fn lean_compiler_lcnf_inst_inhabited_ctor_field_info_default()
+-> lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo {
     <lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCtorFieldInfo`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_field_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo> {
+pub fn lean_compiler_lcnf_inst_inhabited_ctor_field_info() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo,
+> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo>>::mk(<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.instInhabitedCtorLayout.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_layout_default() -> lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout {
+pub fn lean_compiler_lcnf_inst_inhabited_ctor_layout_default()
+-> lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout {
     <lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCtorLayout`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_layout() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout>>::mk(<lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout as Inhabited>::default_value())
+pub fn lean_compiler_lcnf_inst_inhabited_ctor_layout() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout,
+    >>::mk(
+        <lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout as Inhabited>::default_value(
+        ),
+    )
 }
 /// `Lean.Compiler.LCNF.instBEqOwnedness.beq`.
-pub fn lean_compiler_lcnf_inst_beq_ownedness_beq(a: lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness, b: lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness) -> bool {
+pub fn lean_compiler_lcnf_inst_beq_ownedness_beq(
+    a: lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness,
+    b: lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness,
+) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -79,35 +123,57 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_beq_ownedness_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instBEqOwnedness_beq___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.instBEqOwnedness`: the closure over its one method.
-pub fn lean_compiler_lcnf_inst_beq_ownedness() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>>>::mk(lean_obj::Value::into_obj(lean_compiler_lcnf_inst_beq_ownedness_closure()))
+pub fn lean_compiler_lcnf_inst_beq_ownedness() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_compiler_lcnf_inst_beq_ownedness_closure(),
+    ))
 }
 /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundArg.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_arg_default() -> lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg {
+pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_arg_default()
+-> lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg {
     <lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundArg`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_arg() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg> {
+pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_arg() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg,
+> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg>>::mk(<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_expr_default() -> lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr {
+pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_expr_default()
+-> lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr {
     <lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_expr() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr> {
+pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_expr()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr,
+> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr>>::mk(<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_ext_state_default() -> lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState {
+pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_ext_state_default()
+-> lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState {
     <lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_ext_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState> {
+pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_ext_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState,
+> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState>>::mk(<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExtState as Inhabited>::default_value())
 }
 /// `Lean.Compiler.instBEqSpecializeAttributeKind.beq`.
-pub fn lean_compiler_inst_beq_specialize_attribute_kind_beq(a: lean_types::lean::compiler::specialize::SpecializeAttributeKind, b: lean_types::lean::compiler::specialize::SpecializeAttributeKind) -> bool {
+pub fn lean_compiler_inst_beq_specialize_attribute_kind_beq(
+    a: lean_types::lean::compiler::specialize::SpecializeAttributeKind,
+    b: lean_types::lean::compiler::specialize::SpecializeAttributeKind,
+) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -115,11 +181,22 @@ lean_obj::import! {
     pap fn lean_compiler_inst_beq_specialize_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_instBEqSpecializeAttributeKind_beq___boxed" / 2;
 }
 /// `Lean.Compiler.instBEqSpecializeAttributeKind`: the closure over its one method.
-pub fn lean_compiler_inst_beq_specialize_attribute_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::specialize::SpecializeAttributeKind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::specialize::SpecializeAttributeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::compiler::specialize::SpecializeAttributeKind>>>::mk(lean_obj::Value::into_obj(lean_compiler_inst_beq_specialize_attribute_kind_closure()))
+pub fn lean_compiler_inst_beq_specialize_attribute_kind() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::compiler::specialize::SpecializeAttributeKind>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::compiler::specialize::SpecializeAttributeKind>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::compiler::specialize::SpecializeAttributeKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_compiler_inst_beq_specialize_attribute_kind_closure(),
+    ))
 }
 /// `Lean.instBEqExternEntry.beq`.
-pub fn lean_inst_beq_extern_entry_beq(a: &lean_types::lean::compiler::extern_attr::ExternEntry, b: &lean_types::lean::compiler::extern_attr::ExternEntry) -> bool {
+pub fn lean_inst_beq_extern_entry_beq(
+    a: &lean_types::lean::compiler::extern_attr::ExternEntry,
+    b: &lean_types::lean::compiler::extern_attr::ExternEntry,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -127,11 +204,14 @@ lean_obj::import! {
     pap fn lean_inst_beq_extern_entry_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqExternEntry_beq___boxed" / 2;
 }
 /// `Lean.instBEqExternEntry`: the closure over its one method.
-pub fn lean_inst_beq_extern_entry() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternEntry> {
+pub fn lean_inst_beq_extern_entry()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternEntry> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternEntry> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::extern_attr::ExternEntry>>::mk(lean_obj::Value::into_obj(lean_inst_beq_extern_entry_closure()))
 }
 /// `Lean.instHashableExternEntry.hash`.
-pub fn lean_inst_hashable_extern_entry_hash(x: &lean_types::lean::compiler::extern_attr::ExternEntry) -> u64 {
+pub fn lean_inst_hashable_extern_entry_hash(
+    x: &lean_types::lean::compiler::extern_attr::ExternEntry,
+) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -139,7 +219,8 @@ lean_obj::import! {
     pap fn lean_inst_hashable_extern_entry_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableExternEntry_hash___boxed" / 1;
 }
 /// `Lean.instHashableExternEntry`: the closure over its one method.
-pub fn lean_inst_hashable_extern_entry() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> {
+pub fn lean_inst_hashable_extern_entry()
+-> lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::extern_attr::ExternEntry>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_extern_entry_closure()))
 }
 /// `Lean.IR.instInhabitedArg.default`.
@@ -147,11 +228,15 @@ pub fn lean_ir_inst_inhabited_arg_default() -> lean_types::lean::compiler::ir::b
     <lean_types::lean::compiler::ir::basic::Arg as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedArg`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_arg() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Arg> {
+pub fn lean_ir_inst_inhabited_arg()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Arg> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(<lean_types::lean::compiler::ir::basic::Arg as Inhabited>::default_value())
 }
 /// `Lean.IR.instBEqCtorInfo.beq`.
-pub fn lean_ir_inst_beq_ctor_info_beq(a: &lean_types::lean::compiler::ir::basic::CtorInfo, b: &lean_types::lean::compiler::ir::basic::CtorInfo) -> bool {
+pub fn lean_ir_inst_beq_ctor_info_beq(
+    a: &lean_types::lean::compiler::ir::basic::CtorInfo,
+    b: &lean_types::lean::compiler::ir::basic::CtorInfo,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -159,19 +244,25 @@ lean_obj::import! {
     pap fn lean_ir_inst_beq_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqCtorInfo_beq___boxed" / 2;
 }
 /// `Lean.IR.instBEqCtorInfo`: the closure over its one method.
-pub fn lean_ir_inst_beq_ctor_info() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::CtorInfo> {
+pub fn lean_ir_inst_beq_ctor_info()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::CtorInfo> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_ctor_info_closure()))
 }
 /// `Lean.IR.instInhabitedCtorInfo.default`.
-pub fn lean_ir_inst_inhabited_ctor_info_default() -> lean_types::lean::compiler::ir::basic::CtorInfo {
+pub fn lean_ir_inst_inhabited_ctor_info_default() -> lean_types::lean::compiler::ir::basic::CtorInfo
+{
     <lean_types::lean::compiler::ir::basic::CtorInfo as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedCtorInfo`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_ctor_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::CtorInfo> {
+pub fn lean_ir_inst_inhabited_ctor_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::CtorInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(<lean_types::lean::compiler::ir::basic::CtorInfo as Inhabited>::default_value())
 }
 /// `Lean.IR.instReprCtorInfo.repr`.
-pub fn lean_ir_inst_repr_ctor_info_repr(x: lean_types::lean::compiler::ir::basic::CtorInfo, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+pub fn lean_ir_inst_repr_ctor_info_repr(
+    x: lean_types::lean::compiler::ir::basic::CtorInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -179,7 +270,8 @@ lean_obj::import! {
     pap fn lean_ir_inst_repr_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprCtorInfo_repr___boxed" / 2;
 }
 /// `Lean.IR.instReprCtorInfo`: the closure over its one method.
-pub fn lean_ir_inst_repr_ctor_info() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::CtorInfo> {
+pub fn lean_ir_inst_repr_ctor_info()
+-> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::CtorInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_ctor_info_closure()))
 }
 /// `Lean.IR.instInhabitedDecl.default`.
@@ -187,7 +279,8 @@ pub fn lean_ir_inst_inhabited_decl_default() -> lean_types::lean::compiler::ir::
     <lean_types::lean::compiler::ir::basic::Decl as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedDecl`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_decl() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Decl> {
+pub fn lean_ir_inst_inhabited_decl()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Decl> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Decl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Decl>>::mk(<lean_types::lean::compiler::ir::basic::Decl as Inhabited>::default_value())
 }
 /// `Lean.IR.instInhabitedExpr.default`.
@@ -195,11 +288,15 @@ pub fn lean_ir_inst_inhabited_expr_default() -> lean_types::lean::compiler::ir::
     <lean_types::lean::compiler::ir::basic::Expr as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedExpr`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_expr() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Expr> {
+pub fn lean_ir_inst_inhabited_expr()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Expr> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Expr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Expr>>::mk(<lean_types::lean::compiler::ir::basic::Expr as Inhabited>::default_value())
 }
 /// `Lean.IR.instBEqIRType.beq`.
-pub fn lean_ir_inst_beq_irtype_beq(a: &lean_types::lean::compiler::ir::basic::IRType, b: &lean_types::lean::compiler::ir::basic::IRType) -> bool {
+pub fn lean_ir_inst_beq_irtype_beq(
+    a: &lean_types::lean::compiler::ir::basic::IRType,
+    b: &lean_types::lean::compiler::ir::basic::IRType,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -207,7 +304,8 @@ lean_obj::import! {
     pap fn lean_ir_inst_beq_irtype_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqIRType_beq___boxed" / 2;
 }
 /// `Lean.IR.instBEqIRType`: the closure over its one method.
-pub fn lean_ir_inst_beq_irtype() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::IRType> {
+pub fn lean_ir_inst_beq_irtype()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::IRType> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_irtype_closure()))
 }
 /// `Lean.IR.instInhabitedIRType.default`.
@@ -215,11 +313,15 @@ pub fn lean_ir_inst_inhabited_irtype_default() -> lean_types::lean::compiler::ir
     <lean_types::lean::compiler::ir::basic::IRType as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedIRType`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_irtype() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::IRType> {
+pub fn lean_ir_inst_inhabited_irtype()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::IRType> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(<lean_types::lean::compiler::ir::basic::IRType as Inhabited>::default_value())
 }
 /// `Lean.IR.instReprIRType.repr`.
-pub fn lean_ir_inst_repr_irtype_repr(x: lean_types::lean::compiler::ir::basic::IRType, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+pub fn lean_ir_inst_repr_irtype_repr(
+    x: lean_types::lean::compiler::ir::basic::IRType,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -227,11 +329,15 @@ lean_obj::import! {
     pap fn lean_ir_inst_repr_irtype_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprIRType_repr___boxed" / 2;
 }
 /// `Lean.IR.instReprIRType`: the closure over its one method.
-pub fn lean_ir_inst_repr_irtype() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> {
+pub fn lean_ir_inst_repr_irtype()
+-> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_irtype_closure()))
 }
 /// `Lean.IR.instBEqLitVal.beq`.
-pub fn lean_ir_inst_beq_lit_val_beq(a: &lean_types::lean::compiler::ir::basic::LitVal, b: &lean_types::lean::compiler::ir::basic::LitVal) -> bool {
+pub fn lean_ir_inst_beq_lit_val_beq(
+    a: &lean_types::lean::compiler::ir::basic::LitVal,
+    b: &lean_types::lean::compiler::ir::basic::LitVal,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -239,7 +345,8 @@ lean_obj::import! {
     pap fn lean_ir_inst_beq_lit_val_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqLitVal_beq___boxed" / 2;
 }
 /// `Lean.IR.instBEqLitVal`: the closure over its one method.
-pub fn lean_ir_inst_beq_lit_val() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::LitVal> {
+pub fn lean_ir_inst_beq_lit_val()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::LitVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::LitVal> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::LitVal>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_lit_val_closure()))
 }
 /// `Lean.IR.instInhabitedLitVal.default`.
@@ -247,7 +354,8 @@ pub fn lean_ir_inst_inhabited_lit_val_default() -> lean_types::lean::compiler::i
     <lean_types::lean::compiler::ir::basic::LitVal as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedLitVal`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_lit_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::LitVal> {
+pub fn lean_ir_inst_inhabited_lit_val()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::LitVal> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::LitVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::LitVal>>::mk(<lean_types::lean::compiler::ir::basic::LitVal as Inhabited>::default_value())
 }
 /// `Lean.IR.instInhabitedParam.default`.
@@ -255,11 +363,15 @@ pub fn lean_ir_inst_inhabited_param_default() -> lean_types::lean::compiler::ir:
     <lean_types::lean::compiler::ir::basic::Param as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedParam`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_param() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Param> {
+pub fn lean_ir_inst_inhabited_param()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Param> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Param> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Param>>::mk(<lean_types::lean::compiler::ir::basic::Param as Inhabited>::default_value())
 }
 /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey.beq`.
-pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_beq(a: &lean_types::lean::compiler::lcnf::infer_borrow::Key, b: &lean_types::lean::compiler::lcnf::infer_borrow::Key) -> bool {
+pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_beq(
+    a: &lean_types::lean::compiler::lcnf::infer_borrow::Key,
+    b: &lean_types::lean::compiler::lcnf::infer_borrow::Key,
+) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -267,11 +379,14 @@ lean_obj::import! {
     pap fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instBEqKey_beq___boxed" / 2;
 }
 /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey`: the closure over its one method.
-pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::infer_borrow::Key> {
+pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::infer_borrow::Key> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::infer_borrow::Key> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::infer_borrow::Key>>::mk(lean_obj::Value::into_obj(_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_closure()))
 }
 /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey.hash`.
-pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_hash(x: &lean_types::lean::compiler::lcnf::infer_borrow::Key) -> u64 {
+pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_hash(
+    x: &lean_types::lean::compiler::lcnf::infer_borrow::Key,
+) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -279,6 +394,7 @@ lean_obj::import! {
     pap fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey_hash___boxed" / 1;
 }
 /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey`: the closure over its one method.
-pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::infer_borrow::Key> {
+pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::infer_borrow::Key> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::infer_borrow::Key> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::infer_borrow::Key>>::mk(lean_obj::Value::into_obj(_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_closure()))
 }

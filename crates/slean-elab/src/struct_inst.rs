@@ -1386,7 +1386,10 @@ pub fn elab_struct_inst_view(
     crate::term::term_elab_m::with_ref(m, &r, move |m| {
         let env = m.inner().inner().with_state(|st| st.env().clone());
         let ctor_val = lean_calls::lean::structure::get_structure_ctor(env, struct_name.clone());
-        if slean_core::rt::monad_env::is_inaccessible_private_name(m, ctor_val.to_constant_val().name())? {
+        if slean_core::rt::monad_env::is_inaccessible_private_name(
+            m,
+            ctor_val.to_constant_val().name(),
+        )? {
             let msg = MessageData::compose(
                 MessageData::compose(
                     text("invalid {...} notation, constructor for `"),
