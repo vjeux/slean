@@ -2636,6 +2636,24 @@ Lean.ConstantInfo.getUsedConstantsAsSet = util::fold_consts::constant_info_get_u
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instEmptyCollectionLeanOptions
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instFromJsonLeanOptions
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instToJsonLeanOptions
+# pending (batch off until the landing gate): Lean.KVMap.empty = data::kv_map::empty
+# pending (batch off until the landing gate): Lean.instCoeStringDataValue._lam_0 = data::kv_map::coe_string
+# pending (batch off until the landing gate): Lean.instCoeBoolDataValue._lam_0 = data::kv_map::coe_bool
+# pending (batch off until the landing gate): Lean.instCoeNameDataValue._lam_0 = data::kv_map::coe_name
+# pending (batch off until the landing gate): Lean.instCoeNatDataValue._lam_0 = data::kv_map::coe_nat
+# pending (batch off until the landing gate): Lean.instCoeIntDataValue._lam_0 = data::kv_map::coe_int
+# pending (batch off until the landing gate): Lean.KVMap.instValueDataValue._lam_0 = data::kv_map::value_data_value_of
+# pending (batch off until the landing gate): Lean.KVMap.instValueBool._lam_1 = data::kv_map::value_bool_of
+# pending (batch off until the landing gate): Lean.KVMap.instValueNat._lam_1 = data::kv_map::value_nat_of
+# pending (batch off until the landing gate): Lean.KVMap.instValueInt._lam_1 = data::kv_map::value_int_of
+# pending (batch off until the landing gate): Lean.KVMap.instValueName._lam_1 = data::kv_map::value_name_of
+# pending (batch off until the landing gate): Lean.KVMap.instValueString._lam_1 = data::kv_map::value_string_of
+# pending (batch off until the landing gate): Lean.KVMap.instValueDataValue = data::kv_map::inst_value_data_value
+# pending (batch off until the landing gate): Lean.KVMap.instValueBool = data::kv_map::inst_value_bool
+# pending (batch off until the landing gate): Lean.KVMap.instValueNat = data::kv_map::inst_value_nat
+# pending (batch off until the landing gate): Lean.KVMap.instValueInt = data::kv_map::inst_value_int
+# pending (batch off until the landing gate): Lean.KVMap.instValueName = data::kv_map::inst_value_name
+# pending (batch off until the landing gate): Lean.KVMap.instValueString = data::kv_map::inst_value_string
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format

@@ -340,3 +340,112 @@ pub fn expr_set_option(
 ) -> lean_types::lean::expr::Expr {
     crate::vocab::expr::mk_mdata(kv_set(inst, empty(), option_name, val), e)
 }
+
+/// `instCoeStringDataValue`'s `coe` (`.ofString`; the lambda's raw form).
+pub fn coe_string(v: Obj) -> Obj {
+    DataValue::of_string(LString::from_obj(v)).into_obj()
+}
+/// `instCoeBoolDataValue`'s `coe` (`.ofBool`).
+pub fn coe_bool(v: u8) -> Obj {
+    DataValue::of_bool(v != 0).into_obj()
+}
+/// `instCoeNameDataValue`'s `coe` (`.ofName`).
+pub fn coe_name(v: Obj) -> Obj {
+    DataValue::of_name(Name::from_obj(v)).into_obj()
+}
+/// `instCoeNatDataValue`'s `coe` (`.ofNat`).
+pub fn coe_nat(v: Obj) -> Obj {
+    DataValue::of_nat(Nat::from_obj(v)).into_obj()
+}
+/// `instCoeIntDataValue`'s `coe` (`.ofInt`).
+pub fn coe_int(v: Obj) -> Obj {
+    DataValue::of_int(Int::from_obj(v)).into_obj()
+}
+
+/// `instValueDataValue`'s `ofDataValue? := some`.
+pub fn value_data_value_of(v: Obj) -> Obj {
+    LOption::some(v).into_obj()
+}
+/// `instValueBool`'s `ofDataValue?`.
+pub fn value_bool_of(v: &Obj) -> Obj {
+    match DataValue::cast_ref(v).view() {
+        DataValueView::OfBool { v } => LOption::some(lean_types::Boxed::new(v)).into_obj(),
+        _ => LOption::<lean_types::Boxed<bool>>::none().into_obj(),
+    }
+}
+/// `instValueNat`'s `ofDataValue?`.
+pub fn value_nat_of(v: Obj) -> Obj {
+    match DataValue::cast_ref(&v).view() {
+        DataValueView::OfNat { v } => LOption::some(v.clone()).into_obj(),
+        _ => LOption::<Nat>::none().into_obj(),
+    }
+}
+/// `instValueInt`'s `ofDataValue?`.
+pub fn value_int_of(v: Obj) -> Obj {
+    match DataValue::cast_ref(&v).view() {
+        DataValueView::OfInt { v } => LOption::some(v.clone()).into_obj(),
+        _ => LOption::<Int>::none().into_obj(),
+    }
+}
+/// `instValueName`'s `ofDataValue?`.
+pub fn value_name_of(v: Obj) -> Obj {
+    match DataValue::cast_ref(&v).view() {
+        DataValueView::OfName { v } => LOption::some(v.clone()).into_obj(),
+        _ => LOption::<Name>::none().into_obj(),
+    }
+}
+/// `instValueString`'s `ofDataValue?`.
+pub fn value_string_of(v: Obj) -> Obj {
+    match DataValue::cast_ref(&v).view() {
+        DataValueView::OfString { v } => LOption::some(v.clone()).into_obj(),
+        _ => LOption::<LString>::none().into_obj(),
+    }
+}
+
+// The `Value` instances: `Value.mk` of native closures of the `coe` functions above (`id` for
+// `DataValue`) and of their `ofDataValue?` functions (spec 016 FR16: built from exported
+// functions, never Rust closures).
+lean_obj::import! {
+    pap fn id_pap(erased: Obj) -> Closure = "l_id___boxed" / 2;
+    pap fn coe_string_pap() -> Closure = "l_Lean_instCoeStringDataValue___lam__0" / 1;
+    pap fn coe_bool_pap() -> Closure = "l_Lean_instCoeBoolDataValue___lam__0___boxed" / 1;
+    pap fn coe_name_pap() -> Closure = "l_Lean_instCoeNameDataValue___lam__0" / 1;
+    pap fn coe_nat_pap() -> Closure = "l_Lean_instCoeNatDataValue___lam__0" / 1;
+    pap fn coe_int_pap() -> Closure = "l_Lean_instCoeIntDataValue___lam__0" / 1;
+    pap fn value_data_value_of_pap() -> Closure = "l_Lean_KVMap_instValueDataValue___lam__0" / 1;
+    pap fn value_bool_of_pap() -> Closure = "l_Lean_KVMap_instValueBool___lam__1___boxed" / 1;
+    pap fn value_nat_of_pap() -> Closure = "l_Lean_KVMap_instValueNat___lam__1" / 1;
+    pap fn value_int_of_pap() -> Closure = "l_Lean_KVMap_instValueInt___lam__1" / 1;
+    pap fn value_name_of_pap() -> Closure = "l_Lean_KVMap_instValueName___lam__1" / 1;
+    pap fn value_string_of_pap() -> Closure = "l_Lean_KVMap_instValueString___lam__1" / 1;
+}
+
+fn value_inst(to: Closure, of: Closure) -> lean_types::lean::data::kv_map::Value<Obj> {
+    use lean_types::lean::data::kv_map::ValueApi as _;
+    lean_types::lean::data::kv_map::Value::mk(to.into_obj(), of.into_obj())
+}
+
+/// `KVMap.instValueDataValue`.
+pub fn inst_value_data_value() -> lean_types::lean::data::kv_map::Value<Obj> {
+    value_inst(id_pap(Obj::boxed(0)), value_data_value_of_pap())
+}
+/// `KVMap.instValueBool`.
+pub fn inst_value_bool() -> lean_types::lean::data::kv_map::Value<Obj> {
+    value_inst(coe_bool_pap(), value_bool_of_pap())
+}
+/// `KVMap.instValueNat`.
+pub fn inst_value_nat() -> lean_types::lean::data::kv_map::Value<Obj> {
+    value_inst(coe_nat_pap(), value_nat_of_pap())
+}
+/// `KVMap.instValueInt`.
+pub fn inst_value_int() -> lean_types::lean::data::kv_map::Value<Obj> {
+    value_inst(coe_int_pap(), value_int_of_pap())
+}
+/// `KVMap.instValueName`.
+pub fn inst_value_name() -> lean_types::lean::data::kv_map::Value<Obj> {
+    value_inst(coe_name_pap(), value_name_of_pap())
+}
+/// `KVMap.instValueString`.
+pub fn inst_value_string() -> lean_types::lean::data::kv_map::Value<Obj> {
+    value_inst(coe_string_pap(), value_string_of_pap())
+}
