@@ -1507,8 +1507,10 @@ pub fn lift_term_elab_m_body(
     x: Obj,
 ) -> core::result::Result<Obj, Exception> {
     use lean_types::init::prelude::{Except, ExceptApi as _};
-    let r = lean_calls::lean::elab::term::term_elab_m::with_save_info_context_at_without_modifying_elab_meta_state_with_info(
-        m, x,
+    let r = crate::info_tree::main::with_save_info_context_meta(
+        m,
+        |t| t.inner_mut(),
+        |m| crate::command::run(m, &x),
     );
     let d = lean_calls::lean::meta::diagnostics::report_diag(m.inner_mut());
     let ex: Except<Exception, Obj> = match (r, d) {

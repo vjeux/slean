@@ -3252,7 +3252,8 @@ pub fn log_unassigned_level_mvars_using_error_infos(
 pub fn without_modifying_elab_meta_state_with_info(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     let s = m.with_state(|s| s.clone());
     let s_meta = m.inner().with_state(|s| s.clone());
-    let r = lean_calls::lean::elab::term::term_elab_m::with_save_info_context_at_without_modifying_elab_meta_state_with_info(m, x);
+    let r =
+        crate::info_tree::main::with_save_info_context_meta(m, |t| t.inner_mut(), |m| run(m, &x));
     m.state().set(s);
     m.inner_mut().state().set(s_meta);
     r
@@ -3268,7 +3269,8 @@ pub fn without_modifying_state_with_info_and_messages_impl(
     use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
     use lean_types::lean::meta::basic::SavedStateApi as MetaSavedStateApi;
     let saved = save_state(m)?;
-    let r = lean_calls::lean::elab::term::term_elab_m::with_save_info_context_at_without_modifying_elab_meta_state_with_info(m, x);
+    let r =
+        crate::info_tree::main::with_save_info_context_meta(m, |t| t.inner_mut(), |m| run(m, &x));
     let (info_state, messages) = m
         .inner()
         .inner()
@@ -3367,7 +3369,25 @@ pub fn with_auto_bound_implicit_loop(
             .with_auto_bound_implicit_context(LOption::some(ctx.clone()));
         let k2 = k.clone();
         let r = m.with_ctx(&tctx, |m| {
-            lean_calls::lean::elab::term::term_elab_m::with_save_auto_implicit_info_context_at_with_auto_bound_implicit_loop(m, k2)
+            // withSaveAutoImplicitInfoContext (its specialization in this loop)
+            crate::info_tree::main::with_saved_partial_info_context_with(
+                m,
+                |m| run(m, &k2),
+                |m| {
+                    use lean_types::OptionApi as _;
+                    use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
+                    use lean_types::lean::elab::info_tree::types::{
+                        PartialContextInfo, PartialContextInfoApi as _,
+                    };
+                    let implicits = match m.ctx().auto_bound_implicit_context().get() {
+                        Some(c) => lean_calls::lean::data::persistent_array::to_array(
+                            lean_obj::Value::cast_ref(c.bound_variables()),
+                        ),
+                        None => LArray::new(),
+                    };
+                    LOption::some(PartialContextInfo::auto_implicit_ctx(implicits))
+                },
+            )
         });
         match r {
             Ok(v) => Ok(v),
@@ -3564,7 +3584,24 @@ pub fn with_decl_name(m: &mut TermM<'_>, name: Name, x: Obj) -> TermResult<Obj> 
             .map_err(|e| e.into_obj())
         },
     );
-    m.with_ctx(&ctx, |m| lean_calls::lean::elab::term::term_elab_m::with_save_parent_decl_info_context_at_with_decl_name(m, inner.into_obj()))
+    // withSaveParentDeclInfoContext (its specialization in withDeclName): the parent declaration is
+    // the context's `declName?`.
+    m.with_ctx(&ctx, |m| {
+        crate::info_tree::main::with_saved_partial_info_context_with(
+            m,
+            |m| run(m, &inner.into_obj()),
+            |m| {
+                use lean_types::OptionApi as _;
+                use lean_types::lean::elab::info_tree::types::{
+                    PartialContextInfo, PartialContextInfoApi as _,
+                };
+                match m.ctx().decl_name_q().get() {
+                    Some(n) => LOption::some(PartialContextInfo::parent_decl_ctx(n.clone())),
+                    None => LOption::none(),
+                }
+            },
+        )
+    })
 }
 
 /// The name `Lean.Elab.Term.BodyInfo` (the `TypeName` of `BodyInfo`).

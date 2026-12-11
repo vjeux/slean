@@ -3415,3 +3415,108 @@ pub fn with_info_hole_entry(
         x,
     )
 }
+
+/// `withSaveInfoContext x` at a monad over `MetaM` (`meta_of` reaches its `MetaM` layer): with info
+/// trees enabled, `x` with fresh info trees, then each tree it made (its metavariables
+/// substituted) wrapped in the current command context (`CommandContextInfo.save`, the same for
+/// every tree) and appended to the saved ones, also when `x` throws.
+pub fn with_save_info_context_meta<'b, H, R, E>(
+    t: &mut H,
+    meta_of: impl for<'x> Fn(&'x mut H) -> &'x mut MetaM<'b>,
+    x: impl FnOnce(&mut H) -> Result<R, E>,
+) -> Result<R, E> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi as _, InfoStateApi as _, InfoTree,
+        InfoTreeApi as _, PartialContextInfo, PartialContextInfoApi as _,
+    };
+    use lean_types::lean::meta::basic::StateApi as _;
+    if !meta_of(t)
+        .inner_mut()
+        .with_state(|s| s.info_state().enabled())
+    {
+        return x(t);
+    }
+    // getResetInfoTrees
+    let trees_saved = meta_of(t)
+        .inner_mut()
+        .with_state(|s| s.info_state().trees().clone());
+    meta_of(t).inner_mut().state().update(|s| {
+        let i = s
+            .info_state()
+            .clone()
+            .with_trees(lean_calls::lean::data::persistent_array::empty());
+        s.with_info_state(i)
+    });
+    let r = x(t);
+    let ctx = meta_of(t).inner_mut().ctx().clone();
+    let (env, ngen, st) = meta_of(t)
+        .inner_mut()
+        .with_state(|s| (s.env().clone(), s.ngen().clone(), s.info_state().clone()));
+    let info = CommandContextInfo::mk(
+        env,
+        LOption::none(),
+        ctx.to_cold().file_map().clone(),
+        meta_of(t).with_state(|s| s.mctx().clone()),
+        lean_calls::lean::core_m::checked_options(&ctx),
+        ctx.to_cold().curr_namespace().clone(),
+        ctx.to_cold().open_decls().clone(),
+        ngen,
+    );
+    let caps = vec![st.assignment().clone().into_obj(), info.into_obj()];
+    let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
+        let tree = InfoTree::from_obj(args.remove(0));
+        let tree = lean_calls::lean::elab::info_tree::basic::substitute(
+            tree,
+            lean_obj::Value::cast_ref(&c[0]),
+        );
+        let info = CommandContextInfo::cast_ref(&c[1]).clone();
+        InfoTree::context(PartialContextInfo::command_ctx(info), tree).into_obj()
+    });
+    let trees = lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
+    let merged = lean_calls::lean::data::persistent_array::append(trees_saved, &trees);
+    meta_of(t).inner_mut().state().update(|s| {
+        let i = s.info_state().clone().with_trees(merged);
+        s.with_info_state(i)
+    });
+    r
+}
+
+/// `withSavedPartialInfoContext x ctx?` (private in Lean) at a monad with its own info state:
+/// with info trees enabled, `x` with fresh info trees, then each tree it made (its metavariables
+/// substituted) wrapped in the partial context `ctx?` gives (when it gives one; a read of the
+/// context, the same for every tree) and appended to the saved ones, also when `x` throws.
+pub fn with_saved_partial_info_context_with<H: InfoTreeM, R, E>(
+    t: &mut H,
+    x: impl FnOnce(&mut H) -> Result<R, E>,
+    ctx_q: impl FnOnce(&mut H) -> LOption<lean_types::lean::elab::info_tree::types::PartialContextInfo>,
+) -> Result<R, E> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        InfoStateApi as _, InfoTree, InfoTreeApi as _, PartialContextInfo,
+    };
+    if !t.get_info_state().enabled() {
+        return x(t);
+    }
+    let trees_saved = t.get_info_state().trees().clone();
+    t.modify_info_state(|s| s.with_trees(lean_calls::lean::data::persistent_array::empty()));
+    let r = x(t);
+    let st = t.get_info_state();
+    let ctx = ctx_q(t);
+    let caps = vec![st.assignment().clone().into_obj(), ctx.into_obj()];
+    let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
+        let tree = InfoTree::from_obj(args.remove(0));
+        let tree = lean_calls::lean::elab::info_tree::basic::substitute(
+            tree,
+            lean_obj::Value::cast_ref(&c[0]),
+        );
+        match LOption::<PartialContextInfo>::cast_ref(&c[1]).get() {
+            None => tree.into_obj(),
+            Some(ctx) => InfoTree::context(ctx.clone(), tree).into_obj(),
+        }
+    });
+    let trees = lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
+    let merged = lean_calls::lean::data::persistent_array::append(trees_saved, &trees);
+    t.modify_info_state(|s| s.with_trees(merged));
+    r
+}
