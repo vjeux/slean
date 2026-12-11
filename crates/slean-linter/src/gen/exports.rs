@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f6563b4144f8341e
+//! ports.txt fingerprint: c0fd4004f7c87bbf
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -806,11 +806,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Lean_Message, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Linter_CodeQuality_Basic, runtime_initialize_Lean_Elab_DeclarationRange] meta [];
     forward [
-        l_Lean_Linter_logCodeQualityEntry(O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntry def (Erased, @& Object, Object, Object) : TObject
         l_Lean_Linter_logCodeQualityEntryIf(O, O, O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntryIf def (Erased, Object, Object, Object, Object, Object) : TObject
         l_Lean_Linter_logCodeQualityEntryIf___redArg(O, O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntryIf._redArg def (Object, Object, Object, Object, Object) : TObject
-        l_Lean_Linter_logCodeQualityEntry___boxed(O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntry (boxed)
-        l_Lean_Linter_logCodeQualityEntry___redArg(O, O) -> O; // Lean.Linter.logCodeQualityEntry._redArg def (Object, Object) : TObject
         l_Lean_Linter_recordLints(O, O, O) -> O; // Lean.Linter.recordLints def (@& Object, Object, @& Object, Void) : Object
         l_Lean_Linter_recordLints___boxed(O, O, O, O) -> O; // Lean.Linter.recordLints (boxed)
     ];
@@ -824,6 +821,36 @@ lean_obj::export! {
     port "Lean.Linter.getAllCodeQualityEntries" = crate::persistent_lint_log::entries::get_all_code_quality_entries {
         fn l_Lean_Linter_getAllCodeQualityEntries(x0: &lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>>;
         boxed l_Lean_Linter_getAllCodeQualityEntries___boxed;
+    }
+    port "Lean.Linter.logCodeQualityEntry" = crate::persistent_lint_log::entries::log_code_quality_entry {
+        fn l_Lean_Linter_logCodeQualityEntry(x0: _ O, x1: &lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::linter::code_quality::basic::Entry) -> lean_obj::Obj;
+        boxed l_Lean_Linter_logCodeQualityEntry___boxed;
+        red_arg l_Lean_Linter_logCodeQualityEntry___redArg(x2, x3);
+    }
+}
+
+lean_obj::export! {
+    module lean_linter_sets = "Lean.Linter.Sets";
+    initializers runtime_initialize_Lean_Linter_Sets, meta_initialize_Lean_Linter_Sets, initialize_Lean_Linter_Sets;
+    imports [
+        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+        Init_Notation: runtime_initialize_Init_Notation, initialize_Init_Notation;
+        Lean_Data_KVMap: runtime_initialize_Lean_Data_KVMap, initialize_Lean_Data_KVMap;
+    ];
+    phases runtime [runtime_initialize_Init_Notation, runtime_initialize_Lean_Data_KVMap] meta [runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_Command];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Linter_registerSet___auto__1];
+    scalar_globals [];
+    port "Lean.Linter.registerSet" = crate::sets::entries::register_set {
+        fn l_Lean_Linter_registerSet(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l_Lean_Linter_registerSet___boxed;
+    }
+    port "Lean.Linter.insertLinterSet" = crate::sets::entries::insert_linter_set {
+        fn l_Lean_Linter_insertLinterSet(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_obj::Obj;
+        red_arg l_Lean_Linter_insertLinterSet___redArg(x1, x2, x3);
     }
 }
 
@@ -998,25 +1025,8 @@ lean_obj::export! {
         fn l_Lean_Linter_recordLints(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_obj::LArray<lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::lean::message::MessageLog>>, x3: void) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_Linter_recordLints___boxed;
     }
-    port "Lean.Linter.logCodeQualityEntry" = crate::persistent_lint_log::entries::log_code_quality_entry {
-        fn l_Lean_Linter_logCodeQualityEntry(x0: _ O, x1: &lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::linter::code_quality::basic::Entry) -> lean_obj::Obj;
-        boxed l_Lean_Linter_logCodeQualityEntry___boxed;
-        red_arg l_Lean_Linter_logCodeQualityEntry___redArg(x2, x3);
-    }
 }
 
 lean_obj::export! {
-    pending lean_linter_sets_pending;
-    port "Lean.Linter.registerSet" = crate::sets::entries::register_set {
-        fn l_Lean_Linter_registerSet(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l_Lean_Linter_registerSet___boxed;
-    }
-    port "Lean.Linter.insertLinterSet" = crate::sets::entries::insert_linter_set {
-        fn l_Lean_Linter_insertLinterSet(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_obj::Obj;
-        red_arg l_Lean_Linter_insertLinterSet___redArg(x1, x2, x3);
-    }
-}
-
-lean_obj::export! {
-    entry_points [lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
+    entry_points [lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
 }
