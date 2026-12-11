@@ -553,8 +553,7 @@ pub fn log_snapshot_task(
 
 /// `enableRealizationsForConst n` in `CoreM`: the environment's realization context for `n`.
 pub fn core_enable_realizations_for_const(m: &mut CoreM<'_>, n: Name) -> Result<Obj, Exception> {
-    use lean_containers::PersistentHashMapExt;
-    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    use lean_types::lean::core_m::StateApi;
     let env = m.with_state(|s| s.env().clone());
     let opts = {
         use lean_types::lean::core_m::{ColdApi, ContextApi};
@@ -562,10 +561,8 @@ pub fn core_enable_realizations_for_const(m: &mut CoreM<'_>, n: Name) -> Result<
     };
     let env = crate::environment::enable_realizations_for_const(env, opts, n);
     m.state().update(|s| {
-        s.with_env(env.clone()).with_cache(Cache::mk(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-        ))
+        s.with_env(env.clone())
+            .with_cache(slean_core::rt::imports::core_cache_default())
     });
     Ok(Obj::boxed(0))
 }
@@ -709,8 +706,7 @@ pub fn wa_lam_1(
     _t: u8,
     a: Obj,
 ) -> Obj {
-    use lean_containers::PersistentHashMapExt;
-    use lean_types::lean::core_m::{Cache, CacheApi, Cold, ColdApi, ContextApi, State, StateApi};
+    use lean_types::lean::core_m::{Cold, ColdApi, ContextApi, State, StateApi};
     use lean_types::lean::data::options::{OptionApi, Options};
     let opts = Options::from_obj(opts);
     let decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
@@ -753,10 +749,8 @@ pub fn wa_lam_1(
             if enabled != diag {
                 m.state().update(|s| {
                     let env = crate::environment::kernel_enable_diag(s.env().clone(), diag);
-                    s.with_env(env).with_cache(Cache::mk(
-                        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                    ))
+                    s.with_env(env)
+                        .with_cache(slean_core::rt::imports::core_cache_default())
                 });
             }
             with_curr_heartbeats_imp(m, action)
@@ -918,13 +912,11 @@ pub(crate) fn core_modify_env(
     m: &mut CoreM<'_>,
     f: impl FnOnce(LeanEnvironment) -> LeanEnvironment,
 ) {
-    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    use lean_types::lean::core_m::StateApi;
     m.state().update(|s| {
         let env = f(s.env().clone());
-        s.with_env(env).with_cache(Cache::mk(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-        ))
+        s.with_env(env)
+            .with_cache(slean_core::rt::imports::core_cache_default())
     });
 }
 
@@ -1448,6 +1440,11 @@ pub fn core_m_to_io_prime(
     core_m_to_io(x, ctx, s).map(|p| p.fst().clone())
 }
 
+/// `id`, as the closure `withConsistentCtx` passes to `withOptions` (a closed term).
+static ID_FN: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    lean_obj::closure::Closure::from_fn_with(vec![], 1, |_c, mut args| args.remove(0)).into_obj()
+});
+
 /// `withConsistentCtx x` (private) on `CoreM`'s context and state reference: the inherited trace
 /// options read afresh, then `withOptions id x` (the options' derived fields and the kernel's
 /// diagnostics made consistent with them).
@@ -1458,8 +1455,7 @@ pub(crate) fn with_consistent_ctx_raw(x: &Obj, ctx: Context, st: &Obj) -> Obj {
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
     let ctx = ctx.with_to_cold(cold);
-    let id = lean_obj::closure::Closure::from_fn(1, |mut args| args.remove(0));
-    crate::globals::core_with_options_l(id.into_obj(), x.clone(), ctx.as_obj(), st)
+    crate::globals::core_with_options_l(ID_FN.get().clone(), x.clone(), ctx.as_obj(), st)
 }
 
 /// `withConsistentCtx x`.

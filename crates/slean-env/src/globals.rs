@@ -570,17 +570,17 @@ pub fn core_env_get_env(_ctx: &Obj, st: &Obj) -> Obj {
 }
 /// `modifyEnv f := modify fun s => { s with env := f s.env, cache := {} }`.
 pub fn core_env_modify_env(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
-    use lean_containers::PersistentHashMapExt;
-    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    use lean_types::lean::core_m::StateApi;
     core_state(st).modify(|s| {
-        let env = Closure::cast_ref(&f).apply1(s.env().clone().into_obj());
+        // the environment taken out of the state, so `f` updates it in place when nothing else
+        // holds it
+        let env = s.env().clone();
+        let s = s.with_env(lean_obj::Lean::from_obj(Obj::boxed(0)));
+        let env = Closure::cast_ref(&f).apply1(env.into_obj());
         s.with_env(lean_types::lean::environment::LeanEnvironment::from_obj(
             env,
         ))
-        .with_cache(Cache::mk(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-        ))
+        .with_cache(slean_core::rt::imports::core_cache_default())
     });
     core_ok(Obj::boxed(0))
 }
@@ -663,7 +663,9 @@ pub fn core_info_get_info_state_l(_ctx: &Obj, st: &Obj) -> Obj {
 pub fn core_info_modify_info_state_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::StateApi;
     core_state(st).modify(|s| {
-        let i = Closure::cast_ref(&f).apply1(s.info_state().clone().into_obj());
+        let i = s.info_state().clone();
+        let s = s.with_info_state(lean_obj::Lean::from_obj(Obj::boxed(0)));
+        let i = Closure::cast_ref(&f).apply1(i.into_obj());
         s.with_info_state(lean_obj::Lean::from_obj(i))
     });
     core_ok(Obj::boxed(0))
@@ -672,7 +674,9 @@ pub fn core_info_modify_info_state_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
 pub fn core_trace_modify_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::StateApi;
     core_state(st).modify(|s| {
-        let t = Closure::cast_ref(&f).apply1(s.trace_state().clone().into_obj());
+        let t = s.trace_state().clone();
+        let s = s.with_trace_state(lean_obj::Lean::from_obj(Obj::boxed(0)));
+        let t = Closure::cast_ref(&f).apply1(t.into_obj());
         s.with_trace_state(lean_obj::Lean::from_obj(t))
     });
     core_ok(Obj::boxed(0))
@@ -713,11 +717,15 @@ lean_obj::import! {
         "l_Lean_Core_instMonadWithOptionsCoreM_reportViolation" / 1;
 }
 
+/// `reportViolation` as a function value (a closed term).
+static REPORT_VIOLATION: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| report_violation_pap().into_obj());
+
 /// `withOptionsUnrestricted f x` (src/Lean/CoreM.lean) on `CoreM`'s context and state reference:
 /// `x` under the options `f` makes of the context's (their flags and `maxRecDepth` re-read), the
 /// kernel's diagnostics switched to match first (`modifyEnv`, which also clears the cache).
 pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Obj) -> Obj {
-    use lean_types::lean::core_m::{Cache, CacheApi, ColdApi, ContextApi, StateApi};
+    use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
     let ctx = core_ctx(ctx);
     let options = lean_types::lean::data::options::Options::from_obj(
         Closure::cast_ref(f).apply1(ctx.to_cold().options().clone().into_obj()),
@@ -726,13 +734,12 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
     let diag = flags & 0x200 != 0;
     let state = core_state(st);
     if crate::environment::kernel_is_diagnostics_enabled(state.get().env()) != diag {
-        use lean_containers::PersistentHashMapExt;
         state.modify(|s| {
-            let env = crate::environment::kernel_enable_diag(s.env().clone(), diag);
-            s.with_env(env).with_cache(Cache::mk(
-                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            ))
+            let env = s.env().clone();
+            let s = s.with_env(lean_obj::Lean::from_obj(Obj::boxed(0)));
+            let env = crate::environment::kernel_enable_diag(env, diag);
+            s.with_env(env)
+                .with_cache(slean_core::rt::imports::core_cache_default())
         });
     }
     let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
@@ -755,7 +762,7 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
 pub fn core_with_options_l(f: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::ContextApi;
     let f = if core_ctx(ctx).is_recording_deps() {
-        report_violation_pap().into_obj()
+        REPORT_VIOLATION.get().clone()
     } else {
         f
     };

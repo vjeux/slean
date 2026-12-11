@@ -3827,11 +3827,25 @@ pub fn mk_thm_or_unsafe_def(
 
 /// `(·.setExporting b)` as a Lean closure.
 fn set_exporting_fn(b: bool) -> Obj {
+    static ON: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(true));
+    static OFF: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(false));
+    if b { ON.get() } else { OFF.get() }.clone()
+}
+fn set_exporting_closure(b: bool) -> Obj {
     Closure::from_fn_with(vec![], 1, move |_c, mut args| {
         set_exporting(LeanEnvironment::from_obj(args.remove(0)), b).into_obj()
     })
     .into_obj()
 }
+/// `(·.1)` on pairs (a closed term).
+static PROD_FST: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    Closure::from_fn_with(vec![], 1, |_c, mut args| {
+        lean_types::Prod::<Obj, Obj>::from_obj(args.remove(0))
+            .fst()
+            .clone()
+    })
+    .into_obj()
+});
 
 /// `withExporting x isExporting`: outside the module system, or when exporting already is
 /// `isExporting`, just `x` (no `modifyEnv`, which would clear the caches); otherwise `x` with
@@ -3878,15 +3892,10 @@ pub fn with_exporting(
                     c[2].clone(),
                     finalizer.into_obj(),
                 );
-                let fst = Closure::from_fn_with(vec![], 1, |_c, mut args| {
-                    lean_types::Prod::<Obj, Obj>::from_obj(args.remove(0))
-                        .fst()
-                        .clone()
-                });
                 Closure::cast_ref(monad.to_applicative().to_functor().map()).apply4(
                     Obj::boxed(0),
                     Obj::boxed(0),
-                    fst.into_obj(),
+                    PROD_FST.get().clone(),
                     y,
                 )
             },

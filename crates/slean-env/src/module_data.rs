@@ -1355,7 +1355,8 @@ pub fn throw_already_imported(
     let const_mod_idx = lean_calls::lean_std::data::hash_map::basic::get_bang(
         lean_calls::init::prelude::INST_B_EQ.get().clone(),
         lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
-        lean_calls::init::prelude::INST_INHABITED_NAT.get(),
+        // `instInhabitedNat`: `⟨Nat.zero⟩`
+        &lean_types::init::prelude::Inhabited::<Nat>::mk(Nat::small(0)),
         const2mod_idx,
         cname.clone(),
     );
