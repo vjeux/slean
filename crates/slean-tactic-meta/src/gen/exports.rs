@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ee9c39da962ed16f
+//! ports.txt fingerprint: 86f8f8639f92d120
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -1092,6 +1092,9 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_Cbv_getCbvEvalLemmas___boxed;
         red_arg l_Lean_Meta_Tactic_Cbv_getCbvEvalLemmas___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Tactic_Cbv_getCbvEvalLemmas___redArg___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2896192001._hygCtx._hyg.2" = crate::meta_startup::init_fn_cbv_eval_ext {
+        fn l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2896192001____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -1435,6 +1438,9 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_Cbv_isCbvOpaque___boxed;
         red_arg l_Lean_Meta_Tactic_Cbv_isCbvOpaque___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Tactic_Cbv_isCbvOpaque___redArg___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.Opaque.1973793274._hygCtx._hyg.2" = crate::meta_startup::init_fn_cbv_opaque_ext {
+        fn l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Opaque_1973793274____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -1625,6 +1631,9 @@ lean_obj::export! {
     port "Lean.Meta.Ext.ExtTheorems.erase" = crate::meta::tactic::ext::exports::ext_theorems_erase {
         fn l_Lean_Meta_Ext_ExtTheorems_erase(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::meta::tactic::ext::ExtTheorems, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Ext_ExtTheorems_erase___redArg(x1, x2, x3, x4);
+    }
+    port "_private.Lean.Meta.Tactic.Ext.0.Lean.Meta.Ext.initFn._@.Lean.Meta.Tactic.Ext.3056382534._hygCtx._hyg.2" = crate::meta_startup::init_fn_ext_extension {
+        fn l___private_Lean_Meta_Tactic_Ext_0__Lean_Meta_Ext_initFn_00___x40_Lean_Meta_Tactic_Ext_3056382534____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 
