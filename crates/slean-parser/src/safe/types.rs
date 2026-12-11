@@ -147,8 +147,14 @@ fn drop_of(st: &SyntaxStack) -> usize {
 }
 
 /// `SyntaxStack.empty`.
+/// The persistent empty array and syntax stack the take-out updates leave behind (never freed, no
+/// reference counting), as compiled code's reset/reuse allocates nothing there.
+static EMPTY_RAW: lean_obj::LeanLazy<LArray<Syntax>> = lean_obj::LeanLazy::new(LArray::new);
+static EMPTY_STACK: lean_obj::LeanLazy<SyntaxStack> =
+    lean_obj::LeanLazy::new(|| SyntaxStack::mk(LArray::new(), Nat::small(0)));
+
 pub fn stack_empty() -> SyntaxStack {
-    SyntaxStack::mk(LArray::new(), Nat::small(0))
+    EMPTY_STACK.get().clone()
 }
 
 /// `stack.shrink n`: keeps the first `drop + n` elements.
@@ -158,7 +164,7 @@ pub fn stack_shrink(st: SyntaxStack, n: usize) -> SyntaxStack {
         return st;
     }
     let mut raw = st.raw().clone();
-    let st = st.with_raw(LArray::new());
+    let st = st.with_raw(EMPTY_RAW.get().clone());
     {
         let mut m = raw.make_mut();
         while m.len() > keep {
@@ -171,7 +177,7 @@ pub fn stack_shrink(st: SyntaxStack, n: usize) -> SyntaxStack {
 /// `stack.push a`.
 pub fn stack_push(st: SyntaxStack, a: Syntax) -> SyntaxStack {
     let raw = st.raw().clone();
-    let st = st.with_raw(LArray::new());
+    let st = st.with_raw(EMPTY_RAW.get().clone());
     st.with_raw(raw.push(a))
 }
 
@@ -181,7 +187,7 @@ pub fn stack_pop(st: SyntaxStack) -> SyntaxStack {
         return st;
     }
     let mut raw = st.raw().clone();
-    let st = st.with_raw(LArray::new());
+    let st = st.with_raw(EMPTY_RAW.get().clone());
     raw.make_mut().pop();
     st.with_raw(raw)
 }
