@@ -977,3 +977,9 @@ Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas = bv_decide::normalize:
 # pending: Lean.Meta.Tactic.BVDecide.CegarM.clearCaches = bv_decide::prover::cegar::basic::entry_clear_caches
 # pending: Lean.Meta.Tactic.BVDecide.CegarM.takePreProcessCaches = bv_decide::prover::cegar::basic::entry_take_pre_process_caches
 # pending: Lean.Meta.Tactic.BVDecide.CegarM.run = bv_decide::prover::cegar::basic::entry_cegar_m_run
+# Batch U (kernel-perf): Sym.Simp.Theorems' mkSymSimpExt (the descriptor of exported closures).
+# pending: Lean.Meta.Sym.Simp.mkSymSimpExt = simp::theorems::entry_mk_sym_simp_ext
+# pending: Lean.Meta.Sym.Simp.mkSymSimpExt._lam_0 = simp::theorems::entry_mk_sym_simp_ext_lam_0
+# pending: Lean.Meta.Sym.Simp.mkSymSimpExt._lam_1 = simp::theorems::entry_mk_sym_simp_ext_lam_1
+# Batch U (kernel-perf): Sym.Simp.Attr's registerSymSimpAttr (mkSymSimpAttr waits for handle glue on AttrM lambdas).
+# pending: Lean.Meta.Sym.Simp.registerSymSimpAttr = simp::attr::entry_register_sym_simp_attr
