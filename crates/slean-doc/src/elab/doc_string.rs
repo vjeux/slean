@@ -271,32 +271,32 @@ pub fn inst_monad_lift_term_elab_m_doc_m_private_1(m: &mut DocM<'_>, act: Obj) -
 
 /// `throwErrorAt ref msg` at `DocM`.
 pub fn throw_error_at<T>(m: &mut DocM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
-    c::doc_throw_error_at(m, r, msg).map(|_| unreachable!("throwErrorAt returned"))
+    crate::log::throw_error_at(m, r, msg)
 }
 
 /// `throwError msg` at `DocM`.
 pub fn throw_error<T>(m: &mut DocM<'_>, msg: MessageData) -> R<T> {
-    c::doc_throw_error(m, msg).map(|_| unreachable!("throwError returned"))
+    crate::log::throw_error(m, msg)
 }
 
 /// `logErrorAt ref msg` at `DocM`.
 pub fn log_error_at(m: &mut DocM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
-    c::doc_log_error_at(m, r, msg).map(drop)
+    crate::log::log_error_at(m, r, msg)
 }
 
 /// `logWarningAt ref msg` at `DocM`.
 pub fn log_warning_at(m: &mut DocM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
-    c::doc_log_at(m, r, msg, 1, false).map(drop)
+    crate::log::log_warning_at(m, r, msg)
 }
 
 /// `logError msg` at `DocM`.
 pub fn log_error(m: &mut DocM<'_>, msg: MessageData) -> R<()> {
-    c::doc_log_error(m, msg).map(drop)
+    crate::log::log_error(m, msg)
 }
 
 /// `logWarning msg` at `DocM`.
 pub fn log_warning(m: &mut DocM<'_>, msg: MessageData) -> R<()> {
-    c::doc_log_warning(m, msg).map(drop)
+    crate::log::log_warning(m, msg)
 }
 
 /// `pushInfoLeaf t` at `DocM` (the info state lives in Core's state, which the lifts share).
@@ -762,8 +762,7 @@ pub fn doc_m_exec<T: Value>(
                 msg::of_name(&decl_name),
                 " when building docstring"
             );
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(t, msg)
-                .map(|_| unreachable!());
+            return crate::log::throw_error(t, msg);
         };
         with_save_restore_term_state(t, |t| {
             let ty = lean_calls::lean::declaration::r_type(&ci);
@@ -984,7 +983,7 @@ pub fn doc_m_exec_binder_names(
         return Ok(LArray::from_vec(vec![LOption::some(binder_stx.clone())]));
     }
     let msg = m!("Couldn't interpret binder ", msg::of_syntax(binder_stx));
-    c::term_throw_error_at(t, binder_stx, msg).map(|_| unreachable!())
+    crate::log::throw_error_at(t, binder_stx, msg)
 }
 
 /// `DocM.exec.getNames ids`: the binder's identifiers or holes.
@@ -999,7 +998,7 @@ pub fn doc_m_exec_get_names(t: &mut TermM<'_>, ids: &Syntax) -> R<LArray<LOption
             out.push(LOption::some(x.clone()));
         } else {
             let msg = msg::of_str("identifier or `_` expected");
-            return c::term_throw_error_at(t, x, msg).map(|_| unreachable!());
+            return crate::log::throw_error_at(t, x, msg);
         }
     }
     Ok(LArray::from_vec(out))
@@ -1034,8 +1033,9 @@ pub fn doc_arg_of_syntax(
         Some(ArgValViewView::Name { x }) => Ok(DocArg::ident(x.clone())),
         Some(ArgValViewView::Num { lit, .. }) => Ok(DocArg::num(lit.clone())),
         Some(ArgValViewView::Str { lit, .. }) => Ok(DocArg::str(lit.clone())),
-        _ => c::term_throw_error_at(t, stx.raw(), msg::of_str("Failed to parse argument value"))
-            .map(|_| unreachable!()),
+        _ => {
+            crate::log::throw_error_at(t, stx.raw(), msg::of_str("Failed to parse argument value"))
+        }
     }
 }
 
@@ -2647,17 +2647,14 @@ pub fn check_doc_ext_meta(
             "` must be marked `meta` to be used as a docstring ",
             msg::of_str(kind.as_str())
         );
-        return lean_calls::lean::elab::doc_string::builtin::core_throw_error_check_name_exists(
-            core, msg,
-        )
-        .map(drop);
+        return crate::log::throw_error(core, msg);
     }
     Ok(())
 }
 
 /// `throwError msg` at `MetaM`.
 fn meta_throw<T>(m: &mut lean_types::monad::MetaM<'_>, msg: MessageData) -> R<T> {
-    c::meta_throw_error_doc(m, msg).map(|_| unreachable!("throwError returns no value"))
+    crate::log::throw_error(m, msg)
 }
 
 /// The constant `declName` of the environment's constant map, if any.
@@ -2786,8 +2783,7 @@ pub fn check_suggester(
 
 /// `throwError msg` at `TermElabM`.
 fn term_throw<T>(t: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    lean_calls::lean::doc_string::add::add_term_throw_error(t, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::log::throw_error(t, msg)
 }
 
 /// `forallTelescope type k` at `TermElabM`: the compiled specialization, with `k` as a closure.
@@ -3284,7 +3280,7 @@ pub fn gen_wrapper_build_entry(
 
 /// `throwErrorAt ref msg` at `TermElabM`.
 fn term_throw_at<T>(t: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
-    c::term_throw_error_at(t, r, msg).map(|_| unreachable!("throwErrorAt returns no value"))
+    crate::log::throw_error_at(t, r, msg)
 }
 
 /// `instFromDocArgIdent`'s `fromDocArg`.

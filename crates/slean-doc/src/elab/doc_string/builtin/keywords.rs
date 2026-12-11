@@ -852,7 +852,7 @@ pub fn kw_impl_r(
         vec![(cat_q.clone(), cat_impl.clone())]
     } else {
         let msg = m!("Syntax category `", msg::of_name(&cat_q), "` not found");
-        return c::term_throw_error_kw(t, msg).map(|_| unreachable!());
+        return crate::log::throw_error(t, msg);
     };
     let mut candidates: Vec<(Name, Name)> = Vec::new();
     for (cat_name, category) in cats {
@@ -873,7 +873,7 @@ pub fn kw_impl_r(
             ds::str_msg(LString::new(&joined)),
             "`"
         );
-        c::term_log_error_at_kw(t, s.raw(), msg)?;
+        crate::log::log_error_at(t, s.raw(), msg)?;
         return Ok(code(&joined));
     }
     if candidates.len() > 1 {
@@ -913,7 +913,7 @@ pub fn kw_impl_r(
             choices,
             hint.unwrap_or_else(|| msg::of_str(""))
         );
-        c::term_log_error_at_kw(t, s.raw(), msg)?;
+        crate::log::log_error_at(t, s.raw(), msg)?;
         return Ok(ds::Inl::code(text));
     }
     let (cat_name, k) = candidates.swap_remove(0);
@@ -926,7 +926,7 @@ pub fn kw_impl_r(
             msg::of_str("Specify the syntax kind:"),
             vec![LString::new(&sugg)],
         )? {
-            c::term_log_info_kw(t, h)?;
+            crate::log::log_info(t, h)?;
         }
     }
     use lean_types::lean::elab::doc_string::builtin::keywords::{Atom, AtomApi};
@@ -1081,7 +1081,7 @@ pub fn check_kind_exists_r(core: &mut lean_types::monad::CoreM<'_>, d: Obj) -> R
             lean_calls::lean::message::of_const_name(POSTPONED_KIND.get().clone(), false),
             "`"
         );
-        return c::core_throw_error_check_kind_exists(core, msg).map(drop);
+        return crate::log::throw_error(core, msg);
     };
     let kind_name = PostponedKind::cast_ref(v).name().clone();
     let id = lean_calls::init::meta::defs::lean_mk_ident(kind_name);
@@ -1097,7 +1097,7 @@ pub fn check_kind_exists_r(core: &mut lean_types::monad::CoreM<'_>, d: Obj) -> R
             lean_calls::lean::message::of_const_name(k, false),
             "`"
         );
-        return c::core_throw_error_check_kind_exists(core, msg).map(drop);
+        return crate::log::throw_error(core, msg);
     }
     Ok(())
 }
@@ -1176,7 +1176,7 @@ pub fn kw_bang_r(
             "`.",
             h
         );
-        c::doc_log_error_at_kw_bang(m, s.raw(), msg)?;
+        crate::log::log_error_at(m, s.raw(), msg)?;
         return Ok(ds::Inl::code(text));
     };
     let _ = (HintSuggestion::from_obj, SuggestionText::string);
@@ -1198,7 +1198,7 @@ pub fn kw_bang_r(
                     lean_calls::lean::message::of_const_name(k, false),
                     "`"
                 );
-                c::doc_log_error_at_kw_bang(m, s.raw(), msg)?;
+                crate::log::log_error_at(m, s.raw(), msg)?;
             }
         }
         DocScopeView::Import { mods } => {
@@ -1423,7 +1423,7 @@ pub(crate) fn eval_const_check_term(
         ExceptView::Error { a0 } => a0.clone(),
         _ => unreachable!(),
     };
-    c::term_throw_error_kw(t, lean_calls::lean::message::string_to_message_data(err))?;
+    crate::log::throw_error::<_, ()>(t, lean_calls::lean::message::string_to_message_data(err))?;
     unreachable!("throwError returned")
 }
 
@@ -1484,5 +1484,5 @@ pub(crate) fn core_throw_error(
     core: &mut lean_types::monad::CoreM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> R<Obj> {
-    c::core_throw_error_check_kind_exists(core, msg)
+    crate::log::throw_error(core, msg)
 }

@@ -9,4 +9,5 @@ pub mod doc_string;
 pub mod elab;
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod log;
 pub mod options_startup;

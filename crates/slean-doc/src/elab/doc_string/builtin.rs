@@ -78,7 +78,7 @@ pub fn check_name_exists_r(core: &mut CoreM<'_>, d: Obj) -> R<()> {
             lean_calls::lean::message::of_const_name(POSTPONED_NAME.get().clone(), false),
             "`"
         );
-        return c::core_throw_error_check_name_exists(core, msg).map(drop);
+        return crate::log::throw_error(core, msg);
     };
     let name = PostponedName::cast_ref(v).name().clone();
     let id = lean_calls::init::meta::defs::lean_mk_ident(name);

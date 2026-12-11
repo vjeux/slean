@@ -196,14 +196,13 @@ impl ParseM for lean_types::monad::TermM<'_> {
         self.inner().inner().ctx().to_cold().file_name().clone()
     }
     fn pm_throw_error<T>(&mut self, msg: MessageData) -> R<T> {
-        lean_calls::lean::doc_string::add::add_term_throw_error(self, msg)
-            .map(|_| unreachable!("throwError returned"))
+        crate::log::throw_error(self, msg)
     }
     fn pm_throw_error_at<T>(&mut self, r: &Syntax, msg: MessageData) -> R<T> {
         crate::doc_string::add::term_with_ref(self, r, |t| t.pm_throw_error(msg))
     }
     fn pm_log_error(&mut self, msg: MessageData) -> R<()> {
-        lean_calls::lean::doc_string::add::add_log_error(self, msg).map(drop)
+        crate::log::log_error(self, msg)
     }
 }
 

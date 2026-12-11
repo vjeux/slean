@@ -8,7 +8,6 @@
 
 use crate::elab::doc_string as ds;
 use crate::elab::doc_string::names;
-use lean_calls::lean::doc_string::add as c;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{
@@ -269,7 +268,7 @@ pub fn parse_verso_doc_string(core: &mut CoreM<'_>, doc_comment: &TSyntax) -> R<
     let range = match doc_string_range(doc_comment).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { a0 } => {
-            return c::add_core_throw_error(core, a0.clone()).map(|_| unreachable!());
+            return crate::log::throw_error(core, a0.clone());
         }
         ExceptView::_Phantom(..) => unreachable!(),
     };
@@ -284,7 +283,7 @@ pub fn report_verso_parse_failure(core: &mut CoreM<'_>, view: &VersoDocstringVie
     let range = match doc_comment_range(view).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { a0 } => {
-            return c::add_core_throw_error(core, a0.clone()).map(|_| unreachable!());
+            return crate::log::throw_error(core, a0.clone());
         }
         ExceptView::_Phantom(..) => unreachable!(),
     };
@@ -341,11 +340,11 @@ pub fn exec_verso_blocks(
     let (val, msgs2) = r?;
     for message in lean_calls::lean::message::to_array(&msgs2).iter() {
         let r = t.inner().inner().ctx().r#ref().clone();
-        c::add_log_at(
+        crate::log::log_at(
             t,
             &r,
             message.data().clone(),
-            message.severity() as u8,
+            message.severity(),
             message.is_silent(),
         )?;
     }
@@ -400,7 +399,7 @@ pub fn verso_doc_string_of_text(
         for e in errors.iter() {
             let err = e.snd().snd().clone();
             let text = lean_calls::lean::parser::types::to_string(err);
-            c::add_log_error(t, msg::of_text_string(text))?;
+            crate::log::log_error(t, msg::of_text_string(text))?;
         }
         return Ok(empty_result());
     }
@@ -518,7 +517,7 @@ fn check_not_imported(t: &mut TermM<'_>, decl_name: &lean_types::init::prelude::
             "invalid doc string, declaration '{}' is in an imported module",
             ds::name_to_string(decl_name).as_str()
         );
-        return c::add_term_throw_error(t, msg::of_text_string(ls(&s))).map(drop);
+        return crate::log::throw_error(t, msg::of_text_string(ls(&s)));
     }
     Ok(())
 }
@@ -639,7 +638,7 @@ pub fn make_doc_string_verso(
             lean_calls::lean::message::of_const_name(decl_name.clone(), false),
             "`"
         );
-        return c::add_term_throw_error(t, msg).map(drop);
+        return crate::log::throw_error(t, msg);
     };
     let md = match doc.view() {
         SumView::Inl { val } => val.clone(),
@@ -649,7 +648,7 @@ pub fn make_doc_string_verso(
                 lean_calls::lean::message::of_const_name(decl_name.clone(), false),
                 "` is already in Verso format"
             );
-            return c::add_term_throw_error(t, msg).map(drop);
+            return crate::log::throw_error(t, msg);
         }
     };
     let removed = slean_parser::safe::doc_extension::rest::remove_builtin_doc_string(&decl_name);
@@ -677,7 +676,7 @@ pub(crate) fn term_with_ref<T>(
 
 /// `throwError msg` in `TermElabM`.
 fn term_throw_error<T>(t: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    c::add_term_throw_error(t, msg).map(|_| unreachable!("throwError returned"))
+    crate::log::throw_error(t, msg)
 }
 
 /// `throwErrorAt ref msg` in `TermElabM`.
@@ -753,10 +752,16 @@ pub fn validate_doc_comment_term(t: &mut TermM<'_>, docstring: &TSyntax) -> R<()
                 let text =
                     slean_rt_std::string::utf8_extract(&str, start.byte_idx(), stop.byte_idx());
                 let url_stx = Syntax::atom(info, text);
-                c::add_log_at(t, &url_stx, msg, 2, false)?;
+                crate::log::log_at(
+                    t,
+                    &url_stx,
+                    msg,
+                    lean_types::lean::message::MessageSeverity::Error,
+                    false,
+                )?;
             }
             None => {
-                c::add_log_error(t, msg)?;
+                crate::log::log_error(t, msg)?;
             }
         }
     }
