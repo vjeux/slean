@@ -75,9 +75,6 @@ lean_obj::import! {
     pap fn lib_rec_build_default_facets() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildDefaultFacets___boxed" / 8;
     /// The format of a `Unit` output (the library's).
     pap fn lib_format_unit() -> Closure = "l_Lake_LeanLib_elabArtsFacetConfig___lam__0___boxed" / 2;
-    pap fn lib_format_modules() -> Closure = "l_Lake_formatQuery___at___00__private_Lake_Build_Library_0__Lake_LeanLib_modulesFacetConfig_spec__0___boxed" / 2;
-    pap fn lib_format_file_path() -> Closure = "l_Lake_formatQuery___at___00Lake_LeanLib_staticFacetConfig_spec__1___boxed" / 2;
-    pap fn lib_format_dynlib() -> Closure = "l_Lake_formatQuery___at___00Lake_LeanLib_sharedFacetConfig_spec__0___boxed" / 2;
 
     pap fn pkg_rec_fetch_deps() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recFetchDeps___boxed" / 8;
     pap fn pkg_rec_collect_default_modules() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recCollectDefaultModules___boxed" / 8;
@@ -89,9 +86,6 @@ lean_obj::import! {
     pap fn pkg_barrel_fetch(opt: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_barrelFacetConfig___lam__2___boxed" / 11;
     pap fn pkg_opt_github_release_fetch(empty: Obj, facet: Obj, kind: Obj, zero: Obj) -> Closure = "l_Lake_Package_optGitHubReleaseFacetConfig___lam__2___boxed" / 12;
     pap fn pkg_github_release_fetch(opt: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_gitHubReleaseFacetConfig___lam__2___boxed" / 11;
-    pap fn pkg_format_deps() -> Closure = "l_Lake_formatQuery___at___00Lake_Package_depsFacetConfig_spec__0___boxed" / 2;
-    pap fn pkg_format_default_modules() -> Closure = "l_Lake_formatQuery___at___00Lake_Package_defaultModulesFacetConfig_spec__0___boxed" / 2;
-    pap fn pkg_format_bool() -> Closure = "l_Lake_formatQuery___at___00Lake_Package_optBuildCacheFacetConfig_spec__0___boxed" / 2;
     /// The format of a `Unit` output (the package's).
     pap fn pkg_format_unit() -> Closure = "l_Lake_Package_extraDepFacetConfig___lam__0___boxed" / 2;
 }
@@ -251,4 +245,34 @@ fn lib_insert(k: Obj, v: Obj, t: Obj) -> Obj {
 /// The group's `DNameMap.insert`.
 fn pkg_insert(k: Obj, v: Obj, t: Obj) -> Obj {
     crate::build::init_facets::dname_map_insert(k, v, t)
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn lib_format_modules() -> Closure {
+    super::format_query::modules()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn lib_format_file_path() -> Closure {
+    super::format_query::file_path()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn lib_format_dynlib() -> Closure {
+    super::format_query::dynlib()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn pkg_format_deps() -> Closure {
+    super::format_query::deps()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn pkg_format_default_modules() -> Closure {
+    super::format_query::modules()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn pkg_format_bool() -> Closure {
+    super::format_query::bool_q()
 }

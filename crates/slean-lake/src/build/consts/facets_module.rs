@@ -96,10 +96,7 @@ lean_obj::global! {
 lean_obj::import! {
     pap fn fetch_rec_fetch_input() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recFetchInput___boxed" / 8;
     pap fn format_input_facet_config_lam_0() -> Closure = "l_Lake_Module_inputFacetConfig___lam__0___boxed" / 2;
-    pap fn format_q_lean_facet_config() -> Closure = "l_Lake_formatQuery___at___00Lake_Module_leanFacetConfig_spec__0___boxed" / 2;
-    pap fn format_q_header_facet_config() -> Closure = "l_Lake_formatQuery___at___00Lake_Module_headerFacetConfig_spec__0___boxed" / 2;
     pap fn fetch_rec_parse_imports() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recParseImports___boxed" / 8;
-    pap fn format_q_imports_facet_config() -> Closure = "l_Lake_formatQuery___at___00Lake_Module_importsFacetConfig_spec__0___boxed" / 2;
     pap fn fetch_rec_compute_trans_imports() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recComputeTransImports___boxed" / 8;
     pap fn fetch_rec_compute_precompile_imports() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recComputePrecompileImports___boxed" / 8;
     pap fn fetch_import_info() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__0___boxed" / 8;
@@ -108,15 +105,12 @@ lean_obj::import! {
     pap fn format_export_info_facet_config_lam_0() -> Closure = "l_Lake_Module_exportInfoFacetConfig___lam__0___boxed" / 2;
     pap fn fetch_compute_meta_export_info() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_computeMetaExportInfo___boxed" / 8;
     pap fn format_meta_export_info_facet_config_lam_0() -> Closure = "l_Lake_Module_metaExportInfoFacetConfig___lam__0___boxed" / 2;
-    pap fn format_q_import_arts_facet_config() -> Closure = "l_Lake_formatQuery___at___00Lake_Module_importArtsFacetConfig_spec__0___boxed" / 2;
     pap fn fetch_rec_fetch_pre_setup() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recFetchPreSetup___boxed" / 8;
     pap fn format_presetup_facet_config_lam_0() -> Closure = "l_Lake_Module_presetupFacetConfig___lam__0___boxed" / 2;
     pap fn format_dep_trace_facet_config_lam_0() -> Closure = "l_Lake_Module_depTraceFacetConfig___lam__0___boxed" / 2;
-    pap fn format_q_dep_hash_facet_config() -> Closure = "l_Lake_formatQuery___at___00Lake_Module_depHashFacetConfig_spec__0___boxed" / 2;
     pap fn fetch_deps() -> Closure = "l_Lake_Module_depsFacetConfig___lam__0___boxed" / 8;
     pap fn format_deps_facet_config_lam_1() -> Closure = "l_Lake_Module_depsFacetConfig___lam__1___boxed" / 2;
     pap fn fetch_rec_fetch_setup() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recFetchSetup___boxed" / 8;
-    pap fn format_q_setup_facet_config() -> Closure = "l_Lake_formatQuery___at___00Lake_Module_setupFacetConfig_spec__0___boxed" / 2;
     pap fn fetch_rec_build_ltar() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recBuildLtar___boxed" / 8;
     pap fn fetch_rec_build_elab_arts() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recBuildElabArts___boxed" / 8;
     pap fn format_elab_arts_facet_config_lam_0() -> Closure = "l_Lake_Module_elabArtsFacetConfig___lam__0___boxed" / 2;
@@ -133,7 +127,6 @@ lean_obj::import! {
     pap fn format_link_info_export_facet_config_lam_1() -> Closure = "l_Lake_Module_linkInfoExportFacetConfig___lam__1___boxed" / 2;
     pap fn fetch_link_info_no_export() -> Closure = "l_Lake_Module_linkInfoNoExportFacetConfig___lam__0___boxed" / 8;
     pap fn fetch_rec_build_dynlib() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recBuildDynlib___boxed" / 8;
-    pap fn format_q_dynlib_facet_config() -> Closure = "l_Lake_formatQuery___at___00Lake_Module_dynlibFacetConfig_spec__0___boxed" / 2;
     pap fn lean_inner() -> Closure = "l_Lake_Module_leanFacetConfig___lam__0" / 1;
     pap fn lean_fetch(inner: Obj, kind: Obj) -> Closure = "l_Lake_Module_leanFacetConfig___lam__1___boxed" / 10;
     pap fn header_inner() -> Closure = "l_Lake_Module_headerFacetConfig___lam__0" / 1;
@@ -319,4 +312,39 @@ pub fn init_module_facet_configs() -> Obj {
 /// The group's `DNameMap.insert`.
 fn insert(k: Obj, v: Obj, t: Obj) -> Obj {
     crate::build::init_facets::dname_map_insert(k, v, t)
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_q_lean_facet_config() -> Closure {
+    super::format_query::file_path()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_q_header_facet_config() -> Closure {
+    super::format_query::header()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_q_imports_facet_config() -> Closure {
+    super::format_query::modules()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_q_import_arts_facet_config() -> Closure {
+    super::format_query::import_arts()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_q_dep_hash_facet_config() -> Closure {
+    super::format_query::hash()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_q_setup_facet_config() -> Closure {
+    super::format_query::setup()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_q_dynlib_facet_config() -> Closure {
+    super::format_query::dynlib()
 }

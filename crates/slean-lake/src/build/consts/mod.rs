@@ -7,6 +7,7 @@ pub mod facet_lambdas;
 pub mod facets_lib_pkg;
 pub mod facets_module;
 pub mod facets_small;
+pub(crate) mod format_query;
 pub mod job;
 pub mod job_monad;
 pub mod key;

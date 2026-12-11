@@ -44,8 +44,6 @@ lean_obj::import! {
     pap fn rec_build_exe_pap() -> Closure = "l___private_Lake_Build_Executable_0__Lake_LeanExe_recBuildExe___boxed" / 8;
     /// `LeanExe.recBuildDefault`.
     pap fn lean_exe_rec_build_default_pap() -> Closure = "l___private_Lake_Build_Executable_0__Lake_LeanExe_recBuildDefault___boxed" / 8;
-    /// `formatQuery` at `FilePath` (the executable's).
-    pap fn format_exe_pap() -> Closure = "l_Lake_formatQuery___at___00Lake_LeanExe_exeFacetConfig_spec__0___boxed" / 2;
     /// `ExternLib.recBuildStatic`.
     pap fn rec_build_static_pap() -> Closure = "l___private_Lake_Build_ExternLib_0__Lake_ExternLib_recBuildStatic___boxed" / 8;
     /// `ExternLib.recBuildShared`.
@@ -54,18 +52,10 @@ lean_obj::import! {
     pap fn rec_compute_dynlib_pap() -> Closure = "l___private_Lake_Build_ExternLib_0__Lake_ExternLib_recComputeDynlib___boxed" / 8;
     /// `ExternLib.recBuildDefault`.
     pap fn extern_lib_rec_build_default_pap() -> Closure = "l___private_Lake_Build_ExternLib_0__Lake_ExternLib_recBuildDefault___boxed" / 8;
-    /// `formatQuery` at `FilePath` (the extern library's).
-    pap fn format_static_pap() -> Closure = "l_Lake_formatQuery___at___00Lake_ExternLib_staticFacetConfig_spec__0___boxed" / 2;
-    /// `formatQuery` at `Dynlib`.
-    pap fn format_dynlib_pap() -> Closure = "l_Lake_formatQuery___at___00Lake_ExternLib_dynlibFacetConfig_spec__0___boxed" / 2;
     /// `InputFile.recFetch`.
     pap fn input_file_rec_fetch_pap() -> Closure = "l___private_Lake_Build_InputFile_0__Lake_InputFile_recFetch___boxed" / 8;
     /// `InputDir.recFetch`.
     pap fn input_dir_rec_fetch_pap() -> Closure = "l___private_Lake_Build_InputFile_0__Lake_InputDir_recFetch___boxed" / 8;
-    /// `formatQuery` at `FilePath` (the input file's).
-    pap fn format_input_file_pap() -> Closure = "l_Lake_formatQuery___at___00Lake_InputFile_defaultFacetConfig_spec__0___boxed" / 2;
-    /// `formatQuery` at `Array FilePath`.
-    pap fn format_input_dir_pap() -> Closure = "l_Lake_formatQuery___at___00Lake_InputDir_defaultFacetConfig_spec__0___boxed" / 2;
 }
 
 /// A facet configuration.
@@ -268,4 +258,29 @@ fn insert_extern_lib(k: Obj, v: Obj, t: Obj) -> Obj {
 /// The group's `DNameMap.insert`.
 fn insert_input(k: Obj, v: Obj, t: Obj) -> Obj {
     crate::build::init_facets::dname_map_insert(k, v, t)
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_exe_pap() -> Closure {
+    super::format_query::file_path()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_static_pap() -> Closure {
+    super::format_query::file_path()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_dynlib_pap() -> Closure {
+    super::format_query::dynlib()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_input_file_pap() -> Closure {
+    super::format_query::file_path()
+}
+
+/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
+fn format_input_dir_pap() -> Closure {
+    super::format_query::input_dir()
 }
