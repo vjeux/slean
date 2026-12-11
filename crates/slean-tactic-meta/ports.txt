@@ -319,3 +319,6 @@ Lean.Elab.Tactic._aux_Lean_Elab_Tactic_Config___macroRules_Lean_Elab_Tactic_comm
 # pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Try.1610017672._hygCtx._hyg.4 = options_startup::init_fn_debug_tactic_try_only_user_suggestions
 Lean.Meta.Try.Collector.OrdSet.insert = meta::tactic::r#try::collect::ord_set_entries::insert
 Lean.Meta.Try.Collector.OrdSet.isEmpty = meta::tactic::r#try::collect::ord_set_entries::is_empty
+
+# Deriving.TypeName's startup code: its deriving handler's registration (the handler stays compiled)
+# pending (startup, off until its landing gate): _private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.TypeName.4279947348._hygCtx._hyg.2 = deriving_type_name::init_fn_register_type_name_handler
