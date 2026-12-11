@@ -54,6 +54,9 @@ lean_obj::import! {
         "l_Lean_Meta_Tactic_BVDecide_lratBitblaster"(ctx, g, r, l..12);
     /// `Cadical.Solver.solve s` as a `BaseIO` action.
     pap fn solve_pap(s: lean_types::lean::cadical::basic::Solver) -> Closure = "l_Lean_Cadical_Solver_solve___boxed" / 2;
+    /// `cnfCache.cast h`: the CNF state at an extended AIG (its marks extended to the new size).
+    fn cnf_state_cast(aig2: &AIG<BVBit>, state: lean_types::lean_std::sat::aig::cnf::State<BVBit>) -> lean_types::lean_std::sat::aig::cnf::State<BVBit> =
+        "l_Std_Sat_AIG_toCNF_State_cast___redArg"(aig2, state);
 }
 
 /// `(fun _ => {})`'s value: the empty bitvector state.
@@ -279,7 +282,7 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
         lift_io(d, r)?;
     }
     let prev_cnf_size = cnf_cache.cnf().clauses().len();
-    // `cnfCache.cast`: the same state at the extended AIG.
+    let cnf_cache = cnf_state_cast(entry.aig(), cnf_cache);
     let cnf_cache = slean_core::rt::trace::with_trace_node(
         d,
         &sat,
