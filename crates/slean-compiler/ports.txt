@@ -1227,6 +1227,14 @@ _private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.
 _private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SpecInfo.513551779._hygCtx._hyg.2 = lcnf_trace_startup::init_fn_spec_info
 Lean.Compiler.LCNF.normalizeFVarIds = lcnf::internalize::normalize_fvar_ids
 
+# Main's startup code (kernel perf, the Sym/LCNF startup slice): postponedCompileDeclsExt with its lambdas, and compileDeclsRef.set main
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_postponed_compile_decls_ext
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_0
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_1
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_2
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_3._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_3
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_4._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2 = main_startup::init_fn_lam_4
+_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.1576105425._hygCtx._hyg.2 = main_startup::init_fn_compile_decls_ref
 # kernel: forwarded declarations nothing outside their module references (spec 040 FR33, the coordinator's Dec 10 rule)
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.InternalizeM.run
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Compiler.LCNF.Internalize's own On or replaced declarations): Lean.Compiler.LCNF.Internalize.InternalizeM.run'
@@ -2620,6 +2628,7 @@ Lean.Compiler.LCNF.instReprTrivialStructureInfo = derived::lean_compiler_lcnf_in
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue.default = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value_default
 # ---- end of derived instances ----
+
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Compiler.LCNF.instToStringPurity = gen_constants::c_l_lean_compiler_lcnf_insttostringpurity
