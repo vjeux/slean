@@ -1609,6 +1609,44 @@ pub fn find_tag_q(
     Ok(None)
 }
 
+/// `getCaseGoals.mkSuggestions names` (private): one hint suggestion per tag, the code action titled
+/// `Change case name: …`, each prefixed by its tag when there are several.
+pub fn mk_suggestions(names: &[Name]) -> LArray<lean_types::lean::meta::hint::Suggestion> {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion};
+    use lean_types::lean::meta::try_this::{Suggestion as TryThisSuggestion, SuggestionText};
+    let title = lean_obj::closure::Closure::from_fn(1, |mut args| {
+        let s = lean_obj::LString::from_obj(args.pop().expect("one argument"));
+        lean_obj::LString::new(&format!("Change case name: {}", s.as_str())).into_obj()
+    });
+    LArray::from_vec(
+        names
+            .iter()
+            .map(|n| {
+                let s = calls::name_to_string(n);
+                let pre = if names.len() == 1 {
+                    lean_types::Option::none()
+                } else {
+                    lean_types::Option::some(lean_obj::LString::new(&format!("`{s}`: ")))
+                };
+                Suggestion::mk(
+                    TryThisSuggestion::mk(
+                        SuggestionText::string(lean_obj::LString::new(&s)),
+                        pre,
+                        lean_types::Option::none(),
+                        lean_types::Option::none(),
+                        lean_types::Option::none(),
+                        lean_types::Option::some(title.clone().into_obj()),
+                    ),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    DiffGranularity::Auto,
+                )
+            })
+            .collect(),
+    )
+}
+
 /// `getCaseGoals.showTagName tagName`: ``m!"`{tagName}`"``.
 pub fn show_tag_name(tag: &Name) -> lean_types::lean::message::MessageData {
     m!("`", slean_core::rt::message::of_name(tag), "`")
@@ -1664,9 +1702,7 @@ pub fn case_not_found<T>(
                 "."
             );
             if is_original {
-                let sugg = lean_calls::lean::elab::tactic::builtin_tactic::mk_suggestions(
-                    LArray::from_vec(names.clone()),
-                );
+                let sugg = mk_suggestions(&names);
                 message_data_hint(
                     meta(t).inner_mut(),
                     msg,
@@ -1682,9 +1718,7 @@ pub fn case_not_found<T>(
         _ => {
             let msg = "Available tags:";
             if is_original {
-                let sugg = lean_calls::lean::elab::tactic::builtin_tactic::mk_suggestions(
-                    LArray::from_vec(names.clone()),
-                );
+                let sugg = mk_suggestions(&names);
                 message_data_hint(
                     meta(t).inner_mut(),
                     calls::string_to_message_data(msg),
@@ -2096,6 +2130,13 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 
 pub mod exports {
     use super::*;
+
+    /// `getCaseGoals.mkSuggestions names` (private).
+    pub fn mk_suggestions(names: LArray<Name>) -> LArray<lean_types::lean::meta::hint::Suggestion> {
+        crate::init_ports();
+        let names: Vec<Name> = names.iter().cloned().collect();
+        super::mk_suggestions(&names)
+    }
 
     pub fn for_each_var(
         t: &mut TacticM<'_>,
