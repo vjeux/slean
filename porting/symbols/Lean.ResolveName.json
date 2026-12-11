@@ -1,0 +1,18 @@
+{"module": "Lean.ResolveName", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.ResolveName","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_ResolveName"},
+{"boxed":null,"by_library":{"Lean":10},"decl":"Lean.ResolveName.backward.privateInPublic","form":"global","modules":6,"references":10,"symbol":"l_Lean_ResolveName_backward_privateInPublic"},
+{"boxed":null,"by_library":{"Aesop":2,"Batteries":2,"Lean":39,"Mathlib":5},"decl":"Lean.ResolveName.backward.privateInPublic.warn","form":"global","modules":33,"references":48,"symbol":"l_Lean_ResolveName_backward_privateInPublic_warn"},
+{"boxed":"l_Lean_ResolveName_resolveGlobalName___boxed","by_library":{"Aesop":2,"Batteries":4,"Lean":81,"Mathlib":15},"decl":"Lean.ResolveName.resolveGlobalName","form":"call","modules":81,"references":102,"symbol":"l_Lean_ResolveName_resolveGlobalName"},
+{"boxed":null,"by_library":{"Batteries":2,"Lean":48,"Mathlib":10},"decl":"Lean.ResolveName.resolveNamespace","form":"call","modules":58,"references":60,"symbol":"l_Lean_ResolveName_resolveNamespace"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.addAlias","form":"call","modules":1,"references":1,"symbol":"l_Lean_addAlias"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.getAliasState","form":"call","modules":1,"references":3,"symbol":"l_Lean_getAliasState"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":10,"Mathlib":1},"decl":"Lean.getRevAliases","form":"call","modules":10,"references":12,"symbol":"l_Lean_getRevAliases"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.instMonadResolveNameOfMonadLift._redArg","form":"call","modules":1,"references":4,"symbol":"l_Lean_instMonadResolveNameOfMonadLift___redArg"},
+{"boxed":"l_Lean_registerReservedNamePredicate___boxed","by_library":{"Lean":13},"decl":"Lean.registerReservedNamePredicate","form":"call","modules":10,"references":13,"symbol":"l_Lean_registerReservedNamePredicate"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.resolveGlobalConstNoOverloadCore._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_resolveGlobalConstNoOverloadCore___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.resolveNamespace._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_resolveNamespace___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.resolveUniqueNamespace._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_resolveUniqueNamespace___redArg"},
+{"boxed":"l_Lean_unresolveNameGlobalAvoidingLocals___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.unresolveNameGlobalAvoidingLocals._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_unresolveNameGlobalAvoidingLocals___redArg"},
+{"boxed":"l___private_Lean_ResolveName_0__Lean_resolveLocalName_go___boxed","by_library":{"Lean":11,"Mathlib":1},"decl":"_private.Lean.ResolveName.0.Lean.resolveLocalName.go","form":"call","modules":12,"references":12,"symbol":"l___private_Lean_ResolveName_0__Lean_resolveLocalName_go"},
+{"boxed":"l_Lean_isReservedName___boxed","by_library":{"Batteries":3,"ImportGraph":1,"Lean":13,"Mathlib":7},"decl":"Lean.isReservedName","form":"call","modules":13,"references":24,"symbol":"lean_is_reserved_name"}
+]}

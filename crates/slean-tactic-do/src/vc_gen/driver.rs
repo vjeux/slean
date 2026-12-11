@@ -1,0 +1,418 @@
+//! `Lean.Elab.Tactic.VCGen.Driver` (`Lean/Elab/Tactic/VCGen/Driver.lean`): the worklist driver of
+//! `vcgen`: `solve` over a queue of pending goals, VCs emitted for the goals it cannot decompose.
+//!
+//! Stays compiled: `elabInvariant` (it runs the alternative through `Lean.Elab.runTactic` with
+//! default term contexts) and `run` (sets up `VCGenM`'s state from `GrindM`).
+
+use super::entails::elim_top_pre;
+use super::handles::{grind_v, meta_v, sym_v};
+use super::util::cleanup_vc;
+use lean_types::lean::elab::tactic::vc_gen::context::{Scope, StateApi};
+use lean_types::lean::elab::tactic::vc_gen::solve::SolveResultView;
+use lean_types::lean::expr::MVarId;
+use lean_types::lean::meta::tactic::grind::types::{Goal, GoalApi, GoalStateApi};
+use lean_types::lean::metavar_context::MetavarKind;
+use lean_types::monad::VCGenM;
+use lean_types::prelude::*;
+use slean_meta::imports::MetaResult;
+use slean_tactic::calls;
+
+/// `processHypotheses goal` (`Lean.Elab.Tactic.VCGen.Util`, compiled).
+fn process_hypotheses(v: &mut VCGenM<'_>, goal: Goal) -> MetaResult<Goal> {
+    super::util::process_hypotheses(v, goal)
+}
+
+/// `emitVC goal`: the goal, once it cannot be decomposed further, recorded as a VC.
+pub fn emit_vc(v: &mut VCGenM<'_>, goal: &Goal) -> MetaResult<()> {
+    let mvar = elim_top_pre(v, goal.mvar_id())?;
+    let goal = goal.clone().with_mvar_id(mvar);
+    let goal = process_hypotheses(v, goal)?;
+    if goal.to_goal_state().inconsistent() {
+        return Ok(());
+    }
+    let Some(mvar_id) = cleanup_vc(v, goal.mvar_id())? else {
+        return Ok(());
+    };
+    calls::set_kind(meta_v(v), &mvar_id, MetavarKind::SyntheticOpaque);
+    let g = goal.with_mvar_id(mvar_id);
+    v.state().update(|s| {
+        let vcs = s.vcs().clone().push(g);
+        s.with_vcs(vcs)
+    });
+    Ok(())
+}
+
+/// `handleInvariantSubgoals subgoals`: the invariant subgoals registered in `State.invariants`
+/// (1-based stable index) and elaborated from their matching user alternative when there is one;
+/// the other subgoals are returned for `work` to enqueue.
+pub fn handle_invariant_subgoals(
+    v: &mut VCGenM<'_>,
+    subgoals: &[MVarId],
+) -> MetaResult<Vec<MVarId>> {
+    use lean_containers::hash_set::HashSetExt;
+    use lean_types::lean::elab::tactic::vc_gen::context::ContextApi;
+    let env = slean_meta::basic::MetaOps::env(meta_v(v));
+    let mut others = Vec::new();
+    for sg in subgoals {
+        let ty = slean_tactic::meta::tactic::util::get_type(meta_v(v), sg)?;
+        if crate::do_::attr::is_spec_invariant_type(&env, &ty) {
+            let n = v.state().invariants().len() + 1;
+            v.state().update(|s| {
+                let invs = s.invariants().clone().push(sg.clone());
+                s.with_invariants(invs)
+            });
+            let alts = v.ctx().invariant_alts().clone();
+            let handled = elab_invariant(sym_v(v), &alts, &lean_obj::Nat::small(n), sg)?;
+            if handled {
+                v.state().update(|s| {
+                    let set = s
+                        .inline_handled_invariants()
+                        .clone()
+                        .insert(lean_obj::Nat::small(n));
+                    s.with_inline_handled_invariants(set)
+                });
+            } else {
+                calls::set_kind(meta_v(v), sg, MetavarKind::SyntheticOpaque);
+            }
+        } else {
+            others.push(sg.clone());
+        }
+    }
+    Ok(others)
+}
+
+/// `work scope goal`: `solve` run over the worklist starting at `goal`.
+pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
+    let mvar_id = slean_sym::util::preprocess_mvar(sym_v(v), goal.mvar_id().clone())?;
+    let mut worklist: Vec<(Goal, Scope)> =
+        vec![(goal.clone().with_mvar_id(mvar_id), scope.clone())];
+    while let Some((g, s)) = worklist.pop() {
+        if slean_tactic::meta::tactic::util::is_assigned(meta_v(v), g.mvar_id()) {
+            continue;
+        }
+        let g = process_hypotheses(v, g)?;
+        if g.to_goal_state().inconsistent() {
+            continue;
+        }
+        let r = lean_calls::lean::elab::tactic::vc_gen::solve::solve(v, s, g.mvar_id().clone())?;
+        match r.view() {
+            SolveResultView::Stop { .. } => emit_vc(v, &g)?,
+            SolveResultView::Goals { scope, subgoals } => {
+                // Handle invariant subgoals eagerly, so that VC subgoals popped from the worklist
+                // later see the invariant metavariable already assigned.
+                let subgoals: Vec<MVarId> = subgoals.iter().cloned().collect();
+                let others = handle_invariant_subgoals(v, &subgoals)?;
+                let scope = scope.clone();
+                for mv in others.iter().rev() {
+                    worklist.push((g.clone().with_mvar_id(mv.clone()), scope.clone()));
+                }
+            }
+            _ => unreachable!(),
+        }
+    }
+    let _ = grind_v;
+    Ok(())
+}
+
+/// `Sym.Simp.State`'s `{}`: no steps, empty caches.
+fn sym_simp_state_empty() -> lean_types::lean::meta::sym::simp::simp_m::State {
+    use lean_containers::phash_map::PersistentHashMapExt;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::meta::sym::simp::simp_m::{State as SState, StateApi as SStateApi};
+    let empty = || -> lean_obj::Obj {
+        // The empty map's layout does not depend on its key type.
+        let m: PersistentHashMap<lean_types::init::prelude::Name, lean_obj::Obj> =
+            PersistentHashMap::empty();
+        lean_obj::Value::into_obj(m)
+    };
+    SState::mk(lean_obj::Nat::small(0), empty(), empty(), empty())
+}
+
+/// `run goal ctx scope stepLimit? frameDB`: the verification conditions of a goal `pre ⊑ wp e post
+/// eposts s⃗`, decomposed by the registered `@[spec]` theorems (invariants tagged `inv1, …`, VCs
+/// `vc1…, …`), with the `frames` alternatives that matched nothing.
+pub fn run(
+    g: &mut lean_types::monad::GrindM<'_>,
+    goal: &Goal,
+    ctx: &lean_types::lean::elab::tactic::vc_gen::context::Context,
+    scope: &Scope,
+    step_limit_q: Option<&lean_obj::Nat>,
+    frame_db: &lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::driver::Result> {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{Fuel, FuelApi};
+    use lean_types::lean::elab::tactic::vc_gen::context::{
+        FrameDBApi, FrameEntryApi, State as VState,
+    };
+    use lean_types::lean::elab::tactic::vc_gen::driver::{
+        Result as DriverResult, ResultApi as DriverResultApi,
+    };
+    use lean_types::lean::meta::sym::sym_m::{
+        ConfigApi as SymConfigApi, ContextApi as SymContextApi,
+    };
+    use lean_types::lean_std::data::hash_map::basic::HashMap;
+    let fuel = match step_limit_q {
+        Some(n) => Fuel::limited(n.clone()),
+        None => Fuel::unlimited(),
+    };
+    // `{}` maps: the empty map's layout does not depend on its key type.
+    let empty_map = || {
+        let m: HashMap<lean_types::init::prelude::Name, lean_obj::Obj> = HashMap::empty();
+        lean_obj::Value::into_obj(m)
+    };
+    let init = VState::mk(
+        lean_obj::Value::from_obj(empty_map()),
+        lean_obj::Value::from_obj(empty_map()),
+        lean_obj::Value::from_obj(empty_map()),
+        lean_obj::Value::from_obj(empty_map()),
+        frame_db.clone(),
+        lean_obj::LArray::new(),
+        lean_obj::LArray::new(),
+        sym_simp_state_empty(),
+        fuel,
+        lean_obj::Value::from_obj(empty_map()),
+    );
+    // `Sym.withoutFoldProjsCheck`
+    let sctx = g.inner().inner().ctx().clone();
+    let sctx = sctx
+        .clone()
+        .with_config(sctx.config().clone().with_enforce_fold_projs(false));
+    let (r, state) = {
+        let mut g2 = g.map_inner(|gl| gl.map_inner(|s| s.rebind(&sctx)));
+        lean_obj::monad::Layer::run(ctx, init, g2.reborrow(), |v| {
+            let mut v2 = v.reborrow();
+            work(&mut v2, scope, goal)
+        })
+    };
+    r?;
+    let m = g.inner_mut().inner_mut().inner_mut();
+    for (idx, mv) in state.invariants().iter().enumerate() {
+        let n = lean_types::init::prelude::Name::str(
+            lean_types::init::prelude::Name::anonymous(),
+            lean_obj::LString::new(&format!("inv{}", idx + 1)),
+        );
+        slean_tactic::meta::tactic::util::set_tag(m, mv, n);
+    }
+    for (idx, vc) in state.vcs().iter().enumerate() {
+        let id = vc.mvar_id().clone();
+        let t = slean_tactic::meta::tactic::util::get_tag(m, &id)?;
+        let n = lean_calls::init::prelude::name_append(
+            lean_types::init::prelude::Name::str(
+                lean_types::init::prelude::Name::anonymous(),
+                lean_obj::LString::new(&format!("vc{}", idx + 1)),
+            ),
+            lean_calls::init::prelude::erase_macro_scopes(&t),
+        );
+        slean_tactic::meta::tactic::util::set_tag(m, &id, n);
+    }
+    let vcs: Vec<Goal> = state
+        .vcs()
+        .iter()
+        .filter(|vc| !slean_tactic::meta::tactic::util::is_assigned(m, vc.mvar_id()))
+        .cloned()
+        .collect();
+    let unmatched: Vec<lean_types::init::prelude::Syntax> = state
+        .frame_db()
+        .entries()
+        .iter()
+        .filter(|e| !e.retired())
+        .map(|e| e.frame_stx().clone())
+        .collect();
+    Ok(DriverResult::mk(
+        state.invariants().clone(),
+        lean_obj::LArray::from_vec(vcs),
+        state.inline_handled_invariants().clone(),
+        lean_obj::LArray::from_vec(unmatched),
+    ))
+}
+
+crate::name! {
+    INVARIANT_DOT_ALT = "Lean.Parser.Tactic.invariantDotAlt",
+    INVARIANT_CASE_ALT = "Lean.Parser.Tactic.invariantCaseAlt",
+    CASE_ARG = "Lean.Parser.Tactic.caseArg",
+    CDOT_TK = "Lean.cdotTk",
+    TACTIC_PAREN = "Lean.Parser.Tactic.paren",
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
+    NULL_KIND = "null",
+    RENAME_I = "Lean.Parser.Tactic.renameI",
+    TACTIC_EXACT = "Lean.Parser.Tactic.exact",
+}
+
+/// `elabInvariant invariantAlts n mv`: the user's invariant alternative number `n` elaborated
+/// inline (`exact $rhs` for the bullet form, `(rename_i $args*; exact $rhs)` for the labelled
+/// form), discharging `mv` when it gets assigned; whether it did. Any failure is `false`.
+pub fn elab_invariant(
+    s: &mut lean_types::monad::SymM<'_>,
+    invariant_alts: &lean_types::lean_std::data::hash_map::basic::HashMap<
+        lean_obj::Nat,
+        lean_types::init::prelude::Syntax,
+    >,
+    n: &lean_obj::Nat,
+    mv: &MVarId,
+) -> MetaResult<bool> {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_types::init::prelude::Syntax;
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    let r = (|| -> MetaResult<bool> {
+        let Some(alt) = invariant_alts.get(n).cloned() else {
+            return Ok(false);
+        };
+        let atom = |info: &lean_types::init::prelude::SourceInfo, v: &str| {
+            Syntax::atom(info.clone(), lean_obj::LString::new(v))
+        };
+        let core_ctx = s.inner().inner().ctx().clone();
+        let tac = if lean_calls::init::prelude::is_of_kind(alt.clone(), INVARIANT_DOT_ALT.get()) {
+            let tk = lean_calls::init::prelude::get_arg(&alt, &lean_obj::Nat::small(0));
+            if !lean_calls::init::prelude::is_of_kind(tk, CDOT_TK.get()) {
+                return Ok(false);
+            }
+            let rhs = lean_calls::init::prelude::get_arg(&alt, &lean_obj::Nat::small(1));
+            let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+            lean_calls::init::prelude::node2(
+                info.clone(),
+                TACTIC_EXACT.get().clone(),
+                atom(&info, "exact"),
+                rhs,
+            )
+        } else if lean_calls::init::prelude::is_of_kind(alt.clone(), INVARIANT_CASE_ALT.get()) {
+            let case_arg = lean_calls::init::prelude::get_arg(&alt, &lean_obj::Nat::small(1));
+            if !lean_calls::init::prelude::is_of_kind(case_arg.clone(), CASE_ARG.get()) {
+                return Ok(false);
+            }
+            let args = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
+                &case_arg,
+                &lean_obj::Nat::small(1),
+            ));
+            let rhs = lean_calls::init::prelude::get_arg(&alt, &lean_obj::Nat::small(3));
+            let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+            let rename = lean_calls::init::prelude::node2(
+                info.clone(),
+                RENAME_I.get().clone(),
+                atom(&info, "rename_i"),
+                Syntax::node(info.clone(), NULL_KIND.get().clone(), args),
+            );
+            let exact = lean_calls::init::prelude::node2(
+                info.clone(),
+                TACTIC_EXACT.get().clone(),
+                atom(&info, "exact"),
+                rhs,
+            );
+            let seq = lean_calls::init::prelude::node3(
+                info.clone(),
+                NULL_KIND.get().clone(),
+                rename,
+                atom(&info, ";"),
+                exact,
+            );
+            let seq = lean_calls::init::prelude::node1(
+                info.clone(),
+                TACTIC_SEQ1_INDENTED.get().clone(),
+                seq,
+            );
+            let seq = lean_calls::init::prelude::node1(info.clone(), TACTIC_SEQ.get().clone(), seq);
+            lean_calls::init::prelude::node3(
+                info.clone(),
+                TACTIC_PAREN.get().clone(),
+                atom(&info, "("),
+                seq,
+                atom(&info, ")"),
+            )
+        } else {
+            return Ok(false);
+        };
+        // `withRef alt <| discard <| Meta.withDefault <| runTactic mv tac {} {}`
+        let new_ref = lean_calls::init::prelude::replace_ref(&alt, core_ctx.r#ref());
+        let core_ctx2 = core_ctx.with_ref(new_ref);
+        let mctx = s.inner().ctx().clone();
+        let cfg = lean_calls::lean::meta::basic::config_with_key_set_transparency(
+            lean_types::init::meta_types::TransparencyMode::Default as u8,
+            mctx.keyed_config().clone(),
+        );
+        let mctx2 = mctx.with_keyed_config(cfg);
+        {
+            let mut m2 = s.inner_mut().map_inner(|core| core.rebind(&core_ctx2));
+            let mut m3 = m2.rebind(&mctx2);
+            lean_calls::lean::elab::tactic::meta::run_tactic_meta(
+                &mut m3,
+                mv.clone(),
+                tac,
+                crate::vc_gen::solve::term_context_default(),
+                crate::vc_gen::solve::term_state_default(),
+            )?;
+        }
+        let m = s.inner_mut();
+        if !slean_tactic::meta::tactic::util::is_assigned(m, mv) {
+            return Ok(false);
+        }
+        if let Some(val) = slean_meta::basic::MetaOps::get_expr_mvar_assignment(m, mv) {
+            let val = lean_calls::lean::meta::sym::sym_m::unfold_reducible(m, val)?;
+            let val = slean_sym::sym_m::share_common(s, val)?;
+            slean_tactic::calls::assign(s.inner_mut(), mv, val);
+        }
+        Ok(true)
+    })();
+    match r {
+        Ok(b) => Ok(b),
+        Err(ex) => {
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            {
+                Err(ex)
+            } else {
+                Ok(false)
+            }
+        }
+    }
+}
+
+/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+pub mod exports {
+    use super::*;
+
+    pub fn elab_invariant(
+        s: &mut lean_types::monad::SymM<'_>,
+        invariant_alts: &lean_types::lean_std::data::hash_map::basic::HashMap<
+            lean_obj::Nat,
+            lean_types::init::prelude::Syntax,
+        >,
+        n: &lean_obj::Nat,
+        mv: MVarId,
+    ) -> MetaResult<bool> {
+        crate::util::init();
+        super::elab_invariant(s, invariant_alts, n, &mv)
+    }
+
+    pub fn run(
+        g: &mut lean_types::monad::GrindM<'_>,
+        goal: Goal,
+        ctx: lean_types::lean::elab::tactic::vc_gen::context::Context,
+        scope: Scope,
+        step_limit_q: lean_types::Option<lean_obj::Nat>,
+        frame_db: lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+    ) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::driver::Result> {
+        crate::util::init();
+        super::run(g, &goal, &ctx, &scope, step_limit_q.get(), &frame_db)
+    }
+
+    pub fn emit_vc(v: &mut VCGenM<'_>, goal: Goal) -> MetaResult<()> {
+        crate::util::init();
+        super::emit_vc(v, &goal)
+    }
+
+    pub fn work(v: &mut VCGenM<'_>, scope: Scope, goal: Goal) -> MetaResult<()> {
+        crate::util::init();
+        super::work(v, &scope, &goal)
+    }
+
+    pub fn handle_invariant_subgoals(
+        v: &mut VCGenM<'_>,
+        subgoals: &lean_types::List<MVarId>,
+    ) -> MetaResult<lean_obj::LArray<MVarId>> {
+        crate::util::init();
+        let subgoals: Vec<MVarId> = subgoals.iter().cloned().collect();
+        super::handle_invariant_subgoals(v, &subgoals).map(lean_obj::LArray::from_vec)
+    }
+}

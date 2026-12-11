@@ -1,0 +1,205 @@
+# The monads whose trailing arguments a call into compiled Lean passes as one handle (lean-types'
+# `monad` layers), one per line, tab-separated: the monad's Lean name, the handle, its number of
+# trailing arguments, and what the check does with each slot, in compiled order (`-` a context,
+# `c` a state cell it compares, `r` a state cell it only restores between its two runs, `s` a
+# scalar passed unboxed, `v` a state passed and returned by value). Read by lean-abi-gen
+# (calls/skeleton.rs IMPORT_HANDLES); a change here regenerates only the crates with ports in the
+# changed monads (spec 016 FR40).
+Lean.Core.CoreM	CoreM	2	-c
+Lean.Meta.MetaM	MetaM	4	-c-c
+Lean.Elab.Term.TermElabM	TermM	6	-c-c-c
+Lean.Elab.Tactic.TacticM	TacticM	8	-c-c-c-c
+# `ReaderT Try.Ctx TacticM` (tactic-meta: Lean/Elab/Tactic/Try.lean).
+Lean.Elab.Tactic.Try.TryTacticM	TryTacticM	9	--c-c-c-c
+# `ReaderT Grind.Context (StateRefT Grind.State TermElabM)` (grind-elab): the state holds
+# grind's and Sym's states, restored rather than compared (spec 025 FR5).
+Lean.Elab.Tactic.Grind.GrindTacticM	GrindTacticM	8	-r-c-c-c
+# `ReaderT Context (StateRefT State TermElabM)` (frontend: Lean/Elab/App.lean).
+# `MacroM := ReaderT Macro.Context (EStateM Macro.Exception Macro.State)`: the context, then
+# the state as a value the call consumes and returns (`v`, spec 016 FR33).
+Lean.MacroM	MacroM	2	-v
+Lean.Elab.Term.ElabAppArgs.M	ElabAppArgsM	8	-c-c-c-c
+Lean.Elab.Term.ElabElim.M	ElabElimM	8	-c-c-c-c
+# `ReaderT Do.Context TermElabM` (elab-do: Lean/Elab/Do/Basic.lean).
+Lean.Elab.Do.DoElabM	DoElabM	7	--c-c-c
+Lean.Elab.Term.Do.ToCodeBlock.M	ToCodeBlockM	7	--c-c-c
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstM	StructInstM	8	-c-c-c-c
+# elab-decl's monads: `StateRefT State TermElabM` (PatternVar's collector, Match's topological
+# sort), `ReaderT Context (StateRefT State TermElabM)` (Match's pattern normalizer), `ReaderT
+# Precheck.Context TermElabM`, `ReaderT Context MetaM` (computed fields).
+Lean.Elab.Term.CollectPatternVars.M	CollectPatternVarsM	7	c-c-c-c
+Lean.Elab.Term.ToDepElimPattern.M	ToDepElimPatternM	8	-c-c-c-c
+Lean.Elab.Term.ToDepElimPattern.TopSortM	TopSortM	7	c-c-c-c
+Lean.Elab.Term.Quotation.PrecheckM	PrecheckM	7	--c-c-c
+Lean.Elab.ComputedFields.M	ComputedFieldsM	5	--c-c
+Lean.Elab.Command.CommandElabM	CommandM	2	-c
+# `ReaderT Frontend.Context (StateRefT Frontend.State IO)` (grind-elab's Lean.Elab.Frontend).
+Lean.Elab.Frontend.FrontendM	FrontendM	2	-c
+# `ReaderT GoToContext MetaM` (the server track: Lean/Server/GoTo.lean).
+Lean.Server.GoToM	GoToM	5	--c-c
+# `ReaderT SizeOfSpecNested.Context MetaM` (the meta-match track: Lean/Meta/SizeOf.lean).
+Lean.Meta.SizeOfSpecNested.M	SizeOfSpecNestedM	5	--c-c
+# `ReaderT Context (StateRefT InternalState (StateRefT State TermElabM))` (docstring track:
+# Lean/Elab/DocString.lean): `s`, the context, a structure of one enumeration passed unboxed.
+Lean.Doc.DocM	DocM	9	scc-c-c-c
+# The completion collectors' private `ReaderT Context (StateRefT State (CancellableT MetaM))`
+# (elaborator core's server share): `CancellableT`'s `ExceptT` layer adds no argument.
+_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.M	CompletionM	7	-c--c-c
+Lean.Compiler.LCNF.CompilerM	CompilerM	4	-c-c
+Lean.PrettyPrinter.FormatterM	FormatterM	4	-c-c
+# `ReaderT Context (StateRefT State MetaM)` (runtime's request).
+Lean.PrettyPrinter.Delaborator.DelabM	DelabM	6	-c-c-c
+# `ReaderT Context (StateRefT State MetaM)` and `ReaderT Context (StateRefT Result MetaM)`: the
+# kernel's LCNF passes: `StateRefT ToMonoM.State CompilerM` and `ReaderT Context (StateRefT State
+# CompilerM)`; a pass's own state is restored.
+Lean.Compiler.LCNF.ToMonoM	ToMonoM	5	r-c-c
+Lean.Compiler.LCNF.Specialize.SpecializeM	SpecializeM	6	-r-c-c
+# tactic-do's LCNF modules: InferType's `ReaderT LocalContext CompilerM`, Check's `ReaderT Context
+# (StateRefT State InferTypeM)` and PullLetDecls' `ReaderT Context (StateRefT State CompilerM)`.
+Lean.Compiler.LCNF.InferType.Pure.InferTypeM	LcnfInferTypeM	5	--c-c
+Lean.Compiler.LCNF.Check.Pure.CheckM	LcnfCheckM	7	-r--c-c
+Lean.Compiler.LCNF.PullLetDecls.PullM	LcnfPullM	6	-r-c-c
+# IR's LCNF passes: ReduceArity's FindUsedM (ReaderT Context (StateRefT State CompilerM)) and
+# ReduceM (ReaderT Context CompilerM), CSE's and ExtractClosed's state monads, ExtractClosed's M
+# (ReaderT Context (StateRefT State CompilerM)) and PullFunDecls' PullM (StateRefT (List ToPull)
+# CompilerM).
+Lean.Compiler.LCNF.FindUsed.FindUsedM	FindUsedM	6	-r-c-c
+Lean.Compiler.LCNF.ReduceArity.ReduceM	ReduceArityM	5	--c-c
+Lean.Compiler.LCNF.CSE.M	CseM	5	r-c-c
+Lean.Compiler.LCNF.ExtractClosed.ExtractM	ExtractM	5	r-c-c
+Lean.Compiler.LCNF.ExtractClosed.M	ExtractClosedM	6	-r-c-c
+Lean.Compiler.LCNF.PullFunDecls.PullM	PullFunDeclsM	5	r-c-c
+# `ReaderT Context (StateRefT State CompilerM)` (the ToLCNF port).
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.M	ToLcnfM	6	-c-c-c
+Lean.PrettyPrinter.ParenthesizerM	ParenthesizerM	4	-c-c
+# `ReaderT MethodsRef $ ReaderT Simp.Context $ StateRefT Simp.State MetaM`.
+Lean.Meta.Simp.SimpM	MetaSimpM	7	--c-c-c
+# The legacy `mvcgen`'s `ReaderT Context (StateRefT State MetaM)` (tactic-do).
+Lean.Elab.Tactic.Do.VCGenM	DoVCGenM	6	-c-c-c
+Lean.Meta.Sym.SymM	SymM	6	-r-c-c
+# Sym's simplifiers, `ReaderT MethodsRef (ReaderT Context (StateRefT State SymM))`: the
+# state's cache is keyed by pointer, so it is restored rather than compared.
+Lean.Meta.Sym.DSimp.DSimpM	DSimpM	9	--r-r-c-c
+Lean.Meta.Sym.Simp.SimpM	SimpM	9	--r-r-c-c
+# `ReaderT Canon.Context SymM`: `s`, the context, a structure of one `Bool` passed unboxed.
+Lean.Meta.Sym.Canon.CanonM	CanonM	7	s-r-c-c
+# `ReaderT PolyConfig (OptionT SymM)`: the `OptionT` layer adds no argument.
+Lean.Meta.Sym.Arith.PolyM	PolyM	7	--r-c-c
+# `ReaderT NormM.Context (StateRefT NormM.State SymM)`: pointer-keyed state, restored.
+Lean.Meta.Sym.Arith.NormM	NormM	8	-r-r-c-c
+# bv_decide's reflection and CEGAR monads: pointer-keyed caches and the solver, restored.
+Lean.Meta.Tactic.BVDecide.ReifyM	ReifyM	11	-r--r-r-c-c
+Lean.Meta.Tactic.BVDecide.LemmaM	LemmaM	12	r-r--r-r-c-c
+Lean.Meta.Tactic.BVDecide.CegarM	CegarM	14	-rr-r--r-r-c-c
+Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM	PreProcessM	11	-r--r-r-c-c
+# `ReaderT Context PreProcessM` (a private abbrev; `Context` is one unboxed `Bool`).
+_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.AnalysisM	AnalysisM	12	s-r--r-r-c-c
+# `StateRefT OpCache Sym.Simp.SimpM` (a private abbrev).
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.SimprocM	SimprocM	10	r--r-r-c-c
+Lean.Meta.Grind.GrindM	GrindM	9	--r-r-c-c
+Lean.Meta.Grind.GoalM	GoalM	10	r--r-r-c-c
+# `vcgen`'s `ReaderT Context (StateRefT State GrindM)`: its rule caches are keyed by pointer
+# and its VCs are grind goals, so the state is restored (tactic-do).
+Lean.Elab.Tactic.VCGen.VCGenM	VCGenM	11	-r--r-r-c-c
+# `ReaderT RingM.Context GoalM`.
+Lean.Meta.Grind.Arith.CommRing.RingM	RingM	11	-r--r-r-c-c
+# `ReaderT Search.Kind (StateRefT Search.State GoalM)`: `s`, a scalar reader's value passed
+# unboxed (`u8`).
+Lean.Meta.Grind.Arith.Cutsat.SearchM	SearchM	12	scr--r-r-c-c
+# `StateRefT State CompilerM`: a pass-internal state the Rust port keeps itself (spec 019
+# FR3), restored rather than compared.
+Lean.Compiler.LCNF.StructProjCases.M	StructProjCasesM	5	r-c-c
+# `StateRefT (Array (CodeDecl .pure)) CompilerM` (elab-decl: Lean/Compiler/LCNF/Simp/ConstantFold.lean):
+# the auxiliary declarations a folder adds, compared.
+Lean.Compiler.LCNF.Simp.ConstantFold.FolderM	LcnfFolderM	5	c-c-c
+# `ReaderT LocalContext CompilerM` (elab-decl: Lean/Compiler/LCNF/PrettyPrinter.lean).
+Lean.Compiler.LCNF.PP.M	LcnfPPM	5	--c-c
+# `StateRefT MkNameState MetaM` (elab-decl: Lean/Elab/DeclNameGen.lean): the expressions seen and
+# the constants named, compared.
+_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.MkNameM	DeclMkNameM	5	c-c-c
+# Cutsat's private `ReaderT ProofM.Context (StateRefT ProofM.State GoalM)`: the state's cache
+# is keyed by pointer, so it is restored rather than compared (spec 025 FR4).
+_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.ProofM	CutsatProofM	12	-rr--r-r-c-c
+# Grind's solver monads over `GoalM` (kernel's request): a reader context each.
+Lean.Meta.Grind.Arith.Linear.LinearM	LinearM	11	-r--r-r-c-c
+Lean.Meta.Grind.Arith.Linear.OfNatModuleM	OfNatModuleM	11	-r--r-r-c-c
+Lean.Meta.Grind.Arith.CommRing.SemiringM	SemiringM	11	-r--r-r-c-c
+Lean.Meta.Grind.Arith.CommRing.NonCommRingM	NonCommRingM	11	-r--r-r-c-c
+Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM	NonCommSemiringM	11	-r--r-r-c-c
+# `EMatch.M := ReaderT Context (StateRefT SearchState GoalM)` (kernel's grind E-matching).
+Lean.Meta.Grind.EMatch.M	EMatchM	12	-cr--r-r-c-c
+Lean.Meta.Grind.AC.ACM	ACM	11	-r--r-r-c-c
+Lean.Meta.Grind.Order.OrderM	OrderM	11	-r--r-r-c-c
+# Omega (tactics track): `CanonM := ReaderT TransparencyMode (StateRefT State MetaM)`, its
+# pointer-keyed cache restored; `OmegaM' := StateRefT State (ReaderT Context CanonM)`;
+# `OmegaM := StateRefT Cache OmegaM'`, its cache of closures restored.
+Lean.Meta.Canonicalizer.CanonM	MetaCanonM	6	sr-c-c
+Lean.Elab.Tactic.Omega.OmegaM'	OmegaPrimeM	8	c-sr-c-c
+Lean.Elab.Tactic.Omega.OmegaM	OmegaM	9	rc-sr-c-c
+# `StateRefT Search.State LinearM`.
+Lean.Meta.Grind.Arith.Linear.SearchM	LinearSearchM	12	c-r--r-r-c-c
+# The proof monads, `ReaderT ProofM.Context (StateRefT ProofM.State M)`: their states are
+# caches keyed by pointer, restored rather than compared (spec 025 FR4).
+Lean.Meta.Grind.Arith.Linear.ProofM	LinearProofM	13	-r-r--r-r-c-c
+Lean.Meta.Grind.Arith.CommRing.ProofM	CommRingProofM	13	-r-r--r-r-c-c
+# LCNF's `Closure.ClosureM := ReaderT Closure.Context (StateRefT Closure.State CompilerM)`,
+# `Simp.DiscrM := ReaderT DiscrM.Context CompilerM` and
+# `Simp.SimpM := ReaderT Simp.Context (StateRefT Simp.State DiscrM)` (tactic-do's LCNF share,
+# build's Simp.Main): Simp.Main's Rust port keeps Simp.State itself, so its cell is restored
+# rather than compared.
+Lean.Compiler.LCNF.Closure.ClosureM	ClosureM	6	-c-c-c
+Lean.Compiler.LCNF.Simp.DiscrM	LcnfDiscrM	5	--c-c
+Lean.Compiler.LCNF.Simp.SimpM	LcnfSimpM	7	-r--c-c
+# `ReaderT Context (StateRefT (FVarSubst pu) CompilerM)` (kernel, Lean/Compiler/LCNF/Internalize.lean): the context is one Bool (`uniqueIdents`), passed unboxed.
+Lean.Compiler.LCNF.Internalize.InternalizeM	InternalizeM	6	sc-c-c
+# `MarkdownM := StateRefT MarkdownM.State CoreM` (grind-elab: Lean/DocString/Markdown.lean's
+# renderers).
+Lean.Doc.MarkdownM	MarkdownM	3	c-c
+# `ToParserDescrM := ReaderT ToParserDescrContext (StateRefT (Option Nat) TermElabM)`
+# (grind-elab: Lean/Elab/Syntax.lean's checkLeftRec).
+Lean.Elab.Term.ToParserDescrM	ToParserDescrM	8	-c-c-c-c
+# `ToLinear.M := StateRefT ToLinear.State MetaM` (grind-elab: Lean/Meta/Tactic/Simp/Arith/Int/Basic.lean's
+# addAsVar, toLinearExpr and run).
+Lean.Meta.Simp.Arith.Int.ToLinear.M	IntToLinearM	5	c-c-c
+# tactic-do's LCNF modules (the coordinator's 14:00 rebalance), over CompilerM: the passes' own
+# states are restored rather than compared (their Rust ports may keep them).
+Lean.Compiler.LCNF.ScopeM	LcnfScopeM	5	r-c-c
+Lean.Compiler.LCNF.UnreachableBranches.InterpM	ElimDeadInterpM	6	-r-c-c
+Lean.Compiler.LCNF.JoinPointFinder.FindM	JpFindM	6	-r-c-c
+Lean.Compiler.LCNF.JoinPointFinder.ReplaceM	JpReplaceM	5	--c-c
+Lean.Compiler.LCNF.JoinPointContextExtender.ExtendM	JpExtendM	7	-rr-c-c
+Lean.Compiler.LCNF.JoinPointCommonArgs.ReduceAnalysisM	JpReduceAnalysisM	7	-rr-c-c
+# `LambdaLifting.LiftM := ReaderT Context (StateRefT State (ScopeT CompilerM))` (meta-match,
+# handed over by IR): its state and scope are restored, as the other LCNF stacks'.
+Lean.Compiler.LCNF.LambdaLifting.LiftM	LambdaLiftM	7	-rr-c-c
+Lean.Compiler.LCNF.JoinPointCommonArgs.ReduceActionM	JpReduceActionM	5	--c-c
+Lean.Compiler.LCNF.FloatLetIn.BaseFloatM	BaseFloatM	5	--c-c
+Lean.Compiler.LCNF.FloatLetIn.FloatM	FloatM	6	r--c-c
+Lean.Compiler.LCNF.ReduceJpArity.ReduceM	ReduceJpArityM	5	--c-c
+# Unnamed `StateRefT σ m` stacks, keyed `StateRefT <σ> <m>` (spec 016 FR41): Lean.Meta.collectMVars
+# and collectMVarsAtDecl, Lean.Expr.collectFVars (elaborator core's request).
+StateRefT Lean.CollectMVars.State Lean.Meta.MetaM	CollectMVarsM	5	c-c-c
+StateRefT Lean.CollectFVars.State Lean.Meta.MetaM	CollectFVarsM	5	c-c-c
+# meta-match's unnamed MetaM stacks (spec 016 FR41): the match compiler's `StateRefT State MetaM`
+# (Lean/Meta/Match/Match.lean: process, solveCnstrs, processLeaf, …) and IndPredBelow's
+# `StateRefT (Array NewDecl) MetaM` (mkBelowMatcher.convertToBelow).
+StateRefT Lean.Meta.Match.State Lean.Meta.MetaM	MatchM	5	c-c-c
+StateRefT (Array _private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl) Lean.Meta.MetaM	BelowDeclsM	5	c-c-c
+# `ReaderT Context (StateRefT (Std.HashSet Expr) MetaM)` (meta-match: Lean/Compiler/LCNF/WithPtrEq.lean).
+_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.M	WithPtrEqM	6	-c-c-c
+# `SimpH.M := StateRefT State MetaM` (meta-match: Lean/Meta/Match/SimpH.lean).
+_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.M	SimpHM	5	c-c-c
+# tactic-do's unnamed LCNF stacks (spec 016 FR42), keyed by their spelled state or context type:
+# CompilerM.codeBind.go; FloatLetIn.initialDecisions' visitors; FloatLetIn's goFVar, goAlt and
+# goCases; Simp.inlineProjInst?'s visit and visitCode. Their states are restored.
+ReaderT Lean.FVarIdSet Lean.Compiler.LCNF.CompilerM	CodeBindM	5	--c-c
+StateRefT (Std.HashSet Lean.FVarId Lean.instBEqFVarId Lean.instHashableFVarId) Lean.Compiler.LCNF.CompilerM	InitialDecisionsM	5	r-c-c
+StateRefT (Std.HashMap Lean.FVarId Lean.Compiler.LCNF.FloatLetIn.Decision Lean.instBEqFVarId Lean.instHashableFVarId) Lean.Compiler.LCNF.FloatLetIn.BaseFloatM	FloatDecisionsM	6	r--c-c
+StateRefT (Array (Lean.Compiler.LCNF.CodeDecl Lean.Compiler.LCNF.Purity.pure)) Lean.Compiler.LCNF.Simp.SimpM	InlineProjM	8	r-r--c-c
+# ElimDead's private `M := StateRefT UsedLocalDecls CompilerM` (IR's ElimDead ports).
+StateRefT Lean.Compiler.LCNF.UsedLocalDecls Lean.Compiler.LCNF.CompilerM	ElimDeadM	5	r-c-c
+Lean.Meta.Grind.AC.ProofM	ACProofM	13	-r-r--r-r-c-c
+Lean.PrettyPrinter.Delaborator.TopDownAnalyze.AnalyzeM	AnalyzeM	6	-c-c-c
+Lean.Meta.Try.Collector.M	TryCollectorM	6	-c-c-c
+# `ElimEmptyInductive.M := StateRefT Nat MetaM` (tactic-meta: Contradiction's elim).
+Lean.Meta.ElimEmptyInductive.M	ElimEmptyInductiveM	5	c-c-c

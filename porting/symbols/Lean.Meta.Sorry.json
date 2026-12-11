@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Sorry", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Meta.Sorry","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Sorry"},
+{"boxed":"l_Lean_Expr_getSorry_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Expr.getSorry?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Expr_getSorry_x3f"},
+{"boxed":"l_Lean_Meta_isLabeledSorry_x3f___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.isLabeledSorry?","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_isLabeledSorry_x3f"},
+{"boxed":"l_Lean_Meta_mkLabeledSorry___boxed","by_library":{"Lean":13},"decl":"Lean.Meta.mkLabeledSorry","form":"call","modules":9,"references":13,"symbol":"l_Lean_Meta_mkLabeledSorry"},
+{"boxed":"l_Lean_Meta_mkSorry___boxed","by_library":{"Batteries":1,"Lean":8,"Mathlib":4},"decl":"Lean.Meta.mkSorry","form":"call","modules":11,"references":13,"symbol":"l_Lean_Meta_mkSorry"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Simp.LoopProtection", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Simp.LoopProtection","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Simp_LoopProtection"},
+{"boxed":"l_Lean_Meta_Simp_checkLoops___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Simp.checkLoops","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Simp_checkLoops"}
+]}

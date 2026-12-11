@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.ElimInfo", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.Tactic.ElimInfo","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_ElimInfo"},
+{"boxed":"l_Lean_Meta_addImplicitTargets___boxed","by_library":{"Lean":1,"Mathlib":3},"decl":"Lean.Meta.addImplicitTargets","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_addImplicitTargets"},
+{"boxed":"l_Lean_Meta_getCustomEliminator_x3f___boxed","by_library":{"Batteries":1,"Lean":1},"decl":"Lean.Meta.getCustomEliminator?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_getCustomEliminator_x3f"},
+{"boxed":"l_Lean_Meta_getElimExprInfo___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.getElimExprInfo","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_getElimExprInfo"},
+{"boxed":"l_Lean_Meta_getElimInfo___boxed","by_library":{"Lean":3,"Mathlib":2},"decl":"Lean.Meta.getElimInfo","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_getElimInfo"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.instInhabitedElimAltInfo.default","form":"global","modules":1,"references":2,"symbol":"l_Lean_Meta_instInhabitedElimAltInfo_default"}
+]}

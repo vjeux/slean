@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.MkIffOfInductiveProp", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.MkIffOfInductiveProp","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_MkIffOfInductiveProp"},
+{"boxed":"l_Lean_Meta_mkSumOfProducts___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkSumOfProducts","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkSumOfProducts"}
+]}

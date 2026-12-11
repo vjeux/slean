@@ -1,0 +1,18 @@
+{"module": "Lean.Meta.Tactic.Grind.AC.Seq", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.AC.Seq","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_AC_Seq"},
+{"boxed":"l_Lean_Grind_AC_Seq_compare___boxed","by_library":{"Lean":2},"decl":"Lean.Grind.AC.Seq.compare","form":"call","modules":2,"references":2,"symbol":"l_Lean_Grind_AC_Seq_compare"},
+{"boxed":"l_Lean_Grind_AC_Seq_contains___boxed","by_library":{"Lean":4},"decl":"Lean.Grind.AC.Seq.contains","form":"call","modules":2,"references":4,"symbol":"l_Lean_Grind_AC_Seq_contains"},
+{"boxed":"l_Lean_Grind_AC_Seq_endsWithVar___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.AC.Seq.endsWithVar","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_AC_Seq_endsWithVar"},
+{"boxed":"l_Lean_Grind_AC_Seq_firstVar___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.AC.Seq.firstVar","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_AC_Seq_firstVar"},
+{"boxed":"l_Lean_Grind_AC_Seq_isSorted___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.AC.Seq.isSorted","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_AC_Seq_isSorted"},
+{"boxed":"l_Lean_Grind_AC_Seq_isVar___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.AC.Seq.isVar","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_AC_Seq_isVar"},
+{"boxed":"l_Lean_Grind_AC_Seq_lastVar___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.AC.Seq.lastVar","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_AC_Seq_lastVar"},
+{"boxed":"l_Lean_Grind_AC_Seq_length___boxed","by_library":{"Lean":4},"decl":"Lean.Grind.AC.Seq.length","form":"call","modules":2,"references":4,"symbol":"l_Lean_Grind_AC_Seq_length"},
+{"boxed":"l_Lean_Grind_AC_Seq_noAdjacentDuplicates___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.AC.Seq.noAdjacentDuplicates","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_AC_Seq_noAdjacentDuplicates"},
+{"boxed":"l_Lean_Grind_AC_Seq_sharesVar___boxed","by_library":{"Lean":3},"decl":"Lean.Grind.AC.Seq.sharesVar","form":"call","modules":1,"references":3,"symbol":"l_Lean_Grind_AC_Seq_sharesVar"},
+{"boxed":"l_Lean_Grind_AC_Seq_startsWithVar___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.AC.Seq.startsWithVar","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_AC_Seq_startsWithVar"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Grind.AC.Seq.subseq","form":"call","modules":1,"references":5,"symbol":"l_Lean_Grind_AC_Seq_subseq"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Grind.AC.Seq.subset","form":"call","modules":1,"references":5,"symbol":"l_Lean_Grind_AC_Seq_subset"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Grind.AC.Seq.superposeAC?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_AC_Seq_superposeAC_x3f"},
+{"boxed":"l_Lean_Grind_AC_Seq_superpose_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.AC.Seq.superpose?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_AC_Seq_superpose_x3f"}
+]}

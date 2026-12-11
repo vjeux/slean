@@ -1,0 +1,4 @@
+{"module": "Lean.Util.CollectLooseBVars", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Util.CollectLooseBVars","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Util_CollectLooseBVars"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Expr.collectLooseBVars","form":"call","modules":1,"references":1,"symbol":"l_Lean_Expr_collectLooseBVars"}
+]}

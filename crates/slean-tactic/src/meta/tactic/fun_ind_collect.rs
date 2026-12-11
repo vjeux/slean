@@ -1,0 +1,187 @@
+//! `Lean.Meta.Tactic.FunIndCollect` (`Lean/Meta/Tactic/FunIndCollect.lean`): the calls of a
+//! function in a goal (and its context) that functional induction could be applied to.
+//!
+//! Not ported (the compiled originals run): `SeenCalls.push`/`uniques` on Lean's `SeenCalls`
+//! (used by `try?`'s collector); `collect` keeps its own Rust copy of that state.
+
+use crate::calls;
+use lean_obj::{LArray, Obj, Value};
+use lean_types::expr_data::ExprDataApi;
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::local_context::{LocalDeclKind, LocalDeclView};
+use lean_types::lean::meta::tactic::fun_ind_info::{FunIndInfo, FunIndInfoApi};
+use lean_types::monad::MetaM;
+use slean_core::rt::views::ExprExt;
+use slean_meta::basic::MetaOps;
+use slean_meta::imports::MetaResult;
+use std::collections::HashSet;
+
+/// `SeenCalls`: the calls in order, and the relevant arguments of each (the function is fixed).
+#[derive(Default)]
+struct SeenCalls {
+    calls: Vec<Expr>,
+    seen: Vec<Vec<Expr>>,
+}
+
+/// `FunIndParamKind`: `dropped` (0), `param` (1), `target` (2).
+fn param_kinds(info: &FunIndInfo) -> Vec<u8> {
+    use lean_types::BoxedApi;
+    info.params().iter().map(|k| k.get() as u8).collect()
+}
+
+impl SeenCalls {
+    /// `SeenCalls.push e funIndInfo args`.
+    fn push(&mut self, e: &Expr, kinds: &[u8], args: &[Expr]) {
+        if kinds.len() != args.len() {
+            return;
+        }
+        let mut keys = Vec::new();
+        for (arg, kind) in args.iter().zip(kinds) {
+            if *kind == 2 && !matches!(arg.view(), ExprView::Fvar { .. }) {
+                return;
+            }
+            if *kind != 0 {
+                keys.push(arg.clone());
+            }
+        }
+        let known = self.seen.iter().any(|k| {
+            k.len() == keys.len() && k.iter().zip(&keys).all(|(a, b)| calls::expr_eqv(a, b))
+        });
+        if known {
+            return;
+        }
+        self.calls.push(e.clone());
+        self.seen.push(keys);
+    }
+}
+
+struct Collector<'a> {
+    needle: &'a FunIndInfo,
+    kinds: Vec<u8>,
+    cache: HashSet<usize>,
+    calls: SeenCalls,
+}
+
+impl Collector<'_> {
+    /// `Collector.visit e` (with the pointer cache).
+    fn visit(&mut self, e: &Expr) {
+        if !self.cache.insert(e.as_obj().addr()) {
+            return;
+        }
+        match e.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                let (d, b) = (binder_type.clone(), body.clone());
+                self.visit(&d);
+                self.visit(&b);
+            }
+            ExprView::Mdata { expr, .. } => {
+                let b = expr.clone();
+                self.visit(&b);
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let (t, v, b) = (r#type.clone(), value.clone(), body.clone());
+                self.visit(&t);
+                self.visit(&v);
+                self.visit(&b);
+            }
+            ExprView::App { .. } => {
+                let f = e.get_app_fn().clone();
+                let args = e.get_app_args();
+                if let ExprView::Const { decl_name, .. } = f.view() {
+                    if calls::name_beq(decl_name, self.needle.fun_name())
+                        && e.loose_bvar_range() == 0
+                    {
+                        let kinds = self.kinds.clone();
+                        self.calls.push(e, &kinds, &args);
+                    }
+                } else {
+                    self.visit(&f);
+                }
+                for a in &args {
+                    self.visit(a);
+                }
+            }
+            ExprView::Proj { r#struct, .. } => {
+                let b = r#struct.clone();
+                self.visit(&b);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `collect needle mvarId`: the calls of `needle`'s function in the goal's context and target.
+pub fn collect(m: &mut MetaM<'_>, needle: &FunIndInfo, mvar_id: &MVarId) -> MetaResult<Vec<Expr>> {
+    m.with_mvar_context(mvar_id, |m| {
+        let mut c = Collector {
+            needle,
+            kinds: param_kinds(needle),
+            cache: HashSet::new(),
+            calls: SeenCalls::default(),
+        };
+        let lctx = m.lctx();
+        for d in calls::lctx_decls(&lctx) {
+            let e = match d.view() {
+                LocalDeclView::Cdecl { kind, r#type, .. } => {
+                    if kind == LocalDeclKind::AuxDecl {
+                        continue;
+                    }
+                    r#type.clone()
+                }
+                LocalDeclView::Ldecl {
+                    kind,
+                    r#type,
+                    value,
+                    nondep,
+                    ..
+                } => {
+                    if kind == LocalDeclKind::AuxDecl {
+                        continue;
+                    }
+                    // `value?` (nondependent lets have none).
+                    if nondep {
+                        r#type.clone()
+                    } else {
+                        value.clone()
+                    }
+                }
+                _ => continue,
+            };
+            let e = m.instantiate_mvars(e);
+            c.visit(&e);
+        }
+        let ty = crate::meta::tactic::util::get_type(m, mvar_id)?;
+        let ty = m.instantiate_mvars(ty);
+        c.visit(&ty);
+        Ok(c.calls.calls)
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn collect(
+        m: &mut MetaM<'_>,
+        needle: FunIndInfo,
+        mvar_id: MVarId,
+    ) -> MetaResult<LArray<Expr>> {
+        crate::init_ports();
+        super::collect(m, &needle, &mvar_id).map(LArray::from_vec)
+    }
+
+    #[allow(dead_code)]
+    fn _unused(o: Obj) -> Obj {
+        o
+    }
+}

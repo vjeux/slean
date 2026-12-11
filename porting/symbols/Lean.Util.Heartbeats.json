@@ -1,0 +1,8 @@
+{"module": "Lean.Util.Heartbeats", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":3,"Mathlib":2},"decl":"Lean.Util.Heartbeats","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Util_Heartbeats"},
+{"boxed":null,"by_library":{"Batteries":1,"Mathlib":1},"decl":"Lean.getMaxHeartbeats._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_getMaxHeartbeats___boxed"},
+{"boxed":"l_Lean_getMaxHeartbeats___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.getMaxHeartbeats._redArg","form":"call","modules":3,"references":5,"symbol":"l_Lean_getMaxHeartbeats___redArg"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.getRemainingHeartbeats._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_getRemainingHeartbeats___boxed"},
+{"boxed":"l_Lean_getRemainingHeartbeats___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.getRemainingHeartbeats._redArg","form":"call","modules":2,"references":4,"symbol":"l_Lean_getRemainingHeartbeats___redArg"},
+{"boxed":"l_Lean_reportOutOfHeartbeats___boxed","by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.reportOutOfHeartbeats","form":"call","modules":3,"references":5,"symbol":"l_Lean_reportOutOfHeartbeats"}
+]}

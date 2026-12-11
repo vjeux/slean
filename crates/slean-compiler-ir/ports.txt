@@ -1,0 +1,376 @@
+# Ported Lean declarations of the compiler backend (compiler-ir track) and their Rust functions
+# (paths from this crate's root). `cargo xtask abi-gen --exports --lean-build <dir>` generates
+# src/gen/exports.rs from this list. A batch stays `# pending` (off) until its landing gate
+# (spec 004 FR3).
+# Lean.Compiler.NameMangling:
+String.Internal.mangle = compiler::name_mangling::string_internal_mangle
+Lean.Name.mangle = compiler::name_mangling::name_mangle
+Lean.mkMangledBoxedName = compiler::name_mangling::mk_mangled_boxed_name
+Lean.mkModuleInitializationStem = compiler::name_mangling::mk_module_initialization_stem
+Lean.mkModuleInitializationPrefix = compiler::name_mangling::mk_module_initialization_prefix
+Lean.mkModuleInitializationFunctionName = compiler::name_mangling::mk_module_initialization_function_name
+Lean.mkPackageSymbolPrefix = compiler::name_mangling::mk_package_symbol_prefix
+Lean.Name.demangle = compiler::name_mangling::name_demangle
+Lean.Name.demangle? = compiler::name_mangling::name_demangle_q
+# Lean.Compiler.ExportAttr:
+Lean.getExportNameFor? = compiler::export_attr::get_export_name_for_q
+Lean.isExport = compiler::export_attr::is_export
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ExportAttr.0.Lean.initFn._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn_lam_0 (via Lean.Core.CoreM)
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn_lam_1 (via Lean.Core.CoreM)
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn_lam_2
+# Lean.Compiler.ExternAttr:
+_private.Lean.Compiler.ExternAttr.0.Lean.syntaxToExternAttrData = compiler::extern_attr::syntax_to_extern_attr_data
+Lean.getExternAttrData? = compiler::extern_attr::get_extern_attr_data_q
+Lean.expandExternPatternAux = compiler::extern_attr::expand_extern_pattern_aux_entry
+Lean.expandExternPattern = compiler::extern_attr::expand_extern_pattern
+Lean.mkSimpleFnCall = compiler::extern_attr::mk_simple_fn_call
+Lean.ExternEntry.backend = compiler::extern_attr::extern_entry_backend
+Lean.getExternEntryForAux = compiler::extern_attr::get_extern_entry_for_aux
+Lean.getExternEntryFor = compiler::extern_attr::get_extern_entry_for
+Lean.isExtern = compiler::extern_attr::is_extern
+Lean.isExternC = compiler::extern_attr::is_extern_c
+Lean.getExternNameFor = compiler::extern_attr::get_extern_name_for
+# Lean.Compiler.ImplementedByAttr:
+Lean.Compiler.getImplementedBy? = compiler::implemented_by_attr::get_implemented_by_q
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn_lam_1 (via Lean.Core.CoreM)
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn_lam_2 (via Lean.Core.CoreM)
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_3._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn_lam_3
+Lean.Compiler.setImplementedBy = compiler::implemented_by_attr::set_implemented_by
+# Lean.Compiler.InitAttr:
+_private.Lean.Compiler.InitAttr.0.Lean.getIOTypeArg = compiler::init_attr::get_io_type_arg_entry
+_private.Lean.Compiler.InitAttr.0.Lean.isUnitType = compiler::init_attr::is_unit_type
+_private.Lean.Compiler.InitAttr.0.Lean.isIOUnit = compiler::init_attr::is_io_unit
+_private.Lean.Compiler.InitAttr.0.Lean.runModInit = compiler::init_attr::run_mod_init
+Lean.getInitFnNameForCore? = compiler::init_attr::get_init_fn_name_for_core_q
+Lean.getBuiltinInitFnNameFor? = compiler::init_attr::get_builtin_init_fn_name_for_q
+Lean.getRegularInitFnNameFor? = compiler::init_attr::get_regular_init_fn_name_for_q
+Lean.getInitFnNameFor? = compiler::init_attr::get_init_fn_name_for_q
+Lean.isIOUnitInitFnCore = compiler::init_attr::is_io_unit_init_fn_core
+Lean.isIOUnitRegularInitFn = compiler::init_attr::is_io_unit_regular_init_fn
+Lean.isIOUnitBuiltinInitFn = compiler::init_attr::is_io_unit_builtin_init_fn
+Lean.isIOUnitInitFn = compiler::init_attr::is_io_unit_init_fn
+Lean.hasInitAttr = compiler::init_attr::has_init_attr
+Lean.setBuiltinInitAttr = compiler::init_attr::set_builtin_init_attr
+Lean.getRegularInitAttrModIdxs = compiler::init_attr::get_regular_init_attr_mod_idxs
+# Lean.Compiler.InlineAttrs:
+Lean.Compiler.setInlineAttribute = compiler::inline_attrs::set_inline_attribute
+Lean.Compiler.getInlineAttribute? = compiler::inline_attrs::get_inline_attribute_q
+_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.hasInlineAttrCore = compiler::inline_attrs::has_inline_attr_core
+Lean.Compiler.hasInlineAttribute = compiler::inline_attrs::has_inline_attribute
+Lean.Compiler.hasInlineIfReduceAttribute = compiler::inline_attrs::has_inline_if_reduce_attribute
+Lean.Compiler.hasNoInlineAttribute = compiler::inline_attrs::has_no_inline_attribute
+Lean.Compiler.hasMacroInlineAttribute = compiler::inline_attrs::has_macro_inline_attribute
+Lean.Compiler.hasAlwaysInlineAttribute = compiler::inline_attrs::has_always_inline_attribute
+# Lean.Compiler.CSimpAttr:
+Lean.Compiler.CSimp.State.switch = compiler::c_simp_attr::state_switch
+Lean.Compiler.hasCSimpAttribute = compiler::c_simp_attr::has_c_simp_attribute
+# Lean.Compiler.ModPkgExt:
+Lean.Environment.getModulePackageByIdx? = compiler::mod_pkg_ext::environment_get_module_package_by_idx_q
+Lean.Environment.getModulePackage? = compiler::mod_pkg_ext::environment_get_module_package_q
+Lean.getSymbolStem = compiler::mod_pkg_ext::get_symbol_stem
+# Lean.Compiler.ClosedTermCache:
+Lean.cacheClosedTermName = compiler::closed_term_cache::cache_closed_term_name
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_1
+Lean.cacheClosedTermName._lam_0 = compiler::closed_term_cache::cache_closed_term_name_lam_0
+_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn
+_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_0
+_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_1
+Lean.getClosedTermName? = compiler::closed_term_cache::get_closed_term_name_q
+Lean.isClosedTermName = compiler::closed_term_cache::is_closed_term_name
+# Lean.Compiler.Specialize:
+Lean.Compiler.getSpecializationArgs? = compiler::specialize::get_specialization_args_q
+Lean.Compiler.hasSpecializeAttribute = compiler::specialize::has_specialize_attribute
+Lean.Compiler.hasNospecializeAttribute = compiler::specialize::has_nospecialize_attribute
+Lean.Compiler.hasWeakSpecializeAttribute = compiler::specialize::has_weak_specialize_attribute
+# Lean.Compiler.MetaAttr:
+# pending (startup, off until its landing gate): _private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.246726276._hygCtx._hyg.2 = compiler::meta_attr::init_fn_meta_ext
+Lean.markMeta = compiler::meta_attr::mark_meta
+Lean.isMarkedMeta = compiler::meta_attr::is_marked_meta
+Lean.isDeclMeta = compiler::meta_attr::is_decl_meta
+Lean.setDeclMeta = compiler::meta_attr::set_decl_meta
+Lean.getIRPhases = compiler::meta_attr::get_ir_phases
+# Lean.Compiler.FFI:
+Lean.Compiler.FFI.getCFlags = compiler::ffi::get_c_flags
+Lean.Compiler.FFI.getInternalCFlags = compiler::ffi::get_internal_c_flags
+Lean.Compiler.FFI.getLinkerFlags' = compiler::ffi::get_linker_flags_prime
+Lean.Compiler.FFI.getLinkerFlags = compiler::ffi::get_linker_flags
+Lean.Compiler.FFI.getInternalLinkerFlags = compiler::ffi::get_internal_linker_flags
+# Lean.Compiler.BorrowedAnnotation:
+Lean.markBorrowed = compiler::borrowed_annotation::mark_borrowed
+Lean.isMarkedBorrowed = compiler::borrowed_annotation::is_marked_borrowed
+# Lean.Compiler.NeverExtractAttr:
+Lean.hasNeverExtractAttribute = compiler::never_extract_attr::has_never_extract_attribute
+# Lean.Compiler.Options:
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.1849413889._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3304370316._hygCtx._hyg.4 = compiler::options::init_fn_compiler_trace_unnormalized
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3249429079._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check_meta
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.4218354360._hygCtx._hyg.4 = compiler::options::init_fn_compiler_relaxed_meta_check
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.17255182._hygCtx._hyg.4 = compiler::options::init_fn_compiler_ignore_borrow_annotation
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.222989792._hygCtx._hyg.4 = compiler::options::init_fn_compiler_postpone_compile
+# pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3877235242._hygCtx._hyg.4 = compiler::options::init_fn_compiler_in_lean_ir
+# pending (startup, off until its landing gate): _private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn_lam_0 (via Lean.Core.CoreM)
+# Lean.Compiler.NoncomputableAttr:
+# pending (startup, off until its landing gate): _private.Lean.Compiler.NoncomputableAttr.0.Lean.initFn._@.Lean.Compiler.NoncomputableAttr.174063325._hygCtx._hyg.2 = compiler::noncomputable_attr::init_fn
+Lean.addNoncomputable = compiler::noncomputable_attr::add_noncomputable
+Lean.isNoncomputable = compiler::noncomputable_attr::is_noncomputable
+# Lean.Compiler.Old:
+Lean.Compiler.mkEagerLambdaLiftingName = compiler::old::mk_eager_lambda_lifting_name
+Lean.Compiler.isEagerLambdaLiftingName = compiler::old::is_eager_lambda_lifting_name
+Lean.Compiler.getDeclNamesForCodeGen = compiler::old::get_decl_names_for_code_gen
+Lean.Compiler.checkIsDefinition = compiler::old::check_is_definition
+Lean.Compiler.mkUnsafeRecName = compiler::old::mk_unsafe_rec_name
+Lean.Compiler.isUnsafeRecName? = compiler::old::is_unsafe_rec_name_q
+# Lean.Compiler.IR.Basic:
+Lean.IR.Index.lt = compiler::ir::basic::index_lt
+Lean.IR.IRType.isScalar = compiler::ir::basic::ir_type_is_scalar
+Lean.IR.IRType.isObj = compiler::ir::basic::ir_type_is_obj
+Lean.IR.IRType.isPossibleRef = compiler::ir::basic::ir_type_is_possible_ref
+Lean.IR.IRType.isDefiniteRef = compiler::ir::basic::ir_type_is_definite_ref
+Lean.IR.IRType.isErased = compiler::ir::basic::ir_type_is_erased
+Lean.IR.IRType.isVoid = compiler::ir::basic::ir_type_is_void
+Lean.IR.IRType.boxed = compiler::ir::basic::ir_type_boxed
+Lean.IR.Arg.beq = compiler::ir::basic::arg_beq
+Lean.IR.CtorInfo.isRef = compiler::ir::basic::ctor_info_is_ref
+Lean.IR.CtorInfo.isScalar = compiler::ir::basic::ctor_info_is_scalar
+Lean.IR.CtorInfo.type = compiler::ir::basic::ctor_info_type
+Lean.IR.FnBody.isTerminal = compiler::ir::basic::fn_body_is_terminal
+Lean.IR.FnBody.body = compiler::ir::basic::fn_body_body
+Lean.IR.FnBody.setBody = compiler::ir::basic::fn_body_set_body
+Lean.IR.FnBody.resetBody = compiler::ir::basic::fn_body_reset_body
+Lean.IR.FnBody.split = compiler::ir::basic::fn_body_split
+Lean.IR.Alt.body = compiler::ir::basic::alt_body
+Lean.IR.Alt.setBody = compiler::ir::basic::alt_set_body
+Lean.IR.Alt.modifyBody = compiler::ir::basic::alt_modify_body
+Lean.IR.Alt.isDefault = compiler::ir::basic::alt_is_default
+Lean.IR.push = compiler::ir::basic::push
+Lean.IR.flattenAux = compiler::ir::basic::flatten_aux
+Lean.IR.FnBody.flatten = compiler::ir::basic::fn_body_flatten
+Lean.IR.reshapeAux = compiler::ir::basic::reshape_aux
+Lean.IR.reshape = compiler::ir::basic::reshape
+Lean.IR.modifyJPs = compiler::ir::basic::modify_jps
+Lean.IR.Decl.name = compiler::ir::basic::decl_name
+Lean.IR.Decl.params = compiler::ir::basic::decl_params
+Lean.IR.Decl.resultType = compiler::ir::basic::decl_result_type
+Lean.IR.Decl.isExtern = compiler::ir::basic::decl_is_extern
+Lean.IR.Decl.getInfo = compiler::ir::basic::decl_get_info
+Lean.IR.Decl.updateBody! = compiler::ir::basic::decl_update_body_bang
+Lean.IR.mkDummyExternDecl = compiler::ir::basic::mk_dummy_extern_decl
+Lean.IR.mkIndexSet = compiler::ir::basic::mk_index_set
+Lean.IR.LocalContext.addLocal = compiler::ir::basic::local_context_add_local
+Lean.IR.LocalContext.addJP = compiler::ir::basic::local_context_add_jp
+Lean.IR.LocalContext.addParam = compiler::ir::basic::local_context_add_param_entry
+Lean.IR.LocalContext.addParams = compiler::ir::basic::local_context_add_params
+Lean.IR.LocalContext.isJP = compiler::ir::basic::local_context_is_jp
+Lean.IR.LocalContext.getJPBody = compiler::ir::basic::local_context_get_jp_body
+Lean.IR.LocalContext.getJPParams = compiler::ir::basic::local_context_get_jp_params
+Lean.IR.LocalContext.isParam = compiler::ir::basic::local_context_is_param
+Lean.IR.LocalContext.isLocalVar = compiler::ir::basic::local_context_is_local_var
+Lean.IR.LocalContext.eraseJoinPointDecl = compiler::ir::basic::local_context_erase_join_point_decl
+Lean.IR.LocalContext.getType = compiler::ir::basic::local_context_get_type
+Lean.IR.LocalContext.getValue = compiler::ir::basic::local_context_get_value
+Lean.IR.VarId.alphaEqv = compiler::ir::basic::var_id_alpha_eqv
+Lean.IR.Arg.alphaEqv = compiler::ir::basic::arg_alpha_eqv
+Lean.IR.args.alphaEqv = compiler::ir::basic::args_alpha_eqv
+Lean.IR.Expr.alphaEqv = compiler::ir::basic::expr_alpha_eqv
+Lean.IR.addVarRename = compiler::ir::basic::add_var_rename
+Lean.IR.addParamRename = compiler::ir::basic::add_param_rename_entry
+Lean.IR.addParamsRename = compiler::ir::basic::add_params_rename_entry
+Lean.IR.FnBody.alphaEqv = compiler::ir::basic::fn_body_alpha_eqv
+Lean.IR.FnBody.beq = compiler::ir::basic::fn_body_beq
+Lean.IR.mkIf = compiler::ir::basic::mk_if
+Lean.IR.getUnboxOpName = compiler::ir::basic::get_unbox_op_name
+# Lean.Compiler.IR.Format:
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatArg = compiler::ir::format::format_arg_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatLitVal = compiler::ir::format::format_lit_val_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatCtorInfo = compiler::ir::format::format_ctor_info_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatExpr = compiler::ir::format::format_expr_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatIRType = compiler::ir::format::format_ir_type_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatParam = compiler::ir::format::format_param_entry
+Lean.IR.formatAlt = compiler::ir::format::format_alt
+Lean.IR.formatParams = compiler::ir::format::format_params
+Lean.IR.formatFnBodyHead = compiler::ir::format::format_fn_body_head_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatFnBodyHead' = compiler::ir::format::format_fn_body_head_prime
+Lean.IR.formatFnBody = compiler::ir::format::format_fn_body
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatFnBody.loop = compiler::ir::format::format_fn_body_loop_entry
+Lean.IR.formatDecl = compiler::ir::format::format_decl
+Lean.IR.declToString = compiler::ir::format::decl_to_string
+# Lean.Compiler.IR.CompilerM:
+Lean.IR.LogEntry.fmt = compiler::ir::compiler_m::log_entry_fmt
+Lean.IR.Log.format = compiler::ir::compiler_m::log_format
+Lean.IR.Log.toString = compiler::ir::compiler_m::log_to_string
+Lean.IR.log = compiler::ir::compiler_m::log
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.isLogEnabledFor = compiler::ir::compiler_m::is_log_enabled_for
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logDeclsAux = compiler::ir::compiler_m::log_decls_aux
+Lean.IR.logDecls = compiler::ir::compiler_m::log_decls
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.declLt = compiler::ir::compiler_m::decl_lt
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls = compiler::ir::compiler_m::sort_decls
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findAtSorted? = compiler::ir::compiler_m::find_at_sorted_q
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries = compiler::ir::compiler_m::export_ir_entries
+Lean.IR.findEnvDecl = compiler::ir::compiler_m::find_env_decl
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDecl = compiler::ir::compiler_m::find_interp_decl
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDeclBoxed = compiler::ir::compiler_m::find_interp_decl_boxed
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError = compiler::ir::compiler_m::has_compile_error
+Lean.IR.findDecl = compiler::ir::compiler_m::find_decl
+Lean.IR.containsDecl = compiler::ir::compiler_m::contains_decl
+Lean.IR.getDecl = compiler::ir::compiler_m::get_decl
+Lean.IR.findLocalDecl = compiler::ir::compiler_m::find_local_decl
+Lean.IR.getDecls = compiler::ir::compiler_m::get_decls
+Lean.IR.addDecl = compiler::ir::compiler_m::add_decl
+Lean.IR.addDecls = compiler::ir::compiler_m::add_decls
+Lean.IR.findEnvDecl' = compiler::ir::compiler_m::find_env_decl_prime
+Lean.IR.findDecl' = compiler::ir::compiler_m::find_decl_prime
+Lean.IR.containsDecl' = compiler::ir::compiler_m::contains_decl_prime
+Lean.IR.getDecl' = compiler::ir::compiler_m::get_decl_prime
+Lean.IR.getSorryDep = compiler::ir::compiler_m::get_sorry_dep
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames = compiler::ir::compiler_m::get_ir_extra_const_names
+# Lean.Compiler.IR.NormIds:
+Lean.IR.Decl.uniqueIds = compiler::ir::norm_ids::decl_unique_ids
+Lean.IR.NormalizeIds.normIndex = compiler::ir::norm_ids::normalize_ids_norm_index
+Lean.IR.NormalizeIds.normVar = compiler::ir::norm_ids::normalize_ids_norm_var
+Lean.IR.NormalizeIds.normJP = compiler::ir::norm_ids::normalize_ids_norm_jp
+Lean.IR.NormalizeIds.normArg = compiler::ir::norm_ids::normalize_ids_norm_arg_entry
+Lean.IR.NormalizeIds.normArgs = compiler::ir::norm_ids::normalize_ids_norm_args_entry
+Lean.IR.NormalizeIds.normExpr = compiler::ir::norm_ids::normalize_ids_norm_expr
+Lean.IR.Decl.normalizeIds = compiler::ir::norm_ids::decl_normalize_ids
+Lean.IR.MapVars.mapArg = compiler::ir::norm_ids::map_vars_map_arg
+Lean.IR.MapVars.mapArgs = compiler::ir::norm_ids::map_vars_map_args
+Lean.IR.MapVars.mapExpr = compiler::ir::norm_ids::map_vars_map_expr
+Lean.IR.MapVars.mapFnBody = compiler::ir::norm_ids::map_vars_map_fn_body
+Lean.IR.FnBody.mapVars = compiler::ir::norm_ids::fn_body_map_vars
+Lean.IR.FnBody.replaceVar = compiler::ir::norm_ids::fn_body_replace_var
+# Lean.Compiler.IR.Checker, UnboxResult, Sorry, ToIRType, ToIR, Meta, EmitUtil and Lean.Compiler.IR:
+Lean.IR.checkDecl = compiler::ir::checker::check_decl_entry
+Lean.IR.checkDecls = compiler::ir::checker::check_decls
+Lean.IR.UnboxResult.hasUnboxAttr = compiler::ir::unbox_result::has_unbox_attr
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2 = compiler::ir::unbox_result::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._lam_0._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2 = compiler::ir::unbox_result::init_fn_lam_0 (via Lean.Core.CoreM)
+Lean.IR.updateSorryDep = compiler::ir::sorry::update_sorry_dep
+Lean.IR.nameToIRType = compiler::ir::to_ir_type::name_to_ir_type
+Lean.IR.toIRType = compiler::ir::to_ir_type::to_ir_type
+Lean.IR.ToIR.lowerLitValue = compiler::ir::to_ir::lower_lit_value
+Lean.IR.ToIR.lowerCtorInfo = compiler::ir::to_ir::lower_ctor_info_entry
+Lean.IR.toIR = compiler::ir::to_ir::to_ir
+Lean.IR.inferMeta = compiler::ir::meta::infer_meta
+_private.Lean.Compiler.IR.Meta.0.Lean.IR.setClosureMeta = compiler::ir::meta::set_closure_meta_entry
+_private.Lean.Compiler.IR.Meta.0.Lean.IR.evalCheckMeta = compiler::ir::meta::eval_check_meta
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.Meta.0.Lean.IR.initFn._@.Lean.Compiler.IR.Meta.3167601923._hygCtx._hyg.2 = compiler::ir::meta::init_fn
+Lean.IR.isTailCallTo = compiler::ir::emit_util::is_tail_call_to
+Lean.IR.usesModuleFrom = compiler::ir::emit_util::uses_module_from
+Lean.IR.collectUsedDecls = compiler::ir::emit_util::collect_used_decls
+Lean.IR.compile = compiler::ir_root::compile
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.0.Lean.IR.initFn._@.Lean.Compiler.IR.640659120._hygCtx._hyg.2 = compiler::ir_root::init_fn
+# Lean.Compiler.NameDemangling:
+Lean.Name.Demangle.demangleSymbol = compiler::name_demangling::demangle_symbol
+Lean.Name.Demangle.demangleBtLine = compiler::name_demangling::demangle_bt_line
+_private.Lean.Compiler.NameDemangling.0.Lean.Name.Demangle.demangleBtLineCStr = compiler::name_demangling::demangle_bt_line_c_str
+# Lean.Compiler.LCNF.SimpleGroundExpr:
+Lean.Compiler.LCNF.addSimpleGroundDecl = compiler::lcnf::simple_ground_expr::add_simple_ground_decl
+Lean.Compiler.LCNF.addSimpleGroundDecl._lam_0 = compiler::lcnf::simple_ground_expr::add_simple_ground_decl_lam_0
+Lean.Compiler.LCNF.getSimpleGroundExpr = compiler::lcnf::simple_ground_expr::get_simple_ground_expr
+Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs = compiler::lcnf::simple_ground_expr::get_simple_ground_expr_with_resolved_refs_entry
+Lean.Compiler.LCNF.isSimpleGroundDecl = compiler::lcnf::simple_ground_expr::is_simple_ground_decl
+Lean.Compiler.LCNF.uint64ToByteArrayLE = compiler::lcnf::simple_ground_expr::uint64_to_byte_array_le
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround = compiler::lcnf::simple_ground_expr::decl_detect_simple_ground_entry
+# Lean.Compiler.LCNF.EmitUtil:
+Lean.Compiler.LCNF.collectUsedDecls = compiler::lcnf::emit_util::collect_used_decls
+Lean.Compiler.LCNF.usesModuleFrom = compiler::lcnf::emit_util::uses_module_from
+# Lean.Compiler.LCNF.EmitC:
+_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString = compiler::lcnf::emit_c::quote_string_entry
+Lean.Compiler.LCNF.emitCForDecls = compiler::lcnf::emit_c::emit_c_for_decls
+Lean.Compiler.LCNF.emitC = compiler::lcnf::emit_c::emit_c
+# Lean.Compiler.LCNF.ToImpureType:
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum = compiler::lcnf::to_impure_type::impure_type_for_enum
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.builtinImpureType? = compiler::lcnf::to_impure_type::builtin_impure_type_q_entry
+Lean.Compiler.LCNF.setImpureType = compiler::lcnf::to_impure_type::set_impure_type
+Lean.Compiler.LCNF.nameToImpureType = compiler::lcnf::to_impure_type::name_to_impure_type_entry
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.isAnyProducingType = compiler::lcnf::to_impure_type::is_any_producing_type
+Lean.Compiler.LCNF.toImpureType = compiler::lcnf::to_impure_type::to_impure_type_entry
+Lean.Compiler.LCNF.CtorFieldInfo.spillDepth = compiler::lcnf::to_impure_type::ctor_field_info_spill_depth
+Lean.Compiler.LCNF.numSpillObjs = compiler::lcnf::to_impure_type::num_spill_objs
+Lean.Compiler.LCNF.spillCtorInfo = compiler::lcnf::to_impure_type::spill_ctor_info_entry
+Lean.Compiler.LCNF.getCtorLayout = compiler::lcnf::to_impure_type::get_ctor_layout_entry
+# Lean.Compiler.LCNF.ToImpure:
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = compiler::lcnf::to_impure::lit_value_impure_type
+Lean.Compiler.LCNF.lowerResultType = compiler::lcnf::to_impure::lower_result_type_entry
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = compiler::lcnf::to_impure::decl_to_impure
+# Lean.Compiler.LCNF.ExplicitBoxing:
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2 = compiler::lcnf::explicit_boxing::init_fn
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion = compiler::lcnf::explicit_boxing::requires_boxed_version_entry
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion = compiler::lcnf::explicit_boxing::mk_boxed_version_entry
+Lean.Compiler.LCNF.addBoxedVersions = compiler::lcnf::explicit_boxing::add_boxed_versions
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.typesEqvForBoxing = compiler::lcnf::explicit_boxing::types_eqv_for_boxing
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run = compiler::lcnf::explicit_boxing::run_entry
+# Lean.Compiler.LCNF.CoalesceRC:
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Code.coalesceRC = compiler::lcnf::coalesce_rc::code_coalesce_rc_entry
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Decl.coalesceRC = compiler::lcnf::coalesce_rc::decl_coalesce_rc
+# Lean.Compiler.LCNF.PropagateBorrow:
+Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows = compiler::lcnf::propagate_borrow::decl_analyze_propagated_borrows_entry
+Lean.Compiler.LCNF.Decl.applyOwnedness = compiler::lcnf::propagate_borrow::decl_apply_ownedness
+# Lean.Compiler.LCNF.ResetReuse:
+_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse = compiler::lcnf::reset_reuse::decl_insert_reset_reuse
+# Lean.Compiler.LCNF.ExpandResetReuse:
+_private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandResetReuse = compiler::lcnf::expand_reset_reuse::decl_expand_reset_reuse
+# Lean.Compiler.LCNF.InferBorrow:
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply = compiler::lcnf::infer_borrow::apply
+
+# Lean.Compiler.LCNF.ExplicitRC (kernel):
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc = compiler::lcnf::explicit_rc::decl_explicit_rc
+Lean.Compiler.LCNF.runExplicitRc = compiler::lcnf::explicit_rc::run_explicit_rc
+Lean.Compiler.LCNF.explicitRc = compiler::lcnf::explicit_rc::explicit_rc_pass
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isFirstOcc = compiler::lcnf::explicit_rc::is_first_occ
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam = compiler::lcnf::explicit_rc::is_borrow_param
+# Lean.Compiler.IR.LLVMBindings (kernel):
+Lean.LLVM.Value.isNull = compiler::ir::llvm_bindings::value_is_null
+Lean.LLVM.i1Type = compiler::ir::llvm_bindings::i1_type
+Lean.LLVM.i8Type = compiler::ir::llvm_bindings::i8_type
+Lean.LLVM.i16Type = compiler::ir::llvm_bindings::i16_type
+Lean.LLVM.i32Type = compiler::ir::llvm_bindings::i32_type
+Lean.LLVM.i64Type = compiler::ir::llvm_bindings::i64_type
+Lean.LLVM.voidPtrType = compiler::ir::llvm_bindings::void_ptr_type
+Lean.LLVM.i8PtrType = compiler::ir::llvm_bindings::i8_ptr_type
+Lean.LLVM.constTrue = compiler::ir::llvm_bindings::const_true
+Lean.LLVM.constFalse = compiler::ir::llvm_bindings::const_false
+Lean.LLVM.constInt' = compiler::ir::llvm_bindings::const_int_prime
+Lean.LLVM.constInt1 = compiler::ir::llvm_bindings::const_int1
+Lean.LLVM.constInt8 = compiler::ir::llvm_bindings::const_int8
+Lean.LLVM.constInt32 = compiler::ir::llvm_bindings::const_int32
+Lean.LLVM.constInt64 = compiler::ir::llvm_bindings::const_int64
+Lean.LLVM.constIntSizeT = compiler::ir::llvm_bindings::const_int_size_t
+Lean.LLVM.constIntUnsigned = compiler::ir::llvm_bindings::const_int_unsigned
+
+# kernel: compiled declarations nothing references (spec 040 FR33)
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars.erase
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars.insertBorrow
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars.insertLive
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.getJpLiveVars
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.modifyLive
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.withCollectLiveVars
+Lean.LLVM.Visibility.default = compiler::ir::llvm_bindings::visibility_default
+Lean.LLVM.Visibility.hidden = compiler::ir::llvm_bindings::visibility_hidden
+Lean.LLVM.Visibility.protected = compiler::ir::llvm_bindings::visibility_protected
+Lean.LLVM.DLLStorageClass.default = compiler::ir::llvm_bindings::dll_storage_class_default
+Lean.LLVM.DLLStorageClass.import = compiler::ir::llvm_bindings::dll_storage_class_import
+Lean.LLVM.DLLStorageClass.export = compiler::ir::llvm_bindings::dll_storage_class_export
+Lean.LLVM.Linkage.external = compiler::ir::llvm_bindings::linkage_external
+Lean.LLVM.Linkage.availableExternally = compiler::ir::llvm_bindings::linkage_available_externally
+Lean.LLVM.Linkage.linkOnceAny = compiler::ir::llvm_bindings::linkage_link_once_any
+Lean.LLVM.Linkage.linkOnceODR = compiler::ir::llvm_bindings::linkage_link_once_odr
+Lean.LLVM.Linkage.linkOnceODRAutoHide = compiler::ir::llvm_bindings::linkage_link_once_odr_auto_hide
+Lean.LLVM.Linkage.weakAny = compiler::ir::llvm_bindings::linkage_weak_any
+Lean.LLVM.Linkage.weakODR = compiler::ir::llvm_bindings::linkage_weak_odr
+Lean.LLVM.Linkage.appending = compiler::ir::llvm_bindings::linkage_appending
+Lean.LLVM.Linkage.internal = compiler::ir::llvm_bindings::linkage_internal
+Lean.LLVM.Linkage.private = compiler::ir::llvm_bindings::linkage_private
+Lean.LLVM.Linkage.dllImport = compiler::ir::llvm_bindings::linkage_dll_import
+Lean.LLVM.Linkage.dllExport = compiler::ir::llvm_bindings::linkage_dll_export
+Lean.LLVM.Linkage.externalWeak = compiler::ir::llvm_bindings::linkage_external_weak
+Lean.LLVM.Linkage.ghost = compiler::ir::llvm_bindings::linkage_ghost
+Lean.LLVM.Linkage.common = compiler::ir::llvm_bindings::linkage_common
+Lean.LLVM.Linkage.linkerPrivate = compiler::ir::llvm_bindings::linkage_linker_private
+Lean.LLVM.Linkage.linkerPrivateWeak = compiler::ir::llvm_bindings::linkage_linker_private_weak
