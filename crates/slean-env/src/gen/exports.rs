@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a12b4b795a9c69ba
+//! ports.txt fingerprint: f35338779759493c
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1225,10 +1225,6 @@ lean_obj::export! {
         l_Lean_instInhabitedOLeanEntries___redArg(O) -> O; // Lean.instInhabitedOLeanEntries._redArg def (TObject) : Object
         l_Lean_instInhabitedOLeanEntries_default(O, O) -> O; // Lean.instInhabitedOLeanEntries.default def (Erased, TObject) : Object
         l_Lean_instInhabitedOLeanEntries_default___redArg(O) -> O; // Lean.instInhabitedOLeanEntries.default._redArg def (TObject) : Object
-        l_Lean_instInhabitedPersistentEnvExtension(O, O, O, O) -> O; // Lean.instInhabitedPersistentEnvExtension def (Erased, Erased, Erased, @& TObject) : Object
-        l_Lean_instInhabitedPersistentEnvExtension___boxed(O, O, O, O) -> O; // Lean.instInhabitedPersistentEnvExtension (boxed)
-        l_Lean_instInhabitedPersistentEnvExtension___redArg() -> O; // Lean.instInhabitedPersistentEnvExtension._redArg def (Void) : Object
-        l_Lean_instInhabitedPersistentEnvExtension___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentEnvExtension._redArg (boxed)
         l_Lean_instInhabitedVisibilityMap_default(O, O) -> O; // Lean.instInhabitedVisibilityMap.default def (Erased, TObject) : Object
         l_Lean_instInhabitedVisibilityMap_default___redArg(O) -> O; // Lean.instInhabitedVisibilityMap.default._redArg def (TObject) : Object
         l_Lean_instMonadEnvOfMonadLift(O, O, O, O) -> O; // Lean.instMonadEnvOfMonadLift def (Erased, Erased, TObject, Object) : Object
@@ -1761,6 +1757,23 @@ lean_obj::export! {
     port "Lean.instInhabitedEnvExtension.default" = crate::environment::inst_inhabited_env_extension_default {
         fn l_Lean_instInhabitedEnvExtension_default(x0: _ O) -> lean_types::lean::environment::EnvExtension<lean_obj::Obj>;
         red_arg l_Lean_instInhabitedEnvExtension_default___redArg(void) boxed l_Lean_instInhabitedEnvExtension_default___redArg___boxed;
+    }
+    port "Lean.instInhabitedPersistentEnvExtension._redArg._lam_0" = crate::environment::ipee_lam_0 {
+        fn l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__0___boxed;
+    }
+    port "Lean.instInhabitedPersistentEnvExtension._redArg._lam_1" = crate::environment::ipee_lam_1 {
+        fn l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__1___boxed;
+    }
+    port "Lean.instInhabitedPersistentEnvExtension._redArg._lam_2" = crate::environment::ipee_lam_2 {
+        fn l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__2___boxed;
+    }
+    port "Lean.instInhabitedPersistentEnvExtension" = crate::environment::inst_inhabited_persistent_env_extension {
+        fn l_Lean_instInhabitedPersistentEnvExtension(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_instInhabitedPersistentEnvExtension___boxed;
+        red_arg l_Lean_instInhabitedPersistentEnvExtension___redArg(void) boxed l_Lean_instInhabitedPersistentEnvExtension___redArg___boxed;
     }
     port "Lean.mkEmptyEnvironment" = crate::environment::mk_empty_environment {
         fn l_Lean_mkEmptyEnvironment(x0: u32, x1: void) -> eio lean_types::lean::environment::LeanEnvironment;
