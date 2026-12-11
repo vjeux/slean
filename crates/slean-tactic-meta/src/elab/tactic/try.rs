@@ -2464,8 +2464,22 @@ fn mk_try_eval_suggest_stx_unsafe(
     let mut user_tactics: Vec<TSyntax> = Vec::new();
     for entry in user_entries.iter() {
         let r = (|| -> MetaResult<Vec<TSyntax>> {
-            let generator =
-                orig::eval_const_at_mk_try_eval_suggest_stx(m, entry.name().clone(), true)?;
+            // `evalConst TryTactic entry.name` (`ofExcept`: its error message thrown).
+            let generator = {
+                use lean_types::init::prelude::ExceptView;
+                use slean_core::rt::core_m::CoreOps as _;
+                let (env, opts) = (m.inner().env().clone(), m.inner().options().clone());
+                let r = slean_env::environment::eval_const(&env, &opts, entry.name(), true);
+                match r.view() {
+                    ExceptView::Ok { a0 } => a0.clone(),
+                    ExceptView::Error { a0 } => {
+                        return slean_tactic::meta::tactic::util::throw_error(
+                            m,
+                            slean_core::rt::message::of_str(a0.as_str()),
+                        );
+                    }
+                }
+            };
             let generator = lean_obj::closure::Closure::from_obj(generator);
             let suggestions = generator
                 .call(
