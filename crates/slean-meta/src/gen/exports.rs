@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3df5103e3bd317e2
+//! ports.txt fingerprint: 39ed81acc227abff
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6383,6 +6383,15 @@ lean_obj::export! {
     }
     port "Lean.Meta.AbstractMVars.mkFreshFVarId" = crate::abstract_mvars::exports::mk_fresh_fvar_id_e {
         fn l_Lean_Meta_AbstractMVars_mkFreshFVarId(x0: lean_types::lean::meta::abstract_m_vars::State) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_abstractnestedproofs_pending;
+    port "Lean.Meta.abstractProof" = crate::generic::abstract_proof {
+        fn l_Lean_Meta_abstractProof(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: &lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x6: lean_types::lean::expr::Expr, x7: bool, x8: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_abstractProof___boxed;
+        red_arg l_Lean_Meta_abstractProof___redArg(x1, x2, x3, x5, x6, x7, x8) boxed l_Lean_Meta_abstractProof___redArg___boxed;
     }
 }
 

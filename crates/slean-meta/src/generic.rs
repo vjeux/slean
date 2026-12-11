@@ -2239,3 +2239,104 @@ pub fn declaration_for_each_sorry_m(
     );
     lean_calls::lean::declaration::for_expr_m(monad, decl, g.into_obj())
 }
+
+/// A Lean `MetaM` action running the Rust `act` on its captures.
+fn meta_action(caps: Vec<Obj>, act: fn(&mut MetaM<'_>, &[Obj]) -> MetaResult<Obj>) -> Obj {
+    Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, move |m, caps, _| {
+        act(m, caps).map_err(Value::into_obj)
+    })
+    .into_obj()
+}
+
+/// `abstractProof proof cache postprocessType`, through the caller's dictionaries:
+/// `withoutExporting (inferType proof)`, then `Core.betaReduce` and `zetaReduce` (lifted), then
+/// `postprocessType`, then `mkAuxTheorem (cache := cache && !proof.hasSorry) type proof
+/// (zetaDelta := true)` (lifted).
+#[allow(clippy::too_many_arguments)]
+pub fn abstract_proof(
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    env_inst: lean_types::lean::environment::MonadEnv<Obj>,
+    opts_inst: &lean_types::lean::data::options::MonadOptions<Obj>,
+    fin: lean_types::init::control::except::MonadFinally<Obj>,
+    proof: Expr,
+    cache: bool,
+    postprocess: Obj,
+) -> Obj {
+    let infer = meta_action(vec![proof.clone().into_obj()], |m, caps| {
+        m.infer_type(Expr::cast_ref(&caps[0]).clone())
+            .map(Value::into_obj)
+    });
+    let step1 = lean_calls::lean::environment::without_exporting(
+        monad.clone(),
+        env_inst,
+        fin,
+        opts_inst,
+        lift_meta(&lift, infer),
+        true,
+    );
+    let cache = cache && !crate::abstract_nested_proofs::has_sorry(&proof);
+    let cont1 = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            lift.into_obj(),
+            postprocess,
+            proof.into_obj(),
+            Obj::boxed(cache as usize),
+        ],
+        1,
+        |caps, args| {
+            let ty = args.into_iter().next().expect("the type");
+            let monad = Monad::cast_ref(&caps[0]);
+            let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::cast_ref(&caps[1]);
+            let reduce = meta_action(vec![ty], |m, caps| {
+                let ty = crate::transform::beta_reduce(m.core_mut(), Expr::cast_ref(&caps[0]))?;
+                crate::transform::zeta_reduce(m, &ty, true, true, true).map(Value::into_obj)
+            });
+            let post = caps[2].clone();
+            let cont2 = Closure::from_fn_with(
+                vec![
+                    caps[0].clone(),
+                    caps[1].clone(),
+                    post,
+                    caps[3].clone(),
+                    caps[4].clone(),
+                ],
+                1,
+                |caps, args| {
+                    let ty = args.into_iter().next().expect("the reduced type");
+                    let monad = Monad::cast_ref(&caps[0]);
+                    let pty = Closure::cast_ref(&caps[2]).apply1(ty);
+                    let cont3 = Closure::from_fn_with(
+                        vec![caps[1].clone(), caps[3].clone(), caps[4].clone()],
+                        1,
+                        |caps, args| {
+                            let ty = args.into_iter().next().expect("the final type");
+                            let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::cast_ref(
+                                &caps[0],
+                            );
+                            let mk = meta_action(
+                                vec![ty, caps[1].clone(), caps[2].clone()],
+                                |m, caps| {
+                                    crate::closure::mk_aux_theorem(
+                                        m,
+                                        Expr::cast_ref(&caps[0]),
+                                        Expr::cast_ref(&caps[1]),
+                                        true,
+                                        lean_types::Option::none(),
+                                        caps[2].unbox() == Some(1),
+                                    )
+                                    .map(Value::into_obj)
+                                },
+                            );
+                            lift_meta(lift, mk)
+                        },
+                    );
+                    monad_bind(monad, pty, cont3)
+                },
+            );
+            monad_bind(monad, lift_meta(lift, reduce), cont2)
+        },
+    );
+    monad_bind(&monad, step1, cont1)
+}
