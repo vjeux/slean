@@ -1989,3 +1989,4 @@ Lean.Meta.Grind.normalizeImp = normalizer::normalize_imp
 # pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_3 = theorem_like::inj_get_proof
 # pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_4 = theorem_like::inj_get_level_params
 # pending: Lean.Meta.Grind.instTheoremLikeInjectiveTheorem = theorem_like::inst_theorem_like_injective_theorem
+# pending: _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.detectGeneralizedPatterns? = emt_eq::entry_detect_generalized_patterns_q

@@ -179,7 +179,7 @@ fn infer_ematch_proof_type(m: &mut MetaM<'_>, proof: &Expr, r#gen: bool) -> Res<
     if emt::is_match_congr_eq_const(m.inner_mut(), proof.clone())? {
         preprocess_match_congr_eq_type(m, ty)
     } else if r#gen {
-        emt::detect_generalized_patterns_q(m, ty)
+        detect_generalized_patterns_q(m, ty)
     } else {
         Ok(ty)
     }
@@ -566,4 +566,100 @@ pub fn entry_get_proof_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
 /// `preprocessMatchCongrEqType`'s C entry signature.
 pub fn entry_preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
     preprocess_match_congr_eq_type(m, ty)
+}
+
+lean_obj::import! {
+    /// `recordExtraModUseFromDecl declName isMeta` at `MetaM` (the module's specialization).
+    fn record_extra_mod_use_from_decl(m: &mut MetaM<'_>, decl_name: Name, is_meta: u8) -> Res<lean_obj::Obj> = "l_Lean_recordExtraModUseFromDecl___at___00__private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_detectGeneralizedPatterns_x3f_spec__2"(decl_name, is_meta, m..4);
+}
+
+slean_sym::name! {
+    GEN_PATTERN = "Lean.Grind.genPattern",
+}
+
+/// `detectGeneralizedPatterns? type` (private): the hypotheses `h : x = e` (or `HEq x e`) of
+/// `type` whose `x` is one of its own variables not in `e` become `Grind.genPattern`
+/// (`genHEqPattern`) markers on `x` in the conclusion; `type` itself when none applies.
+pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
+    use lean_calls::lean::meta::tactic::f_var_subst as fvs;
+    use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
+    record_extra_mod_use_from_decl(m, GEN_PATTERN.get().clone(), 0)?;
+    let ty0 = ty.clone();
+    m.forall_telescope_reducing(ty, false, false, |m, hs, result_type| {
+        // `isTarget? lhs rhs s`.
+        let is_target = |lhs: &Expr,
+                         rhs: &Expr,
+                         s: &FVarSubst|
+         -> Option<(lean_types::lean::expr::FVarId, Expr)> {
+            let lean_types::lean::expr::ExprView::Fvar { fvar_id } = lhs.view() else {
+                return None;
+            };
+            if !hs.iter().any(|h| lean_calls::lean::expr::eqv(h, lhs)) {
+                return None;
+            }
+            if lean_calls::lean::expr::contains_f_var(rhs, fvar_id) {
+                return None;
+            }
+            if fvs::contains(s, fvar_id) {
+                return None;
+            }
+            Some((fvar_id.clone(), fvs::apply(s.clone(), rhs)))
+        };
+        // `{}`: the empty association list.
+        let mut s = FVarSubst::from_obj(lean_obj::Obj::boxed(0));
+        for h in hs {
+            let h_ty = m.infer_type(h.clone())?;
+            let (f, args) = spine(&slean_meta::offset::instantiate_mvars_if_mvar_app(m, &h_ty));
+            if let Some(a) = app_of(&f, &args, EQ.get(), 3) {
+                let (alpha, lhs, rhs) = (a[0].clone(), a[1].clone(), a[2].clone());
+                let Some((fvar_id, rhs)) = is_target(&lhs, &rhs, &s) else {
+                    continue;
+                };
+                let p = crate::e_match_theorem::mk_gen_pattern(
+                    const_levels(&f),
+                    alpha,
+                    h.clone(),
+                    lhs,
+                    rhs,
+                );
+                s = fvs::insert(s, fvar_id, p);
+            } else if let Some(a) = app_of(&f, &args, HEQ.get(), 4) {
+                let (alpha, lhs, beta, rhs) =
+                    (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
+                let Some((fvar_id, rhs)) = is_target(&lhs, &rhs, &s) else {
+                    continue;
+                };
+                let p = crate::e_match_theorem::mk_gen_heq_pattern(
+                    const_levels(&f),
+                    alpha,
+                    beta,
+                    h.clone(),
+                    lhs,
+                    rhs,
+                );
+                s = fvs::insert(s, fvar_id, p);
+            }
+        }
+        if fvs::is_empty(&s) {
+            return Ok(ty0);
+        }
+        let result_type2 = fvs::apply(s, &result_type);
+        if lean_calls::lean::expr::eqv(&result_type2, &result_type) {
+            return Ok(ty0);
+        }
+        slean_meta::binding::mk_forall_fvars(
+            m,
+            &LArray::from_vec(hs.to_vec()),
+            result_type2,
+            false,
+            true,
+            true,
+            lean_types::lean::expr::BinderInfo::Implicit,
+        )
+    })
+}
+
+/// `detectGeneralizedPatterns?`'s C entry signature.
+pub fn entry_detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
+    detect_generalized_patterns_q(m, ty)
 }

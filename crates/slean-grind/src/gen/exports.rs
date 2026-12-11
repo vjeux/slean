@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2db01e2380795c3e
+//! ports.txt fingerprint: 41846fcfde436938
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -9974,6 +9974,14 @@ lean_obj::export! {
     port "Lean.Meta.Grind.getNumDigitsForAnchors" = crate::split_anchor::entry_get_num_digits_for_anchors {
         fn l_Lean_Meta_Grind_getNumDigitsForAnchors(x0: _ O, x1: lean_types::lean::meta::tactic::grind::anchor::HasAnchor<lean_obj::Obj>, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Nat;
         red_arg l_Lean_Meta_Grind_getNumDigitsForAnchors___redArg(x1, x2);
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_ematchtheorem_pending;
+    port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.detectGeneralizedPatterns?" = crate::emt_eq::entry_detect_generalized_patterns_q {
+        fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_detectGeneralizedPatterns_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_detectGeneralizedPatterns_x3f___boxed;
     }
 }
 
