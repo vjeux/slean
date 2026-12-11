@@ -383,6 +383,7 @@ Lean.mkAuxDeclName._redArg._lam_1 = core_m_ops::madn_lam_1
 Lean.mkAuxDeclName._redArg._lam_2 = core_m_ops::madn_lam_2
 Lean.mkAuxDeclName = core_m_ops::mk_aux_decl_name
 Lean.ImportM.runCoreM = core_m_ops::import_m_run_core_m
+Lean.Core.CoreM.toIO = core_m_ops::core_m_to_io
 Lean.getBuiltinAttributeImpl = attributes::get_builtin_attribute_impl
 Lean.ensureAttrDeclIsPublic = attributes::ensure_attr_decl_is_public
 Lean.ensureAttrDeclIsMeta = attributes::ensure_attr_decl_is_meta

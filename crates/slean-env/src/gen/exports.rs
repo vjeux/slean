@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cec4895453a42a19
+//! ports.txt fingerprint: 4f8ef25a8d338502
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -461,10 +461,6 @@ lean_obj::export! {
         l_Lean_Core_CoreM_run_x27___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.run' (boxed)
         l_Lean_Core_CoreM_run_x27___redArg(O, O, O) -> O; // Lean.Core.CoreM.run'._redArg def (Object, Object, Object, Void) : Object
         l_Lean_Core_CoreM_run_x27___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.run'._redArg (boxed)
-        l_Lean_Core_CoreM_toIO(O, O, O, O) -> O; // Lean.Core.CoreM.toIO def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_Core_CoreM_toIO___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.toIO (boxed)
-        l_Lean_Core_CoreM_toIO___redArg(O, O, O) -> O; // Lean.Core.CoreM.toIO._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_Core_CoreM_toIO___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.toIO._redArg (boxed)
         l_Lean_Core_CoreM_toIO_x27(O, O, O, O) -> O; // Lean.Core.CoreM.toIO' def (Erased, Object, Object, Object, Void) : Object
         l_Lean_Core_CoreM_toIO_x27___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.toIO' (boxed)
         l_Lean_Core_CoreM_toIO_x27___redArg(O, O, O) -> O; // Lean.Core.CoreM.toIO'._redArg def (Object, Object, Object, Void) : Object
@@ -787,6 +783,11 @@ lean_obj::export! {
         fn l_Lean_ImportM_runCoreM(x0: _ O, x1: lean_obj::Obj, x2: &lean_types::lean::environment::Context, x3: void) -> eio lean_obj::Obj;
         boxed l_Lean_ImportM_runCoreM___boxed;
         red_arg l_Lean_ImportM_runCoreM___redArg(x1, x2 borrowed, void) boxed l_Lean_ImportM_runCoreM___redArg___boxed;
+    }
+    port "Lean.Core.CoreM.toIO" = crate::core_m_ops::core_m_to_io {
+        fn l_Lean_Core_CoreM_toIO(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::core_m::State, x4: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::core_m::State>;
+        boxed l_Lean_Core_CoreM_toIO___boxed;
+        red_arg l_Lean_Core_CoreM_toIO___redArg(x1, x2, x3, void) boxed l_Lean_Core_CoreM_toIO___redArg___boxed;
     }
     port "Lean.Core.mkSnapshot?" = crate::core_m_ops::mk_snapshot_q {
         fn l_Lean_Core_mkSnapshot_x3f(x0: lean_obj::LString, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::core_m::State, x3: lean_obj::LString, x4: void) -> lean_types::Option<lean_types::lean::language::basic::SnapshotTree>;
