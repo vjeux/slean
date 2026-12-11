@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6bdd8c9972e8d5d0
+//! ports.txt fingerprint: b6c102c281d67054
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -748,10 +748,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Binders, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Elab_TerminationMeasure_delab(O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.delab def (@& TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_TerminationMeasure_delab___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.delab (boxed)
-        l_Lean_Elab_TerminationMeasure_elab(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.elab def (TObject, Object, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_TerminationMeasure_elab___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.TerminationMeasure.elab (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_instInhabitedTerminationMeasure, l_Lean_Elab_instInhabitedTerminationMeasure_default];
@@ -759,6 +755,14 @@ lean_obj::export! {
     port "Lean.Elab.TerminationMeasure.structuralArg" = crate::elab::pre_definition::termination_measure::entry_structural_arg {
         fn l_Lean_Elab_TerminationMeasure_structuralArg(x0: lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Nat via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_TerminationMeasure_structuralArg___boxed;
+    }
+    port "Lean.Elab.TerminationMeasure.elab" = crate::elab::pre_definition::termination_measure::elab {
+        fn l_Lean_Elab_TerminationMeasure_elab(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_obj::Nat, x3: lean_obj::Nat, x4: lean_types::lean::elab::pre_definition::termination_hint::TerminationBy, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_TerminationMeasure_elab___boxed;
+    }
+    port "Lean.Elab.TerminationMeasure.delab" = crate::elab::pre_definition::termination_measure::entry_delab {
+        fn l_Lean_Elab_TerminationMeasure_delab(x0: &lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_TerminationMeasure_delab___boxed;
     }
 }
 
@@ -7391,18 +7395,6 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver(x0: slot, x1: slot cell, x2: void) -> eio lean_types::init::system::file_path::FilePath via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___boxed;
         red_arg l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg(x0 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_terminationmeasure_pending;
-    port "Lean.Elab.TerminationMeasure.elab" = crate::elab::pre_definition::termination_measure::elab {
-        fn l_Lean_Elab_TerminationMeasure_elab(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_obj::Nat, x3: lean_obj::Nat, x4: lean_types::lean::elab::pre_definition::termination_hint::TerminationBy, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure via lean_types::monad::TermM<'_>;
-        boxed l_Lean_Elab_TerminationMeasure_elab___boxed;
-    }
-    port "Lean.Elab.TerminationMeasure.delab" = crate::elab::pre_definition::termination_measure::entry_delab {
-        fn l_Lean_Elab_TerminationMeasure_delab(x0: &lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_TerminationMeasure_delab___boxed;
     }
 }
 
