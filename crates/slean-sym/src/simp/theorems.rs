@@ -421,22 +421,10 @@ pub fn theorems_insert(thms: Theorems, thm: Theorem) -> Theorems {
     }
 }
 
-/// `getConstInfo declName` in `MetaM`.
-fn get_const_info(
-    m: &mut MetaM<'_>,
-    decl_name: &Name,
-) -> Res<lean_types::lean::declaration::ConstantInfo> {
-    let env = m.inner().env();
-    match slean_meta::imports::environment_find_q(&env, decl_name) {
-        Some(info) => Ok(info),
-        None => slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
-    }
-}
-
 /// `isUnfoldEqn declName eqn` (private): whether the equational theorem `eqn` has the form
 /// `∀ xs, f xs = body` (`f` the constant `declName`).
 fn is_unfold_eqn(m: &mut MetaM<'_>, decl_name: &Name, eqn: &Name) -> Res<bool> {
-    let info = get_const_info(m, eqn)?;
+    let info = slean_core::rt::monad_env::get_const_info(m, eqn.clone())?;
     let ty = lean_calls::lean::declaration::to_constant_val(&info)
         .r#type()
         .clone();
@@ -474,18 +462,6 @@ lean_obj::import! {
         "l_Lean_recordExtraModUseFromDecl___at___00Lean_Meta_Sym_Simp_getSymSimpExtension_x3f_spec__1"(decl, is_meta, m..2);
 }
 
-/// `getAsyncConstInfo declName` in `MetaM`.
-pub(crate) fn get_async_const_info(
-    m: &mut MetaM<'_>,
-    decl_name: &Name,
-) -> Res<lean_types::lean::environment::AsyncConstantInfo> {
-    let env = m.inner().env();
-    match lean_calls::lean::environment::find_async_q(env, decl_name.clone(), false).get() {
-        Some(info) => Ok(info.clone()),
-        None => slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
-    }
-}
-
 /// "cannot use `declName` as a simp theorem, {why}".
 fn cannot_use(decl_name: &Name, why: &str) -> slean_core::rt::message::MessageData {
     slean_core::m!(
@@ -513,7 +489,7 @@ pub fn get_simp_theorem_names(
             lean_types::Option::from_option(unfold),
         )
     };
-    let info = get_async_const_info(m, decl_name)?;
+    let info = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     let ty = info.sig().get().r#type().clone();
     if lean_calls::lean::meta::infer_type::is_prop(m, ty)? {
         return Ok(names(vec![decl_name.clone()], None));

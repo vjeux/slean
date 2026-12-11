@@ -131,7 +131,7 @@ pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
     if !super::procs::is_enum_type(d.meta_m_mut(), &p)? {
         return Ok(rfl());
     }
-    let info = super::procs::get_const_info(d.meta_m_mut(), p.clone())?;
+    let info = slean_core::rt::monad_env::get_const_info(d.meta_m_mut(), p.clone())?;
     let ConstantInfoView::InductInfo { val } = info.view() else {
         // `unreachable!` at `SimpM`: the panic, then `SimpM`'s `default` (`throwError "<default>"`).
         return crate::simp::simp_m::panic_default(
@@ -423,7 +423,7 @@ fn induct_info_or_panic(
     line: usize,
     col: usize,
 ) -> Res<lean_types::lean::declaration::InductiveVal> {
-    let info = super::procs::get_const_info(m, decl_name.clone())?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     match info.view() {
         ConstantInfoView::InductInfo { val } => Ok(val.clone()),
         _ => slean_meta::imports::panic_meta(
@@ -487,7 +487,7 @@ fn enum_to_bit_vec_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res
     use lean_types::lean::level::{Level, LevelApi};
     use slean_core::rt::message::{MessageData, of_str};
     let env = env_of(m);
-    let info = super::procs::get_const_info(m, decl_name.clone())?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ConstantInfoView::InductInfo {
         val: inductive_info,
     } = info.view()
@@ -766,7 +766,7 @@ fn matcher_shape(
     line: usize,
 ) -> Res<(lean_types::List<Name>, lean_types::lean::level::Level, Expr)> {
     use lean_types::lean::level::{Level, LevelApi};
-    let match_const_info = super::procs::get_const_info(m, decl_name.clone())?;
+    let match_const_info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let level_param_names = lean_calls::lean::declaration::level_params(&match_const_info);
     let u = Level::param(lean_calls::init::data::list::basic_aux::get_last_bang(
         &inhabited_name(),

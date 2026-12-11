@@ -169,9 +169,7 @@ pub fn decls_add(
     decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
     decl_name: &lean_types::init::prelude::Name,
 ) -> Res<lean_types::lean::meta::sym::d_simp::rewrite::Decls> {
-    use crate::simp::theorems::{
-        get_async_const_info, get_simp_theorem_names, mk_theorem_from_decl, theorems_insert,
-    };
+    use crate::simp::theorems::{get_simp_theorem_names, mk_theorem_from_decl, theorems_insert};
     use lean_calls::lean::meta::tactic::simp::simp_theorems::{
         is_rfl_theorem, unfold_even_with_eqns,
     };
@@ -179,7 +177,7 @@ pub fn decls_add(
     use lean_types::lean::environment::AsyncConstantInfoApi;
     use lean_types::lean::meta::sym::d_simp::rewrite::{Decls, DeclsApi};
     use lean_types::lean::meta::sym::simp::theorems::DeclTheoremNamesApi;
-    let info = get_async_const_info(m, decl_name)?;
+    let info = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     let ty = info.sig().get().r#type().clone();
     if lean_calls::lean::meta::infer_type::is_prop(m, ty)? {
         if !is_rfl_theorem(m.inner_mut(), decl_name.clone())? {
