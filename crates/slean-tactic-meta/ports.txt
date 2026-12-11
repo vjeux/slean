@@ -288,3 +288,6 @@ Lean.Meta.Ext.ExtTheorems.erase = meta::tactic::ext::exports::ext_theorems_erase
 Lean.Meta.Tactic.Cbv.cbv.warning = meta::tactic::cbv::main::option_globals::cbv_warning
 Lean.Meta.Tactic.Cbv.cbv.maxSteps = meta::tactic::cbv::main::option_globals::cbv_max_steps
 Lean.Elab.Tactic.debug.tactic.try.onlyUserSuggestions = elab::tactic::r#try::option_globals::only_user_suggestions
+Lean.Elab.Tactic.elabConfig = elab::tactic::config::config_exports::elab_config
+_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab = elab::tactic::config::config_exports::check_config_elab
+_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab = elab::tactic::config::config_exports::check_command_config_elab
