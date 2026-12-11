@@ -764,12 +764,8 @@ pub mod entries {
 // The linter (`missingDocs._lam_0`, its `run`) and the `mutual` handler
 
 mod run_imports {
-    use lean_types::lean::exception::Exception;
-    use lean_types::monad::CommandM;
+    pub use crate::rt_helpers::get_linter_options;
     lean_obj::import! {
-        /// `getLinterOptions` at `CommandElabM`, as compiled `missingDocs` specializes it.
-        pub fn get_linter_options(m: &mut CommandM<'_>) -> Result<lean_types::lean::linter::init::LinterOptions, Exception> =
-            "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_MissingDocs_missingDocs_spec__0"(m..2);
         /// `getHandlers env`.
         pub fn get_handlers(env: lean_types::lean::environment::LeanEnvironment) -> lean_obj::Obj =
             "l_Lean_Linter_MissingDocs_getHandlers";

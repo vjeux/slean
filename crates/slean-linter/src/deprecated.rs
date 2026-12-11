@@ -9,10 +9,10 @@
 use lean_obj::{LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_core::rt::log::log_warning;
 
 type R<T> = Result<T, Exception>;
 
@@ -20,15 +20,6 @@ fn name(parts: &[&str]) -> Name {
     parts
         .iter()
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
-
-lean_obj::import! {
-    /// `getLinterOptions` at `MetaM`, as compiled code specializes it for `checkDeprecated`.
-    fn get_linter_options(m: &mut MetaM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_checkDeprecated_spec__0"(m..4);
-    /// `logWarning` at `MetaM`, the specialization compiled `checkDeprecated` calls.
-    fn log_warning(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logWarning___at___00Lean_checkPrivateInPublic___at___00Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_unresolveNameGlobalAvoidingLocals_x3f___at___00__private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2__spec__5_spec__11_spec__20_spec__26_spec__32_spec__38"(msg, m..4);
 }
 
 /// `deprecatedAttr.getParam? env declName`.
@@ -94,7 +85,7 @@ fn note(msg: MessageData) -> MessageData {
 /// replacement hint), unless `linter.deprecated` is off.
 pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bool) -> R<()> {
     use lean_types::lean::linter::deprecated::DeprecationEntryApi;
-    let lo = get_linter_options(m)?;
+    let lo = slean_core::rt::log::get_linter_options(m);
     if !crate::init::get_linter_value(&name(&["linter", "deprecated"]), true, &lo) {
         return Ok(());
     }
@@ -229,7 +220,7 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
         extra,
     );
     let tagged = MessageData::tagged(name(&["Lean", "Linter", "deprecatedAttr"]), body);
-    log_warning(m, tagged).map(|_| ())
+    log_warning(m, tagged)
 }
 
 /// Port entries of the deprecation linter.
