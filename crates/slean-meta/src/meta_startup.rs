@@ -1222,3 +1222,127 @@ lean_obj::import! {
     pap fn method_specs_attr_after_set_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 5;
     pap fn method_specs_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 4;
 }
+
+slean_core::static_name! {
+    C_CONGR_THM_STARTUP = "congr.thm";
+}
+
+/// CongrTheorems' `realizeConst p name do addDecl (← mkThmOrUnsafeDef { name, type, value,
+/// levelParams }); trace[congr.thm] "declared `{name}`"; modifyEnv fun env =>
+/// congrKindsExt.insert env name congrThm.argKinds` (the realizing closure's values are its fixed
+/// Lean arguments).
+fn realize_congr_theorem(
+    m: &mut crate::basic::MetaM<'_>,
+    p: lean_types::init::prelude::Name,
+    name: lean_types::init::prelude::Name,
+    level_params: lean_types::List<lean_types::init::prelude::Name>,
+    thm: lean_types::lean::meta::congr_theorems::CongrTheorem,
+) -> CoreR<()> {
+    use crate::basic::MetaOps as _;
+    use lean_obj::Value as _;
+    use lean_types::ListApi as _;
+    let realize = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![
+            name.clone().into_obj(),
+            level_params.into_obj(),
+            thm.into_obj(),
+        ],
+        0,
+        move |m, caps, _| {
+            use lean_types::lean::declaration::{
+                ConstantVal, ConstantValApi as _, TheoremVal, TheoremValApi as _,
+            };
+            use lean_types::lean::meta::congr_theorems::{CongrTheorem, CongrTheoremApi as _};
+            let name = lean_types::init::prelude::Name::from_obj(caps[0].clone());
+            let level_params = lean_types::List::from_obj(caps[1].clone());
+            let thm = CongrTheorem::from_obj(caps[2].clone());
+            let val = TheoremVal::mk(
+                ConstantVal::mk(name.clone(), level_params, thm.r#type().clone()),
+                thm.proof().clone(),
+                lean_types::List::cons(name.clone(), lean_types::List::nil()),
+            );
+            let decl = crate::eqns::mk_thm_or_unsafe_def(&m.env(), val);
+            lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)
+                .map_err(lean_obj::Value::into_obj)?;
+            if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_CONGR_THM_STARTUP.get()) {
+                let msg =
+                    slean_core::m!("declared `", slean_core::rt::message::of_name(&name), "`");
+                slean_core::rt::trace::add_trace(m, C_CONGR_THM_STARTUP.get(), msg)
+                    .map_err(lean_obj::Value::into_obj)?;
+            }
+            let kinds = thm.arg_kinds().clone();
+            crate::imports::meta_modify_env(m, |env| {
+                lean_calls::lean::env_extension::insert(
+                    lean_calls::lean::meta::congr_theorems::CONGR_KINDS_EXT
+                        .get()
+                        .clone(),
+                    env,
+                    name,
+                    kinds,
+                    false,
+                )
+            });
+            Ok(lean_obj::Obj::boxed(0))
+        },
+    );
+    crate::realize::realize_const(m, p, name, realize.into_obj())
+}
+
+/// CongrTheorems' action: `.str p s` of a declaration `p`. `hcongr_<n>` realizes
+/// `mkHCongrWithArity f n`'s theorem and `congr_simp` `mkCongrSimpCore? f info kinds`'s (`f` the
+/// constant at its level parameters), each recording its argument kinds; any failure gives false
+/// (`try MetaM.run' … catch _ => return false`).
+pub fn init_fn_congr_theorems_reserved_name_action()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::ListApi as _;
+    #[allow(unused_imports)]
+    use slean_core::rt::views::*;
+    register_reserved_name_action(|c, name| {
+        let Some((p, s)) = str_parts(&name) else {
+            return Ok(false);
+        };
+        let env = slean_core::rt::core_m::CoreOps::env(c);
+        if !lean_calls::lean::environment::contains(env, p.clone(), false) {
+            return Ok(false);
+        }
+        let hcongr = crate::congr_theorems::is_hcongr_reserved_name_suffix(&s);
+        if !hcongr && s != "congr_simp" {
+            return Ok(false);
+        }
+        lean_obj::except::try_catch(
+            c,
+            |c| {
+                run_meta(c, |m| {
+                    let info = slean_core::rt::monad_env::get_const_info(m, p.clone())?;
+                    let lps = lean_calls::lean::declaration::level_params(&info);
+                    let us = lps
+                        .iter()
+                        .map(|n| lean_types::lean::level::Level::param(n.clone()))
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                        .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
+                    let f = lean_types::lean::expr::Expr::r#const(p.clone(), us);
+                    let thm = if hcongr {
+                        // `(s.drop 7).toNat!`
+                        let num_args = s[7..].parse::<usize>().unwrap_or(0);
+                        crate::congr_theorems::mk_hcongr_with_arity(m, &f, num_args)?
+                    } else {
+                        let info = crate::fun_info::get_fun_info(m, &f, None)?;
+                        let kinds = crate::congr_theorems::get_congr_simp_kinds(m, &f, &info)?;
+                        let Some(thm) = crate::congr_theorems::mk_congr_simp_core_q(
+                            m, &f, &info, &kinds, true,
+                        )?
+                        else {
+                            return Ok(false);
+                        };
+                        thm
+                    };
+                    realize_congr_theorem(m, p.clone(), name.clone(), lps, thm)?;
+                    Ok(true)
+                })
+            },
+            |_, _| Ok(false),
+        )
+    })
+}
