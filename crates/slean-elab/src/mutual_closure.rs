@@ -651,33 +651,40 @@ pub fn is_applicable(r: lean_obj::Obj, e: &Expr) -> bool {
     is_applicable_r(&Replacement::from_obj(r), e)
 }
 
+/// `isApplicable r e`: some free variable of `r` occurs in `e` (`e.findExt?`, which visits each
+/// shared subterm once: without that cache the walk is exponential in the sharing, 4.5x the
+/// reference on tests/elab/4595_slowdown.lean).
 fn is_applicable_r(r: &Replacement, e: &Expr) -> bool {
     use lean_containers::tree_map::TreeMapExt;
-    fn go(r: &Replacement, e: &Expr) -> bool {
+    use slean_leanobj::fx::FxHashSet;
+    fn go(r: &Replacement, e: &Expr, seen: &mut FxHashSet<usize>) -> bool {
         if !lean_types::expr_data::ExprDataApi::has_fvar(e) {
+            return false;
+        }
+        if !seen.insert(e.as_obj().addr()) {
             return false;
         }
         match e.view() {
             ExprView::Fvar { fvar_id } => r.contains(fvar_cmp, fvar_id),
-            ExprView::App { r#fn, arg } => go(r, r#fn) || go(r, arg),
+            ExprView::App { r#fn, arg } => go(r, r#fn, seen) || go(r, arg, seen),
             ExprView::Lam {
                 binder_type, body, ..
             }
             | ExprView::ForallE {
                 binder_type, body, ..
-            } => go(r, binder_type) || go(r, body),
+            } => go(r, binder_type, seen) || go(r, body, seen),
             ExprView::LetE {
                 r#type,
                 value,
                 body,
                 ..
-            } => go(r, r#type) || go(r, value) || go(r, body),
-            ExprView::Mdata { expr, .. } => go(r, expr),
-            ExprView::Proj { r#struct, .. } => go(r, r#struct),
+            } => go(r, r#type, seen) || go(r, value, seen) || go(r, body, seen),
+            ExprView::Mdata { expr, .. } => go(r, expr, seen),
+            ExprView::Proj { r#struct, .. } => go(r, r#struct, seen),
             _ => false,
         }
     }
-    go(r, e)
+    go(r, e, &mut FxHashSet::default())
 }
 
 /// `Replacement.apply r e`: the replaced variables substituted.
