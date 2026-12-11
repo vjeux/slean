@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ebd3d171f3e54d95
+//! ports.txt fingerprint: 57e8011271c7c45d
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6483,6 +6483,10 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.lratBitblaster" = crate::bv_decide::prover::bitblast::entry_lrat_bitblaster {
         fn l_Lean_Meta_Tactic_BVDecide_lratBitblaster(x0: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_obj::LString> via lean_types::monad::LemmaM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_lratBitblaster___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl" = crate::bv_decide::prover::bitblast::entry_mk_aux_decl {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Bitblast_0__Lean_Meta_Tactic_BVDecide_LratCert_toReflectionProof_mkAuxDecl(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Bitblast_0__Lean_Meta_Tactic_BVDecide_LratCert_toReflectionProof_mkAuxDecl___boxed;
     }
 }
 

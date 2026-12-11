@@ -3,7 +3,7 @@
 //! prover, and the bitblasting prover (Std's AIG bitblasting and CNF conversion called with the
 //! `BVBit` instances, then the external solver).
 //!
-//! The auxiliary declarations of the proof are still added by compiled code. Safe code over
+//! Safe code over
 //! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
@@ -34,15 +34,71 @@ fn c0(n: &Name) -> Expr {
     Expr::r#const(n.clone(), lean_types::List::nil())
 }
 
-/// `mkAuxDecl name value type` (`toReflectionProof`'s, compiled).
+/// `mkAuxDecl name value type` (`toReflectionProof`'s, private): `name := value : type` added and
+/// compiled as an abbreviation, closed-term extraction off (`withOptions`).
 fn mk_aux_decl(m: &mut MetaM<'_>, name: &Name, value: Expr, ty: Expr) -> Res<()> {
-    lean_calls::lean::meta::tactic::bv_decide::prover::bitblast::mk_aux_decl(
-        m.inner_mut(),
-        name.clone(),
-        value,
-        ty,
-    )?;
-    Ok(())
+    mk_aux_decl_core(m.inner_mut(), name, value, ty)
+}
+
+crate::name! {
+    COMPILER_EXTRACT_CLOSED = "compiler.extract_closed",
+}
+
+/// `mkAuxDecl name value type` in `CoreM`.
+fn mk_aux_decl_core(
+    c: &mut lean_types::monad::CoreM<'_>,
+    name: &Name,
+    value: Expr,
+    ty: Expr,
+) -> Res<()> {
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
+        DefinitionValApi, ReducibilityHints, ReducibilityHintsApi,
+    };
+    use slean_core::rt::core_m::CoreOps;
+    // `withOptions`: inside a recording computation, `reportViolation` keeps the options.
+    let recording = c.ctx().is_recording_deps();
+    c.with_options_unrestricted(
+        |opts| {
+            if recording {
+                lean_calls::lean::core_m::report_violation(opts)
+            } else {
+                lean_calls::lean::data::options::set_bool(
+                    opts,
+                    COMPILER_EXTRACT_CLOSED.get().clone(),
+                    false,
+                )
+            }
+        },
+        |c| {
+            let all = lean_types::ListApi::from_vec(vec![name.clone()]);
+            let dval = DefinitionVal::mk(
+                ConstantVal::mk(name.clone(), lean_types::List::nil(), ty),
+                value,
+                ReducibilityHints::abbrev(),
+                DefinitionSafety::Safe,
+                all,
+            );
+            lean_calls::lean::add_decl::add_and_compile(
+                c,
+                Declaration::defn_decl(dval),
+                true,
+                false,
+            )?;
+            Ok(())
+        },
+    )
+}
+
+/// `mkAuxDecl name value type`.
+pub fn entry_mk_aux_decl(
+    c: &mut lean_types::monad::CoreM<'_>,
+    name: Name,
+    value: Expr,
+    ty: Expr,
+) -> Res<()> {
+    mk_aux_decl_core(c, &name, value, ty)
 }
 
 /// `LratCert.toReflectionProof cert ctx reflectionResult` (private): the expression and the
