@@ -53,11 +53,21 @@ fn measure(
         // would point slean at the reference's `.olean` files (3x its instructions on
         // `stxMacro.lean`), and `cargo run`'s environment changes what a side does.
         cmd.env_clear().envs(
-            ["PATH", "HOME", "TMPDIR", "USER"]
+            ["HOME", "TMPDIR", "USER"]
                 .iter()
                 .filter_map(|k| std::env::var(k).ok().map(|v| (*k, v))),
         );
     }
+    // `PATH` starts with the measured binary's directory: a test running `lean` (`findSysroot`'s
+    // `lean --print-prefix`) runs that binary, not elan's shim, which picks the lean4 checkout's
+    // stage1 toolchain inside it (the reference then fails early: importStructure.lean measured
+    // 2.95x where it is 0.87x, olean/db).
+    let path = std::env::var("PATH").unwrap_or_default();
+    let dir_of_bin = bin
+        .parent()
+        .map(|d| d.display().to_string())
+        .unwrap_or_default();
+    cmd.env("PATH", format!("{dir_of_bin}:{path}"));
     cmd.envs(env.iter().copied());
     let status = cmd
         .arg(timeout.to_string())
