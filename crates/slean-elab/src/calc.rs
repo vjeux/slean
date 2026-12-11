@@ -357,7 +357,7 @@ pub fn throw_calc_failure(
                 failed = true;
             }
             if failed {
-                return lean_calls::lean::elab::calc::throw_abort_term_at_throw_calc_failure(m);
+                return Err(crate::exception::abort_term_exception());
             }
         }
     }
