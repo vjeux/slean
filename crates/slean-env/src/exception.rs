@@ -120,3 +120,34 @@ pub fn inst_add_error_message_context(
         inst_add_error_message_context_lam_1_pap(pure, add, bind).into_obj(),
     )
 }
+
+/// `throwInterruptException` (Lean source: src/Lean/Exception.lean): `throw (.internal
+/// interruptExceptionId)` through the monad's `MonadError` instance.
+pub fn throw_interrupt_exception(
+    _monad: &lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    _opts: &lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let inst = inst.into_obj();
+    use lean_types::lean::exception::ExceptionApi;
+    let ex = lean_types::lean::exception::Exception::internal(
+        lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+            .get()
+            .clone(),
+        // `{}`: an empty `KVMap` (its entry list `[]`)
+        lean_types::lean::data::kv_map::KVMap::from_obj(lean_obj::Obj::boxed(0)),
+    );
+    // `MonadError m`'s `toMonadExceptOf.throw`
+    let of = inst
+        .ctor()
+        .expect("MonadError: a structure")
+        .field(0)
+        .clone();
+    let throw = of
+        .ctor()
+        .expect("MonadExceptOf: a structure")
+        .field(0)
+        .clone();
+    lean_obj::closure::Closure::from_obj(throw).apply2(lean_obj::Obj::boxed(0), ex.into_obj())
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f35338779759493c
+//! ports.txt fingerprint: 016524a8295295c1
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -135,8 +135,6 @@ lean_obj::export! {
         l_Lean_isBuiltinAttribute___boxed(O, O) -> O; // Lean.isBuiltinAttribute (boxed)
         l_Lean_mkAttributeImplOfConstantUnsafe(O, O, O) -> O; // Lean.mkAttributeImplOfConstantUnsafe def (Object, @& Object, TObject) : Object
         l_Lean_mkAttributeImplOfConstantUnsafe___boxed(O, O, O) -> O; // Lean.mkAttributeImplOfConstantUnsafe (boxed)
-        l_Lean_registerAttributeOfBuilder(O, O, O, O) -> O; // Lean.registerAttributeOfBuilder def (Object, TObject, TObject, TObject, Void) : Object
-        l_Lean_registerAttributeOfBuilder___boxed(O, O, O, O, O) -> O; // Lean.registerAttributeOfBuilder (boxed)
         l_Lean_throwAttrDeclInImportedModule(O, O, O, O, O, O) -> O; // Lean.throwAttrDeclInImportedModule def (Erased, Object, Object, Erased, TObject, TObject) : TObject
         l_Lean_throwAttrDeclInImportedModule___redArg(O, O, O, O) -> O; // Lean.throwAttrDeclInImportedModule._redArg def (Object, Object, TObject, TObject) : TObject
         l_Lean_throwAttrDeclNotOfExpectedType(O, O, O, O, O, O, O, O) -> O; // Lean.throwAttrDeclNotOfExpectedType def (Erased, Object, Object, Erased, TObject, TObject, Object, Object) : TObject
@@ -354,6 +352,10 @@ lean_obj::export! {
     port "Lean.mkAttributeImplOfEntry" = crate::attributes::mk_attribute_impl_of_entry {
         fn l_Lean_mkAttributeImplOfEntry(x0: lean_types::lean::attributes::AttributeExtensionOLeanEntry, x1: void) -> eio lean_types::lean::attributes::AttributeImpl;
         boxed l_Lean_mkAttributeImplOfEntry___boxed;
+    }
+    port "Lean.registerAttributeOfBuilder" = crate::attributes::register_attribute_of_builder {
+        fn l_Lean_registerAttributeOfBuilder(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_types::List<lean_types::lean::data::kv_map::DataValue>, x4: void) -> eio lean_types::lean::environment::LeanEnvironment;
+        boxed l_Lean_registerAttributeOfBuilder___boxed;
     }
     port "Lean.EnumAttributes.setValue" = crate::attributes::enum_set_value {
         fn l_Lean_EnumAttributes_setValue(x0: _ O, x1: lean_types::lean::attributes::EnumAttributes<lean_obj::Obj>, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_types::init::prelude::Name, x4: lean_obj::Obj) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
@@ -1940,9 +1942,6 @@ lean_obj::export! {
         l_Lean_throwErrorAt(O, O, O, O, O, O) -> O; // Lean.throwErrorAt def (Erased, Erased, Object, Object, TObject, Object) : TObject
         l_Lean_throwErrorAt___redArg(O, O, O, O) -> O; // Lean.throwErrorAt._redArg def (Object, Object, TObject, Object) : TObject
         l_Lean_throwError___redArg(O, O, O) -> O; // Lean.throwError._redArg def (Object, Object, Object) : TObject
-        l_Lean_throwInterruptException(O, O, O, O, O) -> O; // Lean.throwInterruptException def (Erased, Erased, @& Object, Object, @& Object) : TObject
-        l_Lean_throwInterruptException___boxed(O, O, O, O, O) -> O; // Lean.throwInterruptException (boxed)
-        l_Lean_throwInterruptException___redArg(O) -> O; // Lean.throwInterruptException._redArg def (Object) : TObject
         l_Lean_throwKernelException(O, O, O, O, O, O) -> O; // Lean.throwKernelException def (Erased, Erased, Object, Object, Object, TObject) : TObject
         l_Lean_throwKernelException___redArg(O, O, O, O) -> O; // Lean.throwKernelException._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_throwMaxRecDepthAt(O, O, O, O) -> O; // Lean.throwMaxRecDepthAt def (Erased, Erased, Object, TObject) : TObject
@@ -1973,6 +1972,11 @@ lean_obj::export! {
     port "Lean.Exception.getRef" = crate::exception::get_ref {
         fn l_Lean_Exception_getRef(x0: &lean_types::lean::exception::Exception) -> lean_types::init::prelude::Syntax;
         boxed l_Lean_Exception_getRef___boxed;
+    }
+    port "Lean.throwInterruptException" = crate::exception::throw_interrupt_exception {
+        fn l_Lean_throwInterruptException(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: &lean_types::lean::data::options::MonadOptions<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_Lean_throwInterruptException___boxed;
+        red_arg l_Lean_throwInterruptException___redArg(x3);
     }
     port "Lean.Exception.isInterrupt" = crate::exception::is_interrupt {
         fn l_Lean_Exception_isInterrupt(x0: &lean_types::lean::exception::Exception) -> bool;
