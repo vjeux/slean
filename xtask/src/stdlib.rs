@@ -297,26 +297,97 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         (None, Some(s)) => vec![("RUSTC_WRAPPER", s)],
         _ => vec![],
     };
+    // spec 004 FR18: the gate profile's links (no LTO). Without LTO the generated bindings to
+    // symbols that only another binary links (or none: dead in every LTO build) stay alive under
+    // -rdynamic and the link fails on them. Each such symbol is PROVIDEd as an alias of a trap that
+    // aborts with a message, in a linker script beside the link arguments; the list grows from the
+    // link's own undefined-symbol errors (one retry per new batch). The gate's lean-tests catch a
+    // live call to one; LTO builds stay strict.
+    let gate = profile == "gate";
+    let base_links = (
+        link_file.clone(),
+        lake_link.clone(),
+        leanexport_link.clone(),
+    );
+    let (link_file, lake_link, leanexport_link) = if gate {
+        gate_link_files(
+            &cc_for_trap(&args),
+            &link_file,
+            &lake_link,
+            &leanexport_link,
+        )?
+    } else {
+        (link_file, lake_link, leanexport_link)
+    };
     // The same packages, features and environment in every invocation (so the shared crates
     // build once), but one binary at a time: their thin-LTO links take ~23 GB each, and three at
     // once thrashed a 98 GB machine (Dec 10).
-    for bin in ["slean", "lake", "leanexport"] {
-        let status = Command::new(&cargo)
-            .current_dir(&root)
-            .args(&cargo_args)
-            .args(["--bin", bin])
+    let build = |args: &[String], bin_args: &[&str]| -> Result<(bool, String), String> {
+        let mut c = Command::new(&cargo);
+        c.current_dir(&root)
+            .args(args)
+            .args(bin_args)
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
             .env("CARGO_TARGET_DIR", &target)
             .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
             .env("SLEAN_LINK_ARGS", &link_file)
             .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
-            .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link)
-            .status()
-            .map_err(|e| e.to_string())?;
-        if !status.success() {
-            return Err(format!(
-                "cargo build -p slean-cli -p slean-lake -p slean-leanexport --bin {bin} failed"
-            ));
+            .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link);
+        if !gate {
+            let s = c.status().map_err(|e| e.to_string())?;
+            return Ok((s.success(), String::new()));
+        }
+        let o = c.output().map_err(|e| e.to_string())?;
+        let err = String::from_utf8_lossy(&o.stderr).to_string();
+        print!("{}", String::from_utf8_lossy(&o.stdout));
+        eprint!("{err}");
+        Ok((o.status.success(), err))
+    };
+    let mut leanir_args: Vec<String> = vec![
+        "build".into(),
+        "--profile".into(),
+        profile.into(),
+        "-p".into(),
+        "slean-leanir".into(),
+    ];
+    leanir_args.extend(features.iter().map(|f| f.to_string()));
+    let steps: Vec<(String, Vec<String>, Vec<&str>)> = vec![
+        ("slean".into(), cargo_args.clone(), vec!["--bin", "slean"]),
+        ("lake".into(), cargo_args.clone(), vec!["--bin", "lake"]),
+        (
+            "leanexport".into(),
+            cargo_args.clone(),
+            vec!["--bin", "leanexport"],
+        ),
+        ("leanir".into(), leanir_args, vec![]),
+    ];
+    for (name, a, b) in &steps {
+        let mut tries = 0;
+        loop {
+            let (ok, err) = build(a, b)?;
+            if ok {
+                break;
+            }
+            let new = if gate {
+                gate_add_unresolved(&link_file, &err)?
+            } else {
+                0
+            };
+            tries += 1;
+            if new == 0 || tries > 4 {
+                return Err(format!("cargo build of {name} ({}) failed", profile));
+            }
+            eprintln!(
+                "slean: the gate link of {name} left {new} more symbol(s) unresolved: PROVIDEd as traps, relinking"
+            );
+            if gate {
+                gate_link_files(
+                    &cc_for_trap(&args),
+                    &base_links.0,
+                    &base_links.1,
+                    &base_links.2,
+                )?;
+            }
         }
     }
     let slean = bin_dir.join("slean");
@@ -325,19 +396,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     eprintln!("lake: {}", lake.display());
     let leanexport = bin_dir.join("leanexport");
     eprintln!("leanexport: {}", leanexport.display());
-    // slean's `leanir`: LeanIR's `main` in Rust, linked like `slean` (crates/slean-leanir).
-    let status = Command::new(&cargo)
-        .current_dir(&root)
-        .args(["build", "--release", "-p", "slean-leanir"])
-        .args(&features)
-        .env("CARGO_TARGET_DIR", &target)
-        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
-        .env("SLEAN_LINK_ARGS", &link_file)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !status.success() {
-        return Err("cargo build -p slean-leanir failed".into());
-    }
     let leanir = bin_dir.join("leanir");
     eprintln!("leanir: {}", leanir.display());
     // slean's `leanchecker`: LeanChecker's driver linked like `lake` (crates/slean-leanchecker).
@@ -1733,4 +1791,120 @@ fn write_if_changed(path: &Path, text: &str) -> Result<(), String> {
         return Ok(());
     }
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The C compiler for the gate profile's trap object: `--cc` when given, else `cc`.
+fn cc_for_trap(args: &Args) -> String {
+    args.value("cc")
+        .map(String::from)
+        .unwrap_or_else(|| "cc".into())
+}
+
+/// The trap every symbol a gate link leaves unresolved aliases: a call aborts, naming the build.
+const GATE_TRAP_C: &str = "/* spec 004 FR18: the no-LTO gate build PROVIDEs every symbol its link leaves unresolved as\n   this trap (generated by cargo xtask slean). */\n#include <stdio.h>\n#include <stdlib.h>\nvoid slean_gate_unresolved(void) {\n  fputs(\"slean: called a symbol the no-LTO gate build left unresolved; `cargo xtask slean --lto` links it strictly\\n\", stderr);\n  abort();\n}\n";
+
+/// The gate profile's link-argument files (`<name>-gate.txt` beside each): the normal arguments,
+/// the trap object, and a linker script PROVIDing each recorded unresolved symbol as the trap
+/// (named by its content, so a new symbol changes the arguments and relinks).
+fn gate_link_files(
+    cc: &str,
+    link_file: &Path,
+    lake_link: &Path,
+    leanexport_link: &Path,
+) -> Result<(PathBuf, PathBuf, PathBuf), String> {
+    let dir = link_file.parent().ok_or("link-args.txt has no directory")?;
+    let trap_c = dir.join("slean-gate-trap.c");
+    let trap_o = dir.join("slean-gate-trap.o");
+    write_if_changed(&trap_c, GATE_TRAP_C)?;
+    let stale = |o: &Path, c: &Path| -> bool {
+        let m = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        match (m(o), m(c)) {
+            (Some(o), Some(c)) => o < c,
+            _ => true,
+        }
+    };
+    if stale(&trap_o, &trap_c) {
+        let s = Command::new(cc)
+            .args(["-c", "-O2", "-fPIC", "-o"])
+            .arg(&trap_o)
+            .arg(&trap_c)
+            .status()
+            .map_err(|e| format!("{cc}: {e}"))?;
+        if !s.success() {
+            return Err(format!("{cc} -c {} failed", trap_c.display()));
+        }
+    }
+    let list = gate_unresolved(dir);
+    let mut ld = String::from(
+        "/* spec 004 FR18: symbols the no-LTO gate link leaves unresolved (cargo xtask slean). */\n",
+    );
+    for s in &list {
+        ld.push_str(&format!("PROVIDE({s} = slean_gate_unresolved);\n"));
+    }
+    let key = {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        ld.hash(&mut h);
+        format!("{:016x}", h.finish())
+    };
+    let script = dir.join(format!("gate-unresolved-{key}.ld"));
+    write_if_changed(&script, &ld)?;
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with("gate-unresolved-") && n.ends_with(".ld") && e.path() != script {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    let gate_file = |f: &Path| -> Result<PathBuf, String> {
+        let stem = f
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("link-args");
+        let out = f.with_file_name(format!("{stem}-gate.txt"));
+        let base = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let text = format!(
+            "{}\n{}\n{}\n-Wl,--error-limit=0\n-Wl,--no-demangle\n",
+            base.trim_end(),
+            trap_o.display(),
+            script.display()
+        );
+        write_if_changed(&out, &text)?;
+        Ok(out)
+    };
+    Ok((
+        gate_file(link_file)?,
+        gate_file(lake_link)?,
+        gate_file(leanexport_link)?,
+    ))
+}
+
+/// The symbols recorded as unresolved by earlier gate links (`gate-unresolved.txt`).
+fn gate_unresolved(dir: &Path) -> BTreeSet<String> {
+    std::fs::read_to_string(dir.join("gate-unresolved.txt"))
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// Records the symbols a failed gate link reported undefined; the number of new ones.
+fn gate_add_unresolved(link_file: &Path, stderr: &str) -> Result<usize, String> {
+    let dir = link_file.parent().ok_or("link-args.txt has no directory")?;
+    let mut list = gate_unresolved(dir);
+    let before = list.len();
+    for l in stderr.lines() {
+        if let Some((_, s)) = l.split_once("undefined symbol: ") {
+            let s = s.trim();
+            if !s.is_empty() && !s.contains(' ') {
+                list.insert(s.to_string());
+            }
+        }
+    }
+    let text: String = list.iter().map(|s| format!("{s}\n")).collect();
+    write_if_changed(&dir.join("gate-unresolved.txt"), &text)?;
+    Ok(list.len() - before)
 }
