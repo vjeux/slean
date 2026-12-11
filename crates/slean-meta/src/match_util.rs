@@ -135,6 +135,40 @@ pub fn match_constructor_app_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Construc
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `testHelper e p`: `p e`, else `p (← whnf e)` (`p` a Lean `Expr → MetaM Bool`).
+    pub fn test_helper(m: &mut MetaM<'_>, e: Expr, p: lean_obj::Obj) -> MetaResult<bool> {
+        let call = |m: &mut MetaM<'_>, e: Expr| -> MetaResult<bool> {
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&p)
+                .call(m, vec![lean_obj::Value::into_obj(e)])
+                .map(|b| b.unbox() == Some(1))
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        };
+        if call(m, e.clone())? {
+            return Ok(true);
+        }
+        let e = m.whnf(e)?;
+        call(m, e)
+    }
+    /// `matchHelper? e p?`: `p? e`, else `p? (← whnf e)` (`p?` a Lean `Expr → MetaM (Option α)`).
+    pub fn match_helper_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        p: lean_obj::Obj,
+    ) -> MetaResult<lean_types::Option<lean_obj::Obj>> {
+        let call = |m: &mut MetaM<'_>, e: Expr| -> MetaResult<lean_types::Option<lean_obj::Obj>> {
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&p)
+                .call(m, vec![lean_obj::Value::into_obj(e)])
+                .map(<lean_types::Option<lean_obj::Obj> as lean_obj::Value>::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        };
+        let r = call(m, e.clone())?;
+        if r.get().is_some() {
+            return Ok(r);
+        }
+        let e = m.whnf(e)?;
+        call(m, e)
+    }
     use super::*;
     use lean_types::Prod;
 

@@ -506,6 +506,41 @@ pub fn ensure_eqn_reserved_names_available(
 /// The compiled entries.
 pub mod exports {
 
+    /// `registerGetEqnsFn f`: only while initializing (`Lean.initializing`: `IO.initializing` or
+    /// the importing flag), `f` consed onto the getters' reference; Lean's user error otherwise.
+    pub fn register_get_eqns_fn(
+        f: lean_obj::Obj,
+    ) -> Result<(), lean_types::init::system::io_error::Error> {
+        register_getter(lean_calls::lean::meta::eqns::GET_EQNS_FNS_REF.get(), f)
+    }
+    /// `registerGetUnfoldEqnFn f`: as `registerGetEqnsFn`, for the unfold-theorem getters.
+    pub fn register_get_unfold_eqn_fn(
+        f: lean_obj::Obj,
+    ) -> Result<(), lean_types::init::system::io_error::Error> {
+        register_getter(
+            lean_calls::lean::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get(),
+            f,
+        )
+    }
+    fn register_getter(
+        r: &lean_obj::Obj,
+        f: lean_obj::Obj,
+    ) -> Result<(), lean_types::init::system::io_error::Error> {
+        if !lean_calls::lean::importing_flag::initializing() {
+            return Err(lean_calls::init::system::io_error::user_error(
+                lean_obj::LString::new(
+                    "failed to register equation getter, this kind of extension can only be registered during initialization",
+                ),
+            ));
+        }
+        let r: lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::List<lean_obj::Obj>> =
+            lean_types::init::system::st::Ref::cast_ref(r).clone();
+        // `ref.modify (f :: ·)`: take, then put the new list back.
+        let fs = lean_calls::init::system::st::r_ref_take(&r);
+        let _ = lean_calls::init::system::st::r_ref_swap(&r, lean_types::List::cons(f, fs));
+        Ok(())
+    }
+
     pub fn is_eqn_thm_q(
         m: &mut CoreM<'_>,
         thm_name: &Name,

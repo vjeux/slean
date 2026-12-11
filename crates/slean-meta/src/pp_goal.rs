@@ -225,6 +225,21 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `getGoalPrefix mvarDecl`: `"| "` for a `conv` goal (`isLHSGoal?`), `"⊢ "` otherwise.
+    pub fn get_goal_prefix(
+        mvar_decl: &lean_types::lean::metavar_context::MetavarDecl,
+    ) -> lean_obj::LString {
+        use lean_types::lean::metavar_context::MetavarDeclApi as _;
+        if lean_calls::lean::expr::is_lhs_goal_q(mvar_decl.r#type())
+            .get()
+            .is_some()
+        {
+            lean_obj::LString::new("| ")
+        } else {
+            lean_obj::LString::new("⊢ ")
+        }
+    }
     use super::*;
 
     pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {

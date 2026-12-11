@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ccea3156feea7ad5
+//! ports.txt fingerprint: 2cffbf2a38865578
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6270,6 +6270,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_diagnostics_pending;
+    port "Lean.Meta.DiagSummary.isEmpty" = crate::diagnostics::exports::diag_summary_is_empty {
+        fn l_Lean_Meta_DiagSummary_isEmpty(x0: &lean_types::lean::meta::diagnostics::DiagSummary) -> bool;
+        boxed l_Lean_Meta_DiagSummary_isEmpty___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_discrtree_main_pending;
     port "Lean.Meta.DiscrTree.Key.arity" = crate::discr_tree::main::exports::key_arity_e {
         fn l_Lean_Meta_DiscrTree_Key_arity(x0: &lean_types::lean::meta::discr_tree::types::Key) -> lean_obj::Nat;
@@ -6290,6 +6298,14 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+    port "Lean.Meta.registerGetEqnsFn" = crate::eqns::exports::register_get_eqns_fn {
+        fn l_Lean_Meta_registerGetEqnsFn(x0: lean_obj::Obj, x1: void) -> eio ();
+        boxed l_Lean_Meta_registerGetEqnsFn___boxed;
+    }
+    port "Lean.Meta.registerGetUnfoldEqnFn" = crate::eqns::exports::register_get_unfold_eqn_fn {
+        fn l_Lean_Meta_registerGetUnfoldEqnFn(x0: lean_obj::Obj, x1: void) -> eio ();
+        boxed l_Lean_Meta_registerGetUnfoldEqnFn___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -6303,6 +6319,27 @@ lean_obj::export! {
         fn l_Lean_Meta_getArrayLitOf_x3f(x0: _ O, x1: &lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_getArrayLitOf_x3f___boxed;
         red_arg l_Lean_Meta_getArrayLitOf_x3f___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_getArrayLitOf_x3f___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_matchutil_pending;
+    port "Lean.Meta.testHelper" = crate::match_util::exports::test_helper {
+        fn l_Lean_Meta_testHelper(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_testHelper___boxed;
+    }
+    port "Lean.Meta.matchHelper?" = crate::match_util::exports::match_helper_q {
+        fn l_Lean_Meta_matchHelper_x3f(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_matchHelper_x3f___boxed;
+        red_arg l_Lean_Meta_matchHelper_x3f___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_matchHelper_x3f___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_ppgoal_pending;
+    port "Lean.Meta.getGoalPrefix" = crate::pp_goal::exports::get_goal_prefix {
+        fn l_Lean_Meta_getGoalPrefix(x0: &lean_types::lean::metavar_context::MetavarDecl) -> lean_obj::LString;
+        boxed l_Lean_Meta_getGoalPrefix___boxed;
     }
 }
 

@@ -359,6 +359,12 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
 /// The compiled entries.
 pub mod exports {
 
+    /// `DiagSummary.isEmpty s`: no data.
+    pub fn diag_summary_is_empty(s: &lean_types::lean::meta::diagnostics::DiagSummary) -> bool {
+        use lean_types::lean::meta::diagnostics::DiagSummaryApi as _;
+        s.data().is_empty()
+    }
+
     /// `mkDiagSynthPendingFailure failures`.
     pub fn mk_diag_synth_pending_failure(
         _m: &mut MetaM<'_>,
