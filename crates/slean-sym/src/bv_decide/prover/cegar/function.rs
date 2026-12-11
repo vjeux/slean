@@ -70,9 +70,6 @@ lean_obj::import! {
     /// `BVLogicalExpr.evalEfficient assign expr`.
     fn bv_logical_eval_efficient(assign: Obj, e: Obj) -> bool =
         "l_Std_Tactic_BVDecide_EfficientEval_BVLogicalExpr_evalEfficient"(assign, e);
-    /// `cex.exprCex[key]!` (its `get!` panic included).
-    fn expr_cex_get_bang(m: Obj, key: Expr) -> PackedBitVec =
-        "l_Std_DHashMap_Internal_Raw_u2080_Const_get_x21___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkUf_spec__0"(m, key);
     /// `panic msg` at `CegarM` (the `assert!` in `checkUf`).
     fn panic_cegar(d: &mut CegarM<'_>, msg: LString) -> Result<Obj, Exception> =
         "l_panic___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkUf_spec__1"(msg, d..14);
@@ -646,4 +643,101 @@ pub fn entry_add_function_congruence_lemma(
 /// `Cegar.checkUf`.
 pub fn entry_check_uf(d: &mut CegarM<'_>, cex: CounterExample) -> Res<bool> {
     check_uf(d, &cex)
+}
+
+/// `cex.exprCex[key]!`: the value, or `get!`'s panic message and `default`.
+fn expr_cex_get_bang(m: Obj, key: Expr) -> PackedBitVec {
+    use lean_containers::HashMapExt;
+    let map =
+        lean_types::lean_std::data::hash_map::basic::HashMap::<Expr, PackedBitVec>::from_obj(m);
+    if let Some(v) = map.get(&key) {
+        return v.clone();
+    }
+    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        &LString::new("Std.Data.DHashMap.Internal.AssocList.Basic"),
+        &LString::new("Std.DHashMap.Internal.AssocList.get!"),
+        Nat::small(163),
+        Nat::small(11),
+        &LString::new("key is not present in hash table"),
+    );
+    lean_calls::init::prelude::panic_core(
+        lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_INHABITED_PACKED_BIT_VEC.get(),
+        msg,
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// `addFunctionCongruenceLemma`'s two proof closures, as entries (their paps reach Rust).
+
+/// `addFunctionCongruenceLemma._lam_0 tactic`: `` `(tactic| simp +contextual only [implies_true]) ``
+/// as a tactic sequence, at the current reference (the parser kinds under `Lean.Parser.<tactic>`).
+pub fn congr_tactic_proof_lam_0(
+    m: &mut lean_types::monad::MetaM<'_>,
+    tactic: Obj,
+) -> Result<lean_types::init::prelude::Syntax, Exception> {
+    use lean_types::init::prelude::{NameApi as _, Syntax, SyntaxApi as _};
+    use lean_types::lean::core_m::ContextApi as _;
+    let tactic = LString::from_obj(tactic);
+    let r = m.inner().ctx().r#ref().clone();
+    let si = lean_calls::init::prelude::from_ref(&r, false);
+    let k = |s: &str| {
+        Name::str(
+            Name::str(
+                Name::str(
+                    Name::str(Name::anonymous(), LString::new("Lean")),
+                    LString::new("Parser"),
+                ),
+                tactic.clone(),
+            ),
+            LString::new(s),
+        )
+    };
+    let null = Name::str(Name::anonymous(), LString::new("null"));
+    let ident = |s: &str| {
+        Syntax::from_obj(
+            lean_calls::init::meta::defs::lean_mk_ident(Name::str(
+                Name::anonymous(),
+                LString::new(s),
+            ))
+            .into_obj(),
+        )
+    };
+    let atom = |s: &str| Syntax::atom(si.clone(), LString::new(s));
+    let node =
+        |kind: Name, args: Vec<Syntax>| Syntax::node(si.clone(), kind, LArray::from_vec(args));
+    let pos_config = node(k("posConfigItem"), vec![atom("+"), ident("contextual")]);
+    let opt_config = node(
+        k("optConfig"),
+        vec![node(
+            null.clone(),
+            vec![node(k("configItem"), vec![pos_config])],
+        )],
+    );
+    let empty = node(null.clone(), vec![]);
+    let only = node(null.clone(), vec![atom("only")]);
+    let lemma = node(
+        k("simpLemma"),
+        vec![empty.clone(), empty.clone(), ident("implies_true")],
+    );
+    let lemmas = node(
+        null.clone(),
+        vec![atom("["), node(null.clone(), vec![lemma]), atom("]")],
+    );
+    let simp = node(
+        k("simp"),
+        vec![atom("simp"), opt_config, empty.clone(), only, lemmas, empty],
+    );
+    let seq = node(
+        k("tacticSeq"),
+        vec![node(k("tacticSeq1Indented"), vec![node(null, vec![simp])])],
+    );
+    Ok(seq)
+}
+
+/// `addFunctionCongruenceLemma._lam_1 none`: `return none` (no `grind` proof).
+pub fn congr_grind_proof_lam_1(
+    _m: &mut lean_types::monad::MetaM<'_>,
+    none: Obj,
+) -> Result<Obj, Exception> {
+    Ok(none)
 }
