@@ -151,3 +151,114 @@ pub fn throw_interrupt_exception(
         .clone();
     lean_obj::closure::Closure::from_obj(throw).apply2(lean_obj::Obj::boxed(0), ex.into_obj())
 }
+
+// ----- The `MonadError` throws (Lean source: src/Lean/Exception.lean), over any monad -----
+
+/// `throw (.error ref msg)` through `inst`'s `MonadExceptOf Exception`.
+fn throw_exception(
+    inst: &lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    r#ref: lean_types::init::prelude::Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::init::prelude::MonadExceptOfApi;
+    use lean_types::lean::exception::{ExceptionApi, MonadErrorApi};
+    let ex = Exception::error(r#ref, msg);
+    lean_obj::closure::Closure::cast_ref(inst.to_monad_except_of().throw())
+        .apply2(lean_obj::Obj::boxed(0), ex.into_obj())
+}
+
+/// `let ref ← getRef; let (ref, msg) ← AddErrorMessageContext.add ref msg; throw <| .error ref msg`.
+fn throw_with_context(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    msg: lean_types::lean::message::MessageData,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::init::prelude::MonadRefApi;
+    use lean_types::lean::exception::{AddErrorMessageContextApi, MonadError, MonadErrorApi};
+    let d = slean_data::monad::Dict::new(&monad);
+    let get_ref = inst.to_monad_ref().get_ref().clone();
+    d.bind_with(
+        get_ref,
+        vec![monad.into_obj(), inst.into_obj(), msg.into_obj()],
+        |c, r| {
+            let d = slean_data::monad::Dict::of(&c[0]);
+            let inst = MonadError::<lean_obj::Obj>::cast_ref(&c[1]);
+            let added =
+                lean_obj::closure::Closure::cast_ref(inst.to_add_error_message_context().add())
+                    .apply2(r, c[2].clone());
+            d.bind_with(added, vec![c[1].clone()], |c, p| {
+                use lean_types::ProdApi;
+                let p = lean_types::Prod::<
+                    lean_types::init::prelude::Syntax,
+                    lean_types::lean::message::MessageData,
+                >::from_obj(p);
+                throw_exception(
+                    MonadError::<lean_obj::Obj>::cast_ref(&c[0]),
+                    p.fst().clone(),
+                    p.snd().clone(),
+                )
+            })
+        },
+    )
+}
+
+/// `withRef ref x` through `inst`'s `MonadRef`.
+fn with_ref(
+    inst: &lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    r#ref: lean_types::init::prelude::Syntax,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::init::prelude::MonadRefApi;
+    use lean_types::lean::exception::MonadErrorApi;
+    lean_obj::closure::Closure::cast_ref(inst.to_monad_ref().with_ref()).apply3(
+        lean_obj::Obj::boxed(0),
+        r#ref.into_obj(),
+        x,
+    )
+}
+
+/// `throwError msg`: the reference from `getRef`, the message's context added, thrown.
+pub fn throw_error(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    msg: lean_types::lean::message::MessageData,
+) -> lean_obj::Obj {
+    throw_with_context(monad, inst, msg)
+}
+
+/// `throwErrorAt ref msg`: `withRef ref <| throwError msg`.
+pub fn throw_error_at(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    r#ref: lean_types::init::prelude::Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> lean_obj::Obj {
+    let x = throw_with_context(monad, inst.clone(), msg);
+    with_ref(&inst, r#ref, x)
+}
+
+/// `throwNamedError name msg`: `throwError` of the message tagged with the error's name.
+pub fn throw_named_error(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    name: lean_types::init::prelude::Name,
+    msg: lean_types::lean::message::MessageData,
+) -> lean_obj::Obj {
+    let msg = lean_calls::lean::message::tag_with_error_name(msg, name);
+    throw_with_context(monad, inst, msg)
+}
+
+/// `throwNamedErrorAt ref name msg`: `withRef ref <| throwNamedError name msg`.
+pub fn throw_named_error_at(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    r#ref: lean_types::init::prelude::Syntax,
+    name: lean_types::init::prelude::Name,
+    msg: lean_types::lean::message::MessageData,
+) -> lean_obj::Obj {
+    let x = throw_named_error(monad, inst.clone(), name, msg);
+    with_ref(&inst, r#ref, x)
+}
