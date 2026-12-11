@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1f20354092de3c87
+//! ports.txt fingerprint: b7c61560b2cc1047
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -1957,10 +1957,6 @@ lean_obj::export! {
         l_Lean_Elab_ConfigEval_EvalTerm_evalTermWithInfo_x27___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo' (boxed)
         l_Lean_Elab_ConfigEval_EvalTerm_evalTermWithInfo_x27___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo'._redArg def (Object, Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_ConfigEval_EvalTerm_evalTermWithInfo_x27___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo'._redArg (boxed)
-        l_Lean_Elab_ConfigEval_foldConfigM(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.foldConfigM def (Erased, Erased, Object, Object, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_Elab_ConfigEval_foldConfigM___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.foldConfigM._redArg def (Object, Object, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_Elab_ConfigEval_foldConfigsM(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.foldConfigsM def (Erased, Erased, Object, Object, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Elab_ConfigEval_foldConfigsM___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.foldConfigsM._redArg def (Object, Object, TObject, Object, TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -2071,6 +2067,14 @@ lean_obj::export! {
         fn l_Lean_Elab_ConfigEval_runConfigElab(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_ConfigEval_runConfigElab___boxed;
         red_arg l_Lean_Elab_ConfigEval_runConfigElab___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Elab_ConfigEval_runConfigElab___redArg___boxed;
+    }
+    port "Lean.Elab.ConfigEval.foldConfigM" = crate::config_eval::basic::entries::fold_config_m {
+        fn l_Lean_Elab_ConfigEval_foldConfigM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadRef<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::init::prelude::Syntax, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_ConfigEval_foldConfigM___redArg(x2, x3, x4, x5, x6, x7);
+    }
+    port "Lean.Elab.ConfigEval.foldConfigsM" = crate::config_eval::basic::entries::fold_configs_m {
+        fn l_Lean_Elab_ConfigEval_foldConfigsM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::MonadRef<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::LArray<lean_types::init::prelude::Syntax>, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_ConfigEval_foldConfigsM___redArg(x2, x3, x4, x5, x6, x7);
     }
 }
 
@@ -8608,6 +8612,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Types, runtime_initialize_Lean_Util_Trace, runtime_initialize_Lean_Elab_InfoTree_Basic] meta [];
     forward [
+        l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3(O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 def (Object, Void) : Object
+        l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3___boxed(O, O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 (boxed)
         l_Lean_Language_DynamicSnapshot_toTyped_x3f(O, O, O) -> O; // Lean.Language.DynamicSnapshot.toTyped? def (Erased, @& TObject, @& Object) : TObject
         l_Lean_Language_DynamicSnapshot_toTyped_x3f___boxed(O, O, O) -> O; // Lean.Language.DynamicSnapshot.toTyped? (boxed)
         l_Lean_Language_DynamicSnapshot_toTyped_x3f___redArg(O, O) -> O; // Lean.Language.DynamicSnapshot.toTyped?._redArg def (@& TObject, @& Object) : TObject

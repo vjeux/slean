@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1e4542e32b97d1f7
+//! ports.txt fingerprint: 500987d1e3c9d5d5
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -642,7 +642,6 @@ lean_obj::export! {
         l_Lean_Meta_instReprConfig__2_repr___redArg___boxed(O) -> O; // Lean.Meta.instReprConfig_2.repr._redArg (boxed)
         l_Lean_Meta_instReprProjReductionKind_repr(u8, O) -> O; // Lean.Meta.instReprProjReductionKind.repr def (UInt8, @& TObject) : TObject
         l_Lean_Meta_instReprProjReductionKind_repr___boxed(O, O) -> O; // Lean.Meta.instReprProjReductionKind.repr (boxed)
-        l___private_Lean_Meta_Basic_0__Lean_Meta_realizeValue_realizeAndReport___boxed(O, O, O, O, O) -> O; // _private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport (boxed)
     ];
     extern_boxed [
         l_Lean_MVarId_checkedAssign___boxed = lean_checked_assign(O, O, O, O, O, O, void) -> O; // Lean.MVarId.checkedAssign (boxed, over its extern symbol)
@@ -1847,6 +1846,14 @@ lean_obj::export! {
         boxed l_Lean_Meta_instAlternativeMetaM___lam__0___boxed;
     }
     global l_Lean_Meta_instAlternativeMetaM = crate::inst_globals::inst_alternative_meta_m;
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport" = crate::realize::exports::realize_value_realize_and_report {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_realizeValue_realizeAndReport(x0: lean_obj::Obj, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_types::lean::data::options::Options, x4: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_realizeValue_realizeAndReport___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport" = crate::realize::exports::realize_const_realize_and_report {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_types::lean::data::options::Options, x5: void) -> lean_types::Prod<lean_types::lean::environment::LeanEnvironment, lean_obj::Obj>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2267,10 +2274,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Util_CollectFVars, runtime_initialize_Lean_Meta_Basic] meta [];
     forward [
-        l_Lean_Expr_collectFVars(O, O, O, O, O, O) -> O; // Lean.Expr.collectFVars def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Expr_collectFVars___boxed(O, O, O, O, O, O, O) -> O; // Lean.Expr.collectFVars (boxed)
-        l_Lean_LocalDecl_collectFVars(O, O, O, O, O, O) -> O; // Lean.LocalDecl.collectFVars def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_LocalDecl_collectFVars___boxed(O, O, O, O, O, O, O) -> O; // Lean.LocalDecl.collectFVars (boxed)
     ];
     aliases [];
     globals [];
@@ -2283,6 +2286,14 @@ lean_obj::export! {
     port "Lean.Meta.removeUnused" = crate::collect_fvars::exports::remove_unused {
         fn l_Lean_Meta_removeUnused(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::util::collect_f_vars::State, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_types::Prod<lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, lean_obj::LArray<lean_types::lean::expr::Expr>>> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_removeUnused___boxed;
+    }
+    port "Lean.Expr.collectFVars" = crate::collect_fvars::exports::expr_collect_fvars {
+        fn l_Lean_Expr_collectFVars(x0: lean_types::lean::expr::Expr, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CollectFVarsM<'_>;
+        boxed l_Lean_Expr_collectFVars___boxed;
+    }
+    port "Lean.LocalDecl.collectFVars" = crate::collect_fvars::exports::local_decl_collect_fvars {
+        fn l_Lean_LocalDecl_collectFVars(x0: lean_types::lean::local_context::LocalDecl, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CollectFVarsM<'_>;
+        boxed l_Lean_LocalDecl_collectFVars___boxed;
     }
 }
 
@@ -6620,17 +6631,14 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_meta_basic_pending;
-    port "_private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport" = crate::realize::exports::realize_value_realize_and_report {
-        fn l___private_Lean_Meta_Basic_0__Lean_Meta_realizeValue_realizeAndReport(x0: lean_obj::Obj, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_types::lean::data::options::Options, x4: void) -> lean_obj::Obj;
-        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_realizeValue_realizeAndReport___boxed;
-    }
-    port "_private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport" = crate::realize::exports::realize_const_realize_and_report {
-        fn l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_types::lean::data::options::Options, x5: void) -> lean_types::Prod<lean_types::lean::environment::LeanEnvironment, lean_obj::Obj>;
-        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport___boxed;
-    }
     port "_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.1288692271._hygCtx._hyg.4" = crate::options_startup::init_fn_max_synth_pending_depth {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_1288692271____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_canonicalizer_pending;
+    global l_Lean_Meta_Canonicalizer_instInhabitedState = crate::canonicalizer::exports::inst_inhabited_state;
 }
 
 lean_obj::export! {
@@ -6638,6 +6646,11 @@ lean_obj::export! {
     port "_private.Lean.Meta.Coe.0.Lean.Meta.initFn._@.Lean.Meta.Coe.1330821246._hygCtx._hyg.4" = crate::options_startup::init_fn_auto_lift {
         fn l___private_Lean_Meta_Coe_0__Lean_Meta_initFn_00___x40_Lean_Meta_Coe_1330821246____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_discrtree_types_pending;
+    global l_Lean_Meta_DiscrTree_instHashableKey = crate::discr_tree::types::exports::inst_hashable_key;
 }
 
 lean_obj::export! {
