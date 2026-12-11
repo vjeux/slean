@@ -1606,3 +1606,171 @@ pub fn with_info_tree_context_entry(
         mk_info_tree,
     )
 }
+
+use lean_obj::Value as _;
+
+mod push_info_paps {
+    lean_obj::import! {
+        pub pap fn push(t: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_pushInfoTree___redArg___lam__0" / 2;
+        pub pap fn tree_if_enabled(to_pure: lean_obj::Obj, modify_info_state: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_pushInfoTree___redArg___lam__1___boxed" / 4;
+        pub pap fn leaf_if_enabled(to_pure: lean_obj::Obj, t: lean_obj::Obj, inst_monad: lean_obj::Obj, inst_info_tree: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_pushInfoLeaf___redArg___lam__0___boxed" / 5;
+    }
+}
+
+/// The `bind` and `pure` of a `Monad` instance and the `getInfoState` and `modifyInfoState` of a
+/// `MonadInfoTree` instance.
+fn info_tree_ops(
+    inst_monad: &lean_obj::Obj,
+    inst_info_tree: &lean_obj::Obj,
+) -> (lean_obj::Obj, lean_obj::Obj, lean_obj::Obj, lean_obj::Obj) {
+    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
+    use lean_types::lean::elab::info_tree::types::{MonadInfoTree, MonadInfoTreeApi as _};
+    let m = Monad::<lean_obj::Obj>::cast_ref(inst_monad);
+    let it = MonadInfoTree::<lean_obj::Obj>::cast_ref(inst_info_tree);
+    (
+        m.to_bind().clone().into_obj(),
+        m.to_applicative().to_pure().clone().into_obj(),
+        it.get_info_state().clone(),
+        it.modify_info_state().clone(),
+    )
+}
+
+/// `pure ()` in the monad of `to_pure`.
+fn pure_unit(to_pure: &lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(to_pure)
+        .apply(vec![lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)])
+}
+
+/// `bind x k` in the monad of `to_bind`.
+fn bind(to_bind: &lean_obj::Obj, x: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x,
+        k,
+    ])
+}
+
+/// `pushInfoTree`'s update (its `_lam_0`): `{ s with trees := s.trees.push t }`.
+pub fn push_info_tree_push(t: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
+    let s = InfoState::from_obj(s);
+    let trees = s.trees().clone().push(InfoTree::from_obj(t));
+    s.with_trees(trees).into_obj()
+}
+
+/// `pushInfoTree`'s continuation after `getInfoState` (its `_lam_1`): the update when info trees
+/// are enabled, `pure ()` otherwise.
+pub fn push_info_tree_if_enabled(
+    to_pure: lean_obj::Obj,
+    modify_info_state: lean_obj::Obj,
+    f: lean_obj::Obj,
+    s: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    if !InfoState::cast_ref(s).enabled() {
+        return pure_unit(&to_pure);
+    }
+    lean_obj::closure::Closure::cast_ref(&modify_info_state).apply(vec![f])
+}
+
+/// `pushInfoTree t` without its erased monad (its `_redArg`).
+pub fn push_info_tree_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    t: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let (to_bind, to_pure, get_info_state, modify_info_state) =
+        info_tree_ops(&inst_monad, &inst_info_tree);
+    let k = push_info_paps::tree_if_enabled(
+        to_pure,
+        modify_info_state,
+        push_info_paps::push(t).into_obj(),
+    );
+    bind(&to_bind, get_info_state, k.into_obj())
+}
+
+/// `pushInfoTree t` (its erased monad dropped).
+pub fn push_info_tree_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    t: lean_types::lean::elab::info_tree::types::InfoTree,
+) -> lean_obj::Obj {
+    push_info_tree_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        t.into_obj(),
+    )
+}
+
+/// `pushInfoLeaf`'s continuation after `getInfoState` (its `_lam_0`): `pushInfoTree (.node t {})`
+/// when info trees are enabled, `pure ()` otherwise.
+pub fn push_info_leaf_if_enabled(
+    to_pure: lean_obj::Obj,
+    t: lean_obj::Obj,
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    s: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::elab::info_tree::types::{
+        Info, InfoState, InfoStateApi as _, InfoTree, InfoTreeApi as _,
+    };
+    if !InfoState::cast_ref(s).enabled() {
+        return pure_unit(&to_pure);
+    }
+    let tree = InfoTree::node(
+        Info::from_obj(t),
+        lean_types::lean::data::persistent_array::PersistentArray::empty(),
+    );
+    push_info_tree_red_arg(inst_monad, inst_info_tree, tree.into_obj())
+}
+
+/// `pushInfoLeaf t` without its erased monad (its `_redArg`).
+pub fn push_info_leaf_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    t: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let (to_bind, to_pure, get_info_state, _) = info_tree_ops(&inst_monad, &inst_info_tree);
+    let k = push_info_paps::leaf_if_enabled(to_pure, t, inst_monad, inst_info_tree);
+    bind(&to_bind, get_info_state, k.into_obj())
+}
+
+/// `pushInfoLeaf t` (its erased monad dropped).
+pub fn push_info_leaf_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    t: lean_types::lean::elab::info_tree::types::Info,
+) -> lean_obj::Obj {
+    push_info_leaf_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        t.into_obj(),
+    )
+}
+
+/// `addCompletionInfo info` without its erased monad (its `_redArg`): `pushInfoLeaf (.ofCompletionInfo info)`.
+pub fn add_completion_info_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    info: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, Info, InfoApi as _};
+    let leaf = Info::of_completion_info(CompletionInfo::from_obj(info));
+    push_info_leaf_red_arg(inst_monad, inst_info_tree, leaf.into_obj())
+}
+
+/// `addCompletionInfo info` (its erased monad dropped).
+pub fn add_completion_info_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    info: lean_types::lean::elab::info_tree::types::CompletionInfo,
+) -> lean_obj::Obj {
+    add_completion_info_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        info.into_obj(),
+    )
+}
