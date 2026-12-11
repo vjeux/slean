@@ -511,3 +511,202 @@ pub mod exports {
         super::widget_infos_at_q(text, t, hover_line)
     }
 }
+
+// The module's instances and monad-generic definitions (Lean.Widget.* from elaborator core,
+// coordinator 16:46).
+
+lean_obj::import! {
+    pap fn id_pap(alpha: Obj) -> Closure = "l_id___boxed" / 2;
+    pap fn string_to_message_data_pap() -> Closure = "l_Lean_stringToMessageData" / 1;
+}
+
+/// `instToModuleModule`: `⟨id⟩`.
+pub fn inst_to_module_module() -> Obj {
+    id_pap(Obj::boxed(0)).into_obj()
+}
+
+/// `instToModuleUserWidgetDefinition`: `toModule uwd := { uwd with }`, the module of its
+/// JavaScript and the JavaScript's hash.
+pub fn inst_to_module_user_widget_definition() -> Obj {
+    use lean_types::lean::widget::types::ModuleApi as _;
+    use lean_types::lean::widget::user_widget::UserWidgetDefinitionApi as _;
+    crate::support::closure_fn(1, |mut a| {
+        let uwd = UserWidgetDefinition::from_obj(a.pop().expect("the definition"));
+        let js = uwd.javascript().clone();
+        let hash = lean_calls::init::prelude::hash(&js);
+        Module::mk(js, hash).into_obj()
+    })
+    .into_obj()
+}
+
+/// `panelWidgetsExt` with its types.
+fn panel_widgets_ext() -> lean_types::lean::scoped_env_extension::ScopedEnvExtension<
+    Obj,
+    Obj,
+    TreeMap<Hash, List<PanelWidgetsExtEntry>>,
+> {
+    lean_types::lean::scoped_env_extension::ScopedEnvExtension::from_obj(
+        uw_calls::PANEL_WIDGETS_EXT.get().clone(),
+    )
+}
+
+/// `panelWidgetsExt.add (h, n) kind`.
+fn add_panel_widget(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
+    inst_resolve: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+    h: u64,
+    n: Name,
+    kind: u8,
+) -> Obj {
+    let entry: Prod<Hash, Name> = Prod::new(Boxed::new(h), n);
+    lean_calls::lean::scoped_env_extension::add(
+        inst_monad,
+        inst_resolve,
+        inst_menv,
+        panel_widgets_ext(),
+        entry.into_obj(),
+        kind,
+    )
+}
+
+/// `Lean.Widget.addPanelWidgetGlobal h n`: `panelWidgetsExt.add (h, n)`.
+pub fn add_panel_widget_global(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
+    inst_resolve: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+    h: u64,
+    n: Name,
+) -> Obj {
+    // `AttributeKind.global`.
+    add_panel_widget(inst_monad, inst_menv, inst_resolve, h, n, 0)
+}
+
+/// `Lean.Widget.addPanelWidgetScoped h n`: `panelWidgetsExt.add (h, n) .scoped`.
+pub fn add_panel_widget_scoped(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
+    inst_resolve: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+    h: u64,
+    n: Name,
+) -> Obj {
+    // `AttributeKind.scoped`.
+    add_panel_widget(inst_monad, inst_menv, inst_resolve, h, n, 2)
+}
+
+/// `panelWidgetsExt.modifyState env f`: `f` a Lean closure on the state.
+pub(crate) fn modify_panel_widgets_state(
+    env: lean_types::lean::environment::LeanEnvironment,
+    f: Obj,
+) -> lean_types::lean::environment::LeanEnvironment {
+    lean_calls::lean::scoped_env_extension::modify_state(panel_widgets_ext(), env, f)
+}
+
+/// `modifyEnv fun env => panelWidgetsExt.modifyState env f`: `f` a Lean closure on the state.
+fn modify_panel_widgets(
+    inst_menv: &lean_types::lean::environment::MonadEnv<Obj>,
+    f: Closure,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi as _;
+    let g = Closure::from_fn_with(vec![f.into_obj()], 1, |c, mut args| {
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+            args.pop().expect("the environment"),
+        );
+        modify_panel_widgets_state(env, c[0].clone()).into_obj()
+    });
+    Closure::cast_ref(inst_menv.modify_env()).apply1(g.into_obj())
+}
+
+/// `fun s => s.insert wi.javascriptHash (.local wi :: s.getD wi.javascriptHash [])`.
+pub(crate) fn add_local_fn(wi: WidgetInstance) -> Closure {
+    use lean_types::lean::widget::user_widget::PanelWidgetsExtEntryApi as _;
+    Closure::from_fn_with(vec![wi.into_obj()], 1, |c, mut args| {
+        let s =
+            TreeMap::<Hash, List<PanelWidgetsExtEntry>>::from_obj(args.pop().expect("the state"));
+        let wi = WidgetInstance::from_obj(c[0].clone());
+        let h = Boxed::new(wi.javascript_hash());
+        let old = s
+            .get(cmp_hash, &h)
+            .map(|l| l.clone())
+            .unwrap_or_else(List::nil);
+        s.insert(
+            cmp_hash,
+            h,
+            List::cons(PanelWidgetsExtEntry::local(wi), old),
+        )
+        .into_obj()
+    })
+}
+
+/// `fun st => st.erase h`.
+pub(crate) fn erase_fn(h: u64) -> Closure {
+    Closure::from_fn_with(vec![Boxed::new(h).into_obj()], 1, |c, mut args| {
+        let s =
+            TreeMap::<Hash, List<PanelWidgetsExtEntry>>::from_obj(args.pop().expect("the state"));
+        s.erase(cmp_hash, Hash::cast_ref(&c[0])).into_obj()
+    })
+}
+
+/// `Lean.Widget.addPanelWidgetLocal wi`: `wi` first among the local entries of its hash.
+pub fn add_panel_widget_local(
+    _inst_monad: &lean_types::init::prelude::Monad<Obj>,
+    inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
+    wi: WidgetInstance,
+) -> Obj {
+    modify_panel_widgets(&inst_menv, add_local_fn(wi))
+}
+
+/// `Lean.Widget.erasePanelWidget h`: the entries of `h` removed.
+pub fn erase_panel_widget(
+    _inst_monad: &lean_types::init::prelude::Monad<Obj>,
+    inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
+    h: u64,
+) -> Obj {
+    modify_panel_widgets(&inst_menv, erase_fn(h))
+}
+
+/// `evalUserWidgetDefinitionUnsafe id`: `ofExcept <| (← getEnv).evalConstCheck UserWidgetDefinition
+/// (← getOptions) ``UserWidgetDefinition id`.
+pub fn eval_user_widget_definition_unsafe(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    id: Name,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi as _;
+    use slean_data::monad::Dict;
+    let d = Dict::new(&inst_monad);
+    let get_env = inst_menv.get_env().clone();
+    let caps = vec![
+        d.inst(),
+        inst_options.into_obj(),
+        inst_error.into_obj(),
+        id.into_obj(),
+    ];
+    d.bind_with(get_env, caps, |c, env| {
+        use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi as _};
+        let d = Dict::of(&c[0]);
+        let get_options = MonadOptions::<Obj>::cast_ref(&c[1]).get_options().clone();
+        let caps = vec![c[0].clone(), c[2].clone(), c[3].clone(), env];
+        d.bind_with(get_options, caps, |c, opts| {
+            let ty = ["Lean", "Widget", "UserWidgetDefinition"]
+                .iter()
+                .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
+            let env = lean_types::lean::environment::LeanEnvironment::from_obj(c[3].clone());
+            let opts = lean_types::lean::data::options::Options::from_obj(opts);
+            let r = lean_calls::lean::environment::eval_const_check(
+                env,
+                &opts,
+                ty,
+                Name::from_obj(c[2].clone()),
+            );
+            lean_calls::lean::exception::of_except::<Obj, LString, Obj>(
+                Value::from_obj(c[0].clone()),
+                Value::from_obj(c[1].clone()),
+                Value::from_obj(string_to_message_data_pap().into_obj()),
+                Value::from_obj(r),
+            )
+        })
+    })
+}

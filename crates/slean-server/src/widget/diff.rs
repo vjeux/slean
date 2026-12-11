@@ -1,7 +1,6 @@
 //! Port of `Lean.Widget.Diff` (`src/Lean/Widget/Diff.lean`): diffs between expressions, used to
-//! decorate the goals before and after a tactic. The `showTacticDiff` option registration and the
-//! instance constants (`EmptyCollection`, `Append`, `ToString`) stay compiled; `ExprDiff`'s
-//! append is [`expr_diff_append`] here.
+//! decorate the goals before and after a tactic. The `showTacticDiff` option registration stays
+//! compiled; `ExprDiff`'s append is [`expr_diff_append`], also behind the `Append` instance here.
 //!
 //! An `ExprDiff` is two `PosMap ExprDiffTag`s (`Std.TreeMap Nat ExprDiffTag compare`), its tags
 //! enumerations boxed in the maps.
@@ -603,3 +602,51 @@ pub fn diff_interactive_goals(
 
 #[allow(dead_code)]
 fn _unused(_: List<Obj>, _: NameView<'_>) {}
+
+/// `instToStringExprDiffTag`: `⟨ExprDiffTag.toString⟩`.
+pub fn inst_to_string_expr_diff_tag() -> Obj {
+    support::closure_fn(1, |mut a| {
+        expr_diff_tag_to_string(Boxed::<ExprDiffTag>::from_obj(a.pop().expect("the tag")).get())
+            .into_obj()
+    })
+    .into_obj()
+}
+
+/// `instEmptyCollectionExprDiff`: `⟨{}⟩`, both maps empty.
+pub fn inst_empty_collection_expr_diff() -> Obj {
+    empty_diff().into_obj()
+}
+
+/// `instAppendExprDiff`: `append a b`, both maps merged with `Std.TreeMap.mergeWith (fun _ _ b => b)`.
+pub fn inst_append_expr_diff() -> Obj {
+    support::closure_fn(2, |mut a| {
+        let b = ExprDiff::from_obj(a.pop().expect("the second diff"));
+        let x = ExprDiff::from_obj(a.pop().expect("the first diff"));
+        expr_diff_append(x, &b).into_obj()
+    })
+    .into_obj()
+}
+
+/// `instToStringExprDiff`: `before: [(p:tag), …]\nafter: […]`, the positions in order.
+pub fn inst_to_string_expr_diff() -> Obj {
+    fn f(p: &PosMap) -> String {
+        let mut entries = Vec::new();
+        tree_raw::foldl(p, (), |(), k, v| {
+            let k = pos_calls::to_string(Nat::cast_ref(k));
+            let v = expr_diff_tag_to_string(Boxed::<ExprDiffTag>::from_obj(v.clone()).get());
+            entries.push(format!("({}:{})", k.as_str(), v.as_str()));
+        });
+        format!("[{}]", entries.join(", "))
+    }
+    support::closure_fn(1, |mut a| {
+        use lean_types::lean::widget::diff::ExprDiffApi as _;
+        let x = ExprDiff::from_obj(a.pop().expect("the diff"));
+        let s = format!(
+            "before: {}\nafter: {}",
+            f(x.changes_before()),
+            f(x.changes_after())
+        );
+        LString::new(&s).into_obj()
+    })
+    .into_obj()
+}

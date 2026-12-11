@@ -702,3 +702,12 @@ pub fn msg_to_interactive_aux_with_ignore_tags(
 }
 
 // The module's constants and instances, built here (spec 002 FR16).
+
+/// `instTypeNameInteractiveMessage` (and its `unsafe_1`): `unsafe (TypeName.mk _
+/// ``InteractiveMessage)`, at run time the type's name.
+pub fn inst_type_name_interactive_message() -> Obj {
+    ["Lean", "Widget", "InteractiveMessage"]
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+        .into_obj()
+}

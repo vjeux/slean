@@ -1,7 +1,7 @@
 //! Port of `Lean.Widget.TaggedText` (`src/Lean/Widget/TaggedText.lean`): strings with tagged
 //! substrings, the output of pretty-printing with tags. The derived instances
-//! (`Inhabited`, `BEq`, `Repr`, `FromJson`, `ToJson`) are lean-derive's and the private
-//! `MonadPrettyFormat (StateM TaggedState)` instance stays compiled; the monad-generic traversals
+//! (`Inhabited`, `BEq`, `Repr`, `FromJson`, `ToJson`) are lean-derive's; the private
+//! `MonadPrettyFormat (StateM TaggedState)` instance and the monad-generic traversals
 //! are here.
 //!
 //! Tags are erased (`α` values are `Obj`); the functions `map` and `rewrite` take are Lean
@@ -193,6 +193,92 @@ fn state_m_monad() -> lean_types::init::prelude::Monad<Obj> {
         state_calls::inst_monad::<Obj>(id_calls::INST_MONAD.get().clone()).into_obj()
     });
     lean_types::init::prelude::Monad::from_obj(M.get().clone())
+}
+
+/// The private `MonadPrettyFormat (StateM TaggedState)` instance: each method a `StateM
+/// TaggedState` action, a closure from the state to `(value, state)`.
+pub fn inst_monad_pretty_format_state_m_tagged_state()
+-> lean_types::init::data::format::basic::MonadPrettyFormat<Obj> {
+    use lean_types::init::data::format::basic::{MonadPrettyFormat, MonadPrettyFormatApi as _};
+    type Out = TaggedText<Prod<Nat, Nat>>;
+    fn ret(v: Obj, st: TaggedState) -> Obj {
+        Prod::<Obj, TaggedState>::new(v, st).into_obj()
+    }
+    fn append_text_out(s: LString, out: &Out) -> Out {
+        Out::from_obj(append_text(s, TT::from_obj(out.clone().into_obj())).into_obj())
+    }
+    // `pushOutput s := modify fun ⟨out, ts, col⟩ => ⟨out.appendText s, ts, col + s.length⟩`.
+    let push_output = crate::support::closure_fn(2, |mut a| {
+        let st = TaggedState::from_obj(a.pop().expect("the state"));
+        let s = LString::from_obj(a.pop().expect("the string"));
+        let col = Nat::add(st.column(), &Nat::small(s.as_str().chars().count()));
+        let out = append_text_out(s, st.out());
+        ret(
+            Obj::boxed(0),
+            TaggedState::mk(out, st.tag_stack().clone(), col),
+        )
+    });
+    // `pushNewline indent := modify fun ⟨out, ts, _⟩ => ⟨out.appendText ("\n".pushn ' ' indent), ts, indent⟩`.
+    let push_newline = crate::support::closure_fn(2, |mut a| {
+        let st = TaggedState::from_obj(a.pop().expect("the state"));
+        let indent = Nat::from_obj(a.pop().expect("the indentation"));
+        let mut s = String::from("\n");
+        s.extend(std::iter::repeat_n(
+            ' ',
+            indent.to_u64().expect("a small indentation") as usize,
+        ));
+        let out = append_text_out(LString::new(&s), st.out());
+        ret(
+            Obj::boxed(0),
+            TaggedState::mk(out, st.tag_stack().clone(), indent),
+        )
+    });
+    // `currColumn := return (←get).column`.
+    let curr_column = crate::support::closure_fn(1, |mut a| {
+        let st = TaggedState::from_obj(a.pop().expect("the state"));
+        ret(st.column().clone().into_obj(), st)
+    });
+    // `startTag n := modify fun ⟨out, ts, col⟩ => ⟨TaggedText.text "", (n, col, out) :: ts, col⟩`.
+    let start_tag = crate::support::closure_fn(2, |mut a| {
+        let st = TaggedState::from_obj(a.pop().expect("the state"));
+        let n = Nat::from_obj(a.pop().expect("the tag"));
+        let col = st.column().clone();
+        let top = Prod::new(n, Prod::new(col.clone(), st.out().clone()));
+        let ts = List::cons(top, st.tag_stack().clone());
+        ret(
+            Obj::boxed(0),
+            TaggedState::mk(TaggedText::text(LString::new("")), ts, col),
+        )
+    });
+    // `endTags n`: the `n` innermost open tags closed, each `top.appendTag (n, col') acc`.
+    let end_tags = crate::support::closure_fn(2, |mut a| {
+        let st = TaggedState::from_obj(a.pop().expect("the state"));
+        let n = Nat::from_obj(a.pop().expect("the count"));
+        let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
+        let ts: Vec<_> = st.tag_stack().iter().cloned().collect();
+        let (ended, left) = ts.split_at(n.min(ts.len()));
+        let out = ended.iter().fold(st.out().clone(), |acc, e| {
+            let (tag, col_top) = (e.fst().clone(), e.snd());
+            let t0 = Prod::new(tag, col_top.fst().clone()).into_obj();
+            let top = TT::from_obj(col_top.snd().clone().into_obj());
+            Out::from_obj(append_tag(top, t0, TT::from_obj(acc.into_obj())).into_obj())
+        });
+        let left = left
+            .iter()
+            .rev()
+            .fold(List::nil(), |l, e| List::cons(e.clone(), l));
+        ret(
+            Obj::boxed(0),
+            TaggedState::mk(out, left, st.column().clone()),
+        )
+    });
+    MonadPrettyFormat::<Obj>::mk(
+        push_output.into_obj(),
+        push_newline.into_obj(),
+        curr_column.into_obj(),
+        start_tag.into_obj(),
+        end_tags.into_obj(),
+    )
 }
 
 /// `Lean.Widget.TaggedText.prettyTagged f indent w`: `f` pretty-printed at width `w` from

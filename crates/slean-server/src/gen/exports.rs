@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4773fb098ea2fc36
+//! ports.txt fingerprint: 3ea4d9f252d44a74
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -4516,6 +4516,38 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_widget_commands = "Lean.Widget.Commands";
+    initializers runtime_initialize_Lean_Widget_Commands, meta_initialize_Lean_Widget_Commands, initialize_Lean_Widget_Commands;
+    imports [
+        Lean_Widget_UserWidget: runtime_initialize_Lean_Widget_UserWidget, initialize_Lean_Widget_UserWidget;
+        Init_Notation: runtime_initialize_Init_Notation, initialize_Init_Notation;
+        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
+    ];
+    phases runtime [runtime_initialize_Init_Notation, runtime_initialize_Lean_Attributes] meta [runtime_initialize_Lean_Widget_UserWidget];
+    forward [
+    ];
+    aliases [l_Lean_Widget_addWidgetSpec, l_Lean_Widget_eraseWidgetSpec, l_Lean_Widget_showPanelWidgetsCmd, l_Lean_Widget_showWidgetSpec, l_Lean_Widget_widgetCmd, l_Lean_Widget_widgetInstanceSpec];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Widget.Commands.0.Lean.Widget.elabWidgetInstanceSpecAux" = crate::widget::commands::elab_widget_instance_spec_aux {
+        fn l___private_Lean_Widget_Commands_0__Lean_Widget_elabWidgetInstanceSpecAux(x0: lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Widget_Commands_0__Lean_Widget_elabWidgetInstanceSpecAux___boxed;
+    }
+    port "Lean.Widget.elabWidgetInstanceSpec" = crate::widget::commands::elab_widget_instance_spec {
+        fn l_Lean_Widget_elabWidgetInstanceSpec(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Widget_elabWidgetInstanceSpec___boxed;
+    }
+    port "Lean.Widget.elabShowPanelWidgetsCmd" = crate::widget::commands::elab_show_panel_widgets_cmd {
+        fn l_Lean_Widget_elabShowPanelWidgetsCmd(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Widget_elabShowPanelWidgetsCmd___boxed;
+    }
+    port "Lean.Widget.elabWidgetCmd" = crate::widget::commands::elab_widget_cmd {
+        fn l_Lean_Widget_elabWidgetCmd(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Widget_elabWidgetCmd___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_widget_diff = "Lean.Widget.Diff";
     initializers runtime_initialize_Lean_Widget_Diff, meta_initialize_Lean_Widget_Diff, initialize_Lean_Widget_Diff;
     imports [
@@ -4535,6 +4567,10 @@ lean_obj::export! {
         fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toString(x0: u8 as lean_types::lean::widget::diff::ExprDiffTag) -> lean_obj::LString;
         boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toString___boxed;
     }
+    global l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiffTag = crate::widget::diff::inst_to_string_expr_diff_tag;
+    global l___private_Lean_Widget_Diff_0__Lean_Widget_instEmptyCollectionExprDiff = crate::widget::diff::inst_empty_collection_expr_diff;
+    global l___private_Lean_Widget_Diff_0__Lean_Widget_instAppendExprDiff = crate::widget::diff::inst_append_expr_diff;
+    global l___private_Lean_Widget_Diff_0__Lean_Widget_instToStringExprDiff = crate::widget::diff::inst_to_string_expr_diff;
     port "_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.insertBeforeChange" = crate::widget::diff::expr_diff_insert_before_change {
         fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_insertBeforeChange(x0: lean_obj::Nat, x1: u8 as lean_types::lean::widget::diff::ExprDiffTag, x2: lean_types::lean::widget::diff::ExprDiff) -> lean_types::lean::widget::diff::ExprDiff;
         boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_insertBeforeChange___boxed;
@@ -4710,7 +4746,7 @@ lean_obj::export! {
         l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_3833933514____hygCtx___hyg_58_(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58 def (@& Object) : TObject
         l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_3833933514____hygCtx___hyg_58____boxed(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58 (boxed)
     ];
-    aliases [l_Lean_Widget_instImpl_00___x40_Lean_Widget_InteractiveDiagnostic_72002168____hygCtx___hyg_14_, l_Lean_Widget_instRpcEncodableMsgEmbed, l_Lean_Widget_instTypeNameInteractiveMessage, l_Lean_Widget_instTypeNameInteractiveMessage_unsafe__1, l_Lean_Widget_instTypeNameLazyTraceChildren];
+    aliases [l_Lean_Widget_instImpl_00___x40_Lean_Widget_InteractiveDiagnostic_72002168____hygCtx___hyg_14_, l_Lean_Widget_instRpcEncodableMsgEmbed, l_Lean_Widget_instTypeNameLazyTraceChildren];
     globals [l_Lean_Widget_instInhabitedEmbedFmt_default, l_Lean_Widget_instInhabitedMsgEmbed, l_Lean_Widget_instInhabitedMsgEmbed_default, l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_instInhabitedEmbedFmt];
     scalar_globals [];
     port "Lean.Widget.InteractiveDiagnostic.toDiagnostic" = crate::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic {
@@ -4743,6 +4779,8 @@ lean_obj::export! {
         fn l_Lean_Widget_msgToInteractiveDiagnostic(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>, x2: bool, x3: void) -> lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>>;
         boxed l_Lean_Widget_msgToInteractiveDiagnostic___boxed;
     }
+    global l_Lean_Widget_instTypeNameInteractiveMessage = crate::widget::interactive_diagnostic::inst_type_name_interactive_message;
+    global l_Lean_Widget_instTypeNameInteractiveMessage_unsafe__1 = crate::widget::interactive_diagnostic::inst_type_name_interactive_message;
     port "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.go" = crate::widget::interactive_diagnostic::msg_to_interactive_aux_go_export {
         fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_go(x0: lean_types::lean::message::NamingContext, x1: lean_types::Option<lean_types::lean::message::MessageDataContext>, x2: lean_types::lean::message::MessageData, x3: lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>, x4: void) -> eio lean_types::Prod<lean_types::init::data::format::basic::Format, lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>>;
         boxed l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_go___boxed;
@@ -4880,6 +4918,7 @@ lean_obj::export! {
         fn l_Lean_Widget_TaggedText_instRpcEncodable(x0: _ O, x1: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>>;
         red_arg l_Lean_Widget_TaggedText_instRpcEncodable___redArg(x1);
     }
+    global l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState = crate::widget::tagged_text::inst_monad_pretty_format_state_m_tagged_state;
     port "Lean.Widget.TaggedText.prettyTagged" = crate::widget::tagged_text::pretty_tagged {
         fn l_Lean_Widget_TaggedText_prettyTagged(x0: lean_types::init::data::format::basic::Format, x1: lean_obj::Nat, x2: &lean_obj::Nat) -> lean_types::lean::widget::tagged_text::TaggedText<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>;
         boxed l_Lean_Widget_TaggedText_prettyTagged___boxed;
@@ -4923,21 +4962,6 @@ lean_obj::export! {
         l_Lean_Widget_PanelWidgetsExtEntry_global_elim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.global.elim._redArg def (Object, TObject) : TObject
         l_Lean_Widget_PanelWidgetsExtEntry_local_elim(O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.local.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Widget_PanelWidgetsExtEntry_local_elim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.local.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_addPanelWidgetGlobal(O, O, O, O, u64, O) -> O; // Lean.Widget.addPanelWidgetGlobal def (Erased, Object, Object, Object, UInt64, TObject) : TObject
-        l_Lean_Widget_addPanelWidgetGlobal___boxed(O, O, O, O, O, O) -> O; // Lean.Widget.addPanelWidgetGlobal (boxed)
-        l_Lean_Widget_addPanelWidgetGlobal___redArg(O, O, O, u64, O) -> O; // Lean.Widget.addPanelWidgetGlobal._redArg def (Object, Object, Object, UInt64, TObject) : TObject
-        l_Lean_Widget_addPanelWidgetGlobal___redArg___boxed(O, O, O, O, O) -> O; // Lean.Widget.addPanelWidgetGlobal._redArg (boxed)
-        l_Lean_Widget_addPanelWidgetLocal(O, O, O, O) -> O; // Lean.Widget.addPanelWidgetLocal def (Erased, @& Object, Object, Object) : TObject
-        l_Lean_Widget_addPanelWidgetLocal___boxed(O, O, O, O) -> O; // Lean.Widget.addPanelWidgetLocal (boxed)
-        l_Lean_Widget_addPanelWidgetLocal___redArg(O, O) -> O; // Lean.Widget.addPanelWidgetLocal._redArg def (Object, Object) : TObject
-        l_Lean_Widget_addPanelWidgetScoped(O, O, O, O, u64, O) -> O; // Lean.Widget.addPanelWidgetScoped def (Erased, Object, Object, Object, UInt64, TObject) : TObject
-        l_Lean_Widget_addPanelWidgetScoped___boxed(O, O, O, O, O, O) -> O; // Lean.Widget.addPanelWidgetScoped (boxed)
-        l_Lean_Widget_addPanelWidgetScoped___redArg(O, O, O, u64, O) -> O; // Lean.Widget.addPanelWidgetScoped._redArg def (Object, Object, Object, UInt64, TObject) : TObject
-        l_Lean_Widget_addPanelWidgetScoped___redArg___boxed(O, O, O, O, O) -> O; // Lean.Widget.addPanelWidgetScoped._redArg (boxed)
-        l_Lean_Widget_erasePanelWidget(O, O, O, u64) -> O; // Lean.Widget.erasePanelWidget def (Erased, @& Object, Object, UInt64) : TObject
-        l_Lean_Widget_erasePanelWidget___boxed(O, O, O, O) -> O; // Lean.Widget.erasePanelWidget (boxed)
-        l_Lean_Widget_erasePanelWidget___redArg(O, u64) -> O; // Lean.Widget.erasePanelWidget._redArg def (Object, UInt64) : TObject
-        l_Lean_Widget_erasePanelWidget___redArg___boxed(O, O) -> O; // Lean.Widget.erasePanelWidget._redArg (boxed)
         l_Lean_Widget_instFromJsonGetWidgetSourceParams_fromJson(O) -> O; // Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson def (TObject) : Object
         l_Lean_Widget_instFromJsonUserWidgetDefinition_fromJson(O) -> O; // Lean.Widget.instFromJsonUserWidgetDefinition.fromJson def (TObject) : Object
         l_Lean_Widget_instFromJsonWidgetSource_fromJson(O) -> O; // Lean.Widget.instFromJsonWidgetSource.fromJson def (TObject) : Object
@@ -4949,12 +4973,38 @@ lean_obj::export! {
         l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe(O, O, O, O, O) -> O; // _private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe___boxed(O, O, O, O, O, O) -> O; // _private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe (boxed)
     ];
-    aliases [l_Lean_Widget_instFromJsonGetWidgetSourceParams, l_Lean_Widget_instFromJsonUserWidgetDefinition, l_Lean_Widget_instFromJsonWidgetSource, l_Lean_Widget_instInhabitedUserWidgetDefinition, l_Lean_Widget_instInhabitedUserWidgetDefinition_default, l_Lean_Widget_instInhabitedWidgetSource, l_Lean_Widget_instInhabitedWidgetSource_default, l_Lean_Widget_instRpcEncodableGetWidgetsResponse, l_Lean_Widget_instRpcEncodablePanelWidgetInstance, l_Lean_Widget_instToJsonGetWidgetSourceParams, l_Lean_Widget_instToJsonUserWidgetDefinition, l_Lean_Widget_instToJsonWidgetSource, l_Lean_Widget_instToModuleModule, l_Lean_Widget_instToModuleUserWidgetDefinition];
+    aliases [l_Lean_Widget_instFromJsonGetWidgetSourceParams, l_Lean_Widget_instFromJsonUserWidgetDefinition, l_Lean_Widget_instFromJsonWidgetSource, l_Lean_Widget_instInhabitedUserWidgetDefinition, l_Lean_Widget_instInhabitedUserWidgetDefinition_default, l_Lean_Widget_instInhabitedWidgetSource, l_Lean_Widget_instInhabitedWidgetSource_default, l_Lean_Widget_instRpcEncodableGetWidgetsResponse, l_Lean_Widget_instRpcEncodablePanelWidgetInstance, l_Lean_Widget_instToJsonGetWidgetSourceParams, l_Lean_Widget_instToJsonUserWidgetDefinition, l_Lean_Widget_instToJsonWidgetSource];
     globals [l_Lean_Widget_widgetModuleAttrImpl, l___private_Lean_Widget_UserWidget_0__Lean_Widget_panelWidgetsExt, l___private_Lean_Widget_UserWidget_0__Lean_Widget_builtinModulesRef, l___private_Lean_Widget_UserWidget_0__Lean_Widget_moduleRegistry];
     scalar_globals [];
     port "Lean.Widget.addBuiltinModule" = crate::widget::user_widget::exports::add_builtin_module {
         fn l_Lean_Widget_addBuiltinModule(x0: lean_types::init::prelude::Name, x1: lean_types::lean::widget::types::Module, x2: void) -> eio ();
         boxed l_Lean_Widget_addBuiltinModule___boxed;
+    }
+    global l_Lean_Widget_instToModuleModule = crate::widget::user_widget::inst_to_module_module;
+    port "Lean.Widget.addPanelWidgetGlobal" = crate::widget::user_widget::add_panel_widget_global {
+        fn l_Lean_Widget_addPanelWidgetGlobal(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>, x4: u64, x5: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lean_Widget_addPanelWidgetGlobal___boxed;
+        red_arg l_Lean_Widget_addPanelWidgetGlobal___redArg(x1, x2, x3, x4, x5) boxed l_Lean_Widget_addPanelWidgetGlobal___redArg___boxed;
+    }
+    port "Lean.Widget.addPanelWidgetScoped" = crate::widget::user_widget::add_panel_widget_scoped {
+        fn l_Lean_Widget_addPanelWidgetScoped(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>, x4: u64, x5: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lean_Widget_addPanelWidgetScoped___boxed;
+        red_arg l_Lean_Widget_addPanelWidgetScoped___redArg(x1, x2, x3, x4, x5) boxed l_Lean_Widget_addPanelWidgetScoped___redArg___boxed;
+    }
+    port "Lean.Widget.addPanelWidgetLocal" = crate::widget::user_widget::add_panel_widget_local {
+        fn l_Lean_Widget_addPanelWidgetLocal(x0: _ O, x1: &lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::widget::types::WidgetInstance) -> lean_obj::Obj;
+        boxed l_Lean_Widget_addPanelWidgetLocal___boxed;
+        red_arg l_Lean_Widget_addPanelWidgetLocal___redArg(x2, x3);
+    }
+    port "Lean.Widget.erasePanelWidget" = crate::widget::user_widget::erase_panel_widget {
+        fn l_Lean_Widget_erasePanelWidget(x0: _ O, x1: &lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: u64) -> lean_obj::Obj;
+        boxed l_Lean_Widget_erasePanelWidget___boxed;
+        red_arg l_Lean_Widget_erasePanelWidget___redArg(x2, x3) boxed l_Lean_Widget_erasePanelWidget___redArg___boxed;
+    }
+    global l_Lean_Widget_instToModuleUserWidgetDefinition = crate::widget::user_widget::inst_to_module_user_widget_definition;
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.evalUserWidgetDefinitionUnsafe" = crate::widget::user_widget::eval_user_widget_definition_unsafe {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalUserWidgetDefinitionUnsafe(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalUserWidgetDefinitionUnsafe___redArg(x1, x2, x3, x4, x5);
     }
     port "Lean.Widget.evalPanelWidgets" = crate::widget::user_widget::exports::eval_panel_widgets {
         fn l_Lean_Widget_evalPanelWidgets(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::widget::types::WidgetInstance> via lean_types::monad::MetaM<'_>;
@@ -5001,5 +5051,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_ir_emitllvm, lean_librarysuggestions_basic, lean_librarysuggestions_mepo, lean_librarysuggestions_sinequanon, lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_protocoloverview, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
+    entry_points [lean_compiler_ir_emitllvm, lean_librarysuggestions_basic, lean_librarysuggestions_mepo, lean_librarysuggestions_sinequanon, lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_protocoloverview, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_commands, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
 }
