@@ -192,3 +192,119 @@ pub fn has_trivial_structure_q(
     );
     super::irrelevant::has_trivial_structure_q(m, &ext, &decl_name)
 }
+
+lean_obj::global! {
+    /// `monoTypeExt : MapDeclarationExtension Expr`.
+    pub static MONO_TYPE_EXT: lean_obj::Obj = "l_Lean_Compiler_LCNF_monoTypeExt";
+}
+
+/// `monoTypeExt` typed.
+fn mono_type_ext() -> lean_types::lean::env_extension::MapDeclarationExtension<Expr> {
+    lean_obj::Value::from_obj(MONO_TYPE_EXT.get().clone())
+}
+
+/// `monoTypeExt.find? env declName` with its defaults (the extension's own `asyncMode`, level
+/// `exported`).
+fn mono_type_find_q(
+    env: lean_types::lean::environment::LeanEnvironment,
+    decl_name: &Name,
+) -> lean_types::Option<Expr> {
+    use lean_obj::Value as _;
+    let ext = mono_type_ext();
+    let async_mode = lean_types::lean::environment::AsyncMode::from_obj(
+        ext.as_obj()
+            .ctor()
+            .expect("a PersistentEnvExtension")
+            .field(0)
+            .ctor()
+            .expect("an EnvExtension")
+            .field(2)
+            .clone(),
+    );
+    lean_calls::lean::env_extension::find_q(
+        lean_types::init::prelude::Inhabited::from_obj(
+            lean_calls::lean::expr::INST_INHABITED_EXPR
+                .get()
+                .as_obj()
+                .clone(),
+        ),
+        &ext,
+        env,
+        decl_name.clone(),
+        &async_mode,
+        0,
+    )
+}
+
+/// `setOtherDeclMonoType declName` (lines 100–102): the mono type persisted unless the
+/// extension has it.
+pub fn set_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
+    use slean_core::rt::core_m::CoreOps as _;
+    if mono_type_find_q(m.env(), &decl_name).get().is_some() {
+        return Ok(());
+    }
+    let base = super::base_types::get_other_decl_base_type(m, &decl_name, List::nil())?;
+    let ty = to_mono_type(m, &base)?;
+    m.modify_env(|env| {
+        lean_calls::lean::env_extension::insert(mono_type_ext(), env, decl_name, ty, false)
+    });
+    Ok(())
+}
+
+/// `getOtherDeclMonoType declName` (lines 113–121): the persisted mono type; else an inductive
+/// type or constructor is an error (`compileDecls` computes theirs eagerly) and anything else
+/// gets its mono type computed and cached for this module (`monoTypeExt.modifyState` through the
+/// extension's `addEntryFn`, no entry exported).
+pub fn get_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<Expr> {
+    use lean_obj::Value as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    if let Some(t) = mono_type_find_q(m.env(), &decl_name).get() {
+        return Ok(t.clone());
+    }
+    let found =
+        lean_calls::lean::environment::environment_find_q_(m.env(), decl_name.clone(), false);
+    if let Some(ci) = found.get() {
+        use lean_types::lean::declaration::ConstantInfoView;
+        if matches!(
+            ci.view(),
+            ConstantInfoView::InductInfo { .. } | ConstantInfoView::CtorInfo { .. }
+        ) {
+            let msg = slean_core::m!(
+                "`",
+                decl_name.clone(),
+                "` was not compiled; `compileDecls` must run on inductive types first"
+            );
+            return Err(crate::lcnf::types::throw_core_error(m, msg));
+        }
+    }
+    let base = super::base_types::get_other_decl_base_type(m, &decl_name, List::nil())?;
+    let ty = to_mono_type(m, &base)?;
+    let ext = mono_type_ext();
+    let add_entry = ext
+        .as_obj()
+        .ctor()
+        .expect("a PersistentEnvExtension")
+        .field(3)
+        .clone();
+    let env_ext = lean_types::lean::environment::EnvExtension::<lean_obj::Obj>::from_obj(
+        ext.as_obj()
+            .ctor()
+            .expect("a PersistentEnvExtension")
+            .field(0)
+            .clone(),
+    );
+    // `fun s => { s with state := addEntryFn s.state (declName, type) }` (its `_lam_0`).
+    let f = lean_obj::closure::Closure::from_fn_with(
+        vec![decl_name.into_obj(), ty.clone().into_obj(), add_entry],
+        1,
+        |caps, a| {
+            let s = a[0].ctor().expect("a PersistentEnvExtensionState");
+            let entry = lean_obj::Obj::new_ctor(0, [caps[0].clone(), caps[1].clone()], 0).finish();
+            let state = lean_obj::closure::Closure::cast_ref(&caps[2])
+                .apply(vec![s.field(1).clone(), entry]);
+            lean_obj::Obj::new_ctor(0, [s.field(0).clone(), state], 0).finish()
+        },
+    );
+    m.modify_env(|env| crate::lcnf::public_decls_ext::env_ext_modify_state(env, &env_ext, f));
+    Ok(ty)
+}
