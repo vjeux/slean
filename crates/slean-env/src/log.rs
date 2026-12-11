@@ -83,3 +83,61 @@ pub fn log_unknown_decl(
     );
     lean_calls::lean::log::log_error(monad, mlog, ctx, opts, msg)
 }
+
+/// `logWarning msgData`: `log msgData .warning`.
+pub fn log_warning(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    msg: MessageData,
+) -> Obj {
+    // `MessageSeverity`: information 0, warning 1, error 2
+    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 1, false)
+}
+
+/// `logError msgData`: `log msgData .error`.
+pub fn log_error(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    msg: MessageData,
+) -> Obj {
+    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 2, false)
+}
+
+/// `logInfo msgData`: `log msgData .information`.
+pub fn log_info(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    msg: MessageData,
+) -> Obj {
+    lean_calls::lean::log::log(monad, mlog, ctx, opts, msg, 0, false)
+}
+
+/// `logWarningAt ref msgData`: `logAt ref msgData .warning`.
+pub fn log_warning_at(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    r: Syntax,
+    msg: MessageData,
+) -> Obj {
+    lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 1, false)
+}
+
+/// `logErrorAt ref msgData`: `logAt ref msgData .error`.
+pub fn log_error_at(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    r: Syntax,
+    msg: MessageData,
+) -> Obj {
+    lean_calls::lean::log::log_at(monad, mlog, ctx, opts, r, msg, 2, false)
+}
