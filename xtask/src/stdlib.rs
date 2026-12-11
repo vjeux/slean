@@ -267,7 +267,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // `cfg(slean_linked)` only when SLEAN_LINK_ARGS is set, so the variable's toggling between
     // the builds re-ran it and recompiled everything above it, every time (the coordinator,
     // Dec 10: a gate's toolchain build took ~25 min of a ~32-min cycle).
-    const PACKAGES: [&str; 3] = ["slean-cli", "slean-lake", "slean-leanexport"];
+    // Every toolchain binary's package (leanir too, Dec 10: built with its own features it
+    // recompiled the shared crates): one compile of the shared crates, only the links differ.
+    const PACKAGES: [&str; 4] = [
+        "slean-cli",
+        "slean-lake",
+        "slean-leanexport",
+        "slean-leanir",
+    ];
     let mut cargo_args: Vec<String> = vec!["build".into(), "--profile".into(), profile.into()];
     for p in PACKAGES {
         cargo_args.push("-p".into());
@@ -343,14 +350,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         eprint!("{err}");
         Ok((o.status.success(), err))
     };
-    let mut leanir_args: Vec<String> = vec![
-        "build".into(),
-        "--profile".into(),
-        profile.into(),
-        "-p".into(),
-        "slean-leanir".into(),
-    ];
-    leanir_args.extend(features.iter().map(|f| f.to_string()));
     let steps: Vec<(String, Vec<String>, Vec<&str>)> = vec![
         ("slean".into(), cargo_args.clone(), vec!["--bin", "slean"]),
         ("lake".into(), cargo_args.clone(), vec!["--bin", "lake"]),
@@ -359,7 +358,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             cargo_args.clone(),
             vec!["--bin", "leanexport"],
         ),
-        ("leanir".into(), leanir_args, vec![]),
+        ("leanir".into(), cargo_args.clone(), vec!["--bin", "leanir"]),
     ];
     for (name, a, b) in &steps {
         let mut tries = 0;
