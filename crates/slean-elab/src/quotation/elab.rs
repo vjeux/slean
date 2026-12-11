@@ -59,16 +59,39 @@ pub(crate) fn quot_of(m: &TermM<'_>) -> Quot {
     )
 }
 
-lean_obj::import! {
-    /// `panic` at the type of `getSepFromSplice` (`String`).
-    fn panic_string(msg: LString) -> LString =
-        "l_panic___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_getSepFromSplice_spec__0"(msg);
-    /// `quote elems` for an array of terms (`quoteArray`, as `ArrayStxBuilder.build` specializes it).
-    fn quote_array(elems: LArray<TSyntax>) -> TSyntax =
-        "l___private_Init_Meta_Defs_0__Lean_quoteArray___at___00Lean_Elab_Term_Quotation_ArrayStxBuilder_build_spec__0"(elems);
-    /// `panic` at the type of `getQuotKind` (`SyntaxNodeKind`).
-    fn panic_name(msg: LString) -> Name =
-        "l_panic___at___00Lean_Elab_Term_Quotation_getQuotKind_spec__1"(msg);
+/// `panic msg` at `String` (Lean's panic, its default the empty string).
+fn panic_string(msg: LString) -> LString {
+    lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(LString::new("")),
+        msg,
+    )
+}
+
+/// `panic msg` at `SyntaxNodeKind` (Lean's panic, its default the anonymous name).
+fn panic_name(msg: LString) -> Name {
+    lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+        msg,
+    )
+}
+
+/// `quote elems` for an array of terms (`quoteArray`, `Init/Meta/Defs.lean`, its elements quoted as
+/// themselves): `Array.mkArrayN e₁ … eₙ` up to eight, else `List.toArray [e₁, …]`.
+fn quote_array(elems: LArray<TSyntax>) -> TSyntax {
+    let xs: Vec<Syntax> = elems.iter().map(raw).collect();
+    let r = if xs.len() <= 8 {
+        let f = Name::str(
+            name(&["Array"]),
+            LString::new(&format!("mkArray{}", xs.len())),
+        );
+        lean_calls::init::meta::defs::mk_c_app(f, LArray::from_vec(xs).into_obj())
+    } else {
+        lean_calls::init::meta::defs::mk_c_app(
+            name(&["List", "toArray"]),
+            LArray::from_vec(vec![quote_list(xs)]).into_obj(),
+        )
+    };
+    tsyntax(Syntax::from_obj(r.into_obj()))
 }
 
 fn panic_message(decl: &str, line: u64, col: u64, msg: &str) -> LString {
@@ -429,10 +452,9 @@ fn find_used_alts_go(map: &TreeMap<Name, Nat>, stx: Syntax, used: &mut HashSet<N
     }
 }
 
-lean_obj::import! {
-    /// `logErrorAt ref msg` in `TermElabM` (as `checkUnusedAlts` specializes it).
-    fn log_error_at(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logErrorAt___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_checkUnusedAlts_spec__1"(r, msg, m..6);
+/// `logErrorAt ref msg` in `TermElabM`.
+fn log_error_at(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
+    crate::log_at::log_error_at(m, r, msg)
 }
 
 /// `checkUnusedAlts stx alts altIdxMap ignoreIfUnused` (private): an error at every alternative
@@ -820,12 +842,91 @@ pub fn stx_quot_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
 }
 
 lean_obj::import! {
-    /// `resolveGlobalName id enableLog` in `TermElabM` (as `quoteSyntax` specializes it).
-    fn resolve_global_name(m: &mut TermM<'_>, id: Name, enable_log: bool) -> Result<List<Prod<Name, List<LString>>>, Exception> =
-        "l_Lean_resolveGlobalName___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_quoteSyntax_spec__13"(id, enable_log, m..6);
-    /// `resolveNamespaceCore id allowEmpty` in `TermElabM` (as `quoteSyntax` specializes it).
-    fn resolve_namespace_core(m: &mut TermM<'_>, id: Name, allow_empty: bool) -> Result<List<Name>, Exception> =
-        "l_Lean_resolveNamespaceCore___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_quoteSyntax_spec__14"(id, allow_empty, m..6);
+    /// `ResolveName.resolveGlobalName env opts ns openDecls id`.
+    fn resolve_global_name_in(env: lean_types::lean::environment::LeanEnvironment, opts: &lean_types::lean::data::options::Options, ns: Name, open_decls: List<lean_types::lean::data::open_decl::OpenDecl>, id: Name) -> List<Prod<Name, List<LString>>> =
+        "l_Lean_ResolveName_resolveGlobalName"(env, opts, ns, open_decls, id);
+    /// `ResolveName.resolveNamespace env ns openDecls id`.
+    fn resolve_namespace_in(env: lean_types::lean::environment::LeanEnvironment, ns: Name, open_decls: List<lean_types::lean::data::open_decl::OpenDecl>, id: Name) -> List<Name> =
+        "l_Lean_ResolveName_resolveNamespace"(env, ns, open_decls, id);
+}
+
+/// `resolveGlobalName id enableLog` in `TermElabM` (`Lean/ResolveName.lean`): the interpretations
+/// of `id` here, with `checkPrivateInPublic`'s warning for a private one reached from a public
+/// scope.
+fn resolve_global_name(
+    m: &mut TermM<'_>,
+    id: Name,
+    enable_log: bool,
+) -> R<List<Prod<Name, List<LString>>>> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    use slean_core::rt::CoreOps as _;
+    let env = m.inner().inner().env().clone();
+    let cold = m.inner().inner().ctx().to_cold().clone();
+    let res = resolve_global_name_in(
+        env.clone(),
+        cold.options(),
+        cold.curr_namespace().clone(),
+        cold.open_decls().clone(),
+        id,
+    );
+    if enable_log
+        && env.is_exporting()
+        && let Some(prv) = res
+            .iter()
+            .find(|p| lean_calls::lean::private_name::is_private_name(p.fst()))
+    {
+        check_private_in_public(m, &env, cold.options(), &prv.fst().clone())?;
+    }
+    Ok(res)
+}
+
+/// `checkPrivateInPublic id`: a warning when a private declaration is reached from a public scope
+/// (allowed under `backward.privateInPublic`).
+fn check_private_in_public(
+    m: &mut TermM<'_>,
+    env: &lean_types::lean::environment::LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    id: &Name,
+) -> R<()> {
+    use lean_types::lean::data::options::OptionApi as _;
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let o = lean_calls::lean::resolve_name::WARN.get();
+    if env.is_exporting()
+        && lean_calls::lean::private_name::is_private_name(id)
+        && lean_calls::lean::data::options::option_get_bool(
+            opts.clone(),
+            o.name().clone(),
+            o.def_value().get(),
+        )
+    {
+        let msg = MessageData::compose(
+            MessageData::compose(
+                s("Private declaration `"),
+                lean_calls::lean::message::of_const_name(id.clone(), false),
+            ),
+            s(
+                "` accessed publicly; this is allowed only because the `backward.privateInPublic` option is enabled. \n\nDisable `backward.privateInPublic.warn` to silence this warning.",
+            ),
+        );
+        crate::log_at::log(m, msg, lean_types::lean::message::MessageSeverity::Warning)?;
+    }
+    Ok(())
+}
+
+/// `resolveNamespaceCore id (allowEmpty := true)` in `TermElabM`: the namespaces `id` may name here
+/// (none is no error).
+fn resolve_namespace_core(m: &mut TermM<'_>, id: Name) -> R<List<Name>> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_core::rt::CoreOps as _;
+    let env = m.inner().inner().env().clone();
+    let cold = m.inner().inner().ctx().to_cold().clone();
+    Ok(resolve_namespace_in(
+        env,
+        cold.curr_namespace().clone(),
+        cold.open_decls().clone(),
+        id,
+    ))
 }
 
 /// `quote (s : Substring.Raw)`: `String.toRawSubstring' "s"`.
@@ -1008,7 +1109,7 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                 use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
                 resolve_section_variable(m.ctx().section_vars(), val.clone())
             };
-            let namespaces = resolve_namespace_core(m, val.clone(), true)?;
+            let namespaces = resolve_namespace_core(m, val.clone())?;
             let mut pre: Vec<lean_types::init::prelude::Preresolved> = Vec::new();
             for p in consts.iter().chain(section_vars.iter()) {
                 use lean_types::init::prelude::PreresolvedApi as _;
@@ -1499,12 +1600,6 @@ pub(crate) fn panic_message_pub(decl: &str, line: u64, col: u64, msg: &str) -> L
 lean_obj::import! {
     /// `MessageData.ofList ms`.
     fn of_list(ms: List<MessageData>) -> MessageData = "l_Lean_MessageData_ofList"(ms);
-    /// `logError msg` in `TermElabM` (as `compileStxMatch` specializes it).
-    pub(crate) fn log_error(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logError___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_compileStxMatch_spec__1"(msg, m..6);
-    /// `panic msg` at `TermElabM Syntax` (as `compileStxMatch` specializes it).
-    pub(crate) fn panic_term_syntax(m: &mut TermM<'_>, msg: LString) -> Result<Syntax, Exception> =
-        "l_panic___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_compileStxMatch_spec__3"(msg, m..6);
     /// `List.head! xs` (its panic on an empty list included).
     pub(crate) fn list_head_bang(inst: &lean_types::init::prelude::Inhabited<TSyntax>, xs: &List<TSyntax>) -> TSyntax =
         "l_List_head_x21___redArg"(inst, xs);
@@ -1603,4 +1698,20 @@ fn quote_preresolved_list(xs: List<lean_types::init::prelude::Preresolved>) -> S
 /// `quote ks` for syntax kinds.
 fn quote_name_list(xs: List<Name>) -> Syntax {
     quote_list(xs.iter().map(crate::quot::quote_name).collect())
+}
+
+/// `logError msg` in `TermElabM`.
+pub(crate) fn log_error(m: &mut TermM<'_>, msg: MessageData) -> R<()> {
+    crate::log_at::log_error(m, msg)
+}
+
+/// `panic msg` at `TermElabM Syntax`: Lean's panic with `instInhabitedTermElabM`'s default action,
+/// which then runs.
+pub(crate) fn panic_term_syntax(m: &mut TermM<'_>, msg: LString) -> R<Syntax> {
+    let inst = lean_calls::lean::elab::term::term_elab_m::inst_inhabited_term_elab_m();
+    let act: Obj = lean_calls::init::prelude::panic_core(&inst, msg);
+    let r = lean_obj::closure::Closure::from_obj(act)
+        .call(m, vec![])
+        .map_err(Exception::from_obj)?;
+    Ok(Syntax::from_obj(r))
 }
