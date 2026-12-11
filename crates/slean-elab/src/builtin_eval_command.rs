@@ -192,9 +192,6 @@ lean_obj::import! {
     fn meta_save_state(m: &mut lean_types::monad::MetaM<'_>) -> Result<lean_obj::Obj, Exception> = "l_Lean_Meta_saveState"(m..4);
     /// `SavedState.restore s` (MetaM).
     fn meta_restore(m: &mut lean_types::monad::MetaM<'_>, s: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> = "l_Lean_Meta_SavedState_restore"(s, m..4);
-    /// `throwError msg` in MetaM (this module's specialization).
-    fn meta_throw_error<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, Exception> =
-        "l_Lean_throwError___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkDeltaInstProj_spec__0___redArg"(msg, m..4);
 }
 
 /// Whether `ex` must propagate through `<|>` (an interrupt or a runtime exception).
@@ -466,15 +463,6 @@ lean_obj::import! {
     /// `instantiateMVars e` (TermElabM; this module's specialization).
     fn term_instantiate_m_vars(m: &mut lean_types::monad::TermM<'_>, e: lean_types::lean::expr::Expr) -> Result<lean_types::lean::expr::Expr, Exception> =
         "l_Lean_instantiateMVars___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval_spec__2"(e, m..6);
-    /// `throwAbortTerm` (TermElabM; this module's specialization).
-    fn term_throw_abort<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>) -> Result<T0, Exception> =
-        "l_Lean_Elab_throwAbortTerm___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval_spec__3"(_, m..6);
-    /// `throwError msg` (TermElabM; this module's specialization).
-    fn term_throw_error<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, Exception> =
-        "l_Lean_throwError___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval_spec__1"(_, msg, m..6);
-    /// `addTrace cls msg` (TermElabM; this module's specialization).
-    fn term_add_trace(m: &mut lean_types::monad::TermM<'_>, cls: Name, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, Exception> =
-        "l_Lean_addTrace___at___00__private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_elabTermForEval_spec__0"(cls, msg, m..6);
 }
 
 /// `elabTermForEval term expectedType?` (private): the term elaborated (against
@@ -825,4 +813,48 @@ pub fn elab_eval_core_unsafe(
         }
         Ok(())
     })
+}
+
+// ----- `throwError`/`throwAbortTerm`/`addTrace` in Rust (no compiled specializations)
+
+/// The current reference (the core context's).
+fn core_ref(c: &lean_types::monad::CoreM<'_>) -> Syntax {
+    use lean_types::lean::core_m::ContextApi as _;
+    c.ctx().r#ref().clone()
+}
+
+/// `throwError msg` in MetaM: at the current reference, with the message's context.
+fn meta_throw_error<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> R<T> {
+    use slean_core::rt::trace::TraceM;
+    let r = core_ref(m.inner());
+    let msg = m.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `throwError msg` in TermElabM.
+fn term_throw_error<T>(
+    m: &mut lean_types::monad::TermM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> R<T> {
+    use slean_core::rt::trace::TraceM;
+    let r = core_ref(m.inner().inner());
+    let msg = m.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `throwAbortTerm`.
+fn term_throw_abort<T>(_m: &mut lean_types::monad::TermM<'_>) -> R<T> {
+    Err(crate::exception::abort_term_exception())
+}
+
+/// `addTrace cls msg` in TermElabM.
+fn term_add_trace(
+    m: &mut lean_types::monad::TermM<'_>,
+    cls: Name,
+    msg: lean_types::lean::message::MessageData,
+) -> R<()> {
+    slean_core::rt::trace::add_trace(m, &cls, msg)
 }
