@@ -31,3 +31,6 @@ pub mod pp_hand;
 pub mod pretty_printer;
 pub mod selftest;
 pub mod sub_expr_generic;
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

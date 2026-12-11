@@ -132,3 +132,6 @@ pub mod exports;
 pub mod options_startup;
 pub mod simp_attr_startup;
 pub mod tactic_util_startup;
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

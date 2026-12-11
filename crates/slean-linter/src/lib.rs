@@ -42,3 +42,6 @@ pub mod unused_decidable_in_type;
 pub mod unused_simp_args;
 pub mod unused_variables;
 pub mod util;
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

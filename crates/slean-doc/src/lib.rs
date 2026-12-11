@@ -18,3 +18,6 @@ pub mod options_startup;
 pub mod startup;
 pub mod startup_attrs;
 pub use slean_elab::term_dicts;
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

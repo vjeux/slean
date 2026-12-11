@@ -1360,3 +1360,12 @@ Lean.Compiler.LCNF.instReprTrivialStructureInfo = derived::lean_compiler_lcnf_in
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue.default = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value_default
 # ---- end of derived instances ----
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.Compiler.LCNF.instToStringPurity = gen_constants::c_l_lean_compiler_lcnf_insttostringpurity
+Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure = gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure
+Lean.Compiler.LCNF.Pass.phaseInv._autoParam = gen_constants::c_l_lean_compiler_lcnf_pass_phaseinv_autoparam
+Lean.Compiler.LCNF.simpCase = gen_constants::c_l_lean_compiler_lcnf_simpcase
+Lean.Compiler.term◾ = gen_constants::c_l_lean_compiler_term_u25fe
+Lean.Compiler.LCNF.checkTemplateVisibility = gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility
+# ---- end of generated constants ----

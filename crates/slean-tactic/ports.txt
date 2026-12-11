@@ -1016,3 +1016,30 @@ Lean.Meta.LibrarySearch.instOrdDeclMod.ord = derived::lean_meta_library_search_i
 Lean.Meta.NormCast.instReprLabel.repr = derived::lean_meta_norm_cast_inst_repr_label_repr
 Lean.Meta.NormCast.instReprLabel = derived::lean_meta_norm_cast_inst_repr_label
 # ---- end of derived instances ----
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.instEvalExprDecideConfig = gen_constants::c_l_private_lean_elab_tactic_decide_0_lean_elab_tactic_instevalexprdecideconfig
+_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig = gen_constants::c_l_private_lean_elab_tactic_elabterm_0_lean_elab_tactic_instevalexprconstructorconfig
+_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig = gen_constants::c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig
+_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig = gen_constants::c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprliftletsconfig
+_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig = gen_constants::c_l_private_lean_elab_tactic_librarysearch_0_lean_elab_librarysearch_instevalexprlibrarysearchconfig
+_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig = gen_constants::c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig
+_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig = gen_constants::c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprnormcastconfig
+_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig = gen_constants::c_l_private_lean_elab_tactic_omega_frontend_0_lean_elab_tactic_omega_instevalexpromegaconfig
+_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig = gen_constants::c_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig
+Lean.Elab.Tactic.instImpl._@.Lean.Elab.Tactic.Simp.2597418670._hygCtx._hyg.9 = gen_constants::c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9
+Lean.Elab.Tactic.instTypeNameUnusedSimpArgsInfo = gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo
+Lean.Elab.Tactic.simpOnlyBuiltins = gen_constants::c_l_lean_elab_tactic_simponlybuiltins
+Lean.Elab.Tactic.simpOnlyPos = gen_constants::c_l_lean_elab_tactic_simponlypos
+Lean.Elab.Tactic.simpParamsPos = gen_constants::c_l_lean_elab_tactic_simpparamspos
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig = gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx = gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfigctx
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1 = gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1
+Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM = gen_constants::c_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem
+Lean.Meta.LibrarySearch.droppedKeys = gen_constants::c_l_lean_meta_librarysearch_droppedkeys
+_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.constantsPerImportTask = gen_constants::c_l_private_lean_meta_tactic_librarysearch_0_lean_meta_librarysearch_constantsperimporttask
+Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedkeys
+Lean.Meta.Rewrites.backwardWeight = gen_constants::c_l_lean_meta_rewrites_backwardweight
+Lean.Meta.Rewrites.forwardWeight = gen_constants::c_l_lean_meta_rewrites_forwardweight
+_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask = gen_constants::c_l_private_lean_meta_tactic_rewrites_0_lean_meta_rewrites_constantsperimporttask
+# ---- end of generated constants ----

@@ -60,3 +60,6 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(selftest::probes());
     v
 }
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

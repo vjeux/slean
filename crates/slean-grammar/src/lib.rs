@@ -23,3 +23,6 @@ pub mod term_basic;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

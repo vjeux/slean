@@ -925,3 +925,17 @@ _private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey = derived::_
 _private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash = derived::_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_hash
 _private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey = derived::_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key
 # ---- end of derived instances ----
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.instToStringModuleIdx = gen_constants::c_l_lean_insttostringmoduleidx
+Lean.Unhygienic.instMonadQuotation = gen_constants::c_l_lean_unhygienic_instmonadquotation
+Lean.Parser.Command.registerLabelAttr = gen_constants::c_l_lean_parser_command_registerlabelattr
+Lean.mkLabelAttr._auto_1 = gen_constants::c_l_lean_mklabelattr_auto_1
+Lean.mkLabelExt._auto_1 = gen_constants::c_l_lean_mklabelext_auto_1
+Lean.registerLabelAttr._auto_1 = gen_constants::c_l_lean_registerlabelattr_auto_1
+_private.Lean.LoadDynlib.0.Lean.DynlibImpl = gen_constants::c_l_private_lean_loaddynlib_0_lean_dynlibimpl
+Lean.errorDescriptionWidget = gen_constants::c_l_lean_errordescriptionwidget
+Lean.Plugin.instCoeFilePath = gen_constants::c_l_lean_plugin_instcoefilepath
+Lean.instCoeNameImport = gen_constants::c_l_lean_instcoenameimport
+Lean.instToStringImport = gen_constants::c_l_lean_insttostringimport
+# ---- end of generated constants ----

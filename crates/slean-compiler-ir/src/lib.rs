@@ -319,3 +319,6 @@ pub(crate) fn decl_name_auto_param() -> lean_types::init::prelude::Syntax {
     });
     SYNTAX.get().clone()
 }
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

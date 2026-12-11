@@ -269,3 +269,11 @@ Lean.Linter.instInhabitedDeprecationEntry.default = derived::lean_linter_inst_in
 Lean.Linter.instInhabitedLinterSetsState = derived::lean_linter_inst_inhabited_linter_sets_state
 Lean.Linter.instInhabitedLinterSetsState.default = derived::lean_linter_inst_inhabited_linter_sets_state_default
 # ---- end of derived instances ----
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlinter_builtin_env_linter
+Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter = gen_constants::c_l_lean_linter_extra_unreachabletactic_unreachabletacticlinter
+Lean.Linter.instEmptyCollectionLinterSets = gen_constants::c_l_lean_linter_instemptycollectionlintersets
+Lean.Linter.instEmptyCollectionLinterSets._aux_1 = gen_constants::c_l_lean_linter_instemptycollectionlintersets_aux_1
+Lean.Linter.registerSet._auto_1 = gen_constants::c_l_lean_linter_registerset_auto_1
+# ---- end of generated constants ----

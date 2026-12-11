@@ -1356,3 +1356,26 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey = deri
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash = derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_hash
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey = derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key
 # ---- end of derived instances ----
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl = gen_constants::c_l_private_lean_cadical_internal_0_lean_cadical_internal_solverimpl
+Lean.Meta.Sym.Arith.instMonadCanonNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm
+Lean.Meta.Sym.Arith.instMonadMkVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm
+Lean.Meta.Sym.Arith.instMonadGetVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadgetvarnormm
+_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat = gen_constants::c_l_private_lean_meta_sym_intro_0_lean_meta_sym_hugenat
+Lean.Meta.Sym.Simp.mkSymSimpAttr._auto_1 = gen_constants::c_l_lean_meta_sym_simp_mksymsimpattr_auto_1
+Lean.Meta.Sym.Simp.registerSymSimpAttr._auto_1 = gen_constants::c_l_lean_meta_sym_simp_registersymsimpattr_auto_1
+Lean.Meta.Sym.Simp.mkSymSimpExt._auto_1 = gen_constants::c_l_lean_meta_sym_simp_mksymsimpext_auto_1
+_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig = gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig
+_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode = gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode
+_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode = gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode
+Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass
+Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_andflatteningpass
+Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass
+Lean.Meta.Tactic.BVDecide.Normalize.enumsPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_enumspass
+Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass
+Lean.Meta.Tactic.BVDecide.Normalize.reductionPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_reductionpass
+Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass
+Lean.Meta.Tactic.BVDecide.Normalize.structuresPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_structurespass
+Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_typeanalysispass
+# ---- end of generated constants ----

@@ -20,3 +20,6 @@ pub mod exports;
 #[path = "gen/derived.rs"]
 pub mod derived;
 pub mod options_startup;
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

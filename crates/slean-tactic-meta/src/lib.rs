@@ -36,3 +36,6 @@ pub mod deriving_type_name;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod options_startup;
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;
