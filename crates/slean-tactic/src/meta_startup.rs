@@ -232,3 +232,118 @@ pub fn init_fn_fun_ind_info_ext() -> Result<lean_obj::Obj, lean_types::init::sys
         |env, s| slean_meta::eqns_startup::init_fn_eqn_options_ext_lam_0(env, s),
     )
 }
+
+/// `registerSimpleScopedEnvExtension { name, addEntry, initial, finalizeImport, exportEntry? }`
+/// (`trackGen`/`logWrites` false, no `entryDecl?`). The closures are Rust: the extension object
+/// holds them (global, so the descriptor is `Shared`); the environment holds only states.
+#[allow(dead_code)]
+fn register_simple_scoped_env_extension(
+    name: lean_types::init::prelude::Name,
+    add_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    initial: lean_obj::Obj,
+    finalize_import: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::scoped_env_extension::{
+        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
+    };
+    let add = Closure::from_fn_with(vec![], 2, move |_, args| {
+        let mut it = args.into_iter();
+        let s = it.next().expect("the state");
+        let e = it.next().expect("the entry");
+        add_entry(s, e)
+    });
+    let fin = Closure::from_fn_with(vec![], 1, move |_, args| {
+        finalize_import(args.into_iter().next().expect("the state"))
+    });
+    let export = Closure::from_fn_with(vec![], 2, move |_, args| {
+        let mut it = args.into_iter();
+        let env = it.next().expect("the environment");
+        let e = it.next().expect("the entry");
+        export_entry(env, e)
+    });
+    let descr = SimpleScopedEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj>::mk(
+        name,
+        add.into_obj(),
+        initial,
+        fin.into_obj(),
+        export.into_obj(),
+        false,
+        false,
+        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
+    );
+    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >(lean_obj::Shared::new(descr).into_inner())
+}
+
+/// `exportEntry?`'s default, `fun _ a => .uniform (some a)`.
+#[allow(dead_code)]
+fn export_uniform(_env: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let some = <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::some(a)
+        .into_obj();
+    OLeanEntries::<lean_obj::Obj>::mk(some.clone(), some.clone(), some).into_obj()
+}
+
+/// `builtin_initialize customEliminatorExt : SimpleScopedEnvExtension CustomEliminator
+/// CustomEliminators ← registerSimpleScopedEnvExtension { initial := {}, addEntry :=
+/// addCustomEliminatorEntry, finalizeImport := fun { map } => { map := map.switch } }`
+/// (Lean.Meta.Tactic.ElimInfo; `CustomEliminators` is its `SMap`): its `initFn`.
+pub fn init_fn_custom_eliminator_ext()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::SMapExt as _;
+    use lean_types::lean::data::s_map::SMap;
+    use lean_types::lean::meta::tactic::elim_info::{CustomEliminator, CustomEliminators};
+    register_simple_scoped_env_extension(
+        slean_core::rt::names::name(&["Lean", "Meta", "customEliminatorExt"]),
+        |s, e| {
+            crate::meta::tactic::elim_info::add_custom_eliminator_entry(
+                &CustomEliminators::from_obj(s),
+                &CustomEliminator::from_obj(e),
+            )
+            .into_obj()
+        },
+        SMap::<lean_types::init::prelude::Name, lean_obj::Obj>::empty().into_obj(),
+        |s| {
+            SMap::<lean_types::init::prelude::Name, lean_obj::Obj>::from_obj(s)
+                .switch()
+                .into_obj()
+        },
+        export_uniform,
+    )
+}
+
+/// `builtin_initialize symmExt : SimpleScopedEnvExtension (Name × Array DiscrTree.Key) (DiscrTree
+/// Name) ← registerSimpleScopedEnvExtension { addEntry := fun dt (n, ks) => dt.insertKeyValue ks
+/// n, initial := {} }` (Lean.Meta.Tactic.Symm): its `initFn`.
+pub fn init_fn_symm_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::{Prod, ProdApi as _};
+    register_simple_scoped_env_extension(
+        slean_core::rt::names::name(&["Lean", "Meta", "Symm", "symmExt"]),
+        |dt, e| {
+            let e = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(e);
+            let keys = lean_obj::LArray::from_obj(e.snd().clone());
+            let eq = |a: &lean_obj::Obj, b: &lean_obj::Obj| {
+                lean_calls::init::prelude::name_beq(
+                    lean_types::init::prelude::Name::cast_ref(a),
+                    lean_types::init::prelude::Name::cast_ref(b),
+                )
+            };
+            slean_meta::discr_tree::basic::insert_key_value_with(
+                &eq,
+                lean_obj::Value::from_obj(dt),
+                &keys,
+                e.fst().clone(),
+            )
+            .into_obj()
+        },
+        lean_obj::Value::into_obj(slean_meta::discr_tree::basic::empty()),
+        |s| s,
+        export_uniform,
+    )
+}

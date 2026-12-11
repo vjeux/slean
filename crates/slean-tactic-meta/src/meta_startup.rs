@@ -134,3 +134,167 @@ pub fn init_fn_cbv_theorems_lookup()
         false,
     )
 }
+
+/// `registerSimpleScopedEnvExtension { name, addEntry, initial, finalizeImport, exportEntry? }`
+/// (`trackGen`/`logWrites` false, no `entryDecl?`). The closures are Rust: the extension object
+/// holds them (global, so the descriptor is `Shared`); the environment holds only states.
+#[allow(dead_code)]
+fn register_simple_scoped_env_extension(
+    name: lean_types::init::prelude::Name,
+    add_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    initial: lean_obj::Obj,
+    finalize_import: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::scoped_env_extension::{
+        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
+    };
+    let add = Closure::from_fn_with(vec![], 2, move |_, args| {
+        let mut it = args.into_iter();
+        let s = it.next().expect("the state");
+        let e = it.next().expect("the entry");
+        add_entry(s, e)
+    });
+    let fin = Closure::from_fn_with(vec![], 1, move |_, args| {
+        finalize_import(args.into_iter().next().expect("the state"))
+    });
+    let export = Closure::from_fn_with(vec![], 2, move |_, args| {
+        let mut it = args.into_iter();
+        let env = it.next().expect("the environment");
+        let e = it.next().expect("the entry");
+        export_entry(env, e)
+    });
+    let descr = SimpleScopedEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj>::mk(
+        name,
+        add.into_obj(),
+        initial,
+        fin.into_obj(),
+        export.into_obj(),
+        false,
+        false,
+        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
+    );
+    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >(lean_obj::Shared::new(descr).into_inner())
+}
+
+/// `exportEntry?`'s default, `fun _ a => .uniform (some a)`.
+#[allow(dead_code)]
+fn export_uniform(_env: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let some = <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::some(a)
+        .into_obj();
+    OLeanEntries::<lean_obj::Obj>::mk(some.clone(), some.clone(), some).into_obj()
+}
+
+/// `builtin_initialize extExtension : SimpleScopedEnvExtension ExtTheorem ExtTheorems ←
+/// registerSimpleScopedEnvExtension { addEntry := fun { tree, erased } thm => { tree :=
+/// tree.insertKeyValue thm.keys thm, erased := erased.erase thm.declName }, initial := {} }`
+/// (Lean.Meta.Tactic.Ext): its `initFn`.
+pub fn init_fn_ext_extension() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::PersistentHashSetExt as _;
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::tactic::ext::{
+        ExtTheorem, ExtTheoremApi as _, ExtTheorems, ExtTheoremsApi as _,
+    };
+    let initial = ExtTheorems::mk(
+        lean_obj::Value::from_obj(slean_meta::discr_tree::basic::empty().into_obj()),
+        lean_obj::Value::from_obj(
+            lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+                lean_types::init::prelude::Name,
+            >::empty()
+            .into_obj(),
+        ),
+    );
+    register_simple_scoped_env_extension(
+        slean_core::rt::names::name(&["Lean", "Meta", "Ext", "extExtension"]),
+        |s, thm| {
+            let s = ExtTheorems::from_obj(s);
+            let t = ExtTheorem::cast_ref(&thm).clone();
+            let beq = lean_calls::lean::meta::tactic::ext::INST_B_EQ_EXT_THEOREM
+                .get()
+                .clone();
+            let tree = slean_meta::discr_tree::basic::insert_key_value(
+                beq.into_obj(),
+                lean_obj::Value::from_obj(s.tree().clone().into_obj()),
+                t.keys(),
+                thm,
+            );
+            let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+                lean_types::init::prelude::Name,
+            >::from_obj(s.erased().clone().into_obj())
+            .erase(t.decl_name());
+            ExtTheorems::mk(
+                lean_obj::Value::from_obj(tree.into_obj()),
+                lean_obj::Value::from_obj(erased.into_obj()),
+            )
+            .into_obj()
+        },
+        initial.into_obj(),
+        |s| s,
+        export_uniform,
+    )
+}
+
+/// `builtin_initialize cbvOpaqueExt : CbvOpaqueExtension ← registerSimpleScopedEnvExtension {
+/// name := `cbvOpaqueExt, initial := {}, addEntry := fun s n => s.insert n }`
+/// (Lean.Meta.Tactic.Cbv.Opaque; a `Std.HashSet Name`): its `initFn`.
+pub fn init_fn_cbv_opaque_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
+{
+    use lean_containers::HashSetExt as _;
+    use lean_types::lean_std::data::hash_set::basic::HashSet;
+    register_simple_scoped_env_extension(
+        slean_core::rt::names::name(&["cbvOpaqueExt"]),
+        |s, n| {
+            HashSet::<lean_types::init::prelude::Name>::from_obj(s)
+                .insert(lean_types::init::prelude::Name::from_obj(n))
+                .into_obj()
+        },
+        HashSet::<lean_types::init::prelude::Name>::empty().into_obj(),
+        |s| s,
+        export_uniform,
+    )
+}
+
+/// `builtin_initialize cbvEvalExt : CbvEvalExtension ← registerSimpleScopedEnvExtension { name :=
+/// `cbvEvalExt, initial := {}, addEntry := CbvEvalState.addEntry, exportEntry? := … }`
+/// (Lean.Meta.Tactic.Cbv.CbvEvalExt): its `initFn`. An entry exports at every level, a private
+/// theorem's privately only, a theorem with no declaration at none.
+pub fn init_fn_cbv_eval_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    use lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{
+        CbvEvalEntry, CbvEvalEntryApi as _, CbvEvalState, CbvEvalStateApi as _,
+    };
+    let initial = CbvEvalState::mk(lean_obj::Obj::boxed(1), lean_obj::Obj::boxed(1));
+    register_simple_scoped_env_extension(
+        slean_core::rt::names::name(&["cbvEvalExt"]),
+        |s, e| {
+            crate::meta::tactic::cbv::cbv_eval_ext::cbv_eval_state_add_entry(
+                CbvEvalState::from_obj(s),
+                &CbvEvalEntry::from_obj(e),
+            )
+            .into_obj()
+        },
+        initial.into_obj(),
+        |s| s,
+        |_env, e| {
+            let entry = CbvEvalEntry::cast_ref(&e).clone();
+            let none = lean_types::Option::<lean_obj::Obj>::none().into_obj();
+            let some = lean_types::Option::<lean_obj::Obj>::some(e).into_obj();
+            match crate::meta::tactic::cbv::cbv_eval_ext::theorem_decl_name(entry.thm()) {
+                None => OLeanEntries::<lean_obj::Obj>::mk(none.clone(), none.clone(), none),
+                Some(n) if lean_calls::lean::private_name::is_private_name(&n) => {
+                    OLeanEntries::<lean_obj::Obj>::mk(none.clone(), none, some)
+                }
+                Some(_) => OLeanEntries::<lean_obj::Obj>::mk(some.clone(), some.clone(), some),
+            }
+            .into_obj()
+        },
+    )
+}
