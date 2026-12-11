@@ -5,8 +5,6 @@
 //! IR type is the one Lean's compiler gives the inductive types of
 //! `src/Lean/Compiler/IR/Basic.lean`; `src/library/ir_interpreter.cpp` reads the same layout.
 
-use std::collections::HashMap;
-
 use crate::abi;
 use crate::name::{Comp, Name};
 use crate::types::*;
@@ -47,6 +45,15 @@ pub trait View: Copy {
     fn ctor_u8(self, offset: usize) -> Result<u8>;
     /// The contents of a `String` object.
     fn string(self) -> Result<String>;
+    /// The contents of a `String` object, shared (a name component).
+    fn arc_str(self) -> Result<std::sync::Arc<str>> {
+        Ok(self.string()?.into())
+    }
+    /// Whether this is a persistent heap object of the running process (`lean_is_persistent`):
+    /// immortal, so its address names it for the rest of the process.
+    fn persistent(self) -> bool {
+        false
+    }
     /// The limbs of a big `Nat` object (`LeanMPZ`).
     fn mpz_limbs(self) -> Result<Vec<u64>>;
     /// The elements of an `Array` object.
@@ -115,6 +122,20 @@ impl View for LiveObj {
         let b = unsafe { abi::lean_string_bytes(self.0) };
         String::from_utf8(b.to_vec()).map_err(|e| DecodeError(e.to_string()))
     }
+    fn arc_str(self) -> Result<std::sync::Arc<str>> {
+        if self.tag()? != abi::LEAN_STRING {
+            return err("expected a string object");
+        }
+        // SAFETY: a live string object.
+        let b = unsafe { abi::lean_string_bytes(self.0) };
+        std::str::from_utf8(b)
+            .map(std::sync::Arc::from)
+            .map_err(|e| DecodeError(e.to_string()))
+    }
+    fn persistent(self) -> bool {
+        // SAFETY: a live heap object (scalars are excluded first).
+        !self.is_scalar() && unsafe { abi::lean_is_persistent(self.0) }
+    }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         if self.tag()? != abi::LEAN_MPZ {
             return err("expected a big number object");
@@ -146,10 +167,11 @@ pub struct DeclSig {
     pub sorry_dep: Option<Name>,
 }
 
-/// Decodes IR values, caching names by object identity (names are heavily shared).
+/// Decodes IR values, caching names by object identity (names are heavily shared; FxHash: the
+/// keys are addresses).
 #[derive(Default)]
 pub struct Decoder {
-    names: HashMap<usize, Name>,
+    names: crate::code::FxMap<usize, Name>,
 }
 
 impl Decoder {
@@ -168,6 +190,13 @@ impl Decoder {
                 base = n.clone();
                 break;
             }
+            if cur.persistent()
+                && let Some(n) = persistent_names().read().unwrap().get(&cur.addr())
+            {
+                base = n.clone();
+                self.names.insert(cur.addr(), base.clone());
+                break;
+            }
             chain.push(cur);
             cur = cur.field(0)?;
         }
@@ -175,9 +204,11 @@ impl Decoder {
             return err("invalid Name");
         }
         let mut comps = base.comps().to_vec();
+        let mut name = base;
+        let mut fresh_persistent = Vec::new();
         for &c in chain.iter().rev() {
             let comp = match c.tag()? {
-                1 => Comp::Str(c.field(1)?.string()?.into()),
+                1 => Comp::Str(c.field(1)?.arc_str()?),
                 2 => match self.nat(c.field(1)?)? {
                     Nat::Small(n) => Comp::Num(n),
                     Nat::Big(_) => return err("numeric name component above 2^64"),
@@ -185,9 +216,16 @@ impl Decoder {
                 t => return err(format!("invalid Name tag {t}")),
             };
             comps.push(comp);
-            self.names.insert(c.addr(), Name::from_comps(comps.clone()));
+            name = Name::from_comps(comps.clone());
+            if c.persistent() {
+                fresh_persistent.push((c.addr(), name.clone()));
+            }
+            self.names.insert(c.addr(), name.clone());
         }
-        Ok(Name::from_comps(comps))
+        if !fresh_persistent.is_empty() {
+            persistent_names().write().unwrap().extend(fresh_persistent);
+        }
+        Ok(name)
     }
 
     pub fn nat<V: View>(&mut self, o: V) -> Result<Nat> {
@@ -552,4 +590,14 @@ impl Decoder {
             t => err(format!("invalid Decl tag {t}")),
         }
     }
+}
+
+/// The names of persistent name objects, by address, for every [`Decoder`] of the process: such
+/// objects are immortal (imported declarations' names live in mapped regions), so an address
+/// names the same object for the rest of the process, and each is decoded once instead of once
+/// per declaration that mentions it.
+fn persistent_names() -> &'static std::sync::RwLock<crate::code::FxMap<usize, Name>> {
+    static C: std::sync::OnceLock<std::sync::RwLock<crate::code::FxMap<usize, Name>>> =
+        std::sync::OnceLock::new();
+    C.get_or_init(Default::default)
 }
