@@ -477,9 +477,6 @@ slean_sym::name! {
 }
 
 lean_obj::import! {
-    /// `g.mvarId.withContext x` at `GrindTacticM`, as compiled `evalBvTrace` specializes it.
-    fn trace_with_context(m: &mut GrindTacticM<'_>, mvar_id: MVarId, x: Obj) -> Result<Obj, lean_types::lean::exception::Exception> =
-        "l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvTrace_spec__1___redArg"(mvar_id, x, m..8);
     /// `trace.lemmas.mapM fun lemma => …`: each lemma's statement delaborated as a `have` (by its
     /// `grind` proof when it has one), the compiled loop from index `i` of `lemmas` (of size `sz`).
     pap fn trace_haves_pap(sz: Obj, i: Obj, lemmas: Obj) -> lean_obj::closure::Closure =
@@ -532,11 +529,12 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         lean_calls::lean::elab::tactic::bv_decide::eval_bv_trace(gm, Target::grind_target(g2), ctx)
     })?;
     let lemmas = trace.lemmas().clone();
-    let haves = trace_with_context(
-        t,
-        g.mvar_id().clone(),
-        trace_haves_pap(boxed_usize(lemmas.len()), boxed_usize(0), lemmas.into_obj()).into_obj(),
-    )?;
+    let haves_x = trace_haves_pap(boxed_usize(lemmas.len()), boxed_usize(0), lemmas.into_obj());
+    let haves = crate::runtime::with_mvar_context(t, g.mvar_id(), move |t| {
+        haves_x
+            .call(t, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })?;
     let with_haves = trace_with_haves_pap(
         haves,
         boxed_usize(0),
