@@ -62,6 +62,21 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             ]),
         },
         Generator {
+            // spec 016 FR46: each crate's closed constants and their ports.txt section, from the
+            // other entries, before the exports that port them.
+            name: "closed constants".into(),
+            args: strs(&[
+                "abi-gen",
+                "--exports",
+                "--constants",
+                "--lean-build",
+                "target/lean4/build/release/stage1",
+            ]),
+            inputs: with(&["/ports.txt", "lean-patches/"]),
+            // Its module line in src/lib.rs is written once, as derived.rs's is, not an output.
+            outputs: strs(&["/src/gen/constants.rs", "/ports.txt"]),
+        },
+        Generator {
             name: "port exports".into(),
             args: strs(&[
                 "abi-gen",
@@ -141,6 +156,7 @@ pub fn selected<'a>(all: &'a [Generator], changed: &[&str]) -> Vec<&'a Generator
 pub const CALLS_DATA: &[&str] = &[
     "crates/lean-abi-gen/calls.txt",
     "crates/lean-abi-gen/calls-aux.txt",
+    "crates/lean-abi-gen/calls-used.txt",
 ];
 
 /// Whether changing `path` concerns generator `g` (one of its inputs or outputs).
@@ -633,10 +649,15 @@ mod tests {
         assert!(
             abi.contains(&"lean-calls".to_string()) && abi.contains(&"port exports".to_string())
         );
-        // A crate's ports.txt and exports also decide where derived instances go (spec 002 FR17).
+        // A crate's ports.txt and exports also decide where derived instances go (spec 002 FR17);
+        // its ports.txt reruns the closed constants (spec 016 FR46) before the exports.
         assert_eq!(
             names(&["crates/slean-elab/ports.txt"]),
-            vec!["safe views and glue", "port exports"]
+            vec!["safe views and glue", "closed constants", "port exports"]
+        );
+        assert_eq!(
+            names(&["crates/slean-elab/src/gen/constants.rs"]),
+            vec!["closed constants"]
         );
         assert_eq!(
             names(&["crates/slean-elab/src/gen/exports.rs"]),
@@ -681,7 +702,7 @@ mod tests {
                 &["crates/slean-elab/ports.txt"],
                 &["crates/slean-elab/ports.txt"]
             ),
-            vec!["safe views and glue", "port exports"]
+            vec!["safe views and glue", "closed constants", "port exports"]
         );
         assert!(
             both(
@@ -736,7 +757,7 @@ mod tests {
                 &["crates/slean-meta/ports.txt"],
                 &["crates/slean-elab/ports.txt"]
             ]),
-            vec!["safe views and glue", "port exports"]
+            vec!["safe views and glue", "closed constants", "port exports"]
         );
     }
 
