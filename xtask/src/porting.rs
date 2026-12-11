@@ -830,6 +830,13 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Compiler.LCNF.ToMono", "kernel"),
     ("Lean.Compiler.LCNF.Internalize", "kernel"),
     ("Lean.Compiler.LCNF.PushProj", "kernel"),
+    // 18:40 (runtime): FuzzyMatching, the profiler and HTML (but CharRef; Syntax and Elab are
+    // meta-match's above) to server.
+    ("Lean.Data.FuzzyMatching", "server"),
+    ("Lean.Util.ProfilerServer", "server"),
+    ("Lean.Util.Profiler", "server"),
+    ("Lean.Data.Html.CharRef", "runtime"),
+    ("Lean.Data.Html", "server"),
     ("Lean.Compiler.LCNF.FixedParams", "runtime"),
     ("Lean.Compiler.LCNF.Visibility", "runtime"),
     ("Lean.Compiler.LCNF.SimpleGroundExpr", "compiler-ir"),
