@@ -320,3 +320,85 @@ pub fn spill_ctor_info_entry(ctor_name: Name, size: Nat) -> CtorInfo {
 pub fn get_ctor_layout_entry(m: &mut CoreM<'_>, ctor_name: Name) -> Res<CtorLayout> {
     get_ctor_layout(m, &ctor_name)
 }
+
+/// `mkMapDeclarationExtension`'s default `exportEntriesFn`, as each `initFn` below inlines it:
+/// the entries of declarations the environment has (`skipRealize := false`), the exported level
+/// only those it has when exporting. (`_capacity` is the lifted `#[]`'s initial capacity.)
+pub fn map_decl_ext_default_export(_capacity: &Obj, env: Obj, s: &Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    use lean_types::{Prod, ProdApi as _};
+    let env = LeanEnvironment::from_obj(env);
+    let exporting = slean_env::environment::set_exporting(env.clone(), true);
+    let pairs: Vec<(Obj, Obj)> =
+        lean_containers::tree_map::raw::foldl(s, Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        });
+    let all: Vec<Obj> = pairs
+        .into_iter()
+        .filter(|(n, _)| {
+            slean_env::environment::contains(env.clone(), Name::cast_ref(n).clone(), false)
+        })
+        .map(|(n, v)| Prod::<Obj, Obj>::new(n, v).into_obj())
+        .collect();
+    let exported: Vec<Obj> = all
+        .iter()
+        .filter(|p| {
+            let n = Prod::<Obj, Obj>::cast_ref(p).fst().clone();
+            slean_env::environment::contains(exporting.clone(), Name::from_obj(n), false)
+        })
+        .cloned()
+        .collect();
+    let exported = lean_obj::LArray::from_iter(exported);
+    let all = lean_obj::LArray::from_iter(all);
+    OLeanEntries::<lean_obj::LArray<Obj>>::mk(exported.clone(), exported, all).into_obj()
+}
+
+/// The private name `_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.<n>`.
+fn private_ext_name(n: &str) -> Name {
+    let p = slean_core::rt::names::name(&["_private", "Lean", "Compiler", "LCNF", "ToImpureType"]);
+    let p = Name::num(p, lean_obj::Nat::from_u64(0));
+    let p = Name::str(p, lean_obj::LString::new("Lean"));
+    let p = Name::str(p, lean_obj::LString::new("Compiler"));
+    let p = Name::str(p, lean_obj::LString::new("LCNF"));
+    Name::str(p, lean_obj::LString::new(n))
+}
+
+fn mk_map_ext(n: &str, export: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+        private_ext_name(n),
+        AsyncMode::sync(),
+        false,
+        export,
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `builtin_initialize impureTypeExt : MapDeclarationExtension Expr ← mkMapDeclarationExtension
+/// (asyncMode := .sync)`: its `initFn`.
+pub fn init_fn_impure_type_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_map_ext("impureTypeExt", export_809789689(Obj::boxed(0)).into_obj())
+}
+
+/// `builtin_initialize impureTrivialStructureInfoExt : MapDeclarationExtension (Option
+/// TrivialStructureInfo) ← mkMapDeclarationExtension (asyncMode := .sync)`: its `initFn`.
+pub fn init_fn_impure_trivial_structure_info_ext()
+-> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_map_ext(
+        "impureTrivialStructureInfoExt",
+        export_1487298532(Obj::boxed(0)).into_obj(),
+    )
+}
+
+/// `builtin_initialize ctorLayoutExt : MapDeclarationExtension CtorLayout ←
+/// mkMapDeclarationExtension (asyncMode := .sync)`: its `initFn`.
+pub fn init_fn_ctor_layout_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_map_ext("ctorLayoutExt", export_1917064764(Obj::boxed(0)).into_obj())
+}
+
+lean_obj::import! {
+    pap fn export_809789689(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_809789689____hygCtx___hyg_2____boxed" / 3;
+    pap fn export_1487298532(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1487298532____hygCtx___hyg_2____boxed" / 3;
+    pap fn export_1917064764(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1917064764____hygCtx___hyg_2____boxed" / 3;
+}

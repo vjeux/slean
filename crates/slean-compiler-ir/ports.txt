@@ -341,6 +341,12 @@ Lean.Compiler.LCNF.CtorFieldInfo.spillDepth = compiler::lcnf::to_impure_type::ct
 Lean.Compiler.LCNF.numSpillObjs = compiler::lcnf::to_impure_type::num_spill_objs
 Lean.Compiler.LCNF.spillCtorInfo = compiler::lcnf::to_impure_type::spill_ctor_info_entry
 Lean.Compiler.LCNF.getCtorLayout = compiler::lcnf::to_impure_type::get_ctor_layout_entry
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::init_fn_impure_type_ext
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::map_decl_ext_default_export
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.1487298532._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::init_fn_impure_trivial_structure_info_ext
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1487298532._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::map_decl_ext_default_export
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::init_fn_ctor_layout_ext
+# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::map_decl_ext_default_export
 # Lean.Compiler.LCNF.ToImpure:
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = compiler::lcnf::to_impure::lit_value_impure_type
 Lean.Compiler.LCNF.lowerResultType = compiler::lcnf::to_impure::lower_result_type_entry
