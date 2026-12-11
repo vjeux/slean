@@ -169,20 +169,6 @@ lean_obj::import! {
     /// specialization of `Array.mapM`).
     fn map_fields(m: &mut lean_types::monad::MetaM<'_>, size: usize, i: usize, fields: lean_obj::Obj) -> Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> =
         "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__2"(size, i, fields, m..4);
-    /// `(n).fold (init := p) fun _ _ p => p.next s`.
-    fn next_n(s: &lean_obj::LString, n: lean_obj::Nat, p: PosRaw) -> PosRaw =
-        "l___private_Init_Data_Nat_Fold_0__Nat_foldTR_loop___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__3___redArg";
-    /// The first non-whitespace position of a slice.
-    fn skip_whitespace(slice: &lean_obj::Obj, p: lean_obj::Nat) -> lean_obj::Nat =
-        "l_String_Slice_Pos_skipWhile___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__4";
-    /// `Format.line.joinSep fields`.
-    fn join_sep(fields: lean_types::List<lean_obj::LString>, sep: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format =
-        "l_Std_Format_joinSep___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__6";
-    /// `fields.foldl (fun acc s => acc ++ "," ++ .line ++ format s) .nil`.
-    fn fold_single_line(fields: &lean_obj::LArray<lean_obj::LString>, start: usize, stop: usize, init: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format =
-        "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__7";
-    /// `panic msg` (a default `String.Slice`).
-    fn panic_slice(msg: lean_obj::LString) -> lean_obj::Obj = "l_panic___at___00Lean_Elab_Term_StructInst_mkMissingFieldsHint_spec__5";
     pap fn code_action_title_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_StructInst_mkMissingFieldsHint___lam__0___boxed" / 1;
 }
 
@@ -370,4 +356,86 @@ pub fn mk_missing_fields_hint(
 /// `mkMissingFieldsHint._lam_0`: the code action's title.
 pub fn code_action_title(_s: &lean_obj::Obj) -> lean_obj::LString {
     lean_obj::LString::new("Add missing fields")
+}
+
+// ----- `mkMissingFieldsHint`'s helpers in Rust (no compiled specializations)
+
+/// `(n).fold (init := p) fun _ _ p => p.next s`.
+fn next_n(s: &lean_obj::LString, n: lean_obj::Nat, p: PosRaw) -> PosRaw {
+    let k = n.to_u64().unwrap_or(u64::MAX);
+    let mut p = p;
+    for _ in 0..k {
+        p = raw_next(s.as_str(), &p);
+    }
+    p
+}
+
+/// `slice.skipWhile Char.isWhitespace` from the slice's start: the byte offset (from the
+/// slice's start) of its first non-whitespace character, or its length.
+fn skip_whitespace(slice: &lean_obj::Obj, _from: lean_obj::Nat) -> lean_obj::Nat {
+    let c = slice.ctor().expect("a slice");
+    let s = LString::cast_ref(c.field(0)).as_str();
+    let start = Nat::cast_ref(c.field(1)).to_u64().unwrap_or(0) as usize;
+    let stop = Nat::cast_ref(c.field(2)).to_u64().unwrap_or(0) as usize;
+    let text = s.get(start..stop).unwrap_or("");
+    // `Char.isWhitespace`: space, tab, carriage return, newline.
+    let n: usize = text
+        .chars()
+        .take_while(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n'))
+        .map(char::len_utf8)
+        .sum();
+    Nat::from_u64(n as u64)
+}
+
+/// `Format.joinSep fields sep`: the texts separated by `sep`.
+fn join_sep(
+    fields: lean_types::List<lean_obj::LString>,
+    sep: lean_types::init::data::format::basic::Format,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::containers::ListApi as _;
+    use lean_types::init::data::format::basic::Format;
+    let mut it = fields.iter();
+    let Some(first) = it.next() else {
+        return Format::nil();
+    };
+    let mut acc = Format::text(first.clone());
+    for f in it {
+        acc = Format::append(Format::append(acc, sep.clone()), Format::text(f.clone()));
+    }
+    acc
+}
+
+/// `fields.foldl (init := nil) fun acc s => acc ++ "," ++ .line ++ format s` over `[start, stop)`.
+fn fold_single_line(
+    fields: &lean_obj::LArray<lean_obj::LString>,
+    start: usize,
+    stop: usize,
+    init: lean_types::init::data::format::basic::Format,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::Format;
+    let mut acc = init;
+    for f in fields.iter().skip(start).take(stop.saturating_sub(start)) {
+        let comma = Format::append(acc, Format::text(LString::new(",")));
+        acc = Format::append(
+            Format::append(comma, Format::line()),
+            Format::text(f.clone()),
+        );
+    }
+    acc
+}
+
+/// `panic msg` with `String.Slice`'s default (`"".toSlice`).
+fn panic_slice(msg: lean_obj::LString) -> lean_obj::Obj {
+    let default = Obj::new_ctor(
+        0,
+        [
+            LString::new("").into_obj(),
+            Nat::from_u64(0).into_obj(),
+            Nat::from_u64(0).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    let inst = <lean_types::init::prelude::Inhabited<Obj> as Value>::from_obj(default);
+    lean_calls::init::prelude::panic_core(&inst, msg)
 }
