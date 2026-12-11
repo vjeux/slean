@@ -2789,28 +2789,25 @@ fn term_throw<T>(t: &mut TermM<'_>, msg: MessageData) -> R<T> {
     crate::log::throw_error(t, msg)
 }
 
-/// `forallTelescope type k` at `TermElabM`: the compiled specialization, with `k` as a closure.
+/// `forallTelescope type k` at `TermElabM` (`map2MetaM`): the binders opened by `MetaM`'s
+/// telescope (no annotation cleanup), `k` run inside it on the same term context and state cell.
 fn term_forall_telescope(
     t: &mut TermM<'_>,
     ty: lean_types::lean::expr::Expr,
-    k: impl Fn(
+    k: impl FnOnce(
         &mut TermM<'_>,
         LArray<lean_types::lean::expr::Expr>,
         lean_types::lean::expr::Expr,
-    ) -> R<Obj>
-    + Send
-    + Sync
-    + 'static,
+    ) -> R<Obj>,
 ) -> R<Obj> {
-    let clo = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-        2,
-        move |t, args| {
-            let xs = LArray::<lean_types::lean::expr::Expr>::cast_ref(&args[0]).clone();
-            let b = lean_types::lean::expr::Expr::cast_ref(&args[1]).clone();
-            k(t, xs, b).map_err(|e| e.into_obj())
-        },
-    );
-    c::term_forall_telescope_gen_wrapper(t, ty, clo.into_obj(), false)
+    use lean_obj::monad::MonadHandle as _;
+    use slean_meta::basic::MetaOps as _;
+    let ctx = t.ctx().clone();
+    let r = t.state_ref();
+    t.inner_mut().forall_telescope(ty, false, |mm, xs, b| {
+        let xs = LArray::from_vec(xs.to_vec());
+        lean_obj::monad::Layer::with_state_ref(&ctx, &r, mm.reborrow(), |t| k(t, xs, b))
+    })
 }
 
 /// `elementViews`: the view of each kind of document element, with a description of the element.
