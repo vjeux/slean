@@ -319,6 +319,27 @@ mod tests {
         assert_eq!(live["l_M_b"], "called by l_M_a");
     }
 
+    /// spec 040 FR33: the code of a declaration a `# unreferenced` line marks dead keeps nothing
+    /// alive in other modules: its symbol is in the marked set, an active entry's is not
+    /// (positive control: an unmarked root has none).
+    #[test]
+    fn marked_declarations_are_read_from_unreferenced_lines() {
+        use super::marked_symbols;
+        let root = std::env::temp_dir().join(format!("refscan-marked-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("crates/x")).unwrap();
+        std::fs::write(
+            root.join("crates/x/ports.txt"),
+            "Lean.A.f = a::f\n# unreferenced (oracle refscan abc: no reference): _private.Lean.M.0.Lean.g\n",
+        )
+        .unwrap();
+        let marked = marked_symbols(&root);
+        assert!(marked.contains("l___private_Lean_M_0__Lean_g"));
+        assert!(!marked.contains("l_Lean_A_f"));
+        std::fs::write(root.join("crates/x/ports.txt"), "Lean.A.f = a::f\n").unwrap();
+        assert!(marked_symbols(&root).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// spec 040 FR33: a declaration's own parts and declarations are no references; a call from
     /// another function is (positive control: removing the caller leaves none).
     #[test]
@@ -380,6 +401,29 @@ pub fn owner_symbols(func: &str) -> Vec<String> {
 }
 
 /// The C symbols of every On entry in the crates' ports.txt files.
+/// The C symbols of the declarations a `# unreferenced (…): NAME` line marks dead: their code is
+/// dead by that claim (which `--verify` re-judges), so its references keep nothing alive in other
+/// modules (kernel, Dec 11: DenoteExpr's dead denoteIneq kept Linear.Util's getLeFn live).
+fn marked_symbols(root: &Path) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+            continue;
+        };
+        for l in text.lines().map(str::trim) {
+            if let Some(rest) = l.strip_prefix("# unreferenced (")
+                && let Some((_, name)) = rest.split_once("): ")
+            {
+                out.insert(c_symbol(name.trim()));
+            }
+        }
+    }
+    out
+}
+
 fn on_symbols(root: &Path) -> std::collections::HashSet<String> {
     let mut out = std::collections::HashSet::new();
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
@@ -665,6 +709,7 @@ fn run_module(
         }
     }
     let on = on_symbols(root);
+    let marked = marked_symbols(root);
     // Outside references, with the referencing function, from code that is not itself dead: a
     // function whose code belongs to an On declaration (its specializations included) is replaced
     // by Rust, so what it calls is not referenced through it (elaborator core, Dec 10:
@@ -680,7 +725,10 @@ fn run_module(
         // Each reference from another file's function or static data, unless that code is On
         // (its symbol or its declaration: an On lambda counts, kernel Dec 10).
         for (current, refs) in module_nodes(&t) {
-            if on.contains(&current) || on.contains(&code_owner(&current)) {
+            if on.contains(&current)
+                || on.contains(&code_owner(&current))
+                || marked.contains(&code_owner(&current))
+            {
                 continue;
             }
             for tok in &refs {
@@ -842,6 +890,7 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
         }
     }
     let on = on_symbols(root);
+    let marked = marked_symbols(root);
     let mut rs = vec![];
     rust_files(&root.join("crates"), &mut rs);
     let rust: HashSet<String> = rs
@@ -884,7 +933,10 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
                 continue;
             }
             for (current, refs) in nodes {
-                if on.contains(current) || on.contains(&code_owner(current)) {
+                if on.contains(current)
+                    || on.contains(&code_owner(current))
+                    || marked.contains(&code_owner(current))
+                {
                     continue;
                 }
                 for tok in refs {

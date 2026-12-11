@@ -5,13 +5,15 @@
 
 use std::collections::BTreeMap;
 
-pub const USAGE: &str = "  perf-ports [--on] [--root DIR]
+pub const USAGE: &str = "  perf-ports [--on [--all-held]] [--root DIR]
       The ports.txt entries off only for performance: commented with a measured reason
       (`# compiled (hot accessor ...): `, `# pending (net loss while callers are compiled ...): `,
       or a pending reason quoting an instruction count such as `+19.6 G instructions`), counted
       per crate beside the pending entries not gated yet and the drafts. --on rewrites them to
       active entries in place (for the all-Rust finish-line build; regenerate the exports after
-      it with `cargo xtask abi-gen --exports`). --root: the checkout (default this one).
+      it with `cargo xtask abi-gen --exports`); --all-held also switches the pending ones on (the
+      finish line links no originals, so a held entry's original is a stub anyway). --root: the
+      checkout (default this one).
 ";
 
 /// How a commented ports.txt line stands.
@@ -71,6 +73,10 @@ pub fn classify(line: &str) -> Option<(Off, &str)> {
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let on = args.iter().any(|a| a == "--on");
+    // --all-held: with --on, the pending entries (not gated yet, held for Mathlib, init!, …) too:
+    // the all-Rust finish line links no originals, so a held entry's original is a stub anyway
+    // (elaborator core's instBEqNamePart globals, pending, kept the startup stub, Dec 11).
+    let all_held = args.iter().any(|a| a == "--all-held");
     let root = args
         .iter()
         .position(|a| a == "--root")
@@ -81,6 +87,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let (active, _) = crate::remaining::port_entries(&root);
     let mut stale = 0;
     let mut perf_names: Vec<String> = vec![];
+    // Pending names switched on so far (one entry per declaration: copies in two crates).
+    let mut switched: std::collections::HashSet<String> = Default::default();
     // crate -> (perf, pending, draft)
     let mut counts: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
     let dirs = std::fs::read_dir(root.join("crates")).map_err(|e| e.to_string())?;
@@ -105,6 +113,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     counts.entry(name.clone()).or_default().0 += 1;
                     if let Some((l, _)) = entry.split_once('=') {
                         perf_names.push(crate::port_context::display_name(l.trim()).to_string());
+                        switched.insert(crate::port_context::display_name(l.trim()).to_string());
                     }
                     if on {
                         out.push_str(entry.trim_end());
@@ -113,7 +122,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         continue;
                     }
                 }
-                Some((Off::Pending, _)) => counts.entry(name.clone()).or_default().1 += 1,
+                Some((Off::Pending, entry)) => {
+                    counts.entry(name.clone()).or_default().1 += 1;
+                    let named_active = entry.split_once('=').is_some_and(|(l, _)| {
+                        active.contains(crate::port_context::display_name(l.trim()))
+                    });
+                    let first = entry.split_once('=').is_some_and(|(l, _)| {
+                        switched.insert(crate::port_context::display_name(l.trim()).to_string())
+                    });
+                    if on && all_held && !named_active && first {
+                        out.push_str(entry.trim_end());
+                        out.push('\n');
+                        changed = true;
+                        continue;
+                    }
+                }
                 Some((Off::Draft, _)) => counts.entry(name.clone()).or_default().2 += 1,
                 None => {}
             }
