@@ -424,3 +424,17 @@ pub mod pass_entries {
         lean_calls::init::prelude::panic_core(inst, LString::new(&msg))
     }
 }
+
+/// Port entries of src/Lean/Compiler/LCNF/PassManager.lean's phase order.
+pub mod phase_order_entries {
+    use super::*;
+
+    /// `instance : Decidable (p1 < p2) := Nat.decLt p1.toNat p2.toNat`.
+    pub fn inst_decidable_lt_phase(p1: Phase, p2: Phase) -> bool {
+        (p1 as u8) < (p2 as u8)
+    }
+    /// `instance : Decidable (p1 ≤ p2) := Nat.decLe p1.toNat p2.toNat`.
+    pub fn inst_decidable_le_phase(p1: Phase, p2: Phase) -> bool {
+        (p1 as u8) <= (p2 as u8)
+    }
+}
