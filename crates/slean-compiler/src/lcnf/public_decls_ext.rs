@@ -54,6 +54,29 @@ pub(crate) fn decl_set_contains(env: &LeanEnvironment, e: &EnvExtension<Obj>, n:
     name_set_contains(&set, n)
 }
 
+/// `ext.modifyState env f` for an untyped `EnvExtension` (`EnvExtension.modifyState` with its
+/// defaults: the extension's `asyncMode`, no `asyncDecl`, the writes logged): an unlogged
+/// write panics as Lean's does, then `modifyStateCore`.
+pub(crate) fn env_ext_modify_state(
+    env: LeanEnvironment,
+    e: &EnvExtension<Obj>,
+    f: Closure,
+) -> LeanEnvironment {
+    let env = if e.log_writes() {
+        panic_unlogged_write(e.clone(), &env)
+    } else {
+        env
+    };
+    modify_state_core(
+        e.clone(),
+        env,
+        f.into_obj(),
+        e.async_mode(),
+        Name::anonymous(),
+        true,
+    )
+}
+
 /// `ext.modifyState env fun s => (n :: s.1, s.2.insert n)` for an ordered declaration set.
 pub(crate) fn decl_set_insert(
     env: LeanEnvironment,
@@ -69,19 +92,7 @@ pub(crate) fn decl_set_insert(
         lean_types::Prod::<lean_types::List<Name>, Obj>::new(names, name_set_insert(snd, n.clone()))
             .into_obj()
     });
-    let env = if e.log_writes() {
-        panic_unlogged_write(e.clone(), &env)
-    } else {
-        env
-    };
-    modify_state_core(
-        e.clone(),
-        env,
-        f.into_obj(),
-        e.async_mode(),
-        Name::anonymous(),
-        true,
-    )
+    env_ext_modify_state(env, e, f)
 }
 
 /// `isDeclPublic env declName`.
