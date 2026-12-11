@@ -2004,3 +2004,6 @@ Lean.Elab.isIncrementalElab._redArg = term::elab_term::is_incremental_elab_red_a
 Lean.Elab.isIncrementalElab = term::elab_term::is_incremental_elab_entry
 Lean.Elab.toAttributeKind = attributes::to_attribute_kind
 Lean.Elab.instToFormatAttribute._lam_0 = attributes::inst_to_format_attribute_format
+_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.addDeprecatedArgEntry = deprecated_arg::add_deprecated_arg_entry
+Lean.Elab.findDeprecatedArg? = deprecated_arg::find_deprecated_arg_q
+Lean.Elab.formatDeprecatedArgMsg = deprecated_arg::format_deprecated_arg_msg

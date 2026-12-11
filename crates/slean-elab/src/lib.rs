@@ -113,6 +113,7 @@ pub mod quotation {
     pub mod util;
 }
 pub mod attributes;
+pub mod deprecated_arg;
 pub mod rec_app_syntax;
 pub mod struct_inst;
 pub mod syntax;

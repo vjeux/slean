@@ -961,3 +961,4 @@ Lean.Elab.Declaration
 LeanExport
 LeanExport.Basic
 LeanExport.Parse
+Lean.Elab.DeprecatedArg

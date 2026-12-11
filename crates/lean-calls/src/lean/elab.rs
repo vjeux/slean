@@ -17,6 +17,7 @@ pub mod decl_util;
 pub mod declaration;
 pub mod declaration_range;
 pub mod def_view;
+pub mod deprecated_arg;
 pub mod deprecated_syntax;
 pub mod deriving;
 pub mod r#do;
