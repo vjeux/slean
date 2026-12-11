@@ -679,3 +679,63 @@ pub fn mvar_override(id: LevelMVarId) -> Level {
     let data = lean_calls::lean::level::mk_data(h, nat(0), true, false);
     ctor_level(5, [id.into_obj()], data)
 }
+
+// ----- updateSucc!Impl, updateMax!Impl, updateIMax!Impl (Lean/Level.lean) -----
+
+fn level_panic(msg: &str) -> Level {
+    lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(Level::zero()),
+        lean_obj::LString::new(msg),
+    )
+}
+
+/// `updateSucc!Impl lvl newLvl` (private, `updateSucc!`'s implementation): `lvl` itself when its
+/// argument is `newLvl` (pointer equality), else `mkLevelSucc newLvl`; a non-successor panics.
+pub fn update_succ_bang_impl(lvl: &Level, new_lvl: Level) -> Level {
+    match lvl.view() {
+        LevelView::Succ { a0: l } => {
+            if l.as_obj().ptr_eq(new_lvl.as_obj()) {
+                lvl.clone()
+            } else {
+                Level::succ(new_lvl)
+            }
+        }
+        _ => level_panic(
+            "PANIC at _private.Lean.Level.0.Lean.Level.updateSucc!Impl Lean.Level:566:14: succ level expected",
+        ),
+    }
+}
+
+/// `updateMax!Impl lvl newLhs newRhs`: `simpLevelMax' newLhs newRhs lvl` when both arguments are
+/// unchanged (pointer equality), else `mkLevelMax' newLhs newRhs`; a non-`max` panics.
+pub fn update_max_bang_impl(lvl: &Level, new_lhs: Level, new_rhs: Level) -> Level {
+    match lvl.view() {
+        LevelView::Max { a0: l, a1: r } => {
+            if l.as_obj().ptr_eq(new_lhs.as_obj()) && r.as_obj().ptr_eq(new_rhs.as_obj()) {
+                simp_level_max_prime(&new_lhs, &new_rhs, lvl)
+            } else {
+                mk_level_max_prime(new_lhs, new_rhs)
+            }
+        }
+        _ => level_panic(
+            "PANIC at _private.Lean.Level.0.Lean.Level.updateMax!Impl Lean.Level:577:19: max level expected",
+        ),
+    }
+}
+
+/// `updateIMax!Impl lvl newLhs newRhs`: `simpLevelIMax' newLhs newRhs lvl` when both arguments
+/// are unchanged (pointer equality), else `mkLevelIMax' newLhs newRhs`; a non-`imax` panics.
+pub fn update_imax_bang_impl(lvl: &Level, new_lhs: Level, new_rhs: Level) -> Level {
+    match lvl.view() {
+        LevelView::Imax { a0: l, a1: r } => {
+            if l.as_obj().ptr_eq(new_lhs.as_obj()) && r.as_obj().ptr_eq(new_rhs.as_obj()) {
+                simp_level_imax_prime(new_lhs, new_rhs, lvl)
+            } else {
+                mk_level_imax_prime(new_lhs, new_rhs)
+            }
+        }
+        _ => level_panic(
+            "PANIC at _private.Lean.Level.0.Lean.Level.updateIMax!Impl Lean.Level:588:20: imax level expected",
+        ),
+    }
+}
