@@ -1432,40 +1432,64 @@ pub fn core_m_to_io(
     lean_types::init::system::io_error::Error,
 > {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
-    use lean_types::lean::data::options::OptionApi;
     let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
+    core_m_run(x, ctx.with_to_cold(cold), s).map_err(|e| core_exception_to_io_error(e.into_obj()))
+}
+
+/// `CoreM.toIO' x ctx s`: [`core_m_to_io`]'s value.
+pub fn core_m_to_io_prime(
+    x: Obj,
+    ctx: Context,
+    s: lean_types::lean::core_m::State,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    core_m_to_io(x, ctx, s).map(|p| p.fst().clone())
+}
+
+/// `withConsistentCtx x` (private) on `CoreM`'s context and state reference: the inherited trace
+/// options read afresh, then `withOptions id x` (the options' derived fields and the kernel's
+/// diagnostics made consistent with them).
+pub(crate) fn with_consistent_ctx_raw(x: &Obj, ctx: Context, st: &Obj) -> Obj {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let cold = ctx.to_cold().clone().with_inherited_trace_options(
+        lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
+    );
+    let ctx = ctx.with_to_cold(cold);
+    let id = lean_obj::closure::Closure::from_fn(1, |mut args| args.remove(0));
+    crate::globals::core_with_options_l(id.into_obj(), x.clone(), ctx.as_obj(), st)
+}
+
+/// `withConsistentCtx x`.
+pub fn with_consistent_ctx(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
+    let st = m.state_ref().as_obj().clone();
+    let ctx = m.ctx().clone();
+    lean_obj::closure::decode_est_out(with_consistent_ctx_raw(&x, ctx, &st))
+        .map_err(Exception::from_obj)
+}
+
+/// `CoreM.run x ctx s`: `withConsistentCtx x` under `ctx` on a fresh reference to `s`, its value
+/// and final state.
+pub fn core_m_run(
+    x: Obj,
+    ctx: Context,
+    s: lean_types::lean::core_m::State,
+) -> CoreResult<lean_types::Prod<Obj, lean_types::lean::core_m::State>> {
     let st =
         lean_obj::monad::LeanRef::<Obj>::new(st_mk_ref_c(s.into_obj())).expect("the state ref");
-    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
-    let cold = ctx.to_cold().clone();
-    let opts = cold.options().clone();
-    let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let max_rec = slean_data::data::options::get_nat(
-        &opts,
-        rec_decl.name(),
-        rec_decl.def_value().to_u64().unwrap_or(512),
-    );
-    let flags = lean_calls::lean::core_m::of_options(&opts);
-    let cold = cold
-        .with_init_heartbeats(hb)
-        .with_inherited_trace_options(
-            lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
-        )
-        .with_max_rec_depth(max_rec);
-    let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
-    core_sync_diag(&st, flags);
-    let r = lean_obj::closure::Closure::cast_ref(&x).apply3(
-        ctx.into_obj(),
-        st.as_obj().clone(),
-        Obj::boxed(0),
-    );
-    match lean_obj::closure::decode_est_out(r) {
-        Ok(a) => Ok(lean_types::Prod::new(
-            a,
-            lean_types::lean::core_m::State::from_obj(st.get()),
-        )),
-        Err(e) => Err(core_exception_to_io_error(e)),
-    }
+    let r = with_consistent_ctx_raw(&x, ctx, st.as_obj());
+    lean_obj::closure::decode_est_out(r)
+        .map(|a| lean_types::Prod::new(a, lean_types::lean::core_m::State::from_obj(st.get())))
+        .map_err(Exception::from_obj)
+}
+
+/// `CoreM.run' x ctx s`: [`core_m_run`]'s value.
+pub fn core_m_run_prime(
+    x: Obj,
+    ctx: Context,
+    s: lean_types::lean::core_m::State,
+) -> CoreResult<Obj> {
+    core_m_run(x, ctx, s).map(|p| p.fst().clone())
 }
 
 // ----- `liftIOCore`, `Core.tryCatch`, `Core.tryCatchRuntimeEx` (Lean source: src/Lean/CoreM.lean) -----

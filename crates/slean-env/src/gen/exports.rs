@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 597f5a558603586f
+//! ports.txt fingerprint: 389a686bac36b91f
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -468,18 +468,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Util_RecDepth, runtime_initialize_Lean_ResolveName, runtime_initialize_Lean_Language_Basic, runtime_initialize_Init_While, runtime_initialize_Lean_Compiler_NoncomputableAttr] meta [];
     forward [
-        l_Lean_Core_CoreM_run(O, O, O, O) -> O; // Lean.Core.CoreM.run def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_Core_CoreM_run___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.run (boxed)
-        l_Lean_Core_CoreM_run___redArg(O, O, O) -> O; // Lean.Core.CoreM.run._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_Core_CoreM_run___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.run._redArg (boxed)
-        l_Lean_Core_CoreM_run_x27(O, O, O, O) -> O; // Lean.Core.CoreM.run' def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_Core_CoreM_run_x27___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.run' (boxed)
-        l_Lean_Core_CoreM_run_x27___redArg(O, O, O) -> O; // Lean.Core.CoreM.run'._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_Core_CoreM_run_x27___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.run'._redArg (boxed)
-        l_Lean_Core_CoreM_toIO_x27(O, O, O, O) -> O; // Lean.Core.CoreM.toIO' def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_Core_CoreM_toIO_x27___boxed(O, O, O, O, O) -> O; // Lean.Core.CoreM.toIO' (boxed)
-        l_Lean_Core_CoreM_toIO_x27___redArg(O, O, O) -> O; // Lean.Core.CoreM.toIO'._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_Core_CoreM_toIO_x27___redArg___boxed(O, O, O, O) -> O; // Lean.Core.CoreM.toIO'._redArg (boxed)
         l_Lean_Core_SavedState_restore(O, O, O) -> O; // Lean.Core.SavedState.restore def (@& Object, @& Object, @& TObject, Void) : Object
         l_Lean_Core_SavedState_restore___boxed(O, O, O, O) -> O; // Lean.Core.SavedState.restore (boxed)
         l_Lean_Core_SavedState_restore___redArg(O, O) -> O; // Lean.Core.SavedState.restore._redArg def (@& Object, @& TObject, Void) : Object
@@ -543,26 +531,6 @@ lean_obj::export! {
         l_Lean_Core_withIncRecDepth___redArg(O, O, O) -> O; // Lean.Core.withIncRecDepth._redArg def (Object, Object, TObject) : TObject
         l_Lean_DeclNameGenerator_next(O) -> O; // Lean.DeclNameGenerator.next def (Object) : Object
         l_Lean_DeclNameGenerator_ofPrefix(O) -> O; // Lean.DeclNameGenerator.ofPrefix def (TObject) : Object
-        l_Lean_OptionFlags_diag(u16) -> u8; // Lean.OptionFlags.diag def (UInt16) : UInt8
-        l_Lean_OptionFlags_diag___boxed(O) -> O; // Lean.OptionFlags.diag (boxed)
-        l_Lean_OptionFlags_implicitBump(u16) -> u8; // Lean.OptionFlags.implicitBump def (UInt16) : UInt8
-        l_Lean_OptionFlags_implicitBump___boxed(O) -> O; // Lean.OptionFlags.implicitBump (boxed)
-        l_Lean_OptionFlags_lazyProjDelta(u16) -> u8; // Lean.OptionFlags.lazyProjDelta def (UInt16) : UInt8
-        l_Lean_OptionFlags_lazyProjDelta___boxed(O) -> O; // Lean.OptionFlags.lazyProjDelta (boxed)
-        l_Lean_OptionFlags_lazyWhnfCore(u16) -> u8; // Lean.OptionFlags.lazyWhnfCore def (UInt16) : UInt8
-        l_Lean_OptionFlags_lazyWhnfCore___boxed(O) -> O; // Lean.OptionFlags.lazyWhnfCore (boxed)
-        l_Lean_OptionFlags_reducibleClassField(u16) -> u8; // Lean.OptionFlags.reducibleClassField def (UInt16) : UInt8
-        l_Lean_OptionFlags_reducibleClassField___boxed(O) -> O; // Lean.OptionFlags.reducibleClassField (boxed)
-        l_Lean_OptionFlags_respectTransparency(u16) -> u8; // Lean.OptionFlags.respectTransparency def (UInt16) : UInt8
-        l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes(u16) -> u8; // Lean.OptionFlags.respectTransparencyInstanceSearchTypes def (UInt16) : UInt8
-        l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes___boxed(O) -> O; // Lean.OptionFlags.respectTransparencyInstanceSearchTypes (boxed)
-        l_Lean_OptionFlags_respectTransparencyTypes(u16) -> u8; // Lean.OptionFlags.respectTransparencyTypes def (UInt16) : UInt8
-        l_Lean_OptionFlags_respectTransparencyTypes___boxed(O) -> O; // Lean.OptionFlags.respectTransparencyTypes (boxed)
-        l_Lean_OptionFlags_respectTransparency___boxed(O) -> O; // Lean.OptionFlags.respectTransparency (boxed)
-        l_Lean_OptionFlags_smartUnfolding(u16) -> u8; // Lean.OptionFlags.smartUnfolding def (UInt16) : UInt8
-        l_Lean_OptionFlags_smartUnfolding___boxed(O) -> O; // Lean.OptionFlags.smartUnfolding (boxed)
-        l_Lean_OptionFlags_throwOnStuckAfterApp(u16) -> u8; // Lean.OptionFlags.throwOnStuckAfterApp def (UInt16) : UInt8
-        l_Lean_OptionFlags_throwOnStuckAfterApp___boxed(O) -> O; // Lean.OptionFlags.throwOnStuckAfterApp (boxed)
         l_Lean_catchInternalId(O, O, O, O, O, O, O) -> O; // Lean.catchInternalId def (Erased, Erased, @& Object, Object, TObject, TObject, TObject) : TObject
         l_Lean_catchInternalId___boxed(O, O, O, O, O, O, O) -> O; // Lean.catchInternalId (boxed)
         l_Lean_catchInternalId___redArg(O, O, O, O) -> O; // Lean.catchInternalId._redArg def (Object, TObject, TObject, TObject) : TObject
@@ -605,6 +573,10 @@ lean_obj::export! {
     aliases [l_Lean_instBEqOptionFlags, l_Lean_instHashableOptionFlags, l_Lean_instInhabitedDeclNameGenerator, l_Lean_instInhabitedDeclNameGenerator_default];
     globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_instAddMessageContextCoreM, l_Lean_Core_instInhabitedCache, l_Lean_Core_instInhabitedCache_default, l_Lean_Core_instMonadCoreM, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_instInhabitedRecordedDeps, l_Lean_instInhabitedRecordedDeps_default, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats];
     scalar_globals [l_Lean_instInhabitedOptionFlags: u16, l_Lean_instInhabitedOptionFlags_default: u16];
+    port "_private.Lean.CoreM.0.Lean.DeclNameGenerator.idxs" = crate::core_m::decl_name_gen_idxs {
+        fn l___private_Lean_CoreM_0__Lean_DeclNameGenerator_idxs(x0: &lean_types::lean::core_m::DeclNameGenerator) -> lean_types::List<lean_obj::Nat>;
+        boxed l___private_Lean_CoreM_0__Lean_DeclNameGenerator_idxs___boxed;
+    }
     port "Lean.DeclNameGenerator.mkChild" = crate::core_m::decl_name_gen_mk_child {
         fn l_Lean_DeclNameGenerator_mkChild(x0: lean_types::lean::core_m::DeclNameGenerator) -> lean_types::Prod<lean_types::lean::core_m::DeclNameGenerator, lean_types::lean::core_m::DeclNameGenerator>;
     }
@@ -619,6 +591,50 @@ lean_obj::export! {
     port "Lean.OptionFlags.ofOptions" = crate::core_m::option_flags_of_options {
         fn l_Lean_OptionFlags_ofOptions(x0: &lean_types::lean::data::options::Options) -> u16;
         boxed l_Lean_OptionFlags_ofOptions___boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.OptionFlags.flag" = crate::core_m::option_flags_flag {
+        fn l___private_Lean_CoreM_0__Lean_OptionFlags_flag(x0: bool, x1: u16) -> u16;
+        boxed l___private_Lean_CoreM_0__Lean_OptionFlags_flag___boxed;
+    }
+    port "Lean.OptionFlags.respectTransparency" = crate::core_m::option_flags_respect_transparency {
+        fn l_Lean_OptionFlags_respectTransparency(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_respectTransparency___boxed;
+    }
+    port "Lean.OptionFlags.respectTransparencyTypes" = crate::core_m::option_flags_respect_transparency_types {
+        fn l_Lean_OptionFlags_respectTransparencyTypes(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_respectTransparencyTypes___boxed;
+    }
+    port "Lean.OptionFlags.respectTransparencyInstanceSearchTypes" = crate::core_m::option_flags_respect_transparency_instance_search_types {
+        fn l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes___boxed;
+    }
+    port "Lean.OptionFlags.implicitBump" = crate::core_m::option_flags_implicit_bump {
+        fn l_Lean_OptionFlags_implicitBump(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_implicitBump___boxed;
+    }
+    port "Lean.OptionFlags.reducibleClassField" = crate::core_m::option_flags_reducible_class_field {
+        fn l_Lean_OptionFlags_reducibleClassField(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_reducibleClassField___boxed;
+    }
+    port "Lean.OptionFlags.lazyProjDelta" = crate::core_m::option_flags_lazy_proj_delta {
+        fn l_Lean_OptionFlags_lazyProjDelta(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_lazyProjDelta___boxed;
+    }
+    port "Lean.OptionFlags.lazyWhnfCore" = crate::core_m::option_flags_lazy_whnf_core {
+        fn l_Lean_OptionFlags_lazyWhnfCore(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_lazyWhnfCore___boxed;
+    }
+    port "Lean.OptionFlags.smartUnfolding" = crate::core_m::option_flags_smart_unfolding {
+        fn l_Lean_OptionFlags_smartUnfolding(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_smartUnfolding___boxed;
+    }
+    port "Lean.OptionFlags.throwOnStuckAfterApp" = crate::core_m::option_flags_throw_on_stuck_after_app {
+        fn l_Lean_OptionFlags_throwOnStuckAfterApp(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_throwOnStuckAfterApp___boxed;
+    }
+    port "Lean.OptionFlags.diag" = crate::core_m::option_flags_diag {
+        fn l_Lean_OptionFlags_diag(x0: u16) -> bool;
+        boxed l_Lean_OptionFlags_diag___boxed;
     }
     port "Lean.Exception.isMaxHeartbeat" = crate::core_m::is_max_heartbeat {
         fn l_Lean_Exception_isMaxHeartbeat(x0: lean_types::lean::exception::Exception) -> bool;
@@ -798,6 +814,26 @@ lean_obj::export! {
         fn l_Lean_Core_CoreM_toIO(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::core_m::State, x4: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::core_m::State>;
         boxed l_Lean_Core_CoreM_toIO___boxed;
         red_arg l_Lean_Core_CoreM_toIO___redArg(x1, x2, x3, void) boxed l_Lean_Core_CoreM_toIO___redArg___boxed;
+    }
+    port "Lean.Core.CoreM.toIO'" = crate::core_m_ops::core_m_to_io_prime {
+        fn l_Lean_Core_CoreM_toIO_x27(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::core_m::State, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Core_CoreM_toIO_x27___boxed;
+        red_arg l_Lean_Core_CoreM_toIO_x27___redArg(x1, x2, x3, void) boxed l_Lean_Core_CoreM_toIO_x27___redArg___boxed;
+    }
+    port "Lean.Core.CoreM.run" = crate::core_m_ops::core_m_run {
+        fn l_Lean_Core_CoreM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::core_m::State, x4: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::core_m::State>;
+        boxed l_Lean_Core_CoreM_run___boxed;
+        red_arg l_Lean_Core_CoreM_run___redArg(x1, x2, x3, void) boxed l_Lean_Core_CoreM_run___redArg___boxed;
+    }
+    port "Lean.Core.CoreM.run'" = crate::core_m_ops::core_m_run_prime {
+        fn l_Lean_Core_CoreM_run_x27(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::core_m::Context, x3: lean_types::lean::core_m::State, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Core_CoreM_run_x27___boxed;
+        red_arg l_Lean_Core_CoreM_run_x27___redArg(x1, x2, x3, void) boxed l_Lean_Core_CoreM_run_x27___redArg___boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.Core.withConsistentCtx" = crate::core_m_ops::with_consistent_ctx {
+        fn l___private_Lean_CoreM_0__Lean_Core_withConsistentCtx(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_CoreM_0__Lean_Core_withConsistentCtx___boxed;
+        red_arg l___private_Lean_CoreM_0__Lean_Core_withConsistentCtx___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l___private_Lean_CoreM_0__Lean_Core_withConsistentCtx___redArg___boxed;
     }
     port "Lean.Core.mkSnapshot?" = crate::core_m_ops::mk_snapshot_q {
         fn l_Lean_Core_mkSnapshot_x3f(x0: lean_obj::LString, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::core_m::State, x3: lean_obj::LString, x4: void) -> lean_types::Option<lean_types::lean::language::basic::SnapshotTree>;
