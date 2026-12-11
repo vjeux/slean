@@ -140,7 +140,7 @@ fn with_app_arg_o(monad: Obj, reader: Obj, wr: Obj, x: Obj) -> Obj {
 
 lean_obj::import! {
     /// `Meta.inferType e` as a `MetaM` action.
-    pap fn infer_type_pap(e: Expr) -> Closure = "lean_infer_type" / 6;
+    pap fn infer_type_pap(e: Expr) -> Closure = "l_Lean_Meta_inferType___boxed" / 6;
 }
 
 /// `withType x`: `descend (← Meta.inferType (← getExpr)) Pos.typeCoord x`, the type computed in
