@@ -844,6 +844,15 @@ _private.Lean.Widget.Commands.0.Lean.Widget.elabWidgetInstanceSpecAux = widget::
 Lean.Widget.elabWidgetInstanceSpec = widget::commands::elab_widget_instance_spec
 Lean.Widget.elabShowPanelWidgetsCmd = widget::commands::elab_show_panel_widgets_cmd
 Lean.Widget.elabWidgetCmd = widget::commands::elab_widget_cmd
+# Lean.Widget.Basic: the derived TypeName instances and their instImpl constants.
+Lean.Widget.instTypeNameInfoWithCtx = widget::basic::inst_type_name_info_with_ctx
+Lean.Widget.instImpl._@.Lean.Widget.Basic.2038268869._hygCtx._hyg.3 = widget::basic::inst_type_name_info_with_ctx
+Lean.Widget.instTypeNameLocalContext = widget::basic::inst_type_name_local_context
+Lean.Widget.instImpl._@.Lean.Widget.Basic.4075166457._hygCtx._hyg.3 = widget::basic::inst_type_name_local_context
+Lean.Widget.instTypeNameContextInfo = widget::basic::inst_type_name_context_info
+Lean.Widget.instImpl._@.Lean.Widget.Basic.2318528980._hygCtx._hyg.3 = widget::basic::inst_type_name_context_info
+Lean.Widget.instTypeNameTermInfo = widget::basic::inst_type_name_term_info
+Lean.Widget.instImpl._@.Lean.Widget.Basic.173954553._hygCtx._hyg.3 = widget::basic::inst_type_name_term_info
 Lean.Server.FileWorker.computeDotQuery? = server::code_actions::unknown_identifier::exports::compute_dot_query_q
 Lean.Server.FileWorker.computeDotIdQuery? = server::code_actions::unknown_identifier::exports::compute_dot_id_query_q
 Lean.Server.FileWorker.computeQueries = server::code_actions::unknown_identifier::exports::compute_queries
