@@ -677,3 +677,45 @@ pub fn inst_decode_toml_string() -> Obj {
 pub fn inst_decode_toml_file_path_lam_0(v: Obj, es: Obj) -> Obj {
     decode_string(v, Errors::from_obj(es)).into_obj()
 }
+
+// ----- The `DecodeToml` instances built from paps
+
+lean_obj::import! {
+    pap fn estate_pure_pap(e1: Obj, e2: Obj, e3: Obj) -> lean_obj::closure::Closure = "l_EStateM_pure" / 5;
+    pap fn decode_table_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeTable" / 2;
+    pap fn decode_array_pap(e1: Obj, inst: Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeArray" / 4;
+    pap fn decode_name_map_k_pap(inst: Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_Table_instDecodeTomlNameMap___redArg___lam__0" / 3;
+    fn decode_table_c(v: Obj, s: Obj) -> Obj = "l_Lake_Toml_Value_decodeTable";
+    fn decode_name_map_c(inst: Obj, t: Obj, s: Obj) -> Obj = "l_Lake_Toml_Table_decodeNameMap___redArg";
+}
+
+/// `instance : DecodeToml Value := ⟨pure⟩` (private).
+pub fn inst_decode_toml_value() -> Obj {
+    estate_pure_pap(Obj::boxed(0), Obj::boxed(0), Obj::boxed(0)).into_obj()
+}
+
+/// `instance : DecodeToml Table := ⟨Value.decodeTable⟩` (private).
+pub fn inst_decode_toml_table() -> Obj {
+    decode_table_pap().into_obj()
+}
+
+/// `instance [DecodeToml α] : DecodeToml (Array α) := ⟨Value.decodeArray⟩`.
+pub fn inst_decode_toml_array(inst: Obj) -> Obj {
+    decode_array_pap(Obj::boxed(0), inst).into_obj()
+}
+
+/// `instance [DecodeToml α] : DecodeToml (NameMap α)`: the value as a table, then its entries.
+pub fn inst_decode_toml_name_map(inst: Obj) -> Obj {
+    decode_name_map_k_pap(inst).into_obj()
+}
+
+/// Its decoder: `decodeNameMap (← v.decodeTable)`.
+pub fn inst_decode_toml_name_map_lam_0(inst: Obj, v: Obj, s: Obj) -> Obj {
+    let r = decode_table_c(v, s);
+    let c = r.ctor().expect("an EStateM.Result");
+    if c.tag() == 0 {
+        decode_name_map_c(inst, c.field(0).clone(), c.field(1).clone())
+    } else {
+        r
+    }
+}

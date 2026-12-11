@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2cc80665d15e5af5
+//! ports.txt fingerprint: b02e80d73aa6a9f5
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14393,6 +14393,23 @@ lean_obj::export! {
     port "Lake.loadLakeConfig" = crate::load::toml::load_lake_config {
         fn l_Lake_loadLakeConfig(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lake_loadLakeConfig___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_toml_decode_pending;
+    global l___private_Lake_Toml_Decode_0__Lake_Toml_instDecodeTomlValue = crate::toml::decode::inst_decode_toml_value;
+    global l___private_Lake_Toml_Decode_0__Lake_Toml_Value_instDecodeTomlTable = crate::toml::decode::inst_decode_toml_table;
+    port "Lake.Toml.Value.instDecodeTomlArray" = crate::toml::decode::inst_decode_toml_array {
+        fn l_Lake_Toml_Value_instDecodeTomlArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_Toml_Value_instDecodeTomlArray___redArg(x1);
+    }
+    port "Lake.Toml.Table.instDecodeTomlNameMap" = crate::toml::decode::inst_decode_toml_name_map {
+        fn l_Lake_Toml_Table_instDecodeTomlNameMap(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_Toml_Table_instDecodeTomlNameMap___redArg(x1);
+    }
+    port "Lake.Toml.Table.instDecodeTomlNameMap._redArg._lam_0" = crate::toml::decode::inst_decode_toml_name_map_lam_0 {
+        fn l_Lake_Toml_Table_instDecodeTomlNameMap___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
