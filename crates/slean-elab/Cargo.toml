@@ -1,0 +1,26 @@
+[package]
+name = "slean-elab"
+description = "Lean's elaborator (Lean.Elab, Lean.Language) in Rust over lean-abi (PORT-DESIGN.md; frontend track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-rt = { path = "../slean-rt" }
+# Traces (`trace[cls] msg`, `withTraceNode`) on the monad handles.
+slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
+# Strings and UTF-8 positions as Lean's runtime has them (the header parsers).
+slean-rt-std = { path = "../slean-rt-std" }
+# Meta.transform with Rust visitors (StructInst's normalizations).
+slean-meta = { path = "../slean-meta" }
+
+[dev-dependencies]
+slean-rt = { path = "../slean-rt", features = ["abi"] }

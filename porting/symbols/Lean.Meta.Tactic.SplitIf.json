@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.Tactic.SplitIf", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Meta.Tactic.SplitIf","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_SplitIf"},
+{"boxed":"l_Lean_Meta_SplitIf_getSimpContext___boxed","by_library":{"Mathlib":1},"decl":"Lean.Meta.SplitIf.getSimpContext","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_SplitIf_getSimpContext"},
+{"boxed":"l_Lean_Meta_SplitIf_mkDischarge_x3f___redArg___boxed","by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.Meta.SplitIf.mkDischarge?._redArg","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_SplitIf_mkDischarge_x3f___redArg"},
+{"boxed":"l_Lean_Meta_findSplit_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.findSplit?","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_findSplit_x3f"},
+{"boxed":"l_Lean_Meta_simpIfTarget___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.simpIfTarget","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_simpIfTarget"},
+{"boxed":"l_Lean_Meta_splitIfLocalDecl_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.splitIfLocalDecl?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_splitIfLocalDecl_x3f"},
+{"boxed":"l_Lean_Meta_splitIfTarget_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.splitIfTarget?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_splitIfTarget_x3f"}
+]}

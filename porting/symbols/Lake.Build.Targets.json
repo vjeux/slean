@@ -1,0 +1,4 @@
+{"module": "Lake.Build.Targets", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Build.Targets","form":"init","modules":4,"references":4,"symbol":"initialize_Lake_Build_Targets"},
+{"boxed":"l_Lake_Package_fetchTargetJob___boxed","by_library":{"Lake":2},"decl":"Lake.Package.fetchTargetJob","form":"call","modules":2,"references":2,"symbol":"l_Lake_Package_fetchTargetJob"}
+]}

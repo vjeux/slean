@@ -1,0 +1,56 @@
+**ID**: `021-monad-runtime` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: elaborator core · **Builds on**: spec 002, spec 003
+
+# The monad runtime
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) through Rust handles over the contexts and state cells that compiled Lean passes. This spec states what those handles guarantee: memory safety at the boundary with compiled Lean, and Lean's own semantics for contexts, state, exceptions and backtracking, so a port written on them behaves like the Lean code it translates. Design: PORT-DESIGN.md §4, SAFETY.md §3.
+
+## Terms
+
+- **Handle**: the Rust value for one monad's implicit arguments: per layer a borrowed context and a borrowed state cell (`ST.Ref`), over the inner layer's handle.
+- **Guard**: a value holding a layer's state taken out of its cell, putting it back when dropped.
+
+## Requirements
+
+- **FR1 — Handles are not `Copy`.** Handles MUST be passed as `&mut`; a nested computation gets a reborrowed handle; a layered handle reaches its inner layers by reborrowing (`meta_mut()`, `core_mut()`), so a borrow of an inner layer locks the whole handle.
+- **FR2 — State through guards.** A layer's state MUST only be taken out of its cell through a guard that borrows the handle mutably; no call into Lean or a Lean closure may compile while a guard is alive. A guard MUST put the state back when dropped, also during unwinding.
+- **FR3 — Borrowed reads.** Reading the state MUST NOT require a new reference: a borrowed read gives `&S` to a closure that has no handle. (A clone would make the next in-place update copy the whole state.)
+- **FR4 — Contexts as Lean rebuilds them.** A context change (`withReader`, `withLCtx`, `withTransparency`, `withConfig`, `withNewMCtxDepth`, `withIncRecDepth`, `withRef`, `withCurrHeartbeats`, `withOptions`) MUST build the same context object fields as Lean, including the `ConfigWithKey` key and the option flags derived from options.
+- **FR5 — Lean's catch rules.** Exceptions MUST be caught only through combinators with Lean's semantics: `try_catch` (`Core.tryCatch`: never interrupts nor runtime exceptions), `try_catch_runtime` (`tryCatchRuntimeEx`: never interrupts), `catch_internal_id`, and each layer's `MonadExcept` instance (`TacticM`'s restores the saved state before its handler).
+- **FR6 — Save and restore per layer.** `saveState` and `SavedState.restore` MUST have Lean's semantics at each layer: `Core` (environment, messages, info state kept or restored as Lean does), `Meta` (caches kept, the type class cache rolled back with the environment), `Term` (`restoreInfo`), `Tactic` (goals).
+- **FR7 — Calls pass the world.** Applying a Lean closure that is a monadic action MUST pass its arguments, the handle's context arguments in compiled order, and the world token.
+- **FR8 — Re-entrant closures.** A Rust closure given to Lean MUST be `Fn + 'static`, capture no handle, and get a handle built from the arguments Lean applies it to (spec 003 FR7).
+- **FR9 — `m!` and traces as Lean builds them.** `m!` MUST compose `MessageData` exactly as Lean's `m!` (left-associative, string literals as text chunks, empty ones skipped); `withTraceNode` MUST follow Lean's semantics (the `hasTrace` fast path, profiler thresholds, restoring traces when disabled, the node added under `withRef`); `addMessageContext` MUST capture the environment with dependency recording off (`(← getEnv).setRecordingDeps false`, as `addMessageContextFull`/`addMessageContextPartial` do), so a trace taken during a recording query holds the same environment as Lean's.
+- **FR10 — Heartbeats at the boundary.** Heartbeats MUST follow spec 001 FR5 (DEC-4). A result crossing the boundary reuses the incoming `EST.Out` cell when it is exclusive, as compiled Lean's reset/reuse does, and a constant that Rust code builds once (a trace class's or an option's name) is built outside the heartbeat budget (`lean_obj::LeanLazy`), as Lean builds its closed terms at initialization.
+- **FR11 — A state layer run from a value.** `StateRefT.run x init` from the inner monad (`GoalM.run goal x` from `GrindM`), and `(x ctx).run init` for a `ReaderT C (StateRefT S I)` layer (`ParenthesizerM`/`FormatterM` from `CoreM`), MUST run `x` on a layer over a fresh `ST.Ref` holding `init` (and over `ctx`) and return `x`'s result with the final state read from that cell; the layer's borrow of the cell MUST NOT outlive the run, and the cell MUST be released when the run returns or unwinds (`StateLayer::run`, `Layer::run`).
+- **FR12 — References.** A Lean `IO.Ref`/`ST.Ref` (a builtin reference such as `Lean.Parser.parserAliasesRef`, or a new one) MUST be readable and writable from safe Rust as `ST.Ref.get` (a new reference), `ST.Ref.set` and `ST.Ref.modify` (the value taken out while the function runs, then replaced) do, and an object that is not a reference MUST be refused (`LeanRef`).
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `with_ctx_shares_the_state_cell`; `reader_and_state_layers_compose`; `ci check` (the borrow checker) | unit, CI |
+| FR2 | `state_guard_updates_in_place`; `state_guard_puts_back_on_unwind`; `ci check` (the borrow checker rejects a call while a guard is alive) | unit, CI |
+| FR3 | `borrowed_read_keeps_state_exclusive` | unit |
+| FR4 | `oracle lean-tests`; `oracle tc-unifier-traces` | integration |
+| FR5 | `runtime_exceptions_are_recognized`; `try_catch_lets_runtime_exceptions_through`; `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean); `xtask lint-exceptions`; `lint_exceptions_recognizes_error_matches` | unit, integration, CI |
+| FR6 | `oracle slean-tests` (tests/lean/tactic/fallback.lean, recovery.lean); `oracle lean-tests` (tc_cache_check_hits_stale) | integration |
+| FR7 | `closure_call_passes_the_world` | unit |
+| FR8 | `closure_reentrant_application`; `ci check` (the Fn + 'static bound on Closure::from_fn) | unit, CI |
+| FR9 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean); `oracle lean-tests --rust-check Lean.Meta.SynthInstance` (tests/elab/366.lean and 815b.lean trace during recording queries) | integration |
+| FR10 | `est_out_reuses_the_decoded_cell`; `lean_lazy_is_heartbeat_neutral` | unit |
+| FR11 | `state_layer_run_owns_a_fresh_cell`; `layer_run_owns_a_fresh_cell` | unit |
+| FR12 | `lean_ref_gets_sets_and_modifies` | unit |
+
+## Decision log
+
+### DEC-1 — Handles are generic over the generated context types
+
+The handles live in the tier-1 core (`lean-obj`), which the generated views depend on, so they are generic over the context and state types; lean-types names the concrete monads (`lean_types::monad::MetaM<'a>`). Considered: handles inside lean-types; rejected, because lean-types is tier 3 (`forbid(unsafe_code)`) and the guard needs the core's one `unsafe` take/put. 2026-12-08.
+
+### DEC-2 — `&mut` handles instead of `Copy` handles
+
+With `Copy` handles, "never hold a state cell's contents across a call into Lean" would be a convention, and a copy captured in a closure could break it. With `&mut` handles and guards the compiler enforces it (SAFETY.md). 2026-12-08.

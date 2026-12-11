@@ -1,0 +1,3 @@
+{"module": "Lean.Util.FoldConsts", "types": [
+{"ctors":[{"built_by":{"Aesop.Builder.Unfold":2,"Batteries.Tactic.OpenPrivate":2,"ImportGraph.Shake.DeclNeeds":2,"Lean.Elab.Deriving.Basic":2,"Lean.Elab.PreDefinition.Main":2,"Lean.Environment":2,"Lean.Meta.Tactic.Grind.EMatchTheorem":2,"Lean.Util.FoldConsts":7,"Mathlib.Tactic.Translate.Core":2,"Mathlib.Util.CompileInductive":5},"ctor":"Lean.Expr.FoldConstsImpl.State.mk","field_reads":{"visited":{"Lean.Util.FoldConsts":2},"visitedConsts":{"Lean.Util.FoldConsts":2}},"fields":["visited","visitedConsts"],"matched_by":{"Lean.Util.FoldConsts":2}}],"type":"Lean.Expr.FoldConstsImpl.State"}
+]}

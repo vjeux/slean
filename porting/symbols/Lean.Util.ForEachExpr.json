@@ -1,0 +1,4 @@
+{"module": "Lean.Util.ForEachExpr", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Lean":9},"decl":"Lean.Util.ForEachExpr","form":"init","modules":10,"references":10,"symbol":"initialize_Lean_Util_ForEachExpr"},
+{"boxed":"l_Lean_ForEachExpr_visit___redArg___boxed","by_library":{"Aesop":5},"decl":"Lean.ForEachExpr.visit._redArg","form":"call","modules":1,"references":5,"symbol":"l_Lean_ForEachExpr_visit___redArg"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Linter.UnusedVariables", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":3,"Mathlib":1},"decl":"Lean.Linter.UnusedVariables","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Linter_UnusedVariables"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.Linter.linter.unusedVariables","form":"global","modules":1,"references":1,"symbol":"l_Lean_Linter_linter_unusedVariables"},
+{"boxed":"l_Lean_MessageData_isUnusedVariableWarning___boxed","by_library":{"Lean":1},"decl":"Lean.MessageData.isUnusedVariableWarning","form":"call","modules":1,"references":1,"symbol":"l_Lean_MessageData_isUnusedVariableWarning"}
+]}

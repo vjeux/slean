@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.BVDecide.TacticContext", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.BVDecide.TacticContext","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_BVDecide_TacticContext"},
+{"boxed":"l_Lean_Meta_Tactic_BVDecide_TacticContext_new___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.BVDecide.TacticContext.new","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_Tactic_BVDecide_TacticContext_new"}
+]}

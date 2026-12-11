@@ -1,0 +1,6 @@
+{"module": "Lean.Server.FileWorker.RequestHandling", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.Server.FileWorker.RequestHandling","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Server_FileWorker_RequestHandling"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Server.FileWorker.findGoalsAt?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_findGoalsAt_x3f"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.getInteractiveGoals._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_getInteractiveGoals___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.getInteractiveTermGoal._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_getInteractiveTermGoal___boxed"}
+]}
