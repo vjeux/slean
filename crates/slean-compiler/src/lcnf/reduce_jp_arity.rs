@@ -173,3 +173,15 @@ pub mod entries {
         .into_obj()
     }
 }
+
+/// `ReduceJpArity.reduce code` at Lean's ABI (`ReduceM`'s handle): the reader's masks copied
+/// into the walk's map.
+pub fn reduce_entry(r: &mut lean_types::monad::ReduceJpArityM<'_>, code: Code) -> Res<Code> {
+    use lean_containers::tree_map::TreeMapExt;
+    let mut masks: FxHashMap<FKey, Vec<bool>> =
+        r.ctx().foldl(FxHashMap::default(), |mut acc, k, v| {
+            acc.insert(FKey(k.clone()), v.iter().map(|b| b.get()).collect());
+            acc
+        });
+    reduce(r.inner_mut(), &mut masks, &code)
+}

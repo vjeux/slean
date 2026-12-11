@@ -769,15 +769,20 @@ impl Interp<'_> {
 
     /// `inferMain`.
     fn infer_main(&mut self, m: &mut CompilerM<'_>) -> Res<()> {
-        let mut n = 0usize;
+        self.infer_main_from(m, Nat::from_u64(0))
+    }
+
+    /// `inferMain n`.
+    fn infer_main_from(&mut self, m: &mut CompilerM<'_>, n0: Nat) -> Res<()> {
+        let mut n = n0;
         loop {
             self.assignments = self.decls.iter().map(|_| HashMapExt::empty()).collect();
             if !self.infer_step(m)? {
                 return slean_core::rt::trace::trace(&mut CompilerTrace(m), &cls(), || {
-                    slean_core::m!("Termination after ", n, " steps")
+                    slean_core::m!("Termination after ", nat(&n), " steps")
                 });
             }
-            n += 1;
+            n = Nat::add(&n, &Nat::from_u64(1));
         }
     }
 }
@@ -1286,5 +1291,177 @@ pub mod entries {
             paps::find_at_sorted().into_obj(),
             find_in_state.into_obj(),
         )
+    }
+}
+
+/// `UnreachableBranches.InterpM`'s functions at Lean's ABI: each builds this module's `Interp`
+/// from Lean's `InterpContext`/`InterpState` (the handle), runs it, and writes the state back
+/// (also on errors, as `StateRefT` keeps what ran before a throw).
+pub mod interp_entries {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value as _};
+    use lean_types::lean::compiler::lcnf::basic::FunDecl;
+    use lean_types::lean::compiler::lcnf::elim_dead_branches::{
+        InterpContextApi, InterpState, InterpStateApi,
+    };
+    use lean_types::monad::ElimDeadInterpM;
+
+    fn with_interp<R>(
+        i: &mut ElimDeadInterpM<'_>,
+        f: impl FnOnce(&mut Interp<'_>, &mut CompilerM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        let ctx = i.ctx().clone();
+        let decls: Vec<Decl> = ctx.decls().iter().cloned().collect();
+        let st = i.with_state(|s| s.clone());
+        let env = i.inner().inner().env().clone();
+        let mut it = Interp {
+            env,
+            decls: &decls,
+            curr_fn_idx: nat(ctx.curr_fn_idx()),
+            assignments: st.assignments().iter().cloned().collect(),
+            fun_vals: st.fun_vals().iter().cloned().collect(),
+        };
+        let r = f(&mut it, i.inner_mut());
+        let st = InterpState::mk(
+            LArray::from_vec(it.assignments),
+            LArray::from_vec(it.fun_vals),
+        );
+        i.state().update(|_| st);
+        r
+    }
+
+    /// `getAssignment`.
+    pub fn get_assignment(i: &mut ElimDeadInterpM<'_>) -> Res<Assignment> {
+        with_interp(i, |it, _| Ok(it.assignments[it.curr_fn_idx].clone()))
+    }
+
+    /// `getFunVal funIdx`.
+    pub fn get_fun_val(i: &mut ElimDeadInterpM<'_>, fun_idx: &Nat) -> Res<Value> {
+        with_interp(i, |it, _| Ok(it.fun_vals[nat(fun_idx)].clone()))
+    }
+
+    /// `findFunVal? declName`.
+    pub fn find_fun_val_q(
+        i: &mut ElimDeadInterpM<'_>,
+        decl_name: &Name,
+    ) -> Res<lean_types::Option<Value>> {
+        with_interp(i, |it, _| {
+            Ok(lean_types::Option::from_option(it.find_fun_val(decl_name)))
+        })
+    }
+
+    /// `modifyAssignment f`.
+    pub fn modify_assignment(i: &mut ElimDeadInterpM<'_>, f: Obj) -> Res<()> {
+        with_interp(i, |it, _| {
+            let k = it.curr_fn_idx;
+            let a = std::mem::replace(&mut it.assignments[k], HashMapExt::empty());
+            it.assignments[k] = Assignment::from_obj(Closure::cast_ref(&f).apply1(a.into_obj()));
+            Ok(())
+        })
+    }
+
+    /// `findVarValue var`.
+    pub fn find_var_value(i: &mut ElimDeadInterpM<'_>, var: &FVarId) -> Res<Value> {
+        with_interp(i, |it, _| Ok(it.find_var_value(var)))
+    }
+
+    /// `findArgValue arg`.
+    pub fn find_arg_value(i: &mut ElimDeadInterpM<'_>, arg: &Arg) -> Res<Value> {
+        with_interp(i, |it, _| Ok(it.find_arg_value(arg)))
+    }
+
+    /// `updateVarAssignment var newVal`.
+    pub fn update_var_assignment(
+        i: &mut ElimDeadInterpM<'_>,
+        var: FVarId,
+        new_val: Value,
+    ) -> Res<()> {
+        with_interp(i, |it, _| {
+            it.update_var_assignment(&var, &new_val);
+            Ok(())
+        })
+    }
+
+    /// `resetVarAssignment var`.
+    pub fn reset_var_assignment(i: &mut ElimDeadInterpM<'_>, var: FVarId) -> Res<()> {
+        with_interp(i, |it, _| {
+            it.insert(&var, bot());
+            Ok(())
+        })
+    }
+
+    /// `updateCurrFnSummary v`.
+    pub fn update_curr_fn_summary(i: &mut ElimDeadInterpM<'_>, v: Value) -> Res<()> {
+        with_interp(i, |it, _| {
+            it.update_curr_fn_summary(&v);
+            Ok(())
+        })
+    }
+
+    /// `updateFunDeclParamsAssignment params args`.
+    pub fn update_fun_decl_params_assignment(
+        i: &mut ElimDeadInterpM<'_>,
+        params: LArray<Param>,
+        args: LArray<Arg>,
+    ) -> Res<bool> {
+        with_interp(i, |it, _| {
+            Ok(it.update_fun_decl_params_assignment(&params, &args))
+        })
+    }
+
+    /// `updateFunDeclParamsTop params`.
+    pub fn update_fun_decl_params_top(
+        i: &mut ElimDeadInterpM<'_>,
+        params: &LArray<Param>,
+    ) -> Res<bool> {
+        with_interp(i, |it, _| Ok(it.update_fun_decl_params_top(params)))
+    }
+
+    /// `resetNestedFunDeclParams code`.
+    pub fn reset_nested_fun_decl_params(i: &mut ElimDeadInterpM<'_>, code: Code) -> Res<()> {
+        with_interp(i, |it, _| {
+            it.reset_nested_fun_decl_params(&code);
+            Ok(())
+        })
+    }
+
+    /// `interpCode code`.
+    pub fn interp_code(i: &mut ElimDeadInterpM<'_>, code: Code) -> Res<()> {
+        with_interp(i, |it, m| it.interp_code(m, &code))
+    }
+
+    /// `interpCode.handleFunArg arg`.
+    pub fn handle_fun_arg(i: &mut ElimDeadInterpM<'_>, arg: &Arg) -> Res<()> {
+        with_interp(i, |it, m| it.handle_fun_arg(m, arg))
+    }
+
+    /// `interpCode.handleFunVar var`.
+    pub fn handle_fun_var(i: &mut ElimDeadInterpM<'_>, var: &FVarId) -> Res<()> {
+        with_interp(i, |it, m| it.handle_fun_var(m, var))
+    }
+
+    /// `interpCode.interpFunCall funDecl args`.
+    pub fn interp_fun_call(
+        i: &mut ElimDeadInterpM<'_>,
+        decl: FunDecl,
+        args: LArray<Arg>,
+    ) -> Res<()> {
+        with_interp(i, |it, m| it.interp_fun_call(m, &decl, &args))
+    }
+
+    /// `interpCode.interpLetValue letVal`.
+    pub fn interp_let_value(i: &mut ElimDeadInterpM<'_>, let_val: LetValue) -> Res<Value> {
+        with_interp(i, |it, m| it.interp_let_value(m, &let_val))
+    }
+
+    /// `inferStep`.
+    pub fn infer_step(i: &mut ElimDeadInterpM<'_>) -> Res<bool> {
+        with_interp(i, |it, m| it.infer_step(m))
+    }
+
+    /// `inferMain n`.
+    pub fn infer_main(i: &mut ElimDeadInterpM<'_>, n: Nat) -> Res<()> {
+        with_interp(i, |it, m| it.infer_main_from(m, n))
     }
 }

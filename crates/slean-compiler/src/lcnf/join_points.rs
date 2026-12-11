@@ -1132,3 +1132,867 @@ pub mod entries {
         decl_common_join_point_args(m, decl)
     }
 }
+
+/// `JoinPointFinder`'s `FindM`/`ReplaceM` functions at Lean's ABI, over Lean's `FindCtx` and
+/// `FindState` (the handles); `replace.go` hands its context to this module's Rust walk.
+pub mod finder_entries {
+    use super::*;
+    use lean_containers::hash_set::HashSetExt;
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::compiler::lcnf::join_points::{
+        CandidateInfo, CandidateInfoApi, FindCtx, FindCtxApi, FindState, FindStateApi,
+    };
+    use lean_types::lean_std::data::hash_set::basic::HashSet;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use lean_types::monad::{JpFindM, JpReplaceM};
+    use std::convert::Infallible;
+
+    type Candidates = HashMap<FVarId, CandidateInfo>;
+    type Scope = TreeMap<FVarId, Nat>;
+
+    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+        use lean_types::lean::expr::FVarIdApi;
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    fn candidates(f: &JpFindM<'_>) -> Candidates {
+        f.with_state(|s| s.candidates().clone())
+    }
+
+    fn set_candidates(f: &mut JpFindM<'_>, c: Candidates) {
+        f.state().update(|_| FindState::mk(c));
+    }
+
+    /// `findCandidate? fvarId`.
+    pub fn find_candidate_q(
+        f: &mut JpFindM<'_>,
+        fvar_id: FVarId,
+    ) -> Res<lean_types::Option<CandidateInfo>> {
+        Ok(lean_types::Option::from_option(
+            f.with_state(|s| s.candidates().get(&fvar_id).cloned()),
+        ))
+    }
+
+    /// `modifyCandidates f`.
+    pub fn modify_candidates(f: &mut JpFindM<'_>, g: Obj) -> Res<()> {
+        let c = candidates(f);
+        let c = Candidates::from_obj(Closure::cast_ref(&g).apply1(c.into_obj()));
+        set_candidates(f, c);
+        Ok(())
+    }
+
+    /// `eraseCandidate fvarId`: the candidate and, recursively, those associated with it.
+    pub fn erase_candidate(f: &mut JpFindM<'_>, fvar_id: FVarId) -> Res<()> {
+        let Some(info) = f.with_state(|s| s.candidates().get(&fvar_id).cloned()) else {
+            return Ok(());
+        };
+        let c = candidates(f).erase(&fvar_id);
+        set_candidates(f, c);
+        let assoc: Vec<FVarId> = info.associated().fold(Vec::new(), |mut acc, k| {
+            acc.push(k.clone());
+            acc
+        });
+        for a in assoc {
+            erase_candidate(f, a)?;
+        }
+        Ok(())
+    }
+
+    /// `removeCandidatesInArg a`.
+    pub fn remove_candidates_in_arg(f: &mut JpFindM<'_>, a: &Arg) -> Res<()> {
+        arg_for_fvar(a, &mut |x| erase_candidate(f, x.clone()))
+    }
+
+    /// `removeCandidatesInLetValue e`.
+    pub fn remove_candidates_in_let_value(f: &mut JpFindM<'_>, e: &LetValue) -> Res<()> {
+        let_value_for_fvar(e, &mut |x| erase_candidate(f, x.clone()))
+    }
+
+    /// `addCandidate fvarId arity`.
+    pub fn add_candidate(f: &mut JpFindM<'_>, fvar_id: FVarId, arity: Nat) -> Res<()> {
+        let c = candidates(f).insert(fvar_id, CandidateInfo::mk(arity, HashSetExt::empty()));
+        set_candidates(f, c);
+        Ok(())
+    }
+
+    /// `addDependency src target`: `src` joins `target`'s associated candidates (if `target` is
+    /// one).
+    pub fn add_dependency(f: &mut JpFindM<'_>, src: FVarId, target: FVarId) -> Res<()> {
+        let c = candidates(f);
+        let Some(info) = c.get(&target).cloned() else {
+            return Ok(());
+        };
+        let assoc: HashSet<FVarId> = info.associated().clone().insert(src);
+        let info = CandidateInfo::mk(info.arity().clone(), assoc);
+        set_candidates(f, c.insert(target, info));
+        Ok(())
+    }
+
+    fn with_ctx_run(f: &mut JpFindM<'_>, ctx: FindCtx, x: &Obj) -> Res<Obj> {
+        f.with_ctx(&ctx, |f| {
+            Closure::cast_ref(x)
+                .call(f, vec![])
+                .map_err(Exception::from_obj)
+        })
+    }
+
+    /// `withFnBody decl x`: one definition deeper, inside `decl`.
+    pub fn with_fn_body(f: &mut JpFindM<'_>, decl: &FunDecl, x: Obj) -> Res<Obj> {
+        let ctx = f.ctx().clone();
+        let depth = Nat::add(ctx.definition_depth(), &Nat::from_u64(1));
+        let ctx = ctx
+            .with_definition_depth(depth)
+            .with_current_function(lean_types::Option::some(decl.fvar_id().clone()));
+        with_ctx_run(f, ctx, &x)
+    }
+
+    /// `withFnDefined decl x`: `decl` in scope at the current depth.
+    pub fn with_fn_defined(f: &mut JpFindM<'_>, decl: &FunDecl, x: Obj) -> Res<Obj> {
+        let ctx = f.ctx().clone();
+        let scope = Scope::from_obj(ctx.scope().clone()).insert(
+            fcmp,
+            decl.fvar_id().clone(),
+            ctx.definition_depth().clone(),
+        );
+        let ctx = ctx.with_scope(scope.into_obj());
+        with_ctx_run(f, ctx, &x)
+    }
+
+    /// `find.go code`.
+    pub fn find_go(f: &mut JpFindM<'_>, code: Code) -> Res<()> {
+        match code.view() {
+            CodeView::Let { decl, k } => {
+                if let (
+                    CodeView::Return { fvar_id: val_id },
+                    LetValueView::Fvar { fvar_id, args },
+                ) = (k.view(), decl.value().view())
+                {
+                    for a in args.iter() {
+                        remove_candidates_in_arg(f, a)?;
+                    }
+                    let Some(info) = f.with_state(|s| s.candidates().get(fvar_id).cloned()) else {
+                        return Ok(());
+                    };
+                    if !val_id.key_eq(decl.fvar_id())
+                        || Nat::from_u64(args.len() as u64) != *info.arity()
+                    {
+                        return erase_candidate(f, fvar_id.clone());
+                    }
+                    let ctx = f.ctx().clone();
+                    let curr = ctx.definition_depth().clone();
+                    // `scope.get! fvarId` (`0` past the map, after Lean's panic).
+                    let callee = Scope::cast_ref(ctx.scope())
+                        .get(fcmp, fvar_id)
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            crate::panic_at(
+                                Nat::from_u64(0),
+                                "Lean.Compiler.LCNF.JoinPointFinder.find.go",
+                                "Lean.Compiler.LCNF.JoinPoints",
+                                0,
+                                0,
+                                "key is not in the map",
+                            )
+                        });
+                    if curr == callee {
+                        return Ok(());
+                    }
+                    if Nat::add(&callee, &Nat::from_u64(1)) == curr {
+                        // `currentFunction.get!` (the default `FVarId` after Lean's panic).
+                        let target = ctx.current_function().get().cloned().unwrap_or_else(|| {
+                            crate::panic_at(
+                                FVarId::mk(Name::anonymous()),
+                                "Lean.Compiler.LCNF.JoinPointFinder.find.go",
+                                "Lean.Compiler.LCNF.JoinPoints",
+                                0,
+                                0,
+                                "value is none",
+                            )
+                        });
+                        return add_dependency(f, fvar_id.clone(), target);
+                    }
+                    return erase_candidate(f, fvar_id.clone());
+                }
+                remove_candidates_in_let_value(f, decl.value())?;
+                find_go(f, k.clone())
+            }
+            CodeView::Fun { decl, k } => {
+                let arity = Nat::from_u64(decl.params().len() as u64);
+                add_candidate(f, decl.fvar_id().clone(), arity)?;
+                let body = decl.value().clone();
+                let ctx = f.ctx().clone();
+                let depth = Nat::add(ctx.definition_depth(), &Nat::from_u64(1));
+                let body_ctx = ctx
+                    .clone()
+                    .with_definition_depth(depth)
+                    .with_current_function(lean_types::Option::some(decl.fvar_id().clone()));
+                f.with_ctx(&body_ctx, |f| find_go(f, body))?;
+                let scope = Scope::from_obj(ctx.scope().clone()).insert(
+                    fcmp,
+                    decl.fvar_id().clone(),
+                    ctx.definition_depth().clone(),
+                );
+                let k_ctx = ctx.with_scope(scope.into_obj());
+                let k = k.clone();
+                f.with_ctx(&k_ctx, |f| find_go(f, k))
+            }
+            CodeView::Jp { decl, k } => {
+                find_go(f, decl.value().clone())?;
+                find_go(f, k.clone())
+            }
+            CodeView::Jmp { args, .. } => {
+                for a in args.iter() {
+                    remove_candidates_in_arg(f, a)?;
+                }
+                Ok(())
+            }
+            CodeView::Return { fvar_id } => erase_candidate(f, fvar_id.clone()),
+            CodeView::Cases { cases } => {
+                for alt in cases.alts().iter() {
+                    find_go(f, alt_code(alt).clone())?;
+                }
+                Ok(())
+            }
+            CodeView::Unreach { .. } => Ok(()),
+            _ => unreachable!("JoinPointFinder.find.go: impure code"),
+        }
+    }
+
+    /// `eraseCandidate fvarId` (the export: borrowed).
+    pub fn erase_candidate_entry(f: &mut JpFindM<'_>, fvar_id: &FVarId) -> Res<()> {
+        erase_candidate(f, fvar_id.clone())
+    }
+
+    /// `removeCandidatesInArg a` (the export: owned).
+    pub fn remove_candidates_in_arg_entry(f: &mut JpFindM<'_>, a: Arg) -> Res<()> {
+        remove_candidates_in_arg(f, &a)
+    }
+
+    /// `removeCandidatesInLetValue e` (the export: owned).
+    pub fn remove_candidates_in_let_value_entry(f: &mut JpFindM<'_>, e: LetValue) -> Res<()> {
+        remove_candidates_in_let_value(f, &e)
+    }
+
+    /// `withFnDefined decl x` (the export: owned).
+    pub fn with_fn_defined_entry(f: &mut JpFindM<'_>, decl: FunDecl, x: Obj) -> Res<Obj> {
+        with_fn_defined(f, &decl, x)
+    }
+
+    /// `find decl`: the candidates, from an empty context and state.
+    pub fn find(m: &mut CompilerM<'_>, decl: Decl) -> Res<FindState> {
+        use lean_obj::monad::MonadHandle as _;
+        let ctx = FindCtx::mk(
+            Nat::from_u64(0),
+            Scope::empty().into_obj(),
+            lean_types::Option::none(),
+        );
+        let init = FindState::mk(HashMapExt::empty());
+        let code = match decl.value().view() {
+            DeclValueView::Code { code } => Some(code.clone()),
+            _ => None,
+        };
+        let (r, s) = lean_obj::monad::Layer::run(&ctx, init, m.reborrow(), |f| {
+            let mut f = f.reborrow();
+            match code {
+                Some(c) => find_go(&mut f, c),
+                None => Ok(()),
+            }
+        });
+        r?;
+        Ok(s)
+    }
+
+    /// `replace decl state`: candidates become join points (fresh names, in the map's order).
+    pub fn replace(m: &mut CompilerM<'_>, decl: Decl, state: &FindState) -> Res<Decl> {
+        let names: Vec<FVarId> = state.candidates().fold(Vec::new(), |mut acc, k, _| {
+            acc.push(k.clone());
+            acc
+        });
+        let mut ctx: FxHashMap<FKey, Name> = FxHashMap::default();
+        for k in names {
+            let n = compiler_m::mk_fresh_jp_name(m)?;
+            ctx.insert(FKey(k), n);
+        }
+        map_decl_code(&decl, |code| replace_go(m, &ctx, code))
+    }
+
+    /// `replace.go code`: this module's walk over the reader's map.
+    pub fn replace_go_entry(r: &mut JpReplaceM<'_>, code: Code) -> Res<Code> {
+        let ctx: FxHashMap<FKey, Name> = r.ctx().fold(FxHashMap::default(), |mut acc, k, v| {
+            acc.insert(FKey(k.clone()), v.clone());
+            acc
+        });
+        replace_go(r.inner_mut(), &ctx, &code)
+    }
+
+    /// `Decl.findJoinPoints? decl`.
+    pub fn decl_find_join_points_q(
+        m: &mut CompilerM<'_>,
+        decl: Decl,
+    ) -> Res<lean_types::Option<Decl>> {
+        let state = find(m, decl.clone())?;
+        let size = state.candidates().size();
+        let c = Name::str(
+            Name::str(Name::anonymous(), lean_obj::LString::new("Compiler")),
+            lean_obj::LString::new("findJoinPoints"),
+        );
+        if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), &c) {
+            let msg = slean_core::m!(
+                "Found ",
+                size,
+                " jp candidates for ",
+                decl.to_signature().name().clone()
+            );
+            slean_core::rt::trace::add_trace(&mut CompilerTrace(m), &c, msg)?;
+        }
+        if size == 0 {
+            return Ok(lean_types::Option::none());
+        }
+        Ok(lean_types::Option::some(replace(m, decl, &state)?))
+    }
+
+    #[allow(dead_code)]
+    fn _unused(_: Infallible) {}
+}
+
+/// `JoinPointContextExtender`'s `ExtendM` functions at Lean's ABI, over Lean's `ExtendContext`,
+/// `ExtendState` and `ScopeM`'s scope (the handle), as `JoinPoints.lean` writes them.
+pub mod extender_entries {
+    use super::*;
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::compiler::lcnf::basic::Alt;
+    use lean_types::lean::compiler::lcnf::join_points::{
+        ExtendContext, ExtendContextApi, ExtendState, ExtendStateApi,
+    };
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    use lean_types::monad::JpExtendM;
+
+    type Translator = HashMap<FVarId, Param>;
+    type FVarMap = HashMap<FVarId, Translator>;
+
+    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+        use lean_types::lean::expr::FVarIdApi;
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    fn fvar_map(e: &JpExtendM<'_>) -> FVarMap {
+        e.with_state(|s| s.fvar_map().clone())
+    }
+
+    /// `fvarMap[jp]!` (an empty map past it, after Lean's panic).
+    fn translator(e: &JpExtendM<'_>, jp: &FVarId) -> Translator {
+        e.with_state(|s| s.fvar_map().get(jp).cloned())
+            .unwrap_or_else(|| {
+                crate::panic_at(
+                    HashMapExt::empty(),
+                    "Lean.Compiler.LCNF.JoinPointContextExtender",
+                    "Lean.Compiler.LCNF.JoinPoints",
+                    0,
+                    0,
+                    "key is not in the map",
+                )
+            })
+    }
+
+    fn scope_contains(e: &JpExtendM<'_>, f: &FVarId) -> bool {
+        e.inner().with_state(|s| s.contains(fcmp, f))
+    }
+
+    fn add_to_scope(e: &mut JpExtendM<'_>, f: &FVarId) {
+        e.inner_mut().state().update(|s| s.insert(fcmp, f.clone()));
+    }
+
+    fn get_scope(e: &JpExtendM<'_>) -> TreeSet<FVarId> {
+        e.inner().with_state(|s| s.clone())
+    }
+
+    fn set_scope(e: &mut JpExtendM<'_>, s: TreeSet<FVarId>) {
+        e.inner_mut().state().update(|_| s);
+    }
+
+    /// `withBackTrackingScope x`: `x`, then the scope it started with (also on errors).
+    fn with_back_tracking_scope<R>(
+        e: &mut JpExtendM<'_>,
+        x: impl FnOnce(&mut JpExtendM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        let saved = get_scope(e);
+        let r = x(e);
+        set_scope(e, saved);
+        r
+    }
+
+    /// `withNewScope x`: `x` from an empty scope, then the previous one.
+    fn with_new_scope<R>(
+        e: &mut JpExtendM<'_>,
+        x: impl FnOnce(&mut JpExtendM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        with_back_tracking_scope(e, |e| {
+            set_scope(e, TreeSet::empty());
+            x(e)
+        })
+    }
+
+    fn run(e: &mut JpExtendM<'_>, x: &Obj) -> Res<Obj> {
+        Closure::cast_ref(x)
+            .call(e, vec![])
+            .map_err(Exception::from_obj)
+    }
+
+    /// `replaceFVar fvar`.
+    pub fn replace_fvar(e: &mut JpExtendM<'_>, fvar: FVarId) -> Res<FVarId> {
+        let ctx = e.ctx().clone();
+        if ctx.candidates().contains(fcmp, &fvar) {
+            if let Some(jp) = ctx.current_jp_q().get() {
+                if let Some(p) = translator(e, jp).get(&fvar) {
+                    return Ok(p.fvar_id().clone());
+                }
+            }
+        }
+        Ok(fvar)
+    }
+
+    fn with_candidates<R>(
+        e: &mut JpExtendM<'_>,
+        candidates: TreeSet<FVarId>,
+        x: impl FnOnce(&mut JpExtendM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        let ctx = e.ctx().clone();
+        let ctx = ExtendContext::mk(ctx.current_jp_q().clone(), candidates);
+        e.with_ctx(&ctx, x)
+    }
+
+    /// `withNewCandidate fvar x` with a Rust continuation.
+    fn new_candidate<R>(
+        e: &mut JpExtendM<'_>,
+        fvar: &FVarId,
+        x: impl FnOnce(&mut JpExtendM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        add_to_scope(e, fvar);
+        if e.ctx().current_jp_q().get().is_some() {
+            let c = e.ctx().candidates().clone().insert(fcmp, fvar.clone());
+            with_candidates(e, c, x)
+        } else {
+            x(e)
+        }
+    }
+
+    /// `withNewCandidates fvars x` with a Rust continuation.
+    fn new_candidates<R>(
+        e: &mut JpExtendM<'_>,
+        fvars: &[FVarId],
+        x: impl FnOnce(&mut JpExtendM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        if e.ctx().current_jp_q().get().is_none() {
+            return x(e);
+        }
+        let mut c = e.ctx().candidates().clone();
+        for f in fvars {
+            add_to_scope(e, f);
+            c = c.insert(fcmp, f.clone());
+        }
+        with_candidates(e, c, x)
+    }
+
+    /// `withNewCandidate fvar x`.
+    pub fn with_new_candidate(e: &mut JpExtendM<'_>, fvar: FVarId, x: Obj) -> Res<Obj> {
+        new_candidate(e, &fvar, |e| run(e, &x))
+    }
+
+    /// `withNewCandidates fvars x`.
+    pub fn with_new_candidates(e: &mut JpExtendM<'_>, fvars: &LArray<FVarId>, x: Obj) -> Res<Obj> {
+        let v: Vec<FVarId> = fvars.iter().cloned().collect();
+        new_candidates(e, &v, |e| run(e, &x))
+    }
+
+    /// `extendByIfNecessary fvar`.
+    pub fn extend_by_if_necessary(e: &mut JpExtendM<'_>, fvar: &FVarId) -> Res<()> {
+        let Some(jp) = e.ctx().current_jp_q().get().cloned() else {
+            return Ok(());
+        };
+        let t = translator(e, &jp);
+        let in_scope = scope_contains(e, fvar);
+        if !in_scope && t.get(fvar).is_none() && e.ctx().candidates().contains(fcmp, fvar) {
+            let m = e.inner_mut().inner_mut();
+            let ty = compiler_m::get_type(m, fvar.clone())?;
+            let p = compiler_m::mk_aux_param(m, PURE, ty, false)?;
+            let t = t.insert(fvar.clone(), p);
+            e.state()
+                .update(|s| ExtendState::mk(s.fvar_map().clone().insert(jp, t)));
+        }
+        Ok(())
+    }
+
+    /// `extendByIfNecessary fvar` (the export: the variable owned).
+    pub fn extend_by_if_necessary_entry(e: &mut JpExtendM<'_>, fvar: FVarId) -> Res<()> {
+        extend_by_if_necessary(e, &fvar)
+    }
+
+    /// `mergeJpContextIfNecessary jp`.
+    pub fn merge_jp_context_if_necessary(e: &mut JpExtendM<'_>, jp: &FVarId) -> Res<()> {
+        if e.ctx().current_jp_q().get().is_none() {
+            return Ok(());
+        }
+        let fvars: Vec<FVarId> = translator(e, jp).fold(Vec::new(), |mut acc, k, _| {
+            acc.push(k.clone());
+            acc
+        });
+        for f in fvars {
+            extend_by_if_necessary(e, &f)?;
+        }
+        Ok(())
+    }
+
+    /// `mergeJpContextIfNecessary jp` (the export).
+    pub fn merge_jp_context_if_necessary_entry(e: &mut JpExtendM<'_>, jp: &FVarId) -> Res<()> {
+        merge_jp_context_if_necessary(e, jp)
+    }
+
+    fn fun_scope<R>(e: &mut JpExtendM<'_>, x: impl FnOnce(&mut JpExtendM<'_>) -> Res<R>) -> Res<R> {
+        let ctx = ExtendContext::mk(lean_types::Option::none(), TreeSet::empty());
+        e.with_ctx(&ctx, |e| with_new_scope(e, x))
+    }
+
+    fn jp_scope<R>(
+        e: &mut JpExtendM<'_>,
+        decl: &FunDecl,
+        x: impl FnOnce(&mut JpExtendM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        let ctx = ExtendContext::mk(
+            lean_types::Option::some(decl.fvar_id().clone()),
+            e.ctx().candidates().clone(),
+        );
+        let params: Vec<FVarId> = decl.params().iter().map(|p| p.fvar_id().clone()).collect();
+        e.with_ctx(&ctx, |e| {
+            e.state().update(|s| {
+                ExtendState::mk(
+                    s.fvar_map()
+                        .clone()
+                        .insert(decl.fvar_id().clone(), HashMapExt::empty()),
+                )
+            });
+            with_new_scope(e, |e| new_candidates(e, &params, x))
+        })
+    }
+
+    fn alt_scope<R>(
+        e: &mut JpExtendM<'_>,
+        alt: &Alt,
+        x: impl FnOnce(&mut JpExtendM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        let params: Vec<FVarId> = match alt.view() {
+            AltView::Alt { params, .. } => params.iter().map(|p| p.fvar_id().clone()).collect(),
+            _ => Vec::new(),
+        };
+        with_back_tracking_scope(e, |e| new_candidates(e, &params, x))
+    }
+
+    /// `withNewFunScope x`.
+    pub fn with_new_fun_scope(e: &mut JpExtendM<'_>, x: Obj) -> Res<Obj> {
+        fun_scope(e, |e| run(e, &x))
+    }
+
+    /// `withNewJpScope decl x`.
+    pub fn with_new_jp_scope(e: &mut JpExtendM<'_>, decl: &FunDecl, x: Obj) -> Res<Obj> {
+        jp_scope(e, decl, |e| run(e, &x))
+    }
+
+    /// `withNewJpScope decl x` (the export: owned).
+    pub fn with_new_jp_scope_entry(e: &mut JpExtendM<'_>, decl: FunDecl, x: Obj) -> Res<Obj> {
+        with_new_jp_scope(e, &decl, x)
+    }
+
+    /// `withNewAltScope alt x`.
+    pub fn with_new_alt_scope(e: &mut JpExtendM<'_>, alt: &Alt, x: Obj) -> Res<Obj> {
+        alt_scope(e, alt, |e| run(e, &x))
+    }
+
+    /// `extend.goFVar fvar`.
+    pub fn go_fvar(e: &mut JpExtendM<'_>, fvar: FVarId) -> Res<FVarId> {
+        extend_by_if_necessary(e, &fvar)?;
+        replace_fvar(e, fvar)
+    }
+
+    /// `extend.go code`.
+    pub fn go(e: &mut JpExtendM<'_>, code: Code) -> Res<Code> {
+        match code.view() {
+            CodeView::Let { decl, k } => {
+                let value = let_value_map_fvar(decl.value(), &mut |f| go_fvar(e, f.clone()))?;
+                let decl2 = compiler_m::update_let_decl_imp(
+                    e.inner_mut().inner_mut(),
+                    PURE,
+                    decl.clone(),
+                    decl.r#type().clone(),
+                    value,
+                )?;
+                let k = k.clone();
+                let f = decl2.fvar_id().clone();
+                new_candidate(e, &f, |e| Ok(code_update_let(&code, decl2, go(e, k)?)))
+            }
+            CodeView::Jp { decl, k } => {
+                let decl2 = jp_scope(e, decl, |e| {
+                    let value = go(e, decl.value().clone())?;
+                    let additional: Vec<Param> =
+                        translator(e, decl.fvar_id()).fold(Vec::new(), |mut acc, _, p| {
+                            acc.push(p.clone());
+                            acc
+                        });
+                    let new_type = additional
+                        .iter()
+                        .rev()
+                        .fold(decl.r#type().clone(), |acc, p| {
+                            Expr::forall_e(
+                                p.binder_name().clone(),
+                                p.r#type().clone(),
+                                acc,
+                                BinderInfo::Default,
+                            )
+                        });
+                    let mut new_params = additional;
+                    new_params.extend(decl.params().iter().cloned());
+                    compiler_m::update_fun_decl_imp(
+                        e.inner_mut().inner_mut(),
+                        PURE,
+                        decl.clone(),
+                        new_type,
+                        LArray::from_vec(new_params),
+                        value,
+                    )
+                })?;
+                merge_jp_context_if_necessary(e, decl2.fvar_id())?;
+                let k = k.clone();
+                let f = decl2.fvar_id().clone();
+                new_candidate(e, &f, |e| Ok(code_update_fun(&code, decl2, go(e, k)?)))
+            }
+            CodeView::Fun { decl, k } => {
+                let decl2 = fun_scope(e, |e| {
+                    let value = go(e, decl.value().clone())?;
+                    fun_decl_update_value(e.inner_mut().inner_mut(), decl, value)
+                })?;
+                let k = k.clone();
+                let f = decl2.fvar_id().clone();
+                new_candidate(e, &f, |e| Ok(code_update_fun(&code, decl2, go(e, k)?)))
+            }
+            CodeView::Cases { cases } => {
+                extend_by_if_necessary(e, cases.discr())?;
+                let discr = replace_fvar(e, cases.discr().clone())?;
+                let alts = map_mono_m(cases.alts(), |alt| {
+                    alt_scope(e, alt, |e| {
+                        Ok(alt_update_code(alt, go(e, alt_code(alt).clone())?))
+                    })
+                })?;
+                Ok(code_update_cases(
+                    &code,
+                    cases.result_type().clone(),
+                    discr,
+                    alts,
+                ))
+            }
+            CodeView::Jmp { fvar_id, args } => {
+                let new_args = args_map_fvar(args, &mut |f| go_fvar(e, f.clone()))?;
+                let additional: Vec<FVarId> =
+                    translator(e, fvar_id).fold(Vec::new(), |mut acc, k, _| {
+                        acc.push(k.clone());
+                        acc
+                    });
+                let mut all: Vec<Arg> = Vec::new();
+                if e.ctx().current_jp_q().get().is_some() {
+                    for f in additional {
+                        all.push(Arg::fvar(go_fvar(e, f)?));
+                    }
+                } else {
+                    all.extend(additional.into_iter().map(Arg::fvar));
+                }
+                all.extend(new_args.iter().cloned());
+                Ok(code_update_jmp(
+                    &code,
+                    fvar_id.clone(),
+                    LArray::from_vec(all),
+                ))
+            }
+            CodeView::Return { fvar_id } => {
+                extend_by_if_necessary(e, fvar_id)?;
+                let v = replace_fvar(e, fvar_id.clone())?;
+                Ok(code_update_return(&code, v))
+            }
+            CodeView::Unreach { .. } => Ok(code.clone()),
+            _ => unreachable!("JoinPoints: impure code"),
+        }
+    }
+
+    #[allow(dead_code)]
+    fn _types(m: &FVarMap) -> &FVarMap {
+        m
+    }
+
+    #[allow(dead_code)]
+    fn _fvar_map(e: &JpExtendM<'_>) -> FVarMap {
+        fvar_map(e)
+    }
+}
+
+/// `JoinPointCommonArgs`' `ReduceAnalysisM`/`ReduceActionM` functions at Lean's ABI, over Lean's
+/// `AnalysisCtx`, `AnalysisState` and `ScopeM`'s scope; `goReduce` hands its reader to this
+/// module's Rust walk.
+pub mod common_args_entries {
+    use super::*;
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::compiler::lcnf::basic::Alt;
+    use lean_types::lean::compiler::lcnf::join_points::{
+        AnalysisCtx, AnalysisCtxApi, AnalysisState, AnalysisStateApi,
+    };
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    use lean_types::monad::{JpReduceActionM, JpReduceAnalysisM};
+
+    type Scopes = TreeMap<FVarId, TreeSet<FVarId>>;
+    type JmpArgs = TreeMap<FVarId, FVarSubst>;
+
+    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+        use lean_types::lean::expr::FVarIdApi;
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    fn add_to_scope(a: &mut JpReduceAnalysisM<'_>, f: &FVarId) {
+        a.inner_mut().state().update(|s| s.insert(fcmp, f.clone()));
+    }
+
+    fn with_new_scope<R>(
+        a: &mut JpReduceAnalysisM<'_>,
+        x: impl FnOnce(&mut JpReduceAnalysisM<'_>) -> Res<R>,
+    ) -> Res<R> {
+        let saved = a.inner().with_state(|s| s.clone());
+        a.inner_mut().state().update(|_| TreeSet::empty());
+        let r = x(a);
+        a.inner_mut().state().update(|_| saved);
+        r
+    }
+
+    /// `isInJpScope jp var`: `jpScopes.get! jp |>.contains var`.
+    pub fn is_in_jp_scope(a: &mut JpReduceAnalysisM<'_>, jp: &FVarId, var: &FVarId) -> Res<bool> {
+        let scopes = Scopes::cast_ref(a.ctx().jp_scopes());
+        Ok(match scopes.get(fcmp, jp) {
+            Some(s) => s.contains(fcmp, var),
+            None => crate::panic_at(
+                TreeSet::<FVarId>::empty(),
+                "Lean.Compiler.LCNF.JoinPointCommonArgs.isInJpScope",
+                "Lean.Compiler.LCNF.JoinPoints",
+                0,
+                0,
+                "key is not in the map",
+            )
+            .contains(fcmp, var),
+        })
+    }
+
+    /// `reduce.goAnalyzeFunDecl fn`.
+    pub fn go_analyze_fun_decl(a: &mut JpReduceAnalysisM<'_>, decl: &FunDecl) -> Res<()> {
+        with_new_scope(a, |a| {
+            for p in decl.params().iter() {
+                add_to_scope(a, p.fvar_id());
+            }
+            go_analyze(a, decl.value().clone())
+        })
+    }
+
+    /// `reduce.goAnalyzeFunDecl fn` (the export: owned).
+    pub fn go_analyze_fun_decl_entry(a: &mut JpReduceAnalysisM<'_>, decl: FunDecl) -> Res<()> {
+        go_analyze_fun_decl(a, &decl)
+    }
+
+    /// `reduce.goAnalyze code`.
+    pub fn go_analyze(a: &mut JpReduceAnalysisM<'_>, code: Code) -> Res<()> {
+        match code.view() {
+            CodeView::Let { decl, k } => {
+                add_to_scope(a, decl.fvar_id());
+                go_analyze(a, k.clone())
+            }
+            CodeView::Jp { decl, k } => {
+                go_analyze_fun_decl(a, decl)?;
+                let scope = a.inner().with_state(|s| s.clone());
+                let scopes = Scopes::from_obj(a.ctx().jp_scopes().clone()).insert(
+                    fcmp,
+                    decl.fvar_id().clone(),
+                    scope,
+                );
+                let ctx = AnalysisCtx::mk(scopes.into_obj());
+                let k = k.clone();
+                a.with_ctx(&ctx, |a| {
+                    add_to_scope(a, decl.fvar_id());
+                    go_analyze(a, k)
+                })
+            }
+            CodeView::Fun { decl, k } => {
+                go_analyze_fun_decl(a, decl)?;
+                add_to_scope(a, decl.fvar_id());
+                go_analyze(a, k.clone())
+            }
+            CodeView::Cases { cases } => {
+                for alt in cases.alts().iter() {
+                    let alt: &Alt = alt;
+                    with_new_scope(a, |a| {
+                        if let AltView::Alt { params, .. } = alt.view() {
+                            for p in params.iter() {
+                                add_to_scope(a, p.fvar_id());
+                            }
+                        }
+                        go_analyze(a, alt_code(alt).clone())
+                    })?;
+                }
+                Ok(())
+            }
+            CodeView::Jmp { fvar_id, args } => {
+                let decl =
+                    compiler_m::get_fun_decl(a.inner_mut().inner_mut(), PURE, fvar_id.clone())?;
+                let jmp_args = a.with_state(|s| JmpArgs::cast_ref(s.jp_jmp_args()).clone());
+                let new = if let Some(known) = jmp_args.get(fcmp, fvar_id).cloned() {
+                    let mut new_args = known;
+                    for (param, arg) in decl.params().iter().zip(args.iter()) {
+                        if let Some(known_val) = new_args.get(param.fvar_id()) {
+                            if !lcnf_basic::inst_b_eq_arg_beq(PURE, arg, known_val) {
+                                new_args = new_args.erase(param.fvar_id());
+                            }
+                        }
+                    }
+                    new_args
+                } else {
+                    let mut interesting: FVarSubst = HashMapExt::empty();
+                    for (param, arg) in decl.params().iter().zip(args.iter()) {
+                        // `allFVarM (isInJpScope fn) arg`.
+                        let mut all = true;
+                        let r = arg_for_fvar::<Exception>(arg, &mut |v| {
+                            if all && !is_in_jp_scope(a, fvar_id, v)? {
+                                all = false;
+                            }
+                            Ok(())
+                        });
+                        r?;
+                        if all {
+                            interesting = interesting.insert(param.fvar_id().clone(), arg.clone());
+                        }
+                    }
+                    interesting
+                };
+                let jmp_args = jmp_args.insert(fcmp, fvar_id.clone(), new);
+                a.state().update(|_| AnalysisState::mk(jmp_args.into_obj()));
+                Ok(())
+            }
+            CodeView::Return { .. } | CodeView::Unreach { .. } => Ok(()),
+            _ => unreachable!("JoinPoints: impure code"),
+        }
+    }
+
+    /// `reduce.goReduce code`: this module's walk over the reader's analysis.
+    pub fn go_reduce(r: &mut JpReduceActionM<'_>, code: Code) -> Res<Code> {
+        let args = JmpArgs::cast_ref(r.ctx().jp_jmp_args());
+        let map: FxHashMap<FKey, FVarSubst> = args.foldl(FxHashMap::default(), |mut acc, k, v| {
+            acc.insert(FKey(k.clone()), v.clone());
+            acc
+        });
+        reduce_go(r.inner_mut(), &map, &code)
+    }
+}
