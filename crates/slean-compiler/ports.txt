@@ -2581,6 +2581,14 @@ _private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBra
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.resetChanged
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.hasChanged
 
+# Passes' startup code (kernel perf, the Sym/LCNF startup slice): passManagerExt with its lambdas
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_pass_manager_ext
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_lam_0
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_lam_1
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_lam_2
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_3._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_lam_3
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_4._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_lam_4
+_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_5._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2 = passes_startup::init_fn_lam_5
 
 # AuxDeclCache's startup code (kernel perf, the Sym/LCNF startup slice): auxDeclCacheExt
 _private.Lean.Compiler.LCNF.AuxDeclCache.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.AuxDeclCache.612039165._hygCtx._hyg.2 = aux_decl_cache_startup::init_fn_aux_decl_cache_ext
@@ -2664,6 +2672,7 @@ Lean.Compiler.LCNF.instReprTrivialStructureInfo = derived::lean_compiler_lcnf_in
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue.default = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value_default
 # ---- end of derived instances ----
+
 
 
 # SpecInfo's startup code (kernel perf, the Sym/LCNF startup slice): specExtension with its lambdas

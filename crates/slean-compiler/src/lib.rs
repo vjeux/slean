@@ -83,6 +83,7 @@ pub mod exports;
 pub mod lcnf_trace_startup;
 pub mod main_startup;
 pub mod mono_types_startup;
+pub mod passes_startup;
 pub mod phase_ext_startup;
 pub mod spec_info_startup;
 
