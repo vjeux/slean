@@ -395,3 +395,132 @@ pub fn mk_elab_attribute(
     );
     lean_calls::lean::keyed_decls_attribute::init(def, attr_decl_name)
 }
+
+mod logging_paps {
+    lean_obj::import! {
+        pub pap fn log(inst1: lean_obj::Obj, inst2: lean_obj::Obj, inst4: lean_obj::Obj, inst5: lean_obj::Obj, inst6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withLogging___redArg___lam__0" / 6;
+        pub pap fn nested(inst_monad: lean_obj::Obj, inst_log: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_throwErrorWithNestedErrors___redArg___lam__0" / 3;
+        pub pap fn throw_with(msg: lean_obj::Obj, inst_monad: lean_obj::Obj, inst_error: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_throwErrorWithNestedErrors___redArg___lam__1" / 4;
+    }
+}
+
+/// `withLogging`'s handler (its `_lam_0`): `logException ex`.
+pub fn with_logging_handler(
+    inst1: lean_obj::Obj,
+    inst2: lean_obj::Obj,
+    inst4: lean_obj::Obj,
+    inst5: lean_obj::Obj,
+    inst6: lean_obj::Obj,
+    ex: lean_obj::Obj,
+) -> lean_obj::Obj {
+    lean_calls::lean::elab::util::log_exception_red_arg(inst1, inst2, inst4, inst5, inst6, ex)
+}
+
+/// `withLogging x` without its erased monad (its `_redArg`): `try x catch ex => logException ex`.
+#[allow(clippy::too_many_arguments)]
+pub fn with_logging_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_log: lean_obj::Obj,
+    inst_except: lean_obj::Obj,
+    inst_add_message_context: lean_obj::Obj,
+    inst_options: lean_obj::Obj,
+    inst_lift_io: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{MonadExcept, MonadExceptApi as _};
+    let try_catch = MonadExcept::<lean_obj::Obj>::cast_ref(&inst_except)
+        .try_catch()
+        .clone();
+    let h = logging_paps::log(
+        inst_monad,
+        inst_log,
+        inst_add_message_context,
+        inst_options,
+        inst_lift_io,
+    );
+    lean_obj::closure::Closure::cast_ref(&try_catch).apply(vec![
+        lean_obj::Obj::boxed(0),
+        x,
+        h.into_obj(),
+    ])
+}
+
+/// `throwErrorWithNestedErrors`'s per-exception message (its `_lam_0`).
+pub fn throw_error_with_nested_errors_nested(
+    inst_monad: lean_obj::Obj,
+    inst_log: lean_obj::Obj,
+    ex: lean_obj::Obj,
+) -> lean_obj::Obj {
+    lean_calls::lean::elab::util::nested_exception_to_message_data_red_arg(inst_monad, inst_log, ex)
+}
+
+/// `throwErrorWithNestedErrors`'s `throwError "{msg}, errors {toMessageList msgs}"` (its `_lam_1`).
+pub fn throw_error_with_nested_errors_throw(
+    msg: lean_obj::Obj,
+    inst_monad: lean_obj::Obj,
+    inst_error: lean_obj::Obj,
+    msgs: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let m = MessageData::compose(
+        MessageData::compose(
+            MessageData::from_obj(msg),
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(", errors ")),
+        ),
+        lean_calls::lean::message::to_message_list(lean_obj::Value::from_obj(msgs)),
+    );
+    lean_calls::lean::exception::throw_error::<lean_obj::Obj>(
+        lean_obj::Value::from_obj(inst_monad),
+        lean_obj::Value::from_obj(inst_error),
+        m,
+    )
+}
+
+/// `throwErrorWithNestedErrors msg exs` without its erased types (its `_redArg`).
+pub fn throw_error_with_nested_errors_red_arg(
+    inst_error: lean_obj::Obj,
+    inst_monad: lean_obj::Obj,
+    inst_log: lean_obj::Obj,
+    msg: lean_obj::Obj,
+    exs: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{Monad, MonadApi as _};
+    let to_bind = Monad::<lean_obj::Obj>::cast_ref(&inst_monad)
+        .to_bind()
+        .clone()
+        .into_obj();
+    let f = logging_paps::nested(inst_monad.clone(), inst_log);
+    let msgs = lean_calls::init::data::array::basic::map_m_unsafe::<lean_obj::Obj, lean_obj::Obj>(
+        lean_obj::Value::from_obj(inst_monad.clone()),
+        f.into_obj(),
+        lean_obj::Value::from_obj(exs),
+    );
+    let k = logging_paps::throw_with(msg, inst_monad, inst_error);
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        msgs,
+        k.into_obj(),
+    ])
+}
+
+/// `adaptMacro x stx` without its erased monad (its `_redArg`): `liftMacroM (x stx)`.
+#[allow(clippy::too_many_arguments)]
+pub fn adapt_macro_red_arg(
+    inst1: lean_obj::Obj,
+    inst2: lean_obj::Obj,
+    inst3: lean_obj::Obj,
+    inst4: lean_obj::Obj,
+    inst5: lean_obj::Obj,
+    inst6: lean_obj::Obj,
+    inst7: lean_obj::Obj,
+    inst8: lean_obj::Obj,
+    inst9: lean_obj::Obj,
+    x: lean_obj::Obj,
+    stx: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let act = lean_obj::closure::Closure::cast_ref(&x).apply(vec![stx]);
+    lean_calls::lean::elab::util::lift_macro_m_red_arg(
+        inst1, inst2, inst3, inst4, inst5, inst6, inst7, inst8, inst9, act,
+    )
+}
