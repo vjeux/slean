@@ -758,6 +758,13 @@ Lean.logErrorAt = log::log_error_at
 # pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.2351709485._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ref
 # pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext
 _private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext_lam_0
+# pending (runtime, elab-do handoff batch 20): Lean.throwAttrMustBeGlobal = attributes::rest_entries::throw_attr_must_be_global
+# pending (runtime, elab-do handoff batch 20): Lean.throwAttrDeclInImportedModule = attributes::rest_entries::throw_attr_decl_in_imported_module
+# pending (runtime, elab-do handoff batch 20): Lean.throwAttrNotInAsyncCtx = attributes::rest_entries::throw_attr_not_in_async_ctx
+# pending (runtime, elab-do handoff batch 20): Lean.throwAttrDeclNotOfExpectedType = attributes::rest_entries::throw_attr_decl_not_of_expected_type
+# pending (runtime, elab-do handoff batch 20): Lean.isBuiltinAttribute = attributes::rest_entries::is_builtin_attribute
+# pending (runtime, elab-do handoff batch 20): Lean.getBuiltinAttributeNames = attributes::rest_entries::get_builtin_attribute_names
+# pending (runtime, elab-do handoff batch 20): Lean.Attribute.Builtin.getId? = attributes::rest_entries::get_id_q
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry

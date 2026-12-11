@@ -1593,3 +1593,154 @@ pub fn register_attribute_of_builder(
         WriteLog::missing(),
     ))
 }
+
+/// Port entries of the rest of src/Lean/Attributes.lean (runtime's, from elab-do): the attribute
+/// errors (monad-generic over `MonadError`), the builtin attribute table's queries, and
+/// `Attribute.Builtin.getId?`.
+pub mod rest_entries {
+    use super::*;
+    use lean_types::init::data::format::basic::Format;
+    use lean_types::lean::message::MessageData;
+
+    fn s(t: &str) -> MessageData {
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t))
+    }
+    fn comp(parts: Vec<MessageData>) -> MessageData {
+        let mut it = parts.into_iter();
+        let first = it.next().expect("a message part");
+        it.fold(first, MessageData::compose)
+    }
+    fn attr_map() -> AttrMap {
+        let r = lean_obj::monad::LeanRef::new(
+            lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+                .get()
+                .clone(),
+        )
+        .expect("attributeMapRef: an IO.Ref");
+        AttrMap::from_obj(r.get())
+    }
+
+    /// `throwAttrMustBeGlobal name kind`.
+    pub fn throw_attr_must_be_global(
+        monad: lean_types::init::prelude::Monad<Obj>,
+        merr: lean_types::lean::exception::MonadError<Obj>,
+        name: Name,
+        kind: lean_types::lean::attributes::AttributeKind,
+    ) -> Obj {
+        use lean_types::lean::attributes::AttributeKind as K;
+        // `{kind}`: `ToMessageData` through `ToString`
+        let k = match kind {
+            K::Global => "global",
+            K::Local => "local",
+            _ => "scoped",
+        };
+        let msg = comp(vec![
+            s("Invalid attribute scope: Attribute `["),
+            lean_calls::lean::message::of_name(name),
+            s("]` must be global, not `"),
+            lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(k))),
+            s("`"),
+        ]);
+        lean_calls::lean::exception::throw_error(monad, merr, msg)
+    }
+
+    /// `throwAttrDeclInImportedModule attrName declName`.
+    pub fn throw_attr_decl_in_imported_module(
+        monad: lean_types::init::prelude::Monad<Obj>,
+        merr: lean_types::lean::exception::MonadError<Obj>,
+        attr_name: Name,
+        decl_name: Name,
+    ) -> Obj {
+        let msg = comp(vec![
+            s("Cannot add attribute `["),
+            lean_calls::lean::message::of_name(attr_name),
+            s("]` to declaration `"),
+            lean_calls::lean::message::of_const_name(decl_name, false),
+            s("` because it is in an imported module"),
+        ]);
+        lean_calls::lean::exception::throw_error(monad, merr, msg)
+    }
+
+    /// `throwAttrNotInAsyncCtx attrName declName asyncPrefix?`.
+    pub fn throw_attr_not_in_async_ctx(
+        monad: lean_types::init::prelude::Monad<Obj>,
+        merr: lean_types::lean::exception::MonadError<Obj>,
+        attr_name: Name,
+        decl_name: Name,
+        async_prefix_q: lean_types::Option<Name>,
+    ) -> Obj {
+        // `asyncPrefix?.map (m!" `{·}`") |>.getD .nil`
+        let async_prefix = match async_prefix_q.get() {
+            Some(p) => comp(vec![
+                s(" `"),
+                lean_calls::lean::message::of_name(p.clone()),
+                s("`"),
+            ]),
+            None => lean_calls::lean::message::NIL.get().clone(),
+        };
+        let msg = comp(vec![
+            s("Cannot add attribute `["),
+            lean_calls::lean::message::of_name(attr_name),
+            s("]` to declaration `"),
+            lean_calls::lean::message::of_const_name(decl_name, false),
+            s("` because it is not from the present async context"),
+            async_prefix,
+        ]);
+        lean_calls::lean::exception::throw_error(monad, merr, msg)
+    }
+
+    /// `throwAttrDeclNotOfExpectedType attrName declName givenType expectedType`.
+    pub fn throw_attr_decl_not_of_expected_type(
+        monad: lean_types::init::prelude::Monad<Obj>,
+        merr: lean_types::lean::exception::MonadError<Obj>,
+        attr_name: Name,
+        decl_name: Name,
+        given: lean_types::lean::expr::Expr,
+        expected: lean_types::lean::expr::Expr,
+    ) -> Obj {
+        let msg = comp(vec![
+            s("Cannot add attribute `["),
+            lean_calls::lean::message::of_name(attr_name.clone()),
+            s("]`: Declaration `"),
+            lean_calls::lean::message::of_const_name(decl_name, false),
+            s("` has type"),
+            lean_calls::lean::message::indent_expr(given),
+            s("\nbut `["),
+            lean_calls::lean::message::of_name(attr_name),
+            s("]` can only be added to declarations of type"),
+            lean_calls::lean::message::indent_expr(expected),
+        ]);
+        lean_calls::lean::exception::throw_error(monad, merr, msg)
+    }
+
+    /// `isBuiltinAttribute n`: `attributeMapRef` contains `n`.
+    pub fn is_builtin_attribute(
+        n: &Name,
+    ) -> Result<bool, lean_types::init::system::io_error::Error> {
+        use lean_containers::HashMapExt;
+        Ok(attr_map().contains(n))
+    }
+
+    /// `getBuiltinAttributeNames`: `(← attributeMapRef.get).fold (init := []) fun r n _ =>
+    /// n::r`.
+    pub fn get_builtin_attribute_names()
+    -> Result<lean_types::List<Name>, lean_types::init::system::io_error::Error> {
+        use lean_containers::HashMapExt;
+        let m = attr_map();
+        Ok(m.fold(lean_types::List::<Name>::nil(), |r, n, _| {
+            lean_types::List::cons(n.clone(), r)
+        }))
+    }
+
+    /// `Attribute.Builtin.getId? stx`: `Syntax.getId <$> (← getIdent? stx)`.
+    pub fn get_id_q(
+        m: &mut lean_types::monad::CoreM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+    ) -> Result<lean_types::Option<Name>, lean_types::lean::exception::Exception> {
+        let ident = lean_calls::lean::attributes::get_ident_q(m, stx)?;
+        Ok(match ident.get() {
+            Some(i) => lean_types::Option::some(lean_calls::init::prelude::get_id(i)),
+            None => lean_types::Option::none(),
+        })
+    }
+}
