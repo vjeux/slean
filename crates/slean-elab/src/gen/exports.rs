@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 03ef35821db22c7b
+//! ports.txt fingerprint: a6c0c715d720bdf1
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -6350,7 +6350,7 @@ lean_obj::export! {
     forward [
         l_Lean_instToJsonPrintImportsResult_toJson(O) -> O; // Lean.instToJsonPrintImportsResult.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_ParseImports_instInhabitedParser, l_Lean_instToJsonPrintImportsResult];
+    aliases [l_Lean_instToJsonPrintImportsResult];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6484,6 +6484,7 @@ lean_obj::export! {
         boxed l_Lean_ParseImports_State_next_x27___redArg___boxed;
     }
     global l_Lean_ParseImports_instAndThenParser = crate::gen_constants::c_l_lean_parseimports_instandthenparser;
+    global l_Lean_ParseImports_instInhabitedParser = crate::gen_constants::c_l_lean_parseimports_instinhabitedparser;
 }
 
 lean_obj::export! {
@@ -7441,7 +7442,7 @@ lean_obj::export! {
         l_Lean_Elab_Term_Quotation_MatchResult_undecided_elim(O, O, O, O) -> O; // Lean.Elab.Term.Quotation.MatchResult.undecided.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Elab_Term_Quotation_MatchResult_undecided_elim___redArg(O, O) -> O; // Lean.Elab.Term.Quotation.MatchResult.undecided.elim._redArg def (TObject, TObject) : TObject
     ];
-    aliases [l_Lean_Elab_Term_Quotation_instReprMatchResult];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabQuot___regBuiltin_Lean_Elab_Term_Quotation_elabQuot__1_00___x40_Lean_Elab_Quotation_3282600398____hygCtx___hyg_3_, init l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabQuot___regBuiltin_Lean_Elab_Term_Quotation_elabQuot__1_00___x40_Lean_Elab_Quotation_3453465178____hygCtx___hyg_3_, init l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabQuot___regBuiltin_Lean_Elab_Term_Quotation_elabQuot__1_00___x40_Lean_Elab_Quotation_2128791227____hygCtx___hyg_3_, init l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabQuot___regBuiltin_Lean_Elab_Term_Quotation_elabQuot__1_00___x40_Lean_Elab_Quotation_1964439861____hygCtx___hyg_3_, init l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabQuot___regBuiltin_Lean_Elab_Term_Quotation_elabQuot__1_00___x40_Lean_Elab_Quotation_360195806____hygCtx___hyg_3_, builtin l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabMatchSyntax___regBuiltin_Lean_Elab_Term_Quotation_elabMatchSyntax__1 "Lean.Elab.Term.Quotation.elabMatchSyntax" Declare, builtin l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabMatchSyntax___regBuiltin_Lean_Elab_Term_Quotation_elabMatchSyntax_declRange__3 "Lean.Elab.Term.Quotation.elabMatchSyntax" DeclRange, builtin l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabNoErrorIfUnused___regBuiltin_Lean_Elab_Term_Quotation_elabNoErrorIfUnused__1 "Lean.Elab.Term.Quotation.elabNoErrorIfUnused" Declare, builtin l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabNoErrorIfUnused___regBuiltin_Lean_Elab_Term_Quotation_elabNoErrorIfUnused_declRange__3 "Lean.Elab.Term.Quotation.elabNoErrorIfUnused" DeclRange, init l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_initFn_00___x40_Lean_Elab_Quotation_576365152____hygCtx___hyg_2_] meta [];
@@ -7558,6 +7559,7 @@ lean_obj::export! {
     }
     global l_Lean_Elab_Term_Quotation_instQuotePreresolvedMkStr1__lean = crate::quotation::elab::quote_preresolved_entries::inst;
     global l_Lean_Elab_Term_Quotation_commandElab__stx__quot__ = crate::gen_constants::c_l_lean_elab_term_quotation_commandelab_stx_quot;
+    global l_Lean_Elab_Term_Quotation_instReprMatchResult = crate::gen_constants::c_l_lean_elab_term_quotation_instreprmatchresult;
 }
 
 lean_obj::export! {

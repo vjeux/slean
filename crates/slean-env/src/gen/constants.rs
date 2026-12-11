@@ -12,8 +12,15 @@ lean_obj::import! {
     pap fn p_l_id_instmonad_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__4___boxed" / 4;
     pap fn p_l_id_instmonad_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__5___boxed" / 4;
     pap fn p_l_id_instmonad_lam_6_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__6" / 4;
+    pap fn p_l_lean_array_fromjson_x3f_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Array_fromJson_x3f" / 3;
+    pap fn p_l_lean_array_tojson_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Array_toJson" / 3;
     pap fn p_l_lean_instcoenameimport_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeNameImport___lam__0" / 1;
+    pap fn p_l_lean_instfromjsonfilepath_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instFromJsonFilePath___lam__0" / 1;
+    pap fn p_l_lean_instfromjsonimportartifacts_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instFromJsonImportArtifacts___lam__0" / 2;
+    pap fn p_l_lean_insttojsonfilepath_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToJsonFilePath___lam__0" / 1;
+    pap fn p_l_lean_insttojsonimportartifacts_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instToJsonImportArtifacts___lam__0" / 2;
     pap fn p_l_lean_insttostringimport_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToStringImport___lam__0" / 1;
+    pap fn p_l_lean_plugin_fromjson_x3f_0() -> lean_obj::closure::Closure = "l_Lean_Plugin_fromJson_x3f" / 1;
     pap fn p_l_lean_plugin_offilepath_0() -> lean_obj::closure::Closure = "l_Lean_Plugin_ofFilePath" / 1;
     pap fn p_l_lean_unhygienic_instmonadquotation_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Unhygienic_instMonadQuotation___lam__0___boxed" / 3;
     pap fn p_l_lean_unhygienic_instmonadquotation_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Unhygienic_instMonadQuotation___lam__1___boxed" / 5;
@@ -72,6 +79,79 @@ pub(crate) fn c_l_lean_instcoenameimport() -> lean_obj::Obj {
 pub(crate) fn c_l_lean_instcoenameimport_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_instcoenameimport_lam_0_0()));
+    V.get().clone()
+}
+
+/// `Lean.instFromJsonImportArtifacts`
+pub(crate) fn c_l_lean_instfromjsonimportartifacts() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_instfromjsonimportartifacts_closed_2());
+    V.get().clone()
+}
+
+/// `Lean.instFromJsonImportArtifacts._closed_0`
+pub(crate) fn c_l_lean_instfromjsonimportartifacts_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_instfromjsonfilepath_lam_0_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.instFromJsonImportArtifacts._closed_1`
+pub(crate) fn c_l_lean_instfromjsonimportartifacts_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_instfromjsonimportartifacts_closed_0();
+        lean_obj::Value::into_obj(p_l_lean_array_fromjson_x3f_2(
+            lean_obj::Obj::boxed(0),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.instFromJsonImportArtifacts._closed_2`
+pub(crate) fn c_l_lean_instfromjsonimportartifacts_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_instfromjsonimportartifacts_closed_1();
+        lean_obj::Value::into_obj(p_l_lean_instfromjsonimportartifacts_lam_0_1(x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToJsonImportArtifacts`
+pub(crate) fn c_l_lean_insttojsonimportartifacts() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_insttojsonimportartifacts_closed_2());
+    V.get().clone()
+}
+
+/// `Lean.instToJsonImportArtifacts._closed_0`
+pub(crate) fn c_l_lean_insttojsonimportartifacts_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(
+            || lean_obj::Value::into_obj(p_l_lean_insttojsonfilepath_lam_0_0()),
+        );
+    V.get().clone()
+}
+
+/// `Lean.instToJsonImportArtifacts._closed_1`
+pub(crate) fn c_l_lean_insttojsonimportartifacts_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_insttojsonimportartifacts_closed_0();
+        lean_obj::Value::into_obj(p_l_lean_array_tojson_2(
+            lean_obj::Obj::boxed(0),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToJsonImportArtifacts._closed_2`
+pub(crate) fn c_l_lean_insttojsonimportartifacts_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_insttojsonimportartifacts_closed_1();
+        lean_obj::Value::into_obj(p_l_lean_insttojsonimportartifacts_lam_0_1(x_1.clone()))
+    });
     V.get().clone()
 }
 
@@ -321,6 +401,20 @@ pub(crate) fn c_l_lean_plugin_instcoefilepath() -> lean_obj::Obj {
 pub(crate) fn c_l_lean_plugin_instcoefilepath_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_plugin_offilepath_0()));
+    V.get().clone()
+}
+
+/// `Lean.Plugin.instFromJson`
+pub(crate) fn c_l_lean_plugin_instfromjson() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_plugin_instfromjson_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Plugin.instFromJson._closed_0`
+pub(crate) fn c_l_lean_plugin_instfromjson_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_plugin_fromjson_x3f_0()));
     V.get().clone()
 }
 
@@ -678,5 +772,24 @@ pub(crate) fn c_l_lean_unhygienic_instmonadquotation_closed_8() -> lean_obj::Obj
 pub(crate) fn c_l_lean_unhygienic_instmonadquotation_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_id_instmonad_lam_5_boxed_0()));
+    V.get().clone()
+}
+
+/// `_private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState`
+pub(crate) fn c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate_closed_0()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState._closed_0`
+pub(crate) fn c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
     V.get().clone()
 }

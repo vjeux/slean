@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8624df4d891a2667
+//! ports.txt fingerprint: 85a90f38290e1f93
 
 lean_obj::export! {
     module lean_auxrecursor = "Lean.AuxRecursor";
@@ -124,7 +124,7 @@ lean_obj::export! {
         l_Lean_instReprHeadIndex_repr(O, O) -> O; // Lean.instReprHeadIndex.repr def (TObject, @& TObject) : TObject
         l_Lean_instReprHeadIndex_repr___boxed(O, O) -> O; // Lean.instReprHeadIndex.repr (boxed)
     ];
-    aliases [l_Lean_instBEqHeadIndex, l_Lean_instHashableHeadIndex, l_Lean_instReprHeadIndex];
+    aliases [l_Lean_instBEqHeadIndex, l_Lean_instReprHeadIndex];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -156,6 +156,7 @@ lean_obj::export! {
     port "Lean.Expr.toHeadIndex" = crate::head_index::to_head_index {
         fn l_Lean_Expr_toHeadIndex(x0: lean_types::lean::expr::Expr) -> lean_types::lean::head_index::HeadIndex;
     }
+    global l_Lean_instHashableHeadIndex = crate::gen_constants::c_l_lean_insthashableheadindex;
 }
 
 lean_obj::export! {

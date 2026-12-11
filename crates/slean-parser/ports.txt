@@ -1262,4 +1262,6 @@ Lean.Parser.evalInsideQuot._lam_1 = safe::extension::eval_inside_quot_lam_1
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Doc.instMarkdownInlineEmpty = gen_constants::c_l_lean_doc_instmarkdowninlineempty
+Lean.Parser.instInhabitedPrattParsingTables = gen_constants::c_l_lean_parser_instinhabitedprattparsingtables
+Lean.Parser.instBEqCacheableParserContext = gen_constants::c_l_lean_parser_instbeqcacheableparsercontext
 # ---- end of generated constants ----

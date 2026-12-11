@@ -78,3 +78,7 @@ Lean.instInhabitedProjectionFunctionInfo.default = derived::lean_inst_inhabited_
 Lean.instReprProjectionFunctionInfo.repr = derived::lean_inst_repr_projection_function_info_repr
 Lean.instReprProjectionFunctionInfo = derived::lean_inst_repr_projection_function_info
 # ---- end of derived instances ----
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.instHashableHeadIndex = gen_constants::c_l_lean_insthashableheadindex
+# ---- end of generated constants ----

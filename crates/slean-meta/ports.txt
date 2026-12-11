@@ -1561,9 +1561,13 @@ _private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygC
 Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM = gen_constants::c_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm
 Lean.Meta.Hint.textInsertionWidget = gen_constants::c_l_lean_meta_hint_textinsertionwidget
 Lean.Meta.Hint.tryThisDiffWidget = gen_constants::c_l_lean_meta_hint_trythisdiffwidget
+Lean.Meta.instBEqInstanceEntry = gen_constants::c_l_lean_meta_instbeqinstanceentry
+Lean.Meta.LazyDiscrTree.Key.instHashable = gen_constants::c_l_lean_meta_lazydiscrtree_key_insthashable
 Lean.Meta.RecursorInfo.instToString = gen_constants::c_l_lean_meta_recursorinfo_insttostring
 Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM = gen_constants::c_l_lean_meta_synthinstance_mktablekey_instmonadmctxm
+Lean.Meta.TransparencyMode.instHashable_lean = gen_constants::c_l_lean_meta_transparencymode_insthashable_lean
 Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12 = gen_constants::c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12
+Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle = gen_constants::c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle
 Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo = gen_constants::c_l_lean_meta_tactic_trythis_insttypenametrythisinfo
 Lean.Meta.instToFormatUnificationHints = gen_constants::c_l_lean_meta_insttoformatunificationhints
 # ---- end of generated constants ----

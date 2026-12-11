@@ -22,7 +22,9 @@ lean_obj::import! {
     pap fn p_l_lean_elab_level_instmonadreflevelelabm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadRefLevelElabM___lam__0___boxed" / 3;
     pap fn p_l_lean_elab_level_instmonadreflevelelabm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadRefLevelElabM___lam__1___boxed" / 5;
     pap fn p_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot_go_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed" / 2;
+    pap fn p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_Quotation_instReprMatchResult___lam__0___boxed" / 2;
     pap fn p_l_lean_parseimports_instandthenparser_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_ParseImports_instAndThenParser___lam__0" / 4;
+    pap fn p_l_lean_parseimports_skip_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ParseImports_skip___boxed" / 2;
     pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
     pap fn p_l_readert_read_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
 }
@@ -1319,6 +1321,21 @@ pub(crate) fn c_l_lean_elab_term_quotation_commandelab_stx_quot_00_closed_9() ->
     V.get().clone()
 }
 
+/// `Lean.Elab.Term.Quotation.instReprMatchResult`
+pub(crate) fn c_l_lean_elab_term_quotation_instreprmatchresult() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_elab_term_quotation_instreprmatchresult_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Elab.Term.Quotation.instReprMatchResult._closed_0`
+pub(crate) fn c_l_lean_elab_term_quotation_instreprmatchresult_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
 /// `Lean.Elab.Term.withoutTacticIncrementality._redArg._lam_2._closed_1`
 pub(crate) fn c_l_lean_elab_term_withouttacticincrementality_redarg_lam_2_closed_1() -> lean_obj::Obj
 {
@@ -1481,6 +1498,13 @@ pub(crate) fn c_l_lean_parseimports_instandthenparser_closed_0() -> lean_obj::Ob
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_parseimports_instandthenparser_lam_0_0())
     });
+    V.get().clone()
+}
+
+/// `Lean.ParseImports.instInhabitedParser`
+pub(crate) fn c_l_lean_parseimports_instinhabitedparser() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_parseimports_skip_boxed_0()));
     V.get().clone()
 }
 

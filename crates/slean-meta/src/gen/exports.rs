@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7286dcdd2e0508f0
+//! ports.txt fingerprint: 03f7ccf214bfc9c1
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -4372,7 +4372,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_Range_Polymorphic_Stream, runtime_initialize_Lean_Meta_DiscrTree_Main, runtime_initialize_Lean_Meta_CollectMVars, runtime_initialize_Lean_Meta_PPBinder, runtime_initialize_Lean_Util_UnusedBinders, runtime_initialize_Lean_Meta_CollectFVars, runtime_initialize_Init_While, runtime_initialize_Lean_OriginalConstKind, runtime_initialize_Lean_ProjFns] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_instBEqInstanceEntry];
+    aliases [];
     globals [l_Lean_Meta_defaultInstanceExtension, l_Lean_Meta_instanceExtension, l_Lean_Meta_synthInstance_checkSynthOrder];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_3022255136____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_checkSynthOrder, constant l_Lean_Meta_instInhabitedInstanceEntry_default "Lean.Meta.instInhabitedInstanceEntry.default", constant l_Lean_Meta_instInhabitedInstanceEntry "Lean.Meta.instInhabitedInstanceEntry", constant l_Lean_Meta_instInhabitedInstances_default "Lean.Meta.instInhabitedInstances.default", constant l_Lean_Meta_instInhabitedInstances "Lean.Meta.instInhabitedInstances", init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_583220288____hygCtx___hyg_2_ -> l_Lean_Meta_instanceExtension, init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_, init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Instances_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_, init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1412103510____hygCtx___hyg_2_ -> l_Lean_Meta_defaultInstanceExtension, init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2_] meta [];
@@ -4496,6 +4496,7 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Meta_instBEqInstanceEntry = crate::gen_constants::c_l_lean_meta_instbeqinstanceentry;
 }
 
 lean_obj::export! {
@@ -4840,7 +4841,7 @@ lean_obj::export! {
         l_Lean_Meta_LazyDiscrTree_setTrie___redArg(O, O, O) -> O; // Lean.Meta.LazyDiscrTree.setTrie._redArg def (@& TObject, Object, @& TObject, Void) : Object
         l_Lean_Meta_LazyDiscrTree_setTrie___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.LazyDiscrTree.setTrie._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_LazyDiscrTree_Key_instHashable, l_Lean_Meta_LazyDiscrTree_instBEqKey, l_Lean_Meta_LazyDiscrTree_instReprKey];
+    aliases [l_Lean_Meta_LazyDiscrTree_instBEqKey, l_Lean_Meta_LazyDiscrTree_instReprKey];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_LazyDiscrTree_MatchClone_tmpStar "Lean.Meta.LazyDiscrTree.MatchClone.tmpStar", constant l_Lean_Meta_LazyDiscrTree_initCapacity "Lean.Meta.LazyDiscrTree.initCapacity"] meta [];
@@ -5086,6 +5087,7 @@ lean_obj::export! {
     global l_Lean_Meta_LazyDiscrTree_MatchClone_tmpMVarId = crate::closed_terms::lazy_discr_tree_tmp_mvar_id;
     global l_Lean_Meta_LazyDiscrTree_MatchClone_tmpStar = crate::closed_terms::lazy_discr_tree_tmp_star;
     global l_Lean_Meta_LazyDiscrTree_initCapacity = crate::closed_terms::discr_tree_init_capacity;
+    global l_Lean_Meta_LazyDiscrTree_Key_instHashable = crate::gen_constants::c_l_lean_meta_lazydiscrtree_key_insthashable;
 }
 
 lean_obj::export! {
@@ -6611,7 +6613,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_MetaTypes] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_TransparencyMode_instHashable__lean];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6628,6 +6630,7 @@ lean_obj::export! {
         boxed l_Lean_Meta_TransparencyMode_lt___boxed;
     }
     global l_Lean_Meta_TransparencyMode_instToString__lean = crate::inst_globals::transparency_mode_inst_to_string;
+    global l_Lean_Meta_TransparencyMode_instHashable__lean = crate::gen_constants::c_l_lean_meta_transparencymode_insthashable_lean;
 }
 
 lean_obj::export! {
@@ -6650,7 +6653,7 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_TryThis_SuggestionText_tsyntax_elim___redArg(O, O) -> O; // Lean.Meta.Tactic.TryThis.SuggestionText.tsyntax.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Tactic_TryThis_instCoeHeadTSyntaxConsSyntaxNodeKindNilSuggestionText(O) -> O; // Lean.Meta.Tactic.TryThis.instCoeHeadTSyntaxConsSyntaxNodeKindNilSuggestionText def (TObject) : Object
     ];
-    aliases [l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle];
+    aliases [];
     globals [l_Lean_Meta_Tactic_TryThis_format_inputWidth, l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle, l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1];
     scalar_globals [];
     global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestion = crate::derived::lean_meta_tactic_try_this_inst_inhabited_suggestion;
@@ -6708,6 +6711,7 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_TryThis_SuggestionStyle_warning___boxed;
     }
     global l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_ = crate::gen_constants::c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12;
+    global l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle = crate::gen_constants::c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle;
     global l_Lean_Meta_Tactic_TryThis_instTypeNameTryThisInfo = crate::gen_constants::c_l_lean_meta_tactic_trythis_insttypenametrythisinfo;
 }
 
