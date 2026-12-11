@@ -904,7 +904,7 @@ const PENDING_TASK: u64 = 0x7a5c_0000_0000_0001;
 const CLOSURE_BY_ARITY: u64 = 0x7a5c_0000_0000_0004;
 
 /// The value of a finished task.
-unsafe fn finished_task_value(t: *mut lean_object) -> Option<*mut lean_object> {
+pub(crate) unsafe fn finished_task_value(t: *mut lean_object) -> Option<*mut lean_object> {
     let v = unsafe {
         (*lean_to_task(t))
             .m_value
