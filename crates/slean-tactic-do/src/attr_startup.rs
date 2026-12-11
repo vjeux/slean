@@ -53,23 +53,59 @@ pub fn init_fn_mvcgen_simp_ext() -> Result<Obj, IoError> {
 /// `builtin_initialize specAttr : SpecExtension ← registerSimpleScopedEnvExtension mkSpecExt`
 /// of `Lean.Elab.Tactic.Do.SpecAttr` (Attr.lean:231; `mkSpecExt` is the `specMap` descriptor).
 pub fn init_fn_do_spec_ext() -> Result<Obj, IoError> {
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(
-        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_MK_SPEC_EXT_
-            .get()
-            .clone(),
+    use lean_types::lean::elab::tactic::r#do::attr::{
+        DoSpecAttrSpecTheorem, DoSpecAttrSpecTheorems, DoSpecAttrSpecTheoremsApi as _,
+    };
+    // `mkSpecExt`: `{ name := `specMap, initial := {}, addEntry := fun d e => d.insert e }`.
+    slean_meta::startup::register_simple_scoped_env_extension(
+        name_of(&["specMap"]),
+        |d, e| {
+            crate::do_::attr::do_spec_theorems_insert(
+                DoSpecAttrSpecTheorems::from_obj(d),
+                DoSpecAttrSpecTheorem::from_obj(e),
+            )
+            .into_obj()
+        },
+        DoSpecAttrSpecTheorems::mk(empty_tree(), empty_set()).into_obj(),
+        |s| s,
+        slean_meta::startup::export_uniform,
     )
-    .map(|e| e.into_obj())
+}
+
+/// `DiscrTree.empty`.
+fn empty_tree<T: lean_obj::Value>() -> lean_types::lean::meta::discr_tree::types::DiscrTree<T> {
+    lean_obj::Value::from_obj(lean_obj::Value::into_obj(
+        slean_meta::discr_tree::basic::empty(),
+    ))
+}
+
+/// `{}` of a `PHashSet`.
+fn empty_set() -> Obj {
+    use lean_containers::PersistentHashSetExt as _;
+    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Name>::empty().into_obj()
 }
 
 /// `builtin_initialize specAttr : SpecExtension ← registerSimpleScopedEnvExtension mkSpecExt`
 /// of `Lean.Elab.Tactic.VCGen.SpecAttr` (Attr.lean:675; the `internalSpecMap` descriptor).
 pub fn init_fn_vcgen_spec_ext() -> Result<Obj, IoError> {
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(
-        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_MK_SPEC_EXT
-            .get()
-            .clone(),
+    use lean_types::lean::elab::tactic::r#do::attr::{
+        VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheorems, VCGenSpecAttrSpecTheoremsApi as _,
+    };
+    // VCGen's `mkSpecExt`: `{ name := `internalSpecMap, initial := {}, addEntry := fun d e =>
+    // d.insert e }`.
+    slean_meta::startup::register_simple_scoped_env_extension(
+        name_of(&["internalSpecMap"]),
+        |d, e| {
+            crate::do_::attr::spec_theorems_insert(
+                VCGenSpecAttrSpecTheorems::from_obj(d),
+                VCGenSpecAttrSpecTheorem::from_obj(e),
+            )
+            .into_obj()
+        },
+        VCGenSpecAttrSpecTheorems::mk(empty_tree(), empty_set()).into_obj(),
+        |s| s,
+        slean_meta::startup::export_uniform,
     )
-    .map(|e| e.into_obj())
 }
 
 /// `builtin_initialize registerBuiltinAttribute mkSpecAttr` (Attr.lean:720): the `spec`
