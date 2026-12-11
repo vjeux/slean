@@ -201,3 +201,115 @@ slean_data::builtin_options! {
     init_fn_warning_as_error = "warningAsError": Bool = false,
         "treat warnings as errors";
 }
+
+/// `logAt ref msgData severity isSilent` (src/Lean/Log.lean), monad-generic: nothing for an error
+/// carrying a synthetic `sorry`; otherwise, in the source's order, `getOptions` (a warning raised
+/// to an error under `warningAsError`), `getRef` (`replaceRef ref`), `getFileMap`,
+/// `addMessageContext msgData.appendDescriptionWidgetIfNamed`, `getFileName`, then
+/// `logMessage`.
+#[allow(clippy::too_many_arguments)]
+pub fn log_at(
+    monad: Monad<Obj>,
+    mlog: MonadLog<Obj>,
+    ctx: AddMessageContext<Obj>,
+    opts: MonadOptions<Obj>,
+    r: Syntax,
+    msg: MessageData,
+    severity: lean_types::lean::message::MessageSeverity,
+    is_silent: bool,
+) -> Obj {
+    use lean_types::lean::message::MessageSeverity as S;
+    let d = Dict::new(&monad);
+    if severity == S::Error && lean_calls::lean::message::has_synthetic_sorry(msg.clone()) {
+        return d.pure(Obj::boxed(0));
+    }
+    // caps: monad, mlog, ctx, ref, msg
+    let caps = vec![
+        d.inst(),
+        mlog.clone().into_obj(),
+        ctx.into_obj(),
+        r.into_obj(),
+        msg.into_obj(),
+    ];
+    // `getOptions`: a one-field class is its method
+    d.bind_with(opts.into_obj(), caps, move |c, o| {
+        use lean_types::lean::data::options::OptionApi as _;
+        let o = lean_types::lean::data::options::Options::from_obj(o);
+        let w = lean_calls::lean::log::WARNING_AS_ERROR.get();
+        let severity = if severity == S::Warning
+            && lean_calls::lean::data::options::option_get_bool(
+                o,
+                w.name().clone(),
+                w.def_value().get(),
+            ) {
+            S::Error
+        } else {
+            severity
+        };
+        let d = Dict::of(&c[0]);
+        let mlog = MonadLog::<Obj>::from_obj(c[1].clone());
+        d.bind_with(field(&mlog, 1), c.to_vec(), move |c, cur| {
+            let r = lean_calls::init::prelude::replace_ref(
+                Syntax::cast_ref(&c[3]),
+                &Syntax::from_obj(cur),
+            );
+            let pos = match lean_calls::init::prelude::syntax_get_pos_q(&r, false).get() {
+                Some(p) => p.clone(),
+                None => PosRaw::from_obj(lean_obj::Nat::small(0).into_obj()),
+            };
+            let end_pos = match lean_calls::init::prelude::syntax_get_tail_pos_q(&r, false).get() {
+                Some(p) => p.clone(),
+                None => pos.clone(),
+            };
+            let d = Dict::of(&c[0]);
+            let mlog = MonadLog::<Obj>::from_obj(c[1].clone());
+            // caps: monad, mlog, ctx, msg, pos, endPos
+            let caps = vec![
+                c[0].clone(),
+                c[1].clone(),
+                c[2].clone(),
+                c[4].clone(),
+                pos.into_obj(),
+                end_pos.into_obj(),
+            ];
+            d.bind_with(field(&mlog, 0), caps, move |c, fm| {
+                let d = Dict::of(&c[0]);
+                let msg = lean_calls::lean::log::append_description_widget_if_named(
+                    MessageData::from_obj(c[3].clone()),
+                );
+                // `addMessageContext`: a one-field class is its method
+                let with_ctx = lean_obj::closure::Closure::cast_ref(&c[2]).apply1(msg.into_obj());
+                // caps: monad, mlog, pos, endPos, fileMap
+                let caps = vec![c[0].clone(), c[1].clone(), c[4].clone(), c[5].clone(), fm];
+                d.bind_with(with_ctx, caps, move |c, msg| {
+                    let d = Dict::of(&c[0]);
+                    let mlog = MonadLog::<Obj>::from_obj(c[1].clone());
+                    let mut caps = c.to_vec();
+                    caps.push(msg);
+                    d.bind_with(field(&mlog, 2), caps, move |c, file_name| {
+                        use lean_types::lean::message::{BaseMessage, BaseMessageApi as _};
+                        let fm = lean_types::lean::data::position::FileMap::from_obj(c[4].clone());
+                        let to_pos = |p: &Obj| {
+                            lean_calls::lean::data::position::to_position(
+                                fm.clone(),
+                                PosRaw::cast_ref(p),
+                            )
+                        };
+                        let m = BaseMessage::<MessageData>::mk(
+                            LString::from_obj(file_name),
+                            to_pos(&c[2]),
+                            lean_types::Option::some(to_pos(&c[3])),
+                            false,
+                            severity,
+                            is_silent,
+                            LString::new(""),
+                            MessageData::from_obj(c[5].clone()),
+                        );
+                        let mlog = MonadLog::<Obj>::from_obj(c[1].clone());
+                        lean_obj::closure::Closure::from_obj(field(&mlog, 4)).apply1(m.into_obj())
+                    })
+                })
+            })
+        })
+    })
+}

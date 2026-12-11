@@ -803,6 +803,7 @@ Lean.hasPPUsingAnonymousConstructorAttribute = pp_attributes::has_pp_using_anony
 Lean.hasPPNoDotAttribute = pp_attributes::has_pp_no_dot_attribute
 _private.Lean.Log.0.Lean.initFn._@.Lean.Log.3265821404._hygCtx._hyg.4 = log::init_fn_warning_as_error
 Lean.instMonadLiftImportMAttrM._lam_0 = attributes::instance_lams::monad_lift_import_m_attr_m_lam_0 (via Lean.Core.CoreM)
+# pending (runtime, all-Rust batch 22): Lean.logAt = log::log_at
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry
