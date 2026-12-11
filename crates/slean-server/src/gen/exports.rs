@@ -408,6 +408,7 @@ lean_obj::export! {
     aliases [l_Lean_IR_EmitLLVM_instToStringRefcountKind];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     global l_Lean_IR_leanMainFn = crate::compiler::ir::emit_llvm::lean_main_fn;
     port "Lean.IR.EmitLLVM.instInhabitedM" = crate::compiler::ir::emit_llvm::inst_inhabited_m {
         fn l_Lean_IR_EmitLLVM_instInhabitedM(x0: usize, x1: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
@@ -586,6 +587,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_initFn_00___x40_Lean_LibrarySuggestions_MePo_1610293474____hygCtx___hyg_2_] meta [];
     port "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.weightedScore" = crate::library_suggestions::me_po::weighted_score {
         fn l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_weightedScore(x0: lean_obj::Obj, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> f64;
         boxed l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_weightedScore___boxed;

@@ -12152,6 +12152,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.instAlternativeOfMonadOfMonadExceptOfPUnit_lake" = crate::util::lift::inst_alternative {
         fn l_Lake_instAlternativeOfMonadOfMonadExceptOfPUnit__lake(x0: _ O, x1: &lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadExceptOf<lean_obj::Obj>) -> lean_types::init::control::basic::Alternative<lean_obj::Obj>;
         boxed l_Lake_instAlternativeOfMonadOfMonadExceptOfPUnit__lake___boxed;
@@ -13818,6 +13819,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.instMonadStoreNameStateTNameMapOfMonad" = crate::util::store_insts::inst_name_state_t {
         fn l_Lake_instMonadStoreNameStateTNameMapOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lake_instMonadStoreNameStateTNameMapOfMonad___redArg(x2);

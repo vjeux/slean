@@ -776,6 +776,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.Code.bind" = crate::lcnf::bind::entries::code_bind {
         fn l_Lean_Compiler_LCNF_Code_bind(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x2: lean_types::lean::compiler::lcnf::bind::MonadCodeBind<lean_obj::Obj>, x3: lean_types::lean::compiler::lcnf::basic::Code, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_Code_bind___boxed;
@@ -977,6 +978,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.Closure.markVisited" = crate::lcnf::closure::entries::mark_visited {
         fn l_Lean_Compiler_LCNF_Closure_markVisited(x0: lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::ClosureM<'_>;
         boxed l_Lean_Compiler_LCNF_Closure_markVisited___boxed;
@@ -1489,6 +1491,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.fvarDepOn" = crate::lcnf::depends_on::entries::fvar_dep_on {
         fn l___private_Lean_Compiler_LCNF_DependsOn_0__Lean_Compiler_LCNF_fvarDepOn(x0: &lean_types::lean::expr::FVarId, x1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>) -> u8;
         boxed l___private_Lean_Compiler_LCNF_DependsOn_0__Lean_Compiler_LCNF_fvarDepOn___boxed;
@@ -1794,6 +1797,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.Expr.mapFVarM" = crate::lcnf::fvar_util::entries::expr_map_fvar_m {
         fn l_Lean_Compiler_LCNF_Expr_mapFVarM(x0: _ O, x1: &lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::lean::expr::Expr) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_Expr_mapFVarM___boxed;
@@ -3056,6 +3060,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_LCNF_Probing_0__Lean_Compiler_LCNF_Probe_initFn_00___x40_Lean_Compiler_LCNF_Probing_4008565020____hygCtx___hyg_2_] meta [];
     port "Lean.Compiler.LCNF.Probe.map" = crate::lcnf::probing::map {
         fn l_Lean_Compiler_LCNF_Probe_map(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::LArray<lean_obj::Obj>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Probe_map___boxed;
@@ -3518,6 +3523,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.Simp.findFunDecl'?" = crate::lcnf::simp::tdo_entries::find_fun_decl_follow {
         fn l_Lean_Compiler_LCNF_Simp_findFunDecl_x27_x3f(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::FunDecl> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_findFunDecl_x27_x3f___boxed;
@@ -3766,6 +3772,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.Simp.addDefaultAlt" = crate::lcnf::simp::default_alt::entries::add_default_alt {
         fn l_Lean_Compiler_LCNF_Simp_addDefaultAlt(x0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt>, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Alt> via lean_types::monad::LcnfSimpM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_addDefaultAlt___boxed;
@@ -3804,6 +3811,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.Simp.CtorInfo.getName" = crate::lcnf::simp::tdo_entries::ctor_info_get_name {
         fn l_Lean_Compiler_LCNF_Simp_CtorInfo_getName(x0: &lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo) -> lean_types::init::prelude::Name;
         boxed l_Lean_Compiler_LCNF_Simp_CtorInfo_getName___boxed;
@@ -3865,6 +3873,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_LCNF_Simp_InlineCandidate_0__Lean_Compiler_LCNF_Simp_initFn_00___x40_Lean_Compiler_LCNF_Simp_InlineCandidate_1449551352____hygCtx___hyg_2_] meta [];
     port "Lean.Compiler.LCNF.Simp.InlineCandidateInfo.arity" = crate::lcnf::simp::tdo_entries::inline_candidate_info_arity {
         fn l_Lean_Compiler_LCNF_Simp_InlineCandidateInfo_arity(x0: &lean_types::lean::compiler::lcnf::simp::inline_candidate::InlineCandidateInfo) -> lean_obj::Nat;
         boxed l_Lean_Compiler_LCNF_Simp_InlineCandidateInfo_arity___boxed;
@@ -3887,6 +3896,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.Simp.inlineProjInst?" = crate::lcnf::simp::inline_proj::entries::inline_proj_inst_q {
         fn l_Lean_Compiler_LCNF_Simp_inlineProjInst_x3f(x0: lean_types::lean::compiler::lcnf::basic::LetValue, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::Prod<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::CodeDecl>, lean_types::lean::expr::FVarId>> via lean_types::monad::LcnfSimpM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_inlineProjInst_x3f___boxed;
@@ -4064,6 +4074,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.Simp.simpProj?" = crate::lcnf::simp::simp_value::entries::simp_proj_q {
         fn l_Lean_Compiler_LCNF_Simp_simpProj_x3f(x0: &lean_types::lean::compiler::lcnf::basic::LetValue, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::LetValue> via lean_types::monad::LcnfSimpM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_simpProj_x3f___boxed;
@@ -4104,6 +4115,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lean.Compiler.LCNF.Simp.markUsedFVar" = crate::lcnf::simp::used::entries::mark_used_fvar {
         fn l_Lean_Compiler_LCNF_Simp_markUsedFVar(x0: lean_types::lean::expr::FVarId, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::LcnfSimpM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_markUsedFVar___boxed;
