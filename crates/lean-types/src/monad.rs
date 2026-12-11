@@ -760,3 +760,37 @@ pub struct CollectFVarsFamily;
 impl lean_obj::closure::MonadFamily for CollectFVarsFamily {
     type Handle<'a> = CollectFVarsM<'a>;
 }
+
+// tactic-do's unnamed LCNF stacks, keyed by their spelled state or context type in
+// import-handles.txt (spec 016 FR42).
+
+/// `ReaderT FVarIdSet CompilerM` of `CompilerM.codeBind.go` (`Lean/Compiler/LCNF/Bind.lean`).
+pub type CodeBindM<'a> = ReaderLayer<
+    'a,
+    crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
+    CompilerM<'a>,
+>;
+
+/// `StateRefT (Std.HashSet FVarId) CompilerM` of `FloatLetIn.initialDecisions`' visitors
+/// (`Lean/Compiler/LCNF/FloatLetIn.lean`).
+pub type InitialDecisionsM<'a> = StateLayer<
+    'a,
+    crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
+    CompilerM<'a>,
+>;
+
+/// `StateRefT (Std.HashMap FVarId Decision) BaseFloatM` of FloatLetIn's `goFVar`, `goAlt` and
+/// `goCases`.
+pub type FloatDecisionsM<'a> = StateLayer<
+    'a,
+    crate::lean_std::data::hash_map::basic::HashMap<
+        crate::lean::expr::FVarId,
+        crate::lean::compiler::lcnf::float_let_in::Decision,
+    >,
+    BaseFloatM<'a>,
+>;
+
+/// `StateRefT (Array (CodeDecl .pure)) SimpM` of `Simp.inlineProjInst?`'s `visit` and `visitCode`
+/// (`Lean/Compiler/LCNF/Simp/InlineProj.lean`).
+pub type InlineProjM<'a> =
+    StateLayer<'a, lean_obj::LArray<crate::lean::compiler::lcnf::basic::CodeDecl>, LcnfSimpM<'a>>;

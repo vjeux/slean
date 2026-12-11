@@ -778,15 +778,24 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     let mut st = slean_term::Local::new(tdb.db.terms());
     let referenced = crate::lean_patches::referenced_symbols(&obj, &lean_build)?;
     if !monads.is_empty() {
-        // spec 016 FR41: an unnamed stack's key (`StateRefT <σ> <m>`) is found through its state
-        // type, which the types of its declarations mention.
-        let mentioned: BTreeSet<String> = monads
+        // spec 016 FR41/FR42: a port is in a changed monad's crate when its type mentions every
+        // name of that monad's group: a named monad itself; an unnamed stack's key (`StateRefT
+        // <σ> <m>`, `ReaderT <ρ> <m>`) both its state or context type's head and its inner monad
+        // (either alone, `Std.HashSet` or `Lean.Meta.MetaM`, is mentioned by far more ports).
+        let groups: Vec<BTreeSet<String>> = monads
             .iter()
             .map(|m| {
-                m.strip_prefix("StateRefT ")
-                    .and_then(|r| r.split(' ').next())
-                    .unwrap_or(m)
-                    .to_string()
+                match m
+                    .strip_prefix("StateRefT ")
+                    .or_else(|| m.strip_prefix("ReaderT "))
+                {
+                    Some(rest) => {
+                        let head = rest.split(' ').next().unwrap_or(rest);
+                        let inner = rest.rsplit(' ').next().unwrap_or(rest);
+                        [head.trim_start_matches('(').to_string(), inner.to_string()].into()
+                    }
+                    None => [m.clone()].into(),
+                }
             })
             .collect();
         crates.retain(|d| {
@@ -797,7 +806,10 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .is_some_and(|ports| {
                         ports.iter().any(|p| {
                             p.via.as_ref().is_some_and(|v| monads.contains(v))
-                                || type_mentions(&tdb, &p.lean, &mentioned)
+                                || groups.iter().any(|g| {
+                                    g.iter()
+                                        .all(|n| type_mentions(&tdb, &p.lean, &[n.clone()].into()))
+                                })
                         })
                     })
         });
@@ -1476,8 +1488,9 @@ fn print_sig(
     st: &mut slean_term::Local,
     name: &str,
 ) {
+    // `parse_escaped`: a private name's `0` is a numeric component (`_private.M.0.f`).
     let Some(decl) = env
-        .decl(&slean_ir::name::Name::from_dotted(name))
+        .decl(&slean_ir::name::Name::parse_escaped(name))
         .and_then(|d| d.ok())
     else {
         println!("{name}: no IR declaration");

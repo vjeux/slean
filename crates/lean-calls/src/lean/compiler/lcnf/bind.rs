@@ -21,7 +21,7 @@ lean_obj::import! {
     pub fn mk_new_params(m: &mut lean_types::monad::CompilerM<'_>, pu0: u8, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_mkNewParams"(pu0, r_type1, m..4);
     /// `_private.Lean.Compiler.LCNF.Bind.0.Lean.Compiler.LCNF.CompilerM.codeBind.go`
     #[slot]
-    pub fn code_bind_go(pu0: u8, f1: lean_obj::Obj, c2: lean_types::lean::compiler::lcnf::basic::Code, a3: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Code, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Bind_0__Lean_Compiler_LCNF_CompilerM_codeBind_go";
+    pub fn code_bind_go(m: &mut lean_types::monad::CodeBindM<'_>, pu0: u8, f1: lean_obj::Obj, c2: lean_types::lean::compiler::lcnf::basic::Code) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Code, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Bind_0__Lean_Compiler_LCNF_CompilerM_codeBind_go"(pu0, f1, c2, m..5);
     /// `Lean.Compiler.LCNF.Code.bind`
     #[slot]
     pub fn bind<T0: lean_obj::Value>(pu1: u8, inst2: lean_types::lean::compiler::lcnf::bind::MonadCodeBind<T0>, c3: lean_types::lean::compiler::lcnf::basic::Code, f4: lean_obj::Obj) -> T0 = "l_Lean_Compiler_LCNF_Code_bind"(_, pu1, inst2, c3, f4);

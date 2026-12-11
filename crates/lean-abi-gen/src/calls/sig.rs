@@ -169,6 +169,32 @@ fn has_handle(n: &str) -> bool {
             .any(|(m, _, _, _)| *m == n)
 }
 
+/// spec 016 FR42: a type as an unnamed stack's key spells it: a constant by its name, an
+/// application in parentheses with its arguments (instance arguments included), anything else
+/// (a bound variable, a lambda, a literal) as `_`.
+fn spell(tdb: &crate::types::TypeDb, st: &Local, e: ExprId, depth: u32) -> String {
+    match st.expr_view(e) {
+        ExprView::Const(n, _) => tdb.name(n),
+        ExprView::MData(_, x) => spell(tdb, st, x, depth),
+        ExprView::App(..) if depth < 8 => {
+            let mut args = Vec::new();
+            let mut f = e;
+            while let ExprView::App(g, a) = st.expr_view(f) {
+                args.push(a);
+                f = g;
+            }
+            let mut s = format!("({}", spell(tdb, st, f, depth + 1));
+            for &a in args.iter().rev() {
+                s.push(' ');
+                s.push_str(&spell(tdb, st, a, depth + 1));
+            }
+            s.push(')');
+            s
+        }
+        _ => "_".into(),
+    }
+}
+
 /// Whether the constant `n` is a monad (one with a handle) or a monad's building block, whose
 /// unfolding's binders are the monad's (context, state cell, world), not a function's own.
 fn is_monad(n: &str) -> bool {
@@ -258,19 +284,25 @@ pub fn signature(
                         e = next;
                         continue;
                     }
-                    // spec 016 FR41: `StateRefT' ω σ m α` over a monad with a handle, keyed by
-                    // `σ` and `m` (`StateRefT Lean.CollectMVars.State Lean.Meta.MetaM`).
-                    if name.as_deref() == Some("StateRefT'") {
+                    // spec 016 FR41/FR42: `StateRefT' ω σ m α` or `ReaderT ρ m α` over a monad
+                    // with a handle, keyed by the spelled state or context type and `m`
+                    // (`StateRefT Lean.CollectMVars.State Lean.Meta.MetaM`,
+                    // `ReaderT (Std.TreeSet Lean.FVarId _) Lean.Compiler.LCNF.CompilerM`).
+                    let stack = match name.as_deref() {
+                        Some("StateRefT'") => Some(("StateRefT", 1, 2)),
+                        Some("ReaderT") => Some(("ReaderT", 0, 1)),
+                        _ => None,
+                    };
+                    if let Some((kind, si, mi)) = stack {
                         let (_, args) = super::skeleton::spine(tdb, st, e);
-                        let head = |i: usize| {
-                            args.get(i)
-                                .and_then(|&x| crate::calls::head_const(st, x))
-                                .map(|x| tdb.name(x))
-                        };
-                        if let (Some(s), Some(m)) = (head(1), head(2))
+                        let m = args
+                            .get(mi)
+                            .and_then(|&x| crate::calls::head_const(st, x))
+                            .map(|x| tdb.name(x));
+                        if let (Some(&s), Some(m)) = (args.get(si), m)
                             && has_handle(&m)
                         {
-                            anon_monad = Some(format!("StateRefT {s} {m}"));
+                            anon_monad = Some(format!("{kind} {} {m}", spell(tdb, st, s, 0)));
                         }
                     }
                     monad = h;

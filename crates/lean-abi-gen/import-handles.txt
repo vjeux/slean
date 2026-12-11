@@ -145,4 +145,11 @@ Lean.Compiler.LCNF.ReduceJpArity.ReduceM	ReduceJpArityM	5	--c-c
 # and collectMVarsAtDecl, Lean.Expr.collectFVars (elaborator core's request).
 StateRefT Lean.CollectMVars.State Lean.Meta.MetaM	CollectMVarsM	5	c-c-c
 StateRefT Lean.CollectFVars.State Lean.Meta.MetaM	CollectFVarsM	5	c-c-c
+# tactic-do's unnamed LCNF stacks (spec 016 FR42), keyed by their spelled state or context type:
+# CompilerM.codeBind.go; FloatLetIn.initialDecisions' visitors; FloatLetIn's goFVar, goAlt and
+# goCases; Simp.inlineProjInst?'s visit and visitCode. Their states are restored.
+ReaderT Lean.FVarIdSet Lean.Compiler.LCNF.CompilerM	CodeBindM	5	--c-c
+StateRefT (Std.HashSet Lean.FVarId Lean.instBEqFVarId Lean.instHashableFVarId) Lean.Compiler.LCNF.CompilerM	InitialDecisionsM	5	r-c-c
+StateRefT (Std.HashMap Lean.FVarId Lean.Compiler.LCNF.FloatLetIn.Decision Lean.instBEqFVarId Lean.instHashableFVarId) Lean.Compiler.LCNF.FloatLetIn.BaseFloatM	FloatDecisionsM	6	r--c-c
+StateRefT (Array (Lean.Compiler.LCNF.CodeDecl Lean.Compiler.LCNF.Purity.pure)) Lean.Compiler.LCNF.Simp.SimpM	InlineProjM	8	r-r--c-c
 Lean.Meta.Grind.AC.ProofM	ACProofM	13	-r-r--r-r-c-c

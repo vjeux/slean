@@ -118,6 +118,13 @@ fn transformers_and_abbreviations_get_handles() {
         mvars.contains("pub fn collect_m_vars(m: &mut lean_types::monad::CollectMVarsM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = \"l_Lean_Meta_collectMVars\"(e0, m..5);"),
         "{mvars}"
     );
+    // spec 016 FR42: an unnamed `ReaderT ρ m` is keyed with ρ spelled (`ReaderT Lean.FVarIdSet
+    // Lean.Compiler.LCNF.CompilerM`), so CompilerM.codeBind.go takes the CodeBindM handle.
+    let bind = imports("Lean.Compiler.LCNF.Bind", &mut st);
+    assert!(
+        bind.contains("pub fn code_bind_go(m: &mut lean_types::monad::CodeBindM<'_>, pu0: u8, f1: lean_obj::Obj, c2: lean_types::lean::compiler::lcnf::basic::Code) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Code, lean_types::lean::exception::Exception> = \"l___private_Lean_Compiler_LCNF_Bind_0__Lean_Compiler_LCNF_CompilerM_codeBind_go\"(pu0, f1, c2, m..5);"),
+        "{bind}"
+    );
 }
 
 /// spec 016 FR32: a `_redArg` whose full form no longer calls it (the simplifier inlined the
