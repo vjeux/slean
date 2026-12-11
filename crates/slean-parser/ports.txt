@@ -1190,3 +1190,12 @@ Lean.Doc.runMarkdown = safe::markdown::render::run_markdown
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.foldArgs._redArg
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.forArgsM
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.forArgsM._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Parser.Basic.0.Lean.Parser.isIdFirstOrBeginEscape
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instInhabited
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instInhabited._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instEmptyCollection
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instEmptyCollection._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instForInProdNameListOfMonad
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instForInProdNameListOfMonad._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.instInhabitedPrattParsingTables
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.instInhabitedInputContext
