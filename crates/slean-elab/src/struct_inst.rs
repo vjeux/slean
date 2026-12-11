@@ -1029,7 +1029,7 @@ pub fn expand_fields(
             }
             Err(ex) => {
                 if recover {
-                    crate::log::core_log_exception(m, ex)?;
+                    crate::log::log_exception(m, &ex)?;
                     errors = true;
                 } else {
                     return Err(ex);
@@ -1353,7 +1353,7 @@ pub fn get_field_default_value_q(
             lean_calls::lean::message::of_const_name(struct_name, false),
             text("` could not be instantiated, ignoring"),
         ];
-        crate::log::core_log_error(
+        crate::log::log_error(
             m,
             parts
                 .into_iter()
@@ -3283,7 +3283,7 @@ fn synth_opt_param_fields_handle_stuck_r(
                 slean_meta::imports::mvar_id_assign(meta, mvar_id, s)?;
             }
         }
-        crate::log::core_log_error(m, msg)?;
+        crate::log::log_error(m, msg)?;
         return Ok(());
     }
     Err(throw_struct_inst_error(m, msg))

@@ -765,7 +765,7 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
                     inst,
                     LOption::none(),
                 )?;
-                crate::log::core_log_info(m, lean_calls::lean::message::of_expr(val))?;
+                crate::log::log_info(m, lean_calls::lean::message::of_expr(val))?;
                 Ok(())
             })()
             .map(|()| Obj::boxed(0))
@@ -839,7 +839,7 @@ pub fn elab_check_core(
                                 LOption::none(),
                             );
                             crate::info_tree::main::add_completion_info(m, info);
-                            crate::log::core_log_info_at(
+                            crate::log::log_info_at(
                                 m,
                                 &tk,
                                 lean_calls::lean::pretty_printer::signature(c),
@@ -894,7 +894,7 @@ pub fn elab_check_core(
                     ),
                     lean_calls::lean::message::of_expr(ty),
                 );
-                crate::log::core_log_info_at(m, &tk, msg)?;
+                crate::log::log_info_at(m, &tk, msg)?;
                 Ok(())
             })()
             .map(|()| Obj::boxed(0))
@@ -1558,7 +1558,7 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
         Ok(b) => Ok(b),
         Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) => Err(ex),
         Err(ex) => match ex.view() {
-            ExceptionView::Error { .. } => crate::log::log_exception(m, ex.clone()).map(|_| false),
+            ExceptionView::Error { .. } => crate::log::log_exception(m, &ex).map(|_| false),
             ExceptionView::Internal { id, .. } => {
                 let id = id.clone();
                 match lean_calls::lean::internal_exception_id::get_name(&id) {
@@ -3257,11 +3257,7 @@ fn elab_reduce_go(
                                 !cfg.proofs(),
                             )
                         })?;
-                        crate::log::core_log_info_at(
-                            t,
-                            &tk,
-                            lean_calls::lean::message::of_expr(e),
-                        )?;
+                        crate::log::log_info_at(t, &tk, lean_calls::lean::message::of_expr(e))?;
                         Ok(())
                     },
                 )

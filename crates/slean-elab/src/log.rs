@@ -1,25 +1,26 @@
-//! Port of Lean v4.36.0's logging and error helpers at the elaboration monads: `logAt` and its
-//! `logInfo`/`logWarning`/`logError` (`At`) forms (`src/Lean/Log.lean`), `throwError` and
-//! `throwErrorAt` (`src/Lean/Exception.lean`), `addMessageContextPartial`
+//! Port of Lean v4.36.0's error and environment helpers at the elaboration monads: `throwError`
+//! and `throwErrorAt` (`src/Lean/Exception.lean`), `addMessageContextPartial`
 //! (`src/Lean/Message.lean`), `addMacroStack` (`src/Lean/Elab/Util.lean`), `CommandElabM`'s
 //! `AddMessageContext` and `AddErrorMessageContext` instances (`src/Lean/Elab/Command.lean`) and
-//! `CoreM`'s `logMessage` (`src/Lean/CoreM.lean`); Copyright Microsoft Corporation, Apache 2.0.
+//! the others below; Copyright Microsoft Corporation, Apache 2.0. `logAt` and its forms are
+//! slean-core's (`slean_core::rt::log`, re-exported here).
 //! The command and term ports call these in place of the compiled call-site specializations.
 //!
 //! Safe code over lean-types handles (SAFETY.md tier 3).
 
-use crate::command::{get_ref, get_scope, inst_monad_log_log_message};
+use crate::command::{get_ref, get_scope};
 use lean_obj::{LString, Nat, Value};
-use lean_types::init::prelude::{Name, PosRaw, Syntax};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
 use lean_types::lean::elab::command::ContextApi as _;
 use lean_types::lean::exception::{Exception, ExceptionApi};
-use lean_types::lean::message::{
-    BaseMessage, BaseMessageApi, MessageData, MessageDataContext, MessageDataContextApi,
-    MessageDataView, MessageSeverity, NamingContext, NamingContextApi,
-};
+use lean_types::lean::message::{MessageData, MessageDataContext, MessageDataContextApi};
 use lean_types::monad::{CommandM, CoreM};
 use lean_types::prelude::*;
+pub use slean_core::rt::log::{
+    log_at, log_error, log_error_at, log_exception, log_info, log_info_at, log_warning,
+    log_warning_at,
+};
 use slean_core::rt::trace::TraceM;
 
 type CommandResult<T> = Result<T, Exception>;
@@ -144,235 +145,15 @@ pub fn throw_error_at<T>(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> 
     Err(Exception::error(r, msg))
 }
 
-/// `warningAsError.get opts`.
-fn warning_as_error(opts: lean_types::lean::data::options::Options) -> bool {
-    use lean_types::lean::data::options::OptionApi;
-    let o = lean_calls::lean::log::WARNING_AS_ERROR.get();
-    lean_calls::lean::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get())
-}
+// `logAt` and its forms, `logException` (`src/Lean/Log.lean`, `src/Lean/Exception.lean`) at every
+// monad are slean-core's (`slean_core::rt::log`), re-exported at the top of this file.
 
-/// `getPos?`/`getTailPos?` of the (replaced) reference, `0` and the start as fallbacks.
-fn ref_range(r: &Syntax) -> (PosRaw, PosRaw) {
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(r, false)
-        .get()
-        .cloned()
-        .unwrap_or_else(|| PosRaw::from_obj(Nat::small(0).into_obj()));
-    let end_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(r, false)
-        .get()
-        .cloned()
-        .unwrap_or_else(|| pos.clone());
-    (pos, end_pos)
-}
-
-/// `logAt ref msg severity isSilent` at `CommandElabM`: nothing for an error carrying a
-/// synthetic `sorry`; otherwise the message at `ref` (or the current reference) in its message
-/// context, a warning raised to an error under `warningAsError`.
-pub fn log_at(
-    m: &mut CommandM<'_>,
-    r: &Syntax,
-    msg: MessageData,
-    severity: MessageSeverity,
-    is_silent: bool,
-) -> CommandResult<()> {
-    use lean_types::lean::elab::command::scope::ScopeApi as _;
-    if severity == MessageSeverity::Error
-        && lean_calls::lean::message::has_synthetic_sorry(msg.clone())
-    {
-        return Ok(());
-    }
-    let opts = get_scope(m)?.opts().clone();
-    let severity = if severity == MessageSeverity::Warning && warning_as_error(opts) {
-        MessageSeverity::Error
-    } else {
-        severity
-    };
-    let current = get_ref(m)?;
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
-    let (pos, end_pos) = ref_range(&r);
-    let file_map = m.ctx().file_map().clone();
-    let msg = add_message_context(
-        m,
-        lean_calls::lean::log::append_description_widget_if_named(msg),
-    )?;
-    let file_name = m.ctx().file_name().clone();
-    let bm = BaseMessage::mk(
-        file_name,
-        lean_calls::lean::data::position::to_position(file_map.clone(), &pos),
-        lean_types::Option::some(lean_calls::lean::data::position::to_position(
-            file_map, &end_pos,
-        )),
-        false,
-        severity,
-        is_silent,
-        LString::new(""),
-        msg,
-    );
-    inst_monad_log_log_message(m, bm.into_obj())?;
-    Ok(())
-}
-
-/// `logInfo msg` at `CommandElabM`.
-pub fn log_info(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<()> {
-    let r = get_ref(m)?;
-    log_at(m, &r, msg, MessageSeverity::Information, false)
-}
-
-/// `logWarning msg` at `CommandElabM`.
-pub fn log_warning(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<()> {
-    let r = get_ref(m)?;
-    log_at(m, &r, msg, MessageSeverity::Warning, false)
-}
-
-/// `logError msg` at `CommandElabM`.
-pub fn log_error(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<()> {
-    let r = get_ref(m)?;
-    log_at(m, &r, msg, MessageSeverity::Error, false)
-}
-
-/// `logInfoAt ref msg` at `CommandElabM`.
-pub fn log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> CommandResult<()> {
-    log_at(m, r, msg, MessageSeverity::Information, false)
-}
-
-/// `logWarningAt ref msg` at `CommandElabM`.
-pub fn log_warning_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> CommandResult<()> {
-    log_at(m, r, msg, MessageSeverity::Warning, false)
-}
-
-/// `logErrorAt ref msg` at `CommandElabM`.
-pub fn log_error_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> CommandResult<()> {
-    log_at(m, r, msg, MessageSeverity::Error, false)
-}
-
-// ---------------------------------------------------------------------------------------------
-// The monads over CoreM (TermElabM, MetaM, …): `MonadLog` lifted from `CoreM`, `addMessageContext`
-// from their own layer.
-
+/// The hierarchical name of `parts`.
 fn name_of(parts: &[&str]) -> Name {
     use lean_types::init::prelude::NameApi;
     parts
         .iter()
         .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
-}
-
-static TAG_SYNTH_PLACEHOLDER: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name_of(&["Elab", "synthPlaceholder"]));
-static TAG_UNSOLVED_GOALS: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name_of(&["Tactic", "unsolvedGoals"]));
-static TAG_INDUCTION_WITH_NO_ALTS: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name_of(&["lean", "inductionWithNoAlts", "_namedError"]));
-static TAG_TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name_of(&["trace"]));
-
-/// `MessageData.hasTag p msg`.
-fn has_tag(p: &impl Fn(&Name) -> bool, msg: &MessageData) -> bool {
-    match msg.view() {
-        MessageDataView::WithContext { a1, .. }
-        | MessageDataView::WithNamingContext { a1, .. }
-        | MessageDataView::Nest { a1, .. }
-        | MessageDataView::OfOriginatingSyntax { a1, .. } => has_tag(p, a1),
-        MessageDataView::Group { a0 } => has_tag(p, a0),
-        MessageDataView::Compose { a0, a1 } => has_tag(p, a0) || has_tag(p, a1),
-        MessageDataView::Tagged { a0, a1 } => p(a0) || has_tag(p, a1),
-        MessageDataView::Trace {
-            data,
-            msg,
-            children,
-        } => {
-            use lean_types::lean::message::TraceDataApi;
-            p(data.cls()) || has_tag(p, msg) || children.iter().any(|c| has_tag(p, c))
-        }
-        _ => false,
-    }
-}
-
-/// `logMessage msg` of `CoreM`: dropped when elaboration errors are suppressed (after a parse
-/// error) unless tagged as one of the few kept; otherwise added to the message log, under the
-/// current naming context.
-fn core_log_message(c: &mut CoreM<'_>, msg: BaseMessage<MessageData>) {
-    let ctx = c.ctx().clone();
-    if ctx.suppress_elab_errors() {
-        let keep = |n: &Name| {
-            n == TAG_SYNTH_PLACEHOLDER.get()
-                || n == TAG_UNSOLVED_GOALS.get()
-                || n == TAG_INDUCTION_WITH_NO_ALTS.get()
-                || n == TAG_TRACE.get()
-        };
-        if !has_tag(&keep, msg.data()) {
-            return;
-        }
-    }
-    let cold = ctx.to_cold();
-    let naming = NamingContext::mk(cold.curr_namespace().clone(), cold.open_decls().clone());
-    let data = MessageData::with_naming_context(naming, msg.data().clone());
-    let msg = msg.with_data(data);
-    c.state().update(|s| {
-        let log = s.messages().clone();
-        s.with_messages(lean_calls::lean::message::add(msg, log))
-    });
-}
-
-/// `logAt ref msg severity isSilent` at a monad over `CoreM`.
-pub fn core_log_at<'a, H: TraceM<'a>>(
-    h: &mut H,
-    r: &Syntax,
-    msg: MessageData,
-    severity: MessageSeverity,
-    is_silent: bool,
-) -> Result<(), Exception> {
-    if severity == MessageSeverity::Error
-        && lean_calls::lean::message::has_synthetic_sorry(msg.clone())
-    {
-        return Ok(());
-    }
-    let opts = h.trace_core().ctx().to_cold().options().clone();
-    let severity = if severity == MessageSeverity::Warning && warning_as_error(opts) {
-        MessageSeverity::Error
-    } else {
-        severity
-    };
-    let current = h.trace_core().ctx().r#ref().clone();
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
-    let (pos, end_pos) = ref_range(&r);
-    let cold = h.trace_core().ctx().to_cold().clone();
-    let file_map = cold.file_map().clone();
-    let msg = h.add_message_context(lean_calls::lean::log::append_description_widget_if_named(
-        msg,
-    ))?;
-    let bm = BaseMessage::mk(
-        cold.file_name().clone(),
-        lean_calls::lean::data::position::to_position(file_map.clone(), &pos),
-        lean_types::Option::some(lean_calls::lean::data::position::to_position(
-            file_map, &end_pos,
-        )),
-        false,
-        severity,
-        is_silent,
-        LString::new(""),
-        msg,
-    );
-    core_log_message(h.trace_core_mut(), bm);
-    Ok(())
-}
-
-/// `logInfo msg` at a monad over `CoreM`.
-pub fn core_log_info<'a, H: TraceM<'a>>(h: &mut H, msg: MessageData) -> Result<(), Exception> {
-    let r = h.trace_core().ctx().r#ref().clone();
-    core_log_at(h, &r, msg, MessageSeverity::Information, false)
-}
-
-/// `logInfoAt ref msg` at a monad over `CoreM`.
-pub fn core_log_info_at<'a, H: TraceM<'a>>(
-    h: &mut H,
-    r: &Syntax,
-    msg: MessageData,
-) -> Result<(), Exception> {
-    core_log_at(h, r, msg, MessageSeverity::Information, false)
-}
-
-/// `logError msg` at a monad over `CoreM`.
-pub fn core_log_error<'a, H: TraceM<'a>>(h: &mut H, msg: MessageData) -> Result<(), Exception> {
-    let r = h.trace_core().ctx().r#ref().clone();
-    core_log_at(h, &r, msg, MessageSeverity::Error, false)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -487,36 +268,6 @@ pub fn activate_scoped(m: &mut CommandM<'_>, namespace_name: &Name) {
             namespace_name.clone(),
         )
     });
-}
-
-// ---------------------------------------------------------------------------------------------
-// `logException` (`src/Lean/Elab/Util.lean`) at `CommandElabM`.
-
-/// `logException ex` at `CommandElabM`: an error at its reference; an internal exception other
-/// than an abort or an interrupt as `internal exception: <name>`.
-pub fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CommandResult<()> {
-    use lean_types::lean::exception::ExceptionView;
-    match ex.view() {
-        ExceptionView::Error { r#ref, msg } => log_error_at(m, r#ref, msg.clone()),
-        ExceptionView::Internal { id, .. } => {
-            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
-                || lean_calls::lean::exception::is_interrupt(&ex)
-            {
-                return Ok(());
-            }
-            let name = match lean_calls::lean::internal_exception_id::get_name(id) {
-                Ok(n) => n,
-                Err(e) => return Err(crate::builtin_command::io_error_exception(m, e)),
-            };
-            let msg = MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(LString::new(
-                    "internal exception: ",
-                )),
-                lean_calls::lean::message::of_name(name),
-            );
-            log_error(m, msg)
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -718,43 +469,6 @@ pub fn meta_throw_error_at<T>(
     Err(Exception::error(r, msg))
 }
 
-/// `logException ex` at a monad over `CoreM`.
-pub fn core_log_exception<'a, H: TraceM<'a>>(h: &mut H, ex: Exception) -> Result<(), Exception> {
-    use lean_types::lean::exception::ExceptionView;
-    match ex.view() {
-        ExceptionView::Error { r#ref, msg } => {
-            core_log_at(h, r#ref, msg.clone(), MessageSeverity::Error, false)
-        }
-        ExceptionView::Internal { id, .. } => {
-            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
-                || lean_calls::lean::exception::is_interrupt(&ex)
-            {
-                return Ok(());
-            }
-            let name = match lean_calls::lean::internal_exception_id::get_name(id) {
-                Ok(n) => n,
-                Err(e) => {
-                    // `liftIO`'s conversion: an error at the current reference with the text.
-                    let r = h.trace_core().ctx().r#ref().clone();
-                    let msg = lean_calls::lean::message::of_format(
-                        lean_types::init::data::format::basic::Format::text(
-                            lean_calls::init::system::io_error::to_string(e),
-                        ),
-                    );
-                    return Err(Exception::error(r, msg));
-                }
-            };
-            let msg = MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(LString::new(
-                    "internal exception: ",
-                )),
-                lean_calls::lean::message::of_name(name),
-            );
-            core_log_error(h, msg)
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // `mkFreshId` (`src/Init/Meta/Defs.lean`) and `mkFreshFVarId` (`src/Lean/Expr.lean`) at `MetaM`
 // (its name generator is `CoreM`'s).
@@ -884,10 +598,11 @@ pub fn term_throw_unknown_constant<T>(
     m: &mut lean_types::monad::TermM<'_>,
     n: &Name,
 ) -> Result<T, Exception> {
-    let r = m.trace_core().ctx().r#ref().clone();
-    let env = m.trace_core().with_state(|s| s.env().clone());
-    let msg = mk_unknown_identifier_message(&env, unknown_constant_msg(n), n);
-    term_throw_error_at(m, &r, msg)
+    slean_core::rt::monad_env::throw_unknown_constant_with(
+        m,
+        n.clone(),
+        &mut term_add_error_message_context,
+    )
 }
 
 /// `getConstInfo constName` at `TermElabM`.
@@ -895,14 +610,11 @@ pub fn term_get_const_info(
     m: &mut lean_types::monad::TermM<'_>,
     n: &Name,
 ) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
-    let env = m.trace_core().with_state(|s| s.env().clone());
-    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(info) => Ok(info),
-        None => term_throw_unknown_constant(m, n),
-    }
+    slean_core::rt::monad_env::get_const_info_with(
+        m,
+        n.clone(),
+        &mut term_add_error_message_context,
+    )
 }
 
 /// `mkConstWithLevelParams constName` at `CommandElabM`: `getConstVal`, then the constant at its
@@ -1549,12 +1261,6 @@ pub fn elab_visibility(
         return Ok(2);
     }
     throw_error_at(m, &v, s("unexpected visibility modifier"))
-}
-
-/// `logWarning msg` at a monad over `CoreM`.
-pub fn core_log_warning<'a, H: TraceM<'a>>(h: &mut H, msg: MessageData) -> Result<(), Exception> {
-    let r = h.trace_core().ctx().r#ref().clone();
-    core_log_at(h, &r, msg, MessageSeverity::Warning, false)
 }
 
 /// `throwError msg` at `MetaM` (the default `AddErrorMessageContext`).
