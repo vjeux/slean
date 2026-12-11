@@ -189,6 +189,9 @@ StateRefT (Array _private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDec
 _private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.M	WithPtrEqM	6	-c-c-c
 # `SimpH.M := StateRefT State MetaM` (meta-match: Lean/Meta/Match/SimpH.lean).
 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.M	SimpHM	5	c-c-c
+# `StateRefT CollectUsedDeclsState CoreM` (LCNF.EmitUtil's collectUsedDecls.go/visitCode; the
+# module's ports live in slean-compiler-ir).
+StateRefT _private.Lean.Compiler.LCNF.EmitUtil.0.Lean.Compiler.LCNF.CollectUsedDeclsState Lean.Core.CoreM	CollectUsedDeclsM	3	c-c
 # tactic-do's unnamed LCNF stacks (spec 016 FR42), keyed by their spelled state or context type:
 # CompilerM.codeBind.go; FloatLetIn.initialDecisions' visitors; FloatLetIn's goFVar, goAlt and
 # goCases; Simp.inlineProjInst?'s visit and visitCode. Their states are restored.

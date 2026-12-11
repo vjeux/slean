@@ -867,6 +867,10 @@ impl lean_obj::closure::MonadFamily for WithPtrEqFamily {
 
 /// `Match.SimpH.M := StateRefT State MetaM` (`Lean/Meta/Match/SimpH.lean`; meta-match).
 pub type SimpHM<'a> = StateLayer<'a, crate::lean::meta::r#match::simp_h::State, MetaM<'a>>;
+/// `StateRefT CollectUsedDeclsState CoreM` (`Lean/Compiler/LCNF/EmitUtil.lean`'s
+/// `collectUsedDecls` helpers).
+pub type CollectUsedDeclsM<'a> =
+    StateLayer<'a, crate::lean::compiler::lcnf::emit_util::CollectUsedDeclsState, CoreM<'a>>;
 
 // tactic-do's unnamed LCNF stacks, keyed by their spelled state or context type in
 // import-handles.txt (spec 016 FR42).
