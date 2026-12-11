@@ -825,6 +825,11 @@ const OWNERS: &[(&str, &str)] = &[
     // Moved to runtime and compiler-ir on Dec 10 (IR's word).
     ("Lean.Compiler.LCNF.Types", "runtime"),
     ("Lean.Compiler.LCNF.Simp.ConstantFold", "elab-decl"),
+    // 17:55 (IR, the coordinator's load balance): four LCNF passes to kernel.
+    ("Lean.Compiler.LCNF.Specialize", "kernel"),
+    ("Lean.Compiler.LCNF.ToMono", "kernel"),
+    ("Lean.Compiler.LCNF.Internalize", "kernel"),
+    ("Lean.Compiler.LCNF.PushProj", "kernel"),
     ("Lean.Compiler.LCNF.FixedParams", "runtime"),
     ("Lean.Compiler.LCNF.Visibility", "runtime"),
     ("Lean.Compiler.LCNF.SimpleGroundExpr", "compiler-ir"),
