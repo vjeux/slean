@@ -44,6 +44,17 @@ fn node(info: &SourceInfo, kind: Name, args: Vec<Syntax>) -> Syntax {
 
 /// `panic!` in a delaborator: Lean prints the message and runs the default action (`throw default`).
 fn delab_panic(m: &mut DelabM<'_>, decl: &str, line: u64, col: u64) -> Result<TSyntax, Exception> {
+    delab_panic_t(m, decl, line, col)
+}
+
+/// `panic! "unreachable code has been reached"` at any result type (`instInhabitedDelabM`: one
+/// instance for every result type).
+fn delab_panic_t<T: lean_obj::Value>(
+    m: &mut DelabM<'_>,
+    decl: &str,
+    line: u64,
+    col: u64,
+) -> Result<T, Exception> {
     let msg = lean_calls::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.PrettyPrinter.Delaborator.Builtins"),
         &LString::new(decl),
@@ -55,7 +66,7 @@ fn delab_panic(m: &mut DelabM<'_>, decl: &str, line: u64, col: u64) -> Result<TS
     let act: Obj = lean_calls::init::prelude::panic_core(&inst, msg);
     let r = lean_obj::closure::Closure::from_obj(act).call(m, Vec::new());
     match r {
-        Ok(v) => Ok(TSyntax::from_obj(v)),
+        Ok(v) => Ok(T::from_obj(v)),
         Err(e) => Err(Exception::from_obj(e)),
     }
 }
@@ -1894,10 +1905,30 @@ pub fn should_group_with_next(m: &mut DelabM<'_>) -> Result<bool, Exception> {
         && pp_e == pp_next)
 }
 
-/// `delabForallBinders prop delabGroup curNames curDep`.
+/// `delabForallBinders prop delabGroup curNames curDep` with `delabForall`'s group.
 fn delab_forall_binders(
     m: &mut DelabM<'_>,
     prop: bool,
+    cur_names: Vec<Syntax>,
+    cur_dep: bool,
+) -> RS {
+    delab_forall_binders_with(
+        m,
+        prop,
+        &mut |m, names, dep, body| forall_group(m, prop, &names, dep, body),
+        cur_names,
+        cur_dep,
+    )
+}
+
+/// The group of `delabForallBinders`: `delabGroup curNames dep stxBody`.
+type ForallGroup<'g> = dyn FnMut(&mut DelabM<'_>, Vec<Syntax>, bool, TSyntax) -> RS + 'g;
+
+/// `delabForallBinders prop delabGroup curNames curDep`.
+fn delab_forall_binders_with(
+    m: &mut DelabM<'_>,
+    prop: bool,
+    group: &mut ForallGroup<'_>,
     cur_names: Vec<Syntax>,
     cur_dep: bool,
 ) -> RS {
@@ -1924,14 +1955,14 @@ fn delab_forall_binders(
     }
     if !cur_names.is_empty() && dep != cur_dep {
         let body = delab(m)?;
-        return forall_group(m, prop, &cur_names, cur_dep, body);
+        return group(m, cur_names, cur_dep, body);
     }
     let preserve = crate::delab_options::get_bool(&opts, &name(&["pp", "piPreserveNames"]), false);
     if should_group_with_next(m)? {
         with_binding_body_unused_name(m, preserve, &empty_name_set(), move |m, n| {
             let mut names = cur_names;
             names.push(n.raw().clone());
-            delab_forall_binders(m, prop, names, dep)
+            delab_forall_binders_with(m, prop, group, names, dep)
         })
     } else {
         let (stx, n) = with_binding_body_unused_name(m, preserve, &empty_name_set(), |m, n| {
@@ -1939,7 +1970,7 @@ fn delab_forall_binders(
         })?;
         let mut names = cur_names;
         names.push(n.raw().clone());
-        forall_group(m, prop, &names, dep, stx)
+        group(m, names, dep, stx)
     }
 }
 
@@ -4040,7 +4071,8 @@ fn sig_should_group_with_next(binding_names: &NameSet, e: &Expr, e2: &Expr) -> b
         && i2 != BinderInfo::InstImplicit
 }
 
-type SigK<'k> = dyn FnMut(&mut DelabM<'_>, Vec<Syntax>, TSyntax) -> RS + 'k;
+type SigK<'k, T = TSyntax> =
+    dyn FnMut(&mut DelabM<'_>, Vec<Syntax>, TSyntax) -> Result<T, Exception> + 'k;
 
 type OptionsPerPos = lean_types::lean_std::data::tree_map::basic::TreeMap<
     Nat,
@@ -4104,12 +4136,12 @@ fn process_spine(
 }
 
 /// `delabForallParamsWithSignature.delabParams bindingNames groups`.
-fn delab_params(
+fn delab_params<T: lean_obj::Value>(
     m: &mut DelabM<'_>,
     binding_names: NameSet,
     mut groups: Vec<Syntax>,
-    k: &mut SigK<'_>,
-) -> RS {
+    k: &mut SigK<'_, T>,
+) -> Result<T, Exception> {
     use crate::delab_basic::{with_binding_body, with_binding_domain};
     use lean_containers::TreeSetExt;
     use lean_types::lean::pretty_printer::delaborator::basic::ContextApi as _;
@@ -4170,13 +4202,13 @@ fn delab_params(
 }
 
 /// `delabForallParamsWithSignature.delabParamsAux bindingNames groups curIds`.
-fn delab_params_aux(
+fn delab_params_aux<T: lean_obj::Value>(
     m: &mut DelabM<'_>,
     binding_names: NameSet,
     groups: Vec<Syntax>,
     cur_ids: Vec<Syntax>,
-    k: &mut SigK<'_>,
-) -> RS {
+    k: &mut SigK<'_, T>,
+) -> Result<T, Exception> {
     use crate::delab_basic::{
         mk_annotated_ident, with_app_arg, with_app_fn, with_binding_body_prime, with_binding_domain,
     };
@@ -4189,7 +4221,7 @@ fn delab_params_aux(
         binder_info,
     } = e.view()
     else {
-        return delab_panic(
+        return delab_panic_t(
             m,
             "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabParamsAux",
             1592,
@@ -4366,7 +4398,10 @@ fn of_except_delab_params_aux(m: &mut DelabM<'_>, x: Obj) -> Result<Syntax, Exce
 }
 
 /// `delabForallParamsWithSignature delabForall`.
-pub fn delab_forall_params_with_signature(m: &mut DelabM<'_>, k: &mut SigK<'_>) -> RS {
+pub fn delab_forall_params_with_signature<T: lean_obj::Value>(
+    m: &mut DelabM<'_>,
+    k: &mut SigK<'_, T>,
+) -> Result<T, Exception> {
     delab_params(m, empty_name_set(), Vec::new(), k)
 }
 
@@ -4502,14 +4537,14 @@ fn with_sub_expr<T>(
 
 /// `skippingBinders numParams hNames x`: past `numParams` binders (eta-expanding a non-lambda),
 /// naming the pattern variables apart and the last ones by `hNames`.
-fn skipping_binders(
+fn skipping_binders<T: lean_obj::Value>(
     m: &mut DelabM<'_>,
     num_params: usize,
     h_names: &[Name],
     i: usize,
     var_names: Vec<Name>,
-    x: &mut dyn FnMut(&mut DelabM<'_>, Vec<Name>) -> RS,
-) -> RS {
+    x: &mut dyn FnMut(&mut DelabM<'_>, Vec<Name>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
     use slean_meta::basic::MetaOps;
     if i >= num_params {
         return x(m, var_names);
@@ -4554,14 +4589,14 @@ fn skipping_binders(
 }
 
 /// `skippingBinders.loop.visitLambda`.
-fn skipping_visit_lambda(
+fn skipping_visit_lambda<T: lean_obj::Value>(
     m: &mut DelabM<'_>,
     num_params: usize,
     h_names: &[Name],
     i: usize,
     mut var_names: Vec<Name>,
-    x: &mut dyn FnMut(&mut DelabM<'_>, Vec<Name>) -> RS,
-) -> RS {
+    x: &mut dyn FnMut(&mut DelabM<'_>, Vec<Name>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
     use crate::delab_basic::{with_binding_body, with_binding_body_unused_name};
     let e = get_expr(m);
     let var_name = lean_calls::init::prelude::erase_macro_scopes(
@@ -4992,5 +5027,340 @@ pub mod entries24 {
     /// `delabAppMatch`.
     pub fn delab_app_match(m: &mut DelabM<'_>) -> RS {
         super::delab_app_match(m)
+    }
+}
+
+/// Port entries of `delabForallParamsWithSignature` and its `where` functions, the private
+/// `ppPiPreserveNames` and `evalSyntaxConstantUnsafe`, and `withoutParentProjections` (elab-decl:
+/// the module whole). The continuation `delabForall` is the caller's `DelabM` action at any result
+/// type.
+pub mod entries_sig {
+    use super::*;
+    use lean_obj::closure::Closure;
+
+    /// The Lean continuation `delabForall groups type` as the Rust one.
+    fn sig_k(
+        k: &Obj,
+    ) -> impl FnMut(&mut DelabM<'_>, Vec<Syntax>, TSyntax) -> Result<Obj, Exception> + '_ {
+        move |m, groups, ty| {
+            Closure::cast_ref(k)
+                .call(m, vec![LArray::from_vec(groups).into_obj(), ty.into_obj()])
+                .map_err(Exception::from_obj)
+        }
+    }
+
+    /// `delabForallParamsWithSignature delabForall`.
+    pub fn delab_forall_params_with_signature_entry(
+        m: &mut DelabM<'_>,
+        delab_forall: Obj,
+    ) -> Result<Obj, Exception> {
+        let mut k = sig_k(&delab_forall);
+        delab_forall_params_with_signature(m, &mut k)
+    }
+
+    /// `delabForallParamsWithSignature.delabParams delabForall bindingNames groups`.
+    pub fn delab_params_entry(
+        m: &mut DelabM<'_>,
+        delab_forall: Obj,
+        binding_names: NameSet,
+        groups: Obj,
+    ) -> Result<Obj, Exception> {
+        let mut k = sig_k(&delab_forall);
+        let groups = LArray::<Syntax>::from_obj(groups);
+        delab_params(m, binding_names, groups.iter().cloned().collect(), &mut k)
+    }
+
+    /// `delabForallParamsWithSignature.delabParamsAux delabForall bindingNames groups curIds`.
+    pub fn delab_params_aux_entry(
+        m: &mut DelabM<'_>,
+        delab_forall: Obj,
+        binding_names: NameSet,
+        groups: Obj,
+        cur_ids: LArray<TSyntax>,
+    ) -> Result<Obj, Exception> {
+        let mut k = sig_k(&delab_forall);
+        let groups = LArray::<Syntax>::from_obj(groups);
+        delab_params_aux(
+            m,
+            binding_names,
+            groups.iter().cloned().collect(),
+            cur_ids.iter().map(|t| t.raw().clone()).collect(),
+            &mut k,
+        )
+    }
+
+    /// `delabForallParamsWithSignature.delabTy`.
+    pub fn delab_ty_entry(m: &mut DelabM<'_>) -> RS {
+        delab_ty(m)
+    }
+
+    /// `delabForallParamsWithSignature.processSpine opts subExpr` (`MetaM`).
+    pub fn process_spine_entry(
+        m: &mut lean_types::monad::MetaM<'_>,
+        opts: OptionsPerPos,
+        sub_expr: SubExpr,
+    ) -> Result<lean_types::Prod<OptionsPerPos, Expr>, Exception> {
+        let (o, e) = process_spine(m, opts, sub_expr.expr().clone(), sub_expr.pos().clone())?;
+        Ok(lean_types::Prod::new(o, e))
+    }
+
+    /// `ppPiPreserveNames`: `` `pp.piPreserveNames ``.
+    pub fn pp_pi_preserve_names_entry() -> Name {
+        name(&["pp", "piPreserveNames"])
+    }
+
+    /// `evalSyntaxConstantUnsafe env opts constName`: `env.evalConstCheck Syntax opts ``Syntax
+    /// constName`.
+    pub fn eval_syntax_constant_unsafe_entry(
+        env: lean_types::lean::environment::LeanEnvironment,
+        opts: &lean_types::lean::data::options::Options,
+        const_name: Name,
+    ) -> Obj {
+        lean_calls::lean::environment::eval_const_check(
+            env,
+            opts,
+            name(&["Lean", "Syntax"]),
+            const_name,
+        )
+    }
+
+    /// `withoutParentProjections explicit d` (any result type).
+    pub fn without_parent_projections_entry(
+        m: &mut DelabM<'_>,
+        explicit: bool,
+        d: Obj,
+    ) -> Result<Obj, Exception> {
+        without_parent_projections(
+            m,
+            explicit,
+            Box::new(move |m: &mut DelabM<'_>| {
+                Closure::cast_ref(&d)
+                    .call(m, Vec::new())
+                    .map_err(Exception::from_obj)
+            }),
+        )
+    }
+}
+
+/// Port entry of `collectStructFields` (elab-decl: the module whole).
+pub mod entries_collect_struct_fields {
+    use super::*;
+
+    type NameMapExpr = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Expr>;
+
+    /// `collectStructFields structName levels params fields fieldValues s`: the field values
+    /// (`NameMap Expr`: the given map with the values collectStructFields inserts, as Lean inserts
+    /// them) and the fields.
+    pub fn collect_struct_fields_entry(
+        m: &mut DelabM<'_>,
+        struct_name: Name,
+        levels: lean_types::List<Level>,
+        params: LArray<Expr>,
+        fields: LArray<TSyntax>,
+        field_values: Obj,
+        s: lean_types::lean::declaration::ConstructorVal,
+    ) -> Result<lean_types::Prod<Obj, LArray<TSyntax>>, Exception> {
+        use lean_containers::TreeMapExt;
+        let cmp = |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b);
+        let map = NameMapExpr::from_obj(field_values);
+        let given: Vec<(Name, Expr)> = map.foldl(Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        });
+        let n = given.len();
+        let (fv, fs) = collect_struct_fields(
+            m,
+            &struct_name,
+            &levels,
+            &params,
+            fields.iter().map(|t| t.raw().clone()).collect(),
+            given.clone(),
+            &s,
+        )?;
+        // the values of given keys replaced in place (no change to the tree's shape), then the new
+        // keys inserted in their order
+        let mut out = map;
+        for (i, (k, v)) in fv.into_iter().enumerate() {
+            if i >= n || !v.as_obj().ptr_eq(given[i].1.as_obj()) {
+                out = out.insert(cmp, k, v);
+            }
+        }
+        let fs: Vec<TSyntax> = fs.into_iter().map(TSyntax::mk).collect();
+        Ok(lean_types::Prod::new(out.into_obj(), LArray::from_vec(fs)))
+    }
+}
+
+/// Port entries of the binder delaborators' generic helpers: `delabForallBinders`,
+/// `skippingBinders` (and its `loop`/`visitLambda`), `delabBinders` and `delabLazyBinop`
+/// (elab-decl: the module whole), their continuations the callers' `DelabM` actions.
+pub mod entries_binders {
+    use super::*;
+    use lean_obj::closure::Closure;
+
+    fn call(k: &Obj, m: &mut DelabM<'_>, args: Vec<Obj>) -> Result<Obj, Exception> {
+        Closure::cast_ref(k)
+            .call(m, args)
+            .map_err(Exception::from_obj)
+    }
+
+    fn names_array(xs: Vec<Name>) -> Obj {
+        LArray::from_vec(xs).into_obj()
+    }
+
+    /// `delabForallBinders prop delabGroup curNames curDep`.
+    pub fn delab_forall_binders_entry(
+        m: &mut DelabM<'_>,
+        prop: bool,
+        delab_group: Obj,
+        cur_names: LArray<Syntax>,
+        cur_dep: bool,
+    ) -> RS {
+        delab_forall_binders_with(
+            m,
+            prop,
+            &mut |m, names, dep, body| {
+                let r = call(
+                    &delab_group,
+                    m,
+                    vec![
+                        LArray::from_vec(names).into_obj(),
+                        Obj::boxed(dep as usize),
+                        body.into_obj(),
+                    ],
+                )?;
+                Ok(TSyntax::from_obj(r))
+            },
+            cur_names.iter().cloned().collect(),
+            cur_dep,
+        )
+    }
+
+    /// `skippingBinders numParams hNames x` (any result type).
+    pub fn skipping_binders_entry(
+        m: &mut DelabM<'_>,
+        num_params: Nat,
+        h_names: LArray<Name>,
+        x: Obj,
+    ) -> Result<Obj, Exception> {
+        skipping_binders_loop_entry(m, num_params, h_names, x, Nat::small(0), LArray::new())
+    }
+
+    /// `skippingBinders.loop numParams hNames x i varNames`.
+    pub fn skipping_binders_loop_entry(
+        m: &mut DelabM<'_>,
+        num_params: Nat,
+        h_names: LArray<Name>,
+        x: Obj,
+        i: Nat,
+        var_names: LArray<Name>,
+    ) -> Result<Obj, Exception> {
+        let hs: Vec<Name> = h_names.iter().cloned().collect();
+        skipping_binders(
+            m,
+            num_params.to_small().unwrap_or(usize::MAX),
+            &hs,
+            i.to_small().unwrap_or(usize::MAX),
+            var_names.iter().cloned().collect(),
+            &mut |m, vs| call(&x, m, vec![names_array(vs)]),
+        )
+    }
+
+    /// `skippingBinders.loop.visitLambda numParams hNames x i varNames`.
+    pub fn skipping_binders_visit_lambda_entry(
+        m: &mut DelabM<'_>,
+        num_params: Nat,
+        h_names: LArray<Name>,
+        x: Obj,
+        i: Nat,
+        var_names: LArray<Name>,
+    ) -> Result<Obj, Exception> {
+        let hs: Vec<Name> = h_names.iter().cloned().collect();
+        skipping_visit_lambda(
+            m,
+            num_params.to_small().unwrap_or(usize::MAX),
+            &hs,
+            i.to_small().unwrap_or(usize::MAX),
+            var_names.iter().cloned().collect(),
+            &mut |m, vs| call(&x, m, vec![names_array(vs)]),
+        )
+    }
+
+    /// `delabBinders allNames curNames dep ppTypes delabBody delabGroup`: the current binder
+    /// grouped with the next one (`shouldGroupWithNext`), else the body delaborated (`delabBody`)
+    /// and the group built in front of it (`delabGroup`); binder names unused in `allNames`.
+    pub fn delab_binders_entry(
+        m: &mut DelabM<'_>,
+        all_names: NameSet,
+        cur_names: LArray<Syntax>,
+        dep: bool,
+        pp_types: bool,
+        delab_body: Obj,
+        delab_group: Obj,
+    ) -> RS {
+        use crate::delab_basic::with_binding_body_unused_name;
+        use lean_containers::TreeSetExt;
+        let cmp = |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b);
+        let e = get_expr(m);
+        let dep = dep
+            || lean_calls::lean::expr::has_loose_b_vars(
+                &lean_calls::lean::expr::binding_body_bang(&e),
+            );
+        let pp_types = pp_types || opt(m, crate::delab_options::get_pp_fun_binder_types)?;
+        if should_group_with_next(m)? {
+            let avoid = all_names.clone();
+            with_binding_body_unused_name(m, false, &avoid, move |m, stx_n| {
+                let all = all_names.insert(cmp, lean_calls::init::prelude::get_id(stx_n.raw()));
+                let cur = cur_names.push(stx_n.raw().clone());
+                delab_binders_entry(m, all, cur, dep, pp_types, delab_body, delab_group)
+            })
+        } else {
+            let avoid = all_names.clone();
+            let (all2, cur2, stx) = with_binding_body_unused_name(m, false, &avoid, |m, stx_n| {
+                let all2 = all_names.insert(cmp, lean_calls::init::prelude::get_id(stx_n.raw()));
+                let cur2 = cur_names.push(stx_n.raw().clone());
+                let body = call(&delab_body, m, vec![all2.clone().into_obj()])?;
+                Ok((all2, cur2, body))
+            })?;
+            let r = call(
+                &delab_group,
+                m,
+                vec![
+                    all2.into_obj(),
+                    cur2.into_obj(),
+                    Obj::boxed(dep as usize),
+                    Obj::boxed(pp_types as usize),
+                    stx,
+                ],
+            )?;
+            Ok(TSyntax::from_obj(r))
+        }
+    }
+
+    /// `delabLazyBinop arity k`: `k x y` of `f … x (fun _ : Unit => y)`, unless `pp.explicit` or no
+    /// `pp.notation`.
+    pub fn delab_lazy_binop_entry(m: &mut DelabM<'_>, arity: Nat, k: Obj) -> RS {
+        if opt(m, crate::delab_options::get_pp_explicit)?
+            || !opt(m, crate::delab_options::get_pp_notation)?
+        {
+            return failure(m);
+        }
+        with_over_app_fn(m, arity.to_small().unwrap_or(usize::MAX), move |m| {
+            use crate::delab_basic::{delab, with_app_arg, with_app_fn};
+            let y = with_app_arg(m, |m| {
+                let unit = lean_types::lean::expr::Expr::r#const(
+                    name(&["Unit", "unit"]),
+                    lean_types::List::from_vec(vec![]),
+                );
+                let b = lean_calls::lean::expr::beta(get_expr(m), LArray::from_vec(vec![unit]));
+                // `pushBindingBody`: child 1
+                let pos = crate::delab_basic::get_pos(m)
+                    .mul(&Nat::small(4))
+                    .add(&Nat::small(1));
+                crate::delab_basic::with_sub_expr_at(m, b, pos, delab)
+            })?;
+            let x = with_app_fn(m, |m| with_app_arg(m, delab))?;
+            let r = call(&k, m, vec![x.into_obj(), y.into_obj()])?;
+            Ok(TSyntax::from_obj(r))
+        })
     }
 }
