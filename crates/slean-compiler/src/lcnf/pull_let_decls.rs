@@ -226,6 +226,27 @@ pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     })
 }
 
+/// `pullInstances : Pass`: `.mkPerDeclaration `pullInstances .base Decl.pullInstances` (a
+/// closed term).
+pub fn pull_instances() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    mod paps {
+        lean_obj::import! {
+            /// `Decl.pullInstances` (exported), the pass's function.
+            pub pap fn decl_pull_instances() -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_Decl_pullInstances___boxed" / 6;
+        }
+    }
+    crate::closed!(
+        lean_types::lean::compiler::lcnf::pass_manager::Pass,
+        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+            lean_calls::init::prelude::mk_str1(LString::new("pullInstances")),
+            0,
+            lean_obj::Value::into_obj(paps::decl_pull_instances()),
+            lean_obj::Nat::from_u64(0),
+        )
+    )
+}
+
 /// Port entries of `Lean.Compiler.LCNF.PullLetDecls`.
 pub mod entries {
     use super::*;
@@ -233,5 +254,68 @@ pub mod entries {
     /// `Decl.pullInstances`.
     pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         super::decl_pull_instances(m, decl)
+    }
+
+    /// `Decl.pullLetDecls decl isCandidateFn`: the Lean predicate receives `included` as a Lean
+    /// `FVarIdSet` with the same members (ordered sets: the same contents and traversals).
+    pub fn decl_pull_let_decls(
+        m: &mut CompilerM<'_>,
+        decl: Decl,
+        is_candidate_fn: lean_obj::Obj,
+    ) -> Res<Decl> {
+        use lean_containers::tree_set::TreeSetExt;
+        use lean_obj::Value as _;
+        use lean_obj::closure::Closure;
+        use lean_types::lean_std::data::tree_set::basic::TreeSet;
+        let f = Closure::from_obj(is_candidate_fn);
+        super::decl_pull_let_decls(m, decl, &|m, let_decl, included| {
+            let mut ids: Vec<&FKey> = included.iter().collect();
+            ids.sort_by(|a, b| fcmp(&a.0, &b.0));
+            let mut set = TreeSet::<lean_types::lean::expr::FVarId>::empty();
+            for k in ids {
+                set = set.insert(fcmp, k.0.clone());
+            }
+            let r = f
+                .call(m, vec![let_decl.clone().into_obj(), set.into_obj()])
+                .map_err(Exception::from_obj)?;
+            Ok(r.unbox() == Some(1))
+        })
+    }
+
+    fn fcmp(
+        a: &lean_types::lean::expr::FVarId,
+        b: &lean_types::lean::expr::FVarId,
+    ) -> std::cmp::Ordering {
+        use lean_types::lean::expr::FVarIdApi;
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    /// `withCheckpoint.go c toPull i included` run from `keep`: the declarations from `i` on that
+    /// depend on `included` (growing as they are added) wrap `c`; the others are kept in order.
+    pub fn with_checkpoint_go(
+        c: Code,
+        to_pull: &LArray<LetDecl>,
+        i: lean_obj::Nat,
+        included: lean_types::lean_std::data::tree_set::basic::TreeSet<
+            lean_types::lean::expr::FVarId,
+        >,
+        keep: LArray<LetDecl>,
+    ) -> lean_obj::Obj {
+        use lean_containers::tree_set::TreeSetExt;
+
+        let start = i.to_u64().map(|n| n as usize).unwrap_or(usize::MAX);
+        let mut included = included;
+        let mut keep: Vec<LetDecl> = keep.iter().cloned().collect();
+        let mut wrap: Vec<LetDecl> = Vec::new();
+        for d in to_pull.iter().skip(start) {
+            if crate::lcnf::depends_on::entries::let_decl_depends_on(Purity::Pure, d, &included) {
+                included = included.insert(fcmp, d.fvar_id().clone());
+                wrap.push(d.clone());
+            } else {
+                keep.push(d.clone());
+            }
+        }
+        let code = wrap.into_iter().rev().fold(c, |k, d| Code::r#let(d, k));
+        lean_types::Prod::<Code, LArray<LetDecl>>::new(code, LArray::from_vec(keep)).into_obj()
     }
 }

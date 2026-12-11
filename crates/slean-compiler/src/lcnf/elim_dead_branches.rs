@@ -795,6 +795,51 @@ fn cls() -> Name {
     )
 }
 
+/// `toString n` for a name (`Name.toString`, escaped).
+fn name_to_string(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}
+
+/// `toString (repr (← assignment.toArray |>.mapM fun (x, v) => return (toString (← getBinderName
+/// x), v)))`: `Array.repr` of `(String × Value)` pairs (`Prod`'s `Format.bracket "(" … ")"`,
+/// `String.quote`, `Value.toFormat`), pretty-printed at the default width.
+fn assignment_repr(m: &mut CompilerM<'_>, assignment: &Assignment) -> Res<String> {
+    use lean_calls::init::data::format::basic as fmt;
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    let entries: Vec<(FVarId, Value)> = assignment.fold(Vec::new(), |mut acc, k, v| {
+        acc.push((k.clone(), v.clone()));
+        acc
+    });
+    let sep = || Format::append(Format::text(LString::new(",")), Format::line());
+    let join = |items: Vec<Format>| -> Format {
+        let mut it = items.into_iter();
+        match it.next() {
+            None => Format::nil(),
+            Some(first) => it.fold(first, |r, x| Format::append(Format::append(r, sep()), x)),
+        }
+    };
+    let f = if entries.is_empty() {
+        Format::text(LString::new("#[]"))
+    } else {
+        let mut items = Vec::new();
+        for (x, v) in entries {
+            let name = compiler_m::get_binder_name(m, x)?;
+            let s = LString::new(&name_to_string(&name));
+            let quoted = Format::text(lean_calls::init::data::repr::string_quote(s));
+            let pair = join(vec![quoted, entries::value_to_format(v)]);
+            items.push(fmt::bracket(LString::new("("), pair, LString::new(")")));
+        }
+        fmt::bracket_fill(LString::new("#["), join(items), LString::new("]"))
+    };
+    Ok(
+        fmt::pretty(f, &Nat::from_u64(120), Nat::from_u64(0), Nat::from_u64(0))
+            .as_str()
+            .to_string(),
+    )
+}
+
 /// `elimDead.go`.
 fn elim_dead_go(m: &mut CompilerM<'_>, assignment: &Assignment, code: &Code) -> Res<Code> {
     let mut pending: Vec<(Code, lean_types::lean::compiler::lcnf::basic::LetDecl)> = Vec::new();
@@ -822,7 +867,7 @@ fn elim_dead_go(m: &mut CompilerM<'_>, assignment: &Assignment, code: &Code) -> 
                 let discr_val = assignment.get(cases.discr()).cloned().unwrap_or_else(bot);
                 let typ = cases.result_type().clone();
                 let alts = map_mono_m(cases.alts(), |alt| {
-                    process_alt(m, assignment, &discr_val, &typ, alt)
+                    process_alt(m, assignment, cases.discr(), &discr_val, &typ, alt)
                 })?;
                 break code_update_alts(&c, alts);
             }
@@ -839,6 +884,7 @@ fn elim_dead_go(m: &mut CompilerM<'_>, assignment: &Assignment, code: &Code) -> 
 fn process_alt(
     m: &mut CompilerM<'_>,
     assignment: &Assignment,
+    discr_fvar: &FVarId,
     discr_val: &Value,
     typ: &Expr,
     alt: &Alt,
@@ -850,6 +896,19 @@ fn process_alt(
             code: body,
         } => {
             if !contains_ctor(discr_val, ctor_name) {
+                if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), &cls()) {
+                    let discr = compiler_m::get_binder_name(m, discr_fvar.clone())?;
+                    let msg = format!(
+                        "Threw away cases {} branch {}",
+                        name_to_string(&discr),
+                        name_to_string(ctor_name)
+                    );
+                    slean_core::rt::trace::add_trace(
+                        &mut CompilerTrace(m),
+                        &cls(),
+                        slean_core::rt::message::of_str(&msg),
+                    )?;
+                }
                 compiler_m::erase_code(m, PURE, alt_code(alt))?;
                 return Ok(alt_update_code(alt, Code::unreach(typ.clone())));
             }
@@ -882,11 +941,19 @@ fn process_alt(
     }
 }
 
-/// `elimDead`. Its traces print `repr` of the assignment's entries and binder names through
-/// Lean's instances, so with `Compiler.elimDeadBranches` traced, Lean's own `elimDead` runs.
+/// `elimDead`: its trace prints the assignment's entries (binder name, value) with Lean's `repr`.
 fn elim_dead(m: &mut CompilerM<'_>, assignment: &Assignment, decl: Decl) -> Res<Decl> {
     if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), &cls()) {
-        return lean_edb::elim_dead(m, assignment.clone(), decl);
+        let msg = format!(
+            "Eliminating {} with {}",
+            name_to_string(decl.to_signature().name()),
+            assignment_repr(m, assignment)?
+        );
+        slean_core::rt::trace::add_trace(
+            &mut CompilerTrace(m),
+            &cls(),
+            slean_core::rt::message::of_str(&msg),
+        )?;
     }
     let value = match decl.value().view() {
         DeclValueView::Code { code } => DeclValue::code(elim_dead_go(m, assignment, code)?),
@@ -992,8 +1059,7 @@ pub fn elim_dead_branches() -> lean_types::lean::compiler::lcnf::pass_manager::P
 }
 
 /// `ElimDeadBranches.lean`'s `Value` operations and summary extension at Lean's ABI (spec 002
-/// FR9). The abstract interpreter's `InterpM` functions need a monad handle first; `elimDead`
-/// stays the original's (its traced path is what this module's Rust `elim_dead` falls back to).
+/// FR9). The abstract interpreter's `InterpM` functions are in `interp_entries`.
 pub mod entries {
     use super::*;
     use lean_containers::phash_map::PersistentHashMapExt;
@@ -1012,7 +1078,42 @@ pub mod entries {
             /// `findAtSorted?` (exported below), for `findExtEntry?`.
             pub pap fn find_at_sorted() -> lean_obj::closure::Closure =
                 "l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_findAtSorted_x3f___boxed" / 2;
+            /// `Value.beq` (exported below), `instBEq`'s function.
+            pub pap fn value_beq() -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_UnreachableBranches_Value_beq___boxed" / 2;
+            /// `instRepr`'s function (exported below).
+            pub pap fn value_repr() -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_UnreachableBranches_Value_instRepr___lam__0___boxed" / 2;
         }
+    }
+
+    /// `UnreachableBranches.elimDead assignment decl`.
+    pub fn elim_dead_entry(m: &mut CompilerM<'_>, assignment: Assignment, decl: Decl) -> Res<Decl> {
+        super::elim_dead(m, &assignment, decl)
+    }
+
+    /// `elimDead.go assignment code`.
+    pub fn elim_dead_go_entry(
+        m: &mut CompilerM<'_>,
+        assignment: &Assignment,
+        code: Code,
+    ) -> Res<Code> {
+        super::elim_dead_go(m, assignment, &code)
+    }
+
+    /// `Value.instBEq`: `⟨Value.beq⟩` (a closed term; a one-method class).
+    pub fn value_inst_beq() -> Obj {
+        crate::closed!(Obj, paps::value_beq().into_obj())
+    }
+
+    /// `Value.instRepr`: `reprPrec v _ := Value.toFormat v` (a closed term).
+    pub fn value_inst_repr() -> Obj {
+        crate::closed!(Obj, paps::value_repr().into_obj())
+    }
+
+    /// `Value.instRepr._lam_0 v prec`.
+    pub fn value_inst_repr_lam_0(v: Obj, _prec: &Obj) -> Obj {
+        value_to_format(Value::from_obj(v)).into_obj()
     }
 
     /// `Value.beq`.

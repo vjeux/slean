@@ -270,3 +270,370 @@ pub mod entries {
         map.into_obj()
     }
 }
+
+/// `FixedParams`' `FixParamM` functions at Lean's ABI (`ReaderT Context (EStateM Unit State)`):
+/// each takes Lean's `Context` and `State` and returns the `EStateM.Result`, over the Lean
+/// objects as `FixedParams.lean` writes them (the analysis' visited set keyed by Lean's
+/// `Hashable (Name × Array AbsValue)`).
+pub mod state_entries {
+    use super::*;
+    use lean_containers::hash_map::raw as hraw;
+    use lean_containers::key::KeyOps;
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_obj::Nat;
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Result as EResult, ResultApi};
+    use lean_types::lean::compiler::lcnf::fixed_params::{
+        AbsValue as LAbs, AbsValueApi, AbsValueView, Context, ContextApi, State, StateApi,
+    };
+    use lean_types::lean::expr::FVarId;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use lean_types::{Boxed, BoxedApi, Prod, ProdApi};
+
+    type Assignment = TreeMap<FVarId, LAbs>;
+    /// `throw ()`.
+    struct Throw;
+    type R<T> = std::result::Result<T, Throw>;
+
+    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+        use lean_types::lean::expr::FVarIdApi;
+        lean_containers::name::quick_cmp(a.name(), b.name())
+    }
+
+    fn assignment(ctx: &Context) -> &Assignment {
+        Assignment::cast_ref(ctx.assignment())
+    }
+
+    fn abs_beq(a: &LAbs, b: &LAbs) -> bool {
+        match (a.view(), b.view()) {
+            (AbsValueView::Top, AbsValueView::Top)
+            | (AbsValueView::Erased, AbsValueView::Erased) => true,
+            (AbsValueView::Val { i }, AbsValueView::Val { i: j }) => i == j,
+            _ => false,
+        }
+    }
+
+    /// The derived `Hashable AbsValue`: `top ↦ 0`, `erased ↦ 1`, `val i ↦ mixHash 2 (hash i)`.
+    fn abs_hash(a: &LAbs) -> u64 {
+        match a.view() {
+            AbsValueView::Top => 0,
+            AbsValueView::Erased => 1,
+            AbsValueView::Val { i } => {
+                lean_types::hash_eq::mix_hash(2, lean_containers::key::Key::key_hash(i))
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    /// `Hashable`/`BEq (Name × Array AbsValue)`: `mixHash (hash n) (vs.foldl (mixHash · <| hash ·) 7)`.
+    struct VisitedKey;
+    type VKey = Prod<Name, LArray<LAbs>>;
+
+    impl KeyOps for VisitedKey {
+        fn hash(&self, k: &Obj) -> u64 {
+            let k = VKey::cast_ref(k);
+            let h = k
+                .snd()
+                .iter()
+                .fold(7u64, |h, v| lean_types::hash_eq::mix_hash(h, abs_hash(v)));
+            lean_types::hash_eq::mix_hash(lean_containers::key::Key::key_hash(k.fst()), h)
+        }
+        fn eq(&self, a: &Obj, b: &Obj) -> bool {
+            let (a, b) = (VKey::cast_ref(a), VKey::cast_ref(b));
+            lean_containers::key::Key::key_eq(a.fst(), b.fst())
+                && a.snd().len() == b.snd().len()
+                && a.snd()
+                    .iter()
+                    .zip(b.snd().iter())
+                    .all(|(x, y)| abs_beq(x, y))
+        }
+    }
+
+    fn done<T>(r: R<T>, s: State, v: impl FnOnce(T) -> Obj) -> EResult<Obj, State, Obj> {
+        match r {
+            Ok(x) => EResult::ok(v(x), s),
+            Err(Throw) => EResult::error(Obj::boxed(0), s),
+        }
+    }
+
+    fn eval_fvar_r(ctx: &Context, f: &FVarId) -> LAbs {
+        assignment(ctx)
+            .get(fcmp, f)
+            .cloned()
+            .unwrap_or_else(LAbs::top)
+    }
+
+    fn eval_arg_r(ctx: &Context, a: &Arg) -> LAbs {
+        match a.view() {
+            ArgView::Erased => LAbs::erased(),
+            ArgView::Type { expr, .. } => match expr.view() {
+                ExprView::Fvar { fvar_id } => eval_fvar_r(ctx, fvar_id),
+                _ => LAbs::top(),
+            },
+            ArgView::Fvar { fvar_id } => eval_fvar_r(ctx, fvar_id),
+        }
+    }
+
+    fn set_fixed(s: &mut State, i: usize) {
+        let st = std::mem::replace(s, State::mk(hraw_empty_set(), LArray::from_vec(vec![])));
+        let fixed = st.fixed().clone();
+        // `set!`: out of range leaves the array as it is.
+        let fixed = if i < fixed.len() {
+            fixed.set(i, Boxed::new(false))
+        } else {
+            fixed
+        };
+        *s = st.with_fixed(fixed);
+    }
+
+    fn hraw_empty_set() -> lean_types::lean_std::data::hash_set::basic::HashSet<VKey> {
+        lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(hraw::empty(8))
+    }
+
+    /// `mkAssignment decl values`.
+    pub fn mk_assignment(decl: &Decl, values: LArray<LAbs>) -> Obj {
+        let mut a = Assignment::empty();
+        for (p, v) in decl.to_signature().params().iter().zip(values.iter()) {
+            a = a.insert(fcmp, p.fvar_id().clone(), v.clone());
+        }
+        a.into_obj()
+    }
+
+    fn eval_let_value_r(
+        ctx: &Context,
+        s: &mut State,
+        e: &lean_types::lean::compiler::lcnf::basic::LetValue,
+    ) -> R<()> {
+        match e.view() {
+            LetValueView::Const {
+                decl_name, args, ..
+            } => eval_app_r(ctx, s, decl_name, args),
+            _ => Ok(()),
+        }
+    }
+
+    fn is_equivalent_fun_decl_r(ctx: &Context, decl: &FunDecl) -> Option<Nat> {
+        let CodeView::Let { decl: l, k } = decl.value().view() else {
+            return None;
+        };
+        let LetValueView::Fvar {
+            fvar_id: fun_fvar,
+            args,
+        } = l.value().view()
+        else {
+            return None;
+        };
+        if args.len() != decl.params().len() {
+            return None;
+        }
+        let CodeView::Return { fvar_id: ret } = k.view() else {
+            return None;
+        };
+        if !lean_containers::key::Key::key_eq(ret, l.fvar_id()) {
+            return None;
+        }
+        let v = assignment(ctx).get(fcmp, fun_fvar)?;
+        let AbsValueView::Val { i: fun_idx } = v.view() else {
+            return None;
+        };
+        for (i, param) in decl.params().iter().enumerate() {
+            let arg = args.get(i).cloned().unwrap_or_else(|| {
+                crate::panic_at(
+                    Arg::erased(),
+                    "Lean.Compiler.LCNF.FixedParams.isEquivalentFunDecl?",
+                    "Lean.Compiler.LCNF.FixedParams",
+                    0,
+                    0,
+                    "index out of bounds",
+                )
+            });
+            if !lean_calls::lean::compiler::lcnf::basic::inst_b_eq_arg_beq(
+                0,
+                &arg,
+                &Arg::fvar(param.fvar_id().clone()),
+            ) && !lean_calls::lean::compiler::lcnf::basic::inst_b_eq_arg_beq(
+                0,
+                &arg,
+                &Arg::erased(),
+            ) {
+                return None;
+            }
+        }
+        Some(fun_idx.clone())
+    }
+
+    fn with_assignment(ctx: &Context, a: Assignment) -> Context {
+        Context::mk(ctx.decls().clone(), ctx.main().clone(), a.into_obj())
+    }
+
+    fn eval_code_r(ctx: &Context, s: &mut State, code: &Code) -> R<()> {
+        match code.view() {
+            CodeView::Let { decl, k } => {
+                eval_let_value_r(ctx, s, decl.value())?;
+                eval_code_r(ctx, s, k)
+            }
+            CodeView::Fun { decl, k } => {
+                if let Some(idx) = is_equivalent_fun_decl_r(ctx, decl) {
+                    let a = assignment(ctx).clone().insert(
+                        fcmp,
+                        decl.fvar_id().clone(),
+                        LAbs::val(idx),
+                    );
+                    eval_code_r(&with_assignment(ctx, a), s, k)
+                } else {
+                    eval_code_r(ctx, s, decl.value())?;
+                    eval_code_r(ctx, s, k)
+                }
+            }
+            CodeView::Jp { decl, k } => {
+                eval_code_r(ctx, s, decl.value())?;
+                eval_code_r(ctx, s, k)
+            }
+            CodeView::Cases { cases } => {
+                for alt in cases.alts().iter() {
+                    eval_code_r(ctx, s, alt_code(alt))?;
+                }
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn eval_app_r(ctx: &Context, s: &mut State, decl_name: &Name, args: &LArray<Arg>) -> R<()> {
+        let main = ctx.main();
+        if lean_containers::key::Key::key_eq(decl_name, decl_name_of(main)) {
+            for i in 0..params_len(main) {
+                if i < args.len() {
+                    let val = eval_arg_r(ctx, args.get(i).expect("i < args.size"));
+                    let is_i = matches!(val.view(), AbsValueView::Val { i: j } if j.to_u64() == Some(i as u64));
+                    if !(is_i || matches!(val.view(), AbsValueView::Erased)) {
+                        set_fixed(s, i);
+                    }
+                } else {
+                    set_fixed(s, i);
+                }
+            }
+            if !s.fixed().iter().any(|b| b.get()) {
+                return Err(Throw);
+            }
+        }
+        for decl in ctx.decls().iter() {
+            if lean_containers::key::Key::key_eq(decl_name, decl_name_of(decl)) {
+                let n = params_len(decl);
+                let mut values = Vec::with_capacity(n);
+                for i in 0..n {
+                    values.push(if i < args.len() {
+                        eval_arg_r(ctx, args.get(i).expect("i < args.size"))
+                    } else {
+                        LAbs::top()
+                    });
+                }
+                let values = LArray::from_vec(values);
+                let key = VKey::new(decl_name.clone(), values.clone());
+                let visited = s.visited().clone();
+                if hraw::find_entry(&VisitedKey, visited.as_obj(), key.as_obj()).is_none() {
+                    let st =
+                        std::mem::replace(s, State::mk(hraw_empty_set(), LArray::from_vec(vec![])));
+                    let v = hraw::insert(
+                        &VisitedKey,
+                        st.visited().clone().into_obj(),
+                        key.into_obj(),
+                        Obj::boxed(0),
+                        false,
+                    );
+                    *s = st.with_visited(
+                        lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(v),
+                    );
+                    if let DeclValueView::Code { code } = decl.value().view() {
+                        let a = Assignment::from_obj(mk_assignment(decl, values));
+                        eval_code_r(&with_assignment(ctx, a), s, code)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn decl_name_of(d: &Decl) -> &Name {
+        d.to_signature().name()
+    }
+
+    /// `abort`: every parameter not fixed, then `throw ()`.
+    pub fn abort(_ctx: &Context, s: State) -> EResult<Obj, State, Obj> {
+        let n = s.fixed().len();
+        let s = s.with_fixed(LArray::from_vec(
+            (0..n).map(|_| Boxed::new(false)).collect(),
+        ));
+        EResult::error(Obj::boxed(0), s)
+    }
+
+    /// `evalFVar fvarId`.
+    pub fn eval_fvar(f: &FVarId, ctx: &Context, s: State) -> EResult<Obj, State, LAbs> {
+        EResult::ok(eval_fvar_r(ctx, f), s)
+    }
+
+    /// `evalArg arg`.
+    pub fn eval_arg(a: &Arg, ctx: &Context, s: State) -> EResult<Obj, State, LAbs> {
+        EResult::ok(eval_arg_r(ctx, a), s)
+    }
+
+    /// `inMutualBlock declName`.
+    pub fn in_mutual_block(n: &Name, ctx: &Context, s: State) -> EResult<Obj, State, Boxed<bool>> {
+        EResult::ok(
+            Boxed::new(
+                ctx.decls()
+                    .iter()
+                    .any(|d| lean_containers::key::Key::key_eq(decl_name_of(d), n)),
+            ),
+            s,
+        )
+    }
+
+    /// `evalLetValue e`.
+    pub fn eval_let_value(
+        e: lean_types::lean::compiler::lcnf::basic::LetValue,
+        ctx: &Context,
+        s: State,
+    ) -> EResult<Obj, State, Obj> {
+        let mut s = s;
+        let r = eval_let_value_r(ctx, &mut s, &e);
+        done(r, s, |()| Obj::boxed(0))
+    }
+
+    /// `isEquivalentFunDecl? decl`.
+    pub fn is_equivalent_fun_decl_q(
+        decl: FunDecl,
+        ctx: &Context,
+        s: State,
+    ) -> EResult<Obj, State, lean_types::Option<Nat>> {
+        EResult::ok(
+            lean_types::Option::from_option(is_equivalent_fun_decl_r(ctx, &decl)),
+            s,
+        )
+    }
+
+    /// `evalCode code`.
+    pub fn eval_code(code: Code, ctx: Context, s: State) -> EResult<Obj, State, Obj> {
+        let mut s = s;
+        let r = eval_code_r(&ctx, &mut s, &code);
+        done(r, s, |()| Obj::boxed(0))
+    }
+
+    /// `evalApp declName args`.
+    pub fn eval_app(
+        n: Name,
+        args: &LArray<Arg>,
+        ctx: &Context,
+        s: State,
+    ) -> EResult<Obj, State, Obj> {
+        let mut s = s;
+        let r = eval_app_r(ctx, &mut s, &n, args);
+        done(r, s, |()| Obj::boxed(0))
+    }
+
+    /// `mkInitialValues numParams`.
+    pub fn mk_initial_values(n: &Nat) -> LArray<LAbs> {
+        let n = n.to_u64().unwrap_or(0);
+        LArray::from_vec((0..n).map(|i| LAbs::val(Nat::from_u64(i))).collect())
+    }
+}

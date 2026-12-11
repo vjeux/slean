@@ -805,3 +805,24 @@ Lean.Compiler.LCNF.Simp.ConstantFold.Folder.natCtorIdx = lcnf::constant_fold::fo
 Lean.Compiler.LCNF.Simp.ConstantFold.foldTaskGet = lcnf::constant_fold::fold_task_get_entry
 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getUSizePow2Exponent? = lcnf::constant_fold::get_usize_pow2_exponent_q_entry
 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral.go = lcnf::constant_fold::get_pseudo_list_literal_go_entry
+Lean.Compiler.LCNF.UnreachableBranches.Value.instBEq = lcnf::elim_dead_branches::entries::value_inst_beq
+Lean.Compiler.LCNF.UnreachableBranches.Value.instRepr = lcnf::elim_dead_branches::entries::value_inst_repr
+Lean.Compiler.LCNF.UnreachableBranches.Value.instRepr._lam_0 = lcnf::elim_dead_branches::entries::value_inst_repr_lam_0
+Lean.Compiler.LCNF.UnreachableBranches.elimDead = lcnf::elim_dead_branches::entries::elim_dead_entry
+_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.elimDead.go = lcnf::elim_dead_branches::entries::elim_dead_go_entry
+# tactic-do: FixedParams (runtime handoff Dec 10): FixParamM functions over Lean Context/State
+Lean.Compiler.LCNF.FixedParams.abort = lcnf::fixed_params::state_entries::abort
+Lean.Compiler.LCNF.FixedParams.evalFVar = lcnf::fixed_params::state_entries::eval_fvar
+Lean.Compiler.LCNF.FixedParams.evalArg = lcnf::fixed_params::state_entries::eval_arg
+Lean.Compiler.LCNF.FixedParams.inMutualBlock = lcnf::fixed_params::state_entries::in_mutual_block
+Lean.Compiler.LCNF.FixedParams.mkAssignment = lcnf::fixed_params::state_entries::mk_assignment
+Lean.Compiler.LCNF.FixedParams.evalLetValue = lcnf::fixed_params::state_entries::eval_let_value
+Lean.Compiler.LCNF.FixedParams.isEquivalentFunDecl? = lcnf::fixed_params::state_entries::is_equivalent_fun_decl_q
+Lean.Compiler.LCNF.FixedParams.evalCode = lcnf::fixed_params::state_entries::eval_code
+Lean.Compiler.LCNF.FixedParams.evalApp = lcnf::fixed_params::state_entries::eval_app
+Lean.Compiler.LCNF.FixedParams.mkInitialValues = lcnf::fixed_params::state_entries::mk_initial_values
+_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.isErasedCompatible.go = lcnf::infer_type::entries::is_erased_compatible_go
+# tactic-do: PullLetDecls (runtime handoff Dec 10)
+Lean.Compiler.LCNF.Decl.pullLetDecls = lcnf::pull_let_decls::entries::decl_pull_let_decls
+_private.Lean.Compiler.LCNF.PullLetDecls.0.Lean.Compiler.LCNF.PullLetDecls.withCheckpoint.go = lcnf::pull_let_decls::entries::with_checkpoint_go
+Lean.Compiler.LCNF.pullInstances = lcnf::pull_let_decls::pull_instances

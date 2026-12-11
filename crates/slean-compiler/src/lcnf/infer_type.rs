@@ -949,6 +949,14 @@ pub mod entries {
         use lean_types::BoxedApi as _;
         super::is_erased_compatible(m, &ty, pred_vars.iter().map(|b| b.get()).collect())
     }
+    /// `isErasedCompatible.go type predVars` (the same walk).
+    pub fn is_erased_compatible_go(
+        m: &mut CompilerM<'_>,
+        ty: Expr,
+        pred_vars: LArray<lean_types::Boxed<bool>>,
+    ) -> Res<bool> {
+        is_erased_compatible(m, ty, pred_vars)
+    }
     /// `eqvTypes`.
     pub fn eqv_types(a: Expr, b: Expr) -> bool {
         super::eqv_types(&a, &b)
