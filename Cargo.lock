@@ -1003,6 +1003,7 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-leanobj",
+ "slean-meta",
  "slean-record",
  "slean-rt",
 ]
@@ -1323,6 +1324,7 @@ dependencies = [
  "slean-core",
  "slean-coverage",
  "slean-elab",
+ "slean-env",
  "slean-frontend",
  "slean-ir",
  "slean-leanexport",
