@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 500987d1e3c9d5d5
+//! ports.txt fingerprint: 6ad49b80a034bbdb
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6655,6 +6655,24 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_meta_eqns_pending;
+    port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.1128896756._hygCtx._hyg.4" = crate::eqns_startup::init_fn_backward_eqns_nonrecursive {
+        fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_1128896756____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.1234379183._hygCtx._hyg.4" = crate::eqns_startup::init_fn_backward_eqns_deep_recursive_split {
+        fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_1234379183____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.3508565914._hygCtx._hyg.2" = crate::eqns_startup::init_fn_get_eqns_fns_ref {
+        fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3508565914____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.408789758._hygCtx._hyg.2" = crate::eqns_startup::init_fn_get_unfold_eqn_fns_ref {
+        fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_408789758____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.177189230._hygCtx._hyg.2" = crate::eqns_startup::init_fn_eqn_options_ext {
+        fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_177189230____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::data::kv_map::DataValue>>>;
+    }
+    port "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.222358314._hygCtx._hyg.2" = crate::eqns_startup::init_fn_eqns_ext {
+        fn l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_222358314____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::lean::meta::eqns::EqnsExtState>;
+    }
     global l_Lean_Meta_eqnThmSuffixBase = crate::closed_terms::eqn_thm_suffix_base;
     global l_Lean_Meta_eqnThmSuffixBasePrefix = crate::closed_terms::eqn_thm_suffix_base_prefix;
     global l_Lean_Meta_eqn1ThmSuffix = crate::closed_terms::eqn1_thm_suffix;
