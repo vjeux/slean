@@ -533,6 +533,15 @@ _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVarsStep 
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkModifiers = mutual_def::check_modifiers
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkKinds = mutual_def::check_kinds
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.check = mutual_def::check
+# MutualDef's startup code (compiler-ir, for elab-decl): the option and trace-class initFns
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.initFn._@.Lean.Elab.MutualDef.2259413504._hygCtx._hyg.4 = mutual_def_startup::init_fn_deprecated_old_section_vars
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.initFn._@.Lean.Elab.MutualDef.772248409._hygCtx._hyg.4 = mutual_def_startup::init_fn_linter_unused_section_vars
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.initFn._@.Lean.Elab.MutualDef.3429372065._hygCtx._hyg.4 = mutual_def_startup::init_fn_debug_proof_as_sorry
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.initFn._@.Lean.Elab.MutualDef.1827511189._hygCtx._hyg.4 = mutual_def_startup::init_fn_warn_class_def_reducibility
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.initFn._@.Lean.Elab.MutualDef.2318601276._hygCtx._hyg.4 = mutual_def_startup::init_fn_warn_expose_on_private
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.initFn._@.Lean.Elab.MutualDef.4206254433._hygCtx._hyg.4 = mutual_def_startup::init_fn_warn_redundant_expose
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2 = mutual_def_startup::init_fn_meta_instantiate_mvars_trace
+# pending (startup, off until its landing gate): _private.Lean.Elab.MutualDef.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualDef.3514833330._hygCtx._hyg.2 = mutual_def_startup::init_fn_elab_definition_traces
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.registerFailedToInferDefTypeInfo = mutual_def::register_failed_to_infer_def_type_info
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isMultiConstant? = mutual_def::is_multi_constant_q
 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isExampleParams? = mutual_def::is_example_params_q
