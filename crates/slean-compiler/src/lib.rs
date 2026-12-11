@@ -71,6 +71,7 @@ pub mod lcnf {
 pub mod config_options_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod lcnf_trace_startup;
 
 /// A closed term of Lean's compiled code whose identity can reach saved data (a binder name's
 /// prefix in an LCNF declaration, spec 019 FR2): one object per site, shared by every call, as the
