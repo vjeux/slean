@@ -7,6 +7,8 @@ lean_obj::import! {
     pub fn inst_hashable_packed_bit_vec_hash(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> u64 = "l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash";
 }
 lean_obj::global! {
+    /// `Std.Tactic.BVDecide.BVExpr.instInhabitedPackedBitVec`
+    pub static INST_INHABITED_PACKED_BIT_VEC: lean_types::init::prelude::Inhabited<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec> = "l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec";
     /// `Std.Tactic.BVDecide.instHashableBVBit`
     pub static INST_HASHABLE_BV_BIT: lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit> = "l_Std_Tactic_BVDecide_instHashableBVBit";
     /// `Std.Tactic.BVDecide.instToStringBVBit`

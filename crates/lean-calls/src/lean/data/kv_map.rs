@@ -123,6 +123,8 @@ lean_obj::import! {
     pub fn str(a0: lean_types::lean::data::kv_map::DataValue) -> lean_obj::LString = "l_Lean_DataValue_str";
 }
 lean_obj::global! {
+    /// `Lean.KVMap.instValueString`
+    pub static INST_VALUE_STRING: lean_types::lean::data::kv_map::Value<lean_obj::LString> = "l_Lean_KVMap_instValueString";
     /// `Lean.instBEqDataValue`
     pub static INST_B_EQ_DATA_VALUE: lean_types::init::prelude::BEq<lean_types::lean::data::kv_map::DataValue> = "l_Lean_instBEqDataValue";
     /// `Lean.KVMap.instToString`

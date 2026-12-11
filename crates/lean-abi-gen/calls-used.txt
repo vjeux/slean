@@ -1500,6 +1500,7 @@ lean::core_m::with_decl_name_for_aux_naming
 lean::core_m::wrap_async
 lean::core_m::wrap_async_as_snapshot
 lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES
+lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES_DEFAULT
 lean::data::edit_distance::levenshtein
 lean::data::format::INST_TO_FORMAT_DATA_VALUE
 lean::data::format::INST_TO_FORMAT_NAME_LEAN
@@ -1570,6 +1571,7 @@ lean::data::kv_map::INST_TO_STRING
 lean::data::kv_map::INST_TO_STRING_DATA_VALUE
 lean::data::kv_map::INST_VALUE_BOOL
 lean::data::kv_map::INST_VALUE_NAT
+lean::data::kv_map::INST_VALUE_STRING
 lean::data::kv_map::beq
 lean::data::kv_map::contains
 lean::data::kv_map::eqv
@@ -1852,8 +1854,10 @@ lean::data::options::merge_by
 lean::data::options::option_get
 lean::data::options::option_get_bool
 lean::data::options::option_set
+lean::data::options::options_get
 lean::data::options::options_get_bool
 lean::data::options::options_get_q
+lean::data::options::options_set
 lean::data::options::set_bool
 lean::data::options::set_if_not_set
 lean::data::persistent_array::all
@@ -2271,7 +2275,6 @@ lean::elab::binders_util::expand_match_alts_q
 lean::elab::binders_util::expand_opt_type
 lean::elab::binders_util::get_match_alts_num_patterns
 lean::elab::builtin_command::elab_check_core
-lean::elab::builtin_command::elab_reduce_config
 lean::elab::builtin_command::throw_no_scope
 lean::elab::builtin_do::r#match::compile_match
 lean::elab::builtin_do::r#match::elab_discrs
@@ -2350,6 +2353,7 @@ lean::elab::computed_fields::validate_computed_fields
 lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS
 lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS_DEFAULT
 lean::elab::decl_modifiers::INST_TO_FORMAT_MODIFIERS
+lean::elab::decl_modifiers::REDUNDANT_VISIBILITY
 lean::elab::decl_modifiers::add_attr
 lean::elab::decl_modifiers::add_first_attr
 lean::elab::decl_modifiers::expand_decl_id
@@ -3097,7 +3101,6 @@ lean::elab::rec_app_syntax::get_rec_app_syntax_q
 lean::elab::rec_app_syntax::has_rec_app_syntax
 lean::elab::rec_app_syntax::mk_rec_app_with_syntax
 lean::elab::struct_inst::INST_TO_MESSAGE_DATA_EXPANDED_FIELD
-lean::elab::struct_inst::elab_modify_op
 lean::elab::struct_inst::format_struct
 lean::elab::struct_inst::normalize_field
 lean::elab::struct_inst_hint::mk_missing_fields_hint
@@ -3544,11 +3547,13 @@ lean::elab::util::MACRO_STACK
 lean::elab::util::equal_scope
 lean::elab::util::eval_syntax_constant_unsafe
 lean::elab::util::expand_macro_impl_q
+lean::elab::util::get_better_ref
 lean::elab::util::mk_elab_attribute
 lean::elab::util::mk_unused_base_name
 lean::env_extension::contains
 lean::env_extension::default
 lean::env_extension::find_q
+lean::env_extension::get_entries
 lean::env_extension::get_state
 lean::env_extension::insert
 lean::env_extension::is_tagged
@@ -7013,6 +7018,7 @@ lean::scoped_env_extension::register_simple_scoped_env_extension
 lean::scoped_env_extension::scoped_env_extension_activate_scoped
 lean::scoped_env_extension::scoped_env_extension_pop_scope
 lean::scoped_env_extension::scoped_env_extension_push_scope
+lean::scoped_env_extension::scoped_env_extension_set_delimits_local
 lean::server::async_list::wait_all
 lean::server::code_actions::attr::BUILTIN_CMD_CODE_ACTIONS
 lean::server::code_actions::attr::CMD_CODE_ACTION_EXT
@@ -7702,6 +7708,7 @@ lean_std::sync::mutex::lock
 lean_std::sync::mutex::mutex_new
 lean_std::sync::mutex::unlock
 lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
+lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_INHABITED_PACKED_BIT_VEC
 lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_TO_STRING_BV_BIT
 lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_decidable_eq_packed_bit_vec_dec_eq
 lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_hashable_packed_bit_vec_hash
