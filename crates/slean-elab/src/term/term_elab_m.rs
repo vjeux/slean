@@ -2968,7 +2968,20 @@ pub fn get_fvar_local_decl_bang(
 
 /// `mkAuxName suffix`: an auxiliary declaration name of kind `suffix`.
 pub fn mk_aux_name(m: &mut TermM<'_>, suffix: Name) -> TermResult<Name> {
-    lean_calls::lean::elab::term::term_elab_m::mk_aux_decl_name_at_mk_aux_name(m, suffix)
+    // mkAuxDeclName (kind := suffix): a unique name from Core's declaration name generator.
+    use lean_types::ProdApi as _;
+    use lean_types::lean::core_m::StateApi as _;
+    let (env, ngen) = m
+        .inner()
+        .inner()
+        .with_state(|s| (s.env().clone(), s.aux_decl_n_gen().clone()));
+    let r = lean_calls::lean::core_m::mk_unique_name(env, ngen, suffix);
+    let ngen = r.snd().clone();
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_aux_decl_n_gen(ngen));
+    Ok(r.fst().clone())
 }
 
 static ELAB_POSTPONE: LeanLazy<Name> =
