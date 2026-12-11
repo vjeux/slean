@@ -214,55 +214,10 @@ pub mod entries {
     }
 }
 
-/// Port entries of DocString/Syntax.lean's token kinds, the `view`s over its token syntax and its
-/// coercions (src/Lean/DocString/Syntax.lean).
+/// Port entries of the `view`s over DocString/Syntax.lean's token syntax
+/// (src/Lean/DocString/Syntax.lean).
 pub mod kind_entries {
     use super::*;
-    use lean_obj::Value as _;
-    use lean_types::init::prelude::NameApi as _;
-
-    /// `Lean.Doc.Parser.<last>` (the token kinds name their parsers).
-    fn doc_parser_name(last: &str) -> Name {
-        ["Lean", "Doc", "Parser", last]
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-    }
-    /// `versoTextKind : SyntaxNodeKind := ``versoText`.
-    pub fn verso_text_kind() -> Name {
-        doc_parser_name("versoText")
-    }
-    /// `versoRefKind`.
-    pub fn verso_ref_kind() -> Name {
-        doc_parser_name("versoRef")
-    }
-    /// `versoLinkUrlKind`.
-    pub fn verso_link_url_kind() -> Name {
-        doc_parser_name("versoLinkUrl")
-    }
-    /// `versoLinkRefUrlKind`.
-    pub fn verso_link_ref_url_kind() -> Name {
-        doc_parser_name("versoLinkRefUrl")
-    }
-    /// `versoImageAltKind`.
-    pub fn verso_image_alt_kind() -> Name {
-        doc_parser_name("versoImageAlt")
-    }
-    /// `versoCodeKind`.
-    pub fn verso_code_kind() -> Name {
-        doc_parser_name("versoCode")
-    }
-    /// `versoCodeLineKind`.
-    pub fn verso_code_line_kind() -> Name {
-        doc_parser_name("versoCodeLine")
-    }
-    /// `versoCodeBlockKind`.
-    pub fn verso_code_block_kind() -> Name {
-        doc_parser_name("versoCodeBlock")
-    }
-    /// `parseFailureKind : SyntaxNodeKind := `Lean.Doc.Parser.parseFailure`.
-    pub fn parse_failure_kind() -> Name {
-        doc_parser_name("parseFailure")
-    }
 
     /// `VersoRefName.view`: `getVersoRefName`.
     pub fn verso_ref_name_view(s: &TSyntax) -> LString {
@@ -291,26 +246,5 @@ pub mod kind_entries {
     /// `VersoDelimiter.view`: `getVersoDelimiter`.
     pub fn verso_delimiter_view(delim: &TSyntax) -> LString {
         crate::safe::doc_constants::get_verso_delimiter(delim)
-    }
-
-    lean_obj::import! {
-        pap fn coe_element_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4__lean___lam__0___boxed" / 1;
-        pap fn get_verso_blocks_pap() -> lean_obj::closure::Closure = "l_Lean_TSyntax_getVersoBlocks___boxed" / 1;
-    }
-
-    /// The element-to-category coercions' `coe s := ⟨s⟩` (the first instance's `_lam_0`, which
-    /// every one of them shares).
-    pub fn coe_element_lam_0(s: &lean_obj::Obj) -> lean_obj::Obj {
-        s.clone()
-    }
-    /// The element-to-category coercions (`instance : Coe (TSyntax ``Parser.Inline.text)
-    /// (TSyntax ``Parser.inline) where coe s := ⟨s⟩` and the rest): the shared `_lam_0`'s closure.
-    pub fn inst_coe_element() -> lean_obj::Obj {
-        coe_element_lam_0_pap().into_obj()
-    }
-    /// `instance : Coe VersoDocument (TSyntaxArray ``Parser.block) where coe doc :=
-    /// doc.getVersoBlocks`: `getVersoBlocks`'s closure.
-    pub fn inst_coe_verso_document() -> lean_obj::Obj {
-        get_verso_blocks_pap().into_obj()
     }
 }
