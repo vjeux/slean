@@ -1913,3 +1913,7 @@ Lean.Elab.checkSyntaxNodeKind = util::check_syntax_node_kind_entry
 Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg._lam_0 = util::check_syntax_node_kind_at_namespaces_prefix
 Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg = util::check_syntax_node_kind_at_namespaces_red_arg
 Lean.Elab.checkSyntaxNodeKindAtNamespaces = util::check_syntax_node_kind_at_namespaces_entry
+Lean.Elab.addMacroStack._redArg._lam_0 = util::add_macro_stack_while_expanding
+Lean.Elab.addMacroStack._redArg._lam_1 = util::add_macro_stack_add
+Lean.Elab.addMacroStack._redArg = util::add_macro_stack_red_arg
+Lean.Elab.addMacroStack = util::add_macro_stack_entry
