@@ -1158,5 +1158,5 @@ Lean.Compiler.LCNF.normalizeFVarIds = lcnf::internalize::normalize_fvar_ids
 Lean.Compiler.LCNF.Internalize.internalizeParam = lcnf::internalize::entry_internalize_param
 Lean.Compiler.LCNF.Internalize.internalizeCode = lcnf::internalize::entry_internalize_code
 Lean.Compiler.LCNF.Internalize.internalizeCodeDecl = lcnf::internalize::entry_internalize_code_decl
-# pending (runtime, aux batch 19): Lean.Compiler.LCNF.resumeCompilation._lam_1 = lcnf::main_decls::resume_compilation_lam_1
-# pending (runtime, aux batch 19): Lean.Compiler.LCNF.Pass.mkPerDeclaration._lam_0 = lcnf::pass_manager::mk_per_declaration_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+Lean.Compiler.LCNF.resumeCompilation._lam_1 = lcnf::main_decls::resume_compilation_lam_1
+Lean.Compiler.LCNF.Pass.mkPerDeclaration._lam_0 = lcnf::pass_manager::mk_per_declaration_lam_0 (via Lean.Compiler.LCNF.CompilerM)
