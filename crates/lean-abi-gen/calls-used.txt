@@ -3490,6 +3490,7 @@ lean::elab::term::term_elab_m::get_let_recs_to_lift
 lean::elab::term::term_elab_m::get_level_names
 lean::elab::term::term_elab_m::get_m_var_decl
 lean::elab::term::term_elab_m::has_deriving_handler
+lean::elab::term::term_elab_m::inst_inhabited_term_elab_m
 lean::elab::term::term_elab_m::is_let_rec_aux_m_var
 lean::elab::term::term_elab_m::is_local_ident_q
 lean::elab::term::term_elab_m::is_m_var_app
