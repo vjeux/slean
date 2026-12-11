@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8c2f6d3b613ed6e1
+//! ports.txt fingerprint: 103602410df14859
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -810,6 +810,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed;
     }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2573617544._hygCtx._hyg.4" = crate::options_startup::init_fn_doc_verso_suggestions {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2573617544____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2573617544____hygCtx___hyg_4____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1471,6 +1475,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_getHandlerUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_getHandlerUnsafe___boxed;
     }
+    port "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_doc_deferred {
+        fn l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_initFn_00___x40_Lean_Elab_DocString_Builtin_Postponed_3257731387____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_initFn_00___x40_Lean_Elab_DocString_Builtin_Postponed_3257731387____hygCtx___hyg_4____boxed;
+    }
     global l_Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_Builtin_Postponed_1706582166____hygCtx___hyg_8_ = crate::gen_constants::c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8;
     global l_Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_Builtin_Postponed_1858815893____hygCtx___hyg_8_ = crate::gen_constants::c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8;
     global l_Lean_Doc_instTypeNamePostponedKind = crate::gen_constants::c_l_lean_doc_insttypenamepostponedkind;
@@ -1505,22 +1513,6 @@ lean_obj::export! {
         boxed l_Lean_Doc_instFromDocArgDocScope___private__1___boxed;
     }
     global l_Lean_Doc_instFromDocArgDocScope = crate::elab::doc_string::builtin::scopes::inst_from_doc_arg_doc_scope;
-}
-
-lean_obj::export! {
-    pending lean_elab_docstring_pending;
-    port "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2573617544._hygCtx._hyg.4" = crate::options_startup::init_fn_doc_verso_suggestions {
-        fn l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2573617544____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2573617544____hygCtx___hyg_4____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_docstring_builtin_postponed_pending;
-    port "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_doc_deferred {
-        fn l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_initFn_00___x40_Lean_Elab_DocString_Builtin_Postponed_3257731387____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_initFn_00___x40_Lean_Elab_DocString_Builtin_Postponed_3257731387____hygCtx___hyg_4____boxed;
-    }
 }
 
 lean_obj::export! {
