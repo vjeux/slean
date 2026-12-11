@@ -2,7 +2,7 @@
 //! (`getIndirectModUses`, `getExtraModUses`, `isExtraRevModUse`), and `recordExtraModUseCore` and
 //! `recordExtraModUseFromDecl` for Rust callers in any monad at or above `CoreM` (slean-core's
 //! `TraceM`: `CoreM`, `MetaM` and the layers over it), its traces through that monad's
-//! `addMessageContext`.
+//! `addMessageContext` and its entries through its `modifyEnv` (spec 021 FR20).
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi};

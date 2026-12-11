@@ -23,7 +23,7 @@ pub trait TraceM<'a> {
     fn add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData>;
     /// `modifyEnv f` (the monad's `MonadEnv`): `CoreM`'s, the environment updated and
     /// `Core.Cache` cleared; at and above `MetaM` also `Meta.Cache` cleared, as `MetaM`'s instance
-    /// does.
+    /// does (spec 021 FR19).
     fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment)
     where
         Self: Sized,
