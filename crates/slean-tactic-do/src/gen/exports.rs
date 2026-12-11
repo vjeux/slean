@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c467b7eea8189f25
+//! ports.txt fingerprint: 026340db1f04bba7
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -2082,6 +2082,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_VCGen_elabVCGen(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_VCGen_elabVCGen___boxed;
     }
+    port "_private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4" = crate::options_startup::init_fn_experimental_vcgen {
+        fn l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2673,14 +2677,6 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_elab_tactic_do_letelim_pending;
     global l_Lean_Elab_Tactic_Do_instOrdUses = crate::derived::lean_elab_tactic_do_inst_ord_uses;
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_vcgen_frontend_pending;
-    port "_private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4" = crate::options_startup::init_fn_experimental_vcgen {
-        fn l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4____boxed;
-    }
 }
 
 lean_obj::export! {
