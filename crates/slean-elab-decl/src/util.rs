@@ -285,3 +285,61 @@ pub(crate) fn captured<T: lean_obj::Value>(caps: &[lean_obj::Obj], i: usize) -> 
     let packed = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&caps[0]);
     T::from_obj(packed.get(i).expect("a packed capture").clone())
 }
+
+/// `getConstInfoCtor`/`getConstInfoInduct`/`getConstInfoDefn c` in a monad at or above `CoreM`:
+/// the constant when it is of the kind (`isCtor?` and the like, on `Environment.find?`), else
+/// `throwError "`c` is not <what>"` (Lean source: src/Lean/MonadEnv.lean).
+fn const_info_of<'a, M: TraceM<'a>, T>(
+    m: &mut M,
+    c: Name,
+    what: &str,
+    pick: impl Fn(&lean_types::lean::declaration::ConstantInfo) -> Option<T>,
+) -> R<T> {
+    let env = m.trace_core().env();
+    let found = lean_calls::lean::environment::environment_find_q_(env, c.clone(), false);
+    if let Some(v) = found.get().and_then(&pick) {
+        return Ok(v);
+    }
+    let msg = slean_core::m!(
+        "`",
+        lean_calls::lean::message::of_const_name(c, false),
+        what
+    );
+    throw_error(m, msg)
+}
+
+/// `getConstInfoCtor c`.
+pub(crate) fn get_const_info_ctor<'a, M: TraceM<'a>>(
+    m: &mut M,
+    c: Name,
+) -> R<lean_types::lean::declaration::ConstructorVal> {
+    use lean_types::lean::declaration::ConstantInfoView;
+    const_info_of(m, c, "` is not a constructor", |i| match i.view() {
+        ConstantInfoView::CtorInfo { val } => Some(val.clone()),
+        _ => None,
+    })
+}
+
+/// `getConstInfoInduct c`.
+pub(crate) fn get_const_info_induct<'a, M: TraceM<'a>>(
+    m: &mut M,
+    c: Name,
+) -> R<lean_types::lean::declaration::InductiveVal> {
+    use lean_types::lean::declaration::ConstantInfoView;
+    const_info_of(m, c, "` is not an inductive type", |i| match i.view() {
+        ConstantInfoView::InductInfo { val } => Some(val.clone()),
+        _ => None,
+    })
+}
+
+/// `getConstInfoDefn c`.
+pub(crate) fn get_const_info_defn<'a, M: TraceM<'a>>(
+    m: &mut M,
+    c: Name,
+) -> R<lean_types::lean::declaration::DefinitionVal> {
+    use lean_types::lean::declaration::ConstantInfoView;
+    const_info_of(m, c, "` is not a definition", |i| match i.view() {
+        ConstantInfoView::DefnInfo { val } => Some(val.clone()),
+        _ => None,
+    })
+}

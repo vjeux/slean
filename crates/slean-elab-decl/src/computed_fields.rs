@@ -30,8 +30,7 @@ pub fn mk_unsafe_cast_to(m: &mut MetaM<'_>, expected_type: Expr, e: Expr) -> R<E
 
 /// `isScalarField ctor`: the constructor has no fields.
 pub fn is_scalar_field(m: &mut CoreM<'_>, ctor: Name) -> R<bool> {
-    let v =
-        lean_calls::lean::elab::computed_fields::get_const_info_ctor_at_is_scalar_field(m, ctor)?;
+    let v = get_const_info_ctor(m, ctor)?;
     Ok(nat_usize(v.num_fields()) == 0)
 }
 
@@ -80,16 +79,8 @@ pub fn get_computed_field_value(
     use slean_core::rt::CoreOps;
     let ctor_name =
         lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(&ctor_term));
-    let ctor =
-        lean_calls::lean::elab::computed_fields::get_const_info_ctor_at_get_computed_field_value(
-            m,
-            ctor_name.clone(),
-        )?;
-    let ind =
-        lean_calls::lean::elab::computed_fields::get_const_info_induct_at_get_computed_field_value(
-            m,
-            ctor.induct().clone(),
-        )?;
+    let ctor = get_const_info_ctor(m, ctor_name.clone())?;
+    let ind = get_const_info_induct(m, ctor.induct().clone())?;
     let n = nat_usize(ind.num_params()) + nat_usize(ind.num_indices());
     let mut xs: Vec<lean_types::Option<Expr>> =
         (0..n).map(|_| lean_types::Option::none()).collect();
@@ -138,11 +129,7 @@ pub fn get_computed_field_value(
             ))
         },
     );
-    let val = lean_calls::lean::elab::computed_fields::whnf_head_pred_at_get_computed_field_value(
-        m,
-        pred.into_obj(),
-        val,
-    )?;
+    let val = lean_calls::lean::meta::whnf::whnf_head_pred(m, val, pred.into_obj())?;
     if !lean_calls::lean::util::find_expr::occurs(ctor_term.clone(), &val) {
         return Ok(val);
     }
@@ -425,11 +412,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
         ctx.comp_field_vars().clone(),
     );
     let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(name.clone());
-    let cases_on =
-        lean_calls::lean::elab::computed_fields::get_const_info_defn_at_override_cases_on(
-            m,
-            cases_on_name.clone(),
-        )?;
+    let cases_on = get_const_info_defn(m, cases_on_name.clone())?;
     let impl_name = suffix(&name, IMPL.get());
     lean_calls::lean::meta::constructions::cases_on::mk_cases_on(m.inner_mut(), impl_name.clone())?;
     let mm = m.inner_mut();
@@ -726,10 +709,7 @@ pub fn mk_computed_field_overrides(
     use lean_obj::monad::MonadHandle;
     use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
     use lean_types::lean::elab::computed_fields::{Context, ContextApi as _};
-    let ind =
-        lean_calls::lean::elab::computed_fields::get_const_info_induct_at_get_computed_field_value(
-            m, decl_name,
-        )?;
+    let ind = get_const_info_induct(m, decl_name)?;
     if ind.ctors().iter().count() < 2 {
         return throw_error(m, text("computed fields require at least two constructors"));
     }
@@ -852,7 +832,7 @@ pub fn set_computed_fields(
                 n.clone(),
             ) {
                 let msg = slean_core::m!("'", n.clone(), "' must be tagged with @[computed_field]");
-                lean_calls::lean::elab::computed_fields::log_error_at_set_computed_fields(m, msg)?;
+                slean_elab::log_at::log_error(m, msg)?;
             }
         }
         lean_calls::lean::elab::computed_fields::mk_computed_field_overrides(m, ind_name, names)?;
@@ -869,10 +849,7 @@ pub fn set_computed_fields(
     lean_calls::lean::core_m::compile_decls(m.inner_mut(), LArray::from_vec(cases), true)?;
     let mut to_compile = Vec::new();
     for p in computed_fields.iter() {
-        let ind = lean_calls::lean::elab::computed_fields::get_const_info_induct_at_get_computed_field_value(
-            m,
-            p.fst().clone(),
-        )?;
+        let ind = get_const_info_induct(m, p.fst().clone())?;
         for ctor in ind.ctors().iter() {
             to_compile.push(suffix(ctor, OVERRIDE_SUFFIX.get()));
         }

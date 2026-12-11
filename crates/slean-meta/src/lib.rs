@@ -42,6 +42,7 @@ pub mod congr_theorems;
 pub mod ctor_idx_hinj;
 pub mod dec_level;
 pub mod diagnostics;
+pub mod dicts;
 pub mod discr_tree;
 pub mod discr_tree_util;
 pub mod eqns;
