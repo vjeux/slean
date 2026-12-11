@@ -23,12 +23,12 @@ Lean.Elab.isAbortTacticException = exception::is_abort_tactic_exception
 Lean.Elab.isAbortExceptionId = exception::is_abort_exception_id
 Lean.Elab.isAbortException = exception::is_abort_exception
 Lean.Elab.mkMessageCore = exception::mk_message_core
-# pending (startup, off until its landing gate): _private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3148402294._hygCtx._hyg.2 = exception::init_fn_postpone_exception_id
-# pending (startup, off until its landing gate): _private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.2911972506._hygCtx._hyg.2 = exception::init_fn_unsupported_syntax_exception_id
-# pending (startup, off until its landing gate): _private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3103249956._hygCtx._hyg.2 = exception::init_fn_abort_command_exception_id
-# pending (startup, off until its landing gate): _private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.125629251._hygCtx._hyg.2 = exception::init_fn_abort_term_exception_id
-# pending (startup, off until its landing gate): _private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3863513224._hygCtx._hyg.2 = exception::init_fn_abort_tactic_exception_id
-# pending (startup, off until its landing gate): _private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3789179955._hygCtx._hyg.2 = exception::init_fn_auto_bound_implicit_exception_id
+_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3148402294._hygCtx._hyg.2 = exception::init_fn_postpone_exception_id
+_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.2911972506._hygCtx._hyg.2 = exception::init_fn_unsupported_syntax_exception_id
+_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3103249956._hygCtx._hyg.2 = exception::init_fn_abort_command_exception_id
+_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.125629251._hygCtx._hyg.2 = exception::init_fn_abort_term_exception_id
+_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3863513224._hygCtx._hyg.2 = exception::init_fn_abort_tactic_exception_id
+_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3789179955._hygCtx._hyg.2 = exception::init_fn_auto_bound_implicit_exception_id
 Lean.Elab.Term.setElabConfig = config::set_elab_config
 Lean.Elab.WhereFinallyView.none = where_finally::none
 Lean.Elab.WhereFinallyView.isNone = where_finally::is_none
@@ -589,8 +589,8 @@ _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.check = mutual_def::check
 # AutoBound's, Language.Basic's and PreDefinition.Basic's startup code (compiler-ir, for frontend and elab-decl): their option initFns
 # pending (startup, off until its landing gate): _private.Lean.Elab.AutoBound.0.Lean.Elab.initFn._@.Lean.Elab.AutoBound.366037992._hygCtx._hyg.4 = options_startup::init_fn_auto_implicit
 # pending (startup, off until its landing gate): _private.Lean.Elab.AutoBound.0.Lean.Elab.initFn._@.Lean.Elab.AutoBound.323533819._hygCtx._hyg.4 = options_startup::init_fn_relaxed_auto_implicit
-# pending (startup, off until its landing gate): _private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.1801653074._hygCtx._hyg.4 = options_startup::init_fn_print_message_end_pos
-# pending (startup, off until its landing gate): _private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.709047587._hygCtx._hyg.4 = options_startup::init_fn_max_errors
+_private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.1801653074._hygCtx._hyg.4 = options_startup::init_fn_print_message_end_pos
+_private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.709047587._hygCtx._hyg.4 = options_startup::init_fn_max_errors
 # pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.Basic.1265828898._hygCtx._hyg.4 = options_startup::init_fn_cleanup_let_to_have
 # pending (startup, off until its landing gate): _private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.Basic.2854690999._hygCtx._hyg.4 = options_startup::init_fn_diagnostics_threshold_proof_size
 # MutualDef's startup code (compiler-ir, for elab-decl): the option and trace-class initFns
@@ -2093,9 +2093,9 @@ _private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Language.Snapsho
 _private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go._lam_0 = language::basic::wait_all_go_lam_0
 Lean.Language.SnapshotTask.cancelRec._redArg._lam_0 = language::basic::cancel_rec_lam_0 (unchecked)
 Lean.Language.SnapshotTask.cancelRec._redArg._lam_1 = language::basic::cancel_rec_lam_1 (unchecked)
-# pending (docstring batch 12): Lean.Language.SnapshotTask.cancelRec = language::basic::entry_cancel_rec_full (unchecked)
+Lean.Language.SnapshotTask.cancelRec = language::basic::entry_cancel_rec_full (unchecked)
 # docstring batch 12: StructInst's elabModifyOp
-# pending (docstring batch 12): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabModifyOp = struct_inst::elab_modify_op
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabModifyOp = struct_inst::elab_modify_op
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Elab.instToFormatAttribute = gen_constants::c_l_lean_elab_insttoformatattribute
 Lean.Elab.mkAttrKindGlobal = gen_constants::c_l_lean_elab_mkattrkindglobal

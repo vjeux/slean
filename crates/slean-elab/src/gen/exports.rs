@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c215bca239a5768f
+//! ports.txt fingerprint: f90222181e540a5f
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -3884,6 +3884,24 @@ lean_obj::export! {
     port "Lean.Elab.mkMessageCore" = crate::exception::mk_message_core {
         fn l_Lean_Elab_mkMessageCore(x0: lean_obj::LString, x1: lean_types::lean::data::position::FileMap, x2: lean_types::lean::message::MessageData, x3: u8 as lean_types::lean::message::MessageSeverity, x4: &lean_types::init::prelude::PosRaw, x5: &lean_types::init::prelude::PosRaw) -> lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>;
         boxed l_Lean_Elab_mkMessageCore___boxed;
+    }
+    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3148402294._hygCtx._hyg.2" = crate::exception::init_fn_postpone_exception_id {
+        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_3148402294____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+    }
+    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.2911972506._hygCtx._hyg.2" = crate::exception::init_fn_unsupported_syntax_exception_id {
+        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_2911972506____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+    }
+    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3103249956._hygCtx._hyg.2" = crate::exception::init_fn_abort_command_exception_id {
+        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_3103249956____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+    }
+    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.125629251._hygCtx._hyg.2" = crate::exception::init_fn_abort_term_exception_id {
+        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_125629251____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+    }
+    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3863513224._hygCtx._hyg.2" = crate::exception::init_fn_abort_tactic_exception_id {
+        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_3863513224____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+    }
+    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3789179955._hygCtx._hyg.2" = crate::exception::init_fn_auto_bound_implicit_exception_id {
+        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_3789179955____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
     }
 }
 
@@ -8014,6 +8032,10 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instMonadBacktrackSavedStateStructInstM___lam__0___boxed;
     }
     global l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instMonadBacktrackSavedStateStructInstM = crate::struct_inst::inst_monad_backtrack_saved_state_struct_inst_m;
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabModifyOp" = crate::struct_inst::elab_modify_op {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabModifyOp(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Syntax, x2: &lean_types::lean::elab::struct_inst::SourcesView, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabModifyOp___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -9609,8 +9631,6 @@ lean_obj::export! {
         l_Lean_Language_SnapshotTask_ReportingRange_skip_elim___redArg(O, O) -> O; // Lean.Language.SnapshotTask.ReportingRange.skip.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Language_SnapshotTask_ReportingRange_some_elim(O, O, O, O) -> O; // Lean.Language.SnapshotTask.ReportingRange.some.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Language_SnapshotTask_ReportingRange_some_elim___redArg(O, O) -> O; // Lean.Language.SnapshotTask.ReportingRange.some.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Language_SnapshotTask_cancelRec(O, O, O) -> O; // Lean.Language.SnapshotTask.cancelRec def (Erased, Object, Object, Void) : Tagged
-        l_Lean_Language_SnapshotTask_cancelRec___boxed(O, O, O, O) -> O; // Lean.Language.SnapshotTask.cancelRec (boxed)
         l_Lean_Language_SnapshotTree_foldM(O, O, O, O, O, O) -> O; // Lean.Language.SnapshotTree.foldM def (Erased, Erased, Object, Object, TObject, TObject) : TObject
         l_Lean_Language_SnapshotTree_forM(O, O, O, O) -> O; // Lean.Language.SnapshotTree.forM def (Erased, Object, Object, TObject) : TObject
         l_Lean_Language_instInhabitedSnapshotTask(O, O) -> O; // Lean.Language.instInhabitedSnapshotTask def (Erased, TObject) : Object
@@ -9738,6 +9758,12 @@ lean_obj::export! {
         fn l_Lean_Language_SnapshotTree_waitAll(x0: lean_types::lean::language::basic::SnapshotTree, x1: void) -> lean_types::Task<lean_obj::Obj>;
         boxed l_Lean_Language_SnapshotTree_waitAll___boxed;
     }
+    port "_private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.1801653074._hygCtx._hyg.4" = crate::options_startup::init_fn_print_message_end_pos {
+        fn l___private_Lean_Language_Basic_0__Lean_Language_initFn_00___x40_Lean_Language_Basic_1801653074____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.709047587._hygCtx._hyg.4" = crate::options_startup::init_fn_max_errors {
+        fn l___private_Lean_Language_Basic_0__Lean_Language_initFn_00___x40_Lean_Language_Basic_709047587____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
     port "Lean.Language.SnapshotTask.transform._redArg" = crate::language::basic::task_transform_red_arg {
         fn l_Lean_Language_SnapshotTask_transform___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Language_SnapshotTask_transform___redArg___boxed;
@@ -9831,6 +9857,10 @@ lean_obj::export! {
     port "Lean.Language.SnapshotTask.cancelRec._redArg._lam_1" = crate::language::basic::cancel_rec_lam_1 unchecked {
         fn l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
         boxed l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__1___boxed;
+    }
+    port "Lean.Language.SnapshotTask.cancelRec" = crate::language::basic::entry_cancel_rec_full unchecked {
+        fn l_Lean_Language_SnapshotTask_cancelRec(x0: _ O, x1: lean_types::lean::language::basic::ToSnapshotTree<lean_obj::Obj>, x2: lean_types::lean::language::basic::SnapshotTask<lean_obj::Obj>, x3: void) -> ();
+        boxed l_Lean_Language_SnapshotTask_cancelRec___boxed;
     }
 }
 
@@ -10151,28 +10181,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_exception_pending;
-    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3148402294._hygCtx._hyg.2" = crate::exception::init_fn_postpone_exception_id {
-        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_3148402294____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
-    }
-    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.2911972506._hygCtx._hyg.2" = crate::exception::init_fn_unsupported_syntax_exception_id {
-        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_2911972506____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
-    }
-    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3103249956._hygCtx._hyg.2" = crate::exception::init_fn_abort_command_exception_id {
-        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_3103249956____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
-    }
-    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.125629251._hygCtx._hyg.2" = crate::exception::init_fn_abort_term_exception_id {
-        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_125629251____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
-    }
-    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3863513224._hygCtx._hyg.2" = crate::exception::init_fn_abort_tactic_exception_id {
-        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_3863513224____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
-    }
-    port "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3789179955._hygCtx._hyg.2" = crate::exception::init_fn_auto_bound_implicit_exception_id {
-        fn l___private_Lean_Elab_Exception_0__Lean_Elab_initFn_00___x40_Lean_Elab_Exception_3789179955____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
-    }
-}
-
-lean_obj::export! {
     pending lean_elab_guardmsgs_pending;
     port "_private.Lean.Elab.GuardMsgs.0.Lean.initFn._@.Lean.Elab.GuardMsgs.2868335979._hygCtx._hyg.4" = crate::options_startup::init_fn_guard_msgs_diff {
         fn l___private_Lean_Elab_GuardMsgs_0__Lean_initFn_00___x40_Lean_Elab_GuardMsgs_2868335979____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -10250,10 +10258,6 @@ lean_obj::export! {
     global l_Lean_Elab_Term_StructInst_instInhabitedSourcesView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_sources_view_default;
     global l_Lean_Elab_Term_StructInst_instInhabitedStructInstView = crate::derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_view;
     global l_Lean_Elab_Term_StructInst_instInhabitedStructInstView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_view_default;
-    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabModifyOp" = crate::struct_inst::elab_modify_op {
-        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabModifyOp(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Syntax, x2: &lean_types::lean::elab::struct_inst::SourcesView, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabModifyOp___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -10274,21 +10278,6 @@ lean_obj::export! {
     pending lean_elab_util_pending;
     port "_private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.1710170986._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_macro_stack {
         fn l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_1710170986____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-}
-
-lean_obj::export! {
-    pending lean_language_basic_pending;
-    port "_private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.1801653074._hygCtx._hyg.4" = crate::options_startup::init_fn_print_message_end_pos {
-        fn l___private_Lean_Language_Basic_0__Lean_Language_initFn_00___x40_Lean_Language_Basic_1801653074____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Language.Basic.0.Lean.Language.initFn._@.Lean.Language.Basic.709047587._hygCtx._hyg.4" = crate::options_startup::init_fn_max_errors {
-        fn l___private_Lean_Language_Basic_0__Lean_Language_initFn_00___x40_Lean_Language_Basic_709047587____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
-    }
-    port "Lean.Language.SnapshotTask.cancelRec" = crate::language::basic::entry_cancel_rec_full unchecked {
-        fn l_Lean_Language_SnapshotTask_cancelRec(x0: _ O, x1: lean_types::lean::language::basic::ToSnapshotTree<lean_obj::Obj>, x2: lean_types::lean::language::basic::SnapshotTask<lean_obj::Obj>, x3: void) -> ();
-        boxed l_Lean_Language_SnapshotTask_cancelRec___boxed;
-        red_arg l_Lean_Language_SnapshotTask_cancelRec___redArg(x1, x2, void) boxed l_Lean_Language_SnapshotTask_cancelRec___redArg___boxed;
     }
 }
 
