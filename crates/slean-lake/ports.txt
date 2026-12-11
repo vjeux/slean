@@ -3589,8 +3589,12 @@ Lake.Target.repr._redArg = build::target_basic::target_repr_red_arg
 # unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Lean.Eval's own On or replaced declarations): _private.Lake.Load.Lean.Eval.0.Lake.mkOrdTagMap
 # unreferenced (oracle refscan 54671572: no reference outside Lake.Load.Lean.Eval's own On or replaced declarations): _private.Lake.Load.Lean.Eval.0.Lake.mkTagMap
 
-# Lake.Version (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lake.Version --all at 54671572).
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Version's own On or replaced declarations): Lake.version.isRelease
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Version's own On or replaced declarations): Lake.version.major
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Version's own On or replaced declarations): Lake.version.minor
-# unreferenced (oracle refscan 54671572: no reference outside Lake.Version's own On or replaced declarations): Lake.version.patch
+# Lake.Version (from build, Dec 10).
+Lake.version.major = version::major
+Lake.version.minor = version::minor
+Lake.version.patch = version::patch
+Lake.version.isRelease = version::is_release
+Lake.version.specialDesc = version::special_desc
+Lake.versionStringCore = version::version_string_core
+Lake.versionString = version::version_string
+Lake.uiVersionString = version::ui_version_string

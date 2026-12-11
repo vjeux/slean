@@ -13,6 +13,7 @@ pub mod dsl;
 pub mod load;
 pub mod toml;
 pub mod util;
+pub mod version;
 
 /// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
 /// `lean_obj::export!` invocations only (spec 016 FR12).
