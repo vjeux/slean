@@ -4387,14 +4387,20 @@ lean_obj::import! {
         opts: &lean_types::lean::data::options::Options,
         const_name: Name,
     ) -> Obj = "l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_evalSyntaxConstantUnsafe";
-    /// `ofExcept` at `DelabM` for a `String` error, as compiled code specializes it for
-    /// `delabParamsAux`.
-    fn of_except_delab_params_aux_raw(m: &mut DelabM<'_>, x: Obj) -> Result<Syntax, Exception> =
-        "l_Lean_ofExcept___at___00__private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature_delabParamsAux_spec__2"(_, x, m..6);
 }
 
+/// `ofExcept x` at `DelabM` for a `String` error: the value, or `throwError` of the message (at
+/// `MetaM`, whose message context and reference `DelabM` lifts).
 fn of_except_delab_params_aux(m: &mut DelabM<'_>, x: Obj) -> Result<Syntax, Exception> {
-    of_except_delab_params_aux_raw(m, x)
+    use lean_types::init::prelude::{Except, ExceptView};
+    let x = Except::<LString, Syntax>::from_obj(x);
+    match x.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => slean_meta::imports::throw_error_meta(
+            m.inner_mut(),
+            lean_calls::lean::message::string_to_message_data(a0.clone()),
+        ),
+    }
 }
 
 /// `delabForallParamsWithSignature delabForall`.
@@ -4500,14 +4506,12 @@ pub mod entries23 {
 // ---------------------------------------------------------------------------------------------
 // match (Builtins.lean: skippingBinders, delabAppMatch)
 
-lean_obj::import! {
-    /// `getConstVal c` at `DelabM`, the specialization compiled code calls from `delabAppMatch`.
-    fn get_const_val_delab(m: &mut DelabM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantVal, Exception> =
-        "l_Lean_getConstVal___at___00Lean_PrettyPrinter_Delaborator_delabAppMatch_spec__3"(c, m..6);
-    /// `lambdaTelescope e k cleanupAnnotations` at `DelabM` (`k` a compiled closure), the
-    /// specialization compiled code calls from `delabAppMatch`.
-    fn lambda_telescope_delab(m: &mut DelabM<'_>, e: Expr, k: Obj, cleanup: bool) -> Result<Obj, Exception> =
-        "l_Lean_Meta_lambdaTelescope___at___00Lean_PrettyPrinter_Delaborator_delabAppMatch_spec__0___redArg"(e, k, cleanup, m..6);
+/// `getConstVal c` at `DelabM` (Meta's, at the `MetaM` that `DelabM` lifts).
+fn get_const_val_delab(
+    m: &mut DelabM<'_>,
+    c: Name,
+) -> Result<lean_types::lean::declaration::ConstantVal, Exception> {
+    slean_meta::imports::get_const_val(m.inner_mut(), c)
 }
 
 /// `AppMatchState`.
@@ -4727,30 +4731,29 @@ fn delab_app_match_core(
     let mut xa = |m: &mut DelabM<'_>, mut st: AppMatchState| -> Result<AppMatchState, Exception> {
         if st.motive.is_none() {
             let lam_motive = get_expr(m);
-            let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
-                2,
-                |m, args| {
-                    let xs: LArray<Expr> = LArray::from_obj(args[0].clone());
-                    let body = Expr::from_obj(args[1].clone());
+            // `lambdaTelescope lamMotive fun xs body => mkForallFVars xs body (binderInfoForMVars :=
+            // .implicit)`, at the `MetaM` that `DelabM` lifts (the body only uses `MetaM`)
+            let pi_motive = slean_meta::imports::lambda_telescope_imp(
+                m.inner_mut(),
+                lam_motive.clone(),
+                true,
+                false,
+                true,
+                false,
+                None,
+                false,
+                |m, xs, body| {
                     lean_calls::lean::meta::basic::mk_forall_f_vars(
-                        m.inner_mut(),
-                        &xs,
+                        m,
+                        &LArray::from_vec(xs.to_vec()),
                         body,
                         false,
                         true,
                         true,
                         BinderInfo::Implicit as u8,
                     )
-                    .map(|e| e.into_obj())
-                    .map_err(|e| e.into_obj())
                 },
-            );
-            let pi_motive = Expr::from_obj(lambda_telescope_delab(
-                m,
-                lam_motive.clone(),
-                k.into_obj(),
-                false,
-            )?);
+            )?;
             let pos = crate::delab_basic::get_pos(m);
             let pi_stx = with_sub_expr(m, pi_motive, pos, delab)?;
             let named = opt(m, crate::delab_options::get_pp_analysis_named_arg)?;

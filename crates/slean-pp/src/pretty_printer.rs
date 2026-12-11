@@ -530,66 +530,7 @@ pub mod entries_basic {
     use super::*;
     use lean_types::lean::exception::Exception;
 
-    /// `CoreM`'s `MonadError` (a class abbreviation: its three instances), built once.
-    static CORE_MONAD_ERROR: lean_obj::LeanLazy<lean_types::lean::exception::MonadError<Obj>> =
-        lean_obj::LeanLazy::new(|| {
-            use lean_calls::lean::core_m as c;
-            use lean_types::lean::exception::{MonadError, MonadErrorApi as _};
-            MonadError::mk(
-                c::INST_MONAD_EXCEPT_OF_EXCEPTION_CORE_M.get().clone(),
-                c::INST_MONAD_REF_CORE_M.get().clone(),
-                lean_calls::lean::exception::inst_add_error_message_context_of_add_message_context_of_monad::<Obj>(
-                    c::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-                    c::INST_MONAD_CORE_M.get().clone(),
-                ),
-            )
-        });
-
-    /// A `CoreM` action run.
-    fn run_core(m: &mut CoreM<'_>, action: Obj) -> Result<Obj, Exception> {
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&action)
-            .call(m, Vec::new())
-            .map_err(Exception::from_obj)
-    }
-
-    /// `getConstInfo c` in `CoreM` (the generic declaration on CoreM's dictionaries).
-    fn get_const_info(
-        m: &mut CoreM<'_>,
-        c: Name,
-    ) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
-        use lean_calls::lean::core_m as cm;
-        let action = lean_calls::lean::monad_env::get_const_info::<Obj>(
-            cm::INST_MONAD_CORE_M.get().clone(),
-            cm::INST_MONAD_ENV_CORE_M.get().clone(),
-            CORE_MONAD_ERROR.get().clone(),
-            c,
-        );
-        run_core(m, action).map(lean_types::lean::declaration::ConstantInfo::from_obj)
-    }
-
-    /// `evalConst ParserDescr c` in `CoreM`.
-    fn eval_const(m: &mut CoreM<'_>, c: Name, check_meta: bool) -> Result<Obj, Exception> {
-        use lean_calls::lean::core_m as cm;
-        let action = lean_calls::lean::monad_env::eval_const::<Obj>(
-            cm::INST_MONAD_CORE_M.get().clone(),
-            cm::INST_MONAD_ENV_CORE_M.get().clone(),
-            CORE_MONAD_ERROR.get().clone(),
-            cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-            c,
-            check_meta,
-        );
-        run_core(m, action)
-    }
-
-    /// `throwError msg` in `CoreM`.
-    fn throw_error(m: &mut CoreM<'_>, msg: MessageData) -> Result<Obj, Exception> {
-        let action = lean_calls::lean::exception::throw_error::<Obj>(
-            lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone(),
-            CORE_MONAD_ERROR.get().clone(),
-            msg,
-        );
-        run_core(m, action)
-    }
+    use crate::core_dicts::{eval_const, get_const_info, throw_error};
 
     /// `runForNodeKind attr k interp`: the attribute's first value for the kind, else the kind's
     /// `ParserDescr`/`TrailingParserDescr` constant evaluated and interpreted (`interp`), else

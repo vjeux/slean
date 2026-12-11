@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod core_dicts;
 pub mod delab_analyze;
 pub mod delab_basic;
 pub mod delab_builtins;

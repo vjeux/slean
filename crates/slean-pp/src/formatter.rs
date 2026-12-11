@@ -1062,11 +1062,7 @@ pub mod entries4 {
 // ---------------------------------------------------------------------------------------------
 // Running a formatter (Formatter.lean: format)
 
-lean_obj::import! {
-    /// `throwError msg` at `CoreM`, the specialization compiled code calls in `format`.
-    fn throw_error_core(m: &mut lean_types::monad::CoreM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00__private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_3524817857____hygCtx___hyg_2__spec__2___redArg"(msg, m..2);
-}
+use crate::core_dicts::throw_error as throw_error_core;
 
 fn backtrack_idx() -> usize {
     lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
