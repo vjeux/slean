@@ -135,7 +135,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .cloned();
     // --calls [--list]: compiled Lean code hand-written Rust calls through lean-calls.
     if args.iter().any(|a| a == "--calls") {
-        return calls(&root, args.iter().any(|a| a == "--list"));
+        return calls(&root, &lean_c, args.iter().any(|a| a == "--list"));
     }
     // --verify: every `# unreferenced (…)` line in the crates' ports.txt re-judged now.
     if args.iter().any(|a| a == "--verify") {
@@ -946,7 +946,7 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
 /// `use`d module alias), whose C symbol no On port provides. In the all-Rust binary those
 /// symbols are gone (call-site specializations, `_redArg`, compiled lambdas, unported
 /// declarations).
-pub fn calls(root: &Path, list: bool) -> Result<(), String> {
+pub fn calls(root: &Path, lean_c: &Path, list: bool) -> Result<(), String> {
     use std::collections::{BTreeMap, BTreeSet, HashMap};
     // The bindings: (module path, name) -> (Lean module, Lean name, C symbol).
     let mut index: HashMap<(String, String), (String, String, String)> = HashMap::new();
@@ -1082,6 +1082,80 @@ pub fn calls(root: &Path, list: bool) -> Result<(), String> {
                     used.insert((path.clone(), name));
                 }
             }
+        }
+    }
+    // A port crate's own `lean_obj::import!` / `global!` bindings (outside lean-calls and the
+    // generated forward lists) to compiled Lean symbols count too (kernel perf, Dec 10): each
+    // symbol's module from the compiled C that defines it.
+    let mut sym_module: HashMap<String, String> = HashMap::new();
+    let mut cfiles = vec![];
+    c_files(lean_c, &mut cfiles);
+    for f in &cfiles {
+        let Ok(t) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        let module = f
+            .strip_prefix(lean_c)
+            .unwrap_or(f)
+            .with_extension("")
+            .to_string_lossy()
+            .replace('/', ".");
+        for l in t.lines() {
+            if l.starts_with([' ', '\t', '#']) {
+                continue;
+            }
+            let head = if l.trim_end().ends_with('{') {
+                l
+            } else if let Some((lhs, _)) = l.split_once(" = ") {
+                lhs
+            } else {
+                continue;
+            };
+            if let Some(s) = l_tokens(head).next() {
+                sym_module
+                    .entry(s.to_string())
+                    .or_insert_with(|| module.clone());
+            }
+        }
+    }
+    let mut own: BTreeSet<String> = BTreeSet::new();
+    for f in rs
+        .iter()
+        .filter(|f| !f.starts_with(root.join("crates/lean-calls")))
+        .filter(|f| !f.components().any(|c| c.as_os_str() == "gen"))
+    {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        let mut depth = 0i64;
+        for l in text.lines() {
+            let t = l.trim();
+            if depth == 0
+                && (t.starts_with("lean_obj::import!") || t.starts_with("lean_obj::global!"))
+            {
+                depth = t.matches('{').count() as i64 - t.matches('}').count() as i64;
+                continue;
+            }
+            if depth > 0 {
+                if let Some((_, s)) = t.rsplit_once("= \"") {
+                    if let Some(sym) = s.split('"').next() {
+                        own.insert(sym.to_string());
+                    }
+                }
+                depth += t.matches('{').count() as i64 - t.matches('}').count() as i64;
+            }
+        }
+    }
+    for sym in own {
+        if let Some(m) = sym_module.get(&sym)
+            && !m.starts_with("Init")
+            && !m.starts_with("Std")
+        {
+            index.insert(
+                ("(own)".to_string(), sym.clone()),
+                (m.clone(), String::from("(own import)"), sym.clone()),
+            );
+            used.insert(("(own)".to_string(), sym));
         }
     }
     let on = on_symbols(root);
