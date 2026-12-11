@@ -6333,3 +6333,26 @@ pub fn use_trace_synth_msg_lam_0(_unit: Obj) -> Obj {
     )))
     .into_obj()
 }
+
+/// `mkFreshBinderName` (its erased monad dropped): [`mk_fresh_binder_name_red_arg`].
+pub fn mk_fresh_binder_name(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_quot: lean_types::init::prelude::MonadQuotation<Obj>,
+) -> Obj {
+    mk_fresh_binder_name_red_arg(inst_monad.into_obj(), inst_quot.into_obj())
+}
+
+/// `mkFreshIdent ref canonical` (its erased monad dropped): [`mk_fresh_ident_red_arg`].
+pub fn mk_fresh_ident(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_quot: lean_types::init::prelude::MonadQuotation<Obj>,
+    r: Syntax,
+    canonical: bool,
+) -> Obj {
+    mk_fresh_ident_red_arg(
+        inst_monad.into_obj(),
+        inst_quot.into_obj(),
+        r.into_obj(),
+        canonical as u8,
+    )
+}
