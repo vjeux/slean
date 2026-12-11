@@ -1620,6 +1620,19 @@ pub fn mk_seval_context(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+    /// `inErasedSet thm` (`rewrite?`'s private where-helper, Rewrite.lean:283):
+    /// `erased.contains thm.origin`.
+    pub fn in_erased_set(
+        erased: &lean_obj::Obj,
+        thm: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
+    ) -> bool {
+        use lean_containers::PersistentHashSetExt as _;
+        use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremApi as _;
+        lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+            lean_types::lean::meta::tactic::simp::simp_theorems::Origin,
+        >::cast_ref(erased)
+        .contains(thm.origin())
+    }
 
     /// `withPreservedCache x`.
     pub fn with_preserved_cache_e(m: &mut SimpM<'_>, x: Obj) -> R<Obj> {
