@@ -1147,3 +1147,78 @@ lean_obj::import! {
     pap fn recursor_attr_after_set_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 6;
     pap fn recursor_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 4;
 }
+
+/// MethodSpecs' `method_specs` attribute's `afterSet` (`_lam_0`, the default `fun _ _ => pure
+/// ()`).
+pub fn method_specs_attr_after_set(
+    _c: &mut lean_types::monad::CoreM<'_>,
+    _decl: &lean_obj::Obj,
+    _param: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// MethodSpecs' `method_specs` attribute's `filterExport` (`_lam_1`, the default; `skipRealize`
+/// captured): the declarations the environment has.
+pub fn method_specs_attr_filter_export(
+    skip_realize: u8,
+    env: lean_obj::Obj,
+    n: lean_obj::Obj,
+    _param: &lean_obj::Obj,
+) -> u8 {
+    lean_calls::lean::environment::contains(
+        lean_obj::Value::from_obj(env),
+        lean_obj::Value::from_obj(n),
+        skip_realize != 0,
+    ) as u8
+}
+
+/// MethodSpecs' `builtin_initialize methodSpecsAttr : ParametricAttribute MethodSpecsAttrData ←
+/// do let impl := { name := `method_specs, descr, getParam }; let ext ←
+/// registerParametricAttributeExt impl.ref impl.preserveOrder (logWrites := true)
+/// impl.filterExport; registerParametricAttributeForExt impl ext`: its `initFn`. The
+/// implementation's closures end up in the environment, so they are paps of exported symbols
+/// (`getParam` and the initFn lambdas; spec 002 FR26).
+pub fn init_fn_method_specs_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImplCore, AttributeImplCoreApi as _,
+        ParametricAttributeImpl, ParametricAttributeImplApi as _,
+    };
+    let r = private_name(
+        &["Lean", "Meta", "MethodSpecs"],
+        &["Lean", "methodSpecsAttr"],
+    );
+    let core = AttributeImplCore::mk(
+        r.clone(),
+        slean_core::rt::names::name(&["method_specs"]),
+        lean_obj::LString::new("generate method specification theorems"),
+        AttributeApplicationTime::AfterTypeChecking,
+    );
+    let filter = method_specs_attr_filter_export_pap(lean_obj::Obj::boxed(0)).into_obj();
+    let imp = ParametricAttributeImpl::<lean_obj::Obj>::mk(
+        core,
+        method_specs_get_param_pap().into_obj(),
+        method_specs_attr_after_set_pap().into_obj(),
+        false,
+        filter.clone(),
+    );
+    let ext = lean_calls::lean::attributes::register_parametric_attribute_ext::<lean_obj::Obj>(
+        lean_obj::Shared::new(r).into_inner(),
+        false,
+        lean_obj::Shared::new(filter).into_inner(),
+        true,
+    )?;
+    lean_calls::lean::attributes::register_parametric_attribute_for_ext::<lean_obj::Obj>(
+        lean_obj::Shared::new(imp).into_inner(),
+        ext,
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+lean_obj::import! {
+    pap fn method_specs_get_param_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_getParam___boxed" / 5;
+    pap fn method_specs_attr_after_set_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 5;
+    pap fn method_specs_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 4;
+}

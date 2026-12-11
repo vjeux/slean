@@ -1548,3 +1548,6 @@ _private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.RecursorI
 _private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2 = meta_startup::recursor_attr_after_set (via Lean.Core.CoreM)
 _private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2 = meta_startup::recursor_attr_filter_export
 _private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2 = meta_startup::init_fn_recursor_attribute
+_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2 = meta_startup::method_specs_attr_after_set (via Lean.Core.CoreM)
+_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_1._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2 = meta_startup::method_specs_attr_filter_export
+_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2 = meta_startup::init_fn_method_specs_attr
