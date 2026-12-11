@@ -92,7 +92,7 @@ pub fn options() -> lean_types::lean::data::options::MonadOptions<Obj> {
 }
 
 /// `MonadLog TermElabM`: `CoreM`'s (the reference, file map and name; errors in the message
-/// log; `logMessage` as `crate::log`'s).
+/// log; `logMessage` as `log_at`'s).
 pub fn log() -> lean_types::lean::log::MonadLog<Obj> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
     use lean_types::lean::log::MonadLogApi as _;
@@ -127,7 +127,7 @@ pub fn log() -> lean_types::lean::log::MonadLog<Obj> {
         }),
         action(1, |t, args| {
             let msg = lean_types::lean::message::BaseMessage::from_obj(args[0].clone());
-            crate::log::core_log_message(t.inner_mut().inner_mut(), msg);
+            slean_core::rt::log::core_log_message(t.inner_mut().inner_mut(), msg);
             Ok(Obj::boxed(0))
         }),
     )
@@ -246,7 +246,7 @@ pub fn monad_ref() -> lean_types::init::prelude::MonadRef<Obj> {
         action(3, |t, args| {
             let r = lean_types::init::prelude::Syntax::from_obj(args[1].clone());
             let x = args[2].clone();
-            crate::doc_string::add::term_with_ref(t, &r, |t| {
+            crate::term::term_elab_m::with_ref(t, &r, |t| {
                 Closure::cast_ref(&x)
                     .call(t, vec![])
                     .map_err(Exception::from_obj)
@@ -370,6 +370,27 @@ pub fn record_extra_mod_use_from_decl(
         add_message_context(),
         decl_name,
         is_meta,
+    );
+    run(t, a).map(drop)
+}
+
+/// `Linter.logLintIf linterOption stx msg` at `TermElabM` (the generic declaration over these
+/// dictionaries).
+pub fn log_lint_if(
+    t: &mut TermM<'_>,
+    linter_option: lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    stx: lean_types::init::prelude::Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> R<()> {
+    let a = lean_calls::lean::linter::init::log_lint_if::<Obj>(
+        monad(),
+        log(),
+        add_message_context(),
+        options(),
+        env(),
+        linter_option,
+        stx,
+        msg,
     );
     run(t, a).map(drop)
 }

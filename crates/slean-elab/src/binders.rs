@@ -937,10 +937,8 @@ pub fn elab_let_decl_aux(
     );
     if postpone_value {
         let (binders2, val_stx3, val3) = (binders.clone(), val_stx.clone(), val.clone());
-        let k = Closure::from_monadic_fn_local::<TermFamily>(2, move |m, args| {
-            let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
-            let ty = Expr::cast_ref(&args[1]).clone();
-            (|| -> TermResult<Obj> {
+        let k = move |m: &mut TermM<'_>, xs: LArray<Expr>, ty: Expr| -> TermResult<()> {
+            {
                 for (b, x) in binders2.iter().zip(xs.iter()) {
                     add_local_var_info(m, b.clone(), x.clone())?;
                 }
@@ -966,20 +964,14 @@ pub fn elab_let_decl_aux(
                     return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
                         m,
                         text("unexpected error when elaborating 'let'"),
-                    );
+                    )
+                    .map(|_| ());
                 }
-                Ok(Obj::boxed(0))
-            })()
-            .map_err(|e| e.into_obj())
-        });
-        lean_calls::lean::elab::binders::forall_bounded_telescope_at_elab_let_decl_aux(
-            m,
-            r#type,
-            LOption::some(Nat::from_u64(binders.len() as u64)),
-            k.into_obj(),
-            true,
-            false,
-        )?;
+                Ok(())
+            }
+        };
+        // `forallBoundedTelescope type binders.size k (cleanupAnnotations := true)`.
+        term_forall_bounded_telescope(m, r#type, Some(binders.len()), true, false, k)?;
     }
     Ok(result)
 }
@@ -1179,8 +1171,7 @@ pub fn elab_let_fun_decl(
         .get()
         .clone();
     crate::term::term_elab_m::with_ref(m, &stx.clone(), move |m| {
-        lean_calls::lean::elab::binders::log_lint_if_at_elab_let_fun_decl(m, opt, kw, msg)
-            .map(|_| ())
+        crate::term_dicts::log_lint_if(m, opt, kw, msg)
     })?;
     let config = LetConfig::mk(true, false, false, false, false, LOption::none());
     lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
@@ -1297,7 +1288,6 @@ pub fn check_match_alt_pattern_counts(
     };
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::match_alt_view::MatchAltViewApi as _;
-    use lean_types::lean::expr::Expr;
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
     let sep_pats = |pats: &lean_obj::LArray<lean_types::init::prelude::Syntax>| {
@@ -1319,23 +1309,20 @@ pub fn check_match_alt_pattern_counts(
             .reduce(MessageData::compose)
             .expect("nonempty")
     };
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
-        2,
-        |_m, args| {
-            let xs = lean_obj::LArray::<Expr>::from_obj(args[0].clone());
-            let e = Expr::from_obj(args[1].clone());
-            let r: lean_types::Option<lean_obj::Nat> =
+    // `forallTelescopeReducing expectedType fun xs e => …` (no `whnf` of the type, no annotation
+    // cleanup).
+    let max_discrs_q: lean_types::Option<lean_obj::Nat> = {
+        use slean_meta::basic::MetaOps as _;
+        m.forall_telescope_reducing(expected_type.clone(), false, false, |_m, xs, e| {
+            Ok(
                 if lean_calls::lean::expr::is_m_var(&lean_calls::lean::expr::get_app_fn(&e)) {
                     lean_types::Option::none()
                 } else {
                     lean_types::Option::some(lean_obj::Nat::from_u64(xs.len() as u64))
-                };
-            Ok(r.into_obj())
-        },
-    );
-    let max_discrs_q = lean_types::Option::<lean_obj::Nat>::from_obj(
-        lean_calls::lean::elab::binders::forall_telescope_reducing_at_check_match_alt_pattern_counts(m, expected_type.clone(), k.into_obj(), false, false)?,
-    );
+                },
+            )
+        })?
+    };
     let kinds = lean_types::List::from_vec(vec![crate::options::name_of(&["term"])]);
     let alts = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
         match_alts,
@@ -2328,18 +2315,9 @@ pub fn elab_let_decl_core(
     };
     let elab_new = |m: &mut TermM<'_>, stx_new: Syntax| -> TermResult<Expr> {
         let (s2, et) = (stx_new.clone(), expected_type_q.clone());
-        let x = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
-            crate::term::term_elab_m::elab_term(m, s2.clone(), et.clone(), true, true)
-                .map(Value::into_obj)
-                .map_err(|e| e.into_obj())
-        });
-        let r = lean_calls::lean::elab::binders::with_macro_expansion_at_elab_let_decl_core(
-            m,
-            stx.clone(),
-            stx_new,
-            x.into_obj(),
-        )?;
-        Ok(Expr::from_obj(r))
+        term_with_macro_expansion(m, stx.clone(), stx_new, move |m| {
+            crate::term::term_elab_m::elab_term(m, s2, et, true, true)
+        })
     };
     if name_beq(&kind, &mt_term_kind("letIdDecl")) {
         let view = mk_let_id_decl_view(&let_decl);
@@ -2846,4 +2824,59 @@ fn term_mk_aux_decl_name(m: &mut TermM<'_>, kind: Name) -> Name {
         .state()
         .update(|s| s.with_aux_decl_n_gen(ngen));
     n
+}
+
+/// `forallBoundedTelescope type maxFVars? k cleanupAnnotations whnfType` at `TermElabM`
+/// (`map2MetaM` over `forallBoundedTelescopeImp`): `k` runs inside `MetaM`'s telescope on the same
+/// term context and state cell.
+pub(crate) fn term_forall_bounded_telescope<T>(
+    m: &mut TermM<'_>,
+    ty: Expr,
+    max_fvars: Option<usize>,
+    cleanup: bool,
+    whnf_type: bool,
+    k: impl FnOnce(&mut TermM<'_>, LArray<Expr>, Expr) -> TermResult<T>,
+) -> TermResult<T> {
+    use lean_obj::monad::MonadHandle as _;
+    use slean_meta::basic::MetaOps as _;
+    let ctx = m.ctx().clone();
+    let r = m.state_ref();
+    m.inner_mut()
+        .forall_telescope_reducing_aux(ty, max_fvars, cleanup, whnf_type, |mm, xs, b| {
+            let xs = LArray::from_vec(xs.to_vec());
+            lean_obj::monad::Layer::with_state_ref(&ctx, &r, mm.reborrow(), |t| k(t, xs, b))
+        })
+}
+
+/// `withMacroExpansion beforeStx afterStx x` at `TermElabM`: `x` with the expansion pushed on the
+/// macro stack (`withPushMacroExpansionStack`), under a macro expansion info node
+/// (`withMacroExpansionInfo`, the local context `x` ran in).
+pub(crate) fn term_with_macro_expansion<T>(
+    m: &mut TermM<'_>,
+    before: Syntax,
+    after: Syntax,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
+    use lean_types::lean::elab::info_tree::types::{
+        Info, InfoApi as _, MacroExpansionInfo, MacroExpansionInfoApi as _,
+    };
+    use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi as _};
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let lctx = m.inner().ctx().lctx().clone();
+    let (b2, a2) = (before.clone(), after.clone());
+    crate::info_tree::main::with_info_context(
+        m,
+        move |m| {
+            let c = m.ctx().clone();
+            let stack =
+                lean_types::List::cons(MacroStackElem::mk(before, after), c.macro_stack().clone());
+            let c = c.with_macro_stack(stack);
+            m.with_ctx(&c, |m| x(m))
+        },
+        move |_| {
+            Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                lctx, b2, a2,
+            )))
+        },
+    )
 }
