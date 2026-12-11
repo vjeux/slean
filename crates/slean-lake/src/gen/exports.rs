@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d8fa2090c7da8f40
+//! ports.txt fingerprint: 952dace982b5ce64
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -15062,6 +15062,15 @@ lean_obj::export! {
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPriv = crate::cli::shake::needs_kind_meta_priv;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPub = crate::cli::shake::needs_kind_meta_pub;
+}
+
+lean_obj::export! {
+    pending lake_config_facetconfig_pending;
+    port "Lake.mkFacetJobConfig" = crate::config::facet_config::mk_facet_job_config {
+        fn l_Lake_mkFacetJobConfig(x0: _ O, x1: lean_types::init::prelude::Name, x2: _ O, x3: &lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: _ O, x7: _ O, x8: lean_obj::Obj, x9: bool, x10: bool) -> lean_obj::Obj;
+        boxed l_Lake_mkFacetJobConfig___boxed;
+        red_arg l_Lake_mkFacetJobConfig___redArg(x1, x4, x5, x8, x9, x10) boxed l_Lake_mkFacetJobConfig___redArg___boxed;
+    }
 }
 
 lean_obj::export! {

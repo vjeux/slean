@@ -100,3 +100,26 @@ pub fn k_facet_config_run(
         Obj::boxed(0),
     ])
 }
+
+lean_obj::import! {
+    pap fn mfjc_format_query_pap(erased: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_formatQuery___boxed" / 4;
+}
+
+/// `Lake.mkFacetJobConfig build buildable memoize`: `{buildable, memoize, outKind, fetchFn :=
+/// build, format := formatQuery}` (the casts along `FamilyOut`'s equations are erased).
+pub fn mk_facet_job_config(
+    kind: lean_types::init::prelude::Name,
+    _facet: &lean_types::init::prelude::Name,
+    format_inst: lean_obj::Obj,
+    out_kind: lean_obj::Obj,
+    build: lean_obj::Obj,
+    buildable: bool,
+    memoize: bool,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let format = mfjc_format_query_pap(lean_obj::Obj::boxed(0), format_inst).into_obj();
+    lean_obj::Obj::new_ctor(0, [kind.into_obj(), build, out_kind, format], 2)
+        .u8(0, buildable as u8)
+        .u8(1, memoize as u8)
+        .finish()
+}

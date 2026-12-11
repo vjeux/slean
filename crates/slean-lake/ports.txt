@@ -3814,3 +3814,4 @@ Lake.withLoggedIO._redArg._lam_6 = util::log::with_logged_io_lam_6
 Lake.withLoggedIO._redArg._lam_7 = util::log::with_logged_io_lam_7
 Lake.withLoggedIO._redArg._lam_8 = util::log::with_logged_io_lam_8
 Lake.withLoggedIO._redArg._lam_9 = util::log::with_logged_io_lam_9
+# pending (batch off until the landing gate): Lake.mkFacetJobConfig = config::facet_config::mk_facet_job_config

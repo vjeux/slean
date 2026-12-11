@@ -9,7 +9,7 @@
 use lean_obj::{Obj, Value};
 
 lean_obj::import! {
-    pap fn format_query_pap(erased: Obj, inst: Obj) -> lean_obj::closure::Closure = "l_Lake_formatQuery___boxed" / 5;
+    pap fn format_query_pap(erased: Obj, inst: Obj) -> lean_obj::closure::Closure = "l_Lake_formatQuery___boxed" / 4;
 }
 
 /// `Lake.mkTargetJobConfig fetch`: `{fetchFn := fetch, format := formatQuery}`.
