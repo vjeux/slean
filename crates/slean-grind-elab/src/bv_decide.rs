@@ -2,9 +2,9 @@
 //! or its affiliates, Apache 2.0): `bv_decide`, `bv_decide?`, `bv_check`, `bv_normalize` and
 //! `bv_decide_push` in `sym =>` mode, and the configuration elaborator they share.
 //!
-//! The quotations whose hygiene info carries the module's open namespaces stay the compiled code:
-//! `bv_decide?`'s `have` steps and its `grindSeq` (`withHaves`). The step quotations
-//! (`bv_normalize`, `bv_check`, `bv_decide`) are built as the compiled quotations build them.
+//! The quotations (`bv_decide?`'s `have` steps, its `grindSeq`, the `bv_normalize`/`bv_check`/
+//! `bv_decide` steps) are built as the compiled quotations build them, the hygiene information
+//! included.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
@@ -476,21 +476,167 @@ slean_sym::name! {
     BV_DECIDE_TRACE = "bv_decide?",
 }
 
-lean_obj::import! {
-    /// `trace.lemmas.mapM fun lemma => …`: each lemma's statement delaborated as a `have` (by its
-    /// `grind` proof when it has one), the compiled loop from index `i` of `lemmas` (of size `sz`).
-    pap fn trace_haves_pap(sz: Obj, i: Obj, lemmas: Obj) -> lean_obj::closure::Closure =
-        "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvTrace_spec__0___boxed" / 12;
-    /// `withHaves final`: the haves and `final` as the steps of a `grindSeq` quotation, the compiled
-    /// lambda (a `MetaM` action of `final`).
-    pap fn trace_with_haves_pap(haves: Obj, i: Obj, lean: Obj, parser: Obj, tactic: Obj, grind: Obj) -> lean_obj::closure::Closure =
-        "l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvTrace___lam__0___boxed" / 12;
+slean_sym::name! {
+    K_HAVE_SILENT = "Lean.Parser.Tactic.Grind.haveSilent",
+    K_GRIND_HAVE = "Lean.Parser.Tactic.Grind.have",
+    K_LET_DECL = "Lean.Parser.Term.letDecl",
+    K_LET_ID_DECL = "Lean.Parser.Term.letIdDecl",
+    K_LET_ID = "Lean.Parser.Term.letId",
+    K_HYGIENE_INFO = "hygieneInfo",
+    K_TYPE_SPEC = "Lean.Parser.Term.typeSpec",
+    K_BY_TACTIC = "Lean.Parser.Term.byTactic",
+    K_GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep",
+    K_GRIND_SEQ1_INDENTED = "Lean.Parser.Tactic.Grind.grindSeq1Indented",
+    NS_ELAB_GRIND = "Lean.Elab.Tactic.Grind",
+    NS_BV_DECIDE = "Lean.Meta.Tactic.BVDecide",
 }
 
-/// A boxed `USize`.
-fn boxed_usize(v: usize) -> Obj {
-    use lean_obj::ffi::IntoBoxed;
-    v.into_boxed()
+fn quote_node(
+    info: &lean_types::init::prelude::SourceInfo,
+    kind: &Name,
+    args: Vec<Syntax>,
+) -> Syntax {
+    Syntax::node(info.clone(), kind.clone(), LArray::from_vec(args))
+}
+
+fn quote_atom(info: &lean_types::init::prelude::SourceInfo, val: &str) -> Syntax {
+    Syntax::atom(info.clone(), lean_obj::LString::new(val))
+}
+
+fn quote_null(info: &lean_types::init::prelude::SourceInfo, args: Vec<Syntax>) -> Syntax {
+    quote_node(info, lean_calls::init::prelude::NULL_KIND.get(), args)
+}
+
+/// The `have` step of a lemma `bv_decide` used (`evalBvTrace`'s `trace.lemmas.mapM` body):
+/// `have : $lemmaStx` (the statement delaborated), or `have : $lemmaStx := by $proofStx` when the
+/// lemma has a `grind` proof, built as the compiled quotations build them. The second's binder is
+/// the quotation's hygiene info: an anonymous identifier with the quotation's macro scope,
+/// preresolved to the namespaces open where the quotation is written (`Lean.Elab.Tactic.Grind`
+/// and `Lean.Meta.Tactic.BVDecide`).
+fn bv_trace_have(
+    m: &mut lean_types::monad::MetaM<'_>,
+    lemma: &lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHyp,
+) -> Res<Syntax> {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi};
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi as _;
+    use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHypApi as _;
+    let lemma_stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+        m,
+        lemma.hyp().r#type().clone(),
+        lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
+    )?;
+    let lemma_stx = Syntax::from_obj(lemma_stx.into_obj());
+    let proof = lean_obj::closure::Closure::cast_ref(lemma.grind_proof())
+        .call(m, vec![])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    let proof = lean_types::Option::<Syntax>::from_obj(proof).get().cloned();
+    let core = m.inner().ctx().clone();
+    let info = lean_calls::init::prelude::from_ref(core.r#ref(), false);
+    let Some(proof) = proof else {
+        return Ok(quote_node(
+            &info,
+            K_HAVE_SILENT.get(),
+            vec![
+                quote_atom(&info, "have"),
+                quote_null(&info, vec![]),
+                quote_atom(&info, ":"),
+                lemma_stx,
+            ],
+        ));
+    };
+    let cold = core.to_cold();
+    let hygiene = Syntax::ident(
+        info.clone(),
+        lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new("")),
+        lean_calls::init::prelude::lean_add_macro_scope(
+            cold.quot_context().clone(),
+            Name::anonymous(),
+            cold.curr_macro_scope().clone(),
+        ),
+        List::from_vec(vec![
+            Preresolved::namespace(NS_ELAB_GRIND.get().clone()),
+            Preresolved::namespace(NS_BV_DECIDE.get().clone()),
+        ]),
+    );
+    let let_id = quote_node(
+        &info,
+        K_LET_ID.get(),
+        vec![quote_node(&info, K_HYGIENE_INFO.get(), vec![hygiene])],
+    );
+    let type_spec = quote_node(
+        &info,
+        K_TYPE_SPEC.get(),
+        vec![quote_atom(&info, ":"), lemma_stx],
+    );
+    let by_tactic = quote_node(
+        &info,
+        K_BY_TACTIC.get(),
+        vec![quote_atom(&info, "by"), proof],
+    );
+    let decl = quote_node(
+        &info,
+        K_LET_ID_DECL.get(),
+        vec![
+            let_id,
+            quote_null(&info, vec![]),
+            quote_null(&info, vec![type_spec]),
+            quote_atom(&info, ":="),
+            by_tactic,
+        ],
+    );
+    Ok(quote_node(
+        &info,
+        K_GRIND_HAVE.get(),
+        vec![
+            quote_atom(&info, "have"),
+            quote_node(&info, K_LET_DECL.get(), vec![decl]),
+        ],
+    ))
+}
+
+/// `withHaves final`: the haves and `final` as `grindStep`s of a `grindSeq` quotation, the steps
+/// separated by empty atoms (`SepArray.ofElems ""`), as the compiled quotation builds it.
+fn bv_trace_with_haves(
+    m: &mut lean_types::monad::MetaM<'_>,
+    haves: &[Syntax],
+    final_: Syntax,
+) -> Syntax {
+    use lean_types::lean::core_m::ContextApi as _;
+    let r = m.inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let steps: Vec<Syntax> = haves
+        .iter()
+        .cloned()
+        .chain(std::iter::once(final_))
+        .map(|t| {
+            quote_node(
+                &info,
+                K_GRIND_STEP.get(),
+                vec![t, quote_null(&info, vec![])],
+            )
+        })
+        .collect();
+    let mut sep_steps = Vec::with_capacity(steps.len() * 2);
+    for (i, s) in steps.into_iter().enumerate() {
+        if i > 0 {
+            sep_steps.push(Syntax::atom(
+                lean_types::init::prelude::SourceInfo::none(),
+                lean_obj::LString::new(""),
+            ));
+        }
+        sep_steps.push(s);
+    }
+    quote_node(
+        &info,
+        K_GRIND_SEQ.get(),
+        vec![quote_node(
+            &info,
+            K_GRIND_SEQ1_INDENTED.get(),
+            vec![quote_null(&info, sep_steps)],
+        )],
+    )
 }
 
 /// `evalBvTrace`: `bv_decide? config types?`, the goal traced by `bv_decide` and the steps that
@@ -529,20 +675,13 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         lean_calls::lean::elab::tactic::bv_decide::eval_bv_trace(gm, Target::grind_target(g2), ctx)
     })?;
     let lemmas = trace.lemmas().clone();
-    let haves_x = trace_haves_pap(boxed_usize(lemmas.len()), boxed_usize(0), lemmas.into_obj());
-    let haves = crate::runtime::with_mvar_context(t, g.mvar_id(), move |t| {
-        haves_x
-            .call(t, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
+    let haves = crate::runtime::with_mvar_context(t, g.mvar_id(), |t| {
+        let m = crate::runtime::meta(t);
+        lemmas
+            .iter()
+            .map(|lemma| bv_trace_have(m, lemma))
+            .collect::<Res<Vec<Syntax>>>()
     })?;
-    let with_haves = trace_with_haves_pap(
-        haves,
-        boxed_usize(0),
-        lean_obj::LString::new("Lean").into_obj(),
-        lean_obj::LString::new("Parser").into_obj(),
-        lean_obj::LString::new("Tactic").into_obj(),
-        lean_obj::LString::new("Grind").into_obj(),
-    );
     let r = crate::runtime::core_ctx(t).r#ref().clone();
     let quote = |kind: &Name, atom: &str, path: Option<&lean_obj::LString>| {
         bv_quote(&r, kind, atom, cfg_stx.clone(), types_stx.clone(), path)
@@ -555,9 +694,7 @@ pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         TraceActionView::Decide => quote(K_BV_DECIDE.get(), "bv_decide", None),
         TraceActionView::_Phantom(n, _) => match n {},
     };
-    let seq = with_haves
-        .call(crate::runtime::meta(t), vec![step.into_obj()])
-        .map_err(lean_types::lean::exception::Exception::from_obj)?;
-    add_try_this(core(t), tk, K_GRIND_SEQ.get().clone(), seq, r)?;
+    let seq = bv_trace_with_haves(crate::runtime::meta(t), &haves, step);
+    add_try_this(core(t), tk, K_GRIND_SEQ.get().clone(), seq.into_obj(), r)?;
     replace_main_goal(t, List::nil())
 }
