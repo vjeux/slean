@@ -123,3 +123,6 @@ pub fn entry_points() -> Vec<*const ()> {
 pub fn port_status() -> Vec<(&'static str, usize, usize)> {
     Vec::new()
 }
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

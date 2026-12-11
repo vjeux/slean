@@ -423,3 +423,6 @@ _private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.Match.Extension.initFn._@.Lean.
 _private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_1._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2 = meta_startup::gen_constructor_elims_attr_add (via Lean.Core.CoreM)
 _private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_2._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2 = meta_startup::gen_constructor_elims_attr_erase (via Lean.Core.CoreM)
 _private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2 = meta_startup::init_fn_gen_constructor_elims_attr
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1 = gen_constants::c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1
+# ---- end of generated constants ----

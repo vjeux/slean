@@ -527,3 +527,11 @@ _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashab
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.Compiler.LCNF.inferBorrow = gen_constants::c_l_lean_compiler_lcnf_inferborrow
+Lean.Compiler.LCNF.detectSimpleGround = gen_constants::c_l_lean_compiler_lcnf_detectsimpleground
+Lean.Compiler.LCNF.toImpure = gen_constants::c_l_lean_compiler_lcnf_toimpure
+_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1 = gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_1_splitter_redarg_boxed_const_1
+_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1 = gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_4_splitter_redarg_boxed_const_1
+_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1 = gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_6_splitter_redarg_boxed_const_1
+# ---- end of generated constants ----

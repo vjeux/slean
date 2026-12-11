@@ -1641,3 +1641,8 @@ _private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntil._lam_2 = manual::au
 _private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWsOrDelim._lam_0 = manual::aux_lams::skip_until_ws_or_delim_lam_0
 Lean.Parser.Command.declId._lam_0 = manual::aux_lams::decl_id_lam_0
 Lean.Parser.Command.versoCommentBody._lam_0 = manual::aux_lams::verso_comment_body_lam_0
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.Parser.Command.InternalSyntax.end_local_scope = gen_constants::c_l_lean_parser_command_internalsyntax_end_local_scope
+Lean.Parser.Term.InternalSyntax.doSkip = gen_constants::c_l_lean_parser_term_internalsyntax_doskip
+# ---- end of generated constants ----

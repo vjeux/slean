@@ -464,3 +464,24 @@ Lean.Doc.instBEqSuggestionMode = derived::lean_doc_inst_beq_suggestion_mode
 Lean.Doc.instReprSuggestionMode.repr = derived::lean_doc_inst_repr_suggestion_mode_repr
 Lean.Doc.instReprSuggestionMode = derived::lean_doc_inst_repr_suggestion_mode
 # ---- end of derived instances ----
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.Doc.Data.instTypeNameAttribute = gen_constants::c_l_lean_doc_data_insttypenameattribute
+Lean.Doc.Data.instTypeNameAttributes = gen_constants::c_l_lean_doc_data_insttypenameattributes
+Lean.Doc.Data.instTypeNameConst = gen_constants::c_l_lean_doc_data_insttypenameconst
+Lean.Doc.Data.instTypeNameConvTactic = gen_constants::c_l_lean_doc_data_insttypenameconvtactic
+Lean.Doc.Data.instTypeNameLeanBlock = gen_constants::c_l_lean_doc_data_insttypenameleanblock
+Lean.Doc.Data.instTypeNameLeanTerm = gen_constants::c_l_lean_doc_data_insttypenameleanterm
+Lean.Doc.Data.instTypeNameLocal = gen_constants::c_l_lean_doc_data_insttypenamelocal
+Lean.Doc.Data.instTypeNameModuleName = gen_constants::c_l_lean_doc_data_insttypenamemodulename
+Lean.Doc.Data.instTypeNameOption = gen_constants::c_l_lean_doc_data_insttypenameoption
+Lean.Doc.Data.instTypeNameSetOption = gen_constants::c_l_lean_doc_data_insttypenamesetoption
+Lean.Doc.Data.instTypeNameSyntax = gen_constants::c_l_lean_doc_data_insttypenamesyntax
+Lean.Doc.Data.instTypeNameSyntaxCat = gen_constants::c_l_lean_doc_data_insttypenamesyntaxcat
+Lean.Doc.Data.instTypeNameTactic = gen_constants::c_l_lean_doc_data_insttypenametactic
+Lean.Doc.Data.instTypeNameAtom = gen_constants::c_l_lean_doc_data_insttypenameatom
+Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8 = gen_constants::c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8
+Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8 = gen_constants::c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8
+Lean.Doc.instTypeNamePostponedKind = gen_constants::c_l_lean_doc_insttypenamepostponedkind
+Lean.Doc.instTypeNamePostponedName = gen_constants::c_l_lean_doc_insttypenamepostponedname
+# ---- end of generated constants ----

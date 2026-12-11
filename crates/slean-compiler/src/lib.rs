@@ -110,3 +110,6 @@ pub(crate) fn panic_at<T: lean_obj::Value>(
         lean_obj::LString::new(&format!("PANIC at {decl} {module}:{line}:{col}: {msg}")),
     )
 }
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

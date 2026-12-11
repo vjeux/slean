@@ -41,3 +41,6 @@ pub mod simp_trace_startup;
 pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

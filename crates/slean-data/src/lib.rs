@@ -21,3 +21,6 @@ pub mod exports;
 pub mod derived;
 pub mod options_startup;
 pub mod rec_depth_profile_startup;
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;

@@ -136,3 +136,6 @@ pub mod prelude {
     pub use slean_core::rt::core_m::{CoreM, CoreOps, CoreResult};
     pub use slean_core::rt::trace::TraceM;
 }
+
+#[path = "gen/constants.rs"]
+pub mod gen_constants;
