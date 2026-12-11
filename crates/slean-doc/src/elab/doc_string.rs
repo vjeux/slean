@@ -4691,13 +4691,21 @@ pub(crate) fn add_const_info<'a, H: crate::log::ErrorContext<'a>>(
     use lean_types::lean::elab::info_tree::types::{
         ElabInfo, ElabInfoApi as _, InfoApi as _, TermInfo, TermInfoApi as _,
     };
-    // `mkConstWithLevelParams n`: `mkConst n (info.levelParams.map mkLevelParam)`.
-    let info = crate::log::get_const_info(h, &n)?;
-    let levels: Vec<lean_types::lean::level::Level> =
-        lean_calls::lean::declaration::level_params(&info)
-            .iter()
-            .map(|p| lean_types::lean::level::Level::param(p.clone()))
-            .collect();
+    // `mkConstWithLevelParams n`: `getConstVal n` (`findConstVal?`, else `throwUnknownConstant`),
+    // then `mkConst n (info.levelParams.map mkLevelParam)`.
+    let env = {
+        use slean_core::rt::core_m::CoreOps as _;
+        h.trace_core().env().clone()
+    };
+    let val = lean_calls::lean::environment::find_const_val_q(env, n.clone(), false);
+    let Some(val) = val.get().cloned() else {
+        return crate::log::throw_unknown_constant(h, &n);
+    };
+    let levels: Vec<lean_types::lean::level::Level> = val
+        .level_params()
+        .iter()
+        .map(|p| lean_types::lean::level::Level::param(p.clone()))
+        .collect();
     let e = lean_types::lean::expr::Expr::r#const(n, lean_types::List::from_vec(levels));
     let ti = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx),
