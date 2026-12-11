@@ -5615,16 +5615,24 @@ pub fn resolve_dotted_ident_fn_go(
                     .collect();
                 let r#ref = core_ctx.r#ref().clone();
                 if !candidates.is_empty() {
-                    // candidates.mapM (mkConst · explicitUnivs)
-                    let mut consts = Vec::with_capacity(candidates.len());
+                    // candidates.mapM fun resolvedName =>
+                    //   return (← mkConst resolvedName explicitUnivs, ← getRef, [], [])
+                    let mut res = Vec::with_capacity(candidates.len());
                     for c in candidates {
-                        consts.push(crate::term::term_elab_m::mk_const(
-                            m,
-                            c,
-                            explicit_univs.clone(),
-                        )?);
+                        let e = crate::term::term_elab_m::mk_const(m, c, explicit_univs.clone())?;
+                        let r = m.inner().inner().ctx().r#ref().clone();
+                        res.push(lean_types::Prod::new(
+                            e,
+                            lean_types::Prod::new(
+                                r,
+                                lean_types::Prod::new(
+                                    List::<lean_types::init::prelude::Syntax>::nil(),
+                                    List::<lean_types::lean::level::Level>::nil(),
+                                ),
+                            ),
+                        ));
                     }
-                    return Ok(List::from_vec(consts).into_obj());
+                    return Ok(List::from_vec(res).into_obj());
                 }
                 if let Some(local) =
                     ca::resolve_local_name_at_resolve_dotted_ident_fn_go(m, full_name.clone())?
