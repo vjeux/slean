@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d13bfeef69643686
+//! ports.txt fingerprint: 9c4eb4df030de494
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -7005,6 +7005,16 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver(x0: slot, x1: slot cell, x2: void) -> eio lean_types::init::system::file_path::FilePath via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___boxed;
         red_arg l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg(x0 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_arith_norm_pending;
+    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.3918386688._hygCtx._hyg.4" = crate::arith::norm_startup::init_fn_sym_arith_max_terms {
+        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_3918386688____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Norm.1646479203._hygCtx._hyg.4" = crate::arith::norm_startup::init_fn_sym_arith_max_degree {
+        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_1646479203____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
 }
 

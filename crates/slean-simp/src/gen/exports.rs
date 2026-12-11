@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4dd4fa3f635280c6
+//! ports.txt fingerprint: 7c9ef8dd82d6bac6
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3813,6 +3813,24 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_meta_tactic_simp_simptheorems_pending;
+    port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.838478111._hygCtx._hyg.4" = crate::simp_theorems_startup::init_fn_backward_dsimp_use_def_eq_attr {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_838478111____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.1566985679._hygCtx._hyg.4" = crate::simp_theorems_startup::init_fn_debug_tactic_simp_check_def_eq_attr {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_1566985679____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.3342137799._hygCtx._hyg.4" = crate::simp_theorems_startup::init_fn_warning_simp_var_head {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_3342137799____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.1130199362._hygCtx._hyg.4" = crate::simp_theorems_startup::init_fn_warning_simp_other_head {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_1130199362____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.4199954707._hygCtx._hyg.4" = crate::simp_theorems_startup::init_fn_simp_rfl_check_transparency {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_4199954707____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.2970893097._hygCtx._hyg.2" = crate::simp_theorems_startup::init_fn_simp_extension_map_ref {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_2970893097____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
     port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
         fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
     }

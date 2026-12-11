@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5ff1066498e0b592
+//! ports.txt fingerprint: 1fcc54075a60c4c4
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1846,6 +1846,25 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.TryThis.addHaveSuggestion" = crate::meta::tactic::try_this::exports::add_have_suggestion {
         fn l_Lean_Meta_Tactic_TryThis_addHaveSuggestion(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::prelude::Name>, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_types::lean::expr::Expr, x4: lean_types::Option<lean_types::init::prelude::Syntax>, x5: lean_types::Option<lean_types::lean::elab::term::term_elab_m::TacticSavedState>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Meta_Tactic_TryThis_addHaveSuggestion___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_autotry_pending;
+    port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3400009768._hygCtx._hyg.4" = crate::auto_try_startup::init_fn_auto_try_on_empty_proof {
+        fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_3400009768____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.419759358._hygCtx._hyg.4" = crate::auto_try_startup::init_fn_auto_try_on_unsolved_goal {
+        fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_419759358____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.3925664777._hygCtx._hyg.4" = crate::auto_try_startup::init_fn_auto_try_on_sorry {
+        fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_3925664777____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.1514339415._hygCtx._hyg.4" = crate::auto_try_startup::init_fn_debug_auto_try_show_edits {
+        fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_1514339415____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.938150806._hygCtx._hyg.2" = crate::auto_try_startup::init_fn_auto_try_trace_class {
+        fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_938150806____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 

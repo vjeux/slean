@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 540b1d419256b13e
+//! ports.txt fingerprint: 6b8a16bd7d651580
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -408,10 +408,6 @@ lean_obj::export! {
         l_Lean_Doc_mkInlineMdRenderer___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer (boxed)
         l_Lean_Doc_mkInlineMdRenderer___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer._redArg def (@& TObject, Object, Object, @& TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_mkInlineMdRenderer___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.mkInlineMdRenderer._redArg (boxed)
-        l_Lean_Doc_runMarkdown(O, O, O, O, O, O, O) -> O; // Lean.Doc.runMarkdown def (Erased, Object, Object, Object, TObject, TObject, TObject, Void) : Object
-        l_Lean_Doc_runMarkdown___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.runMarkdown (boxed)
-        l_Lean_Doc_runMarkdown___redArg(O, O, O, O, O, O) -> O; // Lean.Doc.runMarkdown._redArg def (Object, Object, Object, TObject, TObject, TObject, Void) : Object
-        l_Lean_Doc_runMarkdown___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.runMarkdown._redArg (boxed)
     ];
     aliases [l_Lean_Doc_MarkdownM_instInhabitedInlineCtx, l_Lean_Doc_MarkdownM_instInhabitedInlineCtx_default, l_Lean_Doc_instInhabitedMdRendererState, l_Lean_Doc_instInhabitedMdRendererState_default, l_Lean_Doc_instMarkdownInlineEmpty];
     globals [l_Lean_Doc_docBlockMdExt, l_Lean_Doc_docInlineMdExt, l_Lean_Doc_instMarkdownBlockElabInlineElabBlock, l_Lean_Doc_instMarkdownInlineElabInline, l_Lean_Doc_instToMarkdownSnippet, l_Lean_Doc_instToMarkdownVersoDocString, l_Lean_Doc_mdRendererHeartbeats, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinBlockMdRenderers, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinInlineMdRenderers];
@@ -544,6 +540,11 @@ lean_obj::export! {
     port "Lean.findSimpleDocString?" = crate::safe::markdown::render::find_simple_doc_string_q {
         fn l_Lean_findSimpleDocString_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool, x3: lean_types::lean::data::options::Options, x4: lean_types::init::prelude::Name, x5: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, x6: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x7: void) -> eio lean_types::Option<lean_obj::LString>;
         boxed l_Lean_findSimpleDocString_x3f___boxed;
+    }
+    port "Lean.Doc.runMarkdown" = crate::safe::markdown::render::run_markdown {
+        fn l_Lean_Doc_runMarkdown(x0: _ O, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_obj::Obj, x3: lean_types::lean::data::options::Options, x4: lean_types::init::prelude::Name, x5: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, x6: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x7: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Doc_runMarkdown___boxed;
+        red_arg l_Lean_Doc_runMarkdown___redArg(x1, x2, x3, x4, x5, x6, void) boxed l_Lean_Doc_runMarkdown___redArg___boxed;
     }
 }
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5c2293af87d2a5cd
+//! ports.txt fingerprint: e7931168fe37ae4e
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -1077,10 +1077,6 @@ lean_obj::export! {
     forward [
         l_Lean_PrettyPrinter_Delaborator_SubExpr_descend(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.descend def (Erased, Erased, TObject, Object, TObject, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_SubExpr_descend___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.descend._redArg def (TObject, Object, TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_getExpr(O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.getExpr def (Erased, Object, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_getExpr___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.getExpr._redArg def (Object, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_getPos(O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.getPos def (Erased, Object, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_SubExpr_getPos___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.getPos._redArg def (Object, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_SubExpr_nextExtraPos(O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.nextExtraPos def (Erased, Object, Object) : TObject
         l_Lean_PrettyPrinter_Delaborator_SubExpr_nextExtraPos___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.nextExtraPos._redArg def (Object, Object) : TObject
         l_Lean_PrettyPrinter_Delaborator_SubExpr_withAppArg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.withAppArg def (Erased, Erased, Object, TObject, TObject, TObject) : TObject
@@ -1131,6 +1127,14 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.toPos" = crate::delab_consts::hole_iterator_to_pos {
         fn l_Lean_PrettyPrinter_Delaborator_SubExpr_HoleIterator_toPos(x0: &lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator) -> lean_obj::Nat;
         boxed l_Lean_PrettyPrinter_Delaborator_SubExpr_HoleIterator_toPos___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.getExpr" = crate::delab_consts::sub_expr_get_expr {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_getExpr(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_getExpr___redArg(x1, x2);
+    }
+    port "Lean.PrettyPrinter.Delaborator.SubExpr.getPos" = crate::delab_consts::sub_expr_get_pos {
+        fn l_Lean_PrettyPrinter_Delaborator_SubExpr_getPos(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_SubExpr_getPos___redArg(x1, x2);
     }
 }
 
@@ -1442,8 +1446,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_FormatterM_orElse___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.FormatterM.orElse (boxed)
         l_Lean_PrettyPrinter_FormatterM_orElse___redArg(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.FormatterM.orElse._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_FormatterM_orElse___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.FormatterM.orElse._redArg (boxed)
-        l_Lean_PrettyPrinter_OneLine_pretty(O, O) -> O; // Lean.PrettyPrinter.OneLine.pretty def (TObject, @& TObject) : TObject
-        l_Lean_PrettyPrinter_OneLine_pretty___boxed(O, O) -> O; // Lean.PrettyPrinter.OneLine.pretty (boxed)
         l_Lean_PrettyPrinter_instOrElseFormatterM(O) -> O; // Lean.PrettyPrinter.instOrElseFormatterM def (Erased) : Object
         l_Lean_PrettyPrinter_instOrElseFormatterM___redArg() -> O; // Lean.PrettyPrinter.instOrElseFormatterM._redArg def (Void) : Object
         l_Lean_PrettyPrinter_instOrElseFormatterM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.instOrElseFormatterM._redArg (boxed)
@@ -1864,6 +1866,10 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__2___boxed;
     }
+    port "Lean.PrettyPrinter.OneLine.pretty" = crate::formatter::one_line_pretty {
+        fn l_Lean_PrettyPrinter_OneLine_pretty(x0: lean_types::init::data::format::basic::Format, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_PrettyPrinter_OneLine_pretty___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2269,6 +2275,200 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_2" = crate::delab_consts::trav_entries::par_modify_get {
         fn l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_delaborator_options_pending;
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.4080382135._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_max_steps {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_4080382135____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2147881510._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_all {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2147881510____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3540906103._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_notation {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_3540906103____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2924075583._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_parens {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2924075583____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.41206397._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_unicode {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_41206397____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.238768327._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_unicode_fun {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_238768327____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3406008996._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_match {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_3406008996____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1900330263._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_sorry_source {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1900330263____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.141571828._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_coercions {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_141571828____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2458050899._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_coercions_types {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2458050899____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1378879936._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_universes {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1378879936____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2604662143._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_full_names {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2604662143____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3140146471._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_private_names {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_3140146471____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.697692632._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_fun_binder_types {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_697692632____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3322021038._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_pi_binder_types {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_3322021038____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1652516111._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_pi_binder_names {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1652516111____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.218093965._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_pi_binder_names_hygienic {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_218093965____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3638865395._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_foralls {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_3638865395____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.565042913._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_let_var_types {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_565042913____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1352222462._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_nat_lit {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1352222462____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1240114214._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_numeric_types {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1240114214____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1325818894._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_mdata {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1325818894____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2248579234._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_instantiate_m_vars {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2248579234____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2409783491._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_mvars {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2409783491____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.406403817._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_mvars_levels {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_406403817____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1488711282._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_mvars_anonymous {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1488711282____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1250207126._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_mvars_with_type {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1250207126____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1210529748._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_mvars_delayed {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1210529748____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2308334303._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_fvars_anonymous {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2308334303____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.547122284._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_beta {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_547122284____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.343083742._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_structure_instances {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_343083742____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1368066901._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_structure_instances_flatten {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1368066901____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2070467515._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_structure_instances_defaults {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2070467515____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3525746343._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_field_notation {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_3525746343____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1807480764._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_field_notation_generalized {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1807480764____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.74134663._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_explicit {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_74134663____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2610318467._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_structure_instance_types {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2610318467____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.714017495._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_safe_shadowing {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_714017495____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.4108030048._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_tag_app_fns {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_4108030048____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.760538935._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_proofs {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_760538935____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2268496730._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_proofs_with_type {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2268496730____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1672848969._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_proofs_threshold {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1672848969____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3524043324._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_instances {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_3524043324____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2232209702._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_instance_types {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_2232209702____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.750911636._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_deep_terms {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_750911636____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1327993095._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_deep_terms_threshold {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1327993095____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3077001566._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_motives_pi {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_3077001566____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3637927591._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_motives_non_const {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_3637927591____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.1858164116._hygCtx._hyg.4" = crate::delab_options_startup::init_fn_pp_motives_all {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Options_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Options_1858164116____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_delaborator_topdownanalyze_pending;
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.4187059859._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_4187059859____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.412378933._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_check_instances {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_412378933____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.1112195661._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_type_ascriptions {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_1112195661____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.857132795._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_trust_subst {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_857132795____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.563016277._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_trust_of_nat {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_563016277____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.671733626._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_trust_of_scientific {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_671733626____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.2484951916._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_trust_subtype_mk {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_2484951916____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.2449300229._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_trust_id {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_2449300229____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.3262915106._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_trust_known_fo_type2_type_ho_funs {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_3262915106____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.1201310447._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_omit_max {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_1201310447____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.4125211731._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_knows_type {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_4125211731____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.3687531986._hygCtx._hyg.4" = crate::delab_options::init_fn_pp_analyze_explicit_holes {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_3687531986____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.198108741._hygCtx._hyg.2" = crate::delab_options::init_fn_analyze_failure_id {
+        fn l___private_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_0__Lean_PrettyPrinter_Delaborator_TopDownAnalyze_initFn_00___x40_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_198108741____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
     }
 }
 

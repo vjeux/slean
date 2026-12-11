@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 95dcb14b7e5548aa
+//! ports.txt fingerprint: 09c1ee3869437caa
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -3162,8 +3162,8 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Init_Data_Fin_Lemmas, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
-    aliases [l_Lean_Compiler_LCNF_instInhabitedPass, l_Lean_Compiler_LCNF_instInhabitedPassInstaller, l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default, l_Lean_Compiler_LCNF_instInhabitedPassManager, l_Lean_Compiler_LCNF_instInhabitedPassManager_default, l_Lean_Compiler_LCNF_instToStringPhase];
-    globals [l_Lean_Compiler_LCNF_instLEPhase, l_Lean_Compiler_LCNF_instLTPhase, l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam];
+    aliases [l_Lean_Compiler_LCNF_instInhabitedPassInstaller, l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default, l_Lean_Compiler_LCNF_instInhabitedPassManager, l_Lean_Compiler_LCNF_instInhabitedPassManager_default];
+    globals [l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam];
     scalar_globals [];
     port "Lean.Compiler.LCNF.Phase.toNat" = crate::lcnf::pass_manager::entries::phase_to_nat {
         fn l_Lean_Compiler_LCNF_Phase_toNat(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase) -> lean_obj::Nat;
@@ -3237,6 +3237,22 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.instDecidableLePhase" = crate::lcnf::pass_manager::phase_order_entries::inst_decidable_le_phase {
         fn l_Lean_Compiler_LCNF_instDecidableLePhase(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x1: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase) -> bool;
         boxed l_Lean_Compiler_LCNF_instDecidableLePhase___boxed;
+    }
+    global l_Lean_Compiler_LCNF_instToStringPhase = crate::lcnf::pass_manager::instance_entries::inst_to_string_phase;
+    global l_Lean_Compiler_LCNF_instLTPhase = crate::lcnf::pass_manager::instance_entries::inst_lt_phase;
+    global l_Lean_Compiler_LCNF_instLEPhase = crate::lcnf::pass_manager::instance_entries::inst_le_phase;
+    global l_Lean_Compiler_LCNF_instInhabitedPass = crate::lcnf::pass_manager::instance_entries::inst_inhabited_pass;
+    port "_private.Lean.Compiler.LCNF.PassManager.0.Lean.Compiler.LCNF.PassInstaller.getPassInstallerUnsafe" = crate::lcnf::pass_manager::instance_entries::get_pass_installer_unsafe {
+        fn l___private_Lean_Compiler_LCNF_PassManager_0__Lean_Compiler_LCNF_PassInstaller_getPassInstallerUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::compiler::lcnf::pass_manager::PassInstaller via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_LCNF_PassManager_0__Lean_Compiler_LCNF_PassInstaller_getPassInstallerUnsafe___boxed;
+    }
+    port "Lean.Compiler.LCNF.instToStringPhase._lam_0" = crate::lcnf::pass_manager::instance_entries::to_string_phase_lam_0 {
+        fn l_Lean_Compiler_LCNF_instToStringPhase___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_instToStringPhase___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.instInhabitedPass._lam_0" = crate::lcnf::pass_manager::inhabited_pass_lam_0 {
+        fn l_Lean_Compiler_LCNF_instInhabitedPass___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_instInhabitedPass___lam__0___boxed;
     }
 }
 
@@ -5770,6 +5786,31 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.inferVisibility._lam_0" = crate::lcnf::visibility::infer_visibility_lam_entry {
         fn l_Lean_Compiler_LCNF_inferVisibility___lam__0(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_inferVisibility___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_lcnf_configoptions_pending;
+    port "_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2418604597._hygCtx._hyg.4" = crate::config_options_startup::init_fn_compiler_small {
+        fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_2418604597____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.966831148._hygCtx._hyg.4" = crate::config_options_startup::init_fn_compiler_max_rec_inline {
+        fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_966831148____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2649851602._hygCtx._hyg.4" = crate::config_options_startup::init_fn_compiler_max_rec_inline_if_reduce {
+        fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_2649851602____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.1257955899._hygCtx._hyg.4" = crate::config_options_startup::init_fn_compiler_check_types {
+        fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_1257955899____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.840336701._hygCtx._hyg.4" = crate::config_options_startup::init_fn_compiler_extract_closed {
+        fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_840336701____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2867675980._hygCtx._hyg.4" = crate::config_options_startup::init_fn_compiler_max_rec_specialize {
+        fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_2867675980____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+    port "_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.583794373._hygCtx._hyg.4" = crate::config_options_startup::init_fn_compiler_reuse {
+        fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_583794373____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
 }
 

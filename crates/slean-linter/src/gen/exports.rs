@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cd0ca6acb6e01b24
+//! ports.txt fingerprint: 98aa25d2920addcb
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -1070,6 +1070,25 @@ lean_obj::export! {
     global l_Lean_Linter_linter_ambiguousOpen = crate::ambiguous_open::linter_ambiguous_open;
     port "_private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates" = crate::ambiguous_open::entries::scope_candidates {
         fn l___private_Lean_Linter_AmbiguousOpen_0__Lean_Linter_scopeCandidates(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::List<lean_types::init::prelude::Name>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_linter_init_pending;
+    port "_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3413348210._hygCtx._hyg.4" = crate::init_startup::init_fn_linter_all {
+        fn l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_3413348210____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3810413623._hygCtx._hyg.4" = crate::init_startup::init_fn_linter_extra {
+        fn l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_3810413623____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.1194077636._hygCtx._hyg.4" = crate::init_startup::init_fn_linter_core_internal {
+        fn l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_1194077636____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+    port "_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.2175836875._hygCtx._hyg.2" = crate::init_startup::init_fn_builtin_linter_sets_ref {
+        fn l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_2175836875____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+    port "_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.677559138._hygCtx._hyg.2" = crate::init_startup::init_fn_env_linter_options_ref {
+        fn l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_677559138____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 
