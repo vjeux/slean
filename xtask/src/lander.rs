@@ -267,10 +267,57 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         names.join(", ")
     );
     let compose_s = t_compose.elapsed().as_secs();
+    // Unions always drift (each branch regenerated against its own base): regenerate once and
+    // commit, then check once with the generation step skipped for exactly that commit (the
+    // coordinator: check → drift → commit → recheck ran the regeneration twice per union).
+    let t_gen = std::time::Instant::now();
+    let regen = Command::new("cargo")
+        .args(["xtask", "gen-check", "--base", "origin/main"])
+        .current_dir(dir)
+        .output();
+    let gen_out = regen
+        .as_ref()
+        .map(|o| {
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            )
+        })
+        .unwrap_or_default();
+    let gen_ok = regen.as_ref().is_ok_and(|o| o.status.success());
+    let drift = gen_out.contains("differ from the commit once regenerated");
+    let mut gen_checked = String::new();
+    if gen_ok || drift {
+        let changed = git(dir, &["status", "--porcelain", "--untracked-files=no"])
+            .map(|r| r.1)
+            .unwrap_or_default();
+        if !changed.trim().is_empty() {
+            let _ = git(dir, &["add", "-u"]);
+            let _ = git(
+                dir,
+                &[
+                    "-c",
+                    "user.name=Christopher Chedeau",
+                    "-c",
+                    "user.email=vjeuxx@gmail.com",
+                    "commit",
+                    "-q",
+                    "-m",
+                    "generated files regenerated for the lander's union (generated)",
+                ],
+            );
+        }
+        gen_checked = git(dir, &["rev-parse", "HEAD"])
+            .map(|r| r.1.trim().to_string())
+            .unwrap_or_default();
+    }
+    let gen_s = t_gen.elapsed().as_secs();
     let t_push = std::time::Instant::now();
     let o = Command::new("cargo")
         .args(["xtask", "push"])
         .env("SLEAN_PUSH_HOLDER", "lander")
+        .env("SLEAN_GEN_CHECKED", &gen_checked)
         .current_dir(dir)
         .output();
     let push_s = t_push.elapsed().as_secs();
@@ -292,7 +339,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         Err(e) => (false, e.to_string()),
     };
     let summary = format!(
-        "lander-summary: {} branch(es) ({}); compose {compose_s} s; pre-push {phases}; push {push_s} s; {}",
+        "lander-summary: {} branch(es) ({}); compose {compose_s} s; regenerate {gen_s} s; pre-push {phases}; push {push_s} s; {}",
         set.len(),
         names.join(", "),
         if ok { "landed" } else { "failed" }

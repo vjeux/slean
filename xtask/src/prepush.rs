@@ -455,11 +455,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     cargo(&["fmt", "--all", "--check"])?;
     phases.start("gen");
     // spec 004 FR1: the generated sources the pushed commits touch (inputs or outputs) match
-    // their generators.
-    match (&incoming, &sides) {
-        (_, Some(ranges)) => crate::gen_check::check_sides(ranges)?,
-        (None, None) => crate::gen_check::check(&base_ref, false)?,
-        (Some(range), None) => crate::gen_check::check_retry(&base_ref, range)?,
+    // their generators. The lander regenerates and commits them before its one check
+    // (SLEAN_GEN_CHECKED names that commit: skipped only for exactly that HEAD).
+    let gen_checked = std::env::var("SLEAN_GEN_CHECKED").ok().is_some_and(|c| {
+        !c.is_empty() && git(&["rev-parse", "HEAD"]).is_ok_and(|h| h.trim() == c.trim())
+    });
+    if gen_checked {
+        eprintln!(
+            "pre-push: generated sources regenerated and committed by the lander at this HEAD"
+        );
+    } else {
+        match (&incoming, &sides) {
+            (_, Some(ranges)) => crate::gen_check::check_sides(ranges)?,
+            (None, None) => crate::gen_check::check(&base_ref, false)?,
+            (Some(range), None) => crate::gen_check::check_retry(&base_ref, range)?,
+        }
     }
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
