@@ -1386,10 +1386,7 @@ pub fn elab_struct_inst_view(
     crate::term::term_elab_m::with_ref(m, &r, move |m| {
         let env = m.inner().inner().with_state(|st| st.env().clone());
         let ctor_val = lean_calls::lean::structure::get_structure_ctor(env, struct_name.clone());
-        if lean_calls::lean::elab::struct_inst::is_inaccessible_private_name_at_elab_struct_inst_view(
-            m,
-            ctor_val.to_constant_val().name().clone(),
-        )? {
+        if crate::log::is_inaccessible_private_name(m, ctor_val.to_constant_val().name())? {
             let msg = MessageData::compose(
                 MessageData::compose(
                     text("invalid {...} notation, constructor for `"),
@@ -1397,7 +1394,8 @@ pub fn elab_struct_inst_view(
                 ),
                 text("` is marked as private"),
             );
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg).map(|_| unreachable!("throwError returns no value"));
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                .map(|_| unreachable!("throwError returns no value"));
         }
         let hdr = mk_ctor_header(m, ctor_val, struct_type_q)?;
         let recover = m.ctx().err_to_sorry();
