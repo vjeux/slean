@@ -21,13 +21,46 @@ crate::name! {
     META_INT_TO_BIT_VEC = "int_toBitVec_meta",
 }
 
-lean_obj::import! {
-    /// `getConstInfo declName` at `CoreM`, as compiled `isPotentialTypeAnalysisType` specializes it.
-    fn get_const_info(m: &mut CoreM<'_>, n: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType_spec__0"(n, m..2);
-    /// `isEnumType declName` at `CoreM`, as compiled `isPotentialTypeAnalysisType` specializes it.
-    fn is_enum_type(m: &mut CoreM<'_>, n: Name) -> Result<bool, Exception> =
-        "l_Lean_isEnumType___at___00Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType_spec__1"(n, m..2);
+/// `getConstInfo declName` at `CoreM`.
+fn get_const_info(
+    m: &mut CoreM<'_>,
+    n: Name,
+) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> {
+    slean_core::rt::monad_env::get_const_info(m, n)
+}
+
+/// `isEnumType declName` (src/Lean/MonadEnv.lean) at `CoreM`: a non-`Prop`, non-recursive, safe
+/// inductive with one type former, no parameters or indices, and constructors all without fields.
+fn is_enum_type(m: &mut CoreM<'_>, n: Name) -> Result<bool, Exception> {
+    use lean_types::lean::declaration::{
+        ConstantInfoView, ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
+    };
+    let ci = get_const_info(m, n)?;
+    let ConstantInfoView::InductInfo { val: info } = ci.view() else {
+        return Ok(false);
+    };
+    let info = info.clone();
+    if !(!lean_calls::lean::expr::is_prop(info.to_constant_val().r#type())
+        // `numTypeFormers` = `all.length + numNested`
+        && info.num_nested().to_u64().map(|k| info.all().iter().count() as u64 + k) == Some(1)
+        && info.num_indices() == &lean_obj::Nat::small(0)
+        && info.num_params() == &lean_obj::Nat::small(0)
+        && info.ctors().iter().next().is_some()
+        && !info.is_rec()
+        && !info.is_unsafe())
+    {
+        return Ok(false);
+    }
+    for ctor in info.ctors().iter() {
+        let cc = get_const_info(m, ctor.clone())?;
+        let ConstantInfoView::CtorInfo { val: c } = cc.view() else {
+            return Ok(false);
+        };
+        if c.num_fields() != &lean_obj::Nat::small(0) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// `symIntToBitVecName`.
