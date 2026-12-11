@@ -289,19 +289,27 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         (None, Some(s)) => vec![("RUSTC_WRAPPER", s)],
         _ => vec![],
     };
-    let status = Command::new(&cargo)
-        .current_dir(&root)
-        .args(&cargo_args)
-        .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
-        .env("CARGO_TARGET_DIR", &target)
-        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
-        .env("SLEAN_LINK_ARGS", &link_file)
-        .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
-        .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !status.success() {
-        return Err("cargo build -p slean-cli -p slean-lake -p slean-leanexport failed".into());
+    // The same packages, features and environment in every invocation (so the shared crates
+    // build once), but one binary at a time: their thin-LTO links take ~23 GB each, and three at
+    // once thrashed a 98 GB machine (Dec 10).
+    for bin in ["slean", "lake", "leanexport"] {
+        let status = Command::new(&cargo)
+            .current_dir(&root)
+            .args(&cargo_args)
+            .args(["--bin", bin])
+            .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
+            .env("CARGO_TARGET_DIR", &target)
+            .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
+            .env("SLEAN_LINK_ARGS", &link_file)
+            .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
+            .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(format!(
+                "cargo build -p slean-cli -p slean-lake -p slean-leanexport --bin {bin} failed"
+            ));
+        }
     }
     let slean = bin_dir.join("slean");
     eprintln!("slean: {}", slean.display());
