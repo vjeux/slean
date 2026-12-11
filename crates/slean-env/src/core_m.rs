@@ -18,6 +18,10 @@ use slean_data::data::options;
 pub fn decl_name_gen_of_prefix(n: Name) -> DeclNameGenerator {
     DeclNameGenerator::mk(n, Nat::small(1), List::nil())
 }
+/// `DeclNameGenerator.idxs g` (private): its index, then its parents'.
+pub fn decl_name_gen_idxs(g: &DeclNameGenerator) -> List<Nat> {
+    List::cons(g.idx().clone(), g.parent_idxs().clone())
+}
 /// `DeclNameGenerator.next g`.
 pub fn decl_name_gen_next(g: DeclNameGenerator) -> DeclNameGenerator {
     let idx = g.idx().add(&Nat::small(1));
@@ -110,4 +114,51 @@ pub fn is_max_heartbeat(ex: Exception) -> bool {
 /// `Exception.isRuntime ex`: a heartbeat or recursion-depth limit.
 pub fn is_runtime(ex: Exception) -> bool {
     is_max_heartbeat_u(&ex) || is_max_rec_depth(ex)
+}
+
+// ----- `OptionFlags`' accessors (Lean source: src/Lean/CoreM.lean): one bit each of `bits` -----
+
+/// `OptionFlags.flag b mask` (private): `mask` when `b`.
+pub fn option_flags_flag(b: bool, mask: u16) -> u16 {
+    if b { mask } else { 0 }
+}
+/// `OptionFlags.respectTransparency f`.
+pub fn option_flags_respect_transparency(f: u16) -> bool {
+    f & 0x001 != 0
+}
+/// `OptionFlags.respectTransparencyTypes f`.
+pub fn option_flags_respect_transparency_types(f: u16) -> bool {
+    f & 0x002 != 0
+}
+/// `OptionFlags.respectTransparencyInstanceSearchTypes f`.
+pub fn option_flags_respect_transparency_instance_search_types(f: u16) -> bool {
+    f & 0x004 != 0
+}
+/// `OptionFlags.implicitBump f`.
+pub fn option_flags_implicit_bump(f: u16) -> bool {
+    f & 0x008 != 0
+}
+/// `OptionFlags.reducibleClassField f`.
+pub fn option_flags_reducible_class_field(f: u16) -> bool {
+    f & 0x010 != 0
+}
+/// `OptionFlags.lazyProjDelta f`.
+pub fn option_flags_lazy_proj_delta(f: u16) -> bool {
+    f & 0x020 != 0
+}
+/// `OptionFlags.lazyWhnfCore f`.
+pub fn option_flags_lazy_whnf_core(f: u16) -> bool {
+    f & 0x040 != 0
+}
+/// `OptionFlags.smartUnfolding f`.
+pub fn option_flags_smart_unfolding(f: u16) -> bool {
+    f & 0x080 != 0
+}
+/// `OptionFlags.throwOnStuckAfterApp f`.
+pub fn option_flags_throw_on_stuck_after_app(f: u16) -> bool {
+    f & 0x100 != 0
+}
+/// `OptionFlags.diag f`.
+pub fn option_flags_diag(f: u16) -> bool {
+    f & 0x200 != 0
 }

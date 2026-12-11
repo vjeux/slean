@@ -7,8 +7,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{
-    Name, NameApi, PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SubstringRaw, SubstringRawApi,
-    Syntax, SyntaxApi,
+    PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi,
 };
 use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::prelude::*;
@@ -81,11 +80,9 @@ static G_ENV_EXTENSION_STATE_SPEC: lean_obj::LeanLazy<Obj> =
 
 /// `instance : Inhabited EnvExtensionState := EnvExtensionStateSpec.snd`.
 pub fn inst_inhabited_env_extension_state() -> Obj {
-    G_ENV_EXTENSION_STATE_SPEC
-        .get()
-        .ctor()
-        .expect("a Sigma")
-        .field(1)
+    use lean_types::init::core::{Sigma, SigmaApi};
+    Sigma::<Obj, Obj>::cast_ref(G_ENV_EXTENSION_STATE_SPEC.get())
+        .snd()
         .clone()
 }
 
@@ -146,11 +143,7 @@ static G_UNKNOWN_IDENTIFIER_MESSAGE_TAG: lean_obj::LeanLazy<Obj> = lean_obj::Lea
 
 // ----- The `autoParam` syntax of the sources' `:= by …` defaults -----
 
-/// The name with components `cs`.
-fn name(cs: &[&str]) -> Name {
-    cs.iter()
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
-}
+use slean_core::rt::names::name;
 
 fn node(kind: &[&str], args: Vec<Syntax>) -> Syntax {
     Syntax::node(SourceInfo::none(), name(kind), LArray::from_vec(args))
@@ -767,4 +760,15 @@ pub fn core_with_options_l(f: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
         f
     };
     with_options_unrestricted_raw(&f, &x, ctx, st)
+}
+
+/// `logMessage msg` (`_lam_4`): `slean_core::rt::log`'s `logMessage` of `CoreM`, on the context and
+/// state reference.
+pub fn core_log_log_message_l(msg: Obj, ctx: &Obj, st: &Obj) -> Obj {
+    slean_core::rt::log::core_log_message_at(
+        core_ctx(ctx),
+        &core_state(st),
+        lean_types::lean::message::BaseMessage::from_obj(msg),
+    );
+    core_ok(Obj::boxed(0))
 }

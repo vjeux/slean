@@ -279,11 +279,7 @@ pub fn try_catch<T>(
 }
 
 /// A name from its components (`` `a.b.c ``).
-pub fn name_of(parts: &[&str]) -> Name {
-    parts.iter().fold(Name::anonymous(), |n, s| {
-        Name::str(n, lean_obj::LString::new(s))
-    })
-}
+pub use slean_core::rt::names::name as name_of;
 
 /// `n == m` on names (`Name.beq`).
 pub fn name_eq(a: &Name, b: &Name) -> bool {
@@ -291,9 +287,7 @@ pub fn name_eq(a: &Name, b: &Name) -> bool {
 }
 
 /// `toMessageData s` of a string: `stringToMessageData`.
-pub fn text(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
-}
+pub use slean_core::rt::message::of_str as text;
 
 /// `a ++ b` on messages (`MessageData.compose`).
 pub fn compose(

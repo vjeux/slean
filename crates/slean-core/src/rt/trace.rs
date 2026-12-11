@@ -15,12 +15,21 @@ crate::static_name! {
     TRACE_PROFILER_THRESHOLD = "trace.profiler.threshold";
 }
 
-/// What a traced monad adds to `CoreM`: its `addMessageContext`.
+/// What a traced monad adds to `CoreM`: its `addMessageContext`, and its `modifyEnv`.
 pub trait TraceM<'a> {
     fn trace_core(&self) -> &CoreM<'a>;
     fn trace_core_mut(&mut self) -> &mut CoreM<'a>;
     /// `addMessageContext msg`.
     fn add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData>;
+    /// `modifyEnv f` (the monad's `MonadEnv`): `CoreM`'s, the environment updated and
+    /// `Core.Cache` cleared; at and above `MetaM` also `Meta.Cache` cleared, as `MetaM`'s instance
+    /// does (spec 021 FR19).
+    fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment)
+    where
+        Self: Sized,
+    {
+        super::core_m::CoreOps::modify_env(self.trace_core_mut(), f)
+    }
 }
 
 /// `MessageData.withContext { env, mctx, lctx, opts } msg`.
@@ -341,6 +350,15 @@ impl<'a> TraceM<'a> for lean_types::monad::MetaM<'a> {
             msg,
         ))
     }
+    /// `MetaM`'s `modifyEnv f`: `CoreM`'s, then `modify fun s => { s with cache := {} }`.
+    fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment) {
+        use lean_types::lean::meta::basic::StateApi as _;
+        super::core_m::CoreOps::modify_env(self.inner_mut(), f);
+        let cache = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone();
+        self.state().update(|s| s.with_cache(cache));
+    }
 }
 
 /// A monad stack at or above `MetaM` (`ReaderT`/`StateRefT` layers over it, as `TermElabM`,
@@ -385,6 +403,10 @@ macro_rules! lifted_layer {
             /// `MetaM`'s `addMessageContextFull`, lifted.
             fn add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData> {
                 self.meta_m_mut().add_message_context(msg)
+            }
+            /// `MetaM`'s `modifyEnv`, lifted.
+            fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment) {
+                self.meta_m_mut().modify_env_m(f)
             }
         }
     )*};

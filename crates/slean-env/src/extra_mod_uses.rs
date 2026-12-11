@@ -2,7 +2,7 @@
 //! (`getIndirectModUses`, `getExtraModUses`, `isExtraRevModUse`), and `recordExtraModUseCore` and
 //! `recordExtraModUseFromDecl` for Rust callers in any monad at or above `CoreM` (slean-core's
 //! `TraceM`: `CoreM`, `MetaM` and the layers over it), its traces through that monad's
-//! `addMessageContext`.
+//! `addMessageContext` and its entries through its `modifyEnv` (spec 021 FR20).
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi};
@@ -94,14 +94,8 @@ fn simple_state_local(ext: &Obj, env: &LeanEnvironment, default: Obj) -> Obj {
     )
 }
 
-fn name(cs: &[&str]) -> Name {
-    cs.iter()
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
-}
-
-fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
-}
+use slean_core::rt::message::of_str as text;
+use slean_core::rt::names::name;
 
 /// `recordExtraModUseCore mod isMeta hint`: the use `{ module := mod, isExported :=
 /// (← getEnv).isExporting, isMeta }` added to `extraModUses` unless already there (traced under
@@ -167,7 +161,8 @@ pub fn record_extra_mod_use_core<'a>(
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         pext.to_env_extension().async_mode().clone()
     };
-    crate::core_m_ops::core_modify_env(m.trace_core_mut(), |env| {
+    // the caller's `modifyEnv`: at and above `MetaM` it also clears `Meta.Cache`
+    m.modify_env_m(|env| {
         crate::environment::add_entry(
             pext,
             env,
