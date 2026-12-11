@@ -1944,3 +1944,4 @@ Lean.Language.SnapshotTask.cancelRec._redArg = language::basic::entry_cancel_rec
 Lean.Language.DynamicSnapshot.toTyped? = language::basic::entry_to_typed_q
 Lean.Language.SnapshotTree.forM._redArg = language::basic::entry_snapshot_tree_for_m (unchecked)
 Lean.Language.SnapshotTree.foldM._redArg = language::basic::entry_snapshot_tree_fold_m (unchecked)
+# pending (batch off until the landing gate): Lean.Elab.Term.StructInst.mkMissingFieldsHint._lam_0 = struct_inst_hint::code_action_title
