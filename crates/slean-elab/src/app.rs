@@ -227,11 +227,7 @@ pub fn find_named_arg_depends_on_q(
                     let ty = lean_calls::lean::expr::cleanup_annotations(
                         lean_calls::lean::local_context::r_type(&decl),
                     );
-                    if lean_calls::lean::elab::app::expr_depends_on_at_find_named_arg_depends_on(
-                        m,
-                        ty,
-                        curr_id.clone(),
-                    )? {
+                    if slean_meta::expr_def_eq::expr_depends_on(m, &ty, &curr_id)? {
                         return Ok(LOption::some(arg).into_obj());
                     }
                     named.retain(|a| !name_beq(a.name(), &user_name));
