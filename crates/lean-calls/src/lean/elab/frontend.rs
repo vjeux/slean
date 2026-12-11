@@ -3,19 +3,19 @@
 lean_obj::import! {
     /// `Lean.Elab.Frontend.getParserState`
     #[slot]
-    pub fn get_parser_state(a0: &lean_types::lean::elab::frontend::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<lean_types::lean::parser::module::ModuleParserState, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_getParserState";
+    pub fn get_parser_state(m: &mut lean_types::monad::FrontendM<'_>) -> core::result::Result<lean_types::lean::parser::module::ModuleParserState, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_getParserState"(m..2);
     /// `Lean.Elab.IO.processCommandsIncrementally`
     #[slot]
     pub fn process_commands_incrementally(input_ctx0: lean_types::lean::parser::types::InputContext, parser_state1: lean_types::lean::parser::module::ModuleParserState, command_state2: lean_types::lean::elab::command::State, old_q3: lean_types::Option<lean_types::lean::elab::frontend::IncrementalState>) -> lean_types::lean::elab::frontend::IncrementalState = "l_Lean_Elab_IO_processCommandsIncrementally";
     /// `Lean.Elab.Frontend.processCommands`
     #[slot]
-    pub fn frontend_process_commands(a0: &lean_types::lean::elab::frontend::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_processCommands";
+    pub fn frontend_process_commands(m: &mut lean_types::monad::FrontendM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_processCommands"(m..2);
     /// `Lean.Elab.Frontend.runCommandElabM`
     #[slot]
-    pub fn run_command_elab_m<T0: lean_obj::Value>(x1: lean_obj::Obj, a2: &lean_types::lean::elab::frontend::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_runCommandElabM"(_, x1, a2, a3);
+    pub fn run_command_elab_m<T0: lean_obj::Value>(m: &mut lean_types::monad::FrontendM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_runCommandElabM"(_, x1, m..2);
     /// `Lean.Elab.Frontend.elabCommandAtFrontend`
     #[slot]
-    pub fn elab_command_at_frontend(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::lean::elab::frontend::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_elabCommandAtFrontend";
+    pub fn elab_command_at_frontend(m: &mut lean_types::monad::FrontendM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_elabCommandAtFrontend"(stx0, m..2);
     /// `_private.Lean.Elab.Frontend.0.Lean.Elab.setMainModule`
     #[slot]
     pub fn set_main_module(snap0: lean_types::lean::language::lean::types::HeaderParsedSnapshot, m1: lean_types::init::prelude::Name) -> lean_types::lean::language::lean::types::HeaderParsedSnapshot = "l___private_Lean_Elab_Frontend_0__Lean_Elab_setMainModule";
@@ -42,13 +42,13 @@ lean_obj::import! {
     pub fn unsafe_12(env0: &lean_types::lean::environment::LeanEnvironment, incr_file1: &lean_types::init::system::file_path::FilePath, to_save2: &lean_types::lean::elab::frontend::IncrSnapshot) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Frontend_0__Lean_Elab_runFrontend_unsafe__12";
     /// `Lean.Elab.Frontend.setMessages`
     #[slot]
-    pub fn set_messages(msgs0: lean_types::lean::message::MessageLog, a1: &lean_types::lean::elab::frontend::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_setMessages";
+    pub fn set_messages(m: &mut lean_types::monad::FrontendM<'_>, msgs0: lean_types::lean::message::MessageLog) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_setMessages"(msgs0, m..2);
     /// `Lean.Elab.Frontend.getCommandState`
     #[slot]
-    pub fn get_command_state(a0: &lean_types::lean::elab::frontend::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<lean_types::lean::elab::command::State, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_getCommandState";
+    pub fn get_command_state(m: &mut lean_types::monad::FrontendM<'_>) -> core::result::Result<lean_types::lean::elab::command::State, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_getCommandState"(m..2);
     /// `Lean.Elab.Frontend.getInputContext`
     #[slot]
-    pub fn get_input_context(a0: &lean_types::lean::elab::frontend::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<lean_types::lean::parser::types::InputContext, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_getInputContext";
+    pub fn get_input_context(m: &mut lean_types::monad::FrontendM<'_>) -> core::result::Result<lean_types::lean::parser::types::InputContext, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_getInputContext"(m..2);
     /// `Lean.Elab.IO.processCommands`
     #[slot]
     pub fn io_process_commands(input_ctx0: lean_types::lean::parser::types::InputContext, parser_state1: lean_types::lean::parser::module::ModuleParserState, command_state2: lean_types::lean::elab::command::State) -> core::result::Result<lean_types::lean::elab::frontend::State, lean_types::init::system::io_error::Error> = "l_Lean_Elab_IO_processCommands";
@@ -57,10 +57,10 @@ lean_obj::import! {
     pub fn unsafe_1(incr_file0: lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_types::lean::elab::frontend::IncrSnapshot, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Frontend_0__Lean_Elab_runFrontend_unsafe__1";
     /// `Lean.Elab.Frontend.processCommand`
     #[slot]
-    pub fn process_command(a0: &lean_types::lean::elab::frontend::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_processCommand";
+    pub fn process_command(m: &mut lean_types::monad::FrontendM<'_>) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_processCommand"(m..2);
     /// `Lean.Elab.Frontend.setCommandState`
     #[slot]
-    pub fn set_command_state(command_state0: lean_types::lean::elab::command::State, a1: &lean_types::lean::elab::frontend::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_setCommandState";
+    pub fn set_command_state(m: &mut lean_types::monad::FrontendM<'_>, command_state0: lean_types::lean::elab::command::State) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_setCommandState"(command_state0, m..2);
     /// `Lean.Elab.process`
     #[slot]
     pub fn process(input0: lean_obj::LString, env1: lean_types::lean::environment::LeanEnvironment, opts2: lean_types::lean::data::options::Options, file_name3: lean_types::Option<lean_obj::LString>) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::LeanEnvironment, lean_types::lean::message::MessageLog>, lean_types::init::system::io_error::Error> = "l_Lean_Elab_process";
@@ -72,11 +72,11 @@ lean_obj::import! {
     pub fn unsafe_7() -> lean_obj::Obj = "l___private_Lean_Elab_Frontend_0__Lean_Elab_runFrontend_unsafe__7";
     /// `Lean.Elab.Frontend.setParserState`
     #[slot]
-    pub fn set_parser_state(ps0: lean_types::lean::parser::module::ModuleParserState, a1: &lean_types::lean::elab::frontend::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_setParserState";
+    pub fn set_parser_state(m: &mut lean_types::monad::FrontendM<'_>, ps0: lean_types::lean::parser::module::ModuleParserState) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_setParserState"(ps0, m..2);
     /// `_private.Lean.Elab.Frontend.0.Lean.Elab.loadIncrSnapshot`
     #[slot]
     pub fn load_incr_snapshot(fname0: lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_types::lean::elab::frontend::IncrSnapshot, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Frontend_0__Lean_Elab_loadIncrSnapshot";
     /// `Lean.Elab.Frontend.updateCmdPos`
     #[slot]
-    pub fn update_cmd_pos(a0: &lean_types::lean::elab::frontend::Context, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::frontend::State>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_updateCmdPos";
+    pub fn update_cmd_pos(m: &mut lean_types::monad::FrontendM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Elab_Frontend_updateCmdPos"(m..2);
 }

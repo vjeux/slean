@@ -1006,3 +1006,8 @@ pub type ExtractClosedM<'a> = Layer<
 /// (`Lean/Compiler/LCNF/PullFunDecls.lean`).
 pub type PullFunDeclsM<'a> =
     StateLayer<'a, crate::List<crate::lean::compiler::lcnf::pull_fun_decls::ToPull>, CompilerM<'a>>;
+
+/// `Lean.Elab.Frontend.FrontendM := ReaderT Context $ StateRefT State IO`
+/// (`Lean/Elab/Frontend.lean`).
+pub type FrontendM<'a> =
+    Layer<'a, crate::lean::elab::frontend::Context, crate::lean::elab::frontend::State, Io<'a>>;

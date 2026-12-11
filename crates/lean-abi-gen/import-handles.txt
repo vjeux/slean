@@ -33,6 +33,8 @@ Lean.Elab.Term.ToDepElimPattern.TopSortM	TopSortM	7	c-c-c-c
 Lean.Elab.Term.Quotation.PrecheckM	PrecheckM	7	--c-c-c
 Lean.Elab.ComputedFields.M	ComputedFieldsM	5	--c-c
 Lean.Elab.Command.CommandElabM	CommandM	2	-c
+# `ReaderT Frontend.Context (StateRefT Frontend.State IO)` (grind-elab's Lean.Elab.Frontend).
+Lean.Elab.Frontend.FrontendM	FrontendM	2	-c
 # `ReaderT GoToContext MetaM` (the server track: Lean/Server/GoTo.lean).
 Lean.Server.GoToM	GoToM	5	--c-c
 # `ReaderT SizeOfSpecNested.Context MetaM` (the meta-match track: Lean/Meta/SizeOf.lean).
