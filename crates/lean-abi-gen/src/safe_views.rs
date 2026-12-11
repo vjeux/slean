@@ -256,6 +256,9 @@ impl TypeDb {
             .map(|(c, _)| (*c, self.derivable(&chosen, c)))
             .collect();
         let mut derive_emitted: Vec<(String, String, &'static str, Vec<bool>)> = Vec::new();
+        // The configuration types `#[derive(LeanConfig)]` describes (spec 002 FR20): a pseudo-class
+        // with no instance export.
+        let config = self.config_types();
         for ind in &chosen {
             let path = self.view_path(&ind.name).unwrap_or_default();
             let rust_name = path.rsplit("::").next().unwrap_or_default().to_string();
@@ -266,13 +269,16 @@ impl TypeDb {
             {
                 continue;
             }
-            let classes: Vec<&'static str> = derivable
+            let mut classes: Vec<&'static str> = derivable
                 .iter()
                 .filter(|(_, ok)| ok.contains(&path))
                 .map(|(c, _)| *c)
                 .collect();
+            if config.contains(&ind.name) && self.derive_attrs(ind, &["LeanConfig"]).is_some() {
+                classes.push("LeanConfig");
+            }
             if !classes.is_empty() && self.derive_attrs(ind, &classes).is_some() {
-                for c in &classes {
+                for c in classes.iter().filter(|c| **c != "LeanConfig") {
                     let borrow = self.derived[&ind.name]
                         .iter()
                         .find(|(k, _)| k == c)
@@ -312,7 +318,17 @@ impl TypeDb {
         }
         let g = self.type_params(ind);
         if self.trivial.contains_key(&ind.name) {
-            return self.safe_trivial(ind, rust_name, &g);
+            let (code, m) = self.safe_trivial(ind, rust_name, &g);
+            // A trivial configuration structure (spec 002 FR20) keeps its `LeanConfig` derive.
+            let mut attrs = String::new();
+            if let Some((a, _)) = &derive {
+                if !m.is_empty() {
+                    for l in a.lines() {
+                        attrs.push_str(&format!("    {l}\n"));
+                    }
+                }
+            }
+            return (code, format!("{attrs}{m}"));
         }
         let runtime_ctors = self
             .inductive(&format!("{}._impl", ind.name))
