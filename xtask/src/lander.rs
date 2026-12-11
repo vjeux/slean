@@ -306,6 +306,10 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     // commit, then check once with the generation step skipped for exactly that commit (the
     // coordinator: check → drift → commit → recheck ran the regeneration twice per union).
     let t_gen = std::time::Instant::now();
+    // Hand-written lines after a generated block's end marker must survive the regeneration
+    // (tactic-do, Dec 10: the derived-instances regeneration rewrote slean-data's ports.txt from
+    // its marker to the end of the file and silently dropped 7 hand-written lines).
+    let tails = ports_tails(dir);
     let regen = Command::new("cargo")
         .args(["xtask", "gen-check", "--base", "origin/main"])
         .current_dir(dir)
@@ -323,7 +327,18 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     let gen_ok = regen.as_ref().is_ok_and(|o| o.status.success());
     let drift = gen_out.contains("differ from the commit once regenerated");
     let mut gen_checked = String::new();
-    if gen_ok || drift {
+    let mut pre_fail: Option<String> = None;
+    let dropped = dropped_tail_lines(dir, &tails);
+    if !dropped.is_empty() {
+        let msg = format!(
+            "pre-push failed: the regeneration would drop hand-written lines after a generated block's end marker (move them above the block): {}",
+            dropped.join("; ")
+        );
+        println!("lander: {msg}");
+        let _ = git(dir, &["checkout", "--", "."]);
+        pre_fail = Some(msg);
+    }
+    if pre_fail.is_none() && (gen_ok || drift) {
         let changed = git(dir, &["status", "--porcelain", "--untracked-files=no"])
             .map(|r| r.1)
             .unwrap_or_default();
@@ -349,12 +364,15 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     }
     let gen_s = t_gen.elapsed().as_secs();
     let t_push = std::time::Instant::now();
-    let o = Command::new("cargo")
-        .args(["xtask", "push"])
-        .env("SLEAN_PUSH_HOLDER", "lander")
-        .env("SLEAN_GEN_CHECKED", &gen_checked)
-        .current_dir(dir)
-        .output();
+    let o = match &pre_fail {
+        Some(m) => Err(std::io::Error::other(m.clone())),
+        None => Command::new("cargo")
+            .args(["xtask", "push"])
+            .env("SLEAN_PUSH_HOLDER", "lander")
+            .env("SLEAN_GEN_CHECKED", &gen_checked)
+            .current_dir(dir)
+            .output(),
+    };
     let push_s = t_push.elapsed().as_secs();
     // The coordinator's per-union phases: compose (apply/rebase), then pre-push's (setup, fmt,
     // gen = regeneration, build, spec, tests) and the whole push (lock wait, push).
@@ -565,6 +583,7 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
 const GENERATOR_SOURCES: &[&str] = &[
     "crates/lean-abi-gen/src/",
     "xtask/src/gen_check.rs",
+    "xtask/src/abi_gen.rs",
     "xtask/src/rt.rs",
     "xtask/src/grammar_gen.rs",
     "lean-patches/",
@@ -581,4 +600,57 @@ fn touches_generator(dir: &Path, b: &Branch) -> bool {
             .any(|f| GENERATOR_SOURCES.iter().any(|p| f.starts_with(p)))
     })
     .unwrap_or(false)
+}
+
+/// The lines after `# ---- end of …` markers in every crate's ports.txt: hand-written lines that a
+/// generated block's regeneration must keep.
+fn ports_tails(dir: &Path) -> Vec<(std::path::PathBuf, Vec<String>)> {
+    let mut out = vec![];
+    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
+        return out;
+    };
+    for e in rd.flatten() {
+        let p = e.path().join("ports.txt");
+        let Ok(t) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        let mut after = false;
+        let mut lines = vec![];
+        for l in t.lines() {
+            if l.starts_with("# ---- end of ") {
+                after = true;
+                lines.clear();
+                continue;
+            }
+            if after && !l.trim().is_empty() {
+                lines.push(l.to_string());
+            }
+        }
+        if !lines.is_empty() {
+            out.push((p, lines));
+        }
+    }
+    out
+}
+
+/// The recorded tail lines a regeneration removed (file: first lines).
+fn dropped_tail_lines(_dir: &Path, tails: &[(std::path::PathBuf, Vec<String>)]) -> Vec<String> {
+    let mut out = vec![];
+    for (p, lines) in tails {
+        let now = std::fs::read_to_string(p).unwrap_or_default();
+        let have: std::collections::HashSet<&str> = now.lines().collect();
+        let gone: Vec<&String> = lines
+            .iter()
+            .filter(|l| !have.contains(l.as_str()))
+            .collect();
+        if !gone.is_empty() {
+            out.push(format!(
+                "{}: {} line(s), e.g. {}",
+                p.display(),
+                gone.len(),
+                gone[0]
+            ));
+        }
+    }
+    out
 }

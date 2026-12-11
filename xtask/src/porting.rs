@@ -916,6 +916,9 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Compiler.LCNF.ConfigOptions", "meta-match"),
     ("Lean.Compiler.LCNF.Renaming", "meta-match"),
     ("Lean.Compiler.LCNF.AuxDeclCache", "meta-match"),
+    // 23:09 (frontend, the coordinator's load balance): to docstring.
+    ("Lean.Language.Basic", "docstring"),
+    ("Lean.Elab.AssertExists", "docstring"),
     // The generic runtime rows after the specific moves above (first match wins: they shadowed
     // FuzzyMatching, the profiler, HTML, ReplaceLevel, TopDownAnalyze and the 20:08 moves).
     ("Lean.Data", "runtime"),
