@@ -260,3 +260,118 @@ pub fn exact_decl_name_auto() -> lean_types::init::prelude::Syntax {
         ]),
     ))
 }
+
+lean_obj::global! {
+    /// `baseTransparentDeclsExt : EnvExtension (List Name × NameSet)`.
+    pub static BASE_TRANSPARENT_DECLS_EXT: Obj = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_baseTransparentDeclsExt";
+    /// `monoTransparentDeclsExt : EnvExtension (List Name × NameSet)`.
+    pub static MONO_TRANSPARENT_DECLS_EXT: Obj = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_monoTransparentDeclsExt";
+    /// `impureTransparentDeclsExt : EnvExtension (List Name × NameSet)`.
+    pub static IMPURE_TRANSPARENT_DECLS_EXT: Obj = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_impureTransparentDeclsExt";
+}
+
+/// `getTransparencyExt phase` as an untyped extension.
+fn transparency_ext(phase: Phase) -> environment::EnvExtension<Obj> {
+    let g = match phase {
+        Phase::Base => BASE_TRANSPARENT_DECLS_EXT.get(),
+        Phase::Mono => MONO_TRANSPARENT_DECLS_EXT.get(),
+        Phase::Impure => IMPURE_TRANSPARENT_DECLS_EXT.get(),
+    };
+    environment::EnvExtension::<Obj>::from_obj(g.clone())
+}
+
+/// `getTransparencyExt phase`: the phase's set of declarations whose bodies are exported.
+pub fn get_transparency_ext(
+    phase: Phase,
+) -> environment::EnvExtension<
+    lean_types::Prod<
+        lean_types::List<Name>,
+        lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    >,
+> {
+    environment::EnvExtension::from_obj(transparency_ext(phase).into_obj())
+}
+
+/// `isDeclTransparent env phase declName`: every declaration outside the module system, else the
+/// phase's transparency set's membership.
+pub fn is_decl_transparent(env: LeanEnvironment, phase: Phase, decl_name: &Name) -> bool {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    if !lean_calls::lean::environment::header(&env).is_module() {
+        return true;
+    }
+    crate::lcnf::public_decls_ext::decl_set_contains(&env, &transparency_ext(phase), decl_name)
+}
+
+/// `setDeclTransparent env phase declName`: the environment itself when the declaration is already
+/// transparent, else the set's `(declName :: s.1, s.2.insert declName)`.
+pub fn set_decl_transparent(
+    env: LeanEnvironment,
+    phase: Phase,
+    decl_name: Name,
+) -> LeanEnvironment {
+    if is_decl_transparent(env.clone(), phase, &decl_name) {
+        return env;
+    }
+    crate::lcnf::public_decls_ext::decl_set_insert(env, &transparency_ext(phase), decl_name)
+}
+
+/// `declLt a b`: `Name.quickLt a.name b.name`.
+pub fn decl_lt(_pu: Purity, a: &Decl, b: &Decl) -> bool {
+    lean_calls::lean::data::name::quick_lt(decl_name(a), decl_name(b))
+}
+
+/// `sigLt a b`: `Name.quickLt a.name b.name`.
+pub fn sig_lt(_pu: Purity, a: &Signature, b: &Signature) -> bool {
+    lean_calls::lean::data::name::quick_lt(a.name(), b.name())
+}
+
+/// `as.binSearch k lt` (Init/Data/Array/BinSearch.lean, `binSearchAux` with its `lo`/`hi` steps and
+/// its two `none` exits) for `lt` comparing names by `Name.quickLt` and a key `k` carrying `key`.
+fn bin_search_by_name<T: Value>(
+    xs: &lean_obj::LArray<T>,
+    name_of: impl Fn(&T) -> &Name,
+    key: &Name,
+) -> LOption<T> {
+    use lean_calls::lean::data::name::quick_lt;
+    let n = xs.len();
+    if n == 0 {
+        return LOption::none();
+    }
+    let (mut lo, mut hi) = (0usize, n - 1);
+    loop {
+        let m = (lo + hi) / 2;
+        let a = xs.get(m).expect("binSearchAux's midpoint is in bounds");
+        if quick_lt(name_of(a), key) {
+            if m < hi {
+                lo = m + 1;
+            } else {
+                return LOption::none();
+            }
+        } else if quick_lt(key, name_of(a)) {
+            if m == 0 || m - 1 < lo {
+                return LOption::none();
+            }
+            hi = m - 1;
+        } else {
+            return LOption::some(a.clone());
+        }
+    }
+}
+
+/// `findDeclAtSorted? decls declName`: `decls.binSearch { default with name := declName } declLt`.
+pub fn find_decl_at_sorted_q(
+    _pu: Purity,
+    decls: &lean_obj::LArray<Decl>,
+    name: Name,
+) -> LOption<Decl> {
+    bin_search_by_name(decls, decl_name, &name)
+}
+
+/// `findSigAtSorted? sigs declName`: `sigs.binSearch { default with name := declName } sigLt`.
+pub fn find_sig_at_sorted_q(
+    _pu: Purity,
+    sigs: &lean_obj::LArray<Signature>,
+    name: Name,
+) -> LOption<Signature> {
+    bin_search_by_name(sigs, |s| s.name(), &name)
+}

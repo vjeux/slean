@@ -31,17 +31,10 @@ fn ext() -> EnvExtension<Obj> {
     EnvExtension::<Obj>::from_obj(PUBLIC_DECLS_EXT.get().clone())
 }
 
-/// `isDeclPublic env declName`.
-pub fn is_decl_public(env: &LeanEnvironment, decl_name: &Name) -> bool {
-    if !lean_calls::lean::environment::header(env).is_module() {
-        return true;
-    }
-    // `.str n "_boxed" => n`.
-    let infer_for = match decl_name.view() {
-        NameView::Str { pre, str } if str.as_str() == "_boxed" => pre.clone(),
-        _ => decl_name.clone(),
-    };
-    let e = ext();
+/// Whether the ordered declaration set `ext` (an `EnvExtension (List Name × NameSet)` of
+/// `mkOrderedDeclSetExt`: publicDeclsExt, PhaseExt's transparency sets) holds `n` in `env`:
+/// `(ext.getState env).2.contains n`, its default `([], {})`.
+pub(crate) fn decl_set_contains(env: &LeanEnvironment, e: &EnvExtension<Obj>, n: &Name) -> bool {
     let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         lean_types::Prod::<lean_types::List<Name>, Obj>::new(
             lean_types::List::nil(),
@@ -51,24 +44,23 @@ pub fn is_decl_public(env: &LeanEnvironment, decl_name: &Name) -> bool {
     );
     let st = lean_calls::lean::environment::get_state_unsafe::<Obj>(
         &inst,
-        &e,
+        e,
         env.clone(),
         e.async_mode(),
         Name::anonymous(),
         false,
     );
     let set = st.ctor().unwrap().field(1).clone();
-    name_set_contains(&set, &infer_for)
+    name_set_contains(&set, n)
 }
 
-/// `setDeclPublic env declName`.
-pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
-    if is_decl_public(&env, &decl_name) {
-        return env;
-    }
-    let e = ext();
-    // `fun s => (declName :: s.1, s.2.insert declName)`.
-    let f = Closure::from_fn_with(vec![decl_name.clone().into_obj()], 1, |caps, a| {
+/// `ext.modifyState env fun s => (n :: s.1, s.2.insert n)` for an ordered declaration set.
+pub(crate) fn decl_set_insert(
+    env: LeanEnvironment,
+    e: &EnvExtension<Obj>,
+    n: Name,
+) -> LeanEnvironment {
+    let f = Closure::from_fn_with(vec![n.into_obj()], 1, |caps, a| {
         let n = <Name as lean_obj::Value>::cast_ref(&caps[0]);
         let s = a[0].ctor().unwrap();
         let (fst, snd) = (s.field(0).clone(), s.field(1).clone());
@@ -90,6 +82,27 @@ pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment
         Name::anonymous(),
         true,
     )
+}
+
+/// `isDeclPublic env declName`.
+pub fn is_decl_public(env: &LeanEnvironment, decl_name: &Name) -> bool {
+    if !lean_calls::lean::environment::header(env).is_module() {
+        return true;
+    }
+    // `.str n "_boxed" => n`.
+    let infer_for = match decl_name.view() {
+        NameView::Str { pre, str } if str.as_str() == "_boxed" => pre.clone(),
+        _ => decl_name.clone(),
+    };
+    decl_set_contains(env, &ext(), &infer_for)
+}
+
+/// `setDeclPublic env declName`.
+pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
+    if is_decl_public(&env, &decl_name) {
+        return env;
+    }
+    decl_set_insert(env, &ext(), decl_name)
 }
 
 fn opt_nat(opts: &Options, parts: &[&str], default: usize) -> Nat {

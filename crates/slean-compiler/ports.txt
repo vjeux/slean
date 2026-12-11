@@ -229,6 +229,14 @@ Lean.Compiler.LCNF.Decl.saveBase = lcnf::phase_ext::decl_save_base
 Lean.Compiler.LCNF.Decl.saveMono = lcnf::phase_ext::decl_save_mono
 Lean.Compiler.LCNF.Decl.saveImpure = lcnf::phase_ext::decl_save_impure
 Lean.Compiler.LCNF.Decl.save = lcnf::phase_ext::decl_save
+# PhaseExt's transparency sets and sorted lookups, ported whole (not recorded, as isDeclPublic).
+_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.getTransparencyExt = lcnf::phase_ext::get_transparency_ext
+Lean.Compiler.LCNF.isDeclTransparent = lcnf::phase_ext::is_decl_transparent
+Lean.Compiler.LCNF.setDeclTransparent = lcnf::phase_ext::set_decl_transparent
+_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.declLt = lcnf::phase_ext::decl_lt
+_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.sigLt = lcnf::phase_ext::sig_lt
+_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.findDeclAtSorted? = lcnf::phase_ext::find_decl_at_sorted_q
+_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.findSigAtSorted? = lcnf::phase_ext::find_sig_at_sorted_q
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppArg = lcnf::to_lcnf::visit_app_arg
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitLet = lcnf::to_lcnf::visit_let
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitApp = lcnf::to_lcnf::visit_app
