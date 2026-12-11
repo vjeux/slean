@@ -267,3 +267,34 @@ impl HashEq
             > as HashEq>::lean_beq(a.snd().obj(), b.snd().obj())
     }
 }
+
+/// `Name × EMatchTheoremKind` (`Try.Collector`'s `libSearchResults`, an `OrdSet`):
+/// `instHashableProd` (`mixHash (hash a) (hash b)`) over `Name.hash` and the derived
+/// `Hashable EMatchTheoremKind`, and the derived `BEq`s.
+impl HashEq
+    for crate::containers::kinds::Prod<
+        crate::init::prelude::Name,
+        crate::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    >
+{
+    fn lean_hash(o: &Obj) -> u64 {
+        type P = crate::Prod<
+            crate::init::prelude::Name,
+            crate::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+        >;
+        let p = P::cast_ref(o);
+        mix_hash(
+            <prelude_kinds::Name as HashEq>::lean_hash(p.fst().obj()),
+            crate::derive::Hashable::hash(p.snd()),
+        )
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        type P = crate::Prod<
+            crate::init::prelude::Name,
+            crate::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+        >;
+        let (a, b) = (P::cast_ref(a), P::cast_ref(b));
+        <prelude_kinds::Name as HashEq>::lean_beq(a.fst().obj(), b.fst().obj())
+            && crate::derive::BEq::beq(a.snd(), b.snd())
+    }
+}
