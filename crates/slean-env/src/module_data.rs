@@ -1328,3 +1328,43 @@ pub fn finalize_persistent_extensions_loop(
         i += 1;
     }
 }
+
+lean_obj::import! {
+    /// `a[i]!` out of range: the runtime's index panic, the default.
+    fn array_get_panic(default: Obj) -> Obj = "lean_array_get_panic";
+}
+
+/// `throwAlreadyImported s const2ModIdx modIdx cname`: the import of the `modIdx`-th module fails,
+/// the environment already holding `cname` from the module `const2ModIdx` maps it to.
+pub fn throw_already_imported(
+    s: &lean_types::lean::environment::ImportState,
+    const2mod_idx: &HashMap<Name, Nat>,
+    mod_idx: &Nat,
+    cname: Name,
+) -> Result<Obj, IoError> {
+    use lean_types::lean::environment::ImportStateApi;
+    // `s.moduleNames[i]!`
+    let name_at = |i: &Nat| -> Name {
+        match i.to_u64().and_then(|i| s.module_names().get(i as usize)) {
+            Some(n) => n.clone(),
+            None => Name::from_obj(array_get_panic(Name::anonymous().into_obj())),
+        }
+    };
+    let mod_name = name_at(mod_idx);
+    // `const2ModIdx[cname]!` (Std's `HashMap.get!`)
+    let const_mod_idx = lean_calls::lean_std::data::hash_map::basic::get_bang(
+        lean_calls::init::prelude::INST_B_EQ.get().clone(),
+        lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+        lean_calls::init::prelude::INST_INHABITED_NAT.get(),
+        const2mod_idx,
+        cname.clone(),
+    );
+    let const_mod_name = name_at(&const_mod_idx);
+    let show = |n: Name| lean_calls::init::data::to_string::name::to_string(n, true);
+    Err(user_error(&format!(
+        "import {} failed, environment already contains '{}' from {}",
+        show(mod_name).as_str(),
+        show(cname).as_str(),
+        show(const_mod_name).as_str()
+    )))
+}
