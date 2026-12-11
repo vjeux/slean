@@ -314,6 +314,33 @@ fn is_prop(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<bool> {
     Ok(b.get())
 }
 
+/// `isTypeFormerType type` (ToLCNF.lean): `quick`'s answer when it has one, else the state's
+/// cache, else Meta's `isTypeFormerType` through `liftMetaM`, cached in the state.
+pub fn is_type_former_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<bool> {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_types::lean::data::l_bool::LBool;
+    let env = m.inner().inner().env().clone();
+    match is_type_former_type_quick(env, &ty) {
+        LBool::True => return Ok(true),
+        LBool::False => return Ok(false),
+        LBool::Undef => {}
+    }
+    if let Some(r) = m.with_state(|s| s.is_type_former_type_cache().get(&ty).map(|b| b.get())) {
+        return Ok(r);
+    }
+    let t = ty.clone();
+    let b: lean_types::Boxed<bool> = lift_meta(m, move |meta| {
+        lean_calls::lean::meta::infer_type::is_type_former_type(meta, t.clone())
+            .map(lean_types::Boxed::new)
+    })?;
+    let cached = b.clone();
+    m.state().update(|s| {
+        let cache = s.is_type_former_type_cache().clone().insert(ty, cached);
+        s.with_is_type_former_type_cache(cache)
+    });
+    Ok(b.get())
+}
+
 /// `toLCNF.visitAppArg`: proofs and predicates erased, types and type formers as `.type`, the
 /// rest visited.
 pub fn visit_app_arg(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
@@ -324,7 +351,7 @@ pub fn visit_app_arg(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     if is_prop(m, &ty)? {
         return Ok(Arg::erased());
     }
-    if lt::is_type_former_type(m, ty.clone())? {
+    if is_type_former_type(m, ty.clone())? {
         let ty_lcnf = lt::to_lcnf_type(m, ty)?;
         if lean_calls::lean::compiler::lcnf::types::is_predicate_type(ty_lcnf) {
             return Ok(Arg::erased());
@@ -353,7 +380,7 @@ pub fn visit_let(m: &mut ToLcnfM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Arg> {
         let (binder_name, body) = (decl_name.clone(), body.clone());
         let ty = lean_calls::lean::expr::instantiate_rev(r#type, &xs);
         let value = lean_calls::lean::expr::instantiate_rev(value, &xs);
-        if is_prop(m, &ty)? || lt::is_type_former_type(m, ty.clone())? {
+        if is_prop(m, &ty)? || is_type_former_type(m, ty.clone())? {
             xs = xs.push(value);
         } else {
             let ty_lcnf = lt::to_lcnf_type(m, ty.clone())?;
@@ -971,7 +998,7 @@ pub fn visit(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         if is_prop(m, &ty)? {
             return Ok(Arg::erased());
         }
-        if lt::is_type_former_type(m, ty)? {
+        if is_type_former_type(m, ty)? {
             return Ok(Arg::erased());
         }
         lt::visit_core(m, e)
@@ -1294,7 +1321,7 @@ fn visit_alt_scoped(
                 let mut v = Vec::with_capacity(ps.len());
                 for p in ps.iter() {
                     let ty = lcnf_infer_type(m.inner_mut(), Expr::fvar(p.fvar_id().clone()))?;
-                    if lt::is_type_former_type(m, ty)? {
+                    if is_type_former_type(m, ty)? {
                         let fvar_id = p.fvar_id().clone();
                         m.state().update(|s| {
                             let to_any = s.to_any().clone();
