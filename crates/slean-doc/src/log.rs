@@ -167,19 +167,66 @@ pub fn log_error_at<'a, H: TraceM<'a>>(h: &mut H, r: &Syntax, msg: MessageData) 
     log_at(h, r, msg, MessageSeverity::Error, false)
 }
 
-/// `throwError msg`: `Exception.error` at the current reference, the message in its context.
-pub fn throw_error<'a, H: TraceM<'a>, T>(h: &mut H, msg: MessageData) -> Res<T> {
+/// A monad's `AddErrorMessageContext` (what `throwError` does to the reference and message).
+pub trait ErrorContext<'a>: TraceM<'a> {
+    /// `AddErrorMessageContext.add ref msg`.
+    fn add_error_context(&mut self, r: Syntax, msg: MessageData) -> Res<(Syntax, MessageData)>;
+}
+
+/// `CoreM`'s: `addMessageContext` (partial).
+impl<'a> ErrorContext<'a> for CoreM<'a> {
+    fn add_error_context(&mut self, r: Syntax, msg: MessageData) -> Res<(Syntax, MessageData)> {
+        Ok((r, self.add_message_context(msg)?))
+    }
+}
+
+/// `MetaM`'s: `addMessageContext` (full).
+impl<'a> ErrorContext<'a> for lean_types::monad::MetaM<'a> {
+    fn add_error_context(&mut self, r: Syntax, msg: MessageData) -> Res<(Syntax, MessageData)> {
+        Ok((r, self.add_message_context(msg)?))
+    }
+}
+
+/// `TermElabM`'s instance (`getBetterRef` from the macro stack, `addMessageContextFull`,
+/// `addMacroStack`): the compiled instance, a declaration.
+impl<'a> ErrorContext<'a> for lean_types::monad::TermM<'a> {
+    fn add_error_context(&mut self, r: Syntax, msg: MessageData) -> Res<(Syntax, MessageData)> {
+        let inst =
+            lean_calls::lean::elab::term::term_elab_m::INST_ADD_ERROR_MESSAGE_CONTEXT_TERM_ELAB_M
+                .get();
+        let p = lean_obj::closure::Closure::cast_ref(inst.as_obj())
+            .call(self, vec![r.into_obj(), msg.into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+        let p = lean_types::Prod::<Syntax, MessageData>::from_obj(p);
+        Ok((p.fst().clone(), p.snd().clone()))
+    }
+}
+
+/// `DocM`'s: `TermElabM`'s, lifted.
+impl<'a> ErrorContext<'a> for lean_types::monad::DocM<'a> {
+    fn add_error_context(&mut self, r: Syntax, msg: MessageData) -> Res<(Syntax, MessageData)> {
+        crate::elab::doc_string::term(self).add_error_context(r, msg)
+    }
+}
+
+/// `throwError msg`: `Exception.error` at the current reference, through the monad's
+/// `AddErrorMessageContext`.
+pub fn throw_error<'a, H: ErrorContext<'a>, T>(h: &mut H, msg: MessageData) -> Res<T> {
     let r = h.trace_core().ctx().r#ref().clone();
-    let msg = h.add_message_context(msg)?;
+    let (r, msg) = h.add_error_context(r, msg)?;
     Err(lean_types::lean::exception::Exception::error(r, msg))
 }
 
 /// `throwErrorAt ref msg`: `withRef ref (throwError msg)` (`ref` when it has a position, else the
 /// current reference).
-pub fn throw_error_at<'a, H: TraceM<'a>, T>(h: &mut H, r: &Syntax, msg: MessageData) -> Res<T> {
+pub fn throw_error_at<'a, H: ErrorContext<'a>, T>(
+    h: &mut H,
+    r: &Syntax,
+    msg: MessageData,
+) -> Res<T> {
     let current = h.trace_core().ctx().r#ref().clone();
     let r = lean_calls::init::prelude::replace_ref(r, &current);
-    let msg = h.add_message_context(msg)?;
+    let (r, msg) = h.add_error_context(r, msg)?;
     Err(lean_types::lean::exception::Exception::error(r, msg))
 }
 
@@ -271,7 +318,7 @@ fn compose_all(parts: Vec<MessageData>) -> MessageData {
 
 /// `getConstInfo constName`: the constant, else `throwUnknownConstant constName` (at the current
 /// reference: ``Unknown constant `c` `` as an unknown identifier).
-pub fn get_const_info<'a, H: TraceM<'a>>(
+pub fn get_const_info<'a, H: ErrorContext<'a>>(
     h: &mut H,
     const_name: &Name,
 ) -> Res<lean_types::lean::declaration::ConstantInfo> {
@@ -286,7 +333,7 @@ pub fn get_const_info<'a, H: TraceM<'a>>(
 }
 
 /// `throwUnknownConstant constName`: `throwUnknownConstantAt (← getRef) constName`.
-pub fn throw_unknown_constant<'a, H: TraceM<'a>, T>(h: &mut H, const_name: &Name) -> Res<T> {
+pub fn throw_unknown_constant<'a, H: ErrorContext<'a>, T>(h: &mut H, const_name: &Name) -> Res<T> {
     let r = h.trace_core().ctx().r#ref().clone();
     let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
     let msg = compose_all(vec![
@@ -342,7 +389,7 @@ pub fn nested_exception_to_message_data<'a, H: TraceM<'a>>(
 
 /// `throwErrorWithNestedErrors msg exs`: ``throwError "{msg}, errors {toMessageList …}"``, each
 /// exception's message nested (`nestedExceptionToMessageData`).
-pub fn throw_error_with_nested_errors<'a, H: TraceM<'a>, T>(
+pub fn throw_error_with_nested_errors<'a, H: ErrorContext<'a>, T>(
     h: &mut H,
     msg: MessageData,
     exs: &lean_obj::LArray<lean_types::lean::exception::Exception>,

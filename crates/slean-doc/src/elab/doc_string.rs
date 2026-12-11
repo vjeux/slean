@@ -4681,7 +4681,7 @@ pub(crate) fn add_completion_info(
 
 /// `addConstInfo stx n expectedType?` at a `TermElabM`-based monad: a term info leaf for the
 /// constant (`mkConstWithLevelParams n`, the empty local context, no elaborator).
-pub(crate) fn add_const_info<'a, H: slean_core::rt::trace::TraceM<'a>>(
+pub(crate) fn add_const_info<'a, H: crate::log::ErrorContext<'a>>(
     h: &mut H,
     term: impl FnOnce(&mut H) -> &mut TermM<'a>,
     stx: Syntax,
