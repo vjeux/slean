@@ -73,6 +73,16 @@ pub fn run_lean_main(init: impl FnOnce(u8) -> Obj, main: fn(Obj) -> Result<Obj, 
     let cargs: Vec<CString> = std::env::args_os()
         .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
         .collect();
+    run_lean_main_with_args(cargs, init, main)
+}
+
+/// [`run_lean_main`] over the given command line (the program name first), for a driver that
+/// rewrote its own (`lake`, whose native path can hand over different arguments).
+pub fn run_lean_main_with_args(
+    cargs: Vec<CString>,
+    init: impl FnOnce(u8) -> Obj,
+    main: fn(Obj) -> Result<Obj, Obj>,
+) -> i32 {
     let mut argv: Vec<*mut c_char> = cargs.iter().map(|a| a.as_ptr().cast_mut()).collect();
     argv.push(std::ptr::null_mut());
     let argc = c_int::try_from(cargs.len()).expect("too many arguments");

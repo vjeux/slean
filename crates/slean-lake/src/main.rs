@@ -1,11 +1,14 @@
 //! `lake`: Lean v4.36.0's Lake on slean's runtime.
 //!
-//! For now this is Lean's own Lake: its Lean code, compiled to C by Lean, linked with slean's
-//! runtime and IR interpreter (`cargo xtask slean` builds it into the toolchain's `bin/lake`).
-//! Lake's modules are then replaced one by one by Rust, starting from `slean-build`'s build
-//! engine, with Lake's own test suite as the bar.
+//! Lean's own Lake: its Lean code, compiled to C by Lean, linked with slean's runtime and IR
+//! interpreter (`cargo xtask slean` builds it into the toolchain's `bin/lake`), its modules
+//! replaced one by one by Rust (slean-lake's ports; `slean-build`'s build engine for the
+//! commands it covers natively), with Lake's own test suite as the bar. Its `main` (`LakeMain`)
+//! is Rust: [`slean_lake::lake_main`], run as Lean's generated C `main` runs it.
 
-use std::ffi::{CString, c_char, c_int};
+#![forbid(unsafe_code)]
+
+use std::ffi::CString;
 
 // slean's runtime and interpreter, which Lake's code runs on, come with the frontend crate.
 use slean_frontend as _;
@@ -17,13 +20,7 @@ use slean_leanexport as _;
 static GLOBAL: slean_rt::alloc::RustAlloc = slean_rt::alloc::RustAlloc;
 
 #[cfg(slean_lake_linked)]
-unsafe extern "C" {
-    /// `main` of Lake's `LakeMain` module, renamed when `cargo xtask stdlib` compiles it.
-    fn slean_lake_main(argc: c_int, argv: *mut *mut c_char) -> c_int;
-}
-
-#[cfg(slean_lake_linked)]
-fn run(argc: c_int, argv: *mut *mut c_char) -> i32 {
+fn run(args: Vec<CString>) -> i32 {
     // Keep slean-ir's interpreter entry points in the link: Lake evaluates lakefiles.
     std::hint::black_box(slean_frontend::interpreter_entry_points());
     // And the elaborator core's ports, which the Lean code linked here calls.
@@ -44,13 +41,11 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> i32 {
     // And Lake's own ports.
     std::hint::black_box(slean_lake::entry_points());
     std::hint::black_box(slean_leanexport::entry_points());
-    // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
-    // outlives the call, as `main`'s arguments would.
-    unsafe { slean_lake_main(argc, argv) }
+    slean_lake::lake_main::run(args)
 }
 
 #[cfg(not(slean_lake_linked))]
-fn run(_argc: c_int, _argv: *mut *mut c_char) -> i32 {
+fn run(_args: Vec<CString>) -> i32 {
     eprintln!("lake: built without Lake (build it with `cargo xtask slean`)");
     1
 }
@@ -104,8 +99,5 @@ fn main() {
             .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
             .collect(),
     };
-    let mut argv: Vec<*mut c_char> = args.iter().map(|a| a.as_ptr().cast_mut()).collect();
-    argv.push(std::ptr::null_mut());
-    let argc = c_int::try_from(args.len()).expect("too many arguments");
-    std::process::exit(run(argc, argv.as_mut_ptr()));
+    std::process::exit(run(args));
 }

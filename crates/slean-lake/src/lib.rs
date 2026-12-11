@@ -10,6 +10,7 @@ pub mod check;
 pub mod cli;
 pub mod config;
 pub mod dsl;
+pub mod lake_main;
 pub mod load;
 pub mod reservoir;
 pub mod toml;
