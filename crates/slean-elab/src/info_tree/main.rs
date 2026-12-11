@@ -1301,3 +1301,154 @@ pub fn get_reset_info_trees_red_arg(
         k.into_obj(),
     ])
 }
+
+mod with_info_tree_context_paps {
+    lean_obj::import! {
+        pub pap fn push_tree(trees_saved: lean_obj::Obj, tree: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoTreeContext___redArg___lam__1" / 3;
+        pub pap fn set_trees(trees_saved: lean_obj::Obj, modify_info_state: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoTreeContext___redArg___lam__0" / 3;
+        pub pap fn mk_tree(mk_info_tree: lean_obj::Obj, to_bind: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoTreeContext___redArg___lam__2" / 4;
+        pub pap fn finalizer(to_bind: lean_obj::Obj, get_info_state: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoTreeContext___redArg___lam__3___boxed" / 4;
+        pub pap fn run(to_functor: lean_obj::Obj, modify_info_state: lean_obj::Obj, mk_info_tree: lean_obj::Obj, to_bind: lean_obj::Obj, get_info_state: lean_obj::Obj, inst_finally: lean_obj::Obj, x: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoTreeContext___redArg___lam__4" / 9;
+        /// `withInfoContext'`'s `if (← getInfoState).enabled then … else x` (shared by the compiler).
+        pub pap fn if_enabled(x: lean_obj::Obj, inst_monad: lean_obj::Obj, inst_info_tree: lean_obj::Obj, to_bind: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoContext_x27___redArg___lam__7___boxed" / 6;
+    }
+    lean_obj::import! {
+        /// `Prod.fst` as a closure (`withInfoContext'`'s closed term `_closed_0`).
+        pub pap fn prod_fst() -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoContext_x27___redArg___lam__0___boxed" / 1;
+    }
+}
+
+/// `withInfoTreeContext`'s final trees (its `_lam_1`): `{ s with trees := treesSaved.push tree }`.
+pub fn with_info_tree_context_push_tree(
+    trees_saved: lean_obj::Obj,
+    tree: lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
+    let trees = PersistentArray::<InfoTree>::from_obj(trees_saved).push(InfoTree::from_obj(tree));
+    InfoState::from_obj(s).with_trees(trees).into_obj()
+}
+
+/// `withInfoTreeContext`'s `modifyInfoTrees fun _ => treesSaved.push tree` (its `_lam_0`).
+pub fn with_info_tree_context_set_trees(
+    trees_saved: lean_obj::Obj,
+    modify_info_state: lean_obj::Obj,
+    tree: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let f = with_info_tree_context_paps::push_tree(trees_saved, tree);
+    lean_obj::closure::Closure::cast_ref(&modify_info_state).apply(vec![f.into_obj()])
+}
+
+/// `withInfoTreeContext`'s `mkInfoTree st.trees >>= k` (its `_lam_2`).
+pub fn with_info_tree_context_mk_tree(
+    mk_info_tree: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    k: lean_obj::Obj,
+    st: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    let trees = InfoState::from_obj(st).trees().clone().into_obj();
+    let x = lean_obj::closure::Closure::cast_ref(&mk_info_tree).apply(vec![trees]);
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x,
+        k,
+    ])
+}
+
+/// `withInfoTreeContext`'s finalizer (its `_lam_3`): `getInfoState >>= k`, the result ignored.
+pub fn with_info_tree_context_finalizer(
+    to_bind: lean_obj::Obj,
+    get_info_state: lean_obj::Obj,
+    k: lean_obj::Obj,
+    _x: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        get_info_state,
+        k,
+    ])
+}
+
+/// `withInfoTreeContext`'s enabled branch after `getResetInfoTrees` (its `_lam_4`):
+/// `Prod.fst <$> tryFinally' x (fun _ => …)`.
+#[allow(clippy::too_many_arguments)]
+pub fn with_info_tree_context_run(
+    to_functor: lean_obj::Obj,
+    modify_info_state: lean_obj::Obj,
+    mk_info_tree: lean_obj::Obj,
+    to_bind: lean_obj::Obj,
+    get_info_state: lean_obj::Obj,
+    inst_finally: lean_obj::Obj,
+    x: lean_obj::Obj,
+    fst: lean_obj::Obj,
+    trees_saved: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Functor, FunctorApi as _};
+    let map = Functor::<lean_obj::Obj>::from_obj(to_functor).map().clone();
+    let set = with_info_tree_context_paps::set_trees(trees_saved, modify_info_state);
+    let mk = with_info_tree_context_paps::mk_tree(mk_info_tree, to_bind.clone(), set.into_obj());
+    let fin = with_info_tree_context_paps::finalizer(to_bind, get_info_state, mk.into_obj());
+    let r = lean_obj::closure::Closure::cast_ref(&inst_finally).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x,
+        fin.into_obj(),
+    ]);
+    lean_obj::closure::Closure::cast_ref(&map).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        fst,
+        r,
+    ])
+}
+
+/// `withInfoTreeContext x mkInfoTree` without its erased types (its `_redArg`): `x` with the info
+/// trees it adds gathered under `mkInfoTree`, when info trees are enabled.
+pub fn with_info_tree_context_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_info_tree: lean_obj::Obj,
+    inst_finally: lean_obj::Obj,
+    x: lean_obj::Obj,
+    mk_info_tree: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
+    use lean_types::lean::elab::info_tree::types::{MonadInfoTree, MonadInfoTreeApi as _};
+    let m = Monad::<lean_obj::Obj>::from_obj(inst_monad.clone());
+    let it = MonadInfoTree::<lean_obj::Obj>::from_obj(inst_info_tree.clone());
+    let to_bind = m.to_bind().clone().into_obj();
+    let to_functor = m.to_applicative().to_functor().clone().into_obj();
+    let get_info_state = it.get_info_state().clone();
+    let run = with_info_tree_context_paps::run(
+        to_functor,
+        it.modify_info_state().clone(),
+        mk_info_tree,
+        to_bind.clone(),
+        get_info_state.clone(),
+        inst_finally,
+        x.clone(),
+        with_info_tree_context_paps::prod_fst().into_obj(),
+    );
+    let k = with_info_tree_context_paps::if_enabled(
+        x,
+        inst_monad,
+        inst_info_tree,
+        to_bind.clone(),
+        run.into_obj(),
+    );
+    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        get_info_state,
+        k.into_obj(),
+    ])
+}
