@@ -692,3 +692,5 @@ _private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBra
 _private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.interpCode.interpLetValue = lcnf::elim_dead_branches::interp_entries::interp_let_value
 Lean.Compiler.LCNF.UnreachableBranches.inferStep = lcnf::elim_dead_branches::interp_entries::infer_step
 Lean.Compiler.LCNF.UnreachableBranches.inferMain = lcnf::elim_dead_branches::interp_entries::infer_main
+# pending (runtime, reached batch 10): Lean.Compiler.LCNF.Pass.mkPerDeclaration = lcnf::pass_manager::pass_entries::mk_per_declaration
+# pending (runtime, reached batch 10): Lean.Compiler.LCNF.Phase.withPurityCheck = lcnf::pass_manager::pass_entries::with_purity_check

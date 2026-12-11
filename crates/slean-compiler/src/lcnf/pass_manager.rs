@@ -376,3 +376,51 @@ pub mod entries {
         super::run_from_decl(m, manager, decl_name)
     }
 }
+
+lean_obj::import! {
+    /// `Pass.mkPerDeclaration._lam_0` (`fun xs => xs.mapM fun decl => do checkSystem "LCNF
+    /// compiler"; run decl`) over its exported entry, `run` fixed.
+    pub pap fn mk_per_declaration_run_closure(run: Obj) -> Closure = "l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___lam__0___boxed" / 7;
+}
+
+/// Port entries of src/Lean/Compiler/LCNF/PassManager.lean's pass constructors.
+pub mod pass_entries {
+    use super::*;
+    use lean_types::lean::compiler::lcnf::basic::Purity;
+
+    /// `Pass.mkPerDeclaration name phase run occurrence`: a pass running `run` on each
+    /// declaration, `checkSystem "LCNF compiler"` before each.
+    pub fn mk_per_declaration(name: Name, phase: Phase, run: Obj, occurrence: Nat) -> Pass {
+        Pass::mk(
+            occurrence,
+            phase,
+            phase,
+            false,
+            name,
+            mk_per_declaration_run_closure(run).into_obj(),
+        )
+    }
+
+    /// `Phase.withPurityCheck pp ip x`: `x h` when `pp.toPurity = ip`, a panic otherwise.
+    pub fn with_purity_check(
+        inst: &lean_types::init::prelude::Inhabited<Obj>,
+        pp: Phase,
+        ip: Purity,
+        x: Obj,
+    ) -> Obj {
+        let pu = crate::lcnf::compiler_m_ports::phase_to_purity(pp);
+        if pu as u8 == ip as u8 {
+            return Closure::cast_ref(&x).apply1(Obj::boxed(0));
+        }
+        let phase = match pp as u8 {
+            0 => "base",
+            1 => "mono",
+            _ => "impure",
+        };
+        let purity = if ip as u8 == 0 { "pure" } else { "impure" };
+        let msg = format!(
+            "PANIC at Lean.Compiler.LCNF.Phase.withPurityCheck Lean.Compiler.LCNF.PassManager:33:4: Compiler error: {phase} is not equivalent to IR phase {purity}, this is a bug"
+        );
+        lean_calls::init::prelude::panic_core(inst, LString::new(&msg))
+    }
+}
