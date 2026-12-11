@@ -389,3 +389,23 @@ pub fn mk_format(
     );
     meta_throw_error(m, msg)
 }
+
+// ----- `elabTermForEval`
+
+/// `elabTermForEval.mkFreshMonadApp n` (private): `n` applied to a fresh metavariable for its
+/// first explicit argument (`n` with fresh universe levels).
+pub fn mk_fresh_monad_app(
+    m: &mut lean_types::monad::MetaM<'_>,
+    n: Name,
+) -> R<lean_types::lean::expr::Expr> {
+    let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m, n)?;
+    let ty = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
+    let r = lean_calls::lean::meta::basic::forall_meta_bounded_telescope(
+        m,
+        ty,
+        lean_obj::Nat::from_u64(1),
+        0,
+    )?;
+    let args = r.fst().clone();
+    Ok(lean_calls::lean::expr::mk_app_n(c, &args))
+}

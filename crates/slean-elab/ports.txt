@@ -1506,3 +1506,4 @@ Lean.Elab.mkElabAttribute._redArg = util::mk_elab_attribute_red_arg
 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.forEachExprWithExposedLevelMVars.visitLevel = term::term_elab_m::for_each_expr_with_exposed_level_mvars_visit_level_export
 # pending (batch off until the landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkMessageData = builtin_eval_command::mk_message_data
 # pending (batch off until the landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkFormat = builtin_eval_command::mk_format
+# pending (batch off until the landing gate): _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval.mkFreshMonadApp = builtin_eval_command::mk_fresh_monad_app
