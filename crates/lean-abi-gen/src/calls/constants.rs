@@ -1,11 +1,13 @@
 //! spec 016 FR46: Rust for a swapped module's zero-arity closed constants. A constant the module's
 //! object holds as static data (an alias the glue would otherwise copy from the original object)
-//! or computes in its initializer, whose IR body is straight-line (constructors with their scalar
-//! fields, literals, partial applications of functions, calls of functions and of other
-//! constants, boxing, lean.h's inline array externs) becomes a Rust function computing the same
-//! value once (`lean_obj::LeanLazy`, persistent), ported as the constant's `global`. The closed
-//! terms it reads (`X._closed_N`) become functions of the same kind; a constant of another module
-//! is read from its global.
+//! whose IR body is straight-line (constructors with their scalar fields, literals, partial
+//! applications of functions, calls of functions and of other constants, boxing, lean.h's inline
+//! array externs) becomes a Rust function computing the same value once (`lean_obj::LeanLazy`,
+//! persistent), ported as the constant's `global`. The closed terms it reads (`X._closed_N`)
+//! become functions of the same kind; a constant of another module is read from its global. A
+//! global the module's initializer computes is never a target: porting one replaces the module's
+//! initializer with `init!` steps (FR22), which run every global left unported on the IR
+//! interpreter.
 
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env as _;
