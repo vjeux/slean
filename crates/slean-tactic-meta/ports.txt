@@ -370,6 +370,15 @@ _private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.
 _private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2 = meta_startup::cbv_eval_attr_add (via Lean.Core.CoreM)
 _private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_2._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2 = meta_startup::cbv_eval_attr_erase (via Lean.Core.CoreM)
 _private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2 = meta_startup::init_fn_cbv_eval_attr
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.404265556._hygCtx._hyg.2 = meta_startup::init_fn_builtin_cbv_simproc_decls_ref
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.2237200659._hygCtx._hyg.2 = meta_startup::init_fn_cbv_simproc_decl_ext
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.1269018163._hygCtx._hyg.2 = meta_startup::init_fn_builtin_cbv_simprocs_ref
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.1354732816._hygCtx._hyg.2 = meta_startup::init_fn_cbv_simproc_extension
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.735115364._hygCtx._hyg.2 = meta_startup::init_fn_cbv_simproc_attr
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2 = meta_startup::cbv_simproc_builtin_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_1._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2 = meta_startup::cbv_simproc_builtin_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2 = meta_startup::init_fn_cbv_simproc_builtin_attr
+_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.addBuiltinCbvSimproc = meta_startup::add_builtin_cbv_simproc_entry
 # startup (tactics, ported from source for the all-Rust link; on with its gate under load)
 _private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1090948466._hygCtx._hyg.2 = cbv_try_startup::init_fn_meta_tactic_cbv_unfold
 _private.Lean.Meta.Tactic.Cbv.0.Lean.initFn._@.Lean.Meta.Tactic.Cbv.1674345266._hygCtx._hyg.2 = cbv_try_startup::init_fn_meta_tactic_cbv_rewrite
