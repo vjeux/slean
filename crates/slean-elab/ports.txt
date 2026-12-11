@@ -1751,3 +1751,5 @@ _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.deduplicate = quotation:
 _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.compileStxMatch = quotation::match_syntax::entries::compile_stx_match
 Lean.Elab.Term.Quotation.match_syntax.expand = quotation::match_syntax::entries::match_syntax_expand
 _private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure = print::entries::print_structure
+# pending: Lean.Elab.Term.Quotation.instQuotePreresolvedMkStr1_lean._lam_0 = quotation::elab::quote_preresolved_entries::lam_0
+# pending: Lean.Elab.Term.Quotation.instQuotePreresolvedMkStr1_lean = quotation::elab::quote_preresolved_entries::inst

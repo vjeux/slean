@@ -820,12 +820,6 @@ pub fn stx_quot_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
 }
 
 lean_obj::import! {
-    /// `quote preresolved` (`quoteList` at `Syntax.Preresolved`, as `quoteSyntax` specializes it).
-    fn quote_preresolved_list(xs: List<lean_types::init::prelude::Preresolved>) -> Syntax =
-        "l___private_Init_Meta_Defs_0__Lean_quoteList___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_quoteSyntax_spec__12"(xs);
-    /// `quote ks` for syntax kinds (`quoteList` at `Name`, as `quoteSyntax` specializes it).
-    fn quote_name_list(xs: List<Name>) -> Syntax =
-        "l___private_Init_Meta_Defs_0__Lean_quoteList___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_quoteSyntax_spec__9"(xs);
     /// `resolveGlobalName id enableLog` in `TermElabM` (as `quoteSyntax` specializes it).
     fn resolve_global_name(m: &mut TermM<'_>, id: Name, enable_log: bool) -> Result<List<Prod<Name, List<LString>>>, Exception> =
         "l_Lean_resolveGlobalName___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_quoteSyntax_spec__13"(id, enable_log, m..6);
@@ -1519,4 +1513,94 @@ lean_obj::import! {
 /// `MessageData.ofList ms`.
 pub(crate) fn message_of_list(ms: List<MessageData>) -> MessageData {
     of_list(ms)
+}
+
+/// `quoteList` at `String` (`quote fs` for a preresolved declaration's fields).
+fn quote_string_list(xs: &List<LString>) -> Syntax {
+    quote_list(xs.iter().map(quote_string).collect())
+}
+
+/// `quote p` for a preresolved name (`instance : Quote Syntax.Preresolved`):
+/// `Syntax.Preresolved.namespace ns` or `Syntax.Preresolved.decl n fs`, unhygienically.
+pub fn quote_preresolved(p: &lean_types::init::prelude::Preresolved) -> Syntax {
+    use lean_types::init::prelude::PreresolvedView;
+    let q = unhygienic_quot();
+    match p.view() {
+        PreresolvedView::Namespace { ns } => {
+            let f = q.ident_pre(
+                "Syntax.Preresolved.namespace",
+                name(&["Syntax", "Preresolved", "namespace"]),
+                vec![
+                    decl(&["Lean", "Syntax", "Preresolved", "namespace"]),
+                    namespace(&["Lean", "Syntax", "Preresolved", "namespace"]),
+                ],
+            );
+            app(&q, f, vec![crate::quot::quote_name(ns)])
+        }
+        PreresolvedView::Decl { n, fields } => {
+            let f = q.ident_pre(
+                "Syntax.Preresolved.decl",
+                name(&["Syntax", "Preresolved", "decl"]),
+                vec![
+                    decl(&["Lean", "Syntax", "Preresolved", "decl"]),
+                    namespace(&["Lean", "Syntax", "Preresolved", "decl"]),
+                ],
+            );
+            app(
+                &q,
+                f,
+                vec![crate::quot::quote_name(n), quote_string_list(fields)],
+            )
+        }
+        _ => unreachable!("Syntax.Preresolved has two constructors"),
+    }
+}
+
+lean_obj::import! {
+    /// `instQuotePreresolved._lam_0 f g` (its quoting function, the coercions it was given unused).
+    pap fn inst_quote_preresolved_lam_0_pap(f: Obj, g: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Term_Quotation_instQuotePreresolvedMkStr1__lean___lam__0___boxed" / 3;
+}
+
+/// Port entries of `instance : Quote Syntax.Preresolved`.
+pub mod quote_preresolved_entries {
+    use super::*;
+
+    /// `instQuotePreresolved._lam_0 f g p`: `quote p`.
+    pub fn lam_0(_f: Obj, _g: Obj, p: Obj) -> Obj {
+        super::quote_preresolved(&lean_types::init::prelude::Preresolved::from_obj(p)).into_obj()
+    }
+    /// The instance: `Quote.mk` of the quoting function.
+    pub fn inst() -> lean_types::init::meta::defs::Quote<lean_types::init::prelude::Preresolved> {
+        use lean_types::init::meta::defs::QuoteApi as _;
+        lean_types::init::meta::defs::Quote::mk(
+            inst_quote_preresolved_lam_0_pap(Obj::boxed(0), Obj::boxed(0)).into_obj(),
+        )
+    }
+}
+
+/// `quoteList` (`Init/Meta/Defs.lean`): `List.nil`, or `List.cons x xs` applications.
+fn quote_list(items: Vec<Syntax>) -> Syntax {
+    let nil = Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_c_ident(name(&["List", "nil"])).into_obj(),
+    );
+    items.into_iter().rev().fold(nil, |rest, x| {
+        Syntax::from_obj(
+            lean_calls::init::meta::defs::mk_c_app(
+                name(&["List", "cons"]),
+                LArray::from_vec(vec![x, rest]).into_obj(),
+            )
+            .into_obj(),
+        )
+    })
+}
+
+/// `quote preresolved`.
+fn quote_preresolved_list(xs: List<lean_types::init::prelude::Preresolved>) -> Syntax {
+    quote_list(xs.iter().map(quote_preresolved).collect())
+}
+
+/// `quote ks` for syntax kinds.
+fn quote_name_list(xs: List<Name>) -> Syntax {
+    quote_list(xs.iter().map(crate::quot::quote_name).collect())
 }
