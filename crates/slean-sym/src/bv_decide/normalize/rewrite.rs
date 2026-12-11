@@ -302,10 +302,10 @@ pub fn entry_rewrite_rules_run(
 }
 
 lean_obj::import! {
-    /// `rewriteRulesPass._lam_0`, the simp methods' `pre` the pass's body closes over.
+    /// `rewriteRulesPass._lam_0`, the statistics trace header the pass's body closes over.
     pap fn rewrite_rules_lam_0() -> Closure =
         "l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__0___boxed" / 13;
-    /// `rewriteRulesPass._lam_1`, the dsimp methods' `pre` the pass's body closes over.
+    /// `rewriteRulesPass._lam_1`, the simp methods' `pre` the pass's body closes over.
     pap fn rewrite_rules_lam_1() -> Closure =
         "l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass___lam__1___boxed" / 11;
     /// `rewriteRulesPass._lam_5 bvNormalizeExt lam₁ lam₀`: the pass's `run'` (ported above as
@@ -330,4 +330,35 @@ pub fn rewrite_rules_pass() -> lean_types::lean::meta::tactic::bv_decide::normal
         Name::str(Name::anonymous(), lean_obj::LString::new("rewriteRules")),
         run.into_obj(),
     )
+}
+
+/// `rewriteRulesPass._lam_0 _`: the header of the simproc statistics trace,
+/// `m!"rewriteRules simproc statistics:"`.
+pub fn rewrite_rules_stats_header(_m: &mut PreProcessM<'_>, _unit: &Obj) -> Result<Obj, Obj> {
+    Ok(
+        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+            lean_obj::LString::new("rewriteRules simproc statistics:"),
+        ))
+        .into_obj(),
+    )
+}
+
+/// `rewriteRulesPass._lam_1 e`: the simp methods' `pre`, `simpControl e` with `done` cleared so
+/// that the arms are still rewritten.
+pub fn rewrite_rules_pre(m: &mut lean_types::monad::SimpM<'_>, e: Obj) -> Result<Obj, Obj> {
+    use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi, ResultView};
+    let res = crate::simp::control_flow::simp_control(m, lean_types::lean::expr::Expr::from_obj(e))
+        .map_err(|ex| ex.into_obj())?;
+    Ok(match res.view() {
+        ResultView::Rfl {
+            context_dependent, ..
+        } => SResult::rfl(false, context_dependent),
+        ResultView::Step {
+            e_prime,
+            proof,
+            context_dependent,
+            ..
+        } => SResult::step(e_prime.clone(), proof.clone(), false, context_dependent),
+    }
+    .into_obj())
 }
