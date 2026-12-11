@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4e83056c2d7f2ec2
+//! ports.txt fingerprint: af43bfb0248c3828
 
 lean_obj::export! {
     module lean = "Lean";
@@ -5110,7 +5110,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Data_HashSet_Basic, runtime_initialize_Std_Data_TreeSet_Basic, runtime_initialize_Lean_Data_SSet, runtime_initialize_Lean_Data_Name] meta [];
     forward [
-        l_Lean_NameHashSet_filter(O, O) -> O; // Lean.NameHashSet.filter def (Object, Object) : Object
         l_Lean_NameMap_instRepr(O, O) -> O; // Lean.NameMap.instRepr def (Erased, Object) : Object
         l_Lean_NameMap_instRepr___redArg(O) -> O; // Lean.NameMap.instRepr._redArg def (Object) : Object
         l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg(O, O) -> O; // Std.DTreeMap.Internal.Impl.Const.get?._at_.Lean.NameMap.find?.spec_0._redArg def (@& TObject, @& TObject) : TObject
@@ -5162,6 +5161,9 @@ lean_obj::export! {
     port "Lean.NameHashSet.contains" = crate::data::name_map::basic::name_hash_set_contains {
         fn l_Lean_NameHashSet_contains(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_NameHashSet_contains___boxed;
+    }
+    port "Lean.NameHashSet.filter" = crate::data::name_map::basic::name_hash_set_filter {
+        fn l_Lean_NameHashSet_filter(x0: lean_obj::Obj, x1: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>;
     }
     port "Lean.MacroScopesView.isPrefixOf" = crate::data::name_map::basic::macro_scopes_view_is_prefix_of {
         fn l_Lean_MacroScopesView_isPrefixOf(x0: &lean_types::init::prelude::MacroScopesView, x1: &lean_types::init::prelude::MacroScopesView) -> bool;
@@ -9340,8 +9342,6 @@ lean_obj::export! {
         l_Lean_instMonadLCtxOfMonadLift(O, O, O, O) -> O; // Lean.instMonadLCtxOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
         l_Lean_instMonadLCtxOfMonadLift___redArg(O, O) -> O; // Lean.instMonadLCtxOfMonadLift._redArg def (TObject, TObject) : TObject
         l_Lean_mkLocalDeclEx___boxed(O, O, O, O, O) -> O; // Lean.mkLocalDeclEx (boxed)
-        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg def (Object, @& TObject) : Object
-        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg___boxed(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg (boxed)
         lean_local_ctx_find(O, O) -> O; // Lean.LocalContext.find? def (Object, TObject) : TObject
         lean_local_ctx_num_indices(O) -> O; // Lean.LocalContext.numIndices def (Object) : TObject
         lean_local_decl_binder_info(O) -> u8; // Lean.LocalDecl.binderInfoEx def (Object) : UInt8
