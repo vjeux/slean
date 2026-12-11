@@ -3,6 +3,7 @@
 
 pub mod config;
 pub mod decl_util;
+pub mod extensions;
 pub mod key;
 pub mod meta;
 pub mod package;

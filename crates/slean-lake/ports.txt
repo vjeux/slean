@@ -2077,6 +2077,13 @@ Lake.instCheckExistsModule._lam_0 = build::consts::misc::check_exists_module_lam
 Lake.instGetMTimeModule._lam_0 = build::consts::misc::get_mtime_module_lam_0
 # Lake.DSL, Lake.Util.Binder, Lake.Toml.loadToml, Lake.Load.Lean.Eval/Elab (lake-config): the lakefile.lean declarations; their quotations build the Syntax the compiled closed constants denote.
 Lake.DSL.packageDeclName = dsl::decl_util::package_decl_name
+# Lake.DSL.Extensions' startup code (Space slean/startup-code-recipe.md): the initFns of nameExt, dirExt and optsExt, and their _lam_0s (the `pure initial` each registers).
+_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.855666303._hygCtx._hyg.2 = dsl::extensions::name_ext_lam_0
+_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.4018895451._hygCtx._hyg.2 = dsl::extensions::dir_ext_lam_0
+_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.3376486231._hygCtx._hyg.2 = dsl::extensions::opts_ext_lam_0
+# pending (startup, off until its landing gate): _private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.855666303._hygCtx._hyg.2 = dsl::extensions::init_fn_name_ext
+# pending (startup, off until its landing gate): _private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.4018895451._hygCtx._hyg.2 = dsl::extensions::init_fn_dir_ext
+# pending (startup, off until its landing gate): _private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.3376486231._hygCtx._hyg.2 = dsl::extensions::init_fn_opts_ext
 Lake.DSL.expandAttrs = dsl::decl_util::expand_attrs
 Lake.DSL.identOrStr = dsl::decl_util::ident_or_str
 Lake.DSL.expandIdentOrStrAsIdent = dsl::decl_util::expand_ident_or_str_as_ident
