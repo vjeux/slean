@@ -216,6 +216,7 @@ Lean.Linter.MissingDocs.mkHandlerUnsafe = missing_docs::mk_handler_unsafe
 # pending (startup, off until its landing gate): _private.Lean.Linter.MissingDocs.0.Lean.Linter.initFn._@.Lean.Linter.MissingDocs.3645095946._hygCtx._hyg.4 = options_startup::init_fn_linter_missing_docs
 Lean.Linter.MissingDocs.addHandler = missing_docs::add_handler
 Lean.Linter.Coe.shouldWarnOnDeprecatedCoercions = coe::should_warn_on_deprecated_coercions
+# pending (batch off until the landing gate): Lean.Linter.Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter = constants::unnecessary_seq_focus_linter
 Lean.Linter.linter.ambiguousOpen = ambiguous_open::linter_ambiguous_open
 _private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates = ambiguous_open::entries::scope_candidates
 # Lean.Linter.CodeQuality.Frontend (tactic-meta):

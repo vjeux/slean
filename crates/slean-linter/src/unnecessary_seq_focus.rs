@@ -27,16 +27,49 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-lean_obj::import! {
-    /// `getLinterOptions` at `CommandElabM`, as compiled `unnecessarySeqFocusLinter` specializes it.
-    fn get_linter_options(m: &mut CommandM<'_>) -> Result<LinterOptions, Exception> =
-        "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_Extra_UnnecessarySeqFocus_unnecessarySeqFocusLinter_spec__1"(m..2);
-    /// `getInfoTrees` at `CommandElabM`, as compiled `unnecessarySeqFocusLinter` specializes it.
-    fn get_info_trees(m: &mut CommandM<'_>) -> Result<PersistentArray<InfoTree>, Exception> =
-        "l_Lean_Elab_getInfoTrees___at___00Lean_Linter_Extra_UnnecessarySeqFocus_unnecessarySeqFocusLinter_spec__3"(m..2);
-    /// `logLintIf` at `CommandElabM`, as compiled `unnecessarySeqFocusLinter` specializes it.
-    fn log_lint_if(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLintIf___at___00Lean_Linter_Extra_UnnecessarySeqFocus_unnecessarySeqFocusLinter_spec__2"(opt, stx, msg, m..2);
+/// A generic `CommandElabM` action (built over CommandElabM's instances) run on the handle.
+fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T> {
+    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
+        .call(m, Vec::new())
+        .map(lean_obj::Value::from_obj)
+        .map_err(lean_obj::Value::from_obj)
+}
+
+/// `getLinterOptions` at `CommandElabM`.
+fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
+    use lean_calls::lean::elab::command as cmd;
+    let act = lean_calls::lean::linter::init::get_linter_options::<Obj>(
+        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone(),
+    );
+    run_command_action(m, act)
+}
+
+/// `getInfoTrees` at `CommandElabM`.
+fn get_info_trees(m: &mut CommandM<'_>) -> R<PersistentArray<InfoTree>> {
+    use lean_calls::lean::elab::command as cmd;
+    let act = lean_calls::lean::elab::info_tree::main::get_info_trees::<Obj>(
+        cmd::INST_MONAD_INFO_TREE_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+    );
+    run_command_action(m, act)
+}
+
+/// `logLintIf linterOption stx msg` at `CommandElabM`.
+fn log_lint_if(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> R<Obj> {
+    use lean_calls::lean::elab::command as cmd;
+    let act = lean_calls::lean::linter::init::log_lint_if::<Obj>(
+        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+        cmd::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone(),
+        lean_obj::Value::from_obj(opt),
+        stx,
+        msg,
+    );
+    run_command_action(m, act)
 }
 
 lean_obj::global! {

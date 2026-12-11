@@ -182,6 +182,19 @@ pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
 }
 
 lean_obj::import! {
+    pap fn unnecessary_seq_focus_lam() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_Extra_UnnecessarySeqFocus_unnecessarySeqFocusLinter___lam__1___boxed" / 4;
+}
+
+/// `Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter`.
+pub fn unnecessary_seq_focus_linter() -> lean_types::lean::elab::command::Linter {
+    linter(
+        with_set_option_in(unnecessary_seq_focus_lam()),
+        "Lean.Linter.Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter",
+    )
+}
+
+lean_obj::import! {
     pap fn unused_decidable_in_type_lam() -> lean_obj::closure::Closure =
         "l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter___lam__0___boxed" / 4;
 }
