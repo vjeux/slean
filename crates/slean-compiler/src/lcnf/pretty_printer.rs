@@ -654,3 +654,258 @@ pub mod entries {
         super::pp_fun_decl(m, pu, &decl)
     }
 }
+
+// ----- `runCompilerWithoutModifyingState`, `ppDecl'` and `ppCode'` (`CoreM`)
+
+/// `CompilerM.State`'s `{}`: an empty local context, `nextIdx := 1`.
+fn compiler_state_default() -> lean_types::lean::compiler::lcnf::compiler_m::State {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::compiler::lcnf::compiler_m::{State, StateApi as _};
+    use lean_types::lean::compiler::lcnf::l_ctx::{LCtx, LCtxApi as _};
+    let lctx = LCtx::mk(
+        HashMapExt::empty(),
+        HashMapExt::empty(),
+        HashMapExt::empty(),
+        HashMapExt::empty(),
+        HashMapExt::empty(),
+        HashMapExt::empty(),
+    );
+    State::mk(lctx, Nat::small(1))
+}
+
+/// `runCompilerWithoutModifyingState phase x`: `x` run (`CompilerM.run`) from an empty compiler
+/// state at `phase`, the core state restored afterwards (`finally set s`).
+pub fn run_compiler_without_modifying_state(
+    m: &mut lean_types::monad::CoreM<'_>,
+    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+    x: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    let s = m.get_state();
+    let r = lean_calls::lean::compiler::lcnf::compiler_m::run::<lean_obj::Obj>(
+        m,
+        x,
+        compiler_state_default(),
+        phase as u8,
+    );
+    m.state().update(|_| s);
+    r
+}
+
+/// `ppDecl' decl phase` / `ppCode' code phase`: internalized (fresh identifiers kept) and printed
+/// without modifying the state. The action's Lean values are its captures (spec 003 FR13).
+fn pp_prime(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pu: u8,
+    value: lean_obj::Obj,
+    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+    is_decl: bool,
+) -> Res<Format> {
+    use lean_obj::Value as _;
+    let caps = vec![lean_obj::Obj::boxed(pu as usize), value];
+    let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CompilerFamily>(
+        caps,
+        0,
+        move |m, caps, _| {
+            let pu8 = caps[0].unbox().unwrap_or(0) as u8;
+            let pu = if pu8 == 0 {
+                Purity::Pure
+            } else {
+                Purity::Impure
+            };
+            let empty: lean_obj::Obj = {
+                use lean_containers::HashMapExt;
+                let h: lean_types::lean_std::data::hash_map::basic::HashMap<FVarId, FVarId> =
+                    HashMapExt::empty();
+                h.into_obj()
+            };
+            let r = if is_decl {
+                let d = lean_calls::lean::compiler::lcnf::internalize::decl_internalize(
+                    m,
+                    pu8,
+                    Decl::cast_ref(&caps[1]).clone(),
+                    empty,
+                    false,
+                )
+                .and_then(|d| pp_decl(m, pu, &d));
+                d
+            } else {
+                lean_calls::lean::compiler::lcnf::internalize::code_internalize(
+                    m,
+                    pu8,
+                    Code::cast_ref(&caps[1]).clone(),
+                    empty,
+                    false,
+                )
+                .and_then(|c| pp_code(m, pu, &c))
+            };
+            r.map(|f| f.into_obj()).map_err(|e| e.into_obj())
+        },
+    );
+    let r = run_compiler_without_modifying_state(m, phase, x.into_obj())?;
+    Ok(Format::from_obj(r))
+}
+
+/// `ppDecl' decl phase`.
+pub fn pp_decl_prime(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pu: Purity,
+    decl: Decl,
+    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+) -> Res<Format> {
+    pp_prime(m, pu as u8, decl.into_obj(), phase, true)
+}
+
+/// `ppCode' code phase`.
+pub fn pp_code_prime(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pu: Purity,
+    code: Code,
+    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+) -> Res<Format> {
+    pp_prime(m, pu as u8, code.into_obj(), phase, false)
+}
+
+// ----- `PP.M` (`ReaderT LocalContext CompilerM`, lean-types' `LcnfPPM`) entries
+
+/// The Rust printer over a `PP.M` handle: its reader's local context and its `CompilerM`.
+fn with_pp<T>(
+    h: &mut lean_types::monad::LcnfPPM<'_>,
+    f: impl FnOnce(&mut PP<'_, '_>) -> Res<T>,
+) -> Res<T> {
+    let lctx = h.ctx().clone();
+    let mut pp = PP {
+        m: h.inner_mut(),
+        lctx,
+    };
+    f(&mut pp)
+}
+
+/// Port entries of the `PP` namespace.
+pub mod pp_entries {
+    use super::*;
+    type H<'a> = lean_types::monad::LcnfPPM<'a>;
+
+    /// `PP.ppFVar fvarId`.
+    pub fn pp_fvar(h: &mut H<'_>, fvar_id: FVarId) -> Res<Format> {
+        with_pp(h, |pp| pp.fvar(&fvar_id))
+    }
+    /// `PP.ppExpr e`.
+    pub fn pp_expr(h: &mut H<'_>, e: Expr) -> Res<Format> {
+        with_pp(h, |pp| pp.expr(&e))
+    }
+    /// `PP.ppArg e`.
+    pub fn pp_arg(h: &mut H<'_>, _pu: Purity, e: Arg) -> Res<Format> {
+        with_pp(h, |pp| pp.arg(&e))
+    }
+    /// `PP.ppArgs args`.
+    pub fn pp_args(h: &mut H<'_>, _pu: Purity, args: &LArray<Arg>) -> Res<Format> {
+        with_pp(h, |pp| pp.args(args))
+    }
+    /// `PP.ppLitValue lit`.
+    pub fn pp_lit_value(_h: &mut H<'_>, lit: LitValue) -> Res<Format> {
+        Ok(lit_value(&lit))
+    }
+    /// `PP.ppLetValue e`.
+    pub fn pp_pp_let_value(h: &mut H<'_>, _pu: Purity, e: LetValue) -> Res<Format> {
+        with_pp(h, |pp| pp.let_value(&e))
+    }
+    /// `PP.ppParam param`.
+    pub fn pp_param(h: &mut H<'_>, _pu: Purity, param: Param) -> Res<Format> {
+        with_pp(h, |pp| pp.param(&param))
+    }
+    /// `PP.ppParams params`.
+    pub fn pp_params(h: &mut H<'_>, _pu: Purity, params: &LArray<Param>) -> Res<Format> {
+        with_pp(h, |pp| pp.params(params))
+    }
+    /// `PP.ppLetDecl letDecl`.
+    pub fn pp_let_decl(h: &mut H<'_>, _pu: Purity, decl: LetDecl) -> Res<Format> {
+        with_pp(h, |pp| pp.let_decl(&decl))
+    }
+    /// `PP.getFunType ps type` (`CoreM`).
+    pub fn get_fun_type(
+        m: &mut lean_types::monad::CoreM<'_>,
+        pu: Purity,
+        ps: LArray<Param>,
+        ty: Expr,
+    ) -> Res<Expr> {
+        if crate::lcnf::types::is_erased(&ty) || pu == Purity::Impure {
+            return Ok(ty);
+        }
+        let fvars: Vec<Expr> = ps.iter().map(|p| Expr::fvar(p.fvar_id().clone())).collect();
+        crate::lcnf::types::instantiate_forall(m, &ty, &fvars)
+    }
+}
+
+/// Port entries of the `PP` namespace's monad-generic definitions.
+pub mod pp_generic_entries {
+    use super::*;
+    use lean_obj::Value as _;
+
+    /// `PP.join as f`: the elements' printings separated by spaces (`f!"{result} {← f a}"`).
+    pub fn pp_join(
+        h: &mut lean_types::monad::LcnfPPM<'_>,
+        xs: LArray<lean_obj::Obj>,
+        f: lean_obj::Obj,
+    ) -> Res<Format> {
+        use lean_types::init::data::format::basic::FormatApi as _;
+        let f = lean_obj::closure::Closure::from_obj(f);
+        let mut it = xs.iter();
+        let Some(first) = it.next() else {
+            return Ok(Format::nil());
+        };
+        let mut result = Format::from_obj(
+            f.call(h, vec![first.clone()])
+                .map_err(Exception::from_obj)?,
+        );
+        for a in it {
+            let x = Format::from_obj(f.call(h, vec![a.clone()]).map_err(Exception::from_obj)?);
+            result = Format::append(Format::append(result, text(" ")), x);
+        }
+        Ok(result)
+    }
+
+    /// `PP.run x`: `x` with sanitized names off, over the compiler state's local context.
+    pub fn pp_run(m: &mut CompilerM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+        use lean_obj::monad::MonadHandle as _;
+        let sanitize = name(&["pp", "sanitizeNames"]);
+        crate::lcnf::types::with_options_compiler(
+            m,
+            |opts| lean_calls::lean::data::options::set_bool(opts, sanitize.clone(), false),
+            |m| {
+                let pu = crate::lcnf::compiler_m::get_purity(m);
+                let lctx = {
+                    use lean_types::lean::compiler::lcnf::compiler_m::StateApi as _;
+                    let st = m.get_state();
+                    lctx_to_local_context(st.lctx(), pu as u8)
+                };
+                let mut h = lean_obj::monad::ReaderLayer::new(&lctx, m.reborrow());
+                lean_obj::closure::Closure::from_obj(x)
+                    .call(&mut h, Vec::new())
+                    .map_err(Exception::from_obj)
+            },
+        )
+    }
+}
+
+/// `PP.prefixJoin pre as f`: each element's printing after `pre` (`f!"{result}{pre}{← f a}"`).
+pub fn pp_prefix_join_entry(
+    h: &mut lean_types::monad::LcnfPPM<'_>,
+    pre: Format,
+    xs: &LArray<lean_obj::Obj>,
+    f: lean_obj::Obj,
+) -> Res<Format> {
+    use lean_obj::Value as _;
+    use lean_types::init::data::format::basic::FormatApi as _;
+    let f = lean_obj::closure::Closure::from_obj(f);
+    let mut result = Format::nil();
+    for a in xs.iter() {
+        let x = Format::from_obj(f.call(h, vec![a.clone()]).map_err(Exception::from_obj)?);
+        result = Format::append(Format::append(result, pre.clone()), x);
+    }
+    Ok(result)
+}
+
+/// `PP.formatCtorInfo info`.
+pub fn format_ctor_info_entry(info: CtorInfo) -> Format {
+    ctor_info(&info)
+}

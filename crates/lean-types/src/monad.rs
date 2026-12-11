@@ -286,6 +286,13 @@ pub struct LcnfFolderFamily;
 impl lean_obj::closure::MonadFamily for LcnfFolderFamily {
     type Handle<'a> = LcnfFolderM<'a>;
 }
+/// `PP.M := ReaderT LocalContext CompilerM` (`Lean/Compiler/LCNF/PrettyPrinter.lean`).
+pub type LcnfPPM<'a> = ReaderLayer<'a, crate::lean::local_context::LocalContext, CompilerM<'a>>;
+/// [`LcnfPPM`]'s family (`join`'s printers are `PP.M` actions).
+pub struct LcnfPPFamily;
+impl lean_obj::closure::MonadFamily for LcnfPPFamily {
+    type Handle<'a> = LcnfPPM<'a>;
+}
 /// `Cutsat.SearchM := ReaderT Search.Kind (StateRefT Search.State GoalM)`
 /// (`Lean/Meta/Tactic/Grind/Arith/Cutsat/SearchM.lean`); the kind is an enumeration compiled
 /// unboxed (`u8`).

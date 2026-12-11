@@ -32,6 +32,8 @@ fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 struct ToExprM {
     offset: usize,
     map: HashMap<FKey, usize>,
+    /// The insertions into the level map, in order, when the entries must return Lean's map.
+    log: Option<Vec<(FVarId, usize)>>,
 }
 
 impl ToExprM {
@@ -126,6 +128,9 @@ impl ToExprM {
     /// `withFVar fvarId k`.
     fn with_fvar<T>(&mut self, f: &FVarId, k: impl FnOnce(&mut Self) -> T) -> T {
         self.map.insert(FKey(f.clone()), self.offset);
+        if let Some(log) = &mut self.log {
+            log.push((f.clone(), self.offset));
+        }
         self.offset += 1;
         let r = k(self);
         self.offset -= 1;
@@ -137,6 +142,9 @@ impl ToExprM {
         let ps: Vec<Param> = params.iter().cloned().collect();
         for p in &ps {
             self.map.insert(FKey(p.fvar_id().clone()), self.offset);
+            if let Some(log) = &mut self.log {
+                log.push((p.fvar_id().clone(), self.offset));
+            }
             self.offset += 1;
         }
         let r = k(self);
@@ -385,6 +393,7 @@ fn run_prime(xs: &LArray<FVarId>) -> ToExprM {
     ToExprM {
         offset: xs.len(),
         map,
+        log: None,
     }
 }
 
@@ -417,5 +426,333 @@ pub mod entries {
         xs: &LArray<FVarId>,
     ) -> Expr {
         super::fun_decl_to_expr(&decl, xs)
+    }
+}
+
+// ----- the pure helpers as entries, over Lean's `LevelMap` (`FVarIdMap Nat`, a `Std.TreeMap`
+// ordered by `Name.quickCmp` on the variables' names)
+
+type LevelMap = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, Nat>;
+
+fn level_of(m: &LevelMap, f: &FVarId) -> Option<Nat> {
+    use lean_containers::TreeMapExt;
+    m.get(
+        |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name()),
+        f,
+    )
+    .cloned()
+}
+
+/// `FVarId.toExpr offset m fvarId`: its de Bruijn index when `m` gives its level.
+fn fvar_to_expr_lean(offset: &Nat, m: &LevelMap, f: &FVarId) -> Expr {
+    match level_of(m, f) {
+        Some(level) => Expr::bvar(offset.sub(&level).sub(&Nat::small(1))),
+        None => Expr::fvar(f.clone()),
+    }
+}
+
+/// `Expr.abstract'.go m o e`.
+fn abstract_go(m: &LevelMap, o: &Nat, e: &Expr) -> Expr {
+    let o1 = || o.add(&Nat::small(1));
+    match e.view() {
+        ExprView::Fvar { fvar_id } => fvar_to_expr_lean(o, m, fvar_id),
+        ExprView::Lit { .. }
+        | ExprView::Const { .. }
+        | ExprView::Sort { .. }
+        | ExprView::Mvar { .. }
+        | ExprView::Bvar { .. } => e.clone(),
+        ExprView::App { r#fn, arg } => Expr::app(abstract_go(m, o, r#fn), abstract_go(m, o, arg)),
+        ExprView::Mdata { data_0, expr } => Expr::mdata(data_0.clone(), abstract_go(m, o, expr)),
+        ExprView::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } => Expr::proj(type_name.clone(), idx.clone(), abstract_go(m, o, r#struct)),
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => Expr::forall_e(
+            binder_name.clone(),
+            abstract_go(m, o, binder_type),
+            abstract_go(m, &o1(), body),
+            binder_info,
+        ),
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => Expr::lam(
+            binder_name.clone(),
+            abstract_go(m, o, binder_type),
+            abstract_go(m, &o1(), body),
+            binder_info,
+        ),
+        ExprView::LetE {
+            decl_name,
+            r#type,
+            value,
+            body,
+            nondep,
+        } => Expr::let_e(
+            decl_name.clone(),
+            abstract_go(m, o, r#type),
+            abstract_go(m, o, value),
+            abstract_go(m, &o1(), body),
+            nondep,
+        ),
+    }
+}
+
+/// `mkLambdaM.go params offset m i e`.
+fn mk_lambda_go(
+    pu: u8,
+    params: &LArray<Param>,
+    offset: Nat,
+    m: &LevelMap,
+    i: Nat,
+    e: Expr,
+) -> Expr {
+    let mut offset = offset;
+    let mut i = i;
+    let mut e = e;
+    let one = Nat::small(1);
+    while i > Nat::small(0) {
+        let idx = i.sub(&one);
+        let param = match idx.to_u64().and_then(|k| params.get(k as usize)) {
+            Some(p) => p.clone(),
+            None => {
+                let d = lean_calls::lean::compiler::lcnf::basic::inst_inhabited_param_default(pu);
+                let none = lean_types::init::prelude::Inhabited::mk(d);
+                lean_calls::init::prelude::panic::<Param>(
+                    &none,
+                    lean_obj::LString::new("Error: index out of bounds"),
+                )
+            }
+        };
+        let o = offset.sub(&one);
+        let domain = abstract_go(m, &o, param.r#type());
+        offset = o;
+        i = idx;
+        e = Expr::lam(param.binder_name().clone(), domain, e, BinderInfo::Default);
+    }
+    e
+}
+
+pub mod pure_entries {
+    use super::*;
+    use lean_obj::Value as _;
+
+    /// `FVarId.toExpr offset m fvarId`.
+    pub fn fvar_id_to_expr(offset: &Nat, m: &lean_obj::Obj, fvar_id: FVarId) -> Expr {
+        fvar_to_expr_lean(offset, LevelMap::cast_ref(m), &fvar_id)
+    }
+
+    /// `Expr.abstract' offset m e`.
+    pub fn expr_abstract_prime(offset: &Nat, m: &lean_obj::Obj, e: Expr) -> Expr {
+        abstract_go(LevelMap::cast_ref(m), offset, &e)
+    }
+
+    /// `Expr.abstract'.go m o e`.
+    pub fn expr_abstract_prime_go(m: &lean_obj::Obj, o: &Nat, e: Expr) -> Expr {
+        abstract_go(LevelMap::cast_ref(m), o, &e)
+    }
+
+    /// `mkLambdaM.go params offset m i e`.
+    pub fn mk_lambda_m_go(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        params: &LArray<Param>,
+        offset: Nat,
+        m: &lean_obj::Obj,
+        i: Nat,
+        e: Expr,
+    ) -> Expr {
+        mk_lambda_go(_pu as u8, params, offset, LevelMap::cast_ref(m), i, e)
+    }
+
+    /// `mkLambdaM params e` (`ToExprM`: the offset read, the map threaded).
+    pub fn mk_lambda_m(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        params: &LArray<Param>,
+        e: Expr,
+        offset: &Nat,
+        m: lean_obj::Obj,
+    ) -> lean_types::Prod<Expr, lean_obj::Obj> {
+        let r = mk_lambda_go(
+            _pu as u8,
+            params,
+            offset.clone(),
+            LevelMap::cast_ref(&m),
+            Nat::from_u64(params.len() as u64),
+            e,
+        );
+        lean_types::Prod::new(r, m)
+    }
+
+    /// `FVarId.toExprM fvarId`.
+    pub fn fvar_id_to_expr_m(
+        fvar_id: FVarId,
+        offset: &Nat,
+        m: lean_obj::Obj,
+    ) -> lean_types::Prod<Expr, lean_obj::Obj> {
+        let r = fvar_to_expr_lean(offset, LevelMap::cast_ref(&m), &fvar_id);
+        lean_types::Prod::new(r, m)
+    }
+
+    /// `abstractM e`.
+    pub fn abstract_m(
+        e: Expr,
+        offset: &Nat,
+        m: lean_obj::Obj,
+    ) -> lean_types::Prod<Expr, lean_obj::Obj> {
+        let r = abstract_go(LevelMap::cast_ref(&m), offset, &e);
+        lean_types::Prod::new(r, m)
+    }
+
+    /// `Arg.toExprM arg`.
+    pub fn arg_to_expr_m(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        arg: Arg,
+        offset: &Nat,
+        m: lean_obj::Obj,
+    ) -> lean_types::Prod<Expr, lean_obj::Obj> {
+        let e = match arg.view() {
+            ArgView::Erased => crate::lcnf::types::erased_expr(),
+            ArgView::Fvar { fvar_id } => Expr::fvar(fvar_id.clone()),
+            ArgView::Type { expr, .. } => expr.clone(),
+        };
+        let r = abstract_go(LevelMap::cast_ref(&m), offset, &e);
+        lean_types::Prod::new(r, m)
+    }
+}
+
+/// `FVarIdMap.insert m fvarId level` on Lean's level map.
+fn level_insert(m: lean_obj::Obj, f: FVarId, level: Nat) -> lean_obj::Obj {
+    use lean_containers::TreeMapExt;
+    LevelMap::from_obj(m)
+        .insert(
+            |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name()),
+            f,
+            level,
+        )
+        .into_obj()
+}
+
+/// The Rust `ToExprM` over Lean's offset and level map, logging its insertions.
+fn to_expr_m_of(offset: &Nat, m: &lean_obj::Obj) -> ToExprM {
+    use lean_containers::TreeMapExt;
+    use lean_obj::Value as _;
+    let map = LevelMap::cast_ref(m).foldl(HashMap::new(), |mut acc, k, v| {
+        acc.insert(FKey(k.clone()), v.to_u64().unwrap_or(u64::MAX) as usize);
+        acc
+    });
+    ToExprM {
+        offset: offset.to_u64().unwrap_or(0) as usize,
+        map,
+        log: Some(Vec::new()),
+    }
+}
+
+/// Lean's level map after the Rust `ToExprM`'s insertions, replayed in order.
+fn replay(m: lean_obj::Obj, st: ToExprM) -> lean_obj::Obj {
+    st.log
+        .unwrap_or_default()
+        .into_iter()
+        .fold(m, |acc, (f, level)| {
+            level_insert(acc, f, Nat::from_u64(level as u64))
+        })
+}
+
+/// Port entries of `ToExpr`'s monadic definitions (`ToExprM := ReaderT Nat (StateM LevelMap)`:
+/// the offset read, the level map threaded and returned with the result).
+pub mod monadic_entries {
+    use super::*;
+    use lean_obj::Value as _;
+
+    /// `withFVar fvarId k`: `k` one level deeper, `fvarId` at the current offset.
+    pub fn with_fvar(
+        fvar_id: FVarId,
+        k: lean_obj::Obj,
+        offset: &Nat,
+        m: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        let m = level_insert(m, fvar_id, offset.clone());
+        lean_obj::closure::Closure::from_obj(k).apply2(offset.add(&Nat::small(1)).into_obj(), m)
+    }
+
+    /// `withParams.go params k i`.
+    pub fn with_params_go(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        params: &LArray<Param>,
+        k: lean_obj::Obj,
+        i: Nat,
+        offset: &Nat,
+        m: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        let mut m = m;
+        let mut offset = offset.clone();
+        let start = i.to_u64().unwrap_or(u64::MAX) as usize;
+        for p in params.iter().skip(start) {
+            m = level_insert(m, p.fvar_id().clone(), offset.clone());
+            offset = offset.add(&Nat::small(1));
+        }
+        lean_obj::closure::Closure::from_obj(k).apply2(offset.into_obj(), m)
+    }
+
+    /// `withParams params k`.
+    pub fn with_params(
+        pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        params: &LArray<Param>,
+        k: lean_obj::Obj,
+        offset: &Nat,
+        m: lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        with_params_go(pu, params, k, Nat::small(0), offset, m)
+    }
+
+    /// `run x offset levelMap`: the result without the final map.
+    pub fn run(x: lean_obj::Obj, offset: Nat, level_map: lean_obj::Obj) -> lean_obj::Obj {
+        let r = lean_obj::closure::Closure::from_obj(x).apply2(offset.into_obj(), level_map);
+        lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(r)
+            .fst()
+            .clone()
+    }
+
+    /// `run' x xs`: `xs` at levels `0, 1, …`, the offset past them.
+    pub fn run_prime(x: lean_obj::Obj, xs: LArray<FVarId>) -> lean_obj::Obj {
+        use lean_containers::TreeMapExt;
+        let mut m = LevelMap::empty().into_obj();
+        let mut size = 0u64;
+        for f in xs.iter() {
+            m = level_insert(m, f.clone(), Nat::from_u64(size));
+            size = LevelMap::cast_ref(&m).size() as u64;
+        }
+        run(x, Nat::from_u64(xs.len() as u64), m)
+    }
+
+    /// `FunDecl.toExprM decl`.
+    pub fn fun_decl_to_expr_m(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        decl: FunDecl,
+        offset: &Nat,
+        m: lean_obj::Obj,
+    ) -> lean_types::Prod<Expr, lean_obj::Obj> {
+        let mut st = to_expr_m_of(offset, &m);
+        let e = st.fun_decl_to_expr_m(&decl);
+        lean_types::Prod::new(e, replay(m, st))
+    }
+
+    /// `Code.toExprM code`.
+    pub fn code_to_expr_m(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        code: Code,
+        offset: &Nat,
+        m: lean_obj::Obj,
+    ) -> lean_types::Prod<Expr, lean_obj::Obj> {
+        let mut st = to_expr_m_of(offset, &m);
+        let e = st.code_to_expr_m(&code);
+        lean_types::Prod::new(e, replay(m, st))
     }
 }
