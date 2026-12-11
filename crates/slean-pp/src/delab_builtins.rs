@@ -669,10 +669,14 @@ pub fn delab_delayed_assigned_mvar(m: &mut DelabM<'_>) -> Result<TSyntax, Except
         return failure(m);
     };
     let arity = decl.fvars().len();
-    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
+    // The assignment is a Lean value: a capture of the closure (spec 003 FR13).
+    let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::DelabFamily>(
+        vec![decl.into_obj()],
         0,
-        move |m, _| {
-            delayed_body(m, &decl)
+        |m, caps, _| {
+            let decl =
+                lean_types::lean::metavar_context::DelayedMetavarAssignment::cast_ref(&caps[0]);
+            delayed_body(m, decl)
                 .map(|s| s.into_obj())
                 .map_err(|e| e.into_obj())
         },
@@ -799,7 +803,9 @@ pub fn with_over_app_fn(
     if n == arity {
         return x(m);
     }
-    let c = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
+    // `x` is a Rust closure that may hold Lean values; withOverApp applies `c` synchronously on
+    // this thread, so a thread-local closure (spec 003 FR13).
+    let c = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::DelabFamily>(
         0,
         move |m, _| x(m).map(|s| s.into_obj()).map_err(|e| e.into_obj()),
     );
@@ -3724,7 +3730,9 @@ fn collect_struct_fields(
             );
             if let Some(def_fn) = def_fn.get() {
                 let values = fv.clone();
-                let lookup = lean_obj::closure::Closure::from_monadic_fn::<
+                // `values` holds Lean values; the default-value function applies `lookup`
+                // synchronously on this thread, so a thread-local closure (spec 003 FR13).
+                let lookup = lean_obj::closure::Closure::from_monadic_fn_local::<
                     lean_types::monad::DelabFamily,
                 >(1, move |_m, args| {
                     let n = Name::from_obj(args[0].clone());
