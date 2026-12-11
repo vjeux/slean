@@ -452,6 +452,23 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     println!("{summary}");
     crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &summary);
     if !ok {
+        // The first compiler errors with their locations (the tail alone showed only "could not
+        // compile … due to 19 previous errors", IR Dec 10), then the tail.
+        let mut first = vec![];
+        let lines: Vec<&str> = out.lines().collect();
+        for (i, l) in lines.iter().enumerate() {
+            if l.starts_with("error[")
+                || (l.starts_with("error: ") && !l.contains("could not compile"))
+            {
+                first.extend(lines[i..lines.len().min(i + 4)].iter().copied());
+                if first.len() >= 24 {
+                    break;
+                }
+            }
+        }
+        for l in first {
+            println!("lander:   ! {l}");
+        }
         let tail: Vec<&str> = out.lines().rev().take(15).collect();
         for l in tail.into_iter().rev() {
             println!("lander:   | {l}");
