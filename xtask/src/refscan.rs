@@ -6,7 +6,9 @@
 //! hand-written Rust (generated `src/gen/` files are the generator's own forwards, not uses).
 //! References from the declaration's own parts (`l_X___boxed`, `l_X___closed_N`, `l_X___lam_N`,
 //! its definition and declarations) don't count. Prints each name's references; exits non-zero
-//! when one has any.
+//! when one has any. `--module M [--all] [--mark]` judges a module's forwarded (with `--all`, every)
+//! declarations; `--mark` appends a `# unreferenced (…)` line for each newly unreferenced one to
+//! the ports.txt of the crate exporting M.
 
 use std::path::{Path, PathBuf};
 
@@ -154,7 +156,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // default target/lean4/src).
         let src = value("--lean-src").unwrap_or_else(|| root.join("target/lean4/src"));
         let all = args.iter().any(|a| a == "--all");
-        return run_module(&root, &lean_c, &mathlib, m, all.then_some(src.as_path()));
+        // --mark: record each newly unreferenced name in its crate's ports.txt.
+        let mark = args.iter().any(|a| a == "--mark");
+        return run_module(
+            &root,
+            &lean_c,
+            &mathlib,
+            m,
+            all.then_some(src.as_path()),
+            mark,
+        );
     }
     if names.is_empty() {
         return Err(USAGE.into());
@@ -696,6 +707,7 @@ fn run_module(
     mathlib: &Path,
     module: &str,
     all_src: Option<&Path>,
+    mark: bool,
 ) -> Result<(), String> {
     use std::collections::HashSet;
     let file = lean_c.join(module.replace('.', "/") + ".c");
@@ -837,6 +849,7 @@ fn run_module(
         }
     }
     let mut unreferenced = 0;
+    let mut newly = vec![];
     for n in &judged {
         let sym = c_symbol(n);
         let o = code_owner(&sym);
@@ -858,11 +871,81 @@ fn run_module(
         } else {
             unreferenced += 1;
             println!("{n} ({sym}): unreferenced");
+            if mark && !marked.contains(&sym) {
+                newly.push(n.clone());
+            }
         }
     }
     println!(
         "refscan --module {module}: {unreferenced} of {} name(s) unreferenced",
         judged.len()
+    );
+    if mark {
+        mark_unreferenced(root, module, &newly)?;
+    }
+    Ok(())
+}
+
+/// `refscan --module M --mark` (spec 040 FR33): a `# unreferenced (oracle refscan <commit>: …):
+/// <name>` line for each name in `names` (unreferenced, not marked yet), appended to the
+/// ports.txt of the crate whose generated exports carry M.
+fn mark_unreferenced(root: &Path, module: &str, names: &[String]) -> Result<(), String> {
+    let needle = format!("= \"{module}\";");
+    let dir = std::fs::read_dir(root.join("crates"))
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|d| d.path())
+        .find(|p| {
+            std::fs::read_to_string(p.join("src/gen/exports.rs")).is_ok_and(|t| t.contains(&needle))
+        })
+        .ok_or_else(|| format!("refscan --mark: no crate's generated exports carry {module}"))?;
+    let out = std::process::Command::new("git")
+        .args(["rev-parse", "--short=8", "HEAD"])
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("git rev-parse: {e}"))?;
+    let commit = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let path = dir.join("ports.txt");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // The lines go above the first generated block (`# ---- …`): the lander's tails guard (spec
+    // 004 FR20) bounces a hand line after or inside one, which a regeneration would drop. Marks
+    // already below that header are moved up with them.
+    let mut head = vec![];
+    let mut tail = vec![];
+    let mut moved = vec![];
+    for l in text.lines() {
+        if tail.is_empty() && !l.starts_with("# ---- ") {
+            head.push(l.to_string());
+        } else if l.starts_with("# unreferenced (") {
+            moved.push(l.to_string());
+        } else {
+            tail.push(l.to_string());
+        }
+    }
+    while head.last().is_some_and(|l| l.trim().is_empty()) {
+        head.pop();
+    }
+    head.extend(moved.iter().cloned());
+    for n in names {
+        head.push(format!(
+            "# unreferenced (oracle refscan {commit}: no reference in slean or Mathlib's compiled code): {n}"
+        ));
+    }
+    let mut out = head.join("\n");
+    out.push('\n');
+    if !tail.is_empty() {
+        out.push('\n');
+        out.push_str(&tail.join("\n"));
+        out.push('\n');
+    }
+    if out != text {
+        std::fs::write(&path, out).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    eprintln!(
+        "refscan --mark: {} line(s) added, {} moved above the generated blocks in {}",
+        names.len(),
+        moved.len(),
+        path.display()
     );
     Ok(())
 }
