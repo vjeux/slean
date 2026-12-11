@@ -150,19 +150,19 @@ Lean.Linter.getEnvLinterSnapshotEntry? = init::get_env_linter_snapshot_entry_q
 # pending (batch off until the landing gate): Lean.Linter.EnvLinter.getEnvLinter = env_linter_frontend::entries::get_env_linter
 # pending (batch off until the landing gate): Lean.Linter.recordLints = persistent_lint_log::entries::record_lints
 # Batch V (kernel-perf): Linter.List's numericalIndices, numericalWidths and bitVecWidths.
-# pending: Lean.Linter.List.numericalIndices = list::entries::numerical_indices
-# pending: Lean.Linter.List.numericalWidths = list::entries::numerical_widths
-# pending: Lean.Linter.List.bitVecWidths = list::entries::bit_vec_widths
+Lean.Linter.List.numericalIndices = list::entries::numerical_indices
+Lean.Linter.List.numericalWidths = list::entries::numerical_widths
+Lean.Linter.List.bitVecWidths = list::entries::bit_vec_widths
 # Batch V (kernel-perf): Linter.Deprecated's currentDate, mkSinceHint, areTypesReduciblyDefEq and mkDeprecationHint?.
-# pending: _private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate = deprecated::hint_entries::current_date
-# pending: Lean.Linter.mkSinceHint = deprecated::hint_entries::mk_since_hint
-# pending: Lean.Linter.mkSinceHint._lam_0 = deprecated::hint_entries::mk_since_hint_lam_0
-# pending: _private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq = deprecated::hint_entries::are_types_reducibly_def_eq
-# pending: _private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint? = deprecated::hint_entries::mk_deprecation_hint_q
+_private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate = deprecated::hint_entries::current_date
+Lean.Linter.mkSinceHint = deprecated::hint_entries::mk_since_hint
+Lean.Linter.mkSinceHint._lam_0 = deprecated::hint_entries::mk_since_hint_lam_0
+_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq = deprecated::hint_entries::are_types_reducibly_def_eq
+_private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint? = deprecated::hint_entries::mk_deprecation_hint_q
 # Batch V (kernel-perf): Linter.UnusedVariables' mkIgnoreFnImpl (mkIgnoreFn's implementation).
-# pending: Lean.Linter.mkIgnoreFnImpl = unused_variables::entry_mk_ignore_fn_impl
+Lean.Linter.mkIgnoreFnImpl = unused_variables::entry_mk_ignore_fn_impl
 # Batch V (kernel-perf): Linter.List's binders.
-# pending: Lean.Linter.List.binders = list::list_entries::binders
+Lean.Linter.List.binders = list::list_entries::binders
 # Batch V (kernel-perf): the unusedVariables and omit linters (closed terms).
-# pending: Lean.Linter.UnusedVariables.unusedVariables = constants::unused_variables
-# pending: Lean.Linter.omit = constants::omit
+Lean.Linter.UnusedVariables.unusedVariables = constants::unused_variables
+Lean.Linter.omit = constants::omit
