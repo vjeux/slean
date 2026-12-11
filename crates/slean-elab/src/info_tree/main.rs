@@ -69,6 +69,15 @@ impl InfoTreeM for TacticM<'_> {
         self.inner_mut().modify_info_state(f)
     }
 }
+/// `DoElabM` (a reader over `TermElabM`) lifts it too.
+impl InfoTreeM for lean_types::monad::DoElabM<'_> {
+    fn get_info_state(&self) -> InfoState {
+        self.inner().get_info_state()
+    }
+    fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
+        self.inner_mut().modify_info_state(f)
+    }
+}
 
 /// `instance : MonadInfoTree CommandElabM` (Lean/Elab/Command.lean): `Command.State.infoState`.
 impl InfoTreeM for CommandM<'_> {

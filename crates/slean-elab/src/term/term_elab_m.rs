@@ -6060,3 +6060,146 @@ pub fn is_inaccessible_private_name(m: &mut TermM<'_>, n: &Name) -> TermResult<b
         }
     }
 }
+
+/// `DoElabM` (a reader of the `do` context over `TermElabM`) lifts every `liftMacroM` need from
+/// `TermElabM` (for elab-do's `liftMacroM` at `DoElabM`).
+impl crate::util::MacroLiftM for lean_types::monad::DoElabM<'_> {
+    fn macro_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        self.inner_mut().macro_env()
+    }
+    fn macro_options(&mut self) -> lean_types::lean::data::options::Options {
+        self.inner_mut().macro_options()
+    }
+    fn macro_curr_namespace(&mut self) -> Name {
+        self.inner_mut().macro_curr_namespace()
+    }
+    fn macro_open_decls(&mut self) -> List<lean_types::lean::data::open_decl::OpenDecl> {
+        self.inner_mut().macro_open_decls()
+    }
+    fn macro_ref(&mut self) -> Syntax {
+        self.inner_mut().macro_ref()
+    }
+    fn macro_curr_macro_scope(&mut self) -> lean_obj::Nat {
+        self.inner_mut().macro_curr_macro_scope()
+    }
+    fn macro_quot_context(&mut self) -> Name {
+        self.inner_mut().macro_quot_context()
+    }
+    fn macro_rec_depth(&mut self) -> lean_obj::Nat {
+        self.inner_mut().macro_rec_depth()
+    }
+    fn macro_max_rec_depth(&mut self) -> lean_obj::Nat {
+        self.inner_mut().macro_max_rec_depth()
+    }
+    fn next_macro_scope(&mut self) -> lean_obj::Nat {
+        self.inner_mut().next_macro_scope()
+    }
+    fn set_next_macro_scope(&mut self, n: lean_obj::Nat) {
+        self.inner_mut().set_next_macro_scope(n)
+    }
+    fn macro_error_at(&mut self, r: Syntax, msg: MessageData) -> Exception {
+        self.inner_mut().macro_error_at(r, msg)
+    }
+    fn macro_record_extra_mod_use(&mut self, decl_name: Name) -> TermResult<()> {
+        self.inner_mut().macro_record_extra_mod_use(decl_name)
+    }
+    fn macro_trace(&mut self, cls: Name, msg: MessageData) -> TermResult<()> {
+        self.inner_mut().macro_trace(cls, msg)
+    }
+}
+
+/// `Term.withMacroExpansion before after x` at `DoElabM` (`controlAt TermElabM` through the `do`
+/// reader): `f` run with `{before, after}` pushed on the term context's macro stack, its info trees
+/// under a macro-expansion node.
+pub fn with_macro_expansion_do<R: lean_obj::Value>(
+    m: &mut lean_types::monad::DoElabM<'_>,
+    before: Syntax,
+    after: Syntax,
+    f: impl FnOnce(&mut lean_types::monad::DoElabM<'_>) -> TermResult<R>,
+) -> TermResult<R> {
+    use lean_types::lean::elab::info_tree::types::{
+        Info, InfoApi as _, InfoTree, InfoTreeApi as _, MacroExpansionInfo,
+        MacroExpansionInfoApi as _,
+    };
+    use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi as _};
+    let (b, a) = (before.clone(), after.clone());
+    crate::info_tree::main::with_info_tree_context_with(
+        m,
+        |m| {
+            let tctx = m.inner().ctx().clone();
+            let stack = List::cons(MacroStackElem::mk(b, a), tctx.macro_stack().clone());
+            let tctx = tctx.with_macro_stack(stack);
+            let mut dm = m.map_inner(|term| term.rebind(&tctx));
+            f(&mut dm)
+        },
+        |m, trees| {
+            let lctx = m.inner().inner().ctx().lctx().clone();
+            let info = Info::of_macro_expansion_info(MacroExpansionInfo::mk(lctx, before, after));
+            Ok(InfoTree::node(info, trees))
+        },
+    )
+}
+
+/// `forallBoundedTelescope type maxFVars? k cleanupAnnotations whnfType` in `TermElabM` with a
+/// Rust continuation (given the telescope's free variables and body), run under a term layer
+/// inside the `MetaM` scope; the term state it leaves is kept, also on error.
+pub fn forall_bounded_telescope_with<R>(
+    m: &mut TermM<'_>,
+    ty: Expr,
+    max_fvars: Option<usize>,
+    cleanup: bool,
+    whnf_type: bool,
+    k: impl FnOnce(&mut TermM<'_>, &[Expr], Expr) -> TermResult<R>,
+) -> TermResult<R> {
+    use lean_obj::monad::MonadHandle as _;
+    use slean_meta::basic::MetaOps as _;
+    let tctx = m.ctx().clone();
+    let st0 = m.with_state(|s| s.clone());
+    let mut out = None;
+    let r = m.inner_mut().forall_telescope_reducing_aux(
+        ty,
+        max_fvars,
+        cleanup,
+        whnf_type,
+        |meta, xs, body| {
+            let (r, s) = lean_obj::monad::Layer::run(&tctx, st0, meta.reborrow(), |term| {
+                // One lifetime for both layers (a `TermM`).
+                let c = term.ctx();
+                k(&mut term.rebind(c), xs, body)
+            });
+            out = Some(s);
+            r
+        },
+    );
+    if let Some(s) = out {
+        m.state().set(s);
+    }
+    r
+}
+
+/// `withLocalInstances decls k` in `TermElabM` with a Rust continuation: the declarations of
+/// class type as local instances (slean-meta's `withLocalInstancesImp`), `k` run under a term
+/// layer inside that scope; the term state it leaves is kept, also on error.
+pub fn with_local_instances_with<R>(
+    m: &mut TermM<'_>,
+    decls: &[lean_types::lean::local_context::LocalDecl],
+    k: impl FnOnce(&mut TermM<'_>) -> TermResult<R>,
+) -> TermResult<R> {
+    use lean_obj::monad::MonadHandle as _;
+    use slean_meta::basic::MetaOps as _;
+    let tctx = m.ctx().clone();
+    let st0 = m.with_state(|s| s.clone());
+    let mut out = None;
+    let r = m.inner_mut().with_local_instances(decls, |meta| {
+        let (r, s) = lean_obj::monad::Layer::run(&tctx, st0, meta.reborrow(), |term| {
+            let c = term.ctx();
+            k(&mut term.rebind(c))
+        });
+        out = Some(s);
+        r
+    });
+    if let Some(s) = out {
+        m.state().set(s);
+    }
+    r
+}
