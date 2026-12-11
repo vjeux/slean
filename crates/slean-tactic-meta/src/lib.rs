@@ -12,6 +12,7 @@
 #[path = "gen/derived.rs"]
 pub mod derived;
 
+pub mod cbv_try_startup;
 pub mod elab;
 pub mod ext;
 pub mod helpers;
