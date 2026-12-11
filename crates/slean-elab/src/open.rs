@@ -850,11 +850,9 @@ impl OpenDeclM for CommandM<'_> {
         self.ctx().r#ref().clone()
     }
     fn error_at(&mut self, r: &Syntax, msg: MessageData) -> Exception {
-        match lean_calls::lean::elab::mutual_def::throw_error_at_command_elab_mutual_def(
-            self, r, msg,
-        ) {
+        match crate::syntax::throw_error_at_cmd::<()>(self, r, msg) {
             Err(e) => e,
-            Ok(_) => unreachable!("throwErrorAt returned"),
+            Ok(()) => unreachable!("throwErrorAt returned"),
         }
     }
     fn log_warning_at(&mut self, r: &Syntax, msg: MessageData) -> Res<()> {

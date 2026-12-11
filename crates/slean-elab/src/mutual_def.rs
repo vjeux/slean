@@ -2271,7 +2271,7 @@ pub fn command_elab_mutual_def(
             is_example,
         )?;
         if ds.len() > 1 && crate::decl_modifiers::modifiers_is_nonrec(&modifiers) {
-            lean_calls::lean::elab::mutual_def::throw_error_at_command_elab_mutual_def(
+            crate::syntax::throw_error_at_cmd::<()>(
                 m,
                 &d,
                 text("invalid use of 'nonrec' modifier in 'mutual' block"),
@@ -2943,89 +2943,53 @@ pub fn elab_mutual_def_process_deriving(
                 use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
                 header.to_def_view_elab_header_data().decl_name().clone()
             };
-            let (body, _scope_body) = crate::scoped::scoped_monadic_fn::<
-                lean_types::monad::TermFamily,
-            >(0, move |m, _| {
-                (|| -> Result<()> {
-                    let dn = decl_name.clone();
-                    let (get, _scope_get) = crate::scoped::scoped_monadic_fn::<
-                        lean_types::monad::TermFamily,
-                    >(0, move |m, _| {
-                        lean_calls::lean::elab::mutual_def::get_const_info_at_process_deriving(
-                            m,
-                            dn.clone(),
-                        )
-                        .map(Value::into_obj)
-                        .map_err(|e| e.into_obj())
-                    });
-                    let info = lean_types::lean::declaration::ConstantInfo::from_obj(
-                        lean_calls::lean::elab::mutual_def::without_exporting_at_fill_holes(
-                            m,
-                            get.into_obj(),
-                            true,
-                        )?,
-                    );
-                    let (info2, dn2, dv) = (info.clone(), decl_name.clone(), dview.clone());
-                    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<
-                        lean_types::monad::TermFamily,
-                    >(2, move |m, args| {
-                        let xs = LArray::<Expr>::from_obj(
-                            args.into_iter().next().expect("the variables"),
-                        );
-                        let levels: Vec<lean_types::lean::level::Level> =
-                            lean_calls::lean::declaration::level_params(&info2)
-                                .iter()
-                                .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
-                                .collect();
-                        let decl = lean_calls::lean::expr::mk_app_n(
-                            lean_calls::lean::expr::mk_const(dn2.clone(), List::from_vec(levels)),
-                            &xs,
-                        );
-                        lean_calls::lean::elab::deriving::basic::process_def_deriving(
-                            m,
-                            dv.clone(),
-                            decl,
-                            false,
-                            LOption::none(),
-                        )
-                        .map_err(|e| e.into_obj())
-                    });
-                    let value = lean_calls::lean::declaration::value_bang(&info, false);
-                    lean_calls::lean::elab::mutual_def::lambda_telescope_at_process_deriving(
-                        m,
-                        value,
-                        k.into_obj(),
-                        false,
-                    )?;
-                    Ok(())
-                })()
-                .map(|_| lean_obj::Obj::boxed(0))
-                .map_err(|e| e.into_obj())
-            });
-            // `withLCtx {} {}`
-            let empty_lctx = lean_calls::lean::local_context::EMPTY.get().clone();
-            let (in_lctx, _scope_in_lctx) = crate::scoped::scoped_monadic_fn::<
-                lean_types::monad::TermFamily,
-            >(0, move |m, _| {
-                use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
-                let ctx = MetaContextApi::with_local_instances(
-                    MetaContextApi::with_lctx(m.inner().ctx().clone(), empty_lctx.clone()),
-                    LArray::new(),
-                );
-                let b = body.clone();
-                crate::term::term_elab_m::with_meta_ctx(m, &ctx, move |m| {
-                    Closure::from_obj(b.into_obj())
-                        .call(m, vec![])
-                        .map_err(Exception::from_obj)
-                })
-                .map_err(|e| e.into_obj())
-            });
+            // `withRef classStx <| withLogging <| withLCtx {} {} do ...`
             let cs = class_stx.clone();
-            crate::term::term_elab_m::with_ref(m, &cs, move |m| {
-                lean_calls::lean::elab::mutual_def::with_logging_at_process_deriving(
-                    m,
-                    in_lctx.into_obj(),
-                )
+            crate::term::term_elab_m::with_ref(m, &cs, |m| -> Result<()> {
+                let r = (|| -> Result<()> {
+                    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+                    let ctx = MetaContextApi::with_local_instances(
+                        MetaContextApi::with_lctx(
+                            m.inner().ctx().clone(),
+                            lean_calls::lean::local_context::EMPTY.get().clone(),
+                        ),
+                        LArray::new(),
+                    );
+                    crate::term::term_elab_m::with_meta_ctx(m, &ctx, |m| -> Result<()> {
+                        let info = slean_meta::imports::without_exporting(m.inner_mut(), |mm| {
+                            slean_meta::dicts::get_const_info_meta(mm, decl_name.clone())
+                        })?;
+                        let value = lean_calls::lean::declaration::value_bang(&info, false);
+                        let (tctx, xs, _) =
+                            crate::port_util::lambda_telescope_ctx(m.inner_mut(), value, false)?;
+                        crate::term::term_elab_m::with_meta_ctx(m, &tctx, |m| -> Result<()> {
+                            let levels: Vec<lean_types::lean::level::Level> =
+                                lean_calls::lean::declaration::level_params(&info)
+                                    .iter()
+                                    .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+                                    .collect();
+                            let decl = lean_calls::lean::expr::mk_app_n(
+                                lean_calls::lean::expr::mk_const(
+                                    decl_name.clone(),
+                                    List::from_vec(levels),
+                                ),
+                                &xs,
+                            );
+                            lean_calls::lean::elab::deriving::basic::process_def_deriving(
+                                m,
+                                dview.clone(),
+                                decl,
+                                false,
+                                LOption::none(),
+                            )?;
+                            Ok(())
+                        })
+                    })
+                })();
+                match r {
+                    Ok(()) => Ok(()),
+                    Err(ex) => crate::log_at::log_exception(m, ex),
+                }
             })?;
         }
     }

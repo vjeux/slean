@@ -1557,12 +1557,7 @@ fn invalid_init_modifiers<T>(
     let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
         "invalid initialization command, unexpected modifiers",
     ));
-    lean_calls::lean::elab::mutual_def::throw_error_at_command_elab_mutual_def(
-        m,
-        decl_modifiers,
-        msg,
-    )?;
-    unreachable!("throwErrorAt returned")
+    crate::syntax::throw_error_at_cmd(m, decl_modifiers, msg)
 }
 
 /// `initialize id : type ← doSeq`.
