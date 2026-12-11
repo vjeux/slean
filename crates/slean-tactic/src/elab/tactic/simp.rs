@@ -984,7 +984,7 @@ fn elab_simp_arg(
                 let r = resolve_simp_id_theorem_q(t.inner_mut(), &term)?;
                 return match r.view() {
                     ResolveSimpIdResultView::Expr { e } => {
-                        let name = orig::mk_fresh_id_at_elab_simp_arg(t)?;
+                        let name = slean_meta::basic::MetaOps::mk_fresh_id(meta(t));
                         let id = Origin::stx(name, arg.clone());
                         elab_decl_to_unfold_or_theorem(meta(t), index_config, &id, e, post, inv, kind)
                     }
@@ -1007,7 +1007,7 @@ fn elab_simp_arg(
                         Ok(ElabSimpArgResult::ext(ext1_q.clone(), ext2_q.clone()))
                     }
                     _ => {
-                        let name = orig::mk_fresh_id_at_elab_simp_arg(t)?;
+                        let name = slean_meta::basic::MetaOps::mk_fresh_id(meta(t));
                         let id = Origin::stx(name, arg.clone());
                         elab_simp_theorem(t.inner_mut(), index_config, &id, &term, post, inv)
                     }
@@ -1097,22 +1097,11 @@ pub fn elab_simp_args(
     if t.recover() {
         go(t)
     } else {
-        let out = std::rc::Rc::new(std::cell::RefCell::new(None));
-        let out2 = out.clone();
-        let go = std::cell::RefCell::new(Some(go));
-        let body = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
-            let go = go.borrow_mut().take().expect("run once");
-            match go(t) {
-                Ok(v) => {
-                    *out2.borrow_mut() = Some(v);
-                    Ok(Obj::boxed(0))
-                }
-                Err(e) => Err(e.into_obj()),
-            }
-        });
-        orig::without_err_to_sorry_at_elab_simp_args(t, body.into_obj())?;
-        let r = out.borrow_mut().take().expect("elabSimpArgs ran");
-        Ok(r)
+        // `Term.withoutErrToSorry` at `TacticM`: the term context with `errToSorry := false`.
+        use crate::runtime::TacticCtxOps;
+        use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+        let ctx = t.inner().ctx().clone().with_err_to_sorry(false);
+        t.with_term_ctx_tactic(&ctx, go)
     }
 }
 
@@ -1185,8 +1174,9 @@ fn elab_simp_args_body(
                     );
                 } else {
                     let (th, er) = (thms.clone(), to_erase.clone());
+                    // `SimpTheorems.erase` at `TacticM` (its `logWarning` is MetaM's, under the same ref).
                     thms = t.with_ref_tactic(r#ref, |t| {
-                        orig::simp_theorems_erase_at_elab_simp_args(t, th, er)
+                        slean_simp::simp_theorems::erase(meta(t), th, &er)
                     })?;
                 }
             }
@@ -1302,21 +1292,36 @@ pub fn elab_simp_locals(
     thms: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
     kind: SimpKind,
 ) -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
-    use lean_types::ProdApi as _;
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::declaration::ConstantInfoView;
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.inner().env().clone();
     let map2 = lean_calls::lean::environment::constants(env).map2().clone();
     let mut thms = thms;
-    for p in orig::persistent_hash_map_to_list_at_elab_simp_locals(&map2).iter() {
-        let (name, ci) = (p.fst().clone(), p.snd().clone());
+    // `map₂.toList`: `foldl (fun ps k v => (k, v) :: ps) []`, so the fold's order reversed.
+    let mut entries: Vec<(Name, lean_types::lean::declaration::ConstantInfo)> = {
+        use lean_containers::PersistentHashMapExt as _;
+        use lean_obj::Value as _;
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            Name,
+            lean_types::lean::declaration::ConstantInfo,
+        >::cast_ref(&map2)
+        .foldl(Vec::new(), |mut v, k, c| {
+            v.push((k.clone(), c.clone()));
+            v
+        })
+    };
+    entries.reverse();
+    for (name, ci) in entries {
         if lean_calls::lean::data::name::is_internal_detail(name.clone())
             && !lean_calls::lean::private_name::is_private_name(&name)
         {
             continue;
         }
-        if orig::is_instance_reducible_at_elab_simp_locals(m, name.clone())? {
+        if lean_calls::lean::reducibility_attrs::is_instance_reducible_core(
+            m.inner().env().clone(),
+            name.clone(),
+        ) {
             continue;
         }
         if let ConstantInfoView::DefnInfo { .. } = ci.view() {
