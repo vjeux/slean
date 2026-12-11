@@ -955,37 +955,37 @@ Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr = bv_decide::reflect::basic
 Lean.Meta.Tactic.BVDecide.Normalize.addDefaultTypeAnalysisLemmas = bv_decide::normalize::type_analysis::entry_add_default_type_analysis_lemmas
 Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas = bv_decide::normalize::int_to_bit_vec::entry_add_int_to_bit_vec_lemmas
 # Batch U (kernel-perf): AlphaShareBuilder's and AlphaShareCommon's dummy keys and the MonadShareCommon instances.
-# pending: _private.Lean.Meta.Sym.AlphaShareBuilder.0.Lean.Meta.Sym.Internal.dummy = alpha_share_builder::dummy
-# pending: _private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy = alpha_share_common_safe::dummy
-# pending: Lean.Meta.Sym.Internal.instMonadShareCommonSymM = alpha_share_builder::inst_monad_share_common_sym_m
-# pending: Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM = alpha_share_builder::inst_monad_share_common_alpha_share_builder_m
+_private.Lean.Meta.Sym.AlphaShareBuilder.0.Lean.Meta.Sym.Internal.dummy = alpha_share_builder::dummy
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy = alpha_share_common_safe::dummy
+Lean.Meta.Sym.Internal.instMonadShareCommonSymM = alpha_share_builder::inst_monad_share_common_sym_m
+Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM = alpha_share_builder::inst_monad_share_common_alpha_share_builder_m
 # Batch U (kernel-perf): SymM's registerSymExtension.
-# pending: Lean.Meta.Sym.registerSymExtension = sym_m::entry_register_sym_extension
-# pending: _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.registerSymExtension.unsafe_1 = sym_m::entry_register_sym_extension_unsafe_1
+Lean.Meta.Sym.registerSymExtension = sym_m::entry_register_sym_extension
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.registerSymExtension.unsafe_1 = sym_m::entry_register_sym_extension_unsafe_1
 # Batch U (kernel-perf): BVDecide External's runInterruptible (the solver process, polled).
-# pending: Lean.Meta.Tactic.BVDecide.External.runInterruptible = bv_decide::external::entry_run_interruptible
-# pending: Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0 = bv_decide::external::entry_run_interruptible_read
-# pending: Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_1 = bv_decide::external::entry_run_interruptible_read
+Lean.Meta.Tactic.BVDecide.External.runInterruptible = bv_decide::external::entry_run_interruptible
+Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0 = bv_decide::external::entry_run_interruptible_lam_0
+Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_1 = bv_decide::external::entry_run_interruptible_lam_1
 # Batch U (kernel-perf): BVDecide Prover.Basic's closeWithBVReflection and UnsatProver.map.
-# pending: Lean.Meta.Tactic.BVDecide.closeWithBVReflection = bv_decide::prover::basic::entry_close_with_bv_reflection
-# pending: Lean.Meta.Tactic.BVDecide.UnsatProver.map = bv_decide::prover::basic::entry_unsat_prover_map
+Lean.Meta.Tactic.BVDecide.closeWithBVReflection = bv_decide::prover::basic::entry_close_with_bv_reflection
+Lean.Meta.Tactic.BVDecide.UnsatProver.map = bv_decide::prover::basic::entry_unsat_prover_map
 # Batch U (kernel-perf): BVDecide LRAT.Cert's runExternal.
-# pending: Lean.Meta.Tactic.BVDecide.runExternal = bv_decide::lrat::cert::entry_run_external
+Lean.Meta.Tactic.BVDecide.runExternal = bv_decide::lrat::cert::entry_run_external
 # Batch U (kernel-perf): BVDecide Prover.Bitblast's lratBitblaster.
-# pending: Lean.Meta.Tactic.BVDecide.lratBitblaster = bv_decide::prover::bitblast::entry_lrat_bitblaster
-# pending: _private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl = bv_decide::prover::bitblast::entry_mk_aux_decl
+Lean.Meta.Tactic.BVDecide.lratBitblaster = bv_decide::prover::bitblast::entry_lrat_bitblaster
+_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl = bv_decide::prover::bitblast::entry_mk_aux_decl
 # Batch U (kernel-perf): BVDecide Cegar.Basic's TheoryState.new, the cache resets and CegarM.run.
-# pending: _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new = bv_decide::prover::cegar::basic::entry_theory_state_new
-# pending: Lean.Meta.Tactic.BVDecide.CegarM.modifyTheoryState = bv_decide::prover::cegar::basic::entry_modify_theory_state
-# pending: Lean.Meta.Tactic.BVDecide.CegarM.clearCaches = bv_decide::prover::cegar::basic::entry_clear_caches
-# pending: Lean.Meta.Tactic.BVDecide.CegarM.takePreProcessCaches = bv_decide::prover::cegar::basic::entry_take_pre_process_caches
-# pending: Lean.Meta.Tactic.BVDecide.CegarM.run = bv_decide::prover::cegar::basic::entry_cegar_m_run
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new = bv_decide::prover::cegar::basic::entry_theory_state_new
+Lean.Meta.Tactic.BVDecide.CegarM.modifyTheoryState = bv_decide::prover::cegar::basic::entry_modify_theory_state
+Lean.Meta.Tactic.BVDecide.CegarM.clearCaches = bv_decide::prover::cegar::basic::entry_clear_caches
+Lean.Meta.Tactic.BVDecide.CegarM.takePreProcessCaches = bv_decide::prover::cegar::basic::entry_take_pre_process_caches
+Lean.Meta.Tactic.BVDecide.CegarM.run = bv_decide::prover::cegar::basic::entry_cegar_m_run
 # Batch U (kernel-perf): Sym.Simp.Theorems' mkSymSimpExt (the descriptor of exported closures).
-# pending: Lean.Meta.Sym.Simp.mkSymSimpExt = simp::theorems::entry_mk_sym_simp_ext
-# pending: Lean.Meta.Sym.Simp.mkSymSimpExt._lam_0 = simp::theorems::entry_mk_sym_simp_ext_lam_0
-# pending: Lean.Meta.Sym.Simp.mkSymSimpExt._lam_1 = simp::theorems::entry_mk_sym_simp_ext_lam_1
+Lean.Meta.Sym.Simp.mkSymSimpExt = simp::theorems::entry_mk_sym_simp_ext
+Lean.Meta.Sym.Simp.mkSymSimpExt._lam_0 = simp::theorems::entry_mk_sym_simp_ext_lam_0
+Lean.Meta.Sym.Simp.mkSymSimpExt._lam_1 = simp::theorems::entry_mk_sym_simp_ext_lam_1
 # Batch U (kernel-perf): Sym.Simp.Attr's registerSymSimpAttr (mkSymSimpAttr waits for handle glue on AttrM lambdas).
-# pending: Lean.Meta.Sym.Simp.registerSymSimpAttr = simp::attr::entry_register_sym_simp_attr
+Lean.Meta.Sym.Simp.registerSymSimpAttr = simp::attr::entry_register_sym_simp_attr
 # Batch U (kernel-perf): Sym.InferType's uncached inferType and getLevel.
-# pending: _private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.inferTypeWithoutCache = infer_type::infer_type_without_cache
-# pending: _private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.getLevelWithoutCache = infer_type::get_level_without_cache
+_private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.inferTypeWithoutCache = infer_type::infer_type_without_cache
+_private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.getLevelWithoutCache = infer_type::get_level_without_cache
