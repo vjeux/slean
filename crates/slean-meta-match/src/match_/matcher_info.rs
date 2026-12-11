@@ -338,16 +338,19 @@ pub mod generic {
     use slean_data::monad::Dict;
 
     /// `return f (← getEnv)`.
+    /// `f` gets `x` (the continuation's Lean value, spec 003 FR13) and the environment.
     fn with_env(
         inst_monad: &Monad<Obj>,
         inst_env: &MonadEnv<Obj>,
-        f: impl Fn(Environment) -> Obj + 'static,
+        x: Obj,
+        f: fn(&Obj, &Environment) -> Obj,
     ) -> Obj {
-        let d = std::rc::Rc::new(Dict::new(inst_monad));
-        let d2 = d.clone();
-        d.bind(inst_env.get_env().clone(), move |env| {
-            d2.pure(f(Environment::from_obj(env)))
-        })
+        let d = Dict::new(inst_monad);
+        d.bind_with(
+            inst_env.get_env().clone(),
+            vec![d.inst(), x],
+            move |c, env| Dict::of(&c[0]).pure(f(&c[1], &Environment::from_obj(env))),
+        )
     }
 
     /// `getMatcherInfo? declName`: `return getMatcherInfoCore? (← getEnv) declName`.
@@ -356,22 +359,23 @@ pub mod generic {
         inst_env: MonadEnv<Obj>,
         decl_name: Name,
     ) -> Obj {
-        with_env(&inst_monad, &inst_env, move |env| {
-            lean_types::Option::from_option(get_matcher_info_core_q(&env, &decl_name)).into_obj()
+        with_env(&inst_monad, &inst_env, decl_name.into_obj(), |n, env| {
+            lean_types::Option::from_option(get_matcher_info_core_q(env, Name::cast_ref(n)))
+                .into_obj()
         })
     }
 
     /// `isMatcher declName`: `return isMatcherCore (← getEnv) declName`.
     pub fn is_matcher(inst_monad: Monad<Obj>, inst_env: MonadEnv<Obj>, decl_name: Name) -> Obj {
-        with_env(&inst_monad, &inst_env, move |env| {
-            Obj::boxed(is_matcher_core(&env, &decl_name) as usize)
+        with_env(&inst_monad, &inst_env, decl_name.into_obj(), |n, env| {
+            Obj::boxed(is_matcher_core(env, Name::cast_ref(n)) as usize)
         })
     }
 
     /// `isMatcherApp e`: `return isMatcherAppCore (← getEnv) e`.
     pub fn is_matcher_app(inst_monad: Monad<Obj>, inst_env: MonadEnv<Obj>, e: Expr) -> Obj {
-        with_env(&inst_monad, &inst_env, move |env| {
-            Obj::boxed(is_matcher_app_core(&env, &e) as usize)
+        with_env(&inst_monad, &inst_env, e.into_obj(), |e, env| {
+            Obj::boxed(is_matcher_app_core(env, Expr::cast_ref(e)) as usize)
         })
     }
 
@@ -381,8 +385,8 @@ pub mod generic {
         inst_env: MonadEnv<Obj>,
         decl_name: Name,
     ) -> Obj {
-        with_env(&inst_monad, &inst_env, move |env| {
-            Obj::boxed(is_matcher_like_core(&env, &decl_name) as usize)
+        with_env(&inst_monad, &inst_env, decl_name.into_obj(), |n, env| {
+            Obj::boxed(is_matcher_like_core(env, Name::cast_ref(n)) as usize)
         })
     }
 

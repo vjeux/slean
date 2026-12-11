@@ -153,11 +153,12 @@ pub mod generic {
     use super::*;
     use lean_obj::{Obj, Value};
     use lean_types::init::prelude::Monad;
+    use lean_types::init::prelude::Name;
     use lean_types::lean::declaration::ConstantInfo;
     use lean_types::lean::environment::{LeanEnvironment, MonadEnv, MonadEnvApi};
     use lean_types::lean::exception::MonadError;
+    use lean_types::lean::level::Level;
     use slean_data::monad::Dict;
-    use std::rc::Rc;
 
     fn none() -> Obj {
         lean_types::Option::<Obj>::none().into_obj()
@@ -197,140 +198,180 @@ pub mod generic {
         e: Expr,
         also_cases_on: bool,
     ) -> Obj {
-        let d = Rc::new(Dict::new(&inst_monad));
+        let d = Dict::new(&inst_monad);
         if !is_app(&e) {
             return d.pure(none());
         }
         let ExprView::Const { decl_name, us } = get_app_fn(&e).view() else {
             return d.pure(none());
         };
-        let decl_name = decl_name.clone();
-        let us: Vec<_> = us.iter().cloned().collect();
-        let get_env = inst_env.get_env().clone();
-        let d2 = d.clone();
+        let us: Vec<Level> = us.iter().cloned().collect();
+        let caps = vec![
+            d.inst(),
+            inst_env.as_obj().clone(),
+            inst_error.into_obj(),
+            e.clone().into_obj(),
+            decl_name.clone().into_obj(),
+            LArray::from_vec(us).into_obj(),
+        ];
         // `if let some info ← getMatcherInfo? declName then …`
-        d.bind(get_env.clone(), move |env| {
-            let env = LeanEnvironment::from_obj(env);
-            let args = get_app_args(&e);
-            if let Some(info) = get_matcher_info_core_q(&env, &decl_name) {
-                let r = of_matcher(&decl_name, &us, info, &args);
-                return d2.pure(lean_types::Option::from_option(r).into_obj());
-            }
-            // `if alsoCasesOn && isCasesOnRecursor (← getEnv) declName then …`
-            let (d3, decl_name, us, args) = (d2.clone(), decl_name.clone(), us.clone(), args.clone());
-            let (inst_monad, inst_env, inst_error) =
-                (inst_monad.clone(), inst_env.clone(), inst_error.clone());
-            d2.bind(get_env.clone(), move |env| {
-                let env = LeanEnvironment::from_obj(env);
-                if !(also_cases_on
-                    && lean_calls::lean::aux_recursor::is_cases_on_recursor(env, decl_name.clone()))
-                {
-                    return d3.pure(none());
+        d.bind_with(inst_env.get_env().clone(), caps, move |c, env| {
+            after_matcher_info(c, env, also_cases_on)
+        })
+    }
+
+    /// The continuations' captures: `[Monad, MonadEnv, MonadError, e, declName, us]`, then the
+    /// application's arguments.
+    fn caps_decl_name(c: &[Obj]) -> &Name {
+        Name::cast_ref(&c[4])
+    }
+    fn caps_us(c: &[Obj]) -> Vec<Level> {
+        LArray::<Level>::cast_ref(&c[5]).iter().cloned().collect()
+    }
+
+    fn after_matcher_info(c: &[Obj], env: Obj, also_cases_on: bool) -> Obj {
+        let d = Dict::of(&c[0]);
+        let env = LeanEnvironment::from_obj(env);
+        let args = get_app_args(Expr::cast_ref(&c[3]));
+        let decl_name = caps_decl_name(c);
+        if let Some(info) = get_matcher_info_core_q(&env, decl_name) {
+            let r = of_matcher(decl_name, &caps_us(c), info, &args);
+            return d.pure(lean_types::Option::from_option(r).into_obj());
+        }
+        // `if alsoCasesOn && isCasesOnRecursor (← getEnv) declName then …`
+        let get_env = MonadEnv::<Obj>::cast_ref(&c[1]).get_env().clone();
+        let mut caps = c.to_vec();
+        caps.push(LArray::from_vec(args).into_obj());
+        d.bind_with(get_env, caps, move |c, env| {
+            after_cases_on_check(c, env, also_cases_on)
+        })
+    }
+
+    fn after_cases_on_check(c: &[Obj], env: Obj, also_cases_on: bool) -> Obj {
+        let d = Dict::of(&c[0]);
+        let env = LeanEnvironment::from_obj(env);
+        let decl_name = caps_decl_name(c);
+        if !(also_cases_on
+            && lean_calls::lean::aux_recursor::is_cases_on_recursor(env, decl_name.clone()))
+        {
+            return d.pure(none());
+        }
+        let get_info = lean_calls::lean::monad_env::get_const_info::<Obj>(
+            Value::from_obj(c[0].clone()),
+            Value::from_obj(c[1].clone()),
+            Value::from_obj(c[2].clone()),
+            name_get_prefix(decl_name),
+        );
+        d.bind_with(get_info, c.to_vec(), after_ind_info)
+    }
+
+    fn after_ind_info(c: &[Obj], ci: Obj) -> Obj {
+        let d = Dict::of(&c[0]);
+        let ci = ConstantInfo::from_obj(ci);
+        let ConstantInfoView::InductInfo { val: info } = ci.view() else {
+            return d.pure(none());
+        };
+        let args: Vec<Expr> = LArray::<Expr>::cast_ref(&c[6]).iter().cloned().collect();
+        let us = caps_us(c);
+        let np = small(info.num_params());
+        let ni = small(info.num_indices());
+        let ctors: Vec<Obj> = info.ctors().iter().map(|n| n.clone().into_obj()).collect();
+        let nc = ctors.len();
+        if args.len() < np + 1 + ni + 1 + nc {
+            return d.pure(none());
+        }
+        let params = slice(&args, 0, np);
+        let motive = args.get(np).cloned().unwrap_or_else(default_expr);
+        let discrs = slice(&args, np + 1, np + 1 + ni + 1);
+        let discr_infos = LArray::replicate(ni + 1, DiscrInfo::mk(lean_types::Option::none()));
+        let alts = slice(&args, np + 1 + ni + 1, np + 1 + ni + 1 + nc);
+        let remaining = slice(&args, np + 1 + ni + 1 + nc, args.len());
+        let u_elim_pos: lean_types::Option<Nat> =
+            if info.to_constant_val().level_params().len() == us.len() {
+                lean_types::Option::none()
+            } else {
+                lean_types::Option::some(Nat::small(0))
+            };
+        // `info.ctors.toArray.mapM fun ctor => …`, in order.
+        let folded = d.fold_with(
+            LArray::from_vec(ctors),
+            0,
+            LArray::<AltParamInfo>::new().into_obj(),
+            vec![c[1].clone(), c[2].clone()],
+            ctor_alt_info,
+        );
+        let caps = vec![
+            c[0].clone(),
+            c[4].clone(),
+            c[5].clone(),
+            params.into_obj(),
+            motive.into_obj(),
+            discrs.into_obj(),
+            alts.into_obj(),
+            remaining.into_obj(),
+            u_elim_pos.into_obj(),
+            discr_infos.into_obj(),
+        ];
+        d.bind_with(folded, caps, |c, alt_infos| {
+            let params = LArray::<Expr>::cast_ref(&c[3]).clone();
+            let discrs = LArray::<Expr>::cast_ref(&c[5]).clone();
+            let mi = MatcherInfo::mk(
+                Nat::small(params.len()),
+                Nat::small(discrs.len()),
+                LArray::from_obj(alt_infos),
+                Value::from_obj(c[8].clone()),
+                Value::from_obj(c[9].clone()),
+                overlaps_empty(),
+            );
+            Dict::of(&c[0]).pure(
+                lean_types::Option::some(MatcherApp::mk(
+                    mi,
+                    Name::cast_ref(&c[1]).clone(),
+                    LArray::<Level>::cast_ref(&c[2]).clone(),
+                    params,
+                    Expr::cast_ref(&c[4]).clone(),
+                    discrs,
+                    LArray::<Expr>::cast_ref(&c[6]).clone(),
+                    LArray::<Expr>::cast_ref(&c[7]).clone(),
+                ))
+                .into_obj(),
+            )
+        })
+    }
+
+    /// `fun ctor => do let .ctorInfo info ← getConstInfo ctor | panic! …; return { numFields … }`,
+    /// appended to the accumulator (captures `[MonadEnv, MonadError]`).
+    fn ctor_alt_info(d: &Dict, caps: &[Obj], acc: Obj, ctor: &Obj) -> Obj {
+        let get = lean_calls::lean::monad_env::get_const_info::<Obj>(
+            Value::from_obj(d.inst()),
+            Value::from_obj(caps[0].clone()),
+            Value::from_obj(caps[1].clone()),
+            Name::cast_ref(ctor).clone(),
+        );
+        d.bind_with(get, vec![d.inst(), acc], |c, ci| {
+            let mut acc: Vec<AltParamInfo> = vec_of_array(&LArray::from_obj(c[1].clone()));
+            let ci = ConstantInfo::from_obj(ci);
+            let alt = match ci.view() {
+                ConstantInfoView::CtorInfo { val } => {
+                    AltParamInfo::mk(val.num_fields().clone(), Nat::small(0), false)
                 }
-                let ind_name = name_get_prefix(&decl_name);
-                let get_info = lean_calls::lean::monad_env::get_const_info::<Obj>(
-                    inst_monad.clone(),
-                    inst_env.clone(),
-                    inst_error.clone(),
-                    ind_name,
-                );
-                let (d4, decl_name, us, args) = (d3.clone(), decl_name.clone(), us.clone(), args.clone());
-                let (inst_monad, inst_env, inst_error) =
-                    (inst_monad.clone(), inst_env.clone(), inst_error.clone());
-                d3.bind(get_info, move |ci| {
-                    let ci = ConstantInfo::from_obj(ci);
-                    let ConstantInfoView::InductInfo { val: info } = ci.view() else {
-                        return d4.pure(none());
-                    };
-                    let info = info.clone();
-                    let np = small(info.num_params());
-                    let ni = small(info.num_indices());
-                    let ctors: Vec<lean_types::init::prelude::Name> = info.ctors().iter().cloned().collect();
-                    let nc = ctors.len();
-                    if args.len() < np + 1 + ni + 1 + nc {
-                        return d4.pure(none());
-                    }
-                    let params = slice(&args, 0, np);
-                    let motive = args.get(np).cloned().unwrap_or_else(default_expr);
-                    let discrs = slice(&args, np + 1, np + 1 + ni + 1);
-                    let discr_infos =
-                        LArray::replicate(ni + 1, DiscrInfo::mk(lean_types::Option::none()));
-                    let alts = slice(&args, np + 1 + ni + 1, np + 1 + ni + 1 + nc);
-                    let remaining = slice(&args, np + 1 + ni + 1 + nc, args.len());
-                    let u_elim_pos = if info.to_constant_val().level_params().len() == us.len() {
-                        lean_types::Option::none()
-                    } else {
-                        lean_types::Option::some(Nat::small(0))
-                    };
-                    // `info.ctors.toArray.mapM fun ctor => …`, in order.
-                    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &lean_types::init::prelude::Name) -> Obj> = {
-                        let (inst_monad, inst_env, inst_error) =
-                            (inst_monad.clone(), inst_env.clone(), inst_error.clone());
-                        Rc::new(move |d: &Rc<Dict>, acc: Obj, ctor: &lean_types::init::prelude::Name| {
-                            let get = lean_calls::lean::monad_env::get_const_info::<Obj>(
-                                inst_monad.clone(),
-                                inst_env.clone(),
-                                inst_error.clone(),
-                                ctor.clone(),
-                            );
-                            let d2 = d.clone();
-                            d.bind(get, move |ci| {
-                                let mut acc: Vec<AltParamInfo> = vec_of_array(&LArray::from_obj(acc.clone()));
-                                let ci = ConstantInfo::from_obj(ci);
-                                let alt = match ci.view() {
-                                    ConstantInfoView::CtorInfo { val } => AltParamInfo::mk(
-                                        val.num_fields().clone(),
-                                        Nat::small(0),
-                                        false,
-                                    ),
-                                    _ => {
-                                        // `panic! "expected constructor"`, then `pure default`.
-                                        let inst: lean_types::init::prelude::Inhabited<Obj> =
-                                            Value::from_obj(Obj::boxed(0));
-                                        let _: Obj = lean_calls::init::util::panic_with_pos_with_decl(
-                                            &inst,
-                                            &lean_obj::LString::new("Lean.Meta.Match.MatcherApp.Basic"),
-                                            &lean_obj::LString::new("Lean.Meta.matchMatcherApp?"),
-                                            Nat::small(62),
-                                            Nat::small(53),
-                                            &lean_obj::LString::new("expected constructor"),
-                                        );
-                                        AltParamInfo::mk(Nat::small(0), Nat::small(0), false)
-                                    }
-                                };
-                                acc.push(alt);
-                                d2.pure(LArray::from_vec(acc).into_obj())
-                            })
-                        })
-                    };
-                    let (decl_name, us) = (decl_name.clone(), us.clone());
-                    let d5 = d4.clone();
-                    let folded = d4.fold(Rc::new(ctors), 0, LArray::<AltParamInfo>::new().into_obj(), step);
-                    d4.bind(folded, move |alt_infos| {
-                        let mi = MatcherInfo::mk(
-                            Nat::small(params.len()),
-                            Nat::small(discrs.len()),
-                            LArray::from_obj(alt_infos),
-                            u_elim_pos.clone(),
-                            discr_infos.clone(),
-                            overlaps_empty(),
-                        );
-                        d5.pure(
-                            lean_types::Option::some(MatcherApp::mk(
-                                mi,
-                                decl_name.clone(),
-                                LArray::from_vec(us.clone()),
-                                params.clone(),
-                                motive.clone(),
-                                discrs.clone(),
-                                alts.clone(),
-                                remaining.clone(),
-                            ))
-                            .into_obj(),
-                        )
-                    })
-                })
-            })
+                _ => {
+                    // `panic! "expected constructor"`, then `pure default`.
+                    let inst: lean_types::init::prelude::Inhabited<Obj> =
+                        Value::from_obj(Obj::boxed(0));
+                    let _: Obj = lean_calls::init::util::panic_with_pos_with_decl(
+                        &inst,
+                        &lean_obj::LString::new("Lean.Meta.Match.MatcherApp.Basic"),
+                        &lean_obj::LString::new("Lean.Meta.matchMatcherApp?"),
+                        Nat::small(62),
+                        Nat::small(53),
+                        &lean_obj::LString::new("expected constructor"),
+                    );
+                    AltParamInfo::mk(Nat::small(0), Nat::small(0), false)
+                }
+            };
+            acc.push(alt);
+            Dict::of(&c[0]).pure(LArray::from_vec(acc).into_obj())
         })
     }
 }

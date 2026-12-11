@@ -168,26 +168,29 @@ fn set_status_global(env: LeanEnvironment, n: Name, s: ReducibilityStatus) -> Le
 fn status_obj(s: ReducibilityStatus) -> Obj {
     Status::new(s).into_obj()
 }
+/// `return f (← getEnv)`: `f` gets `n` (the continuation's Lean value, spec 003 FR13).
 fn with_env(
     monad: &Monad<Obj>,
     menv: &MonadEnv<Obj>,
-    f: impl Fn(LeanEnvironment) -> Obj + 'static,
+    n: Name,
+    f: impl Fn(&Name, &LeanEnvironment) -> Obj + Send + Sync + 'static,
 ) -> Obj {
     let d = Dict::new(monad);
-    let k = d.clone();
-    d.bind(menv.get_env().clone(), move |e| {
-        k.pure(f(LeanEnvironment::from_obj(e)))
-    })
+    d.bind_with(
+        menv.get_env().clone(),
+        vec![d.inst(), n.into_obj()],
+        move |c, e| Dict::of(&c[0]).pure(f(Name::cast_ref(&c[1]), &LeanEnvironment::from_obj(e))),
+    )
 }
 /// `getReducibilityStatus declName`.
 pub fn get_reducibility_status(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    with_env(&monad, &menv, move |env| {
-        status_obj(get_reducibility_status_core(&env, &n))
+    with_env(&monad, &menv, n, |n, env| {
+        status_obj(get_reducibility_status_core(env, n))
     })
 }
 fn status_is(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name, s: ReducibilityStatus) -> Obj {
-    with_env(&monad, &menv, move |env| {
-        Obj::boxed((get_reducibility_status_core(&env, &n) == s) as usize)
+    with_env(&monad, &menv, n, move |n, env| {
+        Obj::boxed((get_reducibility_status_core(env, n) == s) as usize)
     })
 }
 /// `isReducible declName`.

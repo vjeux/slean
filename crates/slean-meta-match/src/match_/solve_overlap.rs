@@ -230,4 +230,38 @@ pub mod exports {
     pub fn solve_overlap(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<()> {
         super::solve_overlap(m, &mvar_id)
     }
+
+    /// `injectionAnyCandidate? type`.
+    pub fn injection_any_candidate_q_e(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+    ) -> R<lean_types::Option<lean_types::Prod<Expr, Expr>>> {
+        let r = super::injection_any_candidate_q(m, &ty)?;
+        Ok(lean_types::Option::from_option(
+            r.map(|(l, r)| lean_types::Prod::new(l, r)),
+        ))
+    }
+    /// `injectionAny mvarId forbidden`.
+    pub fn injection_any_e(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        forbidden: TreeSet<FVarId>,
+    ) -> R<lean_types::lean::meta::r#match::solve_overlap::InjectionAnyResult> {
+        use lean_types::lean::meta::r#match::solve_overlap::{
+            InjectionAnyResult as L, InjectionAnyResultApi,
+        };
+        Ok(match super::injection_any(m, &mvar_id, &forbidden)? {
+            InjectionAnyResult::Solved => L::solved(),
+            InjectionAnyResult::Failed => L::failed(),
+            InjectionAnyResult::Subgoal(f, g) => L::subgoal(f, g),
+        })
+    }
+    /// `solveOverlap.loop mvarId forbidden`.
+    pub fn solve_overlap_loop_e(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        forbidden: TreeSet<FVarId>,
+    ) -> R<()> {
+        super::solve_overlap_loop(m, mvar_id, forbidden)
+    }
 }

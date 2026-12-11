@@ -140,7 +140,6 @@ pub mod hover {
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
     use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi};
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use std::rc::Rc;
 
     lean_obj::import! {
         /// `withExprHover`'s `fun _ => pure docString`, over the doc string.
@@ -221,24 +220,35 @@ pub mod hover {
         mk_doc_string_q: lean_types::Option<Obj>,
         explicit: bool,
     ) -> Obj {
-        let d = Rc::new(crate::monad::Dict::new(&inst_monad));
-        let k = move |lctx: Obj| {
+        let d = crate::monad::Dict::new(&inst_monad);
+        // The continuation's Lean values are its captures (spec 003 FR13).
+        let caps = vec![
+            fmt.into_obj(),
+            expr.into_obj(),
+            location_q.into_obj(),
+            doc_string_q.into_obj(),
+            mk_doc_string_q.into_obj(),
+        ];
+        fn k(c: &[Obj], lctx: Obj, explicit: bool) -> Obj {
             with_expr_hover(
-                fmt.clone(),
-                expr.clone(),
+                Value::from_obj(c[0].clone()),
+                Value::from_obj(c[1].clone()),
                 LocalContext::from_obj(lctx),
-                location_q.clone(),
-                doc_string_q.clone(),
-                mk_doc_string_q.clone(),
+                Value::from_obj(c[2].clone()),
+                Value::from_obj(c[3].clone()),
+                Value::from_obj(c[4].clone()),
                 explicit,
             )
             .into_obj()
-        };
+        }
         match lctx_q.get() {
-            Some(lctx) => d.pure(k(lctx.clone().into_obj())),
+            Some(lctx) => d.pure(k(&caps, lctx.clone().into_obj(), explicit)),
             None => {
-                let d2 = d.clone();
-                d.bind(inst_lctx.get_l_ctx().clone(), move |lctx| d2.pure(k(lctx)))
+                let mut caps = caps;
+                caps.push(d.inst());
+                d.bind_with(inst_lctx.get_l_ctx().clone(), caps, move |c, lctx| {
+                    crate::monad::Dict::of(&c[5]).pure(k(c, lctx, explicit))
+                })
             }
         }
     }
@@ -252,22 +262,23 @@ pub mod hover {
         inst_opts: lean_types::lean::data::options::MonadOptions<Obj>,
         msg: MessageData,
     ) -> Obj {
+        use crate::monad::Dict;
         use lean_types::lean::data::options::MonadOptionsApi;
-        let d = Rc::new(crate::monad::Dict::new(&inst_monad));
-        let (d2, d3) = (d.clone(), d.clone());
+        let d = Dict::new(&inst_monad);
         let get_opts = inst_opts.get_options_unrestricted().clone();
-        d.bind(inst_env.get_env().clone(), move |env| {
+        let caps = vec![d.inst(), get_opts, msg.into_obj()];
+        d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
             let env =
                 lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false);
-            let (d3, msg) = (d3.clone(), msg.clone());
-            d2.bind(get_opts.clone(), move |opts| {
-                d3.pure(
+            let caps = vec![c[0].clone(), env.into_obj(), c[2].clone()];
+            Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, opts| {
+                Dict::of(&c[0]).pure(
                     with_context(
-                        env.clone(),
+                        Value::from_obj(c[1].clone()),
                         mctx_empty(),
                         lean_calls::lean::local_context::EMPTY.get().clone(),
                         Value::from_obj(opts),
-                        msg.clone(),
+                        MessageData::cast_ref(&c[2]).clone(),
                     )
                     .into_obj(),
                 )
@@ -285,30 +296,36 @@ pub mod hover {
         inst_opts: lean_types::lean::data::options::MonadOptions<Obj>,
         msg: MessageData,
     ) -> Obj {
+        use crate::monad::Dict;
         use lean_types::lean::data::options::MonadOptionsApi;
-        let d = Rc::new(crate::monad::Dict::new(&inst_monad));
-        let get_mctx = inst_mctx.get_m_ctx().clone();
-        let get_lctx = inst_lctx.get_l_ctx().clone();
-        let get_opts = inst_opts.get_options_unrestricted().clone();
-        let d1 = d.clone();
-        d.bind(inst_env.get_env().clone(), move |env| {
+        let d = Dict::new(&inst_monad);
+        // Captures: `[Monad, getMCtx, getLCtx, getOptions, msg]`, then each step's result.
+        let caps = vec![
+            d.inst(),
+            inst_mctx.get_m_ctx().clone(),
+            inst_lctx.get_l_ctx().clone(),
+            inst_opts.get_options_unrestricted().clone(),
+            msg.into_obj(),
+        ];
+        d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
             let env =
                 lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false);
-            let (d2, get_lctx, get_opts, msg) =
-                (d1.clone(), get_lctx.clone(), get_opts.clone(), msg.clone());
-            d1.bind(get_mctx.clone(), move |mctx| {
-                let (d3, env, get_opts, msg) =
-                    (d2.clone(), env.clone(), get_opts.clone(), msg.clone());
-                d2.bind(get_lctx.clone(), move |lctx| {
-                    let (d4, env, mctx, msg) = (d3.clone(), env.clone(), mctx.clone(), msg.clone());
-                    d3.bind(get_opts.clone(), move |opts| {
-                        d4.pure(
+            let mut caps = c.to_vec();
+            caps.push(env.into_obj());
+            Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, mctx| {
+                let mut caps = c.to_vec();
+                caps.push(mctx);
+                Dict::of(&c[0]).bind_with(c[2].clone(), caps, |c, lctx| {
+                    let mut caps = c.to_vec();
+                    caps.push(lctx);
+                    Dict::of(&c[0]).bind_with(c[3].clone(), caps, |c, opts| {
+                        Dict::of(&c[0]).pure(
                             with_context(
-                                env.clone(),
-                                Value::from_obj(mctx.clone()),
-                                Value::from_obj(lctx.clone()),
+                                Value::from_obj(c[5].clone()),
+                                Value::from_obj(c[6].clone()),
+                                Value::from_obj(c[7].clone()),
                                 Value::from_obj(opts),
-                                msg.clone(),
+                                MessageData::cast_ref(&c[4]).clone(),
                             )
                             .into_obj(),
                         )

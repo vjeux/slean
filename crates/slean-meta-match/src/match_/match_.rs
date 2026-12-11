@@ -159,6 +159,37 @@ fn check_num_patterns(m: &mut MetaM<'_>, num_discrs: usize, lhss: &[AltLHS]) -> 
     Ok(())
 }
 
+/// `withEqs.go i hs`.
+fn with_eqs_go<T>(
+    m: &mut MetaM<'_>,
+    i: usize,
+    lhs: &[Expr],
+    rhs: &[Expr],
+    discr_infos: &LArray<DiscrInfo>,
+    hs: Vec<Expr>,
+    k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
+) -> R<T> {
+    if i < lhs.len() {
+        let h_name = discr_infos.get(i).and_then(|d| d.h_name_q().get().cloned());
+        if let Some(h_name) = h_name {
+            let ty = mk_eq_heq(
+                m,
+                lhs[i].clone(),
+                rhs.get(i).cloned().unwrap_or_else(default_expr),
+            )?;
+            with_local_decl_d(m, h_name, ty, |m, h| {
+                let mut hs = hs;
+                hs.push(h);
+                with_eqs_go(m, i + 1, lhs, rhs, discr_infos, hs, k)
+            })
+        } else {
+            with_eqs_go(m, i + 1, lhs, rhs, discr_infos, hs, k)
+        }
+    } else {
+        k(m, hs)
+    }
+}
+
 /// `withEqs lhs rhs discrInfos k`: `k hs` with `h : lhs[i] = rhs[i]` for each annotated discriminant.
 fn with_eqs<T>(
     m: &mut MetaM<'_>,
@@ -167,36 +198,7 @@ fn with_eqs<T>(
     discr_infos: &LArray<DiscrInfo>,
     k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
 ) -> R<T> {
-    fn go<T>(
-        m: &mut MetaM<'_>,
-        i: usize,
-        lhs: &[Expr],
-        rhs: &[Expr],
-        discr_infos: &LArray<DiscrInfo>,
-        hs: Vec<Expr>,
-        k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
-    ) -> R<T> {
-        if i < lhs.len() {
-            let h_name = discr_infos.get(i).and_then(|d| d.h_name_q().get().cloned());
-            if let Some(h_name) = h_name {
-                let ty = mk_eq_heq(
-                    m,
-                    lhs[i].clone(),
-                    rhs.get(i).cloned().unwrap_or_else(default_expr),
-                )?;
-                with_local_decl_d(m, h_name, ty, |m, h| {
-                    let mut hs = hs;
-                    hs.push(h);
-                    go(m, i + 1, lhs, rhs, discr_infos, hs, k)
-                })
-            } else {
-                go(m, i + 1, lhs, rhs, discr_infos, hs, k)
-            }
-        } else {
-            k(m, hs)
-        }
-    }
-    go(m, 0, lhs, rhs, discr_infos, Vec::new(), k)
+    with_eqs_go(m, 0, lhs, rhs, discr_infos, Vec::new(), k)
 }
 
 // ----- withAlts -----
@@ -2887,6 +2889,147 @@ pub mod private_entries {
     }
     pub fn move_to_front_e(p: Problem, i: &Nat) -> Problem {
         super::move_to_front(p, usize_of(i))
+    }
+    /// `List.moveToFront.loop as i`: `as[i]` and the rest; past the end, `unreachable!` (its
+    /// default with the whole list, as the compiled recursion rebuilds it).
+    pub fn list_move_to_front_loop_e(
+        inh: lean_types::init::prelude::Inhabited<Obj>,
+        xs: List<Obj>,
+        i: &Nat,
+    ) -> lean_types::Prod<Obj, List<Obj>> {
+        use lean_types::ProdApi;
+        let mut v = vec_of(&xs);
+        let i = usize_of(i);
+        if i < v.len() {
+            let b = v.remove(i);
+            return lean_types::Prod::new(b, list(v));
+        }
+        static MSG: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| {
+            lean_calls::init::util::mk_panic_message_with_decl(
+                &LString::new("Lean.Meta.Match.Match"),
+                &LString::new(
+                    "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.List.moveToFront.loop",
+                ),
+                Nat::from_u64(815),
+                Nat::from_u64(20),
+                &LString::new("unreachable code has been reached"),
+            )
+        });
+        // `Inhabited α` is its default value.
+        let d = lean_types::Prod::<Obj, List<Obj>>::new(inh.into_obj(), List::nil());
+        let r: lean_types::Prod<Obj, List<Obj>> = lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::from_obj(d.into_obj()),
+            MSG.get().clone(),
+        );
+        lean_types::Prod::new(r.fst().clone(), list(v))
+    }
+
+    fn to_vec<T: Value + Clone>(xs: &LArray<T>) -> Vec<T> {
+        xs.iter().cloned().collect()
+    }
+    /// The context `withAlts`' helpers read: only the fields each one uses are filled.
+    fn alts_ctx<'c>(
+        motive: &'c Expr,
+        discrs: &'c [Expr],
+        discr_infos: &'c LArray<DiscrInfo>,
+        is_splitter: Option<&'c Overlaps>,
+    ) -> AltsCtx<'c> {
+        AltsCtx {
+            motive,
+            discrs,
+            discr_infos,
+            lhss: &[],
+            is_splitter,
+            overlapping_alts: Default::default(),
+        }
+    }
+    /// The Lean continuation `Array Expr → MetaM α`, applied in the current context.
+    fn cont1(k: &Obj) -> impl FnMut(&mut MetaM<'_>, Vec<Expr>) -> R<Obj> + '_ {
+        move |m, xs| {
+            lean_obj::closure::Closure::cast_ref(k)
+                .call(m, vec![LArray::from_vec(xs).into_obj()])
+                .map_err(Value::from_obj)
+        }
+    }
+    /// `withEqs lhs rhs discrInfos k`.
+    pub fn with_eqs_e(
+        m: &mut MetaM<'_>,
+        lhs: LArray<Expr>,
+        rhs: LArray<Expr>,
+        discr_infos: LArray<DiscrInfo>,
+        k: Obj,
+    ) -> R<Obj> {
+        super::with_eqs(
+            m,
+            &to_vec(&lhs),
+            &to_vec(&rhs),
+            &discr_infos,
+            &mut cont1(&k),
+        )
+    }
+    /// `withEqs.go lhs rhs discrInfos k i hs`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_eqs_go_e(
+        m: &mut MetaM<'_>,
+        lhs: LArray<Expr>,
+        rhs: LArray<Expr>,
+        discr_infos: LArray<DiscrInfo>,
+        k: Obj,
+        i: Nat,
+        hs: LArray<Expr>,
+    ) -> R<Obj> {
+        super::with_eqs_go(
+            m,
+            usize_of(&i),
+            &to_vec(&lhs),
+            &to_vec(&rhs),
+            &discr_infos,
+            to_vec(&hs),
+            &mut cont1(&k),
+        )
+    }
+    /// `withAlts.mkMinorType motive discrs discrInfos xs lhs notAltHs`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_alts_mk_minor_type_e(
+        m: &mut MetaM<'_>,
+        motive: Expr,
+        discrs: LArray<Expr>,
+        discr_infos: LArray<DiscrInfo>,
+        xs: LArray<Expr>,
+        lhs: AltLHS,
+        not_alt_hs: LArray<Expr>,
+    ) -> R<Expr> {
+        let discrs = to_vec(&discrs);
+        let cx = alts_ctx(&motive, &discrs, &discr_infos, None);
+        super::mk_minor_type(m, &cx, &to_vec(&xs), &lhs, &to_vec(&not_alt_hs))
+    }
+    /// `withAlts.mkNotAlt discrs xs lhs`.
+    pub fn with_alts_mk_not_alt_e(
+        m: &mut MetaM<'_>,
+        discrs: LArray<Expr>,
+        xs: LArray<Expr>,
+        lhs: AltLHS,
+    ) -> R<Expr> {
+        let discrs = to_vec(&discrs);
+        let (motive, infos) = (default_expr(), LArray::new());
+        let cx = alts_ctx(&motive, &discrs, &infos, None);
+        super::mk_not_alt(m, &cx, &to_vec(&xs), &lhs)
+    }
+    /// `withAlts.mkSplitterHyps isSplitter idx lhs notAlts`.
+    pub fn with_alts_mk_splitter_hyps_e(
+        m: &mut MetaM<'_>,
+        is_splitter: LOption<Overlaps>,
+        idx: Nat,
+        lhs: AltLHS,
+        not_alts: LArray<Expr>,
+    ) -> R<lean_types::Prod<LArray<Expr>, LArray<Nat>>> {
+        let (motive, infos) = (default_expr(), LArray::new());
+        let cx = alts_ctx(&motive, &[], &infos, is_splitter.get());
+        let (hs, idxs) = super::mk_splitter_hyps(m, &cx, usize_of(&idx), &lhs, &to_vec(&not_alts))?;
+        Ok(lean_types::Prod::new(
+            LArray::from_vec(hs),
+            LArray::from_vec(idxs.into_iter().map(|i| Nat::from_u64(i as u64)).collect()),
+        ))
     }
     pub fn first_refutable_pattern_e(p: &Problem) -> LOption<Nat> {
         LOption::from_option(super::first_refutable_pattern(p).map(|i| Nat::from_u64(i as u64)))

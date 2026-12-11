@@ -62,6 +62,68 @@ pub fn name_to_expr_aux(n: Name) -> Expr {
     mk_app_n(f, &LArray::from_vec(args))
 }
 
+/// `Name.toExprAux`'s `where` helpers at their compiled signatures (spec 004 FR3).
+pub mod aux_entries {
+    use super::*;
+    use lean_obj::Nat;
+
+    /// `Name.toExprAux.isSimple n sz`.
+    pub fn is_simple_e(n: &Name, sz: Nat) -> bool {
+        // A size past `usize` only grows: `sz ≤ 8` fails at the anonymous root.
+        match sz.to_u64() {
+            Some(s) if s <= 8 => is_simple(n, s as usize),
+            _ => false,
+        }
+    }
+    /// `Name.toExprAux.go n`.
+    pub fn go_e(n: Name) -> Expr {
+        go(&n)
+    }
+    /// `Name.toExprAux.mkStr n sz args`.
+    pub fn mk_str_e(n: Name, sz: Nat, args: LArray<Expr>) -> Expr {
+        let mut args: Vec<Expr> = args.iter().cloned().collect();
+        let mut sz = sz;
+        let mut cur = n;
+        loop {
+            match cur.view() {
+                NameView::Anonymous => {
+                    let s = lean_calls::init::data::repr::repr_fast(sz);
+                    let f = mk_const(
+                        Name::str(
+                            N_LEAN_NAME.get().clone(),
+                            LString::new(&format!("mkStr{}", s.as_str())),
+                        ),
+                        List::nil(),
+                    );
+                    args.reverse();
+                    return mk_app_n(f, &LArray::from_vec(args));
+                }
+                NameView::Str { pre, str } => {
+                    args.push(mk_str_lit(str.clone()));
+                    sz = sz.add(&Nat::from_u64(1));
+                    let pre = pre.clone();
+                    cur = pre;
+                }
+                NameView::Num { .. } => {
+                    static MSG: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| {
+                        lean_calls::init::util::mk_panic_message_with_decl(
+                            &LString::new("Lean.ToExpr"),
+                            &LString::new("_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr"),
+                            Nat::from_u64(221),
+                            Nat::from_u64(11),
+                            &LString::new("unreachable code has been reached"),
+                        )
+                    });
+                    return lean_calls::init::prelude::panic_core(
+                        lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                        MSG.get().clone(),
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// `instToExprInt.mkNat n`: `@OfNat.ofNat Int (rawNatLit n) (instOfNat (rawNatLit n))`.
 pub fn inst_to_expr_int_mk_nat(n: lean_obj::Nat) -> lean_types::lean::expr::Expr {
     use crate::vocab::expr::{mk_app3, mk_raw_nat_lit};

@@ -133,6 +133,35 @@ fn fresh_user_name(m: &mut MetaM<'_>, n: &Name) -> R<Name> {
     lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), n.clone())
 }
 
+/// `mkBelowInductive.go minorArgs body i vars`.
+fn mk_below_inductive_go(
+    m: &mut MetaM<'_>,
+    cx: &Ctx,
+    minor_args: &[Expr],
+    body: &Expr,
+    i: usize,
+    vars: Vec<Expr>,
+) -> R<Expr> {
+    if let Some(a) = minor_args.get(i) {
+        let ty = infer_type(m, a)?;
+        if is_ih(&ty, cx).is_some() {
+            let n = fresh_user_name(m, IH.get())?;
+            with_local_decl_d(m, n, ih_type_to_below_type(&ty, cx), |m, below| {
+                let mut vars = vars;
+                vars.push(below);
+                vars.push(a.clone());
+                mk_below_inductive_go(m, cx, minor_args, body, i + 1, vars)
+            })
+        } else {
+            let mut vars = vars;
+            vars.push(a.clone());
+            mk_below_inductive_go(m, cx, minor_args, body, i + 1, vars)
+        }
+    } else {
+        mk_forall_fvars(m, &vars, ih_type_to_below_type(body, cx))
+    }
+}
+
 /// `mkBelowInductive motiveIdx minorIdx ctx`.
 fn mk_below_inductive(
     m: &mut MetaM<'_>,
@@ -157,34 +186,7 @@ fn mk_below_inductive(
         }
         let ctor_name = name_append(&name, &minor_name);
         let ctor_type = m.forall_telescope(minor_type, false, |m, minor_args, body| {
-            fn go(
-                m: &mut MetaM<'_>,
-                cx: &Ctx,
-                minor_args: &[Expr],
-                body: &Expr,
-                i: usize,
-                vars: Vec<Expr>,
-            ) -> R<Expr> {
-                if let Some(a) = minor_args.get(i) {
-                    let ty = infer_type(m, a)?;
-                    if is_ih(&ty, cx).is_some() {
-                        let n = fresh_user_name(m, IH.get())?;
-                        with_local_decl_d(m, n, ih_type_to_below_type(&ty, cx), |m, below| {
-                            let mut vars = vars;
-                            vars.push(below);
-                            vars.push(a.clone());
-                            go(m, cx, minor_args, body, i + 1, vars)
-                        })
-                    } else {
-                        let mut vars = vars;
-                        vars.push(a.clone());
-                        go(m, cx, minor_args, body, i + 1, vars)
-                    }
-                } else {
-                    mk_forall_fvars(m, &vars, ih_type_to_below_type(body, cx))
-                }
-            }
-            go(m, cx, minor_args, &body, 0, params_and_motives.clone())
+            mk_below_inductive_go(m, cx, minor_args, &body, 0, params_and_motives.clone())
         })?;
         ctors.push(lean_types::lean::declaration::Constructor::mk(
             ctor_name, ctor_type,
@@ -214,6 +216,126 @@ fn mk_below_inductives(m: &mut MetaM<'_>, cx: &Ctx) -> R<()> {
     Ok(())
 }
 
+/// `withBRecOnArgs.go.go2 j vars args`.
+#[allow(clippy::too_many_arguments)]
+fn with_b_rec_on_args_go2(
+    m: &mut MetaM<'_>,
+    cx: &Ctx,
+    new_minors: &[Expr],
+    below_ctor_name: &Name,
+    minor_args: &[Expr],
+    j: usize,
+    vars: Vec<Expr>,
+    args: Vec<Expr>,
+) -> R<Expr> {
+    if let Some(a) = minor_args.get(j) {
+        let ty = infer_type(m, a)?;
+        if let Some(i2) = is_ih(&ty, cx) {
+            let n = fresh_user_name(m, IH.get())?;
+            return with_local_decl_d(m, n, ih_type_to_below_type(&ty, cx), |m, new_ih| {
+                let proof = m.forall_telescope(ty.clone(), false, |m, args, body| {
+                    let f = lean_calls::lean::expr::update_fn(body.clone(), &new_minors[i2]);
+                    let proof = Expr::app(f, mk_app_n(new_ih.clone(), args));
+                    mk_lambda_fvars(m, args, proof)
+                })?;
+                let mut vars = vars;
+                vars.push(new_ih.clone());
+                let mut args = args;
+                args.push(new_ih);
+                args.push(proof);
+                with_b_rec_on_args_go2(
+                    m,
+                    cx,
+                    new_minors,
+                    below_ctor_name,
+                    minor_args,
+                    j + 1,
+                    vars,
+                    args,
+                )
+            });
+        }
+        let mut vars = vars;
+        vars.push(a.clone());
+        let mut args = args;
+        args.push(a.clone());
+        with_b_rec_on_args_go2(
+            m,
+            cx,
+            new_minors,
+            below_ctor_name,
+            minor_args,
+            j + 1,
+            vars,
+            args,
+        )
+    } else {
+        let below_ctor = Expr::r#const(below_ctor_name.clone(), cx.level_args());
+        let proof = mk_app_n(
+            mk_app_n(mk_app_n(below_ctor, &cx.params), &cx.motives),
+            &args,
+        );
+        mk_lambda_fvars(m, &vars, proof)
+    }
+}
+
+/// `withBRecOnArgs.go i newMinors`.
+fn with_b_rec_on_args_go(
+    m: &mut MetaM<'_>,
+    cx: &Ctx,
+    i: usize,
+    new_minors: Vec<Expr>,
+    k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> R<()>,
+) -> R<()> {
+    if let Some(motive) = cx.motives.get(i) {
+        let motive_type = infer_type(m, motive)?;
+        let ty = m.forall_telescope(motive_type, false, |m, majors, _| {
+            let t = mk_arrow(
+                m,
+                mk_app_n(mk_below_app_of_idx(i, cx), majors),
+                mk_app_n(motive.clone(), majors),
+            )?;
+            mk_forall_fvars(m, majors, t)
+        })?;
+        return with_local_decl_d(m, append_index_after(F.get(), i + 1), ty, |m, minor| {
+            let mut nm = new_minors;
+            nm.push(minor);
+            with_b_rec_on_args_go(m, cx, i + 1, nm, k)
+        });
+    }
+    let rec_motives: Vec<Expr> = (0..cx.motives.len())
+        .map(|i| mk_below_app_of_idx(i, cx))
+        .collect();
+    let mut rec_minors = Vec::new();
+    for minor in &cx.minors {
+        let minor_type = infer_type(m, minor)?;
+        let i = cx
+            .motive_to_idx
+            .get(&fvar_id_of(get_app_fn(get_forall_body(&minor_type))))
+            .copied()
+            .unwrap_or(0);
+        let name = fvar_user_name(m, minor)?;
+        let below_ctor_name = name_append(&cx.below_names[i], &name);
+        let expr = m.forall_telescope(minor_type, false, |m, minor_args, _| {
+            with_b_rec_on_args_go2(
+                m,
+                cx,
+                &new_minors,
+                &below_ctor_name,
+                minor_args,
+                0,
+                Vec::new(),
+                Vec::new(),
+            )
+        })?;
+        rec_minors.push(expr);
+    }
+    let mut proof_args = cx.params.clone();
+    proof_args.extend(rec_motives);
+    proof_args.extend(rec_minors);
+    k(m, new_minors, proof_args)
+}
+
 /// `withBRecOnArgs k ctx`: the `F_i` hypotheses, and the arguments of the recursors proving the
 /// `below`s.
 fn with_b_rec_on_args(
@@ -221,133 +343,7 @@ fn with_b_rec_on_args(
     cx: &Ctx,
     k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> R<()>,
 ) -> R<()> {
-    fn go(
-        m: &mut MetaM<'_>,
-        cx: &Ctx,
-        i: usize,
-        new_minors: Vec<Expr>,
-        k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> R<()>,
-    ) -> R<()> {
-        if let Some(motive) = cx.motives.get(i) {
-            let motive_type = infer_type(m, motive)?;
-            let ty = m.forall_telescope(motive_type, false, |m, majors, _| {
-                let t = mk_arrow(
-                    m,
-                    mk_app_n(mk_below_app_of_idx(i, cx), majors),
-                    mk_app_n(motive.clone(), majors),
-                )?;
-                mk_forall_fvars(m, majors, t)
-            })?;
-            return with_local_decl_d(m, append_index_after(F.get(), i + 1), ty, |m, minor| {
-                let mut nm = new_minors;
-                nm.push(minor);
-                go(m, cx, i + 1, nm, k)
-            });
-        }
-        let rec_motives: Vec<Expr> = (0..cx.motives.len())
-            .map(|i| mk_below_app_of_idx(i, cx))
-            .collect();
-        let mut rec_minors = Vec::new();
-        for minor in &cx.minors {
-            let minor_type = infer_type(m, minor)?;
-            let i = cx
-                .motive_to_idx
-                .get(&fvar_id_of(get_app_fn(get_forall_body(&minor_type))))
-                .copied()
-                .unwrap_or(0);
-            let name = fvar_user_name(m, minor)?;
-            let below_ctor_name = name_append(&cx.below_names[i], &name);
-            let expr = m.forall_telescope(minor_type, false, |m, minor_args, _| {
-                #[allow(clippy::too_many_arguments)]
-                fn go2(
-                    m: &mut MetaM<'_>,
-                    cx: &Ctx,
-                    new_minors: &[Expr],
-                    below_ctor_name: &Name,
-                    minor_args: &[Expr],
-                    j: usize,
-                    vars: Vec<Expr>,
-                    args: Vec<Expr>,
-                ) -> R<Expr> {
-                    if let Some(a) = minor_args.get(j) {
-                        let ty = infer_type(m, a)?;
-                        if let Some(i2) = is_ih(&ty, cx) {
-                            let n = fresh_user_name(m, IH.get())?;
-                            return with_local_decl_d(
-                                m,
-                                n,
-                                ih_type_to_below_type(&ty, cx),
-                                |m, new_ih| {
-                                    let proof =
-                                        m.forall_telescope(ty.clone(), false, |m, args, body| {
-                                            let f = lean_calls::lean::expr::update_fn(
-                                                body.clone(),
-                                                &new_minors[i2],
-                                            );
-                                            let proof =
-                                                Expr::app(f, mk_app_n(new_ih.clone(), args));
-                                            mk_lambda_fvars(m, args, proof)
-                                        })?;
-                                    let mut vars = vars;
-                                    vars.push(new_ih.clone());
-                                    let mut args = args;
-                                    args.push(new_ih);
-                                    args.push(proof);
-                                    go2(
-                                        m,
-                                        cx,
-                                        new_minors,
-                                        below_ctor_name,
-                                        minor_args,
-                                        j + 1,
-                                        vars,
-                                        args,
-                                    )
-                                },
-                            );
-                        }
-                        let mut vars = vars;
-                        vars.push(a.clone());
-                        let mut args = args;
-                        args.push(a.clone());
-                        go2(
-                            m,
-                            cx,
-                            new_minors,
-                            below_ctor_name,
-                            minor_args,
-                            j + 1,
-                            vars,
-                            args,
-                        )
-                    } else {
-                        let below_ctor = Expr::r#const(below_ctor_name.clone(), cx.level_args());
-                        let proof = mk_app_n(
-                            mk_app_n(mk_app_n(below_ctor, &cx.params), &cx.motives),
-                            &args,
-                        );
-                        mk_lambda_fvars(m, &vars, proof)
-                    }
-                }
-                go2(
-                    m,
-                    cx,
-                    &new_minors,
-                    &below_ctor_name,
-                    minor_args,
-                    0,
-                    Vec::new(),
-                    Vec::new(),
-                )
-            })?;
-            rec_minors.push(expr);
-        }
-        let mut proof_args = cx.params.clone();
-        proof_args.extend(rec_motives);
-        proof_args.extend(rec_minors);
-        k(m, new_minors, proof_args)
-    }
-    go(m, cx, 0, Vec::new(), k)
+    with_b_rec_on_args_go(m, cx, 0, Vec::new(), k)
 }
 
 /// `mkBRecOn ctx`: the `brecOn` theorems.
@@ -846,6 +842,32 @@ fn rc_get_below(
         .map(|p| (p.fst().clone(), p.snd().clone()))
 }
 
+/// `mkBelowMatcher.addVars j vars k`.
+fn add_vars(
+    m: &mut MetaM<'_>,
+    bx: &BelowMatcherCx<'_>,
+    adds: &[(usize, Name)],
+    j: usize,
+    vars: Vec<Expr>,
+    k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>) -> R<Expr>,
+) -> R<Expr> {
+    if let Some((i, below_ind_name)) = adds.get(j) {
+        let ty = to_below_type(
+            m,
+            bx,
+            below_ind_name,
+            &vars.get(*i).cloned().unwrap_or_else(default_expr),
+        )?;
+        with_local_decl_d(m, BELOW.get().clone(), ty, |m, var| {
+            let mut vars = vars;
+            vars.insert((i + 1).min(vars.len()), var);
+            add_vars(m, bx, adds, j + 1, vars, k)
+        })
+    } else {
+        k(m, vars)
+    }
+}
+
 /// `mkBelowMatcher matcherApp belowParams nrealParams ctx transformAlt`: the matcher application
 /// with each discriminant that has a `below` hypothesis matched against it too.
 #[allow(clippy::type_complexity)]
@@ -922,30 +944,6 @@ pub fn mk_below_matcher(
             }
             if match_type_add.is_empty() {
                 return Ok(None);
-            }
-            fn add_vars(
-                m: &mut MetaM<'_>,
-                bx: &BelowMatcherCx<'_>,
-                adds: &[(usize, Name)],
-                j: usize,
-                vars: Vec<Expr>,
-                k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Expr>) -> R<Expr>,
-            ) -> R<Expr> {
-                if let Some((i, below_ind_name)) = adds.get(j) {
-                    let ty = to_below_type(
-                        m,
-                        bx,
-                        below_ind_name,
-                        &vars.get(*i).cloned().unwrap_or_else(default_expr),
-                    )?;
-                    with_local_decl_d(m, BELOW.get().clone(), ty, |m, var| {
-                        let mut vars = vars;
-                        vars.insert((i + 1).min(vars.len()), var);
-                        add_vars(m, bx, adds, j + 1, vars, k)
-                    })
-                } else {
-                    k(m, vars)
-                }
             }
             let mt = input.match_type().clone();
             let match_type = m.forall_telescope(mt, false, |m, vars, body| {
@@ -1150,7 +1148,7 @@ impl Ctx {
 /// `Context`.
 pub mod private_entries {
     use super::*;
-    use lean_obj::{LArray, Nat};
+    use lean_obj::{LArray, Nat, Obj, Value};
     use lean_types::lean::meta::ind_pred_below::Context;
 
     fn usize_of(n: &Nat) -> usize {
@@ -1174,6 +1172,179 @@ pub mod private_entries {
     /// `toImplicit e`.
     pub fn to_implicit_e(e: Expr) -> Expr {
         super::to_implicit(&e)
+    }
+    /// `NewDecl.getDecl d`.
+    pub fn new_decl_get_decl_e(
+        d: &lean_types::lean::meta::ind_pred_below::NewDecl,
+    ) -> lean_types::lean::local_context::LocalDecl {
+        use lean_types::lean::meta::ind_pred_below::NewDeclView;
+        match d.view() {
+            NewDeclView::Below { decl, .. } | NewDeclView::Motive { decl, .. } => decl.clone(),
+        }
+    }
+    /// `mkBelowMatcher.addVars belowParams matchTypeAdd j vars k`: `k`, the compiled
+    /// `Array Expr → MetaM Expr`, applied in the current context.
+    pub fn add_vars_e(
+        m: &mut MetaM<'_>,
+        below_params: LArray<Expr>,
+        adds: LArray<lean_types::Prod<Nat, Name>>,
+        j: Nat,
+        vars: LArray<Expr>,
+        k: Obj,
+    ) -> R<Expr> {
+        use lean_types::ProdApi;
+        let below_params: Vec<Expr> = below_params.iter().cloned().collect();
+        // `addVars` reads only `belowParams` (through `toBelowType`).
+        let bx = BelowMatcherCx {
+            below_params: &below_params,
+            nreal_params: 0,
+        };
+        let adds: Vec<(usize, Name)> = adds
+            .iter()
+            .map(|p| (usize_of(p.fst()), p.snd().clone()))
+            .collect();
+        super::add_vars(
+            m,
+            &bx,
+            &adds,
+            usize_of(&j),
+            vars.iter().cloned().collect(),
+            &mut |m, vs| {
+                lean_obj::closure::Closure::cast_ref(&k)
+                    .call(m, vec![LArray::from_vec(vs).into_obj()])
+                    .map(Expr::from_obj)
+                    .map_err(Value::from_obj)
+            },
+        )
+    }
+    /// `mkBelowMatcher.toBelowType belowParams belowIndName h`.
+    pub fn to_below_type_e(
+        m: &mut MetaM<'_>,
+        below_params: LArray<Expr>,
+        below_ind_name: Name,
+        h: Expr,
+    ) -> R<Expr> {
+        let below_params: Vec<Expr> = below_params.iter().cloned().collect();
+        // `toBelowType` reads only `belowParams`.
+        let bx = BelowMatcherCx {
+            below_params: &below_params,
+            nreal_params: 0,
+        };
+        super::to_below_type(m, &bx, &below_ind_name, &h)
+    }
+    /// `mkBelowMatcher.addBelowPattern belowParams nrealParams indName idx lhs`.
+    pub fn add_below_pattern_e(
+        m: &mut MetaM<'_>,
+        below_params: LArray<Expr>,
+        nreal_params: Nat,
+        ind_name: Name,
+        idx: Nat,
+        lhs: lean_types::lean::meta::r#match::basic::AltLHS,
+    ) -> R<
+        lean_types::Prod<
+            lean_types::lean::meta::r#match::basic::AltLHS,
+            LArray<lean_types::lean::meta::ind_pred_below::NewDecl>,
+        >,
+    > {
+        use lean_types::lean::meta::ind_pred_below::{NewDecl as L, NewDeclApi};
+        let below_params: Vec<Expr> = below_params.iter().cloned().collect();
+        let bx = BelowMatcherCx {
+            below_params: &below_params,
+            nreal_params: usize_of(&nreal_params),
+        };
+        let (lhs, decls) = super::add_below_pattern(m, &bx, &ind_name, usize_of(&idx), &lhs)?;
+        let decls: Vec<L> = decls
+            .into_iter()
+            .map(|d| match d {
+                NewDecl::Below(decl, n, vars) => L::below(decl, n, LArray::from_vec(vars)),
+                NewDecl::Motive(decl, i, vars) => {
+                    L::motive(decl, Nat::from_u64(i as u64), LArray::from_vec(vars))
+                }
+            })
+            .collect();
+        Ok(lean_types::Prod::new(lhs, LArray::from_vec(decls)))
+    }
+    /// `mkBelowInductive.go minorArgs body i vars`.
+    pub fn mk_below_inductive_go_e(
+        m: &mut MetaM<'_>,
+        c: Context,
+        minor_args: LArray<Expr>,
+        body: Expr,
+        i: Nat,
+        vars: LArray<Expr>,
+    ) -> R<Expr> {
+        let minor_args: Vec<Expr> = minor_args.iter().cloned().collect();
+        super::mk_below_inductive_go(
+            m,
+            &Ctx::from_lean(&c),
+            &minor_args,
+            &body,
+            usize_of(&i),
+            vars.iter().cloned().collect(),
+        )
+    }
+    /// The Lean continuation of `withBRecOnArgs` (`newMinors → proofArgs → MetaM Unit`), applied
+    /// in the current context.
+    fn b_rec_on_args_k(k: Obj) -> impl FnMut(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> R<()> {
+        move |m, new_minors, proof_args| {
+            lean_obj::closure::Closure::cast_ref(&k)
+                .call(
+                    m,
+                    vec![
+                        LArray::from_vec(new_minors).into_obj(),
+                        LArray::from_vec(proof_args).into_obj(),
+                    ],
+                )
+                .map(drop)
+                .map_err(Value::from_obj)
+        }
+    }
+    /// `withBRecOnArgs k ctx`.
+    pub fn with_b_rec_on_args_e(m: &mut MetaM<'_>, k: Obj, c: Context) -> R<()> {
+        let mut k = b_rec_on_args_k(k);
+        super::with_b_rec_on_args(m, &Ctx::from_lean(&c), &mut k)
+    }
+    /// `withBRecOnArgs.go k ctx i newMinors`.
+    pub fn with_b_rec_on_args_go_e(
+        m: &mut MetaM<'_>,
+        k: Obj,
+        c: Context,
+        i: Nat,
+        new_minors: LArray<Expr>,
+    ) -> R<()> {
+        let mut k = b_rec_on_args_k(k);
+        super::with_b_rec_on_args_go(
+            m,
+            &Ctx::from_lean(&c),
+            usize_of(&i),
+            new_minors.iter().cloned().collect(),
+            &mut k,
+        )
+    }
+    /// `withBRecOnArgs.go.go2 ctx newMinors belowCtorName minorArgs j vars args`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_b_rec_on_args_go_go2_e(
+        m: &mut MetaM<'_>,
+        c: Context,
+        new_minors: LArray<Expr>,
+        below_ctor_name: Name,
+        minor_args: LArray<Expr>,
+        j: Nat,
+        vars: LArray<Expr>,
+        args: LArray<Expr>,
+    ) -> R<Expr> {
+        let new_minors: Vec<Expr> = new_minors.iter().cloned().collect();
+        let minor_args: Vec<Expr> = minor_args.iter().cloned().collect();
+        super::with_b_rec_on_args_go2(
+            m,
+            &Ctx::from_lean(&c),
+            &new_minors,
+            &below_ctor_name,
+            &minor_args,
+            usize_of(&j),
+            vars.iter().cloned().collect(),
+            args.iter().cloned().collect(),
+        )
     }
     /// `mkBelowInductive motiveIdx minorIdx`.
     pub fn mk_below_inductive_e(

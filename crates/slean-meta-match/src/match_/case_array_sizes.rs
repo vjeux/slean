@@ -54,6 +54,66 @@ fn mk_array_get_lit(m: &mut MetaM<'_>, a: &Expr, i: usize, n: usize, h: &Expr) -
     )
 }
 
+/// `introArrayLit.loop i xs args`.
+#[allow(clippy::too_many_arguments)]
+fn intro_array_lit_loop(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    a: &Expr,
+    n: usize,
+    x_name_prefix: &Name,
+    a_size_eq_n: &Expr,
+    alpha: &Expr,
+    i: usize,
+    xs: Vec<Expr>,
+    args: Vec<Expr>,
+) -> R<(Expr, Vec<Expr>)> {
+    if i < n {
+        with_local_decl_d(
+            m,
+            append_index_after(x_name_prefix, i + 1),
+            alpha.clone(),
+            |m, xi| {
+                let mut xs = xs;
+                xs.push(xi);
+                let ai = mk_array_get_lit(m, a, i, n, a_size_eq_n)?;
+                let mut args = args;
+                args.push(ai);
+                intro_array_lit_loop(
+                    m,
+                    mvar_id,
+                    a,
+                    n,
+                    x_name_prefix,
+                    a_size_eq_n,
+                    alpha,
+                    i + 1,
+                    xs,
+                    args,
+                )
+            },
+        )
+    } else {
+        let xs_lit =
+            lean_calls::lean::meta::app_builder::mk_array_lit(m, alpha.clone(), list(xs.clone()))?;
+        let a_eq_xs_lit = mk_eq(m, a.clone(), xs_lit)?;
+        let a_eq_lit_prf = mk_app_m(
+            m,
+            ARRAY_TO_ARRAY_LIT_EQ.get(),
+            &[a.clone(), mk_raw_nat_lit(n), a_size_eq_n.clone()],
+        )?;
+        with_local_decl_d(m, H_EQ_A_LIT.get().clone(), a_eq_xs_lit, |m, heq| {
+            let target = get_mvar_type(m, mvar_id)?;
+            let mut ys = xs;
+            ys.push(heq);
+            let new_target = mk_forall_fvars(m, &ys, target)?;
+            let mut args = args;
+            args.push(a_eq_lit_prf);
+            Ok((new_target, args))
+        })
+    }
+}
+
 /// `introArrayLit mvarId a n xNamePrefix aSizeEqN`.
 fn intro_array_lit(
     m: &mut MetaM<'_>,
@@ -64,67 +124,7 @@ fn intro_array_lit(
     a_size_eq_n: &Expr,
 ) -> R<MVarId> {
     let alpha = get_array_arg_type(m, a)?;
-    fn go(
-        m: &mut MetaM<'_>,
-        mvar_id: &MVarId,
-        a: &Expr,
-        n: usize,
-        x_name_prefix: &Name,
-        a_size_eq_n: &Expr,
-        alpha: &Expr,
-        i: usize,
-        xs: Vec<Expr>,
-        args: Vec<Expr>,
-    ) -> R<(Expr, Vec<Expr>)> {
-        if i < n {
-            with_local_decl_d(
-                m,
-                append_index_after(x_name_prefix, i + 1),
-                alpha.clone(),
-                |m, xi| {
-                    let mut xs = xs;
-                    xs.push(xi);
-                    let ai = mk_array_get_lit(m, a, i, n, a_size_eq_n)?;
-                    let mut args = args;
-                    args.push(ai);
-                    go(
-                        m,
-                        mvar_id,
-                        a,
-                        n,
-                        x_name_prefix,
-                        a_size_eq_n,
-                        alpha,
-                        i + 1,
-                        xs,
-                        args,
-                    )
-                },
-            )
-        } else {
-            let xs_lit = lean_calls::lean::meta::app_builder::mk_array_lit(
-                m,
-                alpha.clone(),
-                list(xs.clone()),
-            )?;
-            let a_eq_xs_lit = mk_eq(m, a.clone(), xs_lit)?;
-            let a_eq_lit_prf = mk_app_m(
-                m,
-                ARRAY_TO_ARRAY_LIT_EQ.get(),
-                &[a.clone(), mk_raw_nat_lit(n), a_size_eq_n.clone()],
-            )?;
-            with_local_decl_d(m, H_EQ_A_LIT.get().clone(), a_eq_xs_lit, |m, heq| {
-                let target = get_mvar_type(m, mvar_id)?;
-                let mut ys = xs;
-                ys.push(heq);
-                let new_target = mk_forall_fvars(m, &ys, target)?;
-                let mut args = args;
-                args.push(a_eq_lit_prf);
-                Ok((new_target, args))
-            })
-        }
-    }
-    let (new_target, args) = go(
+    let (new_target, args) = intro_array_lit_loop(
         m,
         mvar_id,
         a,
@@ -278,5 +278,33 @@ pub mod private_entries {
         a_size_eq_n: Expr,
     ) -> R<MVarId> {
         super::intro_array_lit(m, &mvar_id, &a, usize_of(&n), &x_name_prefix, &a_size_eq_n)
+    }
+    /// `introArrayLit.loop mvarId a n xNamePrefix aSizeEqN α i xs args`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn intro_array_lit_loop_e(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        a: Expr,
+        n: lean_obj::Nat,
+        x_name_prefix: Name,
+        a_size_eq_n: Expr,
+        alpha: Expr,
+        i: lean_obj::Nat,
+        xs: LArray<Expr>,
+        args: LArray<Expr>,
+    ) -> R<lean_types::Prod<Expr, LArray<Expr>>> {
+        let (t, args) = super::intro_array_lit_loop(
+            m,
+            &mvar_id,
+            &a,
+            usize_of(&n),
+            &x_name_prefix,
+            &a_size_eq_n,
+            &alpha,
+            usize_of(&i),
+            xs.iter().cloned().collect(),
+            args.iter().cloned().collect(),
+        )?;
+        Ok(lean_types::Prod::new(t, LArray::from_vec(args)))
     }
 }

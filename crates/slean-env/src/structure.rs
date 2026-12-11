@@ -901,3 +901,269 @@ pub mod set_parents {
         }
     }
 }
+
+/// `computeStructureResolutionOrder structName relaxed` (over the caller's dictionaries), as the
+/// compiled code builds it: the cached order, else `mergeStructureResolutionOrders` over the
+/// parents (compiled) and the result cached with `setStructureResolutionOrder`.
+pub mod resolution_order {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::structure::StructureResolutionOrderResult;
+
+    lean_obj::import! {
+        pap fn lam_0_pap() -> Closure = "l_Lean_computeStructureResolutionOrder___redArg___lam__0___boxed" / 1;
+        pap fn lam_1_pap(pure: Obj, result: Obj) -> Closure = "l_Lean_computeStructureResolutionOrder___redArg___lam__1" / 3;
+        pap fn lam_2_pap(pure: Obj, inst_env: Obj, n: Obj, bind: Obj) -> Closure = "l_Lean_computeStructureResolutionOrder___redArg___lam__2" / 5;
+        pap fn lam_3_pap(n: Obj, pure: Obj, c0: Obj, inst_monad: Obj, inst_env: Obj, relaxed: Obj, bind: Obj, k: Obj) -> Closure = "l_Lean_computeStructureResolutionOrder___redArg___lam__3___boxed" / 9;
+    }
+
+    /// `_closed_0`: `(·.structName)`.
+    static STRUCT_NAME_OF: LeanLazy<Obj> = LeanLazy::new(|| lam_0_pap().into_obj());
+
+    fn bind(b: &Obj, x: Obj, k: Obj) -> Obj {
+        Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k)
+    }
+
+    /// `computeStructureResolutionOrder structName relaxed`.
+    pub fn compute_structure_resolution_order(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        n: Name,
+        relaxed: bool,
+    ) -> Obj {
+        let b = inst_monad.to_bind().bind().clone();
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        let get_env = inst_env.get_env().clone();
+        let k2 = lam_2_pap(
+            p.clone(),
+            inst_env.clone().into_obj(),
+            n.clone().into_obj(),
+            b.clone(),
+        );
+        let k3 = lam_3_pap(
+            n.into_obj(),
+            p,
+            STRUCT_NAME_OF.get().clone(),
+            inst_monad.into_obj(),
+            inst_env.into_obj(),
+            Obj::boxed(relaxed as usize),
+            b.clone(),
+            k2.into_obj(),
+        );
+        bind(&b, get_env, k3.into_obj())
+    }
+
+    /// `mergeStructureResolutionOrders structName parentNames relaxed`: the parents' orders (each
+    /// through `computeStructureResolutionOrder _ true`, in order), then the C3 merge, which runs
+    /// no action (`selectParent` only returns).
+    pub fn merge_structure_resolution_orders(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        n: Name,
+        parents: LArray<Name>,
+        relaxed: bool,
+    ) -> Obj {
+        merge_loop(
+            inst_monad.into_obj(),
+            inst_env.into_obj(),
+            n,
+            parents,
+            relaxed,
+            0,
+            Vec::new(),
+        )
+    }
+    fn merge_loop(
+        monad: Obj,
+        env: Obj,
+        n: Name,
+        parents: LArray<Name>,
+        relaxed: bool,
+        i: usize,
+        acc: Vec<LArray<Name>>,
+    ) -> Obj {
+        let m = Monad::<Obj>::cast_ref(&monad);
+        let Some(p) = parents.get(i).cloned() else {
+            let p = m.to_applicative().to_pure().pure().clone();
+            let r = merge_orders(n, &parents, acc, relaxed);
+            return Closure::cast_ref(&p).apply2(Obj::boxed(0), r.into_obj());
+        };
+        let b = m.to_bind().bind().clone();
+        let x = compute_structure_resolution_order(
+            Monad::from_obj(monad.clone()),
+            MonadEnv::from_obj(env.clone()),
+            p,
+            true,
+        );
+        let k = Closure::from_fn_with(
+            vec![
+                monad,
+                env,
+                n.into_obj(),
+                parents.into_obj(),
+                Obj::boxed(relaxed as usize),
+                Obj::boxed(i + 1),
+                LArray::from_vec(acc).into_obj(),
+            ],
+            1,
+            |c, args| {
+                let r = StructureResolutionOrderResult::cast_ref(&args[0]);
+                let mut acc: Vec<LArray<Name>> = LArray::<LArray<Name>>::cast_ref(&c[6])
+                    .iter()
+                    .cloned()
+                    .collect();
+                acc.push(r.resolution_order().clone());
+                merge_loop(
+                    c[0].clone(),
+                    c[1].clone(),
+                    Name::cast_ref(&c[2]).clone(),
+                    LArray::<Name>::cast_ref(&c[3]).clone(),
+                    c[4].unbox() == Some(1),
+                    c[5].unbox().expect("index"),
+                    acc,
+                )
+            },
+        );
+        bind(&b, x, k.into_obj())
+    }
+    /// The `while` loop of `mergeStructureResolutionOrders`.
+    fn merge_orders(
+        n: Name,
+        parents: &LArray<Name>,
+        parent_orders: Vec<LArray<Name>>,
+        relaxed: bool,
+    ) -> StructureResolutionOrderResult {
+        use lean_types::lean::structure::{
+            StructureResolutionOrderConflict, StructureResolutionOrderConflictApi,
+        };
+        let parent_names: Vec<Name> = parents.iter().cloned().collect();
+        let mut res_orders: Vec<Vec<Name>> = std::iter::once(parent_names.clone())
+            .chain(parent_orders.iter().map(|o| o.iter().cloned().collect()))
+            .filter(|o: &Vec<Name>| !o.is_empty())
+            .collect();
+        let mut res_order = vec![n];
+        let mut defects = Vec::new();
+        while !res_orders.is_empty() {
+            let (good, name) = select_parent_pure(&res_orders);
+            if !(good || relaxed) {
+                let mut conflicts: Vec<Name> = res_orders
+                    .iter()
+                    .filter(|o| o.get(1..).unwrap_or(&[]).iter().any(|x| *x == name))
+                    .map(|o| o[0].clone())
+                    .collect();
+                conflicts.sort_by(|a, b| lean_containers::name::cmp(a, b));
+                conflicts.dedup();
+                let conflicts = conflicts
+                    .into_iter()
+                    .map(|c| Prod::new(lean_types::Boxed::new(parent_names.contains(&c)), c))
+                    .collect();
+                defects.push(StructureResolutionOrderConflict::mk(
+                    parent_names.contains(&name),
+                    name.clone(),
+                    LArray::from_vec(conflicts),
+                ));
+            }
+            res_order.push(name.clone());
+            res_orders = res_orders
+                .into_iter()
+                .map(|o| o.into_iter().filter(|x| *x != name).collect::<Vec<_>>())
+                .filter(|o| !o.is_empty())
+                .collect();
+        }
+        StructureResolutionOrderResult::mk(LArray::from_vec(res_order), LArray::from_vec(defects))
+    }
+    /// `selectParent resOrders`: the first parent consistent with every order (relaxing the end
+    /// of `resOrders` until one is), and whether no relaxing was needed.
+    fn select_parent_pure(res_orders: &[Vec<Name>]) -> (bool, Name) {
+        let size = res_orders.len();
+        for relax in 0..size {
+            let hi = size - relax;
+            for i in 0..hi {
+                let parent = &res_orders[i][0];
+                let consistent =
+                    |o: &Vec<Name>| o.get(1..).unwrap_or(&[]).iter().all(|x| x != parent);
+                if res_orders[..i].iter().all(consistent)
+                    && res_orders[i + 1..hi].iter().all(consistent)
+                {
+                    return (relax == 0, parent.clone());
+                }
+            }
+        }
+        (false, res_orders[0][0].clone())
+    }
+    /// `mergeStructureResolutionOrders.selectParent resOrders` (it only returns).
+    pub fn select_parent(inst_monad: Monad<Obj>, res_orders: LArray<LArray<Name>>) -> Obj {
+        let orders: Vec<Vec<Name>> = res_orders
+            .iter()
+            .map(|o| o.iter().cloned().collect())
+            .collect();
+        let (good, parent) = select_parent_pure(&orders);
+        let r = Prod::new(lean_types::Boxed::new(good), parent);
+        let p = inst_monad.to_applicative().to_pure().pure().clone();
+        Closure::cast_ref(&p).apply2(Obj::boxed(0), r.into_obj())
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `(·.structName)`.
+        pub fn csro_lam_0(p: &Obj) -> Obj {
+            StructureParentInfo::cast_ref(p)
+                .struct_name()
+                .clone()
+                .into_obj()
+        }
+        /// `fun _ => pure result`.
+        pub fn csro_lam_1(pure: Obj, result: Obj, _u: Obj) -> Obj {
+            Closure::cast_ref(&pure).apply2(Obj::boxed(0), result)
+        }
+        /// After the merge: cache the order, then return the result.
+        pub fn csro_lam_2(pure: Obj, inst_env: Obj, n: Obj, bind_: Obj, result: Obj) -> Obj {
+            let order = StructureResolutionOrderResult::cast_ref(&result)
+                .resolution_order()
+                .clone();
+            let k = lam_1_pap(pure, result);
+            let x = super::super::generic::set_structure_resolution_order(
+                MonadEnv::from_obj(inst_env),
+                Name::from_obj(n),
+                order,
+            );
+            bind(&bind_, x, k.into_obj())
+        }
+        /// After `getEnv`: the cached order, or the merge over the parents.
+        #[allow(clippy::too_many_arguments)]
+        pub fn csro_lam_3(
+            n: Obj,
+            pure: Obj,
+            _c0: Obj,
+            inst_monad: Obj,
+            inst_env: Obj,
+            relaxed: u8,
+            bind_: Obj,
+            k: Obj,
+            env: Obj,
+        ) -> Obj {
+            let env = LeanEnvironment::from_obj(env);
+            let name = Name::cast_ref(&n);
+            if let Some(ro) = get_structure_resolution_order_q(env.clone(), name).get() {
+                let r = StructureResolutionOrderResult::mk(ro.clone(), LArray::new());
+                return Closure::cast_ref(&pure).apply2(Obj::boxed(0), r.into_obj());
+            }
+            let parents: Vec<Name> = get_structure_parent_info(env, name.clone())
+                .iter()
+                .map(|p| p.struct_name().clone())
+                .collect();
+            let x = super::merge_structure_resolution_orders(
+                Monad::from_obj(inst_monad),
+                MonadEnv::from_obj(inst_env),
+                Name::from_obj(n),
+                LArray::from_vec(parents),
+                relaxed != 0,
+            );
+            bind(&bind_, x, k)
+        }
+    }
+}

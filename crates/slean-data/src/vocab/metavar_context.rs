@@ -2821,3 +2821,263 @@ pub mod mk_binding_exception {
         }
     }
 }
+
+/// `MetavarContext.isWellFormed lctx e` (over the caller's `Monad`/`MonadMCtx`), as the compiled
+/// code builds it: the `<||>`/`<&&>` chains closures of its lambdas (exported from here).
+pub mod is_well_formed {
+    use super::*;
+    use lean_obj::LeanLazy;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::lean::local_context::LocalContext;
+    use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
+
+    lean_obj::import! {
+        pap fn lam_0_pap(pure: Obj, f: Obj, monad: Obj, mctx: Obj, lctx: Obj) -> Closure = "l_Lean_MetavarContext_isWellFormed___redArg___lam__0___boxed" / 6;
+        pap fn lam_1_pap(mvar_id: Obj, lctx: Obj, pure: Obj, monad: Obj, mctx: Obj, bind: Obj) -> Closure = "l_Lean_MetavarContext_isWellFormed___redArg___lam__1___boxed" / 7;
+        pap fn lam_2_pap(pure: Obj, monad: Obj, mctx: Obj, lctx: Obj, a: Obj) -> Closure = "l_Lean_MetavarContext_isWellFormed___redArg___lam__2___boxed" / 6;
+        pap fn lam_3_pap(monad: Obj, mctx: Obj, lctx: Obj, f: Obj, bind: Obj, k: Obj, pure: Obj) -> Closure = "l_Lean_MetavarContext_isWellFormed___redArg___lam__3___boxed" / 8;
+        pap fn lam_4_pap(pure: Obj, monad: Obj, mctx: Obj, lctx: Obj, b: Obj) -> Closure = "l_Lean_MetavarContext_isWellFormed___redArg___lam__4___boxed" / 6;
+        pap fn lam_5_pap(monad: Obj, mctx: Obj, lctx: Obj, d: Obj, bind: Obj, k: Obj, pure: Obj) -> Closure = "l_Lean_MetavarContext_isWellFormed___redArg___lam__5___boxed" / 8;
+        pap fn lam_6_pap(monad: Obj, mctx: Obj, lctx: Obj, t: Obj, bind: Obj, k: Obj, pure: Obj) -> Closure = "l_Lean_MetavarContext_isWellFormed___redArg___lam__6___boxed" / 8;
+        pap fn lam_9_pap(pure: Obj, monad: Obj, mctx: Obj, lctx: Obj, v: Obj, bind: Obj, k: Obj) -> Closure = "l_Lean_MetavarContext_isWellFormed___redArg___lam__9___boxed" / 8;
+    }
+
+    /// `MkBinding.getInScope._closed_0`: `isSubPrefixOf`'s default `exceptFVars := #[]`.
+    static NO_EXCEPT: LeanLazy<LArray<Expr>> = LeanLazy::new(LArray::new);
+
+    fn pure_bool(pure: &Obj, b: bool) -> Obj {
+        Closure::cast_ref(pure).apply2(Obj::boxed(0), Obj::boxed(b as usize))
+    }
+    fn bind(b: &Obj, x: Obj, k: Obj) -> Obj {
+        Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k)
+    }
+    fn trivially(e: &Expr) -> bool {
+        !crate::vocab::expr::has_expr_mvar(e) && !crate::vocab::expr::has_fvar(e)
+    }
+
+    /// `isWellFormed lctx e` (`_redArg`).
+    fn go(monad: &Obj, mctx: &Obj, lctx: &Obj, e: Expr) -> Obj {
+        let m = Monad::<Obj>::cast_ref(monad);
+        let pure = m.to_applicative().to_pure().pure().clone();
+        let b = m.to_bind().bind().clone();
+        let (mo, mc, lc) = (monad.clone(), mctx.clone(), lctx.clone());
+        match e.view() {
+            ExprView::Fvar { fvar_id } => pure_bool(
+                &pure,
+                lean_calls::lean::local_context::contains(LocalContext::cast_ref(lctx), fvar_id),
+            ),
+            ExprView::Mvar { mvar_id } => {
+                let get = MonadMCtx::<Obj>::cast_ref(mctx).get_m_ctx().clone();
+                let k = lam_1_pap(mvar_id.clone().into_obj(), lc, pure, mo, mc, b.clone());
+                bind(&b, get, k.into_obj())
+            }
+            ExprView::App { r#fn, arg } => {
+                let ka = lam_2_pap(
+                    pure.clone(),
+                    mo.clone(),
+                    mc.clone(),
+                    lc.clone(),
+                    arg.clone().into_obj(),
+                );
+                let k = lam_3_pap(
+                    mo,
+                    mc,
+                    lc,
+                    r#fn.clone().into_obj(),
+                    b.clone(),
+                    ka.into_obj(),
+                    pure.clone(),
+                );
+                bind(&b, pure_bool(&pure, trivially(&e)), k.into_obj())
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let kb = lam_4_pap(
+                    pure.clone(),
+                    mo.clone(),
+                    mc.clone(),
+                    lc.clone(),
+                    body.clone().into_obj(),
+                );
+                let k = lam_5_pap(
+                    mo,
+                    mc,
+                    lc,
+                    binder_type.clone().into_obj(),
+                    b.clone(),
+                    kb.into_obj(),
+                    pure.clone(),
+                );
+                bind(&b, pure_bool(&pure, trivially(&e)), k.into_obj())
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let kb = lam_4_pap(
+                    pure.clone(),
+                    mo.clone(),
+                    mc.clone(),
+                    lc.clone(),
+                    body.clone().into_obj(),
+                );
+                let kv = lam_9_pap(
+                    pure.clone(),
+                    mo.clone(),
+                    mc.clone(),
+                    lc.clone(),
+                    value.clone().into_obj(),
+                    b.clone(),
+                    kb.into_obj(),
+                );
+                let k = lam_6_pap(
+                    mo,
+                    mc,
+                    lc,
+                    r#type.clone().into_obj(),
+                    b.clone(),
+                    kv.into_obj(),
+                    pure.clone(),
+                );
+                bind(&b, pure_bool(&pure, trivially(&e)), k.into_obj())
+            }
+            ExprView::Mdata { expr, .. } => go(monad, mctx, lctx, expr.clone()),
+            ExprView::Proj { r#struct, .. } => go(monad, mctx, lctx, r#struct.clone()),
+            _ => pure_bool(&pure, true),
+        }
+    }
+
+    /// `isWellFormed lctx e`.
+    pub fn is_well_formed(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        lctx: LocalContext,
+        e: Expr,
+    ) -> Obj {
+        go(inst_monad.as_obj(), inst_mctx.as_obj(), lctx.as_obj(), e)
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// The assignment's well-formedness, or `false` for an unassigned metavariable.
+        pub fn iwf_lam_0(pure: Obj, f: u8, monad: Obj, mctx: Obj, lctx: Obj, v: Obj) -> Obj {
+            match lean_types::Option::<Expr>::cast_ref(&v).get() {
+                None => pure_bool(&pure, f != 0),
+                Some(v) => go(&monad, &mctx, &lctx, v.clone()),
+            }
+        }
+        /// After `getMCtx`: a local context in scope, else the assignment.
+        pub fn iwf_lam_1(
+            mvar_id: Obj,
+            lctx: Obj,
+            pure: Obj,
+            monad: Obj,
+            mctx: Obj,
+            bind_: Obj,
+            mc: &Obj,
+        ) -> Obj {
+            let decl = lean_calls::lean::metavar_context::get_decl(
+                lean_types::lean::metavar_context::MetavarContext::cast_ref(mc),
+                MVarId::from_obj(mvar_id.clone()),
+            );
+            let in_scope = lean_calls::lean::local_context::is_sub_prefix_of(
+                decl.lctx(),
+                LocalContext::cast_ref(&lctx),
+                NO_EXCEPT.get(),
+            );
+            if in_scope {
+                return pure_bool(&pure, true);
+            }
+            let k = lam_0_pap(pure, Obj::boxed(0), monad.clone(), mctx.clone(), lctx);
+            let x = crate::vocab::metavar_context::get_expr_mvar_assignment_q(
+                Monad::from_obj(monad),
+                MonadMCtx::from_obj(mctx),
+                MVarId::from_obj(mvar_id),
+            );
+            bind(&bind_, x, k.into_obj())
+        }
+        /// `<&&>`'s second operand: `false`, or the next part.
+        pub fn iwf_lam_2(pure: Obj, monad: Obj, mctx: Obj, lctx: Obj, a: Obj, b: u8) -> Obj {
+            if b == 0 {
+                pure_bool(&pure, false)
+            } else {
+                go(&monad, &mctx, &lctx, Expr::from_obj(a))
+            }
+        }
+        /// `<||>`'s second operand: the first part, then `k`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn iwf_lam_3(
+            monad: Obj,
+            mctx: Obj,
+            lctx: Obj,
+            f: Obj,
+            bind_: Obj,
+            k: Obj,
+            pure: Obj,
+            b: u8,
+        ) -> Obj {
+            if b == 0 {
+                let x = go(&monad, &mctx, &lctx, Expr::from_obj(f));
+                bind(&bind_, x, k)
+            } else {
+                pure_bool(&pure, true)
+            }
+        }
+        pub fn iwf_lam_4(pure: Obj, monad: Obj, mctx: Obj, lctx: Obj, b_: Obj, b: u8) -> Obj {
+            iwf_lam_2(pure, monad, mctx, lctx, b_, b)
+        }
+        #[allow(clippy::too_many_arguments)]
+        pub fn iwf_lam_5(
+            monad: Obj,
+            mctx: Obj,
+            lctx: Obj,
+            d: Obj,
+            bind_: Obj,
+            k: Obj,
+            pure: Obj,
+            b: u8,
+        ) -> Obj {
+            iwf_lam_3(monad, mctx, lctx, d, bind_, k, pure, b)
+        }
+        #[allow(clippy::too_many_arguments)]
+        pub fn iwf_lam_6(
+            monad: Obj,
+            mctx: Obj,
+            lctx: Obj,
+            t: Obj,
+            bind_: Obj,
+            k: Obj,
+            pure: Obj,
+            b: u8,
+        ) -> Obj {
+            iwf_lam_3(monad, mctx, lctx, t, bind_, k, pure, b)
+        }
+        /// `<&&>` in the middle of `letE`'s chain: `false`, or the value then `k`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn iwf_lam_9(
+            pure: Obj,
+            monad: Obj,
+            mctx: Obj,
+            lctx: Obj,
+            v: Obj,
+            bind_: Obj,
+            k: Obj,
+            b: u8,
+        ) -> Obj {
+            if b == 0 {
+                pure_bool(&pure, false)
+            } else {
+                let x = go(&monad, &mctx, &lctx, Expr::from_obj(v));
+                bind(&bind_, x, k)
+            }
+        }
+    }
+}

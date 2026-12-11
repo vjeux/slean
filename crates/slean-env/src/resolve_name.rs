@@ -2292,3 +2292,451 @@ pub mod local_name {
         }
     }
 }
+
+/// `unresolveNameGlobal?` with its `where` helpers `tryResolve` and `unresolveNameCore`,
+/// `unresolveNameGlobal` and the `AvoidingLocals` variants (over the caller's dictionaries).
+/// Lean runs the helpers in `OptionT m`; here they run in `m` over `Option`, each `<|>`, `guard`
+/// and `try … catch` a match on the option the step returns: the same actions in the same order,
+/// with the same results.
+pub mod unresolve {
+    use super::*;
+    use lean_types::init::prelude::{
+        ApplicativeApi, BindApi, FunctorApi, MacroScopesView, MacroScopesViewApi, Monad, MonadApi,
+        PureApi,
+    };
+    use lean_types::lean::data::options::MonadOptions;
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::local_context::MonadLCtx;
+    use lean_types::lean::log::MonadLog;
+    use lean_types::lean::message::AddMessageContext;
+    use lean_types::lean::resolve_name::MonadResolveName;
+
+    lean_obj::import! {
+        pap fn option_is_none_pap(a: Obj) -> Closure = "l_Option_isNone___boxed" / 2;
+    }
+    /// `AvoidingLocals?._lam_0._closed_0`: `Option.isNone`.
+    static IS_NONE: LeanLazy<Obj> = LeanLazy::new(|| option_is_none_pap(Obj::boxed(0)).into_obj());
+
+    /// The caller's dictionaries, carried through the closures as their first captures.
+    #[derive(Clone)]
+    struct D([Obj; 6]);
+    const ND: usize = 6;
+    impl D {
+        fn from_caps(c: &[Obj]) -> D {
+            D([
+                c[0].clone(),
+                c[1].clone(),
+                c[2].clone(),
+                c[3].clone(),
+                c[4].clone(),
+                c[5].clone(),
+            ])
+        }
+        fn caps(&self, extra: Vec<Obj>) -> Vec<Obj> {
+            let mut v = self.0.to_vec();
+            v.extend(extra);
+            v
+        }
+        fn monad(&self) -> &Monad<Obj> {
+            Monad::cast_ref(&self.0[0])
+        }
+        fn pure(&self, v: Obj) -> Obj {
+            let p = self.monad().to_applicative().to_pure().pure().clone();
+            Closure::cast_ref(&p).apply2(Obj::boxed(0), v)
+        }
+        fn bind(&self, x: Obj, k: Closure) -> Obj {
+            let b = self.monad().to_bind().bind().clone();
+            Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+        }
+        fn resolve_global_name(&self, n: Name) -> Obj {
+            let d = &self.0;
+            global::resolve_global_name_m(
+                Value::from_obj(d[0].clone()),
+                Value::from_obj(d[1].clone()),
+                Value::from_obj(d[2].clone()),
+                Value::from_obj(d[3].clone()),
+                Value::from_obj(d[4].clone()),
+                Value::from_obj(d[5].clone()),
+                n,
+                false,
+            )
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn dicts(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: MonadLog<Obj>,
+        inst_ctx: AddMessageContext<Obj>,
+    ) -> D {
+        D([
+            inst_monad.into_obj(),
+            inst_res.into_obj(),
+            inst_env.into_obj(),
+            inst_opts.into_obj(),
+            inst_log.into_obj(),
+            inst_ctx.into_obj(),
+        ])
+    }
+    fn none() -> Obj {
+        lean_types::Option::<Obj>::from_option(None).into_obj()
+    }
+    fn some(o: Obj) -> Obj {
+        lean_types::Option::<Obj>::from_option(Some(o)).into_obj()
+    }
+    fn is_some(o: &Obj) -> bool {
+        lean_types::Option::<Obj>::cast_ref(o).get().is_some()
+    }
+    fn root_namespace_append(n: &Name) -> Name {
+        name_append(ROOT_NAMESPACE.get().clone(), n.clone())
+    }
+
+    /// `tryResolve view? n`: `n` with `view?`'s macro scopes, when it resolves to exactly `n₀`
+    /// and passes `filter`.
+    fn try_resolve_d(d: &D, n0: &Obj, filter: &Obj, view_q: &Obj, n: Name) -> Obj {
+        let n2 = match lean_types::Option::<MacroScopesView>::cast_ref(view_q).get() {
+            Some(v) => review(v.clone().with_name(n)),
+            None => n,
+        };
+        let x = d.resolve_global_name(n2.clone());
+        let k = Closure::from_fn_with(
+            d.caps(vec![n0.clone(), filter.clone(), n2.into_obj()]),
+            1,
+            |c, args| {
+                let d = D::from_caps(c);
+                let (n0, filter, n2) = (&c[ND], &c[ND + 1], &c[ND + 2]);
+                let rs = List::<Prod<Name, List<LString>>>::cast_ref(&args[0]);
+                let mut it = rs.iter();
+                let (Some(p), None) = (it.next(), it.next()) else {
+                    return d.pure(none());
+                };
+                if p.fst() != Name::cast_ref(n0) {
+                    return d.pure(none());
+                }
+                let fx = Closure::cast_ref(filter).apply1(n2.clone());
+                let k = Closure::from_fn_with(d.caps(vec![n2.clone()]), 1, |c, args| {
+                    let d = D::from_caps(c);
+                    if args[0].unbox() == Some(1) {
+                        d.pure(some(c[ND].clone()))
+                    } else {
+                        d.pure(none())
+                    }
+                });
+                d.bind(fx, k)
+            },
+        );
+        d.bind(x, k)
+    }
+
+    /// `unresolveNameCore view? n`: the shortest suffix of `n` (its private prefix dropped) that
+    /// `tryResolve` accepts.
+    fn unresolve_name_core_d(d: &D, n0: &Obj, filter: &Obj, view_q: &Obj, n: Name) -> Obj {
+        if lean_calls::init::prelude::has_macro_scopes(&n) {
+            return d.pure(none());
+        }
+        let n = lean_calls::lean::private_name::private_to_user_name(n);
+        let comps: Vec<Name> = slean_data::data::name::components_rev(n)
+            .iter()
+            .cloned()
+            .collect();
+        core_loop(
+            d,
+            n0,
+            filter,
+            view_q,
+            LArray::from_vec(comps),
+            0,
+            Name::anonymous(),
+        )
+    }
+    fn core_loop(
+        d: &D,
+        n0: &Obj,
+        filter: &Obj,
+        view_q: &Obj,
+        comps: LArray<Name>,
+        i: usize,
+        candidate: Name,
+    ) -> Obj {
+        let Some(c) = comps.get(i).cloned() else {
+            return d.pure(none());
+        };
+        let candidate = lean_calls::init::prelude::name_append_core(&c, candidate);
+        let x = try_resolve_d(d, n0, filter, view_q, candidate.clone());
+        let k = Closure::from_fn_with(
+            d.caps(vec![
+                n0.clone(),
+                filter.clone(),
+                view_q.clone(),
+                comps.into_obj(),
+                Obj::boxed(i + 1),
+                candidate.into_obj(),
+            ]),
+            1,
+            |c, args| {
+                let d = D::from_caps(c);
+                if is_some(&args[0]) {
+                    return d.pure(args[0].clone());
+                }
+                let comps = LArray::<Name>::cast_ref(&c[ND + 3]).clone();
+                let i = c[ND + 4].unbox().expect("index");
+                let candidate = Name::cast_ref(&c[ND + 5]).clone();
+                core_loop(&d, &c[ND], &c[ND + 1], &c[ND + 2], comps, i, candidate)
+            },
+        );
+        d.bind(x, k)
+    }
+    /// `aliases.firstM (unresolveNameCore none) <|> unresolveNameCore view (rootNamespace ++ n₁)`.
+    fn aliases_loop(
+        d: &D,
+        n0: &Obj,
+        filter: &Obj,
+        view_q: &Obj,
+        n1: &Name,
+        aliases: LArray<Name>,
+        i: usize,
+    ) -> Obj {
+        let Some(a) = aliases.get(i).cloned() else {
+            return unresolve_name_core_d(d, n0, filter, view_q, root_namespace_append(n1));
+        };
+        let x = unresolve_name_core_d(d, n0, filter, &none(), a);
+        let k = Closure::from_fn_with(
+            d.caps(vec![
+                n0.clone(),
+                filter.clone(),
+                view_q.clone(),
+                n1.clone().into_obj(),
+                aliases.into_obj(),
+                Obj::boxed(i + 1),
+            ]),
+            1,
+            |c, args| {
+                let d = D::from_caps(c);
+                if is_some(&args[0]) {
+                    return d.pure(args[0].clone());
+                }
+                let n1 = Name::cast_ref(&c[ND + 3]).clone();
+                let aliases = LArray::<Name>::cast_ref(&c[ND + 4]).clone();
+                let i = c[ND + 5].unbox().expect("index");
+                aliases_loop(&d, &c[ND], &c[ND + 1], &c[ND + 2], &n1, aliases, i)
+            },
+        );
+        d.bind(x, k)
+    }
+
+    fn unresolve_name_global_q_d(
+        d: &D,
+        n0: Name,
+        full_names: bool,
+        allow_horiz: bool,
+        filter: Obj,
+    ) -> Obj {
+        let view = extract_macro_scopes(n0.clone());
+        let n1 = lean_calls::lean::private_name::private_to_user_name(view.name().clone());
+        let view_q = lean_types::Option::<MacroScopesView>::from_option(Some(view)).into_obj();
+        let n0 = n0.into_obj();
+        if full_names {
+            let x = try_resolve_d(d, &n0, &filter, &view_q, n1.clone());
+            let k = Closure::from_fn_with(
+                d.caps(vec![n0, filter, view_q, n1.into_obj()]),
+                1,
+                |c, args| {
+                    let d = D::from_caps(c);
+                    if is_some(&args[0]) {
+                        return d.pure(args[0].clone());
+                    }
+                    let n1 = Name::cast_ref(&c[ND + 3]);
+                    try_resolve_d(
+                        &d,
+                        &c[ND],
+                        &c[ND + 1],
+                        &c[ND + 2],
+                        root_namespace_append(n1),
+                    )
+                },
+            );
+            return d.bind(x, k);
+        }
+        let get_env = MonadEnv::<Obj>::cast_ref(&d.0[2]).get_env().clone();
+        let k = Closure::from_fn_with(
+            d.caps(vec![
+                n0,
+                filter,
+                view_q,
+                n1.into_obj(),
+                Obj::boxed(allow_horiz as usize),
+            ]),
+            1,
+            |c, args| {
+                let d = D::from_caps(c);
+                let (n0, n1) = (Name::cast_ref(&c[ND]), Name::cast_ref(&c[ND + 3]));
+                let env = LeanEnvironment::cast_ref(&args[0]).clone();
+                let mut aliases: Vec<Name> =
+                    get_rev_aliases(env, n0.clone()).iter().cloned().collect();
+                if c[ND + 4].unbox() != Some(1) {
+                    let p1 = lean_calls::lean::data::name::get_prefix(n1);
+                    aliases.retain(|n| {
+                        is_prefix_of(&lean_calls::lean::data::name::get_prefix(n), &p1)
+                    });
+                }
+                aliases_loop(
+                    &d,
+                    &c[ND],
+                    &c[ND + 1],
+                    &c[ND + 2],
+                    n1,
+                    LArray::from_vec(aliases),
+                    0,
+                )
+            },
+        );
+        d.bind(get_env, k)
+    }
+
+    /// `unresolveNameGlobal? n₀ fullNames allowHorizAliases filter`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn unresolve_name_global_q(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: MonadLog<Obj>,
+        inst_ctx: AddMessageContext<Obj>,
+        n0: Name,
+        full_names: bool,
+        allow_horiz_aliases: bool,
+        filter: Obj,
+    ) -> Obj {
+        let d = dicts(
+            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx,
+        );
+        unresolve_name_global_q_d(&d, n0, full_names, allow_horiz_aliases, filter)
+    }
+    /// `unresolveNameGlobal?.tryResolve n₀ filter view? n`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_resolve(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: MonadLog<Obj>,
+        inst_ctx: AddMessageContext<Obj>,
+        n0: Name,
+        filter: Obj,
+        view_q: lean_types::Option<MacroScopesView>,
+        n: Name,
+    ) -> Obj {
+        let d = dicts(
+            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx,
+        );
+        try_resolve_d(&d, &n0.into_obj(), &filter, &view_q.into_obj(), n)
+    }
+    /// `unresolveNameGlobal?.unresolveNameCore n₀ filter view? n`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn unresolve_name_core(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: MonadLog<Obj>,
+        inst_ctx: AddMessageContext<Obj>,
+        n0: Name,
+        filter: Obj,
+        view_q: lean_types::Option<MacroScopesView>,
+        n: Name,
+    ) -> Obj {
+        let d = dicts(
+            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx,
+        );
+        unresolve_name_core_d(&d, &n0.into_obj(), &filter, &view_q.into_obj(), n)
+    }
+    /// `(← unresolveNameGlobal? n₀ …).getD n₀`.
+    fn get_d(d: &D, x: Obj, n0: Name) -> Obj {
+        let k = Closure::from_fn_with(d.caps(vec![n0.into_obj()]), 1, |c, args| {
+            let d = D::from_caps(c);
+            let r = lean_types::Option::<Obj>::cast_ref(&args[0]).get().cloned();
+            d.pure(r.unwrap_or_else(|| c[ND].clone()))
+        });
+        d.bind(x, k)
+    }
+    /// `unresolveNameGlobal n₀ fullNames allowHorizAliases filter`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn unresolve_name_global(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: MonadLog<Obj>,
+        inst_ctx: AddMessageContext<Obj>,
+        n0: Name,
+        full_names: bool,
+        allow_horiz_aliases: bool,
+        filter: Obj,
+    ) -> Obj {
+        let d = dicts(
+            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx,
+        );
+        let x = unresolve_name_global_q_d(&d, n0.clone(), full_names, allow_horiz_aliases, filter);
+        get_d(&d, x, n0)
+    }
+    /// `fun n => Option.isNone <$> resolveLocalName n`.
+    fn avoiding_locals_filter(d: &D, inst_lctx: MonadLCtx<Obj>) -> Obj {
+        Closure::from_fn_with(d.caps(vec![inst_lctx.into_obj()]), 1, |c, args| {
+            let d = D::from_caps(c);
+            let x = super::local_name::resolve_local_name(
+                Value::from_obj(d.0[0].clone()),
+                Value::from_obj(d.0[1].clone()),
+                Value::from_obj(d.0[2].clone()),
+                Value::from_obj(d.0[3].clone()),
+                Value::from_obj(d.0[4].clone()),
+                Value::from_obj(d.0[5].clone()),
+                Value::from_obj(c[ND].clone()),
+                Name::from_obj(args[0].clone()),
+            );
+            let map = d.monad().to_applicative().to_functor().map().clone();
+            Closure::cast_ref(&map).apply4(Obj::boxed(0), Obj::boxed(0), IS_NONE.get().clone(), x)
+        })
+        .into_obj()
+    }
+    /// `unresolveNameGlobalAvoidingLocals? n₀ fullNames`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn unresolve_name_global_avoiding_locals_q(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: MonadLog<Obj>,
+        inst_ctx: AddMessageContext<Obj>,
+        inst_lctx: MonadLCtx<Obj>,
+        n0: Name,
+        full_names: bool,
+    ) -> Obj {
+        let d = dicts(
+            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx,
+        );
+        let filter = avoiding_locals_filter(&d, inst_lctx);
+        unresolve_name_global_q_d(&d, n0, full_names, false, filter)
+    }
+    /// `unresolveNameGlobalAvoidingLocals n₀ fullNames`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn unresolve_name_global_avoiding_locals(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: MonadLog<Obj>,
+        inst_ctx: AddMessageContext<Obj>,
+        inst_lctx: MonadLCtx<Obj>,
+        n0: Name,
+        full_names: bool,
+    ) -> Obj {
+        let d = dicts(
+            inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx,
+        );
+        let filter = avoiding_locals_filter(&d, inst_lctx);
+        let x = unresolve_name_global_q_d(&d, n0.clone(), full_names, false, filter);
+        get_d(&d, x, n0)
+    }
+}
