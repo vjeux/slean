@@ -3713,14 +3713,8 @@ pub fn elab_mutual_def_elab_async(
                     .map_err(|e| e.into_obj())
             });
         let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
-        lean_calls::lean::elab::mutual_def::profileit_m_at_elab_async(
-            m,
-            &lean_obj::LString::new("elaboration"),
-            &opts,
-            act.into_obj(),
-            Name::anonymous(),
-        )
-        .map_err(|e| e.into_obj())
+        profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
+            .map_err(|e| e.into_obj())
     });
     let ct = cancel_tk.clone();
     let hdn = header.to_def_view_elab_header_data().decl_name().clone();
@@ -4005,4 +3999,35 @@ fn run_term_action(m: &mut TermM<'_>, x: Obj) -> Result<Obj> {
     Closure::from_obj(x)
         .call(m, vec![])
         .map_err(Exception::from_obj)
+}
+
+/// `profileitM Exception category opts act decl` at `TermElabM` (Lean source:
+/// src/Lean/Util/Profile.lean): `act` timed under `category` by `profileitIOUnsafe` when the
+/// profiler is on, else run directly (`lean_profileit` only applies the action then; as
+/// slean-meta's `profileit_meta` at `MetaM`).
+fn profileit_term(
+    m: &mut TermM<'_>,
+    category: &str,
+    opts: &lean_types::lean::data::options::Options,
+    decl: Name,
+    act: Obj,
+) -> Result<Obj> {
+    if !slean_meta::imports::get_profiler(opts) {
+        return run_term_action(m, act);
+    }
+    // the action applied to the handle's context arguments: an `EIO Exception α`
+    let n = <TermM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn_with(vec![act], n + 1, |caps, mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
+    });
+    let eio = bind
+        .call(m, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    lean_calls::lean::util::profile::profileit_io_unsafe::<Exception, Obj>(
+        &lean_obj::LString::new(category),
+        opts,
+        eio,
+        decl,
+    )
 }
