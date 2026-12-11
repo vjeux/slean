@@ -279,6 +279,11 @@ pub mod entries {
     use lean_types::lean::compiler::lcnf::bind::MonadCodeBind;
 
     /// A Lean `FVarId → CompilerM (Code pu)` closure as the Rust continuation.
+    /// `lean_cont` for this module's other entries.
+    pub(crate) fn lean_cont_pub(f: Obj) -> impl FnMut(&mut CompilerM<'_>, FVarId) -> Res<Code> {
+        lean_cont(f)
+    }
+
     fn lean_cont(f: Obj) -> impl FnMut(&mut CompilerM<'_>, FVarId) -> Res<Code> {
         move |m, fvar_id| {
             Closure::from_obj(f.clone())
@@ -393,4 +398,21 @@ pub mod entries {
         let k = state_ref_t_lam_0_pap(f, sref).into_obj();
         Closure::from_obj(inst).apply(vec![Obj::boxed(pu as usize), c, k])
     }
+}
+
+/// `CompilerM.codeBind.go pu f c` at Lean's ABI (`ReaderT FVarIdSet CompilerM`'s handle, spec 016
+/// FR42): the reader's join points handed to this module's walk.
+pub fn code_bind_go_entry(
+    r: &mut lean_types::monad::CodeBindM<'_>,
+    pu: Purity,
+    f: lean_obj::Obj,
+    c: Code,
+) -> Res<Code> {
+    use lean_containers::tree_set::TreeSetExt;
+    let mut jps: FxHashSet<FKey> = r.ctx().foldl(FxHashSet::default(), |mut acc, k| {
+        acc.insert(FKey(k.clone()));
+        acc
+    });
+    let mut k = entries::lean_cont_pub(f);
+    bind_go(r.inner_mut(), pu, &c, &mut k, &mut jps)
 }

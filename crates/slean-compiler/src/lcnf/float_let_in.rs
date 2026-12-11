@@ -716,3 +716,136 @@ pub mod monad_entries {
         st.decision()
     }
 }
+
+/// `initialDecisions`' helpers at Lean's ABI (their `StateRefT` handles, spec 016 FR42), over the
+/// Lean states as `FloatLetIn.lean` writes them.
+pub mod decision_entries {
+    use super::*;
+    use lean_containers::hash_map::HashMapExt;
+    use lean_containers::hash_set::HashSetExt;
+    use lean_types::lean::environment::LeanEnvironment;
+    use lean_types::monad::{FloatDecisionsM, InitialDecisionsM};
+
+    /// `initialDecisions.visitArg var borrowed`.
+    pub fn visit_arg_entry(s: &mut InitialDecisionsM<'_>, var: Arg, borrowed: bool) -> Res<bool> {
+        let ArgView::Fvar { fvar_id } = var.view() else {
+            return Ok(false);
+        };
+        let res = s.with_state(|o| o.contains(fvar_id));
+        if !borrowed {
+            let v = fvar_id.clone();
+            s.state().update(|o| o.insert(v));
+        }
+        Ok(res)
+    }
+
+    /// `initialDecisions.visitLetValue env value`.
+    pub fn visit_let_value_entry(
+        s: &mut InitialDecisionsM<'_>,
+        _env: &LeanEnvironment,
+        value: LetValue,
+    ) -> Res<bool> {
+        Ok(match value.view() {
+            LetValueView::Proj { r#struct: x, .. } => {
+                visit_arg_entry(s, Arg::fvar(x.clone()), true)?
+            }
+            LetValueView::Const {
+                decl_name, args, ..
+            } => {
+                let sig = crate::lcnf::phase_ext::get_impure_signature(
+                    s.inner_mut().inner_mut(),
+                    decl_name.clone(),
+                )?;
+                match sig.get() {
+                    None => {
+                        let mut b = false;
+                        for arg in args.iter() {
+                            // `visitArg arg false <||> pure b`.
+                            b = visit_arg_entry(s, arg.clone(), false)? || b;
+                        }
+                        b
+                    }
+                    Some(sig) => {
+                        let params = sig.params();
+                        let mut res = false;
+                        for (i, arg) in args.iter().enumerate() {
+                            let borrowed = params.get(i).is_some_and(|p| p.borrow());
+                            if visit_arg_entry(s, arg.clone(), borrowed)? {
+                                res = true;
+                            }
+                        }
+                        res
+                    }
+                }
+            }
+            LetValueView::Fvar { fvar_id: x, args } => {
+                let mut b = visit_arg_entry(s, Arg::fvar(x.clone()), false)?;
+                for arg in args.iter() {
+                    b = visit_arg_entry(s, arg.clone(), false)? || b;
+                }
+                b
+            }
+            LetValueView::Erased | LetValueView::Lit { .. } => false,
+            _ => unreachable!("visitLetValue: an impure value in pure code"),
+        })
+    }
+
+    /// `initialDecisions.visitDecl env value`.
+    pub fn visit_decl_entry(
+        s: &mut InitialDecisionsM<'_>,
+        env: &LeanEnvironment,
+        value: CodeDecl,
+    ) -> Res<bool> {
+        match value.view() {
+            CodeDeclView::Let { decl } => visit_let_value_entry(s, env, decl.value().clone()),
+            _ => Ok(false),
+        }
+    }
+
+    /// `initialDecisions.goFVar plannedDecision var`.
+    pub fn go_fvar_entry(
+        s: &mut FloatDecisionsM<'_>,
+        planned: LeanDecision,
+        var: FVarId,
+    ) -> Res<()> {
+        go_fvar_at(s, &planned, &var);
+        Ok(())
+    }
+
+    fn go_fvar_at(s: &mut FloatDecisionsM<'_>, planned: &LeanDecision, var: &FVarId) {
+        use lean_calls::lean::compiler::lcnf::float_let_in::beq;
+        s.state().update(|map| {
+            let Some(decision) = map.get(var).cloned() else {
+                return map;
+            };
+            if matches!(
+                decision.view(),
+                lean_types::lean::compiler::lcnf::float_let_in::DecisionView::Unknown
+            ) {
+                map.insert(var.clone(), planned.clone())
+            } else if !beq(&decision, planned) {
+                map.insert(var.clone(), LeanDecision::dont())
+            } else {
+                map
+            }
+        });
+    }
+
+    /// `initialDecisions.goAlt alt`: `forFVarM (goFVar (.ofAlt alt)) alt`.
+    pub fn go_alt_entry(s: &mut FloatDecisionsM<'_>, alt: Alt) -> Res<()> {
+        let planned = entries::decision_of_alt(&alt);
+        let _ = alt_for_fvar(&alt, &mut |v| -> Result<(), Infallible> {
+            go_fvar_at(s, &planned, v);
+            Ok(())
+        });
+        Ok(())
+    }
+
+    /// `initialDecisions.goCases cs`.
+    pub fn go_cases_entry(s: &mut FloatDecisionsM<'_>, cs: &Cases) -> Res<()> {
+        for alt in cs.alts().iter() {
+            go_alt_entry(s, alt.clone())?;
+        }
+        Ok(())
+    }
+}

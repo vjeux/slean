@@ -262,7 +262,8 @@ impl Gen {
     }
 
     fn bind(&self, x: Obj, k: impl Fn(Obj) -> Obj + 'static) -> Obj {
-        let k = Closure::from_fn(1, move |mut args: Vec<Obj>| {
+        // The continuation of a traversal's `bind`: it runs while the traversal runs, on its thread.
+        let k = Closure::from_fn_local(1, move |mut args: Vec<Obj>| {
             k(args.pop().expect("one argument"))
         });
         dict_fn(self.mon.to_bind().bind()).apply(vec![erased(), erased(), x, k.into_obj()])
@@ -1030,7 +1031,8 @@ fn any_all_fvar_m(
     };
     let opt_mon = option_t_inst_monad(mon.into_obj());
     let g_go = g.clone();
-    let go = Closure::from_fn(1, move |mut args: Vec<Obj>| {
+    // The traversal's function: called while `forFVarM` runs, on its thread.
+    let go = Closure::from_fn_local(1, move |mut args: Vec<Obj>| {
         let fvar_id = FVarId::from_obj(args.pop().expect("one argument"));
         opt_go(&g_go, &fvar_id, stop)
     });

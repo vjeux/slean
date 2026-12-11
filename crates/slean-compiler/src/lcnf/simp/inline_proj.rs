@@ -190,3 +190,73 @@ pub mod entries {
         ))
     }
 }
+
+/// `inlineProjInst?.visit`/`visitCode` at Lean's ABI (`StateRefT (Array CodeDecl) SimpM`'s handle,
+/// spec 016 FR42): the state's declarations handed to this module's walk and written back
+/// (failures keep what was pushed, as `OptionT` over `StateRefT` does).
+pub mod visit_entries {
+    use super::*;
+    use lean_types::monad::InlineProjM;
+
+    /// `projs` as the walk keeps them: the next one last.
+    fn projs_rev(projs: &lean_types::List<lean_obj::Nat>) -> Vec<usize> {
+        let mut v: Vec<usize> = projs.iter().map(nat).collect();
+        v.reverse();
+        v
+    }
+
+    fn run(
+        s: &mut InlineProjM<'_>,
+        f: impl FnOnce(&mut LcnfSimpM<'_>, &mut Vec<CodeDecl>) -> Res<Option<FVarId>>,
+    ) -> Res<lean_types::Option<FVarId>> {
+        let mut decls: Vec<CodeDecl> = s.with_state(|d| d.iter().cloned().collect());
+        let r = f(s.inner_mut(), &mut decls);
+        s.state().update(|_| LArray::from_vec(decls));
+        Ok(lean_types::Option::from_option(r?))
+    }
+
+    /// `inlineProjInst?.visit fvarId projs`.
+    pub fn visit_entry(
+        s: &mut InlineProjM<'_>,
+        fvar_id: FVarId,
+        projs: lean_types::List<lean_obj::Nat>,
+    ) -> Res<lean_types::Option<FVarId>> {
+        let p = projs_rev(&projs);
+        run(s, |s, decls| visit(s, fvar_id, p, decls))
+    }
+
+    /// `inlineProjInst?.visitCode code projs`.
+    pub fn visit_code_entry(
+        s: &mut InlineProjM<'_>,
+        code: Code,
+        projs: lean_types::List<lean_obj::Nat>,
+    ) -> Res<lean_types::Option<FVarId>> {
+        let p = projs_rev(&projs);
+        run(s, |s, decls| {
+            let mut c = code;
+            loop {
+                match c.view() {
+                    CodeView::Let { decl, k } => {
+                        decls.push(CodeDecl::r#let(decl.clone()));
+                        let k = k.clone();
+                        c = k;
+                    }
+                    CodeView::Fun { decl, k } => {
+                        decls.push(CodeDecl::fun(decl.clone()));
+                        let k = k.clone();
+                        c = k;
+                    }
+                    CodeView::Return { fvar_id } => return visit(s, fvar_id.clone(), p, decls),
+                    _ => {
+                        lean_calls::lean::compiler::lcnf::compiler_m::erase_code(
+                            compiler(s),
+                            PURE,
+                            &c,
+                        )?;
+                        return Ok(None);
+                    }
+                }
+            }
+        })
+    }
+}

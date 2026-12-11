@@ -886,3 +886,12 @@ _private.Lean.Compiler.LCNF.PullLetDecls.0.Lean.Compiler.LCNF.PullLetDecls.withC
 Lean.Compiler.LCNF.pullInstances = lcnf::pull_let_decls::pull_instances
 Lean.Compiler.LCNF.instDecidableLtPhase = lcnf::pass_manager::phase_order_entries::inst_decidable_lt_phase
 Lean.Compiler.LCNF.instDecidableLePhase = lcnf::pass_manager::phase_order_entries::inst_decidable_le_phase
+_private.Lean.Compiler.LCNF.Simp.InlineProj.0.Lean.Compiler.LCNF.Simp.inlineProjInst?.visit = lcnf::simp::inline_proj::visit_entries::visit_entry
+_private.Lean.Compiler.LCNF.Simp.InlineProj.0.Lean.Compiler.LCNF.Simp.inlineProjInst?.visitCode = lcnf::simp::inline_proj::visit_entries::visit_code_entry
+_private.Lean.Compiler.LCNF.Bind.0.Lean.Compiler.LCNF.CompilerM.codeBind.go = lcnf::bind::code_bind_go_entry
+_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.visitArg = lcnf::float_let_in::decision_entries::visit_arg_entry
+_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.visitLetValue = lcnf::float_let_in::decision_entries::visit_let_value_entry
+_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.visitDecl = lcnf::float_let_in::decision_entries::visit_decl_entry
+_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goFVar = lcnf::float_let_in::decision_entries::go_fvar_entry
+_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goAlt = lcnf::float_let_in::decision_entries::go_alt_entry
+_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goCases = lcnf::float_let_in::decision_entries::go_cases_entry
