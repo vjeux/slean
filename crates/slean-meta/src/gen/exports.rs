@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 71df721a6c163afc
+//! ports.txt fingerprint: bb3e8022d06608d1
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6230,6 +6230,23 @@ lean_obj::export! {
     port "Lean.Expr.instantiateLevelParams" = crate::level_params::exports::instantiate_level_params {
         fn l_Lean_Expr_instantiateLevelParams(x0: &lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_instantiateLevelParams___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_basic_pending;
+    port "Lean.Meta.instantiateLambdaWithParamInfos" = crate::basic_misc::exports::instantiate_lambda_with_param_infos {
+        fn l_Lean_Meta_instantiateLambdaWithParamInfos(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::basic::ExprParamInfo>, lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_instantiateLambdaWithParamInfos___boxed;
+    }
+    port "Lean.Meta.orElse" = crate::basic_misc::exports::or_else {
+        fn l_Lean_Meta_orElse(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_orElse___boxed;
+        red_arg l_Lean_Meta_orElse___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_orElse___redArg___boxed;
+    }
+    port "Lean.Meta.checkpointDefEq" = crate::meta_basic::exports::checkpoint_def_eq_e {
+        fn l_Lean_Meta_checkpointDefEq(x0: lean_obj::Obj, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_checkpointDefEq___boxed;
     }
 }
 

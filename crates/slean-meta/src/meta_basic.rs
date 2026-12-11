@@ -690,6 +690,20 @@ pub fn mk_level_error_message(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// `checkpointDefEq x mayPostpone` with `x` a Lean `MetaM Bool` action.
+    pub fn checkpoint_def_eq_e(
+        m: &mut MetaM<'_>,
+        x: lean_obj::Obj,
+        may_postpone: bool,
+    ) -> MetaResult<bool> {
+        super::checkpoint_def_eq(m, may_postpone, |m| {
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x)
+                .call(m, Vec::new())
+                .map(|b| b.unbox() == Some(1))
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
     /// `withNewLocalInstancesImp fvars i k` (private): the Rust `with_new_local_instances`, `k` a
     /// Lean action.
     pub fn with_new_local_instances_imp(

@@ -678,12 +678,41 @@ pub fn instantiate_forall_with_param_infos(
     args: &lean_obj::LArray<Expr>,
     cleanup_annotations: bool,
 ) -> MetaResult<(Vec<lean_types::lean::meta::basic::ExprParamInfo>, Expr)> {
+    instantiate_with_param_infos(m, e, args, cleanup_annotations, false)
+}
+
+/// `instantiateLambdaWithParamInfos e args cleanupAnnotations`: Lean's body is
+/// `instantiateForallWithParamInfos`'s with `unless e.isLambda` (whnf when not a lambda), while
+/// it still matches `forallE` and throws the same message for anything else, a lambda included.
+pub fn instantiate_lambda_with_param_infos(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    args: &lean_obj::LArray<Expr>,
+    cleanup_annotations: bool,
+) -> MetaResult<(Vec<lean_types::lean::meta::basic::ExprParamInfo>, Expr)> {
+    instantiate_with_param_infos(m, e, args, cleanup_annotations, true)
+}
+
+/// The loop of `instantiateForallWithParamInfos` (whnf unless a forall) and of
+/// `instantiateLambdaWithParamInfos` (whnf unless a lambda, `lambda_check`).
+fn instantiate_with_param_infos(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    args: &lean_obj::LArray<Expr>,
+    cleanup_annotations: bool,
+    lambda_check: bool,
+) -> MetaResult<(Vec<lean_types::lean::meta::basic::ExprParamInfo>, Expr)> {
     use lean_types::lean::meta::basic::{ExprParamInfo, ExprParamInfoApi as _};
     let mut e = e;
     let mut res = Vec::with_capacity(args.len());
     let mut j = 0usize;
     for i in 0..args.len() {
-        if !matches!(e.view(), ExprView::ForallE { .. }) {
+        let ready = if lambda_check {
+            matches!(e.view(), ExprView::Lam { .. })
+        } else {
+            matches!(e.view(), ExprView::ForallE { .. })
+        };
+        if !ready {
             let inst = lean_calls::lean::expr::instantiate_rev_range(
                 &e,
                 &lean_obj::Nat::small(j),
@@ -769,6 +798,42 @@ pub fn map_forall_telescope_core(
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `instantiateLambdaWithParamInfos e args cleanupAnnotations`.
+    pub fn instantiate_lambda_with_param_infos(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        args: &lean_obj::LArray<Expr>,
+        cleanup_annotations: bool,
+    ) -> MetaResult<
+        lean_types::Prod<lean_obj::LArray<lean_types::lean::meta::basic::ExprParamInfo>, Expr>,
+    > {
+        let (res, e) = super::instantiate_lambda_with_param_infos(m, e, args, cleanup_annotations)?;
+        Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(res), e))
+    }
+    /// `Meta.orElse x y`: `x`, or after any exception `Core.tryCatch` hands over, the saved state
+    /// restored and `y ()` (both Lean actions).
+    pub fn or_else(
+        m: &mut MetaM<'_>,
+        x: lean_obj::Obj,
+        y: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        let s = m.save_state()?;
+        lean_obj::except::try_catch(
+            m,
+            |m| {
+                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x)
+                    .call(m, Vec::new())
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
+            },
+            |m, _| {
+                m.restore(&s)?;
+                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&y)
+                    .call(m, vec![lean_obj::Obj::boxed(0)])
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
+            },
+        )
+    }
 
     /// `mapForallTelescope' f forallTerm`.
     pub fn map_forall_telescope_prime(
