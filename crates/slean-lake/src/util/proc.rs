@@ -210,3 +210,66 @@ pub fn capture_proc(args: SpawnArgs, log: Obj) -> Obj {
         .map(|out| LString::new(trim_ascii(out.stdout().as_str())).into_obj());
     log.finish(r)
 }
+
+// ----- `logOutput` (monad-generic)
+
+lean_obj::import! {
+    pap fn log_output_lam_0_pap(stderr: Obj, log: Obj, pure: Obj) -> lean_obj::closure::Closure = "l_Lake_logOutput___redArg___lam__0" / 4;
+    pap fn log_output_lam_1_pap(k: Obj) -> lean_obj::closure::Closure = "l_Lake_logOutput___redArg___lam__1" / 2;
+}
+
+fn lo_app(f: &Obj, args: Vec<Obj>) -> Obj {
+    lean_obj::closure::Closure::cast_ref(f).apply(args)
+}
+
+fn lo_field(o: &Obj, i: usize) -> Obj {
+    o.ctor().expect("a structure").field(i).clone()
+}
+
+/// `Lake.logOutput out log` (the monad-generic declaration; `log_output` is its `LogIO` form for
+/// the ports that inline it): the process's stdout and stderr logged (each trimmed, with a
+/// `stdout:`/`stderr:` header) unless empty.
+pub fn log_output_m(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    out: lean_types::init::system::io::Output,
+    log: Obj,
+) -> Obj {
+    let out = out.into_obj();
+    let m = monad.into_obj();
+    let pure = lo_field(&lo_field(&m, 0), 1);
+    let bind = lo_field(&m, 1);
+    let (stdout, stderr) = (lo_field(&out, 0), lo_field(&out, 1));
+    let k = log_output_lam_0_pap(stderr, log.clone(), pure).into_obj();
+    let s = LString::cast_ref(&stdout).as_str();
+    if s.is_empty() {
+        return lo_app(&k, vec![Obj::boxed(0)]);
+    }
+    let msg = LString::new(&format!("stdout:\n{}", trim_ascii(s))).into_obj();
+    let logged = lo_app(&log, vec![msg]);
+    lo_app(
+        &bind,
+        vec![
+            Obj::boxed(0),
+            Obj::boxed(0),
+            logged,
+            log_output_lam_1_pap(k).into_obj(),
+        ],
+    )
+}
+
+/// `Lake.logOutput._redArg._lam_0 stderr log pure _`: stderr logged unless empty.
+pub fn log_output_lam_0(stderr: Obj, log: Obj, pure: Obj, _u: Obj) -> Obj {
+    let s = LString::cast_ref(&stderr).as_str();
+    if s.is_empty() {
+        return lo_app(&pure, vec![Obj::boxed(0), Obj::boxed(0)]);
+    }
+    lo_app(
+        &log,
+        vec![LString::new(&format!("stderr:\n{}", trim_ascii(s))).into_obj()],
+    )
+}
+
+/// `Lake.logOutput._redArg._lam_1 k u`: `k u`.
+pub fn log_output_lam_1(k: Obj, u: Obj) -> Obj {
+    lo_app(&k, vec![u])
+}

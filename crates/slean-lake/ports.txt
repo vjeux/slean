@@ -3800,3 +3800,6 @@ Lake.withLockFile._redArg._lam_0 = util::lock::with_lock_file_lam_0
 Lake.withLockFile._redArg._lam_1 = util::lock::with_lock_file_lam_1
 Lake.withLockFile._redArg._lam_2 = util::lock::with_lock_file_lam_2
 Lake.withLockFile._redArg._lam_3 = util::lock::with_lock_file_lam_3
+# pending (batch off until the landing gate): Lake.logOutput = util::proc::log_output_m
+# pending (batch off until the landing gate): Lake.logOutput._redArg._lam_0 = util::proc::log_output_lam_0
+# pending (batch off until the landing gate): Lake.logOutput._redArg._lam_1 = util::proc::log_output_lam_1

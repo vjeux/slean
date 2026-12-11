@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1f58797f5cb490e0
+//! ports.txt fingerprint: 998c650a03800d2c
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14899,6 +14899,20 @@ lean_obj::export! {
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPriv = crate::cli::shake::needs_kind_meta_priv;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPub = crate::cli::shake::needs_kind_meta_pub;
+}
+
+lean_obj::export! {
+    pending lake_util_proc_pending;
+    port "Lake.logOutput" = crate::util::proc::log_output_m {
+        fn l_Lake_logOutput(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::system::io::Output, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_logOutput___redArg(x1, x2, x3);
+    }
+    port "Lake.logOutput._redArg._lam_0" = crate::util::proc::log_output_lam_0 {
+        fn l_Lake_logOutput___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.logOutput._redArg._lam_1" = crate::util::proc::log_output_lam_1 {
+        fn l_Lake_logOutput___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
