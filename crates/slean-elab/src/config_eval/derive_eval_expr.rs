@@ -75,13 +75,6 @@ pub mod entries {
 // ---------------------------------------------------------------------------------------------
 // `evalMetaEval` (tactic-meta track, module handed over by runtime).
 
-lean_obj::import! {
-    /// `recordExtraModUseFromDecl declName isMeta` at `MetaM`, as compiled `evalMetaEval`
-    /// specializes it.
-    fn record_extra_mod_use_from_decl_meta(m: &mut MetaM<'_>, decl: Name, is_meta: bool) -> Result<Obj, Exception> =
-        "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_ConfigEval_evalMetaEval_spec__2"(decl, is_meta, m..4);
-}
-
 /// `evalMetaEval α typeName moduleName? e` (`unsafe`): `e`'s value as a `typeName`, compiled and
 /// run by `Meta.evalExpr'` (`safety := .partial`) without keeping what that adds to the
 /// environment.
@@ -109,7 +102,7 @@ pub fn eval_meta_eval(
         );
         return crate::port_util::throw_error(m, msg);
     }
-    record_extra_mod_use_from_decl_meta(m, type_name.clone(), true)?;
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, type_name, true)?;
     let e_type = m.infer_type(e.clone())?;
     let c = Expr::r#const(type_name.clone(), lean_types::List::nil());
     if !slean_meta::meta_basic::is_expr_def_eq_guarded(m, c.clone(), e_type.clone())? {
