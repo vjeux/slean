@@ -56,8 +56,8 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR14 | `oracle lean-tests` (tests/pkg/*: hygiene of macros expanded in module-system private scopes, which caught the main-module quotation context on Dec 11; 4561/0/2) | integration |
 | FR15 | `review: no local copy of a shared helper outside slean-core/slean-env, and no Rust naming a compiled logAt/throwError/getConstInfo specialization`; the oracle's hourly copy list; `xtask refscan --calls` | review, CI |
 | FR16 | `oracle lean-tests` (message, synthetic-sorry and warningAsError tests); `oracle slean-tests` (unknown-constant messages, tests/lean/meta/linter_*.lean) | integration |
-| FR17 | `oracle slean-tests` on linter_init_generic.lean and unused_decidable_linter.lean (compiled generic callers on MetaM's dictionaries); `review: log_at reads MonadOptions field 0` | integration, review |
-| FR18 | `review: rt::defaults equals, field by field, the closed constants compiled Lean builds for the empty contexts and states` | review |
+| FR17 | `xtask core-selftest` (crates/slean-core/tests/lean/log_at_reads_monad_options_field_0.lean: the generic logAt, compiled and Rust, over unspecializable dictionaries reads warningAsError from getOptions); `oracle slean-tests` on linter_init_generic.lean and unused_decidable_linter.lean (compiled generic callers on MetaM's dictionaries) | integration |
+| FR18 | `xtask core-selftest` (crates/slean-core/tests/lean/defaults_match_the_compiled_closed_constants.lean: rt::defaults' four empty-structure values against Lean's, structurally, after its positive control) | integration |
 | FR19 | `oracle slean-tests` (tests/lean/env/extra_mod_use_meta_cache.lean: a stale Meta cache shifts the hygienic names the test prints) | integration |
 | FR20 | `oracle slean-tests` (tests/lean/env/extra_mod_use_meta_cache.lean); `review: record_extra_mod_use goes through modify_env_m and addMessageContext` | integration, review |
 
