@@ -1091,3 +1091,840 @@ pub mod generic {
         lean_calls::lean::meta::basic::map_meta_m(inst_control, inst_monad, f.into_obj(), k)
     }
 }
+
+/// `MatcherApp.transform` over the caller's monad `n` (`[MonadLiftT MetaM n] [MonadControlT MetaM
+/// n] [Monad n] [MonadError n] [MonadEnv n] …`), as Lean runs it: each `n` step a bind of the
+/// caller's monad, the telescopes `n`'s (through `MonadControlT`, slean-meta's generic
+/// telescopes), the `MetaM` runs between two callbacks lifted at once (they add no `n` effect,
+/// so `n`'s state is the same as Lean's one lift per step). The continuations carry their Lean
+/// values as captures (spec 003 FR13): first the dictionaries, the callbacks and the matcher
+/// application (`LIFT` … `MA`), then each step's results.
+pub mod generic_transform {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    use lean_types::init::control::basic::MonadControlT;
+    use lean_types::init::prelude::{Monad, MonadExceptOfApi, MonadLiftT};
+    use lean_types::lean::environment::{LeanEnvironment, MonadEnv, MonadEnvApi};
+    use lean_types::lean::exception::{MonadError, MonadErrorApi};
+    use lean_types::lean::message::MessageData;
+    use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqns, MatchEqnsApi};
+    use lean_types::lean::meta::r#match::matcher_app::transform::{
+        TransformAltFVars, TransformAltFVarsApi,
+    };
+    use lean_types::lean::meta::r#match::matcher_info::{
+        AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, MatcherInfo,
+    };
+    use lean_types::monad::MetaFamily;
+    use slean_data::monad::Dict;
+
+    const LIFT: usize = 0;
+    const CTL: usize = 1;
+    const MONAD: usize = 2;
+    const MERR: usize = 3;
+    const MENV: usize = 4;
+    const ON_PARAMS: usize = 5;
+    const ON_MOTIVE: usize = 6;
+    const ON_ALT: usize = 7;
+    const ON_REMAINING: usize = 8;
+    const MA: usize = 9;
+    /// After them: `params'`, `discrs'`, then `motive'`, the matcher levels, `discrInfos'`,
+    /// `remaining'`, and the branch's own values.
+    const PARAMS2: usize = 10;
+    const DISCRS2: usize = 11;
+    const MOTIVE2: usize = 12;
+    const LEVELS: usize = 13;
+    const INFOS2: usize = 14;
+    const REMAINING2: usize = 15;
+    /// The branch values: the alternatives' types (`altTypes`, and in the splitter branch the
+    /// matcher's `origAltTypes` and the `MatchEqns`).
+    const ALT_TYPES: usize = 16;
+    const ORIG_ALT_TYPES: usize = 17;
+    const MATCH_EQNS: usize = 18;
+
+    /// The plain values the continuations need (no Lean value).
+    #[derive(Clone, Copy)]
+    struct Flags {
+        use_splitter: bool,
+        add_equalities: bool,
+        is_cases_on: bool,
+        num_discr_eqs: usize,
+        extra_equalities: usize,
+    }
+
+    fn dict(c: &[Obj]) -> Dict {
+        Dict::of(&c[MONAD])
+    }
+    fn ma(c: &[Obj]) -> &MatcherApp {
+        MatcherApp::cast_ref(&c[MA])
+    }
+    fn exprs(o: &Obj) -> Vec<Expr> {
+        LArray::<Expr>::cast_ref(o).iter().cloned().collect()
+    }
+    fn arr(v: Vec<Expr>) -> Obj {
+        LArray::from_vec(v).into_obj()
+    }
+    /// `liftMetaM x`.
+    fn lift(c: &[Obj], x: Obj) -> Obj {
+        slean_meta::generic::lift_meta_m(Value::from_obj(c[LIFT].clone()), x)
+    }
+    /// `throwError msg` in `n`.
+    fn throw_n(c: &[Obj], msg: MessageData) -> Obj {
+        lean_calls::lean::exception::throw_error::<Obj>(
+            Value::from_obj(c[MONAD].clone()),
+            Value::from_obj(c[MERR].clone()),
+            msg,
+        )
+    }
+    /// A `MetaM` action running `f` (its Lean values `caps`).
+    fn meta(
+        caps: Vec<Obj>,
+        f: impl Fn(&mut MetaM<'_>, &[Obj]) -> R<Obj> + Send + Sync + 'static,
+    ) -> Obj {
+        Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, move |m, caps, _| {
+            f(m, caps).map_err(Value::into_obj)
+        })
+        .into_obj()
+    }
+    /// `forallBoundedTelescope type max k` in `n` (`k` the Lean continuation).
+    fn forall_bounded_n(c: &[Obj], ty: Expr, max: usize, k: Closure) -> Obj {
+        slean_meta::generic::forall_bounded_telescope(
+            Value::from_obj(c[CTL].clone()),
+            Value::from_obj(c[MONAD].clone()),
+            ty,
+            lean_types::Option::some(Nat::small(max)),
+            k.into_obj(),
+            false,
+            false,
+        )
+    }
+    /// `xs.mapM f` in `n` (`f` at `c[fi]`).
+    fn map_m(c: &[Obj], xs: &LArray<Expr>, fi: usize) -> Obj {
+        fn step(d: &Dict, caps: &[Obj], acc: Obj, x: &Obj) -> Obj {
+            let y = Closure::cast_ref(&caps[0]).apply(vec![x.clone()]);
+            d.bind_with(y, vec![d.inst(), acc], |c, y| {
+                let mut v: Vec<Obj> = LArray::<Obj>::cast_ref(&c[1]).iter().cloned().collect();
+                v.push(y);
+                Dict::of(&c[0]).pure(LArray::from_vec(v).into_obj())
+            })
+        }
+        let items: Vec<Obj> = xs.iter().map(|x| x.clone().into_obj()).collect();
+        dict(c).fold_with(
+            LArray::from_vec(items),
+            0,
+            LArray::<Obj>::new().into_obj(),
+            vec![c[fi].clone()],
+            step,
+        )
+    }
+    fn with(c: &[Obj], extra: Vec<Obj>) -> Vec<Obj> {
+        let mut v = c.to_vec();
+        v.extend(extra);
+        v
+    }
+
+    /// `matcherApp.transform useSplitter addEqualities onParams onMotive onAlt onRemaining`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn transform(
+        inst_lift: MonadLiftT<Obj, Obj>,
+        inst_ctl: MonadControlT<Obj, Obj>,
+        inst_monad: Monad<Obj>,
+        inst_error: MonadError<Obj>,
+        inst_env: MonadEnv<Obj>,
+        _inst_log: &lean_types::lean::log::MonadLog<Obj>,
+        _inst_ctx: &lean_types::lean::message::AddMessageContext<Obj>,
+        _inst_opts: &lean_types::lean::data::options::MonadOptions<Obj>,
+        matcher_app: MatcherApp,
+        use_splitter: bool,
+        add_equalities: bool,
+        on_params: Obj,
+        on_motive: Obj,
+        on_alt: Obj,
+        on_remaining: Obj,
+    ) -> Obj {
+        let flags = Flags {
+            use_splitter,
+            add_equalities,
+            is_cases_on: false,
+            num_discr_eqs: 0,
+            extra_equalities: 0,
+        };
+        let d = Dict::new(&inst_monad);
+        let get_env = inst_env.get_env().clone();
+        let caps = vec![
+            inst_lift.into_obj(),
+            inst_ctl.into_obj(),
+            inst_monad.into_obj(),
+            inst_error.into_obj(),
+            inst_env.into_obj(),
+            on_params,
+            on_motive,
+            on_alt,
+            on_remaining,
+            matcher_app.into_obj(),
+        ];
+        // `let isCasesOn := isCasesOnRecursor (← getEnv) matcherApp.matcherName`
+        d.bind_with(get_env, caps, move |c, env| {
+            let name = ma(c).matcher_name().clone();
+            let is_cases_on = lean_calls::lean::aux_recursor::is_cases_on_recursor(
+                LeanEnvironment::from_obj(env),
+                name.clone(),
+            );
+            let flags = Flags {
+                is_cases_on,
+                ..flags
+            };
+            if is_cases_on {
+                return after_num_discr_eqs(c, flags);
+            }
+            let info = crate::match_::matcher_info::generic::get_matcher_info_q(
+                Value::from_obj(c[MONAD].clone()),
+                Value::from_obj(c[MENV].clone()),
+                name,
+            );
+            dict(c).bind_with(info, c.to_vec(), move |c, info| {
+                match lean_types::Option::<MatcherInfo>::cast_ref(&info).get() {
+                    Some(info) => after_num_discr_eqs(
+                        c,
+                        Flags {
+                            num_discr_eqs: crate::match_::matcher_info::get_num_discr_eqs(info),
+                            ..flags
+                        },
+                    ),
+                    None => throw_n(
+                        c,
+                        m!(
+                            "matcher ",
+                            of_name(ma(c).matcher_name()),
+                            " has no MatchInfo found"
+                        ),
+                    ),
+                }
+            })
+        })
+    }
+
+    /// `params' ← …mapM onParams; discrs' ← …mapM onParams`, then the motive.
+    fn after_num_discr_eqs(c: &[Obj], flags: Flags) -> Obj {
+        let params = map_m(c, ma(c).params(), ON_PARAMS);
+        dict(c).bind_with(params, c.to_vec(), move |c, params2| {
+            let discrs = map_m(c, ma(c).discrs(), ON_PARAMS);
+            dict(c).bind_with(discrs, with(c, vec![params2]), move |c, discrs2| {
+                motive_step(&with(c, vec![discrs2]), flags)
+            })
+        })
+    }
+
+    /// `lambdaTelescope matcherApp.motive fun motiveArgs motiveBody => …` in `n`.
+    fn motive_step(c: &[Obj], flags: Flags) -> Obj {
+        let k = Closure::from_fn_with(c.to_vec(), 2, move |c, mut args| {
+            let body = args.pop().expect("the body");
+            let xs = args.pop().expect("the variables");
+            motive_body(c, xs, body, flags)
+        });
+        let t = slean_meta::generic::lambda_telescope(
+            Value::from_obj(c[CTL].clone()),
+            Value::from_obj(c[MONAD].clone()),
+            ma(c).motive().clone(),
+            k.into_obj(),
+            false,
+        );
+        dict(c).bind_with(t, c.to_vec(), move |c, r| {
+            // `(motive', uElim, addHEqualities, discrInfos')`, as `motive_body` returns them.
+            let r: Vec<Obj> = LArray::<Obj>::cast_ref(&r).iter().cloned().collect();
+            let (motive2, u_elim, add_heqs, infos2) =
+                (r[0].clone(), r[1].clone(), r[2].clone(), r[3].clone());
+            let levels = match ma(c).to_matcher_info().u_elim_pos_q().get() {
+                None => ma(c).matcher_levels().clone(),
+                Some(pos) => set_level(ma(c).matcher_levels(), pos, Level::from_obj(u_elim)),
+            };
+            // `Eq.refl`s for the equations added, as extra arguments (counted).
+            let refls = meta(vec![c[DISCRS2].clone(), add_heqs], |m, caps| {
+                let discrs2 = exprs(&caps[0]);
+                let add_heqs: Vec<Obj> =
+                    LArray::<Obj>::cast_ref(&caps[1]).iter().cloned().collect();
+                let mut remaining2: Vec<Expr> = Vec::new();
+                for (discr, b) in discrs2.iter().rev().zip(add_heqs.iter().rev()) {
+                    match b.unbox() {
+                        Some(1) => remaining2.push(mk_eq_refl(m, discr.clone())?),
+                        Some(2) => remaining2.push(mk_heq_refl(m, discr.clone())?),
+                        _ => {}
+                    }
+                }
+                Ok(arr(remaining2))
+            });
+            let caps = with(c, vec![motive2, levels.into_obj(), infos2]);
+            dict(c).bind_with(lift(c, refls), caps, move |c, remaining2| {
+                let extra_equalities = LArray::<Obj>::cast_ref(&remaining2).len();
+                let flags = Flags {
+                    extra_equalities,
+                    ..flags
+                };
+                let c = with(c, vec![remaining2]);
+                if flags.use_splitter && !flags.is_cases_on {
+                    splitter_branch(&c, flags)
+                } else {
+                    plain_branch(&c, flags)
+                }
+            })
+        })
+    }
+
+    /// The telescope's body: `motiveBody' ← onMotive motiveArgs motiveBody`, the equalities
+    /// prepended, then `(mkLambdaFVars …, getLevel …, addHEqualities, discrInfos')` (an array of
+    /// the four; `addHEqualities` as `0` none, `1` an `Eq`, `2` a `HEq`).
+    fn motive_body(c: &[Obj], xs: Obj, body: Obj, flags: Flags) -> Obj {
+        let n_discrs = ma(c).discrs().len();
+        if LArray::<Expr>::cast_ref(&xs).len() != n_discrs {
+            return throw_n(
+                c,
+                m!(
+                    "unexpected matcher application, motive must be lambda expression with #",
+                    n_discrs.to_string(),
+                    " arguments"
+                ),
+            );
+        }
+        let body2 = Closure::cast_ref(&c[ON_MOTIVE]).apply(vec![xs.clone(), body]);
+        dict(c).bind_with(body2, with(c, vec![xs]), move |c, body2| {
+            let action = meta(
+                vec![
+                    c[MA].clone(),
+                    c[DISCRS2].clone(),
+                    c[c.len() - 1].clone(),
+                    body2,
+                ],
+                move |m, caps| {
+                    let ma = MatcherApp::cast_ref(&caps[0]);
+                    let discrs2 = exprs(&caps[1]);
+                    let xs = exprs(&caps[2]);
+                    let mut body = Expr::cast_ref(&caps[3]).clone();
+                    let discr_infos = vec_of_array(ma.to_matcher_info().discr_infos());
+                    let mut add_heqs: Vec<Obj> = Vec::new();
+                    let mut infos2: Vec<DiscrInfo> = Vec::new();
+                    for ((arg, discr), di) in xs.iter().zip(discrs2.iter()).zip(discr_infos.iter())
+                    {
+                        if flags.add_equalities && di.h_name_q().get().is_none() {
+                            if slean_meta::infer_type::is_proof(m, arg)? {
+                                add_heqs.push(Obj::boxed(0));
+                                infos2.push(di.clone());
+                            } else {
+                                let heq = mk_eq_heq(m, discr.clone(), arg.clone())?;
+                                body = mk_arrow(m, heq.clone(), body)?;
+                                let is_heq = lean_calls::lean::util::recognizers::is_h_eq(&heq);
+                                add_heqs.push(Obj::boxed(if is_heq { 2 } else { 1 }));
+                                infos2.push(DiscrInfo::mk(lean_types::Option::some(
+                                    Name::from_obj(Obj::boxed(0)),
+                                )));
+                            }
+                        } else {
+                            add_heqs.push(Obj::boxed(0));
+                            infos2.push(di.clone());
+                        }
+                    }
+                    let motive = mk_lambda_fvars(m, &xs, body.clone())?;
+                    let u = get_level(m, &body)?;
+                    Ok(LArray::from_vec(vec![
+                        motive.into_obj(),
+                        u.into_obj(),
+                        LArray::from_vec(add_heqs).into_obj(),
+                        LArray::from_vec(infos2).into_obj(),
+                    ])
+                    .into_obj())
+                },
+            );
+            lift(c, action)
+        })
+    }
+
+    /// `mkAppN (mkConst name levels) params' ++ [motive'] ++ discrs'`.
+    fn head(c: &[Obj], name: &Name) -> Expr {
+        let levels =
+            lean_types::List::from_vec(vec_of_array(LArray::<Level>::cast_ref(&c[LEVELS])));
+        let e = mk_app_n(mk_const(name.clone(), levels), &exprs(&c[PARAMS2]));
+        let e = mk_app_n(e, &[Expr::cast_ref(&c[MOTIVE2]).clone()]);
+        mk_app_n(e, &exprs(&c[DISCRS2]))
+    }
+
+    /// `remaining' := remaining' ++ (← onRemaining matcherApp.remaining)`, then the new
+    /// application (`name`: the matcher's, or its splitter's).
+    fn finish(c: &[Obj], alts2: Obj, splitter: Option<Name>) -> Obj {
+        let rem =
+            Closure::cast_ref(&c[ON_REMAINING]).apply(vec![ma(c).remaining().clone().into_obj()]);
+        let caps = with(
+            c,
+            vec![
+                alts2,
+                splitter.map_or(Obj::boxed(0), |n| lean_types::Option::some(n).into_obj()),
+            ],
+        );
+        dict(c).bind_with(rem, caps, |c, rem| {
+            let n = c.len();
+            let (alts2, splitter) = (&c[n - 2], &c[n - 1]);
+            let mut remaining2 = exprs(&c[REMAINING2]);
+            remaining2.extend(exprs(&rem));
+            let mut r = ma(c)
+                .clone()
+                .with_matcher_levels(LArray::<Level>::cast_ref(&c[LEVELS]).clone())
+                .with_params(LArray::<Expr>::cast_ref(&c[PARAMS2]).clone())
+                .with_motive(Expr::cast_ref(&c[MOTIVE2]).clone())
+                .with_discrs(LArray::<Expr>::cast_ref(&c[DISCRS2]).clone())
+                .with_alts(LArray::<Expr>::cast_ref(alts2).clone())
+                .with_remaining(LArray::from_vec(remaining2));
+            let mi = r
+                .to_matcher_info()
+                .clone()
+                .with_discr_infos(LArray::<DiscrInfo>::cast_ref(&c[INFOS2]).clone());
+            r = r.with_to_matcher_info(mi);
+            if let Some(s) = lean_types::Option::<Name>::cast_ref(splitter).get() {
+                r = r.with_matcher_name(s.clone());
+            }
+            dict(c).pure(r.into_obj())
+        })
+    }
+
+    /// The alternatives, one `n` step each, pushed onto `alts'`.
+    fn alts_loop(c: &[Obj], flags: Flags, step: fn(&[Obj], usize, Flags) -> Obj) -> Obj {
+        fn go(
+            c: Vec<Obj>,
+            i: usize,
+            n: usize,
+            flags: Flags,
+            alts2: Vec<Expr>,
+            step: fn(&[Obj], usize, Flags) -> Obj,
+            done: fn(&[Obj], Obj) -> Obj,
+        ) -> Obj {
+            if i >= n {
+                return done(&c, arr(alts2));
+            }
+            let x = step(&c, i, flags);
+            let caps = with(&c, vec![arr(alts2)]);
+            dict(&c).bind_with(x, caps, move |caps, alt2| {
+                let k = caps.len() - 1;
+                let mut alts2 = exprs(&caps[k]);
+                alts2.push(Expr::from_obj(alt2));
+                go(caps[..k].to_vec(), i + 1, n, flags, alts2, step, done)
+            })
+        }
+        // `for … in` over the zipped arrays: as many steps as the shortest has.
+        let mi = ma(c).to_matcher_info();
+        let n = ma(c)
+            .alts()
+            .len()
+            .min(LArray::<Expr>::cast_ref(&c[ALT_TYPES]).len());
+        if flags.use_splitter && !flags.is_cases_on {
+            let eqns = MatchEqns::cast_ref(&c[MATCH_EQNS]);
+            let n = n
+                .min(mi.alt_infos().len())
+                .min(eqns.splitter_match_info().alt_infos().len())
+                .min(LArray::<Expr>::cast_ref(&c[ORIG_ALT_TYPES]).len());
+            go(c.to_vec(), 0, n, flags, Vec::new(), step, |c, alts2| {
+                let splitter = MatchEqns::cast_ref(&c[MATCH_EQNS]).splitter_name().clone();
+                finish(c, alts2, Some(splitter))
+            })
+        } else {
+            let n = n.min(crate::match_::matcher_info::alt_num_params(mi).len());
+            go(c.to_vec(), 0, n, flags, Vec::new(), step, |c, alts2| {
+                finish(c, alts2, None)
+            })
+        }
+    }
+
+    /// The splitter's branch: the new pre-splitter and splitter applications checked and
+    /// their alternatives' types inferred (one `MetaM` run), then each alternative.
+    fn splitter_branch(c: &[Obj], flags: Flags) -> Obj {
+        let aux1 = head(c, ma(c).matcher_name());
+        let caps = vec![
+            aux1.into_obj(),
+            c[MA].clone(),
+            c[LEVELS].clone(),
+            c[PARAMS2].clone(),
+            c[MOTIVE2].clone(),
+            c[DISCRS2].clone(),
+        ];
+        let setup = meta(caps, |m, caps| {
+            let aux1 = Expr::cast_ref(&caps[0]).clone();
+            let ma = MatcherApp::cast_ref(&caps[1]);
+            let n_alts = ma.alts().len();
+            crate::constructions::ctor_idx::prepend_error(
+                m,
+                m!(
+                    "failed to transform matcher, type error when constructing new pre-splitter motive:",
+                    indent_expr(&aux1),
+                    "\nfailed with"
+                ),
+                |m| slean_meta::check::check(m, &aux1, slean_meta::basic::TransparencyMode::All),
+            )?;
+            let orig_alt_types = slean_meta::infer_type::infer_argument_types_n(m, n_alts, &aux1)?;
+            // The matcher replaced with its splitter.
+            let match_eqns =
+                crate::match_::match_eqs::get_equations_for_impl(m, ma.matcher_name())?;
+            let levels =
+                lean_types::List::from_vec(vec_of_array(LArray::<Level>::cast_ref(&caps[2])));
+            let aux2 = mk_app_n(
+                mk_const(match_eqns.splitter_name().clone(), levels),
+                &exprs(&caps[3]),
+            );
+            let aux2 = mk_app_n(aux2, &[Expr::cast_ref(&caps[4]).clone()]);
+            let aux2 = mk_app_n(aux2, &exprs(&caps[5]));
+            crate::constructions::ctor_idx::prepend_error(
+                m,
+                m!(
+                    "failed to transform matcher, type error when constructing splitter motive:",
+                    indent_expr(&aux2),
+                    "\nfailed with"
+                ),
+                |m| slean_meta::check::check(m, &aux2, slean_meta::basic::TransparencyMode::All),
+            )?;
+            let alt_types = slean_meta::infer_type::infer_argument_types_n(m, n_alts, &aux2)?;
+            Ok(LArray::from_vec(vec![
+                alt_types.into_obj(),
+                orig_alt_types.into_obj(),
+                match_eqns.into_obj(),
+            ])
+            .into_obj())
+        });
+        dict(c).bind_with(lift(c, setup), c.to_vec(), move |c, r| {
+            let r: Vec<Obj> = LArray::<Obj>::cast_ref(&r).iter().cloned().collect();
+            alts_loop(&with(c, r), flags, splitter_alt)
+        })
+    }
+
+    /// One alternative of the splitter's branch.
+    fn splitter_alt(c: &[Obj], i: usize, flags: Flags) -> Obj {
+        let alt_info = ma(c)
+            .to_matcher_info()
+            .alt_infos()
+            .get(i)
+            .cloned()
+            .expect("altInfo");
+        if small(alt_info.num_overlaps()) != 0 {
+            assertion_violation(
+                "assertion violation: altInfo.numOverlaps = 0\n      ",
+                361,
+                6,
+            );
+        }
+        let orig_alt_type = LArray::<Expr>::cast_ref(&c[ORIG_ALT_TYPES])
+            .get(i)
+            .cloned()
+            .unwrap_or_else(default_expr);
+        let k = Closure::from_fn_with(with(c, vec![Obj::boxed(i)]), 2, move |c, mut args| {
+            let fargs = args.pop().expect("args");
+            let ys = args.pop().expect("ys");
+            splitter_alt_body(c, ys, fargs, flags)
+        });
+        // `forallAltTelescope' origAltType altInfo k`: `map2MetaM` over the alternative's telescope.
+        let f = Closure::from_fn_with(
+            vec![k.into_obj(), orig_alt_type.into_obj(), alt_info.into_obj()],
+            1,
+            |fcaps, args| {
+                let rib = args.into_iter().next().expect("runInBase");
+                let acaps = vec![rib, fcaps[0].clone(), fcaps[1].clone(), fcaps[2].clone()];
+                Closure::from_monadic_fn_with::<MetaFamily>(acaps, 0, |m, a, _| {
+                    let (rib, k) = (&a[0], &a[1]);
+                    crate::match_::alt_telescopes::forall_alt_vars_telescope(
+                        m,
+                        Expr::cast_ref(&a[2]),
+                        AltParamInfo::cast_ref(&a[3]),
+                        &mut |m, ys, args, _mask, _body_type| {
+                            let kb = Closure::cast_ref(k).apply(vec![arr(ys), arr(args)]);
+                            let action = Closure::cast_ref(rib).apply(vec![Obj::boxed(0), kb]);
+                            slean_meta::generic::run(m, &action)
+                        },
+                    )
+                    .map_err(Value::into_obj)
+                })
+                .into_obj()
+            },
+        );
+        let ctl: MonadControlT<Obj, Obj> = Value::from_obj(c[CTL].clone());
+        let monad: Monad<Obj> = Value::from_obj(c[MONAD].clone());
+        slean_meta::generic::control_at(&ctl, &monad, f)
+    }
+
+    /// The splitter alternative's telescope body (`ys` the fields, `args` the alternative's
+    /// arguments), the alternative's index last in `c`.
+    fn splitter_alt_body(c: &[Obj], ys: Obj, fargs: Obj, flags: Flags) -> Obj {
+        let i = c[c.len() - 1].unbox().expect("index");
+        let mi = ma(c).to_matcher_info();
+        let alt_info = mi.alt_infos().get(i).cloned().expect("altInfo");
+        let splitter_info = MatchEqns::cast_ref(&c[MATCH_EQNS])
+            .splitter_match_info()
+            .alt_infos()
+            .get(i)
+            .cloned()
+            .expect("splitterAltInfo");
+        if LArray::<Expr>::cast_ref(&ys).len() != small(splitter_info.num_fields()) {
+            assertion_violation(
+                "assertion violation: ys.size == splitterAltInfo.numFields\n        ",
+                363,
+                8,
+            );
+        }
+        let alt_type = LArray::<Expr>::cast_ref(&c[ALT_TYPES])
+            .get(i)
+            .cloned()
+            .unwrap_or_else(default_expr);
+        let has_unit_thunk = alt_info.has_unit_thunk();
+        let inst = meta(vec![alt_type.into_obj(), ys.clone()], move |m, caps| {
+            let alt_type = instantiate_forall(m, Expr::cast_ref(&caps[0]), &exprs(&caps[1]))?;
+            // Past the thunking unit parameter, if present.
+            Ok(if has_unit_thunk {
+                instantiate_forall(m, &alt_type, &[mk_const0(UNIT_UNIT.get())])?
+            } else {
+                alt_type
+            }
+            .into_obj())
+        });
+        let caps = with(c, vec![ys, fargs]);
+        dict(c).bind_with(lift(c, inst), caps, move |c, alt_type| {
+            let i = c[c.len() - 3].unbox().expect("index");
+            let splitter_info = MatchEqns::cast_ref(&c[MATCH_EQNS])
+                .splitter_match_info()
+                .alt_infos()
+                .get(i)
+                .cloned()
+                .expect("splitterAltInfo");
+            let unit_thunked = splitter_info.has_unit_thunk();
+            // The splitter's extra parameters follow the first `ys.size`, before those for the
+            // `numDiscrEqs`.
+            let k2 = Closure::from_fn_with(c.to_vec(), 2, move |c, mut a| {
+                let at2 = Expr::from_obj(a.pop().expect("type"));
+                let ys2 = a.pop().expect("ys2");
+                let k3 = Closure::from_fn_with(with(c, vec![ys2]), 2, move |c, mut a| {
+                    let at3 = Expr::from_obj(a.pop().expect("type"));
+                    let ys3 = a.pop().expect("ys3");
+                    let k4 = Closure::from_fn_with(with(c, vec![ys3]), 2, move |c, mut a| {
+                        let at4 = a.pop().expect("type");
+                        let ys4 = a.pop().expect("ys4");
+                        splitter_alt_leaf(c, ys4, at4)
+                    });
+                    forall_bounded_n(c, at3, flags.extra_equalities, k4)
+                });
+                forall_bounded_n(c, at2, flags.num_discr_eqs, k3)
+            });
+            let t = forall_bounded_n(
+                c,
+                Expr::from_obj(alt_type),
+                small(splitter_info.num_overlaps()),
+                k2,
+            );
+            dict(c).bind_with(t, c.to_vec(), move |c, alt2| {
+                if unit_thunked {
+                    // The splitter expects a thunked alternative, without `x : Unit` in the
+                    // context: `Function.const Unit alt'` rather than a lambda.
+                    let action = meta(vec![alt2], |m, caps| {
+                        Ok(mk_app_m(
+                            m,
+                            FUNCTION_CONST.get(),
+                            &[mk_const0(UNIT.get()), Expr::cast_ref(&caps[0]).clone()],
+                        )?
+                        .into_obj())
+                    });
+                    lift(c, action)
+                } else {
+                    dict(c).pure(alt2)
+                }
+            })
+        })
+    }
+
+    /// The innermost body: `args ++ ys3` instantiate the alternative (a failure reported as
+    /// Lean does), `onAlt`, then the lambda over `ys ++ ys2 ++ ys3 ++ ys4`. `c` ends with the
+    /// index, `ys`, `args`, `ys2` and `ys3`.
+    fn splitter_alt_leaf(c: &[Obj], ys4: Obj, at4: Obj) -> Obj {
+        let n = c.len();
+        let i = c[n - 5].unbox().expect("index");
+        let (fargs, ys3) = (c[n - 3].clone(), c[n - 1].clone());
+        let alt = ma(c).alts().get(i).cloned().unwrap_or_else(default_expr);
+        let mut alt_params = exprs(&fargs);
+        alt_params.extend(exprs(&ys3));
+        let inst = lift(
+            c,
+            meta(vec![alt.into_obj(), arr(alt_params)], |m, caps| {
+                Ok(instantiate_lambda(m, Expr::cast_ref(&caps[0]), &exprs(&caps[1]))?.into_obj())
+            }),
+        );
+        let handler = Closure::from_fn_with(c.to_vec(), 1, |c, _| {
+            throw_n(
+                c,
+                m!(
+                    "unexpected matcher application, insufficient number of parameters in alternative"
+                ),
+            )
+        });
+        let merr = MonadError::<Obj>::cast_ref(&c[MERR]);
+        let tried = Closure::cast_ref(merr.to_monad_except_of().try_catch()).apply(vec![
+            Obj::boxed(0),
+            inst,
+            handler.into_obj(),
+        ]);
+        let caps = with(c, vec![ys4, at4]);
+        dict(c).bind_with(tried, caps, move |c, alt| {
+            let n = c.len();
+            let i = c[n - 7].unbox().expect("index");
+            let (ys, fargs, ys2, ys3, ys4, at4) = (
+                &c[n - 6],
+                &c[n - 5],
+                &c[n - 4],
+                &c[n - 3],
+                &c[n - 2],
+                &c[n - 1],
+            );
+            let fvars = TransformAltFVars::mk(
+                LArray::<Expr>::cast_ref(fargs).clone(),
+                LArray::<Expr>::cast_ref(ys).clone(),
+                LArray::<Expr>::cast_ref(ys2).clone(),
+                LArray::<Expr>::cast_ref(ys3).clone(),
+                LArray::<Expr>::cast_ref(ys4).clone(),
+            );
+            let alt2 = Closure::cast_ref(&c[ON_ALT]).apply(vec![
+                Nat::small(i).into_obj(),
+                at4.clone(),
+                fvars.into_obj(),
+                alt,
+            ]);
+            let mut all = exprs(ys);
+            all.extend(exprs(ys2));
+            all.extend(exprs(ys3));
+            all.extend(exprs(ys4));
+            dict(c).bind_with(alt2, with(c, vec![arr(all)]), |c, alt2| {
+                let all = c[c.len() - 1].clone();
+                lift(
+                    c,
+                    meta(vec![all, alt2], |m, caps| {
+                        Ok(
+                            mk_lambda_fvars(m, &exprs(&caps[0]), Expr::cast_ref(&caps[1]).clone())?
+                                .into_obj(),
+                        )
+                    }),
+                )
+            })
+        })
+    }
+
+    /// The matcher's own branch: the new application checked and its alternatives' types
+    /// inferred, then each alternative.
+    fn plain_branch(c: &[Obj], flags: Flags) -> Obj {
+        let aux = head(c, ma(c).matcher_name());
+        let setup = meta(vec![aux.into_obj(), c[MA].clone()], |m, caps| {
+            let aux = Expr::cast_ref(&caps[0]).clone();
+            let n_alts = MatcherApp::cast_ref(&caps[1]).alts().len();
+            crate::constructions::ctor_idx::prepend_error(
+                m,
+                m!(
+                    "failed to transform matcher, type error when constructing new motive:",
+                    indent_expr(&aux)
+                ),
+                |m| slean_meta::check::check(m, &aux, slean_meta::basic::TransparencyMode::All),
+            )?;
+            Ok(slean_meta::infer_type::infer_argument_types_n(m, n_alts, &aux)?.into_obj())
+        });
+        dict(c).bind_with(lift(c, setup), c.to_vec(), move |c, alt_types| {
+            alts_loop(&with(c, vec![alt_types]), flags, plain_alt)
+        })
+    }
+
+    /// One alternative of the matcher's own branch.
+    fn plain_alt(c: &[Obj], i: usize, flags: Flags) -> Obj {
+        let num_params = crate::match_::matcher_info::alt_num_params(ma(c).to_matcher_info())
+            .get(i)
+            .copied()
+            .unwrap_or(0);
+        let alt_type = LArray::<Expr>::cast_ref(&c[ALT_TYPES])
+            .get(i)
+            .cloned()
+            .unwrap_or_else(default_expr);
+        let k1 = Closure::from_fn_with(with(c, vec![Obj::boxed(i)]), 2, move |c, mut a| {
+            let at = Expr::from_obj(a.pop().expect("type"));
+            let xs = a.pop().expect("xs");
+            let k2 = Closure::from_fn_with(with(c, vec![xs]), 2, |c, mut a| {
+                let at2 = a.pop().expect("type");
+                let ys4 = a.pop().expect("ys4");
+                plain_alt_leaf(c, ys4, at2)
+            });
+            forall_bounded_n(c, at, flags.extra_equalities, k2)
+        });
+        forall_bounded_n(c, alt_type, num_params, k1)
+    }
+
+    /// The innermost body of the matcher's own branch: the alternative's variable names kept,
+    /// `onAlt`, then the lambda over `xs ++ ys4`. `c` ends with the index and `xs`.
+    fn plain_alt_leaf(c: &[Obj], ys4: Obj, at2: Obj) -> Obj {
+        let n = c.len();
+        let i = c[n - 2].unbox().expect("index");
+        let alt = ma(c).alts().get(i).cloned().unwrap_or_else(default_expr);
+        // `let names ← lambdaTelescope alt fun xs _ => xs.mapM (·.fvarId!.getUserName)`
+        let names = lift(
+            c,
+            meta(vec![alt.into_obj()], |m, caps| {
+                let names = lambda_telescope(m, Expr::cast_ref(&caps[0]), |m, xs, _| {
+                    let mut v = Vec::new();
+                    for x in xs {
+                        v.push(local_decl_user_name(&m.get_fvar_local_decl(x)?));
+                    }
+                    Ok(v)
+                })?;
+                Ok(LArray::from_vec(names).into_obj())
+            }),
+        );
+        dict(c).bind_with(names, with(c, vec![ys4, at2]), |c, names| {
+            let n = c.len();
+            let i = c[n - 4].unbox().expect("index");
+            let xs = c[n - 3].clone();
+            let alt = ma(c).alts().get(i).cloned().unwrap_or_else(default_expr);
+            // `withUserNames xs names do …`
+            let inst = lift(
+                c,
+                meta(vec![alt.into_obj(), xs.clone()], |m, caps| {
+                    Ok(
+                        instantiate_lambda(m, Expr::cast_ref(&caps[0]), &exprs(&caps[1]))?
+                            .into_obj(),
+                    )
+                }),
+            );
+            let body = dict(c).bind_with(inst, c.to_vec(), |c, alt| {
+                let n = c.len();
+                let i = c[n - 4].unbox().expect("index");
+                let (xs, ys4, at2) = (&c[n - 3], &c[n - 2], &c[n - 1]);
+                let fvars = TransformAltFVars::mk(
+                    LArray::<Expr>::cast_ref(xs).clone(),
+                    LArray::<Expr>::cast_ref(xs).clone(),
+                    LArray::new(),
+                    LArray::new(),
+                    LArray::<Expr>::cast_ref(ys4).clone(),
+                );
+                let alt2 = Closure::cast_ref(&c[ON_ALT]).apply(vec![
+                    Nat::small(i).into_obj(),
+                    at2.clone(),
+                    fvars.into_obj(),
+                    alt,
+                ]);
+                let mut all = exprs(xs);
+                all.extend(exprs(ys4));
+                dict(c).bind_with(alt2, with(c, vec![arr(all)]), |c, alt2| {
+                    let all = c[c.len() - 1].clone();
+                    lift(
+                        c,
+                        meta(vec![all, alt2], |m, caps| {
+                            Ok(mk_lambda_fvars(
+                                m,
+                                &exprs(&caps[0]),
+                                Expr::cast_ref(&caps[1]).clone(),
+                            )?
+                            .into_obj())
+                        }),
+                    )
+                })
+            });
+            super::generic::with_user_names(
+                Value::from_obj(c[CTL].clone()),
+                Value::from_obj(c[MONAD].clone()),
+                LArray::<Expr>::cast_ref(&xs).clone(),
+                LArray::<Name>::cast_ref(&names).clone(),
+                body,
+            )
+        })
+    }
+}

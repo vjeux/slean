@@ -3166,6 +3166,37 @@ pub mod private_entries {
     pub fn process_e(m: &mut MatchM<'_>, p: Problem) -> R<()> {
         with_match_state(m, |m, st| super::process(m, p, st))
     }
+    /// `tracedForM xs process`: `process` (the compiled `α → StateRefT State MetaM Unit`) on
+    /// each of `xs`, under a `subgoal i/n` trace node when there are several (as
+    /// [`super::traced_for_m`]). The trace node is taken at the handle itself, its state the
+    /// `ST.Ref` the closures share.
+    pub fn traced_for_m_e(m: &mut MatchM<'_>, xs: &LArray<Obj>, process: Obj) -> R<()> {
+        let run = |m: &mut MatchM<'_>, x: &Obj| -> R<()> {
+            lean_obj::closure::Closure::cast_ref(&process)
+                .call(m, vec![x.clone()])
+                .map(|_| ())
+                .map_err(Exception::from_obj)
+        };
+        if xs.len() > 1 {
+            let n = xs.len();
+            for (i, x) in xs.iter().enumerate() {
+                with_trace_node(
+                    m,
+                    MATCH_MATCH.get(),
+                    default_trace_result,
+                    |_, _| Ok(m!("subgoal ", i + 1, "/", n)),
+                    |m| run(m, x),
+                    true,
+                    "",
+                )?;
+            }
+        } else {
+            for x in xs.iter() {
+                run(m, x)?;
+            }
+        }
+        Ok(())
+    }
 
     /// `isValueOnlyTransitionCore p isValue`: `isValue`, the compiled `Expr → MetaM Bool`.
     pub fn is_value_only_transition_core_e(

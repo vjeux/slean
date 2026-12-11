@@ -51,8 +51,9 @@ pub fn dict_field(o: &Obj, i: usize) -> Obj {
 }
 
 /// `controlAt MetaM f` through the dictionaries: Lean's `controlAt` with the monad's `bind`
-/// (`Monad.toBind`, the one-field `Bind` class unboxed to its function).
-fn control_at(ctl: &MonadControlT<Obj, Obj>, monad: &Monad<Obj>, f: Closure) -> Obj {
+/// (`Monad.toBind`, the one-field `Bind` class unboxed to its function). Public for the other
+/// tracks' own `map2MetaM`-style wrappers (meta-match's `forallAltTelescope'`).
+pub fn control_at(ctl: &MonadControlT<Obj, Obj>, monad: &Monad<Obj>, f: Closure) -> Obj {
     lean_calls::init::control::basic::control_at(
         ctl.clone(),
         Value::from_obj(dict_field(monad.obj(), 1)),
@@ -61,7 +62,7 @@ fn control_at(ctl: &MonadControlT<Obj, Obj>, monad: &Monad<Obj>, f: Closure) -> 
 }
 
 /// Runs the Lean `MetaM` action `a`.
-fn run(m: &mut MetaM<'_>, a: &Obj) -> MetaResult<Obj> {
+pub fn run(m: &mut MetaM<'_>, a: &Obj) -> MetaResult<Obj> {
     Closure::cast_ref(a)
         .call(m, Vec::new())
         .map_err(Exception::from_obj)

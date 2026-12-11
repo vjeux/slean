@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1421808e50ddf44d
+//! ports.txt fingerprint: ae6f76d45a5ddd42
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -1157,6 +1157,11 @@ lean_obj::export! {
         boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_traceStep___boxed;
         red_arg l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_traceStep___redArg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_traceStep___redArg___boxed;
     }
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.tracedForM" = crate::match_::match_::private_entries::traced_for_m_e {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_tracedForM(x0: _ O, x1: &lean_obj::LArray<lean_obj::Obj>, x2: lean_obj::Obj, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MatchM<'_>;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_tracedForM___boxed;
+        red_arg l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_tracedForM___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_tracedForM___redArg___boxed;
+    }
     port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.process" = crate::match_::match_::private_entries::process_e {
         fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_process(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MatchM<'_>;
         boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_process___boxed;
@@ -1355,10 +1360,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Match_MatchEqsExt, runtime_initialize_Lean_Meta_Match_AltTelescopes, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
     forward [
-        l_Lean_Meta_MatcherApp_transform(O, O, O, O, O, O, O, O, O, O, u8, u8, O, O, O, O) -> O; // Lean.Meta.MatcherApp.transform def (Erased, TObject, Object, Object, Object, Object, @& Object, @& TObject, @& Object, Object, UInt8, UInt8, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_Meta_MatcherApp_transform___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.MatcherApp.transform (boxed)
-        l_Lean_Meta_MatcherApp_transform___redArg(O, O, O, O, O, O, u8, u8, O, O, O, O) -> O; // Lean.Meta.MatcherApp.transform._redArg def (TObject, Object, Object, Object, Object, Object, UInt8, UInt8, TObject, TObject, TObject, TObject) : TObject
-        l_Lean_Meta_MatcherApp_transform___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.MatcherApp.transform._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -1394,6 +1395,11 @@ lean_obj::export! {
     port "Lean.Meta.MatcherApp.inferMatchType" = crate::match_::matcher_app::transform::exports::infer_match_type {
         fn l_Lean_Meta_MatcherApp_inferMatchType(x0: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_MatcherApp_inferMatchType___boxed;
+    }
+    port "Lean.Meta.MatcherApp.transform" = crate::match_::matcher_app::transform::generic_transform::transform {
+        fn l_Lean_Meta_MatcherApp_transform(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x6: &lean_types::lean::log::MonadLog<lean_obj::Obj>, x7: &lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x8: &lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x9: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp, x10: bool, x11: bool, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_MatcherApp_transform___boxed;
+        red_arg l_Lean_Meta_MatcherApp_transform___redArg(x1, x2, x3, x4, x5, x9, x10, x11, x12, x13, x14, x15) boxed l_Lean_Meta_MatcherApp_transform___redArg___boxed;
     }
     port "Lean.Meta.MatcherApp.withUserNames" = crate::match_::matcher_app::transform::generic::with_user_names {
         fn l_Lean_Meta_MatcherApp_withUserNames(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::LArray<lean_types::init::prelude::Name>, x6: lean_obj::Obj) -> lean_obj::Obj;
