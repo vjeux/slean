@@ -313,3 +313,28 @@ entries! {
     /// `hygieneInfoNoAntiquot.formatter`.
     hygiene_info_no_antiquot_formatter() => f::go_left_formatter;
 }
+
+// src/Lean/Parser.lean:111-115: the token kinds' formatters, `@[builtin_formatter <kind>]`
+// registrations of the generated `Parser.Term` combinators (whose own registrations carry the
+// parser's name, not the kind).
+
+/// `ident.formatter := Parser.Term.ident.formatter`.
+pub fn ident_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
+    lean_calls::lean::parser::term::ident_formatter(m).map(drop)
+}
+/// `numLit.formatter := Parser.Term.num.formatter`.
+pub fn num_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
+    lean_calls::lean::parser::term::num_formatter(m).map(drop)
+}
+/// `scientificLit.formatter := Parser.Term.scientific.formatter`.
+pub fn scientific_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
+    lean_calls::lean::parser::term::scientific_formatter(m).map(drop)
+}
+/// `charLit.formatter := Parser.Term.char.formatter`.
+pub fn char_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
+    lean_calls::lean::parser::term::char_formatter(m).map(drop)
+}
+/// `strLit.formatter := Parser.Term.str.formatter`.
+pub fn str_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
+    lean_calls::lean::parser::term::str_formatter(m).map(drop)
+}

@@ -136,3 +136,28 @@ entries! {
     /// `rawStx.parenthesizer`: `goLeft`.
     raw_stx_parenthesizer(prec: &Nat) => |m| p::go_left_parenthesizer(m);
 }
+
+// src/Lean/Parser.lean:76-80: the token kinds' parenthesizers, `@[builtin_parenthesizer <kind>]`
+// registrations of the generated `Parser.Term` combinators (whose own registrations carry the
+// parser's name, not the kind).
+
+/// `ident.parenthesizer := Parser.Term.ident.parenthesizer`.
+pub fn ident_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
+    lean_calls::lean::parser::term::ident_parenthesizer(m).map(drop)
+}
+/// `numLit.parenthesizer := Parser.Term.num.parenthesizer`.
+pub fn num_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
+    lean_calls::lean::parser::term::num_parenthesizer(m).map(drop)
+}
+/// `scientificLit.parenthesizer := Parser.Term.scientific.parenthesizer`.
+pub fn scientific_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
+    lean_calls::lean::parser::term::scientific_parenthesizer(m).map(drop)
+}
+/// `charLit.parenthesizer := Parser.Term.char.parenthesizer`.
+pub fn char_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
+    lean_calls::lean::parser::term::char_parenthesizer(m).map(drop)
+}
+/// `strLit.parenthesizer := Parser.Term.str.parenthesizer`.
+pub fn str_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
+    lean_calls::lean::parser::term::str_parenthesizer(m).map(drop)
+}
