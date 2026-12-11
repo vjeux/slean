@@ -2083,6 +2083,8 @@ Lean.Elab = module
 Lean.Elab.InfoTree = module
 Lean.Elab.ConfigEval = module
 
+# docstring batch 11: elabReduceConfig over the shared configuration engine
+# pending (docstring batch 11): Lean.Elab.Command.elabReduceConfig = builtin_command::entry_elab_reduce_config
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Elab.instToFormatAttribute = gen_constants::c_l_lean_elab_insttoformatattribute
 Lean.Elab.mkAttrKindGlobal = gen_constants::c_l_lean_elab_mkattrkindglobal
