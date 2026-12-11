@@ -1061,37 +1061,19 @@ pub fn elab_simp_args(
     let go = move |t: &mut TacticM<'_>| -> TacticResult<ElabSimpArgsResultR> {
         with_main_context(t, |t| {
             let zeta_delta_set = elab_simp_args_to_zeta_delta_set(t, &stx2, &ctx2)?;
-            let out = std::rc::Rc::new(std::cell::RefCell::new(None));
-            let out2 = out.clone();
-            let (stx3, ctx3, simprocs3) = (stx2.clone(), ctx2.clone(), simprocs2.clone());
             let zds = zeta_delta_set.clone();
-            let body =
-                Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
-                    let r = elab_simp_args_body(
-                        t,
-                        &stx3,
-                        &ctx3,
-                        &simprocs3,
-                        erase_local,
-                        kind,
-                        ignore_star_arg,
-                        &zds,
-                    );
-                    match r {
-                        Ok(v) => {
-                            *out2.borrow_mut() = Some(v);
-                            Ok(Obj::boxed(0))
-                        }
-                        Err(e) => Err(e.into_obj()),
-                    }
-                });
-            orig::with_tracking_zeta_delta_set_at_elab_simp_args(
-                t,
-                zeta_delta_set,
-                body.into_obj(),
-            )?;
-            let r = out.borrow_mut().take().expect("elabSimpArgs ran");
-            Ok(r)
+            with_tracking_zeta_delta_set(t, zeta_delta_set, |t| {
+                elab_simp_args_body(
+                    t,
+                    &stx2,
+                    &ctx2,
+                    &simprocs2,
+                    erase_local,
+                    kind,
+                    ignore_star_arg,
+                    &zds,
+                )
+            })
         })
     };
     if t.recover() {
@@ -2423,4 +2405,46 @@ pub fn elab_d_simp_config_core(
         log,
     )
     .map(DSimpConfigWithOptions::from_obj)
+}
+
+/// `Meta.withTrackingZetaDeltaSet s x` at `TacticM` (through `mapMetaM`): with an empty `s`,
+/// tracking off; otherwise a fresh cache (the old one put back), `zetaDeltaSet := s` and tracking
+/// on; `zetaDeltaFVarIds` reset (and put back) either way.
+fn with_tracking_zeta_delta_set<T>(
+    t: &mut TacticM<'_>,
+    s: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>,
+    k: impl FnOnce(&mut TacticM<'_>) -> TacticResult<T>,
+) -> TacticResult<T> {
+    use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};
+    let empty = lean_containers::TreeSetExt::is_empty(&s);
+    // `withFreshCache`
+    let saved_cache = if empty {
+        None
+    } else {
+        let c = meta(t).with_state(|st| st.cache().clone());
+        let fresh = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone();
+        meta(t).state().update(|st| st.with_cache(fresh));
+        Some(c)
+    };
+    let ctx = meta(t).ctx().clone();
+    let ctx = if empty {
+        ctx.with_track_zeta_delta(false)
+    } else {
+        ctx.with_zeta_delta_set(s).with_track_zeta_delta(true)
+    };
+    // `withResetZetaDeltaFVarIds`
+    let saved_ids = meta(t).with_state(|st| st.zeta_delta_f_var_ids().clone());
+    meta(t)
+        .state()
+        .update(|st| st.with_zeta_delta_f_var_ids(lean_containers::TreeSetExt::empty()));
+    let r = t.with_meta_ctx(&ctx, k);
+    meta(t)
+        .state()
+        .update(|st| st.with_zeta_delta_f_var_ids(saved_ids));
+    if let Some(c) = saved_cache {
+        meta(t).state().update(|st| st.with_cache(c));
+    }
+    r
 }
