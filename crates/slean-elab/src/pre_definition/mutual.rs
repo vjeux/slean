@@ -1,6 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Mutual.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `cleanPreDef` and `addPreDefAttributes`, shared by well-founded recursion and
-//! partial fixpoints. `addPreDefsFromUnary` stays compiled for now.
+//! partial fixpoints, and `addPreDefsFromUnary`.
 
 use crate::options::name_of;
 use lean_obj::{HashEq, LArray, LeanLazy, Value};
@@ -12,6 +12,7 @@ use lean_types::lean::elab::def_view::DefKind;
 use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{MetaM, TermM};
+use lean_types::prelude::*;
 
 type Result<T> = core::result::Result<T, Exception>;
 
@@ -85,4 +86,107 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
         )?;
     }
     Ok(())
+}
+
+/// `addPreDefsFromUnary docCtx preDefs preDefsNonrec unaryPreDefNonRec cacheProofs`: the unary
+/// (packed) non-recursive definition, then (unless it is the clique's only function itself) each
+/// function's non-recursive definition in terms of it, with `allowUnsafeReducibility` set. The
+/// unary definition loses its `implemented_by` attributes (issue #2899).
+pub fn add_pre_defs_from_unary(
+    m: &mut TermM<'_>,
+    doc_ctx: crate::pre_definition::basic::DocCtx,
+    pre_defs: LArray<PreDefinition>,
+    pre_defs_nonrec: &LArray<PreDefinition>,
+    unary_pre_def_non_rec: PreDefinition,
+    cache_proofs: bool,
+) -> Result<()> {
+    use lean_types::lean::elab::decl_modifiers::ModifiersApi;
+    let implemented_by = name_of(&["implemented_by"]);
+    let modifiers = unary_pre_def_non_rec.modifiers().clone();
+    let attrs: Vec<_> = modifiers
+        .attrs()
+        .iter()
+        .filter(|a| {
+            !<lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
+                a.name().as_obj(),
+                implemented_by.as_obj(),
+            )
+        })
+        .cloned()
+        .collect();
+    let pre_def_non_rec = unary_pre_def_non_rec
+        .clone()
+        .with_modifiers(modifiers.with_attrs(LArray::from_vec(attrs)));
+    let decl_names =
+        lean_types::List::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
+    let first_name = match pre_defs.get(0) {
+        Some(p) => p.decl_name().clone(),
+        None => {
+            let d = lean_calls::lean::elab::pre_definition::basic::DEFAULT
+                .get()
+                .clone();
+            let none = lean_types::init::prelude::Inhabited::mk(d);
+            lean_calls::init::prelude::panic::<PreDefinition>(
+                &none,
+                lean_obj::LString::new("index out of bounds"),
+            )
+            .decl_name()
+            .clone()
+        }
+    };
+    let allow = name_of(&["allowUnsafeReducibility"]);
+    crate::port_util::with_options_t(
+        m,
+        |opts| lean_calls::lean::data::options::set_bool(opts, allow, true),
+        |m| {
+            let single = <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
+                unary_pre_def_non_rec.decl_name().as_obj(),
+                first_name.as_obj(),
+            );
+            let own_all = |p: &PreDefinition| {
+                lean_types::List::cons(p.decl_name().clone(), lean_types::List::nil())
+            };
+            if single {
+                crate::pre_definition::basic::add_non_rec(
+                    m,
+                    doc_ctx.clone(),
+                    pre_def_non_rec.clone(),
+                    false,
+                    own_all(&pre_def_non_rec),
+                    cache_proofs,
+                    false,
+                    true,
+                    true,
+                )
+            } else {
+                crate::info_tree::main::with_enable_info_tree(m, false, |m| {
+                    crate::pre_definition::basic::add_non_rec(
+                        m,
+                        doc_ctx.clone(),
+                        pre_def_non_rec.clone(),
+                        false,
+                        own_all(&pre_def_non_rec),
+                        cache_proofs,
+                        false,
+                        true,
+                        true,
+                    )
+                })?;
+                for p in pre_defs_nonrec.iter() {
+                    crate::pre_definition::basic::add_non_rec(
+                        m,
+                        doc_ctx.clone(),
+                        p.clone(),
+                        false,
+                        decl_names.clone(),
+                        cache_proofs,
+                        false,
+                        true,
+                        true,
+                    )?;
+                }
+                Ok(())
+            }
+        },
+    )
 }

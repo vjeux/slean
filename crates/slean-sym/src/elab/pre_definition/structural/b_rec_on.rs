@@ -123,11 +123,11 @@ fn throw_to_below_failed<T>(m: &mut MetaM<'_>) -> Res<T> {
     throw(m, of_str("toBelow failed"))
 }
 
-type BelowK<'k> = dyn FnMut(&mut MetaM<'_>, &Expr, &Expr) -> Res<Expr> + 'k;
+type BelowK<'k, T = Expr> = dyn FnMut(&mut MetaM<'_>, &Expr, &Expr) -> Res<T> + 'k;
 
 /// `searchPProd e F k`: `k` on the component of the `PProd`/`And` packing `e` that it accepts,
 /// trying the left component first (`<|>`: the state restored before the right one).
-pub fn search_pprod(m: &mut MetaM<'_>, e: &Expr, f: &Expr, k: &mut BelowK<'_>) -> Res<Expr> {
+pub fn search_pprod<T>(m: &mut MetaM<'_>, e: &Expr, f: &Expr, k: &mut BelowK<'_, T>) -> Res<T> {
     let w = m.whnf(e.clone())?;
     if let ExprView::App { r#fn: f1, arg: d2 } = w.view()
         && let ExprView::App {
@@ -1172,4 +1172,19 @@ pub fn entry_mk_brec_on_app(
     let ft: Vec<Expr> = fun_types.iter().cloned().collect();
     let fi = fn_idx.to_usize().unwrap_or(usize::MAX);
     mk_brec_on_app(m, &positions, fi, &bc, &pf, &ft, &info, &value)
+}
+
+/// `searchPProd e F k` with a Lean continuation `k : Expr → Expr → MetaM α`.
+pub fn entry_search_pprod(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    f: Expr,
+    k: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value;
+    let k = lean_obj::closure::Closure::from_obj(k);
+    search_pprod(m, &e, &f, &mut |m, e, f| {
+        k.call(m, vec![e.clone().into_obj(), f.clone().into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
 }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8ead3528d647d92a
+//! ports.txt fingerprint: 056f028500675340
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6005,6 +6005,48 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.SatAtBVLogical.proveFalse" = crate::bv_decide::reflect::reify::entry_prove_false {
         fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_eqns_pending;
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.splitMatch?" = crate::elab::pre_definition::eqns::split_match_q {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_splitMatch_x3f(x0: lean_types::lean::expr::MVarId, x1: lean_obj::LArray<lean_types::init::prelude::Name>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_splitMatch_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_structural_brecon_pending;
+    port "Lean.Elab.Structural.searchPProd" = crate::elab::pre_definition::structural::b_rec_on::entry_search_pprod {
+        fn l_Lean_Elab_Structural_searchPProd(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_searchPProd___boxed;
+        red_arg l_Lean_Elab_Structural_searchPProd___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Structural_searchPProd___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_structural_main_pending;
+    port "Lean.Elab.Structural.reportTermMeasure" = crate::elab::pre_definition::structural::main::report_term_measure {
+        fn l_Lean_Elab_Structural_reportTermMeasure(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_reportTermMeasure___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_wf_guesslex_pending;
+    port "Lean.Elab.WF.GuessLex.inspectCall" = crate::elab::pre_definition::wf::guess_lex::entry_inspect_call {
+        fn l_Lean_Elab_WF_GuessLex_inspectCall(x0: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache, x1: lean_types::lean::elab::pre_definition::wf::guess_lex::MutualMeasure, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio u8 as lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_GuessLex_inspectCall___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_wf_rel_pending;
+    port "Lean.Elab.WF.elabWFRel" = crate::elab::pre_definition::wf::rel::elab_wf_rel {
+        fn l_Lean_Elab_WF_elabWFRel(x0: _ O, x1: lean_obj::LArray<lean_types::init::prelude::Name>, x2: lean_types::init::prelude::Name, x3: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_types::lean::meta::args_packer::basic::ArgsPacker, x6: lean_types::lean::expr::Expr, x7: lean_obj::LArray<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>, x8: lean_obj::Obj, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_WF_elabWFRel___boxed;
+        red_arg l_Lean_Elab_WF_elabWFRel___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void) boxed l_Lean_Elab_WF_elabWFRel___redArg___boxed;
     }
 }
 

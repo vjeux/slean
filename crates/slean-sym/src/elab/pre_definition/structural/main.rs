@@ -820,3 +820,60 @@ pub fn entry_structural_recursion(
     let t: Vec<lean_types::Option<TerminationMeasure>> = term_measure_qs.iter().cloned().collect();
     structural_recursion(m, &doc_ctx, &p, &t)
 }
+
+crate::name! {
+    TERMINATION_BY_KIND = "Lean.Parser.Termination.terminationBy",
+}
+
+/// `reportTermMeasure preDef recArgPos`: with `termination_by?`, the `termination_by structural`
+/// clause of the argument found, as a "Try this:" suggestion.
+pub fn report_term_measure(m: &mut MetaM<'_>, pre_def: PreDefinition, rec_arg_pos: Nat) -> Res<()> {
+    use lean_types::lean::elab::pre_definition::termination_hint::TerminationHintsApi;
+    use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasureApi;
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
+    };
+    let term = pre_def.termination().clone();
+    let Some(r) = term.termination_by_q_q().get().cloned() else {
+        return Ok(());
+    };
+    let value = pre_def.value().clone();
+    let pos = rec_arg_pos.to_usize();
+    let f = super::b_rec_on::lambda_telescope(m, value.clone(), |m, xs, _| {
+        let x = match pos.and_then(|p| xs.get(p)) {
+            Some(x) => x.clone(),
+            None => {
+                crate::sym_m::lean_panic("Error: index out of bounds");
+                expr_default()
+            }
+        };
+        super::b_rec_on::mk_lambda_fvars(m, xs, x)
+    })?;
+    let measure = TerminationMeasure::mk(lean_types::init::prelude::Syntax::missing(), true, f);
+    let arity = super::b_rec_on::lambda_telescope(m, value, |_, xs, _| Ok(xs.len()))?;
+    let stx = lean_calls::lean::elab::pre_definition::termination_measure::delab(
+        m,
+        &Nat::from_u64(arity as u64),
+        term.extra_params().clone(),
+        measure,
+    )?;
+    let s = Suggestion::mk(
+        SuggestionText::tsyntax(TERMINATION_BY_KIND.get().clone(), stx),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    );
+    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+        m.inner_mut(),
+        r,
+        s,
+        lean_types::Option::none(),
+        lean_obj::LString::new("Try this:"),
+        lean_types::Option::none(),
+        4,
+        lean_calls::lean::message::NIL.get().clone(),
+    )?;
+    Ok(())
+}

@@ -1108,3 +1108,72 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
         None => lean_types::Option::none(),
     })
 }
+
+crate::name! {
+    BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit",
+}
+
+/// `splitMatch? mvarId declNames`: the goal split at the first matcher application
+/// `findMatchToSplit?` picks that `Split.splitMatch` can split (the ones it cannot are skipped),
+/// all of it undone when there is none (`commitWhenSome?`).
+pub fn split_match_q(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    decl_names: LArray<Name>,
+) -> Res<lean_types::Option<lean_types::List<MVarId>>> {
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let saved = m.save_state()?;
+    let r = (|| -> Res<Option<lean_types::List<MVarId>>> {
+        let target = get_type_prime(m, &mvar_id)?;
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        let mut bad: Vec<Expr> = Vec::new();
+        loop {
+            let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+            let deep = slean_core::rt::options::get_bool(
+                &opts,
+                BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT.get(),
+                true,
+            );
+            let env = m.env().clone();
+            let found = find_match_to_split_q(deep, &env, &target, &names, &|x| {
+                bad.iter().any(|b| lean_calls::lean::expr::eqv(b, x))
+            });
+            let Some(e) = found else {
+                let g = mvar_id.clone();
+                slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+                    c(
+                        of_str("did not find term to split\n"),
+                        MessageData::of_goal(g),
+                    )
+                })?;
+                return Ok(None);
+            };
+            match lean_calls::lean::meta::tactic::split::split_match(m, mvar_id.clone(), e.clone())
+            {
+                Ok(gs) => return Ok(Some(gs)),
+                Err(ex) if crate::elab::pre_definition::util::caught(&ex) => {
+                    let e2 = e.clone();
+                    slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+                        c(
+                            c(c(of_str("cannot split "), of_expr(&e2)), of_str("\n")),
+                            lean_calls::lean::exception::to_message_data(ex),
+                        )
+                    })?;
+                    bad.push(e);
+                }
+                Err(ex) => return Err(ex),
+            }
+        }
+    })();
+    match r {
+        Ok(Some(gs)) => Ok(lean_types::Option::some(gs)),
+        Ok(None) => {
+            m.restore(&saved)?;
+            Ok(lean_types::Option::none())
+        }
+        Err(ex) => {
+            m.restore(&saved)?;
+            Err(ex)
+        }
+    }
+}

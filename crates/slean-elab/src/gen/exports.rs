@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3ab8ee879ade3f5f
+//! ports.txt fingerprint: e116e910df40a248
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -7585,6 +7585,30 @@ lean_obj::export! {
     port "Lean.Language.DynamicSnapshot.ofTyped" = crate::language::basic::dynamic_snapshot_of_typed {
         fn l_Lean_Language_DynamicSnapshot_ofTyped(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_types::lean::language::basic::ToSnapshotTree<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::lean::language::basic::DynamicSnapshot;
         red_arg l_Lean_Language_DynamicSnapshot_ofTyped___redArg(x1, x2, x3);
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_equnfold_pending;
+    port "Lean.Meta.getConstUnfoldEqnFor?" = crate::pre_definition::eq_unfold::get_const_unfold_eqn_for_q {
+        fn l_Lean_Meta_getConstUnfoldEqnFor_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getConstUnfoldEqnFor_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_mutual_pending;
+    port "Lean.Elab.Mutual.addPreDefsFromUnary" = crate::pre_definition::mutual::add_pre_defs_from_unary {
+        fn l_Lean_Elab_Mutual_addPreDefsFromUnary(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x2: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x3: lean_types::lean::elab::pre_definition::basic::PreDefinition, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Mutual_addPreDefsFromUnary___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_terminationhint_pending;
+    port "Lean.Elab.TerminationBy.checkVars" = crate::pre_definition::termination_hint::termination_by_check_vars {
+        fn l_Lean_Elab_TerminationBy_checkVars(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: &lean_types::lean::elab::pre_definition::termination_hint::TerminationBy, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_TerminationBy_checkVars___boxed;
     }
 }
 
