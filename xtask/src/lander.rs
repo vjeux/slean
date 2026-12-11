@@ -621,6 +621,28 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .filter(|l| !l.is_empty() && !l.starts_with('#'))
                     .collect();
                 let mut n = 0;
+                // Holders listed in ~/.cache/slean/lander-hold.txt wait (the coordinator's holds).
+                let held: Vec<String> = std::env::var_os("HOME")
+                    .and_then(|h| {
+                        std::fs::read_to_string(
+                            std::path::PathBuf::from(h).join(".cache/slean/lander-hold.txt"),
+                        )
+                        .ok()
+                    })
+                    .unwrap_or_default()
+                    .lines()
+                    .map(|l| l.split('#').next().unwrap_or("").trim().to_string())
+                    .filter(|l| !l.is_empty())
+                    .collect();
+                for h in &held {
+                    if set.iter().any(|b| &b.holder == h) {
+                        println!("lander: {h} held (lander-hold.txt)");
+                    }
+                }
+                let set: Vec<Branch> = set
+                    .into_iter()
+                    .filter(|b| !held.contains(&b.holder))
+                    .collect();
                 for h in &first {
                     if let Some(b) = set.iter().find(|b| &b.holder == h) {
                         println!("lander: {h} first (lander-first.txt)");
