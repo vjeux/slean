@@ -3822,13 +3822,7 @@ pub fn elab_struct_inst(
         slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
             MessageData::compose(text("modifyOp: "), lean_calls::lean::message::of_syntax(op))
         })?;
-        return lean_calls::lean::elab::struct_inst::elab_modify_op(
-            m,
-            stx,
-            modify_op,
-            &sources_view,
-            expected_type_q,
-        );
+        return elab_modify_op(m, stx, modify_op, &sources_view, expected_type_q);
     }
     let r = get_struct_name(m, expected_type_q, &sources_view)?;
     let (struct_name, struct_type_q) = (r.fst().clone(), r.snd().clone());
@@ -4297,4 +4291,245 @@ pub fn inst_monad_backtrack_saved_state_struct_inst_m() -> Obj {
         0,
     )
     .finish()
+}
+
+// ---------------------------------------------------------------------------------------------
+// `elabModifyOp` (src/Lean/Elab/StructInst.lean)
+
+static ELAB_STRUCT_INST_MODIFY_OP: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Elab", "structInst", "modifyOp"]));
+
+/// `stringToMessageData s`.
+fn str_msg(s: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+}
+
+/// The `Lean.Parser.Term.<s>` kind.
+fn term_kind(s: &str) -> Name {
+    name_of(&["Lean", "Parser", "Term", s])
+}
+
+/// What a quotation at `TermElabM` reads: the source info of the current reference
+/// (non-canonical), the main module and the current macro scope.
+fn quot_ctx(
+    m: &lean_types::monad::TermM<'_>,
+) -> (lean_types::init::prelude::SourceInfo, Name, lean_obj::Nat) {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let ctx = m.inner().inner().ctx();
+    let info = lean_calls::init::prelude::from_ref(ctx.r#ref(), false);
+    let cold = ctx.to_cold();
+    (
+        info,
+        cold.quot_context().clone(),
+        cold.curr_macro_scope().clone(),
+    )
+}
+
+/// A quoted identifier `n` (one component), hygienic in the quotation's macro scope.
+fn quot_ident(
+    info: &lean_types::init::prelude::SourceInfo,
+    main: &Name,
+    scope: &lean_obj::Nat,
+    n: &str,
+    preresolved: lean_types::List<lean_types::init::prelude::Preresolved>,
+) -> Syntax {
+    use lean_types::init::prelude::{PosRaw, PosRawApi as _, SubstringRaw, SubstringRawApi as _};
+    let s = lean_obj::LString::new(n);
+    let raw = SubstringRaw::mk(
+        s.clone(),
+        PosRaw::mk(lean_obj::Nat::small(0)),
+        PosRaw::mk(lean_obj::Nat::from_u64(n.len() as u64)),
+    );
+    let name = if n.is_empty() {
+        Name::anonymous()
+    } else {
+        name_of(&[n])
+    };
+    let val = lean_calls::init::prelude::lean_add_macro_scope(main.clone(), name, scope.clone());
+    Syntax::ident(info.clone(), raw, val, preresolved)
+}
+
+/// `elabModifyOp stx modifyOp sourcesView expectedType?` (private): a structure instance whose
+/// field is an array update, `{ s with [i] := v }` or `{ s with [i].x := v }`, elaborated as
+/// `s.modifyOp (idx := i) (fun s => v')` with `v'` the value, or `{ s with x := v }` for the
+/// rest of the path.
+pub fn elab_modify_op(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: Syntax,
+    modify_op: Syntax,
+    sources_view: &lean_types::lean::elab::struct_inst::SourcesView,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::init::prelude::{
+        Preresolved, PreresolvedApi as _, SourceInfo, SourceInfoApi as _,
+    };
+    use lean_types::lean::elab::struct_inst::{ExplicitSourceViewApi as _, SourcesViewApi as _};
+    let explicit = sources_view.explicit().clone();
+    if explicit.len() != 1 {
+        return crate::log::term_throw_error(
+            m,
+            str_msg(
+                "invalid {...} notation, exactly one explicit source is required when using '[<index>] := <value>' update notation",
+            ),
+        );
+    }
+    if let Some(implicit) = sources_view.implicit().get().cloned() {
+        return crate::log::term_throw_error_at(
+            m,
+            &implicit,
+            str_msg(
+                "invalid {...} notation, '[<index>] := <value>' update notation does not support ellipsis",
+            ),
+        );
+    }
+    let source = explicit
+        .get(0)
+        .cloned()
+        .expect("exactly one explicit source");
+    let null = name_of(&["null"]);
+    let rest = sarg(&sarg(&modify_op, 0), 1);
+    let val = if lean_calls::init::meta::defs::is_none(&rest) {
+        let a = sarg(&modify_op, 1);
+        sarg(&sarg(&a, 2), 2)
+    } else {
+        // `let s ← `(s)`
+        let (info, main, scope) = quot_ctx(m);
+        let s = quot_ident(&info, &main, &scope, "s", lean_types::List::nil());
+        let val_first = sarg(&rest, 0);
+        let val_first = if kind_is(&val_first, STRUCT_INST_ARRAY_REF.get()) {
+            val_first
+        } else {
+            sarg(&val_first, 1)
+        };
+        let rest_args: Vec<Syntax> = lean_calls::init::prelude::get_args(&rest)
+            .iter()
+            .cloned()
+            .collect();
+        let val_rest = Syntax::node(
+            SourceInfo::none(),
+            null.clone(),
+            lean_obj::LArray::from_vec(rest_args.into_iter().skip(1).collect()),
+        );
+        let val_field = lean_calls::init::syntax::set_arg(
+            modify_op.clone(),
+            &lean_obj::Nat::small(0),
+            Syntax::node(
+                SourceInfo::none(),
+                term_kind("structInstLVal"),
+                lean_obj::LArray::from_vec(vec![val_first, val_rest]),
+            ),
+        );
+        let val_source = mk_sources_with_syntax(&lean_obj::LArray::from_vec(vec![s]));
+        let val =
+            lean_calls::init::syntax::set_arg(stx.clone(), &lean_obj::Nat::small(1), val_source);
+        let val = lean_calls::init::syntax::set_arg(
+            val,
+            &lean_obj::Nat::small(2),
+            Syntax::node(
+                SourceInfo::none(),
+                term_kind("structInstFields"),
+                lean_obj::LArray::from_vec(vec![Syntax::node(
+                    SourceInfo::none(),
+                    null.clone(),
+                    lean_obj::LArray::from_vec(vec![val_field]),
+                )]),
+            ),
+        );
+        let (a, b) = (stx.clone(), val.clone());
+        slean_core::rt::trace::trace(m, ELAB_STRUCT_INST_MODIFY_OP.get(), move || {
+            MessageData::compose(
+                MessageData::compose(lean_calls::lean::message::of_syntax(a), str_msg("\nval: ")),
+                lean_calls::lean::message::of_syntax(b),
+            )
+        })?;
+        val
+    };
+    // `cont val`
+    let lval = sarg(&sarg(&modify_op, 0), 0);
+    let idx = sarg(&lval, 1);
+    let self_ = source.stx().clone();
+    // `` `($(self).modifyOp (idx := $idx) (fun s => $val)) ``
+    let (info, main, scope) = quot_ctx(m);
+    let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
+    let node = |kind: Name, args: Vec<Syntax>| {
+        Syntax::node(info.clone(), kind, lean_obj::LArray::from_vec(args))
+    };
+    let ns = |parts: &[&str]| Preresolved::namespace(name_of(parts));
+    let proj = node(
+        term_kind("proj"),
+        vec![
+            self_,
+            atom("."),
+            quot_ident(&info, &main, &scope, "modifyOp", lean_types::List::nil()),
+        ],
+    );
+    let named = node(
+        term_kind("namedArgument"),
+        vec![
+            atom("("),
+            quot_ident(&info, &main, &scope, "idx", lean_types::List::nil()),
+            atom(":="),
+            idx,
+            atom(")"),
+        ],
+    );
+    let hygiene = node(
+        name_of(&["hygieneInfo"]),
+        vec![quot_ident(
+            &info,
+            &main,
+            &scope,
+            "",
+            lean_types::List::from_vec(vec![
+                ns(&["Lean", "Elab", "Term", "StructInst"]),
+                ns(&["Lean", "TSyntax", "Compat"]),
+                ns(&["Lean", "Meta"]),
+            ]),
+        )],
+    );
+    let lparen = node(term_kind("hygienicLParen"), vec![atom("("), hygiene]);
+    let fun = node(
+        term_kind("fun"),
+        vec![
+            atom("fun"),
+            node(
+                term_kind("basicFun"),
+                vec![
+                    node(
+                        null.clone(),
+                        vec![quot_ident(
+                            &info,
+                            &main,
+                            &scope,
+                            "s",
+                            lean_types::List::nil(),
+                        )],
+                    ),
+                    node(null.clone(), vec![]),
+                    atom("=>"),
+                    val,
+                ],
+            ),
+        ],
+    );
+    let paren = node(term_kind("paren"), vec![lparen, fun, atom(")")]);
+    let stx_new = node(term_kind("app"), vec![proj, node(null, vec![named, paren])]);
+    let (a, b) = (stx.clone(), stx_new.clone());
+    slean_core::rt::trace::trace(m, ELAB_STRUCT_INST_MODIFY_OP.get(), move || {
+        MessageData::compose(
+            MessageData::compose(lean_calls::lean::message::of_syntax(a), str_msg("\n===>\n")),
+            lean_calls::lean::message::of_syntax(b),
+        )
+    })?;
+    let (s, e) = (
+        lean_obj::Shared::new(stx_new.clone()),
+        lean_obj::Shared::new(expected_type_q),
+    );
+    let x =
+        crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            crate::term::term_elab_m::elab_term(m, s.get().clone(), e.get().clone(), true, true)
+                .map(|e| e.into_obj())
+                .map_err(|ex| ex.into_obj())
+        });
+    crate::log::term_with_macro_expansion(m, stx, stx_new, x.into_obj()).map(Expr::from_obj)
 }
