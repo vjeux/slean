@@ -1244,6 +1244,18 @@ fn rust_provided(root: &Path) -> std::collections::HashSet<String> {
             }
             // `l_X(…) -> T;`, `l_X = target(…)`, `boxed l_X___boxed;`, `red_arg …`: the entry's first
             // symbol.
+            // A `port "…" = path { fn SYMBOL(…) … }` entry provides SYMBOL (an `@[export]` name
+            // such as `lean_assign_mvar` included: meta-match, Dec 10).
+            if let Some(r) = t.strip_prefix("fn ") {
+                let name: String = r
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !name.is_empty() {
+                    out.insert(name);
+                }
+                continue;
+            }
             if !t.starts_with("//")
                 && let Some(s) = l_tokens(t).next()
             {
