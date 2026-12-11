@@ -471,6 +471,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             (Some(range), None) => crate::gen_check::check_retry(&base_ref, range)?,
         }
     }
+    // The checks that take seconds run before the build that takes minutes (the coordinator,
+    // Dec 11: a spec-check failure after a 22-minute build failed two unions in a row).
+    // specs/README.md "The check" (a citation that doesn't resolve, an Active spec with an
+    // open requirement): CI runs it too.
+    phases.start("spec");
+    eprintln!("pre-push: spec-check");
+    crate::specs::run(std::iter::empty())?;
+    // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
+    eprintln!("pre-push: unsafe-report --check");
+    crate::unsafe_report::run(&["--check".to_string()])?;
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
     // and CI builds the result after the push.
@@ -480,14 +490,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         cargo(&["build", "--workspace", "--all-targets"])?;
     }
-    // specs/README.md "The check" (a citation that doesn't resolve, an Active spec with an
-    // open requirement): CI runs it too.
-    phases.start("spec");
-    eprintln!("pre-push: spec-check");
-    crate::specs::run(std::iter::empty())?;
-    // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
-    eprintln!("pre-push: unsafe-report --check");
-    crate::unsafe_report::run(&["--check".to_string()])?;
     phases.start("tests");
     if args.has("tests") && incoming.is_none() && sides.is_none() {
         let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
