@@ -593,6 +593,7 @@ Lean.resolveGlobalConstNoOverload._redArg._lam_0 = resolve_name::const_stx::lamb
 Lean.setStructureParents = structure::set_parents::set_structure_parents
 Lean.setStructureParents._redArg._lam_0 = structure::set_parents::lambdas::sp_lam_0
 Lean.setStructureParents._redArg._lam_1 = structure::set_parents::lambdas::sp_lam_1
+Lean.registerStructure._lam_0 = structure::set_parents::register_structure_lam_0
 _private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.insertArray = collect_axioms::insert_array_e
 _private.Lean.ReducibilityAttrs.0.Lean.validate = reducibility_attrs::handler::validate
 _private.Lean.ReducibilityAttrs.0.Lean.addAttr = reducibility_attrs::handler::add_attr

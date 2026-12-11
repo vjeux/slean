@@ -753,7 +753,6 @@ pub mod set_parents {
     lean_obj::import! {
         pap fn lam_0_pap(inh: Obj, beq: Obj, hash: Obj, n: Obj, parents: Obj, modify: Obj, inst_monad: Obj, inst_error: Obj) -> Closure = "l_Lean_setStructureParents___redArg___lam__0" / 9;
         pap fn lam_1_pap(info: Obj, parents: Obj, add_entry: Obj, log: Obj, env_ext: Obj, mode: Obj, decl: Obj, n: Obj) -> Closure = "l_Lean_setStructureParents___redArg___lam__1___boxed" / 9;
-        pap fn register_lam_0_pap(add_entry: Obj, info: Obj) -> Closure = "l_Lean_registerStructure___lam__0" / 3;
         pap fn name_beq_pap() -> Closure = "l_Lean_Name_beq___boxed" / 2;
         pap fn name_hash_pap() -> Closure = "l_Lean_Name_hash___override___boxed" / 1;
     }
@@ -808,6 +807,23 @@ pub mod set_parents {
     }
 
     /// The exported lambdas.
+    /// `registerStructure._lam_0 addEntryFn e s`: `{ s with state := addEntryFn s.state e }` on a
+    /// `PersistentEnvExtensionState` (`PersistentEnvExtension.addEntry`'s modifier, which the
+    /// compiler shares with `setStructureParents`).
+    pub fn register_structure_lam_0(add_entry_fn: Obj, e: Obj, s: Obj) -> Obj {
+        let c = s.ctor().expect("PersistentEnvExtensionState");
+        let (imported, state) = (c.field(0).clone(), c.field(1).clone());
+        let state = Closure::cast_ref(&add_entry_fn).apply(vec![state, e]);
+        Obj::new_ctor(0, [imported, state], 0).finish()
+    }
+
+    /// `registerStructure._lam_0 addEntryFn e` as a closure of the state.
+    fn register_lam_0_closure(add_entry_fn: Obj, e: Obj) -> Closure {
+        Closure::from_fn_with(vec![add_entry_fn, e], 1, |c, mut a| {
+            register_structure_lam_0(c[0].clone(), c[1].clone(), a.pop().expect("the state"))
+        })
+    }
+
     pub mod lambdas {
         use super::*;
 
@@ -884,7 +900,7 @@ pub mod set_parents {
             env: Obj,
         ) -> Obj {
             let info = StructureInfo::from_obj(info).with_parent_info(LArray::from_obj(parents));
-            let f = register_lam_0_pap(add_entry, info.into_obj());
+            let f = register_lam_0_closure(add_entry, info.into_obj());
             let mut env = LeanEnvironment::from_obj(env);
             if log != 0 {
                 env = crate::environment::log_decl_change(env, Name::from_obj(n));

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c3717d22e5e5e6ac
+//! ports.txt fingerprint: b58817358df0a175
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -437,6 +437,10 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_getSparseCasesOnEq_realize(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_getSparseCasesOnEq_realize___boxed;
     }
+    port "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.isName" = crate::constructions::sparse_cases_on_eq::exports::is_name {
+        fn l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_isName(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_isName___boxed;
+    }
     port "Lean.Meta.getSparseCasesOnEq" = crate::constructions::sparse_cases_on_eq::exports::get_sparse_cases_on_eq {
         fn l_Lean_Meta_getSparseCasesOnEq(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_getSparseCasesOnEq___boxed;
@@ -569,6 +573,20 @@ lean_obj::export! {
         fn l_Lean_Meta_Match_forallAltTelescope(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x3: lean_obj::Nat, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_forallAltTelescope___boxed;
         red_arg l_Lean_Meta_Match_forallAltTelescope___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Match_forallAltTelescope___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Match.AltTelescopes.0.Lean.Meta.Match.forallAltVarsTelescope.go" = crate::match_::alt_telescopes::exports::forall_alt_vars_telescope_go {
+        fn l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltVarsTelescope_go(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::LArray<lean_types::lean::expr::Expr>, x6: lean_obj::LArray<lean_types::Boxed<bool>>, x7: lean_obj::Nat, x8: lean_types::lean::expr::Expr, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltVarsTelescope_go___boxed;
+        red_arg l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltVarsTelescope_go___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltVarsTelescope_go___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Match.AltTelescopes.0.Lean.Meta.Match.forallAltVarsTelescope.isNamedPatternProof" = crate::match_::alt_telescopes::exports::is_named_pattern_proof {
+        fn l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltVarsTelescope_isNamedPatternProof(x0: &lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltVarsTelescope_isNamedPatternProof___boxed;
+    }
+    port "_private.Lean.Meta.Match.AltTelescopes.0.Lean.Meta.Match.forallAltTelescope.go" = crate::match_::alt_telescopes::exports::forall_alt_telescope_go {
+        fn l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltTelescope_go(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Nat, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::LArray<lean_types::lean::expr::Expr>, x6: lean_obj::LArray<lean_types::lean::expr::Expr>, x7: lean_obj::LArray<lean_types::Boxed<bool>>, x8: lean_obj::Nat, x9: lean_types::lean::expr::Expr, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltTelescope_go___boxed;
+        red_arg l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltTelescope_go___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l___private_Lean_Meta_Match_AltTelescopes_0__Lean_Meta_Match_forallAltTelescope_go___redArg___boxed;
     }
 }
 
@@ -1401,6 +1419,10 @@ lean_obj::export! {
         boxed l_Lean_Meta_MatcherApp_transform___boxed;
         red_arg l_Lean_Meta_MatcherApp_transform___redArg(x1, x2, x3, x4, x5, x9, x10, x11, x12, x13, x14, x15) boxed l_Lean_Meta_MatcherApp_transform___redArg___boxed;
     }
+    port "_private.Lean.Meta.Match.MatcherApp.Transform.0.Lean.Meta.MatcherApp.forallAltTelescope'" = crate::match_::matcher_app::transform::generic_transform::forall_alt_telescope_prime {
+        fn l___private_Lean_Meta_Match_MatcherApp_Transform_0__Lean_Meta_MatcherApp_forallAltTelescope_x27(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x3: _ O, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Match_MatcherApp_Transform_0__Lean_Meta_MatcherApp_forallAltTelescope_x27___redArg(x1, x2, x4, x5, x6);
+    }
     port "Lean.Meta.MatcherApp.withUserNames" = crate::match_::matcher_app::transform::generic::with_user_names {
         fn l_Lean_Meta_MatcherApp_withUserNames(x0: _ O, x1: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_obj::LArray<lean_types::init::prelude::Name>, x6: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_MatcherApp_withUserNames___redArg(x1, x2, x4, x5, x6);
@@ -1625,6 +1647,34 @@ lean_obj::export! {
     port "Lean.Meta.Match.simpH?" = crate::match_::simp_h::exports::simp_h_q {
         fn l_Lean_Meta_Match_simpH_x3f(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_simpH_x3f___boxed;
+    }
+    port "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.applySubst" = crate::match_::simp_h::private_entries::apply_subst_e {
+        fn l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_applySubst(x0: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, x1: lean_types::List<lean_types::lean::expr::FVarId>) -> lean_types::List<lean_types::lean::expr::FVarId>;
+    }
+    port "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.substRHS" = crate::match_::simp_h::private_entries::subst_rhs_e {
+        fn l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_substRHS(x0: lean_types::lean::expr::FVarId, x1: &lean_types::lean::expr::FVarId, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::SimpHM<'_>;
+        boxed l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_substRHS___boxed;
+    }
+    port "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.isDone" = crate::match_::simp_h::private_entries::is_done_e {
+        fn l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_isDone(x0: slot cell, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::SimpHM<'_>;
+        boxed l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_isDone___boxed;
+        red_arg l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_isDone___redArg(x0 borrowed, void) boxed l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_isDone___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.contradiction" = crate::match_::simp_h::private_entries::contradiction_e {
+        fn l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_contradiction(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_contradiction___boxed;
+    }
+    port "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.trySubstVarsAndContradiction" = crate::match_::simp_h::private_entries::try_subst_vars_and_contradiction_e {
+        fn l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_trySubstVarsAndContradiction(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_trySubstVarsAndContradiction___boxed;
+    }
+    port "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.processNextEq" = crate::match_::simp_h::private_entries::process_next_eq_e {
+        fn l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_processNextEq(x0: slot cell, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::SimpHM<'_>;
+        boxed l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_processNextEq___boxed;
+    }
+    port "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.go" = crate::match_::simp_h::private_entries::go_e {
+        fn l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_go(x0: slot cell, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::SimpHM<'_>;
+        boxed l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_go___boxed;
     }
 }
 

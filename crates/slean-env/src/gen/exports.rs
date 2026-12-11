@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0084d32d14d5a394
+//! ports.txt fingerprint: e562b2a1cadea9ed
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3375,6 +3375,9 @@ lean_obj::export! {
     port "Lean.setStructureParents._redArg._lam_1" = crate::structure::set_parents::lambdas::sp_lam_1 {
         fn l_Lean_setStructureParents___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_setStructureParents___redArg___lam__1___boxed;
+    }
+    port "Lean.registerStructure._lam_0" = crate::structure::set_parents::register_structure_lam_0 {
+        fn l_Lean_registerStructure___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.computeStructureResolutionOrder" = crate::structure::resolution_order::compute_structure_resolution_order {
         fn l_Lean_computeStructureResolutionOrder(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name, x4: bool) -> lean_obj::Obj;

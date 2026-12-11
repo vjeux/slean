@@ -220,6 +220,19 @@ pub mod exports {
         super::realize(m, &sparse_cases_on_name, &thm_name)
     }
 
+    /// `isName env n`: `n` is `p ++ else_eq` for a sparse `casesOn` `p` (the reserved-name
+    /// predicate of the `else_eq` theorems).
+    pub fn is_name(env: lean_types::lean::environment::LeanEnvironment, n: Name) -> bool {
+        use lean_types::init::prelude::NameView;
+        match n.view() {
+            NameView::Str { pre, str } if str.as_str() == "else_eq" => {
+                crate::constructions::sparse_cases_on::get_sparse_cases_on_info_core(&env, pre)
+                    .is_some()
+            }
+            _ => false,
+        }
+    }
+
     pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: Name) -> R<Name> {
         super::get_sparse_cases_on_eq(m, &sparse_cases_on_name)
     }

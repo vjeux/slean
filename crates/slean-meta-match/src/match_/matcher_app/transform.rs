@@ -1614,9 +1614,26 @@ pub mod generic_transform {
             let ys = args.pop().expect("ys");
             splitter_alt_body(c, ys, fargs, flags)
         });
-        // `forallAltTelescope' origAltType altInfo k`: `map2MetaM` over the alternative's telescope.
+        forall_alt_telescope_prime(
+            Value::from_obj(c[MONAD].clone()),
+            Value::from_obj(c[CTL].clone()),
+            orig_alt_type,
+            alt_info,
+            k.into_obj(),
+        )
+    }
+
+    /// `forallAltTelescope' origAltType altInfo k`: `Match.forallAltVarsTelescope` lifted to `n`
+    /// (`map2MetaM`), `k ys args` getting the fields and the alternative's arguments.
+    pub fn forall_alt_telescope_prime(
+        monad: Monad<Obj>,
+        ctl: MonadControlT<Obj, Obj>,
+        orig_alt_type: Expr,
+        alt_info: AltParamInfo,
+        k: Obj,
+    ) -> Obj {
         let f = Closure::from_fn_with(
-            vec![k.into_obj(), orig_alt_type.into_obj(), alt_info.into_obj()],
+            vec![k, orig_alt_type.into_obj(), alt_info.into_obj()],
             1,
             |fcaps, args| {
                 let rib = args.into_iter().next().expect("runInBase");
@@ -1638,8 +1655,6 @@ pub mod generic_transform {
                 .into_obj()
             },
         );
-        let ctl: MonadControlT<Obj, Obj> = Value::from_obj(c[CTL].clone());
-        let monad: Monad<Obj> = Value::from_obj(c[MONAD].clone());
         slean_meta::generic::control_at(&ctl, &monad, f)
     }
 

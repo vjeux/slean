@@ -574,6 +574,8 @@ fn depends_on_main(st: &mut DepState, pf: &Pred<FVarId>, pm: &Pred<MVarId>, e: &
 enum PredKind {
     Never,
     FVarEq,
+    /// `(mvarId == ·)` (`exprDependsOn'`'s and `localDeclDependsOn'`'s metavariable case).
+    MVarEq,
     Lean,
 }
 
@@ -582,12 +584,20 @@ fn fvar_pred(kind: PredKind, v: &Obj) -> Pred<FVarId> {
         PredKind::Never => never(),
         PredKind::FVarEq => fvar_eq(FVarId::from_obj(v.clone())),
         PredKind::Lean => lean_closure_pred(v.clone()),
+        PredKind::MVarEq => never(),
     }
 }
 
 fn mvar_pred(kind: PredKind, v: &Obj) -> Pred<MVarId> {
     match kind {
         PredKind::Lean => lean_closure_pred(v.clone()),
+        PredKind::MVarEq => {
+            let id = MVarId::from_obj(v.clone());
+            std::rc::Rc::new(move |x: &MVarId| {
+                use lean_types::lean::expr::MVarIdApi;
+                lean_calls::init::prelude::name_beq(id.name(), x.name())
+            })
+        }
         _ => never(),
     }
 }
@@ -695,6 +705,86 @@ pub fn depends_on_pred(
         e,
         (PredKind::Lean, pf),
         (PredKind::Lean, pm),
+    )
+}
+
+/// `findExprDependsOn e pf pm`.
+pub fn find_expr_depends_on_e(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,
+    e: Expr,
+    pf: Obj,
+    pm: Obj,
+) -> Obj {
+    find_expr_depends_on(
+        &inst,
+        &mctx_inst,
+        e,
+        (PredKind::Lean, pf),
+        (PredKind::Lean, pm),
+    )
+}
+
+/// The predicates of `exprDependsOn'`/`localDeclDependsOn'` for `x`: `(x.fvarId! == ·)` for a
+/// free variable, `pm := (x.mvarId! == ·)` for a metavariable, none (`return false`) otherwise.
+fn specs_of_var(x: &Expr) -> Option<(Spec, Spec)> {
+    use lean_types::lean::expr::ExprView;
+    match x.view() {
+        ExprView::Fvar { fvar_id } => {
+            Some(((PredKind::FVarEq, fvar_id.clone().into_obj()), spec_never()))
+        }
+        ExprView::Mvar { mvar_id } => {
+            Some((spec_never(), (PredKind::MVarEq, mvar_id.clone().into_obj())))
+        }
+        _ => None,
+    }
+}
+
+/// `exprDependsOn' e x`: as `exprDependsOn`, `x` a free variable or a metavariable.
+pub fn expr_depends_on_prime(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,
+    e: Expr,
+    x: Expr,
+) -> Obj {
+    match specs_of_var(&x) {
+        Some((pf, pm)) => find_expr_depends_on(&inst, &mctx_inst, e, pf, pm),
+        None => crate::monad::Dict::new(&inst).pure(Obj::boxed(0)),
+    }
+}
+
+/// `localDeclDependsOn' localDecl x generalizeNondepLet`.
+pub fn local_decl_depends_on_prime(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,
+    decl: lean_types::lean::local_context::LocalDecl,
+    x: Expr,
+    generalize_nondep_let: bool,
+) -> Obj {
+    match specs_of_var(&x) {
+        Some((pf, pm)) => {
+            find_local_decl_depends_on_core(&inst, &mctx_inst, decl, pf, pm, generalize_nondep_let)
+        }
+        None => crate::monad::Dict::new(&inst).pure(Obj::boxed(0)),
+    }
+}
+
+/// `localDeclDependsOnPred localDecl pf pm generalizeNondepLet`.
+pub fn local_decl_depends_on_pred(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,
+    decl: lean_types::lean::local_context::LocalDecl,
+    pf: Obj,
+    pm: Obj,
+    generalize_nondep_let: bool,
+) -> Obj {
+    find_local_decl_depends_on_core(
+        &inst,
+        &mctx_inst,
+        decl,
+        (PredKind::Lean, pf),
+        (PredKind::Lean, pm),
+        generalize_nondep_let,
     )
 }
 
@@ -828,6 +918,23 @@ pub fn mvar_id_is_assigned(
 
 /// `instantiateMVarsCore`, `MetavarKind.isNatural` and `MkBinding.reduceLocalContext`
 /// (Lean/MetavarContext.lean).
+/// `instBEqLocalInstance` and `instHashableLocalInstance`'s functions (`i₁.fvar == i₂.fvar`,
+/// `hash i.fvar`), for the compiled instances' closed closures and their callers.
+pub mod local_instance_insts {
+    use lean_obj::{Obj, Value};
+    use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi};
+
+    /// `instBEqLocalInstance._lam_0 i₁ i₂` (the export: untyped, a `Bool` scalar).
+    pub fn beq_lam_0(a: &Obj, b: &Obj) -> u8 {
+        let (a, b) = (LocalInstance::cast_ref(a), LocalInstance::cast_ref(b));
+        lean_calls::lean::expr::eqv(a.fvar(), b.fvar()) as u8
+    }
+    /// `instHashableLocalInstance._lam_0 i` (the export: untyped).
+    pub fn hash_lam_0(i: &Obj) -> u64 {
+        super::super::expr::hash(LocalInstance::cast_ref(i).fvar())
+    }
+}
+
 pub mod instantiate {
     use super::*;
     use lean_calls::init::system::st;

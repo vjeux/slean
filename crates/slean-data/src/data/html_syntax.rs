@@ -709,18 +709,93 @@ pub fn content_item_fn(c: ParserContext, s: ParserState) -> ParserState {
 /// compiler-made formatters of the module's other parsers are the grammar generator's.
 pub mod pp_combinators {
     use super::*;
-    use lean_obj::LeanLazy;
-    use lean_types::monad::{FormatterM, ParenthesizerM};
+    use lean_obj::{LeanLazy, Value};
+    use lean_types::monad::{CoreM, FormatterM, ParenthesizerM};
 
     type R = Result<Obj, Exception>;
+
+    /// `Syntax.MonadTraverser.getCur` at `FormatterM`: the traverser's current node.
+    fn get_cur_formatter(m: &mut FormatterM<'_>) -> Result<Syntax, Exception> {
+        use lean_types::lean::pretty_printer::formatter::FormatterStateApi;
+        use lean_types::lean::syntax::TraverserApi;
+        Ok(m.with_state(|s| s.stx_trav().cur().clone()))
+    }
+    /// `Syntax.MonadTraverser.getCur` at `ParenthesizerM`.
+    fn get_cur_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Syntax, Exception> {
+        use lean_types::lean::pretty_printer::parenthesizer::StateApi;
+        use lean_types::lean::syntax::TraverserApi;
+        Ok(m.with_state(|s| s.stx_trav().cur().clone()))
+    }
+    /// `throwError msg` at `CoreM` (and the formatter's and parenthesizer's monads, which lift it):
+    /// at the context's reference, the message with its context.
+    fn throw_error_core<T>(m: &mut CoreM<'_>, msg: MessageData) -> Result<T, Exception> {
+        use lean_types::lean::core_m::ContextApi;
+        let r = m.ctx().r#ref().clone();
+        super::throw_error_at(m, r, msg)
+    }
+    fn throw_error_formatter(m: &mut FormatterM<'_>, msg: MessageData) -> R {
+        throw_error_core(m.inner_mut(), msg)
+    }
+    fn throw_error_parenthesizer(m: &mut ParenthesizerM<'_>, msg: MessageData) -> R {
+        throw_error_core(m.inner_mut(), msg)
+    }
+    /// `content.formatter`'s body (its `_lam_0`): `checkKind contentKind`, then
+    /// `contentItem.formatter` for each argument of the current node, under `visitArgs`.
+    fn content_formatter_body() -> Closure {
+        Closure::from_monadic_fn_with::<lean_types::monad::FormatterFamily>(vec![], 0, |m, _, _| {
+            (|| -> R {
+                lean_calls::lean::pretty_printer::formatter::check_kind(
+                    m,
+                    CONTENT_KIND.get().clone(),
+                )?;
+                let n = lean_calls::init::prelude::get_args(&get_cur_formatter(m)?).len();
+                let items = Closure::from_monadic_fn_with::<lean_types::monad::FormatterFamily>(
+                    vec![],
+                    0,
+                    move |m, _, _| {
+                        for _ in 0..n {
+                            content_item_formatter(m).map_err(Value::into_obj)?;
+                        }
+                        Ok(Obj::boxed(0))
+                    },
+                );
+                lean_calls::lean::pretty_printer::formatter::visit_args(m, items.into_obj())
+            })()
+            .map_err(Value::into_obj)
+        })
+    }
+    /// `content.parenthesizer`'s body (its `_lam_0`).
+    fn content_parenthesizer_body() -> Closure {
+        Closure::from_monadic_fn_with::<lean_types::monad::ParenthesizerFamily>(
+            vec![],
+            0,
+            |m, _, _| {
+                (|| -> R {
+                    lean_calls::lean::pretty_printer::parenthesizer::check_kind(
+                        m,
+                        CONTENT_KIND.get().clone(),
+                    )?;
+                    let n = lean_calls::init::prelude::get_args(&get_cur_parenthesizer(m)?).len();
+                    let items = Closure::from_monadic_fn_with::<
+                        lean_types::monad::ParenthesizerFamily,
+                    >(vec![], 0, move |m, _, _| {
+                        for _ in 0..n {
+                            content_item_parenthesizer(m).map_err(Value::into_obj)?;
+                        }
+                        Ok(Obj::boxed(0))
+                    });
+                    lean_calls::lean::pretty_printer::parenthesizer::visit_args(m, items.into_obj())
+                })()
+                .map_err(Value::into_obj)
+            },
+        )
+    }
 
     lean_obj::import! {
         fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Formatter_visitAtom"(k, m..4);
         fn reset_lead_word(m: &mut FormatterM<'_>) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Formatter_resetLeadWord"(m..4);
         fn symbol_no_antiquot_formatter(m: &mut FormatterM<'_>, sym: LString) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Formatter_symbolNoAntiquot_formatter"(sym, m..4);
         fn orelse_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Formatter_orelse_formatter"(p1, p2, m..4);
-        fn get_cur_formatter(m: &mut FormatterM<'_>) -> Result<Syntax, Exception> = "l_Lean_Syntax_MonadTraverser_getCur___at___00Lean_Html_Syntax_content_formatter_spec__0"(m..4);
-        fn throw_error_formatter(m: &mut FormatterM<'_>, msg: MessageData) -> Result<Obj, Exception> = "l_Lean_throwError___at___00Lean_Html_Syntax_contentItem_formatter_spec__3"(_, msg, m..4);
         fn text_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_text_formatter"(m..4);
         fn comment_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_comment_formatter"(m..4);
         fn interp_formatter(m: &mut FormatterM<'_>, many: bool) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_interp_formatter"(many, m..4);
@@ -729,15 +804,11 @@ pub mod pp_combinators {
         fn visit_token(m: &mut ParenthesizerM<'_>) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Parenthesizer_visitToken"(m..4);
         fn symbol_no_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, sym: LString) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Parenthesizer_symbolNoAntiquot_parenthesizer"(sym, m..4);
         fn with_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, p1: Obj, p2: Obj) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Parenthesizer_withAntiquot_parenthesizer"(p1, p2, m..4);
-        fn get_cur_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Syntax, Exception> = "l_Lean_Syntax_MonadTraverser_getCur___at___00Lean_Html_Syntax_content_parenthesizer_spec__0"(m..4);
-        fn throw_error_parenthesizer(m: &mut ParenthesizerM<'_>, msg: MessageData) -> Result<Obj, Exception> = "l_Lean_throwError___at___00Lean_Html_Syntax_contentItem_parenthesizer_spec__3"(_, msg, m..4);
         fn interp_parenthesizer(m: &mut ParenthesizerM<'_>, many: bool) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_interp_parenthesizer"(many, m..4);
         fn interp_many_parenthesizer(m: &mut ParenthesizerM<'_>, many: bool) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_interpMany_parenthesizer"(many, m..4);
         fn element_with_parenthesizer(m: &mut ParenthesizerM<'_>, content: Obj) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_elementWith_parenthesizer"(content, m..4);
         pap fn mk_antiquot_formatter_pap(name: Obj, kind: Obj, anonymous: Obj, pseudo: Obj) -> Closure = "l_Lean_PrettyPrinter_Formatter_mkAntiquot_formatter_x27___boxed" / 9;
         pap fn mk_antiquot_parenthesizer_pap(name: Obj, kind: Obj, anonymous: Obj, pseudo: Obj) -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_mkAntiquot_parenthesizer_x27___boxed" / 9;
-        pap fn content_formatter_lam_0_pap(kind: Obj) -> Closure = "l_Lean_Html_Syntax_content_formatter___lam__0___boxed" / 6;
-        pap fn content_parenthesizer_lam_0_pap(kind: Obj) -> Closure = "l_Lean_Html_Syntax_content_parenthesizer___lam__0___boxed" / 6;
         pap fn content_formatter_pap() -> Closure = "l_Lean_Html_Syntax_content_formatter___boxed" / 5;
         pap fn content_parenthesizer_pap() -> Closure = "l_Lean_Html_Syntax_content_parenthesizer___boxed" / 5;
     }
@@ -835,7 +906,7 @@ pub mod pp_combinators {
     /// compiled `_lam_0` (a closure over the formatter's raw monad slots), which runs
     /// `contentItem.formatter` (below) per item.
     pub fn content_formatter(m: &mut FormatterM<'_>) -> R {
-        let body = content_formatter_lam_0_pap(CONTENT_KIND.get().clone().into_obj());
+        let body = content_formatter_body();
         orelse_formatter(m, CONTENT_ANTIQUOT_F.get().clone(), body.into_obj())
     }
     /// `contentItem.formatter`: by the item's kind.
@@ -857,7 +928,7 @@ pub mod pp_combinators {
     }
     /// `content.parenthesizer`.
     pub fn content_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
-        let body = content_parenthesizer_lam_0_pap(CONTENT_KIND.get().clone().into_obj());
+        let body = content_parenthesizer_body();
         with_antiquot_parenthesizer(m, CONTENT_ANTIQUOT_P.get().clone(), body.into_obj())
     }
     /// `contentItem.parenthesizer`.

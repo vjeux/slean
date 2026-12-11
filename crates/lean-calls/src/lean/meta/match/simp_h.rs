@@ -3,10 +3,10 @@
 lean_obj::import! {
     /// `_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.isDone`
     #[slot]
-    pub fn is_done(a0: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::simp_h::State>, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_isDone";
+    pub fn is_done(m: &mut lean_types::monad::SimpHM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_isDone"(m..5);
     /// `_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.go`
     #[slot]
-    pub fn go(a0: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::simp_h::State>, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_go";
+    pub fn go(m: &mut lean_types::monad::SimpHM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_go"(m..5);
     /// `_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.applySubst`
     #[slot]
     pub fn apply_subst(s0: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, fvar_ids1: lean_types::List<lean_types::lean::expr::FVarId>) -> lean_types::List<lean_types::lean::expr::FVarId> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_applySubst";
@@ -21,11 +21,11 @@ lean_obj::import! {
     pub fn simp_h(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, num_eqs1: lean_obj::Nat) -> core::result::Result<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_simpH"(mvar_id0, num_eqs1, m..4);
     /// `_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.processNextEq`
     #[slot]
-    pub fn process_next_eq(a0: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::simp_h::State>, a1: &lean_types::lean::meta::basic::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_processNextEq";
+    pub fn process_next_eq(m: &mut lean_types::monad::SimpHM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_processNextEq"(m..5);
     /// `_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.contradiction`
     #[slot]
     pub fn contradiction(m: &mut lean_types::monad::MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_contradiction"(mvar_id0, m..4);
     /// `_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.substRHS`
     #[slot]
-    pub fn subst_rhs(eq0: lean_types::lean::expr::FVarId, rhs1: &lean_types::lean::expr::FVarId, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::r#match::simp_h::State>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_substRHS";
+    pub fn subst_rhs(m: &mut lean_types::monad::SimpHM<'_>, eq0: lean_types::lean::expr::FVarId, rhs1: &lean_types::lean::expr::FVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_SimpH_0__Lean_Meta_Match_SimpH_substRHS"(eq0, rhs1, m..5);
 }

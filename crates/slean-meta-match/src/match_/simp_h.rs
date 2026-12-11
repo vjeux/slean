@@ -280,3 +280,101 @@ pub mod exports {
         )?))
     }
 }
+
+/// The `SimpH.M` definitions and the private helpers at their compiled signatures. At `M`
+/// (spec 016 FR40's `SimpHM`), the state is read from the handle into [`State`] and written
+/// back after, also when the step throws (the `ST.Ref` keeps what the steps did).
+pub mod private_entries {
+    use super::*;
+    use lean_types::lean::meta::r#match::simp_h::{State as LState, StateApi};
+    use lean_types::monad::SimpHM;
+
+    fn list_of(v: &[FVarId]) -> lean_types::List<FVarId> {
+        v.iter().rev().fold(lean_types::List::nil(), |t, h| {
+            lean_types::List::cons(h.clone(), t)
+        })
+    }
+    fn state_from_lean(s: &LState) -> State {
+        let mut eqs_new_rev: Vec<FVarId> = s.eqs_new().iter().cloned().collect();
+        eqs_new_rev.reverse();
+        State {
+            mvar_id: s.mvar_id().clone(),
+            xs: s.xs().iter().cloned().collect(),
+            eqs: s.eqs().iter().cloned().collect(),
+            eqs_new_rev,
+        }
+    }
+    fn state_to_lean(s: &State) -> LState {
+        let eqs_new: Vec<FVarId> = s.eqs_new_rev.iter().rev().cloned().collect();
+        LState::mk(
+            s.mvar_id.clone(),
+            list_of(&s.xs),
+            list_of(&s.eqs),
+            list_of(&eqs_new),
+        )
+    }
+    fn with_state<T>(
+        m: &mut SimpHM<'_>,
+        f: impl FnOnce(&mut MetaM<'_>, &mut State) -> R<T>,
+    ) -> R<T> {
+        let mut st = state_from_lean(&m.get_state());
+        let r = f(m.inner_mut(), &mut st);
+        m.state().set(state_to_lean(&st));
+        r
+    }
+
+    /// `SimpH.applySubst s fvarIds`.
+    pub fn apply_subst_e(
+        s: FVarSubst,
+        fvar_ids: lean_types::List<FVarId>,
+    ) -> lean_types::List<FVarId> {
+        let ids: Vec<FVarId> = fvar_ids.iter().cloned().collect();
+        list_of(&apply_subst(&s, &ids))
+    }
+    /// `SimpH.substRHS eq rhs`, with its `assert! (← get).xs.contains rhs`: on failure the
+    /// panic message, then `()` (the compiled `panic` at `M Unit`, `pure default`).
+    pub fn subst_rhs_e(m: &mut SimpHM<'_>, eq: FVarId, rhs: &FVarId) -> R<()> {
+        if !m.with_state(|s| s.xs().iter().any(|x| x == rhs)) {
+            let inst: lean_types::init::prelude::Inhabited<lean_obj::Obj> =
+                lean_obj::Value::from_obj(lean_obj::Obj::boxed(0));
+            let _: lean_obj::Obj = lean_calls::init::util::panic_with_pos_with_decl(
+                &inst,
+                &lean_obj::LString::new("Lean.Meta.Match.SimpH"),
+                &lean_obj::LString::new(
+                    "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.substRHS",
+                ),
+                Nat::small(46),
+                Nat::small(2),
+                &lean_obj::LString::new(
+                    "assertion violation: ( __do_lift._@.Lean.Meta.Match.SimpH.2345676235._hygCtx._hyg.10.0 ).xs.contains rhs\n  ",
+                ),
+            );
+            return Ok(());
+        }
+        with_state(m, |m, st| subst_rhs(m, st, &eq, rhs))
+    }
+    /// `SimpH.isDone`.
+    pub fn is_done_e(m: &mut SimpHM<'_>) -> R<bool> {
+        Ok(m.with_state(|s| s.eqs().is_nil()))
+    }
+    /// `SimpH.contradiction mvarId`.
+    pub fn contradiction_e(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<bool> {
+        contradiction(m, &mvar_id)
+    }
+    /// `SimpH.trySubstVarsAndContradiction mvarId forbidden`.
+    pub fn try_subst_vars_and_contradiction_e(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        forbidden: TreeSet<FVarId>,
+    ) -> R<bool> {
+        try_subst_vars_and_contradiction(m, &mvar_id, forbidden)
+    }
+    /// `SimpH.processNextEq`.
+    pub fn process_next_eq_e(m: &mut SimpHM<'_>) -> R<bool> {
+        with_state(m, process_next_eq)
+    }
+    /// `SimpH.go`.
+    pub fn go_e(m: &mut SimpHM<'_>) -> R<bool> {
+        with_state(m, go)
+    }
+}
