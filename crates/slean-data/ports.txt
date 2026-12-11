@@ -2223,7 +2223,6 @@ Lean.Expr.setOption = data::kv_map::expr_set_option
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mkData
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mkAppData
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprData_1
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.FVarIdSet.ofArray
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.mkAppRangeAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.quickLt
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.lt
@@ -2300,7 +2299,6 @@ Lean.Expr.setOption = data::kv_map::expr_set_option
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.Level.isExplicitSubsumedAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.Level.isExplicitSubsumed
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.Level.PP.parenIfFalse
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.format
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.instToFormat
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.instToString
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.instQuoteMkStr1
@@ -2350,8 +2348,6 @@ Lean.Expr.setOption = data::kv_map::expr_set_option
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instMonadLCtxOfMonadLift._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.LocalContext.0.Lean.LocalContext.popTailNoneAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.LocalContext.0.Lean.LocalContext.getUnusedNameAux
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.getRoundtrippingUserName?
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.replaceFVarId
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.axiomInfo.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.axiomInfo.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.ctorElim
@@ -2476,8 +2472,6 @@ Lean.Expr.setOption = data::kv_map::expr_set_option
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.branching
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.maxDepth
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.maxCollisions
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.forIn
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.map
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ctorElim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofBool.elim
