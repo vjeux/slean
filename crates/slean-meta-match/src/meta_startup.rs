@@ -531,8 +531,8 @@ pub fn init_fn_gen_constructor_elims_attr()
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
         gen_constructor_elims_attr_add_pap(
             lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(1),
+            lean_obj::Value::into_obj(lean_obj::Shared::new(name.clone()).into_inner()),
         ),
         gen_constructor_elims_attr_erase_pap(lean_obj::Value::into_obj(
             lean_obj::Shared::new(name).into_inner(),

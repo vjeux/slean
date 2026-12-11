@@ -644,7 +644,7 @@ pub fn init_fn_unification_hint_attr()
         name.clone(),
         "unification hint",
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
-        unification_hint_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)),
+        unification_hint_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(1)),
         unification_hint_attr_erase_pap(lean_obj::Value::into_obj(
             lean_obj::Shared::new(name).into_inner(),
         )),
@@ -725,8 +725,8 @@ pub fn init_fn_coe_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
         coe_attr_add_pap(
             lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(1),
+            lean_obj::Value::into_obj(lean_obj::Shared::new(name.clone()).into_inner()),
         ),
         coe_attr_erase_pap(lean_obj::Value::into_obj(
             lean_obj::Shared::new(name).into_inner(),
@@ -878,8 +878,10 @@ pub fn init_fn_instance_attr() -> Result<lean_obj::Obj, lean_types::init::system
         slean_core::rt::names::name(&["instance"]),
         "type class instance",
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
-        instance_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)),
-        instance_attr_erase_pap(lean_obj::Obj::boxed(0)),
+        instance_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(1)),
+        instance_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(empty_instances()).into_inner(),
+        )),
     )
 }
 
@@ -1040,8 +1042,8 @@ pub fn init_fn_default_instance_attr()
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
         default_instance_attr_add_pap(
             lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(1),
+            lean_obj::Value::into_obj(lean_obj::Shared::new(name.clone()).into_inner()),
         ),
         default_instance_attr_erase_pap(lean_obj::Value::into_obj(
             lean_obj::Shared::new(name).into_inner(),
