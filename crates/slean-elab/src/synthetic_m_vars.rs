@@ -1425,7 +1425,7 @@ pub fn throw_stuck_at_universe_cnstr(m: &mut TermM<'_>) -> TermResult<()> {
     });
     let msg =
         lean_calls::lean::meta::basic::mk_level_stuck_error_message(m.inner_mut(), first.clone())?;
-    lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(m, first.r#ref(), msg)?;
+    crate::log::term_throw_error_at::<lean_obj::Obj>(m, first.r#ref(), msg)?;
     unreachable!("throwErrorAt returns no value")
 }
 

@@ -198,7 +198,11 @@ fn assertion_panic(decl: &str, line: u64, col: u64, msg: &str) -> Syntax {
         Nat::from_u64(col),
         &lean_obj::LString::new(msg),
     );
-    lean_calls::lean::elab::declaration::panic_at_set_decl_id_name(msg)
+    // `panic msg` at `Syntax`: the message reported, `default` (`Syntax.missing`) returned.
+    let default = lean_types::init::prelude::Inhabited::<Syntax>::from_obj(
+        <Syntax as lean_types::init::prelude::SyntaxApi>::missing().into_obj(),
+    );
+    lean_calls::init::prelude::panic_core(&default, msg)
 }
 
 /// `setDeclIdName declId nameNew`: the declaration identifier with its name replaced (keeping the
@@ -352,12 +356,12 @@ fn elab_axiom_body(
     let decl_name = r.decl_name().clone();
     let all_user_level_names = r.level_names().clone();
     let doc_q = r.doc_string_q().clone();
-    lean_calls::lean::elab::declaration::add_declaration_ranges_for_builtin_at_elab_axiom(
+    crate::log::add_declaration_ranges_for_builtin(
         m,
         decl_name.clone(),
         Syntax::from_obj(ax.modifiers.stx().clone().into_obj()),
         ax.stx.clone(),
-    )?;
+    );
     let deprecated = ax.modifiers.attrs().iter().any(|a| {
         lean_containers::name::quick_cmp(a.name(), &name_of(&["deprecated"]))
             == std::cmp::Ordering::Equal
@@ -510,7 +514,7 @@ fn elab_axiom_main(
         lean_types::init::prelude::ExceptView::Error { a0 } => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let msg = lean_calls::lean::message::of_format(Format::text(a0.clone()));
-            lean_calls::lean::elab::declaration::throw_error_at_elab_axiom(m, &ax.stx, msg)?;
+            crate::log::term_throw_error_at::<lean_obj::Obj>(m, &ax.stx, msg)?;
             return Ok(());
         }
         lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
@@ -560,11 +564,7 @@ fn elab_axiom_main(
         move |m, _args| {
             let (decl_id, dn) = (decl_id.get(), dn.get());
             (|| -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-                let c =
-                    lean_calls::lean::elab::declaration::mk_const_with_level_params_at_elab_axiom(
-                        m,
-                        dn.clone(),
-                    )?;
+                let c = crate::log::term_mk_const_with_level_params(m, &dn)?;
                 lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
                     m,
                     decl_id.clone(),
@@ -579,7 +579,7 @@ fn elab_axiom_main(
             .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::declaration::with_save_info_context_at_elab_axiom(m, info.into_obj())?;
+    crate::log::term_with_save_info_context(m, info.into_obj())?;
     lean_calls::lean::core_m::enable_realizations_for_const(
         m.inner_mut().inner_mut(),
         decl_name.clone(),
@@ -610,14 +610,14 @@ pub fn elab_mutual(
                 0,
                 move |m, _args| {
                     (|| -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-                if lean_calls::lean::elab::declaration::is_mutual_inductive_at_elab_mutual(m, stx2.get())? {
+                if crate::log::is_mutual_inductive(m, stx2.get()) {
                     let elems = lean_calls::init::prelude::get_args(&get_arg(stx2.get(), &Nat::from_u64(1)));
                     lean_calls::lean::elab::mutual_inductive::elab_mutual_inductive(m, elems)
                 } else {
                     let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
                         "invalid mutual block: either all elements of the block must be inductive/structure declarations, or they must all be definitions/theorems/abbrevs",
                     ));
-                    lean_calls::lean::elab::builtin_command::throw_error_at_elab_module_doc(m, msg)
+                    crate::log::throw_error::<lean_obj::Obj>(m, msg)
                 }
             })()
             .map_err(|e| e.into_obj())
@@ -631,11 +631,7 @@ pub fn elab_mutual(
             .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
-        m,
-        k.into_obj(),
-        is_public,
-    )?;
+    crate::log::with_exporting(m, k.into_obj(), is_public)?;
     Ok(())
 }
 
@@ -1037,11 +1033,7 @@ pub fn elab_declaration(
         )
         .map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
-        m,
-        k.into_obj(),
-        is_public,
-    )?;
+    crate::log::with_exporting(m, k.into_obj(), is_public)?;
     Ok(())
 }
 
@@ -1098,11 +1090,7 @@ fn elab_declaration_body(
         };
         r.map(|_| lean_obj::Obj::boxed(0)).map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
-        m,
-        k.into_obj(),
-        exporting,
-    )?;
+    crate::log::with_exporting(m, k.into_obj(), exporting)?;
     Ok(())
 }
 
@@ -1216,11 +1204,7 @@ fn elab_attr_ident(
         }
         Err(ex) => return Err(ex),
     };
-    let decl_name = lean_calls::lean::elab::declaration::ensure_non_ambiguous_at_elab_attr(
-        t,
-        ident.clone(),
-        decl_names,
-    )?;
+    let decl_name = crate::log::term_ensure_non_ambiguous(t, ident.clone(), decl_names)?;
     let exporting = !lean_calls::lean::private_name::is_private_name(&decl_name)
         && attrs.iter().any(|a| a.kind() != AttributeKind::Local);
     let n = lean_obj::Shared::new(decl_name.clone());
@@ -1258,9 +1242,7 @@ fn elab_attr_ident(
         if let Some(attr) = attrs.iter().find(|a| a.kind() != AttributeKind::Local) {
             let kind =
                 lean_calls::init::data::to_string::name::to_string(attr.name().clone(), true);
-            lean_calls::lean::elab::declaration::record_indirect_mod_use_at_elab_attr(
-                t, kind, decl_name,
-            )?;
+            crate::log::term_record_indirect_mod_use(t, kind, decl_name)?;
         }
     }
     Ok(())
@@ -1541,11 +1523,7 @@ pub fn elab_initialize(
             r.map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
-        m,
-        k.into_obj(),
-        is_public,
-    )?;
+    crate::log::with_exporting(m, k.into_obj(), is_public)?;
     Ok(())
 }
 
@@ -1637,7 +1615,7 @@ fn elab_initialize_named(
     let ns = crate::command::get_scope(m)?.curr_namespace().clone();
     let mut full_id =
         lean_calls::init::prelude::name_append(ns, lean_calls::init::prelude::get_id(id));
-    let visibility = lean_calls::lean::elab::declaration::elab_visibility_at_elab_declaration(
+    let visibility = crate::log::elab_visibility(
         m,
         match &mods.vis_q {
             Some(v) => LOption::some(v.clone()),
@@ -1652,12 +1630,12 @@ fn elab_initialize_named(
     }
     // `id`'s ranges come before `initFn` is elaborated (and `id` itself): otherwise the info
     // context `with_decl_name` creates is incomplete and breaks the call hierarchy.
-    lean_calls::lean::elab::declaration::add_declaration_ranges_for_builtin_at_elab_initialize(
+    crate::log::add_declaration_ranges_for_builtin(
         m,
         full_id.clone(),
         arg(&def_stx, 0),
         arg(&def_stx, 1),
-    )?;
+    );
     // `@[no_expose] private $[meta%$meta?]? $[unsafe%$unsafe?]? def initFn : IO $type :=
     // with_decl_name% $(mkIdent fullId) do $doSeq` then `$defStx:command`
     let q = InitQuot::new(m)?;
@@ -1734,7 +1712,7 @@ fn elab_initialize_unnamed(
                 "visibility modifiers have no effect on unnamed initialize blocks",
             )),
         );
-        lean_calls::lean::elab::declaration::log_warning_at_elab_declaration(m, vis, msg)?;
+        crate::log::log_warning_at(m, vis, msg)?;
     }
     let cmd = |s: &str| name_of(&["Lean", "Parser", "Command", s]);
     let term = |s: &str| name_of(&["Lean", "Parser", "Term", s]);

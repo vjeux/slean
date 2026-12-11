@@ -918,7 +918,7 @@ pub fn elab_pipe_completion(
     if !lean_calls::lean::util::sorry::is_sorry(&e) {
         tem::add_dot_completion_info(m, stx.clone(), e, expected_type_q)?;
     }
-    lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+    crate::log::term_throw_error_at::<lean_obj::Obj>(
         m,
         &lean_calls::init::prelude::get_arg(&stx, &n(1)),
         string_to_message_data(LString::new(FIELD_NOTATION_ERROR)),
@@ -964,7 +964,7 @@ pub fn elab_completion(
         }
         Err(_) => tem::saved_state_restore(m, s, false)?,
     }
-    lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+    crate::log::term_throw_error_at::<lean_obj::Obj>(
         m,
         &lean_calls::init::prelude::get_arg(&stx, &n(1)),
         string_to_message_data(LString::new(FIELD_NOTATION_ERROR)),
@@ -1039,7 +1039,7 @@ pub fn elab_value_of(
                 decl_name.clone(),
             )?;
             if !lean_calls::lean::declaration::has_value(&cinfo, false) {
-                lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+                crate::log::term_throw_error_at::<lean_obj::Obj>(
                     m,
                     &ident,
                     string_to_message_data(LString::new("Constant has no value.")),
@@ -1061,7 +1061,7 @@ pub fn elab_value_of(
             {
                 Some(v) => Ok(v),
                 None => {
-                    lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+                    crate::log::term_throw_error_at::<lean_obj::Obj>(
                         m,
                         &ident,
                         string_to_message_data(LString::new("Local declaration has no value.")),
@@ -1096,7 +1096,7 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
     {
         Some(ExprView::Fvar { fvar_id }) => fvar_id.clone(),
         _ => {
-            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+            crate::log::term_throw_error_at::<lean_obj::Obj>(
                 m,
                 &a1,
                 string_to_message_data(LString::new("not in scope")),
