@@ -98,12 +98,15 @@ pub fn find_occurrence_bounds(
     }
 }
 
+/// A `PassInstaller` of `phase`: its `install` a closure over `captures` (the Lean closure's fixed
+/// arguments, so an installer stored in an extension can cross threads; spec 003 FR13).
 fn installer(
     phase: Phase,
-    f: impl Fn(&mut CoreM<'_>, LArray<Pass>) -> Res<LArray<Pass>> + 'static,
+    captures: Vec<Obj>,
+    f: impl Fn(&mut CoreM<'_>, &[Obj], LArray<Pass>) -> Res<LArray<Pass>> + Send + Sync + 'static,
 ) -> PassInstaller {
-    let c = Closure::from_monadic_fn::<CoreFamily>(1, move |m, a| {
-        f(m, LArray::<Pass>::from_obj(a[0].clone()))
+    let c = Closure::from_monadic_fn_with::<CoreFamily>(captures, 1, move |m, caps, a| {
+        f(m, caps, LArray::<Pass>::from_obj(a[0].clone()))
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });
@@ -121,26 +124,28 @@ fn install(m: &mut CoreM<'_>, inst: &PassInstaller, passes: LArray<Pass>) -> Res
 
 /// `PassInstaller.installAtEnd phase p`.
 pub fn install_at_end(phase: Phase, p: Pass) -> PassInstaller {
-    installer(phase, move |_, passes| {
+    installer(phase, vec![p.into_obj()], |_, caps, passes| {
         let mut v: Vec<Pass> = passes.iter().cloned().collect();
-        v.push(p.clone());
+        v.push(Pass::from_obj(caps[0].clone()));
         Ok(LArray::from_vec(v))
     })
 }
 
 /// `PassInstaller.append phase passesNew`.
 pub fn append(phase: Phase, passes_new: LArray<Pass>) -> PassInstaller {
-    installer(phase, move |_, passes| {
+    installer(phase, vec![passes_new.into_obj()], |_, caps, passes| {
         let mut v: Vec<Pass> = passes.iter().cloned().collect();
-        v.extend(passes_new.iter().cloned());
+        v.extend(LArray::<Pass>::cast_ref(&caps[0]).iter().cloned());
         Ok(LArray::from_vec(v))
     })
 }
 
 /// `PassInstaller.withEachOccurrence phase targetName f`.
 pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller {
-    installer(phase, move |m, passes| {
-        let (lo, hi) = find_occurrence_bounds(m, &target, &passes)?;
+    installer(phase, vec![target.into_obj(), f], move |m, caps, passes| {
+        let target = Name::cast_ref(&caps[0]);
+        let f = &caps[1];
+        let (lo, hi) = find_occurrence_bounds(m, target, &passes)?;
         let mut passes = passes;
         let (lo, hi) = (
             lo.to_small().unwrap_or(usize::MAX),
@@ -180,58 +185,78 @@ fn find_idx(passes: &LArray<Pass>, target: &Name, occurrence: &Nat) -> Option<us
 
 /// `PassInstaller.installAfter phase targetName p occurrence`.
 pub fn install_after(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
-    installer(phase, move |m, passes| {
-        let Some(idx) = find_idx(&passes, &target, &occurrence) else {
-            let t = name_str(&target);
-            return throw_str(
-                m,
-                &format!(
-                    "Tried to insert pass after {t}, occurrence {occurrence} but {t} is not in the pass list"
-                ),
-            );
-        };
-        let mut v: Vec<Pass> = passes.iter().cloned().collect();
-        let new = Pass::from_obj(Closure::from_obj(p.clone()).apply1(v[idx].clone().into_obj()));
-        v.insert(idx + 1, new);
-        Ok(LArray::from_vec(v))
-    })
+    installer(
+        phase,
+        vec![target.into_obj(), p, occurrence.into_obj()],
+        |m, caps, passes| {
+            let (target, p, occurrence) =
+                (Name::cast_ref(&caps[0]), &caps[1], Nat::cast_ref(&caps[2]));
+            let Some(idx) = find_idx(&passes, target, occurrence) else {
+                let t = name_str(target);
+                return throw_str(
+                    m,
+                    &format!(
+                        "Tried to insert pass after {t}, occurrence {occurrence} but {t} is not in the pass list"
+                    ),
+                );
+            };
+            let mut v: Vec<Pass> = passes.iter().cloned().collect();
+            let new =
+                Pass::from_obj(Closure::from_obj(p.clone()).apply1(v[idx].clone().into_obj()));
+            v.insert(idx + 1, new);
+            Ok(LArray::from_vec(v))
+        },
+    )
 }
 
 /// `PassInstaller.installBefore phase targetName p occurrence`.
 pub fn install_before(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
-    installer(phase, move |m, passes| {
-        let Some(idx) = find_idx(&passes, &target, &occurrence) else {
-            let t = name_str(&target);
-            return throw_str(
-                m,
-                &format!(
-                    "Tried to insert pass after {t}, occurrence {occurrence} but {t} is not in the pass list"
-                ),
-            );
-        };
-        let mut v: Vec<Pass> = passes.iter().cloned().collect();
-        let new = Pass::from_obj(Closure::from_obj(p.clone()).apply1(v[idx].clone().into_obj()));
-        v.insert(idx, new);
-        Ok(LArray::from_vec(v))
-    })
+    installer(
+        phase,
+        vec![target.into_obj(), p, occurrence.into_obj()],
+        |m, caps, passes| {
+            let (target, p, occurrence) =
+                (Name::cast_ref(&caps[0]), &caps[1], Nat::cast_ref(&caps[2]));
+            let Some(idx) = find_idx(&passes, target, occurrence) else {
+                let t = name_str(target);
+                return throw_str(
+                    m,
+                    &format!(
+                        "Tried to insert pass after {t}, occurrence {occurrence} but {t} is not in the pass list"
+                    ),
+                );
+            };
+            let mut v: Vec<Pass> = passes.iter().cloned().collect();
+            let new =
+                Pass::from_obj(Closure::from_obj(p.clone()).apply1(v[idx].clone().into_obj()));
+            v.insert(idx, new);
+            Ok(LArray::from_vec(v))
+        },
+    )
 }
 
 /// `PassInstaller.replacePass phase targetName p occurrence`.
 pub fn replace_pass(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
-    installer(phase, move |m, passes| {
-        let Some(idx) = find_idx(&passes, &target, &occurrence) else {
-            let t = name_str(&target);
-            return throw_str(
-                m,
-                &format!(
-                    "Tried to replace {t}, occurrence {occurrence} but {t} is not in the pass list"
-                ),
-            );
-        };
-        let mut v: Vec<Pass> = passes.iter().cloned().collect();
-        v[idx] = Pass::from_obj(Closure::from_obj(p.clone()).apply1(v[idx].clone().into_obj()));
-        Ok(LArray::from_vec(v))
-    })
+    installer(
+        phase,
+        vec![target.into_obj(), p, occurrence.into_obj()],
+        |m, caps, passes| {
+            let (target, p, occurrence) =
+                (Name::cast_ref(&caps[0]), &caps[1], Nat::cast_ref(&caps[2]));
+            let Some(idx) = find_idx(&passes, target, occurrence) else {
+                let t = name_str(target);
+                return throw_str(
+                    m,
+                    &format!(
+                        "Tried to replace {t}, occurrence {occurrence} but {t} is not in the pass list"
+                    ),
+                );
+            };
+            let mut v: Vec<Pass> = passes.iter().cloned().collect();
+            v[idx] = Pass::from_obj(Closure::from_obj(p.clone()).apply1(v[idx].clone().into_obj()));
+            Ok(LArray::from_vec(v))
+        },
+    )
 }
 
 /// A closure `fun occurrence => mk phase targetName p occurrence`.

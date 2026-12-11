@@ -26,9 +26,10 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-/// A formatter: a closure running `f` (boxed: one instantiation of the closure machinery).
+/// A formatter: a closure running `f` (boxed: one instantiation of the closure machinery),
+/// thread-local: built and run within one formatting call, never shared across threads.
 fn fclo(f: Box<dyn Fn(&mut FormatterM<'_>) -> Result<(), Exception>>) -> Obj {
-    Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
+    Closure::from_monadic_fn_local::<FormatterFamily>(0, move |m, _| {
         f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
     })
     .into_obj()
@@ -42,9 +43,9 @@ fn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {
         .map_err(Exception::from_obj)
 }
 
-/// A parenthesizer: a closure running `f` (boxed).
+/// A parenthesizer: a closure running `f` (boxed), thread-local as a formatter.
 fn pclo(f: Box<dyn Fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>>) -> Obj {
-    Closure::from_monadic_fn::<ParenthesizerFamily>(0, move |m, _| {
+    Closure::from_monadic_fn_local::<ParenthesizerFamily>(0, move |m, _| {
         f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
     })
     .into_obj()
