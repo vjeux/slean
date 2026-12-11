@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 58a63236eefa9da7
+//! ports.txt fingerprint: 5f82fc0b8c7b4c7c
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14380,6 +14380,57 @@ lean_obj::export! {
     port "Lake.loadLakeConfig" = crate::load::toml::load_lake_config {
         fn l_Lake_loadLakeConfig(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lake_loadLakeConfig___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lake_util_cycle_pending;
+    port "Lake.instMonadCallStackOfMonadCallStackOf" = crate::util::cycle::inst_call_stack_of_call_stack_of {
+        fn l_Lake_instMonadCallStackOfMonadCallStackOf(x0: _ O, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCallStackOfMonadCallStackOf___redArg(x2);
+    }
+    port "Lake.instMonadCallStackOfMonadCallStackOf._redArg._lam_0" = crate::util::cycle::inst_call_stack_of_call_stack_of_lam_0 {
+        fn l_Lake_instMonadCallStackOfMonadCallStackOf___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor" = crate::util::cycle::inst_call_stack_of_lift {
+        fn l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x4: lean_types::init::prelude::MonadFunctor<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg(x3, x4, x5);
+    }
+    port "Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor._redArg._lam_0" = crate::util::cycle::inst_call_stack_of_lift_lam_0 {
+        fn l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor._redArg._lam_1" = crate::util::cycle::inst_call_stack_of_lift_lam_1 {
+        fn l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCycleOfMonadCycleOf" = crate::util::cycle::inst_cycle_of_cycle_of {
+        fn l_Lake_instMonadCycleOfMonadCycleOf(x0: _ O, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCycleOfMonadCycleOf___redArg(x2);
+    }
+    port "Lake.instMonadCycleOfMonadCycleOf._redArg._lam_0" = crate::util::cycle::inst_cycle_of_cycle_of_lam_0 {
+        fn l_Lake_instMonadCycleOfMonadCycleOf___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCycleOfOfMonadLiftOfMonadFunctor" = crate::util::cycle::inst_cycle_of_lift {
+        fn l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x4: lean_types::init::prelude::MonadFunctor<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor___redArg(x3, x4, x5);
+    }
+    port "Lake.instMonadCycleOfOfMonadLiftOfMonadFunctor._redArg._lam_0" = crate::util::cycle::inst_cycle_of_lift_lam_0 {
+        fn l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instMonadCallStackOfCallStackTOfMonad" = crate::util::cycle::inst_call_stack_t {
+        fn l_Lake_instMonadCallStackOfCallStackTOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg(x2);
+    }
+    port "Lake.instMonadCallStackOfCallStackTOfMonad._redArg._lam_0" = crate::util::cycle::inst_call_stack_t_lam_0 {
+        fn l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg___lam__0___boxed;
+    }
+    port "Lake.instMonadCycleOfCycleTOfMonad" = crate::util::cycle::inst_cycle_t {
+        fn l_Lake_instMonadCycleOfCycleTOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lake_instMonadCycleOfCycleTOfMonad___redArg(x2);
+    }
+    port "Lake.instMonadCycleOfCycleTOfMonad._redArg._lam_0" = crate::util::cycle::inst_cycle_t_lam_0 {
+        fn l_Lake_instMonadCycleOfCycleTOfMonad___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instMonadCycleOfCycleTOfMonad___redArg___lam__0___boxed;
     }
 }
 

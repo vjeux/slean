@@ -108,3 +108,124 @@ pub fn guard_cycle_lam_0(beq: Obj, key: Obj, t: u8, a: Obj) -> u8 {
 pub fn inhabited_of_monad_cycle(cycle: Obj) -> Obj {
     Closure::cast_ref(&field(&cycle, 1)).apply(vec![Obj::boxed(0), Obj::boxed(0)])
 }
+
+// ----- The call-stack and cycle instances (built from paps of their lambdas, as compiled)
+
+lean_obj::import! {
+    pap fn cs_with_pap(with_cs: Obj) -> Closure = "l_Lake_instMonadCallStackOfMonadCallStackOf___redArg___lam__0" / 4;
+    pap fn lift_with_inner_pap(with_cs: Obj, s: Obj) -> Closure = "l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg___lam__0" / 4;
+    pap fn lift_with_pap(with_cs: Obj, functor: Obj) -> Closure = "l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg___lam__1" / 5;
+    pap fn cycle_throw_pap(throw_cycle: Obj) -> Closure = "l_Lake_instMonadCycleOfMonadCycleOf___redArg___lam__0" / 3;
+    pap fn lift_throw_pap(throw_cycle: Obj, lift: Obj) -> Closure = "l_Lake_instMonadCycleOfOfMonadLiftOfMonadFunctor___redArg___lam__0" / 4;
+    pap fn call_stack_t_with_pap() -> Closure = "l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg___lam__0___boxed" / 4;
+    pap fn reader_read_pap(e1: Obj, e2: Obj, monad: Obj) -> Closure = "l_ReaderT_read___boxed" / 4;
+    pap fn cycle_t_throw_pap(monad: Obj) -> Closure = "l_Lake_instMonadCycleOfCycleTOfMonad___redArg___lam__0___boxed" / 4;
+    fn except_t_inst_monad(monad: Obj) -> Obj = "l_ExceptT_instMonad___redArg";
+}
+
+fn fld(o: &Obj, i: usize) -> Obj {
+    o.ctor().expect("an instance").field(i).clone()
+}
+
+fn app(f: &Obj, args: Vec<Obj>) -> Obj {
+    Closure::cast_ref(f).apply(args)
+}
+
+fn pair(a: Obj, b: Obj) -> Obj {
+    Obj::new_ctor(0, [a, b], 0).finish()
+}
+
+/// `instance [MonadCallStackOf κ m] : MonadCallStack κ m`.
+pub fn inst_call_stack_of_call_stack_of(inst: Obj) -> Obj {
+    pair(fld(&inst, 0), cs_with_pap(fld(&inst, 1)).into_obj())
+}
+
+/// Its `withCallStack s x`.
+pub fn inst_call_stack_of_call_stack_of_lam_0(with_cs: Obj, s: Obj, x: Obj) -> Obj {
+    app(&with_cs, vec![Obj::boxed(0), s, x])
+}
+
+/// `instance [MonadLift m n] [MonadFunctor m n] [MonadCallStackOf κ m] : MonadCallStackOf κ n`.
+pub fn inst_call_stack_of_lift(
+    lift: lean_types::init::prelude::MonadLift<Obj>,
+    functor: lean_types::init::prelude::MonadFunctor<Obj>,
+    inst: Obj,
+) -> Obj {
+    call_stack_of_lift(lift.into_obj(), functor.into_obj(), inst)
+}
+
+fn call_stack_of_lift(lift: Obj, functor: Obj, inst: Obj) -> Obj {
+    let get = app(&lift, vec![Obj::boxed(0), fld(&inst, 0)]);
+    pair(get, lift_with_pap(fld(&inst, 1), functor).into_obj())
+}
+
+/// `(withCallStack s ·)`.
+pub fn inst_call_stack_of_lift_lam_0(with_cs: Obj, s: Obj, x: Obj) -> Obj {
+    app(&with_cs, vec![Obj::boxed(0), s, x])
+}
+
+/// Its `withCallStack s x`: `monadMap (withCallStack s ·) x`.
+pub fn inst_call_stack_of_lift_lam_1(with_cs: Obj, functor: Obj, s: Obj, x: Obj) -> Obj {
+    let f = lift_with_inner_pap(with_cs, s).into_obj();
+    app(&functor, vec![Obj::boxed(0), f, x])
+}
+
+/// `instance [MonadCycleOf κ m] : MonadCycle κ m`.
+pub fn inst_cycle_of_cycle_of(inst: Obj) -> Obj {
+    let cs = inst_call_stack_of_call_stack_of(fld(&inst, 0));
+    pair(cs, cycle_throw_pap(fld(&inst, 1)).into_obj())
+}
+
+/// Its `throwCycle cycle`.
+pub fn inst_cycle_of_cycle_of_lam_0(throw_cycle: Obj, cycle: Obj) -> Obj {
+    app(&throw_cycle, vec![Obj::boxed(0), cycle])
+}
+
+/// `instance [MonadLift m n] [MonadFunctor m n] [MonadCycleOf κ m] : MonadCycleOf κ n`.
+pub fn inst_cycle_of_lift(
+    lift: lean_types::init::prelude::MonadLift<Obj>,
+    functor: lean_types::init::prelude::MonadFunctor<Obj>,
+    inst: Obj,
+) -> Obj {
+    let (lift, functor) = (lift.into_obj(), functor.into_obj());
+    let cs = call_stack_of_lift(lift.clone(), functor, fld(&inst, 0));
+    pair(cs, lift_throw_pap(fld(&inst, 1), lift).into_obj())
+}
+
+/// Its `throwCycle cycle`: `liftM (throwCycle cycle)`.
+pub fn inst_cycle_of_lift_lam_0(throw_cycle: Obj, lift: Obj, cycle: Obj) -> Obj {
+    let x = app(&throw_cycle, vec![Obj::boxed(0), cycle]);
+    app(&lift, vec![Obj::boxed(0), x])
+}
+
+/// `instance [Monad m] : MonadCallStackOf κ (CallStackT κ m)` (`getCallStack := read`,
+/// `withCallStack s x := x s`).
+pub fn inst_call_stack_t(monad: lean_types::init::prelude::Monad<Obj>) -> Obj {
+    call_stack_t(monad.into_obj())
+}
+
+fn call_stack_t(monad: Obj) -> Obj {
+    let read = reader_read_pap(Obj::boxed(0), Obj::boxed(0), monad).into_obj();
+    pair(read, call_stack_t_with_pap().into_obj())
+}
+
+/// Its `withCallStack s x`, at the reader's stack: `x s`.
+pub fn inst_call_stack_t_lam_0(s: Obj, x: Obj, _r: &Obj) -> Obj {
+    app(&x, vec![s])
+}
+
+/// `instance [Monad m] : MonadCycleOf κ (CycleT κ m)` (`throwCycle := throw`).
+pub fn inst_cycle_t(monad: lean_types::init::prelude::Monad<Obj>) -> Obj {
+    let monad = monad.into_obj();
+    let cs = call_stack_t(except_t_inst_monad(monad.clone()));
+    pair(cs, cycle_t_throw_pap(monad).into_obj())
+}
+
+/// Its `throwCycle cycle`: `pure (.error cycle)` in `m`.
+pub fn inst_cycle_t_lam_0(monad: Obj, cycle: Obj, _r: &Obj) -> Obj {
+    let pure = fld(&fld(&monad, 0), 1);
+    app(
+        &pure,
+        vec![Obj::boxed(0), Obj::new_ctor(0, [cycle], 0).finish()],
+    )
+}
