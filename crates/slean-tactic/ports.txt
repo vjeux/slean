@@ -223,6 +223,7 @@ Lean.Elab.Tactic.elabElimTargets = elab::tactic::induction::exports::elab_elim_t
 _private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInductionCore = elab::tactic::induction::exports::eval_induction_core
 _private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCasesCore = elab::tactic::induction::exports::eval_cases_core
 Lean.Elab.Tactic.evalWithAnnotateState = elab::tactic::builtin_tactic::exports::eval_with_annotate_state
+Lean.Elab.Term.withNarrowedArgTacticReuse._at_.Lean.Elab.Tactic.evalWithAnnotateState.spec_0 = elab::tactic::builtin_tactic::exports::with_narrowed_arg_tactic_reuse_spec (via Lean.Elab.Tactic.TacticM)
 Lean.Elab.Tactic.evalSeq1 = elab::tactic::builtin_tactic::exports::eval_seq1
 Lean.Elab.Tactic.evalParen = elab::tactic::builtin_tactic::exports::eval_paren
 Lean.Elab.Tactic.evalTacticSeq1Indented = elab::tactic::builtin_tactic::exports::eval_tactic_seq1_indented
