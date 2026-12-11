@@ -1,7 +1,8 @@
 //! Lean/Data/Html/Spec.lean (code point classes) and Lean/Data/Html/CharRef.lean (HTML character
 //! references): the HTML standard's named character reference table, kept as Lean keeps it (one
 //! string of space-separated name/denotation pairs, parsed once), its binary-search lookup and
-//! the numeric references.
+//! the numeric references; Lean/Data/Html/Basic.lean (the forest's functions and instances) and
+//! Lean/Data/Html/Printer.lean (`render` and its work-item stack).
 
 use lean_obj::LString;
 use lean_types::prelude::*;
