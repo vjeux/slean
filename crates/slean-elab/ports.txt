@@ -891,6 +891,7 @@ Lean.Elab.Command.elabMacro = macro_elab::entries::elab_macro
 Lean.Elab.Term.toParserDescr = syntax::pd_entries::to_parser_descr
 Lean.Elab.Term.ensureUnaryOutput = syntax::pd_entries::ensure_unary_output
 Lean.Elab.Term.addCategoryInfo = syntax::pd_entries::add_category_info
+Lean.Elab.Term.checkLeftRec = syntax::pd_entries::check_left_rec
 Lean.Elab.Term.addAliasInfo = syntax::pd_entries::add_alias_info
 Lean.Elab.Command.elabSyntax = syntax::es_entries::elab_syntax
 _private.Lean.Elab.Syntax.0.Lean.Elab.Command.elabSyntaxAux = syntax::es_aux_entries::elab_syntax_aux

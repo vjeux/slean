@@ -1112,6 +1112,29 @@ pub mod pd_entries {
     use lean_types::Prod;
     type TS = lean_types::init::prelude::TSyntax;
 
+    /// `Term.checkLeftRec stx` at `ToParserDescrM`: the context and the trailing-parser state read
+    /// from the handle.
+    pub fn check_left_rec(
+        m: &mut lean_types::monad::ToParserDescrM<'_>,
+        stx: Syntax,
+    ) -> Result<bool, Exception> {
+        use lean_types::lean::elab::syntax::ToParserDescrContextApi as _;
+        let c = m.ctx();
+        let ctx = PdCtx {
+            cat_name: c.cat_name().clone(),
+            first: c.first(),
+            left_rec: c.left_rec(),
+            behavior: c.behavior() as u8,
+        };
+        let before: Option<Nat> = m.with_state(|s| s.get().cloned());
+        let mut st = before.clone();
+        let r = super::check_left_rec(m.inner_mut(), &ctx, &mut st, &stx)?;
+        if st != before {
+            m.state().set(lean_types::Option::from_option(st));
+        }
+        Ok(r)
+    }
+
     /// `Term.toParserDescr`.
     pub fn to_parser_descr(
         m: &mut TermM<'_>,
