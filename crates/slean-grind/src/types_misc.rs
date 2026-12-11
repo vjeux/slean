@@ -201,7 +201,7 @@ pub fn propagate_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `CongrTheoremCacheKey`'s `Hashable` and `BEq`: the function by address, the arity.
-struct CongrKeyOps;
+pub(crate) struct CongrKeyOps;
 
 impl lean_containers::key::KeyOps for CongrKeyOps {
     fn hash(&self, k: &lean_obj::Obj) -> u64 {
@@ -477,5 +477,55 @@ pub fn empty_sc() -> lean_obj::Obj {
                 .clone(),
         )
     });
+    V.get().clone()
+}
+
+// The hand-written `BEq`/`Hashable` instances of `Types.lean` (pointer equality on the function,
+// as the cache keys use), built as Lean builds them: paps over their functions.
+
+lean_obj::import! {
+    pap fn congr_key_beq_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey___lam__0___boxed" / 2;
+    pap fn congr_key_hash_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey___lam__0___boxed" / 1;
+    pap fn split_info_beq_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_SplitInfo_beq___boxed" / 2;
+    pap fn split_info_hash_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_SplitInfo_hash___boxed" / 1;
+}
+
+/// `instBEqCongrTheoremCacheKey`'s `beq a b := isSameExpr a.f b.f && a.numArgs == b.numArgs`.
+pub fn congr_key_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
+    use lean_containers::key::KeyOps;
+    CongrKeyOps.eq(a, b) as u8
+}
+
+/// `instHashableCongrTheoremCacheKey`'s `hash a := mixHash (hashPtrExpr a.f) (hash a.numArgs)`.
+pub fn congr_key_hash(a: &lean_obj::Obj) -> u64 {
+    use lean_containers::key::KeyOps;
+    CongrKeyOps.hash(a)
+}
+
+/// `instBEqCongrTheoremCacheKey`.
+pub fn inst_beq_congr_theorem_cache_key() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(congr_key_beq_closure()));
+    V.get().clone()
+}
+
+/// `instHashableCongrTheoremCacheKey`.
+pub fn inst_hashable_congr_theorem_cache_key() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(congr_key_hash_closure()));
+    V.get().clone()
+}
+
+/// `instBEqSplitInfo` (`beq := SplitInfo.beq`).
+pub fn inst_beq_split_info() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_beq_closure()));
+    V.get().clone()
+}
+
+/// `instHashableSplitInfo` (`hash := SplitInfo.hash`).
+pub fn inst_hashable_split_info() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_hash_closure()));
     V.get().clone()
 }

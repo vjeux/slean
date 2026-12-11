@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 41846fcfde436938
+//! ports.txt fingerprint: a486681daf102bc2
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_action = "Lean.Meta.Tactic.Grind.AC.Action";
@@ -10027,6 +10027,22 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem___lam__4___boxed;
     }
     global l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem = crate::theorem_like::inst_theorem_like_injective_theorem;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_types_pending;
+    port "Lean.Meta.Grind.instBEqCongrTheoremCacheKey._lam_0" = crate::types_misc::congr_key_beq {
+        fn l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.instHashableCongrTheoremCacheKey._lam_0" = crate::types_misc::congr_key_hash {
+        fn l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey___lam__0___boxed;
+    }
+    global l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey = crate::types_misc::inst_beq_congr_theorem_cache_key;
+    global l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey = crate::types_misc::inst_hashable_congr_theorem_cache_key;
+    global l_Lean_Meta_Grind_instBEqSplitInfo = crate::types_misc::inst_beq_split_info;
+    global l_Lean_Meta_Grind_instHashableSplitInfo = crate::types_misc::inst_hashable_split_info;
 }
 
 lean_obj::export! {
