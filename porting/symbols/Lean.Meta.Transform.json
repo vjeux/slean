@@ -1,0 +1,11 @@
+{"module": "Lean.Meta.Transform", "symbols": [
+{"boxed":null,"by_library":{"Lean":15,"Mathlib":3},"decl":"Lean.Meta.Transform","form":"init","modules":18,"references":18,"symbol":"initialize_Lean_Meta_Transform"},
+{"boxed":"l_Lean_Core_betaReduce___boxed","by_library":{"Lean":20,"Mathlib":2},"decl":"Lean.Core.betaReduce","form":"call","modules":14,"references":22,"symbol":"l_Lean_Core_betaReduce"},
+{"boxed":"l_Lean_Meta_eraseInaccessibleAnnotations___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.eraseInaccessibleAnnotations","form":"call","modules":1,"references":5,"symbol":"l_Lean_Meta_eraseInaccessibleAnnotations"},
+{"boxed":"l_Lean_Meta_erasePatternRefAnnotations___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.erasePatternRefAnnotations","form":"call","modules":2,"references":7,"symbol":"l_Lean_Meta_erasePatternRefAnnotations"},
+{"boxed":"l_Lean_Meta_unfoldDeclsFrom___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.unfoldDeclsFrom","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_unfoldDeclsFrom"},
+{"boxed":"l_Lean_Meta_unfoldIfArgIsAppOf___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.unfoldIfArgIsAppOf","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_unfoldIfArgIsAppOf"},
+{"boxed":"l_Lean_Meta_zetaDeltaFVars___boxed","by_library":{"Lean":10},"decl":"Lean.Meta.zetaDeltaFVars","form":"call","modules":4,"references":10,"symbol":"l_Lean_Meta_zetaDeltaFVars"},
+{"boxed":"l_Lean_Meta_zetaReduce___boxed","by_library":{"Lean":12,"Mathlib":1},"decl":"Lean.Meta.zetaReduce","form":"call","modules":7,"references":13,"symbol":"l_Lean_Meta_zetaReduce"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.zetaReduce._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_zetaReduce___boxed"}
+]}

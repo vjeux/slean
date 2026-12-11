@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Cutsat.CommRing", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.Grind.Arith.Cutsat.CommRing","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing"},
+{"boxed":"l_Int_Internal_Linear_Poly_normCommRing_x3f___boxed","by_library":{"Lean":6},"decl":"Int.Internal.Linear.Poly.normCommRing?","form":"call","modules":3,"references":6,"symbol":"l_Int_Internal_Linear_Poly_normCommRing_x3f"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_getIntRingId_x3f___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.getIntRingId?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_getIntRingId_x3f___redArg"}
+]}

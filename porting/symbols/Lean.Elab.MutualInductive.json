@@ -1,0 +1,10 @@
+{"module": "Lean.Elab.MutualInductive", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Elab.MutualInductive","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_MutualInductive"},
+{"boxed":"l_Lean_Elab_Command_elabInductive___boxed","by_library":{"Lean":4},"decl":"Lean.Elab.Command.elabInductive","form":"call","modules":1,"references":4,"symbol":"l_Lean_Elab_Command_elabInductive"},
+{"boxed":"l_Lean_Elab_Command_elabMutualInductive___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Command.elabMutualInductive","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Command_elabMutualInductive"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Elab.Command.inductiveElabAttr","form":"global","modules":3,"references":5,"symbol":"l_Lean_Elab_Command_inductiveElabAttr"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Command.instInhabitedCtorView.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_Elab_Command_instInhabitedCtorView_default"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Command.instInhabitedInductiveView.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_Elab_Command_instInhabitedInductiveView_default"},
+{"boxed":"l_Lean_Elab_Command_withExplicitToImplicit___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Command.withExplicitToImplicit._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Command_withExplicitToImplicit___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.typelessBinder?","form":"call","modules":2,"references":4,"symbol":"l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_typelessBinder_x3f"}
+]}

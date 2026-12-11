@@ -1,0 +1,5 @@
+{"module": "Lean.Data.Array", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Data.Array","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Data_Array"},
+{"boxed":"l_Lean_Array_mask___redArg___boxed","by_library":{"Lean":12},"decl":"Lean.Array.mask._redArg","form":"call","modules":4,"references":12,"symbol":"l_Lean_Array_mask___redArg"},
+{"boxed":"l_Lean_Array_zipMasked___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Array.zipMasked._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Array_zipMasked___redArg"}
+]}

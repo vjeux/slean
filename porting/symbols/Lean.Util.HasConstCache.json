@@ -1,0 +1,4 @@
+{"module": "Lean.Util.HasConstCache", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Util.HasConstCache","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Util_HasConstCache"},
+{"boxed":"l_Lean_HasConstCache_containsUnsafe___boxed","by_library":{"Lean":4},"decl":"Lean.HasConstCache.containsUnsafe","form":"call","modules":4,"references":4,"symbol":"l_Lean_HasConstCache_containsUnsafe"}
+]}
