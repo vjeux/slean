@@ -1790,18 +1790,6 @@ pub fn get_elab_elim_info(
     lean_calls::lean::elab::app::get_elab_elim_expr_info(m, e)
 }
 
-/// `transform`'s default `pre` (`fun _ => return .continue`) and `post` (`fun e => return .done e`).
-fn transform_defaults<F: lean_obj::closure::MonadFamily>() -> (Obj, Obj) {
-    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
-    let pre = Closure::from_monadic_fn::<F>(1, |_m, _args| {
-        Ok(TransformStep::r#continue(LOption::none()).into_obj())
-    });
-    let post = Closure::from_monadic_fn::<F>(1, |_m, args| {
-        Ok(TransformStep::done(Expr::cast_ref(&args[0]).clone()).into_obj())
-    });
-    (pre.into_obj(), post.into_obj())
-}
-
 /// `ElabElim.mkMotive discrs expectedType`: the motive, abstracting the discriminants
 /// (`kabstract`) from the expected type, last first.
 pub fn elab_elim_mk_motive(
@@ -1823,9 +1811,15 @@ pub fn elab_elim_mk_motive(
         )?;
         let t = lean_calls::lean::meta::basic::infer_type(m, discr)?;
         let t = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, t)?;
-        let (pre, post) = transform_defaults::<MetaFamily>();
-        let discr_type =
-            lean_calls::lean::elab::app::transform_at_mk_motive(m, t, pre, post, true, false)?;
+        // transform t (usedLetOnly := true) with the default callbacks
+        let discr_type = slean_meta::transform::transform(
+            m,
+            &t,
+            &mut slean_meta::transform::meta_continue,
+            &mut slean_meta::transform::meta_done,
+            true,
+            false,
+        )?;
         let n = lean_calls::lean::elab::app::mk_fresh_binder_name_at_mk_motive(m.inner_mut())?;
         motive = Expr::lam(n, discr_type, motive_body, BinderInfo::Default);
     }
@@ -1864,9 +1858,14 @@ pub fn elab_elim_revert_args(
         )?;
         let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
         let t = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, t)?;
-        let (pre, post) = transform_defaults::<lean_types::monad::TermFamily>();
-        let val_type =
-            lean_calls::lean::elab::app::transform_at_revert_args(m, t, pre, post, true, false)?;
+        let val_type = slean_meta::transform::transform(
+            m.inner_mut(),
+            &t,
+            &mut slean_meta::transform::meta_continue,
+            &mut slean_meta::transform::meta_done,
+            true,
+            false,
+        )?;
         let n = lean_calls::lean::elab::app::mk_fresh_binder_name_at_mk_motive(
             m.inner_mut().inner_mut(),
         )?;
@@ -5750,4 +5749,18 @@ pub fn throw_error_at_term_spec(
     crate::term::term_elab_m::with_ref(m, Syntax::cast_ref(r), |m| {
         crate::term::term_elab_m::throw_error(m, msg)
     })
+}
+
+/// `mkFreshBinderName` in `CoreM` (its specialization in `ElabElim.mkMotive`, called through
+/// lean-calls): `withFreshMacroScope (MonadQuotation.addMacroScope `x)`: a fresh macro scope taken
+/// from Core's counter, added to `x` in the context's quotation context.
+pub fn mk_fresh_binder_name_core_spec(
+    m: &mut lean_types::monad::CoreM<'_>,
+) -> core::result::Result<lean_obj::Obj, Exception> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    let fresh = m.with_state(|s| s.next_macro_scope().clone());
+    let next = fresh.add(&Nat::from_u64(1));
+    m.state().update(|s| s.with_next_macro_scope(next));
+    let ctx = m.ctx().to_cold().quot_context().clone();
+    Ok(lean_calls::init::prelude::lean_add_macro_scope(ctx, name_of(&["x"]), fresh).into_obj())
 }
