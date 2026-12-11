@@ -376,3 +376,171 @@ pub fn init_fn_match_pattern_attr()
 lean_obj::import! {
     pap fn match_pattern_attr_validate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_initFn___lam__0_00___x40_Lean_Meta_Match_MatchPatternAttr_2799799417____hygCtx___hyg_2____boxed" / 4;
 }
+
+/// `Extension.State.addEntry s e`: `{ map := s.map.insert e.name e.info }` (the state is its
+/// `SMap`).
+fn matcher_ext_add_entry(s: lean_obj::Obj, e: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_containers::SMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::r#match::matcher_info::{Entry, EntryApi as _};
+    let e = Entry::cast_ref(e);
+    lean_types::lean::data::s_map::SMap::<lean_types::init::prelude::Name, lean_obj::Obj>::from_obj(
+        s,
+    )
+    .insert(e.name().clone(), e.info().clone().into_obj())
+    .into_obj()
+}
+
+/// MatcherInfo's `builtin_initialize extension : SimplePersistentEnvExtension Entry State ←
+/// registerSimplePersistentEnvExtension { addEntryFn := State.addEntry, addImportedFn := fun es =>
+/// (mkStateFromImportedEntries State.addEntry {} es).switch, asyncMode := .async .mainEnv,
+/// logWrites := true, exportEntriesFnEx? := … }`: its `initFn`. A private matcher's info exports
+/// at the private level only.
+pub fn init_fn_matcher_extension()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::SMapExt as _;
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Value as _};
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{
+        AsyncBranch, AsyncMode, AsyncModeApi as _, LeanEnvironment, OLeanEntries,
+        OLeanEntriesApi as _,
+    };
+    use lean_types::lean::meta::r#match::matcher_info::{Entry, EntryApi as _};
+    use lean_types::{ListApi as _, OptionApi as _};
+    type S = lean_types::lean::data::s_map::SMap<lean_types::init::prelude::Name, lean_obj::Obj>;
+    let add_entry_fn = Closure::from_fn_with(vec![], 2, |_, mut args| {
+        let e = args.pop().expect("two arguments");
+        let s = args.pop().expect("two arguments");
+        matcher_ext_add_entry(s, &e)
+    });
+    let add_imported_fn = Closure::from_fn_with(vec![], 1, |_, mut args| {
+        let entries = args.pop().expect("one argument");
+        let s = LArray::<LArray<lean_obj::Obj>>::cast_ref(&entries)
+            .iter()
+            .fold(S::empty().into_obj(), |s, es| {
+                es.iter().fold(s, |s, e| matcher_ext_add_entry(s, e))
+            });
+        S::from_obj(s).switch().into_obj()
+    });
+    let to_array_fn = Closure::from_fn_with(vec![], 1, |_, mut args| {
+        let es = args.pop().expect("one argument");
+        LArray::from_vec(
+            lean_types::List::<lean_obj::Obj>::from_obj(es)
+                .iter()
+                .cloned()
+                .collect(),
+        )
+        .into_obj()
+    });
+    let export_fn = Closure::from_fn_with(vec![], 3, |_, mut args| {
+        let entries = args.pop().expect("three arguments");
+        let _state = args.pop();
+        let env = LeanEnvironment::from_obj(args.pop().expect("three arguments"));
+        let exporting = lean_calls::lean::environment::set_exporting(env, true);
+        let all: Vec<lean_obj::Obj> = lean_types::List::<lean_obj::Obj>::from_obj(entries)
+            .iter()
+            .cloned()
+            .collect();
+        let exported: Vec<lean_obj::Obj> = all
+            .iter()
+            .filter(|e| {
+                lean_calls::lean::environment::contains(
+                    exporting.clone(),
+                    Entry::cast_ref(e).name().clone(),
+                    false,
+                )
+            })
+            .cloned()
+            .collect();
+        let exported = LArray::from_vec(exported);
+        OLeanEntries::<LArray<lean_obj::Obj>>::mk(exported.clone(), exported, LArray::from_vec(all))
+            .into_obj()
+    });
+    let descr = SimplePersistentEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj>::mk(
+        slean_core::rt::names::name(&["Lean", "Meta", "Match", "Extension", "extension"]),
+        add_entry_fn.into_obj(),
+        add_imported_fn.into_obj(),
+        to_array_fn.into_obj(),
+        lean_types::Option::some(export_fn.into_obj()),
+        AsyncMode::r#async(AsyncBranch::MainEnv),
+        lean_types::Option::none(),
+        true,
+    );
+    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+        &lean_types::init::prelude::Inhabited::mk(S::empty().into_obj()),
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// CtorElim's `gen_constructor_elims` attribute's `add` (`_lam_1`; three hoisted constants
+/// first): global only, then `mkCtorIdx decl` and `mkCtorElim decl` at `MetaM.run'`.
+pub fn gen_constructor_elims_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    _x2: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    _stx: &lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    run_meta(c, |m| {
+        if kind != lean_types::lean::attributes::AttributeKind::Global as u8 {
+            return throw_attr_must_be_global(
+                m,
+                &slean_core::rt::names::name(&["gen_constructor_elims"]),
+                kind,
+            );
+        }
+        crate::constructions::ctor_idx::mk_ctor_idx(m, &decl)?;
+        crate::constructions::ctor_elim::mk_ctor_elim(m, &decl)
+    })?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// CtorElim's `gen_constructor_elims` attribute's `erase` (`_lam_2`; the attribute's name
+/// captured): the default.
+pub fn gen_constructor_elims_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: lean_obj::Obj,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    attr_cannot_be_erased(c, &attr)
+}
+
+/// CtorElim's `builtin_initialize registerBuiltinAttribute { name := `gen_constructor_elims, … }`:
+/// its `initFn`.
+pub fn init_fn_gen_constructor_elims_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Constructions", "CtorElim"],
+        &["Lean", "initFn"],
+        299025572,
+        2,
+    );
+    let name = slean_core::rt::names::name(&["gen_constructor_elims"]);
+    register_builtin_attribute(
+        r,
+        name.clone(),
+        "generate the `.toCtorIdx` and `.ctor.elim` definitions for the given inductive",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        gen_constructor_elims_attr_add_pap(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ),
+        gen_constructor_elims_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(name).into_inner(),
+        )),
+    )
+}
+
+lean_obj::import! {
+    pap fn gen_constructor_elims_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_CtorElim_0__Lean_initFn___lam__1_00___x40_Lean_Meta_Constructions_CtorElim_299025572____hygCtx___hyg_2____boxed" / 9;
+    pap fn gen_constructor_elims_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_CtorElim_0__Lean_initFn___lam__2_00___x40_Lean_Meta_Constructions_CtorElim_299025572____hygCtx___hyg_2____boxed" / 5;
+}
