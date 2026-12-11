@@ -126,7 +126,8 @@ fn unsupported_syntax<T>() -> TResult<T> {
 
 /// An `IO` action run in `TacticM` (`liftIO`, its error as `Exception.error ref (toString e)`).
 fn lift_io(t: &mut TacticM<'_>, act: impl Fn() -> Result<(), IoError> + 'static) -> TResult<()> {
-    let clo = Closure::from_fn(1, move |_| {
+    // Run now by `liftIOCore`, on this thread (spec 003 FR13).
+    let clo = Closure::from_fn_local(1, move |_| {
         est_out(act().map(|()| Obj::boxed(0)).map_err(Value::into_obj))
     });
     lean_calls::lean::core_m::lift_io_core::<Obj>(core(t), clo.into_obj()).map(drop)

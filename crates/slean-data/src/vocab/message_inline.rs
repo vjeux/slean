@@ -887,3 +887,80 @@ pub mod to_json {
         crate::data::json::mk_obj(&List::from_vec(pairs))
     }
 }
+
+/// `instToMessageDataSubarray` (Lean/Message.lean): `toMessageData as.toArray` as a list, as the
+/// compiled code builds it (a closure of its `_lam_1` over the copying step and the element
+/// instance).
+pub mod subarray_inst {
+    use super::*;
+
+    lean_obj::import! {
+        pap fn lam_1_pap(step: Obj, inst: Obj) -> Closure = "l_Lean_instToMessageDataSubarray___redArg___lam__1" / 3;
+        pap fn lam_0_pap() -> Closure = "l_Lean_instToMessageDataSubarray___redArg___lam__0" / 3;
+    }
+
+    /// `_closed_0`: the copying step.
+    static STEP: LeanLazy<Obj> = LeanLazy::new(|| lam_0_pap().into_obj());
+
+    /// `instToMessageDataSubarray` (`_redArg`: the element instance).
+    pub fn inst_to_message_data_subarray(
+        inst: lean_types::lean::message::ToMessageData<Obj>,
+    ) -> lean_types::lean::message::ToMessageData<Obj> {
+        Value::from_obj(lam_1_pap(STEP.get().clone(), inst.into_obj()).into_obj())
+    }
+
+    /// The subarray's elements, `start` to `stop`.
+    fn elements(sub: &Obj) -> Vec<Obj> {
+        let c = sub.ctor().expect("Subarray");
+        let arr = lean_obj::LArray::<Obj>::cast_ref(c.field(0));
+        let start = Nat::cast_ref(c.field(1))
+            .to_u64()
+            .map_or(usize::MAX, |n| n as usize);
+        let stop = Nat::cast_ref(c.field(2))
+            .to_u64()
+            .map_or(usize::MAX, |n| n as usize);
+        (start..stop.min(arr.len()))
+            .map(|i| arr.get(i).expect("in range").clone())
+            .collect()
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `fun as => .ofList (as.toArray.toList.map toMessageData)`.
+        pub fn subarray_lam_1(_step: Obj, inst: Obj, sub: Obj) -> Obj {
+            let mds: Vec<MessageData> = elements(&sub)
+                .into_iter()
+                .map(|x| MessageData::from_obj(Closure::cast_ref(&inst).apply1(x)))
+                .collect();
+            crate::vocab::message::message_of_list(lean_types::List::from_vec(mds)).into_obj()
+        }
+        /// The copying step of `Subarray.toArray`: the next element pushed, then the rest (`rec`).
+        pub fn subarray_lam_0(sub: Obj, acc: Obj, rec: Obj) -> Obj {
+            let c = sub.ctor().expect("Subarray");
+            let (arr, start, stop) = (
+                c.field(0).clone(),
+                Nat::cast_ref(c.field(1)).clone(),
+                Nat::cast_ref(c.field(2)).clone(),
+            );
+            if start.lt(&stop) {
+                let i = start.to_u64().map_or(usize::MAX, |n| n as usize);
+                let x = lean_obj::LArray::<Obj>::cast_ref(&arr)
+                    .get(i)
+                    .expect("in range")
+                    .clone();
+                let mut acc = lean_obj::LArray::<Obj>::from_obj(acc);
+                acc = acc.push(x);
+                let mut sub = sub;
+                {
+                    let mut c = sub.make_mut().expect("Subarray");
+                    c.set(1, start.add(&Nat::small(1)).into_obj());
+                }
+                Closure::cast_ref(&rec).apply3(sub, acc.into_obj(), Obj::boxed(0))
+            } else {
+                acc
+            }
+        }
+    }
+}

@@ -973,6 +973,32 @@ fn contains_fvar(e: &Expr, id: &lean_types::lean::expr::FVarId) -> bool {
 pub mod exports {
     use super::*;
 
+    /// `updateAlts unrefinedArgType typeNew altNumParams alts refined i` (private).
+    pub fn update_alts_e(
+        m: &mut MetaM<'_>,
+        unrefined_arg_type: Expr,
+        type_new: Expr,
+        alt_num_params: &LArray<Nat>,
+        alts: LArray<Expr>,
+        refined: bool,
+        i: Nat,
+    ) -> R<LArray<Expr>> {
+        let nums: Vec<usize> = alt_num_params
+            .iter()
+            .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize))
+            .collect();
+        let r = super::update_alts(
+            m,
+            &unrefined_arg_type,
+            type_new,
+            &nums,
+            alts.iter().cloned().collect(),
+            refined,
+            i.to_u64().map_or(usize::MAX, |i| i as usize),
+        )?;
+        Ok(LArray::from_vec(r))
+    }
+
     pub fn with_user_names_impl(
         m: &mut MetaM<'_>,
         fvars: &LArray<Expr>,

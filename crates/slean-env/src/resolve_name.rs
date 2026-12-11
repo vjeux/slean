@@ -1880,3 +1880,415 @@ pub mod inaccessible {
         }
     }
 }
+
+/// `resolveLocalName n` (over the caller's dictionaries), as the compiled code builds it: its
+/// `do` steps closures of its lambdas (exported from here), the local-declaration search through
+/// `PersistentArray.findSomeRevM?` at `Id`, and `loop` over the name's components.
+pub mod local_name {
+    use super::*;
+    use lean_types::init::prelude::{
+        ApplicativeApi, BindApi, MacroScopesView, MacroScopesViewApi, Monad, MonadApi, PureApi,
+    };
+    use lean_types::lean::data::options::MonadOptions;
+    use lean_types::lean::environment::MonadEnv;
+    use lean_types::lean::local_context::{LocalContext, LocalDecl};
+    use lean_types::lean::log::MonadLog;
+    use lean_types::lean::message::AddMessageContext;
+    use lean_types::lean::resolve_name::MonadResolveName;
+    use slean_data::vocab::local_context as ld;
+
+    lean_obj::import! {
+        pap fn quick_cmp_pap() -> Closure = "l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl___boxed" / 2;
+        pap fn lam_0_pap() -> Closure = "l_Lean_resolveLocalName___redArg___lam__0___boxed" / 2;
+        pap fn lam_1_pap(c1: Obj, given_name: Obj, skip: Obj, cmp: Obj, aux: Obj, ns: Obj, view: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__1___boxed" / 8;
+        pap fn lam_2_pap(none: Obj, c1: Obj, given_name: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__2___boxed" / 4;
+        pap fn lam_3_pap(lctx: Obj, c1: Obj, cmp: Obj, aux: Obj, ns: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__3___boxed" / 7;
+        pap fn lam_4_pap(n: Obj, lctx: Obj, c1: Obj, cmp: Obj, aux: Obj, monad: Obj, mrn: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__4" / 12;
+        pap fn lam_5_pap(mrn: Obj, n: Obj, lctx: Obj, c1: Obj, cmp: Obj, monad: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, bind: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__5" / 12;
+        pap fn lam_6_pap(mrn: Obj, n: Obj, c1: Obj, cmp: Obj, monad: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, bind: Obj, get_lctx: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__6" / 12;
+        pap fn loop_lam_0_pap(filter: Obj, k: Obj, t: Obj, gdf: Obj) -> Closure = "l___private_Lean_ResolveName_0__Lean_resolveLocalName_loop___redArg___lam__0___boxed" / 5;
+        pap fn loop_lam_1_pap(s: Obj, projs: Obj, monad: Obj, mrn: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, view: Obj, fld: Obj, pre: Obj) -> Closure = "l___private_Lean_ResolveName_0__Lean_resolveLocalName_loop___redArg___lam__1___boxed" / 13;
+        pap fn ffl_filter_pap() -> Closure = "l_Lean_filterFieldList___redArg___lam__0___boxed" / 1;
+        fn list_filter(f: Obj, xs: Obj, acc: Obj) -> Obj = "l_List_filterTR_loop___redArg";
+    }
+
+    /// `_closed_0`/`_closed_1`, `filterFieldList._closed_0`: built once.
+    static CMP: LeanLazy<Obj> = LeanLazy::new(|| quick_cmp_pap().into_obj());
+    static MATCH_LOCAL_DECL: LeanLazy<Obj> = LeanLazy::new(|| lam_0_pap().into_obj());
+    static FIELDLESS: LeanLazy<Obj> = LeanLazy::new(|| ffl_filter_pap().into_obj());
+
+    fn bind_of(m: &Monad<Obj>) -> Obj {
+        m.to_bind().bind().clone()
+    }
+    fn pure_of(m: &Monad<Obj>) -> Obj {
+        m.to_applicative().to_pure().pure().clone()
+    }
+    fn bind(b: &Obj, x: Obj, k: Obj) -> Obj {
+        Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k)
+    }
+    fn none() -> Obj {
+        lean_types::Option::<Obj>::from_option(None).into_obj()
+    }
+    fn view_with_name(view: &MacroScopesView, n: Name) -> MacroScopesView {
+        view.clone().with_name(n)
+    }
+
+    /// `resolveLocalName n`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve_local_name(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: MonadLog<Obj>,
+        inst_ctx: AddMessageContext<Obj>,
+        inst_lctx: lean_types::lean::local_context::MonadLCtx<Obj>,
+        n: Name,
+    ) -> Obj {
+        let inst_lctx = inst_lctx.into_obj();
+        let b = bind_of(&inst_monad);
+        let k = lam_6_pap(
+            inst_res.into_obj(),
+            n.into_obj(),
+            MATCH_LOCAL_DECL.get().clone(),
+            CMP.get().clone(),
+            inst_monad.into_obj(),
+            inst_env.into_obj(),
+            inst_opts.into_obj(),
+            inst_log.into_obj(),
+            inst_ctx.into_obj(),
+            b.clone(),
+            inst_lctx.clone(),
+        );
+        bind(&b, inst_lctx, k.into_obj())
+    }
+
+    /// `resolveLocalName.loop n projs globalDeclFound`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve_local_name_loop(
+        inst_monad: Monad<Obj>,
+        inst_res: MonadResolveName<Obj>,
+        inst_env: MonadEnv<Obj>,
+        inst_opts: MonadOptions<Obj>,
+        inst_log: MonadLog<Obj>,
+        inst_ctx: AddMessageContext<Obj>,
+        view: MacroScopesView,
+        find_local_decl: Obj,
+        n: Name,
+        projs: List<LString>,
+        global_decl_found: bool,
+    ) -> Obj {
+        let b = bind_of(&inst_monad);
+        let p = pure_of(&inst_monad);
+        let given = view_with_name(&view, n.clone());
+        let skip = global_decl_found && projs.iter().next().is_some();
+        let r = Closure::cast_ref(&find_local_decl)
+            .apply2(given.clone().into_obj(), Obj::boxed(skip as usize));
+        match lean_types::Option::<LocalDecl>::cast_ref(&r).get() {
+            Some(d) => {
+                let e = ld::to_expr(d.clone());
+                let pr = Prod::<Obj, Obj>::new(e.into_obj(), projs.into_obj()).into_obj();
+                let some = lean_types::Option::<Obj>::from_option(Some(pr)).into_obj();
+                Closure::cast_ref(&p).apply2(Obj::boxed(0), some)
+            }
+            None => match n.view() {
+                NameView::Str { pre, str } => {
+                    let k1 = loop_lam_1_pap(
+                        str.clone().into_obj(),
+                        projs.into_obj(),
+                        inst_monad.clone().into_obj(),
+                        inst_res.clone().into_obj(),
+                        inst_env.clone().into_obj(),
+                        inst_opts.clone().into_obj(),
+                        inst_log.clone().into_obj(),
+                        inst_ctx.clone().into_obj(),
+                        view.into_obj(),
+                        find_local_decl,
+                        pre.clone().into_obj(),
+                    );
+                    if global_decl_found {
+                        Closure::cast_ref(&k1.into_obj()).apply2(Obj::boxed(0), Obj::boxed(1))
+                    } else {
+                        let k0 = loop_lam_0_pap(
+                            FIELDLESS.get().clone(),
+                            k1.into_obj(),
+                            Obj::boxed(1),
+                            Obj::boxed(0),
+                        );
+                        let x = global::resolve_global_name_m(
+                            inst_monad,
+                            inst_res,
+                            inst_env,
+                            inst_opts,
+                            inst_log,
+                            inst_ctx,
+                            review(given),
+                            false,
+                        );
+                        bind(&b, x, k0.into_obj())
+                    }
+                }
+                _ => Closure::cast_ref(&p).apply2(Obj::boxed(0), none()),
+            },
+        }
+    }
+
+    /// The exported lambdas.
+    pub mod lambdas {
+        use super::*;
+
+        /// `matchLocalDecl?`: the declaration when its user name is the given one.
+        pub fn rln_lam_0(d: Obj, given: &Obj) -> Obj {
+            let decl = LocalDecl::from_obj(d);
+            if ld::user_name(&decl) == *Name::cast_ref(given) {
+                lean_types::Option::<Obj>::from_option(Some(decl.into_obj())).into_obj()
+            } else {
+                none()
+            }
+        }
+        /// `findLocalDecl?`'s first-pass match (`matchAuxRecDecl?` for auxiliary declarations with
+        /// a full name).
+        #[allow(clippy::too_many_arguments)]
+        pub fn rln_lam_1(
+            c1: Obj,
+            given_name: Obj,
+            skip: u8,
+            _cmp: Obj,
+            aux: Obj,
+            curr_ns: Obj,
+            given_view: Obj,
+            ld_opt: Obj,
+        ) -> Obj {
+            use lean_containers::TreeMapExt;
+            let Some(d) = lean_types::Option::<LocalDecl>::cast_ref(&ld_opt)
+                .get()
+                .cloned()
+            else {
+                return ld_opt;
+            };
+            if !ld::is_aux_decl(&d) {
+                return Closure::cast_ref(&c1).apply2(d.into_obj(), given_name);
+            }
+            if skip != 0 {
+                return none();
+            }
+            let aux =
+                lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(&aux);
+            let fvar_name = Name::from_obj(ld::fvar_id(&d).into_obj());
+            let Some(full) = aux
+                .get(lean_containers::name::quick_cmp, &fvar_name)
+                .cloned()
+            else {
+                return Closure::cast_ref(&c1).apply2(d.into_obj(), given_name);
+            };
+            let given_view = MacroScopesView::from_obj(given_view);
+            let curr_ns = Name::from_obj(curr_ns);
+            let full_view = extract_macro_scopes(full);
+            let user =
+                lean_calls::lean::private_name::private_to_user_name_q(full_view.name().clone())
+                    .get()
+                    .cloned()
+                    .unwrap_or_else(|| full_view.name().clone());
+            let full_view = full_view.with_name(user);
+            let full_name = review(full_view.clone());
+            if is_prefix_of(&curr_ns, &full_name) {
+                let local_view = extract_macro_scopes(ld::user_name(&d));
+                if slean_data::data::name_map::basic::macro_scopes_view_is_suffix_of(
+                    &local_view,
+                    &given_view,
+                ) && slean_data::data::name_map::basic::macro_scopes_view_is_suffix_of(
+                    &given_view,
+                    &full_view,
+                ) {
+                    ld_opt
+                } else {
+                    none()
+                }
+            } else {
+                super::super::exports::resolve_local_name_go(d, given_view, &full_name, curr_ns)
+                    .into_obj()
+            }
+        }
+        /// `findLocalDecl?`'s second pass: auxiliary declarations matched exactly.
+        pub fn rln_lam_2(none_: &Obj, c1: Obj, given_name: Obj, ld_opt: Obj) -> Obj {
+            let Some(d) = lean_types::Option::<LocalDecl>::cast_ref(&ld_opt)
+                .get()
+                .cloned()
+            else {
+                return ld_opt;
+            };
+            if ld::is_aux_decl(&d) {
+                Closure::cast_ref(&c1).apply2(d.into_obj(), given_name)
+            } else {
+                none_.clone()
+            }
+        }
+        /// `findLocalDecl? givenNameView skipAuxDecl`.
+        pub fn rln_lam_3(
+            lctx: Obj,
+            c1: Obj,
+            cmp: Obj,
+            aux: Obj,
+            curr_ns: Obj,
+            given_view: Obj,
+            skip: u8,
+        ) -> Obj {
+            let decls = LocalContext::cast_ref(&lctx).decls().clone();
+            let given_name = review(MacroScopesView::from_obj(given_view.clone()));
+            let id = slean_data::vocab::metavar_context::state_insts::ID_MONAD
+                .get()
+                .clone();
+            let f = lam_1_pap(
+                c1.clone(),
+                given_name.clone().into_obj(),
+                Obj::boxed(skip as usize),
+                cmp,
+                aux,
+                curr_ns,
+                given_view,
+            );
+            let r: Obj = lean_calls::lean::data::persistent_array::find_some_rev_m_q::<Obj, Obj>(
+                id.clone(),
+                Value::from_obj(decls.clone().into_obj()),
+                f.into_obj(),
+            );
+            if lean_types::Option::<Obj>::cast_ref(&r).get().is_none() && skip == 0 {
+                let f2 = lam_2_pap(r, c1, given_name.into_obj());
+                lean_calls::lean::data::persistent_array::find_some_rev_m_q::<Obj, Obj>(
+                    id,
+                    Value::from_obj(decls.into_obj()),
+                    f2.into_obj(),
+                )
+            } else {
+                r
+            }
+        }
+        /// After `getCurrNamespace`: `loop view.name [] false`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn rln_lam_4(
+            n: Obj,
+            lctx: Obj,
+            c1: Obj,
+            cmp: Obj,
+            aux: Obj,
+            monad: Obj,
+            mrn: Obj,
+            menv: Obj,
+            mopts: Obj,
+            mlog: Obj,
+            amc: Obj,
+            curr_ns: Obj,
+        ) -> Obj {
+            let view = extract_macro_scopes(Name::from_obj(n));
+            let name = view.name().clone();
+            let fld = lam_3_pap(lctx, c1, cmp, aux, curr_ns);
+            resolve_local_name_loop(
+                Value::from_obj(monad),
+                Value::from_obj(mrn),
+                Value::from_obj(menv),
+                Value::from_obj(mopts),
+                Value::from_obj(mlog),
+                Value::from_obj(amc),
+                view,
+                fld.into_obj(),
+                name,
+                List::nil(),
+                false,
+            )
+        }
+        /// After the second `getLCtx`: `getCurrNamespace`, with its `auxDeclToFullName`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn rln_lam_5(
+            mrn: Obj,
+            n: Obj,
+            lctx: Obj,
+            c1: Obj,
+            cmp: Obj,
+            monad: Obj,
+            menv: Obj,
+            mopts: Obj,
+            mlog: Obj,
+            amc: Obj,
+            bind_: Obj,
+            lctx2: Obj,
+        ) -> Obj {
+            let aux = lctx2.ctor().expect("LocalContext").field(2).clone();
+            let get_ns = MonadResolveName::<Obj>::cast_ref(&mrn)
+                .get_curr_namespace()
+                .clone();
+            let k = lam_4_pap(n, lctx, c1, cmp, aux, monad, mrn, menv, mopts, mlog, amc);
+            bind(&bind_, get_ns, k.into_obj())
+        }
+        /// After the first `getLCtx`: the second one.
+        #[allow(clippy::too_many_arguments)]
+        pub fn rln_lam_6(
+            mrn: Obj,
+            n: Obj,
+            c1: Obj,
+            cmp: Obj,
+            monad: Obj,
+            menv: Obj,
+            mopts: Obj,
+            mlog: Obj,
+            amc: Obj,
+            bind_: Obj,
+            get_lctx: Obj,
+            lctx: Obj,
+        ) -> Obj {
+            let k = lam_5_pap(
+                mrn,
+                n,
+                lctx,
+                c1,
+                cmp,
+                monad,
+                menv,
+                mopts,
+                mlog,
+                amc,
+                bind_.clone(),
+            );
+            bind(&bind_, get_lctx, k.into_obj())
+        }
+        /// After `resolveGlobalName`: whether it found a field-less global.
+        pub fn rln_loop_lam_0(filter: Obj, k: Obj, t: u8, gdf: u8, r: Obj) -> Obj {
+            let found = list_filter(filter, r, List::<Obj>::nil().into_obj());
+            let found = List::<Obj>::cast_ref(&found).iter().next().is_some();
+            let next = if found { t } else { gdf };
+            Closure::cast_ref(&k).apply2(Obj::boxed(0), Obj::boxed(next as usize))
+        }
+        /// `loop pre (s :: projs) globalDeclFoundNext`.
+        #[allow(clippy::too_many_arguments)]
+        pub fn rln_loop_lam_1(
+            s: Obj,
+            projs: Obj,
+            monad: Obj,
+            mrn: Obj,
+            menv: Obj,
+            mopts: Obj,
+            mlog: Obj,
+            amc: Obj,
+            view: Obj,
+            fld: Obj,
+            pre: Obj,
+            _u: Obj,
+            gdf: u8,
+        ) -> Obj {
+            use lean_types::ListApi;
+            let projs = List::<LString>::cons(LString::from_obj(s), List::from_obj(projs));
+            resolve_local_name_loop(
+                Value::from_obj(monad),
+                Value::from_obj(mrn),
+                Value::from_obj(menv),
+                Value::from_obj(mopts),
+                Value::from_obj(mlog),
+                Value::from_obj(amc),
+                MacroScopesView::from_obj(view),
+                fld,
+                Name::from_obj(pre),
+                projs,
+                gdf != 0,
+            )
+        }
+    }
+}

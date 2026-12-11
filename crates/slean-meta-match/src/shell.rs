@@ -866,10 +866,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
             let lean_opts = opts.lean_opts().clone();
             write_file_atomically(c.clone(), move |out| {
                 let out = out.clone();
-                let act = Closure::from_fn(1, move |_world| {
+                // Run now by `profileitIOUnsafe`, on this thread (spec 003 FR13).
+                let act = Closure::from_fn_local(1, move |_world| {
                     let ctx = core_context(file_name.clone());
                     let s = core_state(env.clone());
-                    let x = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, {
+                    let x = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, {
                         let main_module_name = main_module_name.clone();
                         move |m, _| {
                             lean_calls::lean::compiler::lcnf::emit_c::emit_c(
@@ -901,7 +902,8 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         if let Some(bc) = opts.bc_file_name_q().get() {
             sh::init_llvm()?;
             let (env, main_module_name, bc) = (env.clone(), main_module_name.clone(), bc.clone());
-            let act = Closure::from_fn(1, move |_world| {
+            // Run now by `profileitIOUnsafe`, on this thread (spec 003 FR13).
+            let act = Closure::from_fn_local(1, move |_world| {
                 lean_obj::closure::est_out(
                     sh::emit_llvm(env.clone(), main_module_name.clone(), bc.clone())
                         .map_err(|e| e.into_obj()),

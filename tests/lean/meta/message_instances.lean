@@ -58,3 +58,9 @@ lambdas. These messages print slean's rendering, compared with Lean's.
   IO.println (MessageLog.empty.toList.length, MessageLog.empty.hasErrors, MessageLog.empty.hasUnreported)
   IO.println (TypeName.typeName MessageData)
   IO.println (toString MessageSeverity.warning ++ " " ++ toString MessageSeverity.error ++ " " ++ toString MessageSeverity.information)
+
+-- `instToMessageDataSubarray`
+#eval show MetaM Unit from do
+  IO.println (← (toMessageData (#[1, 2, 3, 4].toSubarray 1 3)).toString)
+  IO.println (← (toMessageData (#[1, 2, 3, 4].toSubarray 2 2)).toString)
+  IO.println (← (toMessageData ((#[] : Array Nat).toSubarray)).toString)

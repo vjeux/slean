@@ -359,28 +359,30 @@ fn with_eq_telescope<T>(
     ys: &[Expr],
     k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
 ) -> R<T> {
-    fn go<T>(
-        m: &mut MetaM<'_>,
-        n: usize,
-        xs: &[Expr],
-        ys: &[Expr],
-        eqs: Vec<Expr>,
-        k: Box<dyn FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T> + '_>,
-    ) -> R<T> {
-        match (xs.split_first(), ys.split_first()) {
-            (Some((x, xs2)), Some((y, ys2))) => {
-                let eq = mk_eq_heq(m, x.clone(), y.clone())?;
-                let name = eq_name(n, eqs.len());
-                with_local_decl_d(m, name, eq, |m, v| {
-                    let mut eqs = eqs;
-                    eqs.push(v);
-                    go(m, n, xs2, ys2, eqs, k)
-                })
-            }
-            _ => k(m, eqs),
+    with_eq_telescope_go(m, xs.len(), xs, ys, Vec::new(), Box::new(k))
+}
+
+/// `withEqTelescope.go`: an equality hypothesis per remaining pair.
+fn with_eq_telescope_go<T>(
+    m: &mut MetaM<'_>,
+    n: usize,
+    xs: &[Expr],
+    ys: &[Expr],
+    eqs: Vec<Expr>,
+    k: Box<dyn FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T> + '_>,
+) -> R<T> {
+    match (xs.split_first(), ys.split_first()) {
+        (Some((x, xs2)), Some((y, ys2))) => {
+            let eq = mk_eq_heq(m, x.clone(), y.clone())?;
+            let name = eq_name(n, eqs.len());
+            with_local_decl_d(m, name, eq, |m, v| {
+                let mut eqs = eqs;
+                eqs.push(v);
+                with_eq_telescope_go(m, n, xs2, ys2, eqs, k)
+            })
         }
+        _ => k(m, eqs),
     }
-    go(m, xs.len(), xs, ys, Vec::new(), Box::new(k))
 }
 
 /// `withNeededEqTelescope xs ys k`: like `withEqTelescope`, with `rfl` for the leading
@@ -391,41 +393,43 @@ fn with_needed_eq_telescope<T>(
     ys: &[Expr],
     k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> R<T>,
 ) -> R<T> {
-    #[allow(clippy::type_complexity)]
-    fn go<T>(
-        m: &mut MetaM<'_>,
-        n: usize,
-        xs: &[Expr],
-        ys: &[Expr],
-        vs: Vec<Expr>,
-        eqs: Vec<Expr>,
-        k: Box<dyn FnOnce(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> R<T> + '_>,
-    ) -> R<T> {
-        match (xs.split_first(), ys.split_first()) {
-            (Some((x, xs2)), Some((y, ys2))) => {
-                // `if !xs'.isEmpty && (← isDefEq x y)`: the `isDefEq` runs first, always.
-                let defeq = is_def_eq(m, x, y)?;
-                if !xs2.is_empty() && defeq {
-                    let eq = mk_eq_refl(m, x.clone())?;
+    with_needed_eq_telescope_go(m, xs.len(), xs, ys, Vec::new(), Vec::new(), Box::new(k))
+}
+
+/// `withNeededEqTelescope.go`.
+#[allow(clippy::type_complexity)]
+fn with_needed_eq_telescope_go<T>(
+    m: &mut MetaM<'_>,
+    n: usize,
+    xs: &[Expr],
+    ys: &[Expr],
+    vs: Vec<Expr>,
+    eqs: Vec<Expr>,
+    k: Box<dyn FnOnce(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> R<T> + '_>,
+) -> R<T> {
+    match (xs.split_first(), ys.split_first()) {
+        (Some((x, xs2)), Some((y, ys2))) => {
+            // `if !xs'.isEmpty && (← isDefEq x y)`: the `isDefEq` runs first, always.
+            let defeq = is_def_eq(m, x, y)?;
+            if !xs2.is_empty() && defeq {
+                let eq = mk_eq_refl(m, x.clone())?;
+                let mut eqs = eqs;
+                eqs.push(eq);
+                with_needed_eq_telescope_go(m, n, xs2, ys2, vs, eqs, k)
+            } else {
+                let eq = mk_eq_heq(m, x.clone(), y.clone())?;
+                let name = eq_name(n, eqs.len());
+                with_local_decl_d(m, name, eq, |m, v| {
+                    let mut vs = vs;
+                    vs.push(v.clone());
                     let mut eqs = eqs;
-                    eqs.push(eq);
-                    go(m, n, xs2, ys2, vs, eqs, k)
-                } else {
-                    let eq = mk_eq_heq(m, x.clone(), y.clone())?;
-                    let name = eq_name(n, eqs.len());
-                    with_local_decl_d(m, name, eq, |m, v| {
-                        let mut vs = vs;
-                        vs.push(v.clone());
-                        let mut eqs = eqs;
-                        eqs.push(v);
-                        go(m, n, xs2, ys2, vs, eqs, k)
-                    })
-                }
+                    eqs.push(v);
+                    with_needed_eq_telescope_go(m, n, xs2, ys2, vs, eqs, k)
+                })
             }
-            _ => k(m, vs, eqs),
         }
+        _ => k(m, vs, eqs),
     }
-    go(m, xs.len(), xs, ys, Vec::new(), Vec::new(), Box::new(k))
 }
 
 fn expr_list(es: &[Expr]) -> lean_types::lean::message::MessageData {
@@ -1038,5 +1042,115 @@ pub mod exports {
 
     pub fn mk_no_confusion(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
         super::mk_no_confusion(m, &decl_name)
+    }
+}
+
+/// More private helpers' compiled entries (Lean/Meta/Constructions/NoConfusion.lean): the
+/// continuation-passing ones take the compiled continuation.
+pub mod private_entries {
+    use super::*;
+    use lean_obj::{LArray, Obj, Value};
+
+    fn call(m: &mut MetaM<'_>, k: &Obj, args: Vec<Obj>) -> R<Obj> {
+        lean_obj::closure::Closure::cast_ref(k)
+            .call(m, args)
+            .map_err(Value::from_obj)
+    }
+    fn arr(xs: Vec<Expr>) -> Obj {
+        LArray::from_vec(xs).into_obj()
+    }
+    fn vec_e(xs: &LArray<Expr>) -> Vec<Expr> {
+        xs.iter().cloned().collect()
+    }
+
+    /// `mkIfNatEq P e1 e2 then else`, its branches compiled `Expr → MetaM Expr`s.
+    pub fn mk_if_nat_eq_e(
+        m: &mut MetaM<'_>,
+        p: Expr,
+        e1: Expr,
+        e2: Expr,
+        then_: Obj,
+        else_: Obj,
+    ) -> R<Expr> {
+        super::mk_if_nat_eq(
+            m,
+            &p,
+            &e1,
+            &e2,
+            |m, h| call(m, &then_, vec![h.into_obj()]).map(Expr::from_obj),
+            |m, h| call(m, &else_, vec![h.into_obj()]).map(Expr::from_obj),
+        )
+    }
+    /// `withEqTelescope xs ys k`.
+    pub fn with_eq_telescope_e(
+        m: &mut MetaM<'_>,
+        _inh: &lean_types::init::prelude::Inhabited<Obj>,
+        xs: LArray<Expr>,
+        ys: LArray<Expr>,
+        k: Obj,
+    ) -> R<Obj> {
+        super::with_eq_telescope(m, &vec_e(&xs), &vec_e(&ys), move |m, eqs| {
+            call(m, &k, vec![arr(eqs)])
+        })
+    }
+    /// `withEqTelescope.go xs k xs' ys' eqs`.
+    pub fn with_eq_telescope_go_e(
+        m: &mut MetaM<'_>,
+        xs: LArray<Expr>,
+        k: Obj,
+        xs2: List<Expr>,
+        ys2: List<Expr>,
+        eqs: LArray<Expr>,
+    ) -> R<Obj> {
+        let (a, b) = (vec_of(&xs2), vec_of(&ys2));
+        super::with_eq_telescope_go(
+            m,
+            xs.len(),
+            &a,
+            &b,
+            vec_e(&eqs),
+            Box::new(move |m, eqs| call(m, &k, vec![arr(eqs)])),
+        )
+    }
+    /// `withNeededEqTelescope xs ys k`.
+    pub fn with_needed_eq_telescope_e(
+        m: &mut MetaM<'_>,
+        _inh: &lean_types::init::prelude::Inhabited<Obj>,
+        xs: LArray<Expr>,
+        ys: LArray<Expr>,
+        k: Obj,
+    ) -> R<Obj> {
+        super::with_needed_eq_telescope(m, &vec_e(&xs), &vec_e(&ys), move |m, vs, eqs| {
+            call(m, &k, vec![arr(vs), arr(eqs)])
+        })
+    }
+    /// `withNeededEqTelescope.go xs k xs' ys' vs eqs`.
+    pub fn with_needed_eq_telescope_go_e(
+        m: &mut MetaM<'_>,
+        xs: LArray<Expr>,
+        k: Obj,
+        xs2: List<Expr>,
+        ys2: List<Expr>,
+        vs: LArray<Expr>,
+        eqs: LArray<Expr>,
+    ) -> R<Obj> {
+        let (a, b) = (vec_of(&xs2), vec_of(&ys2));
+        super::with_needed_eq_telescope_go(
+            m,
+            xs.len(),
+            &a,
+            &b,
+            vec_e(&vs),
+            vec_e(&eqs),
+            Box::new(move |m, vs, eqs| call(m, &k, vec![arr(vs), arr(eqs)])),
+        )
+    }
+    /// `mkNoConfusionEnum.mkNoConfusionType enumName`.
+    pub fn mk_no_confusion_enum_type_e(m: &mut MetaM<'_>, enum_name: Name) -> R<()> {
+        super::mk_no_confusion_enum_type(m, &enum_name)
+    }
+    /// `mkNoConfusionEnum.mkNoConfusion enumName`.
+    pub fn mk_no_confusion_enum_no_confusion_e(m: &mut MetaM<'_>, enum_name: Name) -> R<()> {
+        super::mk_no_confusion_enum_no_confusion(m, &enum_name)
     }
 }

@@ -33,40 +33,41 @@ fn build_below_minor_premise(
     motives: &[Expr],
     minor_type: &Expr,
 ) -> R<Expr> {
-    fn go(
-        m: &mut MetaM<'_>,
-        rlvl: &Level,
-        motives: &[Expr],
-        prods: Vec<Expr>,
-        args: &[Expr],
-    ) -> R<Expr> {
-        let Some((arg, rest)) = args.split_first() else {
-            return pprod::pack(m, rlvl.clone(), LArray::from_vec(prods));
-        };
-        let arg_type = infer_type(m, arg)?;
-        m.forall_telescope(arg_type.clone(), false, |m, arg_args, arg_type2| {
-            if motives.contains(get_app_fn(&arg_type2)) {
-                let name = fvar_user_name(m, arg)?;
-                let type2 = m.forall_telescope(arg_type.clone(), false, |m, args, _| {
-                    mk_forall_fvars(m, args, Expr::sort(rlvl.clone()))
-                })?;
-                with_local_decl_d(m, name, type2, |m, arg2| {
-                    let p =
-                        pprod::mk_p_prod(m, arg_type2.clone(), mk_app_n(arg2.clone(), arg_args))?;
-                    let e2 = mk_forall_fvars(m, arg_args, p)?;
-                    let mut prods = prods;
-                    prods.push(e2);
-                    let body = go(m, rlvl, motives, prods, rest)?;
-                    mk_lambda_fvars(m, &[arg2], body)
-                })
-            } else {
-                let body = go(m, rlvl, motives, prods, rest)?;
-                mk_lambda_fvars(m, std::slice::from_ref(arg), body)
-            }
-        })
-    }
     m.forall_telescope(minor_type.clone(), false, |m, minor_args, _| {
-        go(m, rlvl, motives, Vec::new(), minor_args)
+        build_below_minor_premise_go(m, rlvl, motives, Vec::new(), minor_args)
+    })
+}
+
+/// `buildBelowMinorPremise.go rlvl motives prods args`.
+fn build_below_minor_premise_go(
+    m: &mut MetaM<'_>,
+    rlvl: &Level,
+    motives: &[Expr],
+    prods: Vec<Expr>,
+    args: &[Expr],
+) -> R<Expr> {
+    let Some((arg, rest)) = args.split_first() else {
+        return pprod::pack(m, rlvl.clone(), LArray::from_vec(prods));
+    };
+    let arg_type = infer_type(m, arg)?;
+    m.forall_telescope(arg_type.clone(), false, |m, arg_args, arg_type2| {
+        if motives.contains(get_app_fn(&arg_type2)) {
+            let name = fvar_user_name(m, arg)?;
+            let type2 = m.forall_telescope(arg_type.clone(), false, |m, args, _| {
+                mk_forall_fvars(m, args, Expr::sort(rlvl.clone()))
+            })?;
+            with_local_decl_d(m, name, type2, |m, arg2| {
+                let p = pprod::mk_p_prod(m, arg_type2.clone(), mk_app_n(arg2.clone(), arg_args))?;
+                let e2 = mk_forall_fvars(m, arg_args, p)?;
+                let mut prods = prods;
+                prods.push(e2);
+                let body = build_below_minor_premise_go(m, rlvl, motives, prods, rest)?;
+                mk_lambda_fvars(m, &[arg2], body)
+            })
+        } else {
+            let body = build_below_minor_premise_go(m, rlvl, motives, prods, rest)?;
+            mk_lambda_fvars(m, std::slice::from_ref(arg), body)
+        }
     })
 }
 
@@ -233,60 +234,8 @@ fn build_b_rec_on_minor_premise(
     fs: &[Expr],
     minor_type: &Expr,
 ) -> R<Expr> {
-    #[allow(clippy::too_many_arguments)]
-    fn go(
-        m: &mut MetaM<'_>,
-        rlvl: &Level,
-        motives: &[Expr],
-        belows: &[Expr],
-        fs: &[Expr],
-        minor_type: &Expr,
-        prods: Vec<Expr>,
-        args: &[Expr],
-    ) -> R<Expr> {
-        let Some((arg, rest)) = args.split_first() else {
-            let fn_ = get_app_fn(minor_type);
-            let mut targs = get_app_args(minor_type);
-            let b = pprod::mk(m, rlvl.clone(), LArray::from_vec(prods))?;
-            let Some(idx) = index_of(motives, fn_) else {
-                return throw_error(
-                    m,
-                    m!("Did not find ", minor_type, " in ", of_expr_list(motives)),
-                );
-            };
-            targs.push(b.clone());
-            let f = mk_app_n(fs.get(idx).cloned().unwrap_or_else(default_expr), &targs);
-            return pprod::mk_p_prod_mk(m, f, b);
-        };
-        let arg_type = infer_type(m, arg)?;
-        m.forall_telescope(arg_type, false, |m, arg_args, arg_type2| {
-            let fn_ = get_app_fn(&arg_type2).clone();
-            let targs = get_app_args(&arg_type2);
-            if let Some(idx) = index_of(motives, &fn_) {
-                let name = fvar_user_name(m, arg)?;
-                let p = pprod::mk_p_prod(
-                    m,
-                    arg_type2.clone(),
-                    mk_app_n(
-                        belows.get(idx).cloned().unwrap_or_else(default_expr),
-                        &targs,
-                    ),
-                )?;
-                let type2 = mk_forall_fvars(m, arg_args, p)?;
-                with_local_decl_d(m, name, type2, |m, arg2| {
-                    let mut prods = prods;
-                    prods.push(arg2.clone());
-                    let body = go(m, rlvl, motives, belows, fs, minor_type, prods, rest)?;
-                    mk_lambda_fvars(m, &[arg2], body)
-                })
-            } else {
-                let body = go(m, rlvl, motives, belows, fs, minor_type, prods, rest)?;
-                mk_lambda_fvars(m, std::slice::from_ref(arg), body)
-            }
-        })
-    }
     m.forall_telescope(minor_type.clone(), false, |m, minor_args, minor_type2| {
-        go(
+        build_b_rec_on_minor_premise_go(
             m,
             rlvl,
             motives,
@@ -296,6 +245,64 @@ fn build_b_rec_on_minor_premise(
             Vec::new(),
             minor_args,
         )
+    })
+}
+
+/// `buildBRecOnMinorPremise.go rlvl motives belows fs type prods args`.
+#[allow(clippy::too_many_arguments)]
+fn build_b_rec_on_minor_premise_go(
+    m: &mut MetaM<'_>,
+    rlvl: &Level,
+    motives: &[Expr],
+    belows: &[Expr],
+    fs: &[Expr],
+    minor_type: &Expr,
+    prods: Vec<Expr>,
+    args: &[Expr],
+) -> R<Expr> {
+    let Some((arg, rest)) = args.split_first() else {
+        let fn_ = get_app_fn(minor_type);
+        let mut targs = get_app_args(minor_type);
+        let b = pprod::mk(m, rlvl.clone(), LArray::from_vec(prods))?;
+        let Some(idx) = index_of(motives, fn_) else {
+            return throw_error(
+                m,
+                m!("Did not find ", minor_type, " in ", of_expr_list(motives)),
+            );
+        };
+        targs.push(b.clone());
+        let f = mk_app_n(fs.get(idx).cloned().unwrap_or_else(default_expr), &targs);
+        return pprod::mk_p_prod_mk(m, f, b);
+    };
+    let arg_type = infer_type(m, arg)?;
+    m.forall_telescope(arg_type, false, |m, arg_args, arg_type2| {
+        let fn_ = get_app_fn(&arg_type2).clone();
+        let targs = get_app_args(&arg_type2);
+        if let Some(idx) = index_of(motives, &fn_) {
+            let name = fvar_user_name(m, arg)?;
+            let p = pprod::mk_p_prod(
+                m,
+                arg_type2.clone(),
+                mk_app_n(
+                    belows.get(idx).cloned().unwrap_or_else(default_expr),
+                    &targs,
+                ),
+            )?;
+            let type2 = mk_forall_fvars(m, arg_args, p)?;
+            with_local_decl_d(m, name, type2, |m, arg2| {
+                let mut prods = prods;
+                prods.push(arg2.clone());
+                let body = build_b_rec_on_minor_premise_go(
+                    m, rlvl, motives, belows, fs, minor_type, prods, rest,
+                )?;
+                mk_lambda_fvars(m, &[arg2], body)
+            })
+        } else {
+            let body = build_b_rec_on_minor_premise_go(
+                m, rlvl, motives, belows, fs, minor_type, prods, rest,
+            )?;
+            mk_lambda_fvars(m, std::slice::from_ref(arg), body)
+        }
     })
 }
 
@@ -642,5 +649,50 @@ pub mod private_entries {
     ) -> R<()> {
         let all: Vec<Name> = all.iter().cloned().collect();
         super::mk_b_rec_on_from_rec(m, &rec_name, usize_of(&n_params), &all, &brec_on_name)
+    }
+}
+
+/// The minor-premise builders' recursions as compiled entries.
+pub mod go_entries {
+    use super::*;
+
+    fn vec_e(xs: &LArray<Expr>) -> Vec<Expr> {
+        xs.iter().cloned().collect()
+    }
+
+    /// `buildBelowMinorPremise.go rlvl motives prods args`.
+    pub fn build_below_minor_premise_go_e(
+        m: &mut MetaM<'_>,
+        rlvl: Level,
+        motives: LArray<Expr>,
+        prods: LArray<Expr>,
+        args: List<Expr>,
+    ) -> R<Expr> {
+        let args = vec_of(&args);
+        super::build_below_minor_premise_go(m, &rlvl, &vec_e(&motives), vec_e(&prods), &args)
+    }
+    /// `buildBRecOnMinorPremise.go rlvl motives belows fs type prods args`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn build_b_rec_on_minor_premise_go_e(
+        m: &mut MetaM<'_>,
+        rlvl: Level,
+        motives: LArray<Expr>,
+        belows: LArray<Expr>,
+        fs: LArray<Expr>,
+        ty: Expr,
+        prods: LArray<Expr>,
+        args: List<Expr>,
+    ) -> R<Expr> {
+        let args = vec_of(&args);
+        super::build_b_rec_on_minor_premise_go(
+            m,
+            &rlvl,
+            &vec_e(&motives),
+            &vec_e(&belows),
+            &vec_e(&fs),
+            &ty,
+            vec_e(&prods),
+            &args,
+        )
     }
 }

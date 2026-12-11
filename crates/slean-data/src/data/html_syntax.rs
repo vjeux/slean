@@ -1,9 +1,11 @@
 //! Port of Lean v4.36.0's `src/Lean/Data/Html/Syntax.lean` (Copyright Lean FRO LLC, Apache 2.0):
 //! the functions of the HTML parsers (`satisfyCharFn`, `parseFirstMany`, `rawSymbol`, the
 //! interpolations, comments, elements and content), character reference decoding and the
-//! normalization of text runs. The parsers that are constants (`tagName`, `attrName`, `attrVal`,
-//! `attr`, `text`, `comment`, `content`, `element`, `html%`), the formatters and parenthesizers,
-//! and the monad-generic views stay compiled.
+//! normalization of text runs, and the hand-written formatter and parenthesizer combinators
+//! (`parseFirstMany`, `rawSymbol`, `content`, `contentItem`). The parsers that are constants
+//! (`tagName`, `attrName`, `attrVal`, `attr`, `text`, `comment`, `content`, `element`, `html%`),
+//! the compiler-made formatters and parenthesizers (the grammar generator's) and the
+//! monad-generic views stay compiled.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -702,6 +704,179 @@ pub fn content_item_fn(c: ParserContext, s: ParserState) -> ParserState {
 }
 
 /// The exported lambdas of the parsers' functions.
+/// The hand-written formatter and parenthesizer combinators (`parseFirstMany`, `rawSymbol`, and
+/// the partial `content`/`contentItem` ones), as the compiled code builds them. The
+/// compiler-made formatters of the module's other parsers are the grammar generator's.
+pub mod pp_combinators {
+    use super::*;
+    use lean_obj::LeanLazy;
+    use lean_types::monad::{FormatterM, ParenthesizerM};
+
+    type R = Result<Obj, Exception>;
+
+    lean_obj::import! {
+        fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Formatter_visitAtom"(k, m..4);
+        fn reset_lead_word(m: &mut FormatterM<'_>) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Formatter_resetLeadWord"(m..4);
+        fn symbol_no_antiquot_formatter(m: &mut FormatterM<'_>, sym: LString) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Formatter_symbolNoAntiquot_formatter"(sym, m..4);
+        fn orelse_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Formatter_orelse_formatter"(p1, p2, m..4);
+        fn get_cur_formatter(m: &mut FormatterM<'_>) -> Result<Syntax, Exception> = "l_Lean_Syntax_MonadTraverser_getCur___at___00Lean_Html_Syntax_content_formatter_spec__0"(m..4);
+        fn throw_error_formatter(m: &mut FormatterM<'_>, msg: MessageData) -> Result<Obj, Exception> = "l_Lean_throwError___at___00Lean_Html_Syntax_contentItem_formatter_spec__3"(_, msg, m..4);
+        fn text_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_text_formatter"(m..4);
+        fn comment_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_comment_formatter"(m..4);
+        fn interp_formatter(m: &mut FormatterM<'_>, many: bool) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_interp_formatter"(many, m..4);
+        fn interp_many_formatter(m: &mut FormatterM<'_>, many: bool) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_interpMany_formatter"(many, m..4);
+        fn element_with_formatter(m: &mut FormatterM<'_>, content: Obj) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_elementWith_formatter"(content, m..4);
+        fn visit_token(m: &mut ParenthesizerM<'_>) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Parenthesizer_visitToken"(m..4);
+        fn symbol_no_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, sym: LString) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Parenthesizer_symbolNoAntiquot_parenthesizer"(sym, m..4);
+        fn with_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, p1: Obj, p2: Obj) -> Result<Obj, Exception> = "l_Lean_PrettyPrinter_Parenthesizer_withAntiquot_parenthesizer"(p1, p2, m..4);
+        fn get_cur_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Syntax, Exception> = "l_Lean_Syntax_MonadTraverser_getCur___at___00Lean_Html_Syntax_content_parenthesizer_spec__0"(m..4);
+        fn throw_error_parenthesizer(m: &mut ParenthesizerM<'_>, msg: MessageData) -> Result<Obj, Exception> = "l_Lean_throwError___at___00Lean_Html_Syntax_contentItem_parenthesizer_spec__3"(_, msg, m..4);
+        fn interp_parenthesizer(m: &mut ParenthesizerM<'_>, many: bool) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_interp_parenthesizer"(many, m..4);
+        fn interp_many_parenthesizer(m: &mut ParenthesizerM<'_>, many: bool) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_interpMany_parenthesizer"(many, m..4);
+        fn element_with_parenthesizer(m: &mut ParenthesizerM<'_>, content: Obj) -> Result<Obj, Exception> = "l_Lean_Html_Syntax_elementWith_parenthesizer"(content, m..4);
+        pap fn mk_antiquot_formatter_pap(name: Obj, kind: Obj, anonymous: Obj, pseudo: Obj) -> Closure = "l_Lean_PrettyPrinter_Formatter_mkAntiquot_formatter_x27___boxed" / 9;
+        pap fn mk_antiquot_parenthesizer_pap(name: Obj, kind: Obj, anonymous: Obj, pseudo: Obj) -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_mkAntiquot_parenthesizer_x27___boxed" / 9;
+        pap fn content_formatter_lam_0_pap(kind: Obj) -> Closure = "l_Lean_Html_Syntax_content_formatter___lam__0___boxed" / 6;
+        pap fn content_parenthesizer_lam_0_pap(kind: Obj) -> Closure = "l_Lean_Html_Syntax_content_parenthesizer___lam__0___boxed" / 6;
+        pap fn content_formatter_pap() -> Closure = "l_Lean_Html_Syntax_content_formatter___boxed" / 5;
+        pap fn content_parenthesizer_pap() -> Closure = "l_Lean_Html_Syntax_content_parenthesizer___boxed" / 5;
+    }
+
+    fn kind(s: &str) -> Name {
+        lean_calls::init::prelude::mk_str4(
+            LString::new("Lean"),
+            LString::new("Html"),
+            LString::new("Syntax"),
+            LString::new(s),
+        )
+    }
+    static CONTENT_KIND: LeanLazy<Name> = LeanLazy::new(|| kind("content"));
+    static TEXT_KIND: LeanLazy<Name> = LeanLazy::new(|| kind("text"));
+    static COMMENT_KIND: LeanLazy<Name> = LeanLazy::new(|| kind("comment"));
+    static INTERP_KIND: LeanLazy<Name> = LeanLazy::new(|| kind("interp"));
+    static INTERP_MANY_KIND: LeanLazy<Name> = LeanLazy::new(|| kind("interpMany"));
+    static ELEMENT_KIND: LeanLazy<Name> = LeanLazy::new(|| kind("element"));
+    /// `content.formatter._closed_0`/`content.parenthesizer._closed_0`: the antiquotation
+    /// combinators for `content`.
+    static CONTENT_ANTIQUOT_F: LeanLazy<Obj> = LeanLazy::new(|| {
+        mk_antiquot_formatter_pap(
+            LString::new("content").into_obj(),
+            CONTENT_KIND.get().clone().into_obj(),
+            Obj::boxed(1),
+            Obj::boxed(0),
+        )
+        .into_obj()
+    });
+    static CONTENT_ANTIQUOT_P: LeanLazy<Obj> = LeanLazy::new(|| {
+        mk_antiquot_parenthesizer_pap(
+            LString::new("content").into_obj(),
+            CONTENT_KIND.get().clone().into_obj(),
+            Obj::boxed(1),
+            Obj::boxed(0),
+        )
+        .into_obj()
+    });
+    static MSG_PRE: LeanLazy<MessageData> = LeanLazy::new(|| {
+        crate::vocab::message_format::string_to_message_data_port(LString::new(
+            "Unexpected syntax node kind `",
+        ))
+    });
+    static MSG_POST: LeanLazy<MessageData> = LeanLazy::new(|| {
+        crate::vocab::message_format::string_to_message_data_port(LString::new("` in HTML content"))
+    });
+    fn unexpected_kind(k: Name) -> MessageData {
+        let m = MessageData::compose(
+            MSG_PRE.get().clone(),
+            crate::vocab::message::message_of_name(k),
+        );
+        MessageData::compose(m, MSG_POST.get().clone())
+    }
+
+    /// `parseFirstMany.parenthesizer _ _ _ _ := Parenthesizer.visitToken`.
+    pub fn parse_first_many_parenthesizer(
+        m: &mut ParenthesizerM<'_>,
+        _kind: &Name,
+        _expected: &LString,
+        _p1: &Obj,
+        _p2: &Obj,
+    ) -> R {
+        visit_token(m)
+    }
+    /// `parseFirstMany.formatter kind _ _ _ := Formatter.visitAtom kind`.
+    pub fn parse_first_many_formatter(
+        m: &mut FormatterM<'_>,
+        kind: Name,
+        _expected: &LString,
+        _p1: &Obj,
+        _p2: &Obj,
+    ) -> R {
+        visit_atom(m, kind)
+    }
+    /// `rawSymbol.parenthesizer sym _ _ := Parenthesizer.symbolNoAntiquot.parenthesizer sym`.
+    pub fn raw_symbol_parenthesizer(
+        m: &mut ParenthesizerM<'_>,
+        sym: LString,
+        _trailing_ws: bool,
+        _expected: &lean_types::List<LString>,
+    ) -> R {
+        symbol_no_antiquot_parenthesizer(m, sym)
+    }
+    /// `rawSymbol.formatter sym _ _`: no space after the symbol (`resetLeadWord`), then the symbol.
+    pub fn raw_symbol_formatter(
+        m: &mut FormatterM<'_>,
+        sym: LString,
+        _trailing_ws: bool,
+        _expected: &lean_types::List<LString>,
+    ) -> R {
+        reset_lead_word(m)?;
+        symbol_no_antiquot_formatter(m, sym)
+    }
+    /// `content.formatter`: the content node's items, through `withAntiquot`. Its body stays the
+    /// compiled `_lam_0` (a closure over the formatter's raw monad slots), which runs
+    /// `contentItem.formatter` (below) per item.
+    pub fn content_formatter(m: &mut FormatterM<'_>) -> R {
+        let body = content_formatter_lam_0_pap(CONTENT_KIND.get().clone().into_obj());
+        orelse_formatter(m, CONTENT_ANTIQUOT_F.get().clone(), body.into_obj())
+    }
+    /// `contentItem.formatter`: by the item's kind.
+    pub fn content_item_formatter(m: &mut FormatterM<'_>) -> R {
+        let k = lean_calls::init::prelude::get_kind(get_cur_formatter(m)?);
+        if k == *TEXT_KIND.get() {
+            text_formatter(m)
+        } else if k == *COMMENT_KIND.get() {
+            comment_formatter(m)
+        } else if k == *INTERP_KIND.get() {
+            interp_formatter(m, false)
+        } else if k == *INTERP_MANY_KIND.get() {
+            interp_many_formatter(m, false)
+        } else if k == *ELEMENT_KIND.get() {
+            element_with_formatter(m, content_formatter_pap().into_obj())
+        } else {
+            throw_error_formatter(m, unexpected_kind(k))
+        }
+    }
+    /// `content.parenthesizer`.
+    pub fn content_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
+        let body = content_parenthesizer_lam_0_pap(CONTENT_KIND.get().clone().into_obj());
+        with_antiquot_parenthesizer(m, CONTENT_ANTIQUOT_P.get().clone(), body.into_obj())
+    }
+    /// `contentItem.parenthesizer`.
+    pub fn content_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
+        let k = lean_calls::init::prelude::get_kind(get_cur_parenthesizer(m)?);
+        if k == *TEXT_KIND.get() || k == *COMMENT_KIND.get() {
+            visit_token(m)
+        } else if k == *INTERP_KIND.get() {
+            interp_parenthesizer(m, false)
+        } else if k == *INTERP_MANY_KIND.get() {
+            interp_many_parenthesizer(m, false)
+        } else if k == *ELEMENT_KIND.get() {
+            element_with_parenthesizer(m, content_parenthesizer_pap().into_obj())
+        } else {
+            throw_error_parenthesizer(m, unexpected_kind(k))
+        }
+    }
+}
+
 pub mod lambdas {
     use super::*;
 

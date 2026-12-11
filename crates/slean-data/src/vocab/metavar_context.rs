@@ -2462,7 +2462,7 @@ pub mod state_insts {
 
     /// `instMonadMCtxStateMMetavarContext._closed_9`: `Id`'s monad, rebuilt from its lambdas once
     /// (the closed term the `StateM` instances below share).
-    pub(crate) static ID_MONAD: LeanLazy<Monad<Obj>> = LeanLazy::new(build_id_monad);
+    pub static ID_MONAD: LeanLazy<Monad<Obj>> = LeanLazy::new(build_id_monad);
     fn id_monad() -> Monad<Obj> {
         ID_MONAD.get().clone()
     }
