@@ -1491,3 +1491,32 @@ pub mod quote_entries {
         Ok(Prod::new(stx, state))
     }
 }
+
+/// `quote ks` for a list of names (`quoteList`).
+pub(crate) fn quote_name_list_pub(xs: List<Name>) -> Syntax {
+    quote_name_list(xs)
+}
+
+/// `mkPanicMessageWithDecl "Lean.Elab.Quotation" decl line col msg`.
+pub(crate) fn panic_message_pub(decl: &str, line: u64, col: u64, msg: &str) -> LString {
+    panic_message(decl, line, col, msg)
+}
+
+lean_obj::import! {
+    /// `MessageData.ofList ms`.
+    fn of_list(ms: List<MessageData>) -> MessageData = "l_Lean_MessageData_ofList"(ms);
+    /// `logError msg` in `TermElabM` (as `compileStxMatch` specializes it).
+    pub(crate) fn log_error(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_logError___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_compileStxMatch_spec__1"(msg, m..6);
+    /// `panic msg` at `TermElabM Syntax` (as `compileStxMatch` specializes it).
+    pub(crate) fn panic_term_syntax(m: &mut TermM<'_>, msg: LString) -> Result<Syntax, Exception> =
+        "l_panic___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_compileStxMatch_spec__3"(msg, m..6);
+    /// `List.head! xs` (its panic on an empty list included).
+    pub(crate) fn list_head_bang(inst: &lean_types::init::prelude::Inhabited<TSyntax>, xs: &List<TSyntax>) -> TSyntax =
+        "l_List_head_x21___redArg"(inst, xs);
+}
+
+/// `MessageData.ofList ms`.
+pub(crate) fn message_of_list(ms: List<MessageData>) -> MessageData {
+    of_list(ms)
+}

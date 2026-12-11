@@ -97,6 +97,7 @@ pub mod quot;
 pub mod struct_inst_hint;
 pub mod quotation {
     pub mod elab;
+    pub mod match_syntax;
     pub mod precheck;
     pub mod util;
 }
