@@ -6,6 +6,8 @@
 //! Lean.Meta.Constructions.NoConfusion Lean.Meta.IndPredBelow Lean.Meta.Match.MatchEqs
 //! Lean.Meta.SizeOf
 
+#[allow(unused_imports)]
+use slean_meta::startup::*;
 slean_data::builtin_trace_classes! {
     module ["Lean", "Meta", "Constructions", "BRecOn"];
     namespace ["Lean"];
@@ -89,94 +91,6 @@ pub fn init_fn_meta_size_of() -> Result<lean_obj::Obj, lean_types::init::system:
 }
 
 // ---- Extensions (their descriptors and initial states are global, so built `Shared`) ----
-
-/// `registerEnvExtension (pure initial) (asyncMode := mode) (logWrites := log_writes)` with
-/// `name := decl_name%` and no replay: the `IO` action returning `initial`, as the `initFn`'s
-/// `_lam_0` pap is.
-#[allow(dead_code)]
-fn register_pure_env_extension(
-    initial: lean_obj::Obj,
-    name: lean_types::init::prelude::Name,
-    mode: lean_types::lean::environment::AsyncMode,
-    log_writes: bool,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    let initial = lean_obj::Shared::new(initial).into_inner();
-    let mk_initial = lean_obj::closure::Closure::from_fn_with(vec![initial], 1, |caps, _world| {
-        lean_obj::closure::est_out(Ok(caps[0].clone()))
-    });
-    lean_calls::lean::environment::register_env_extension::<lean_obj::Obj>(
-        lean_obj::Shared::new(lean_obj::Value::into_obj(mk_initial)).into_inner(),
-        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
-        mode,
-        lean_obj::Shared::new(name).into_inner(),
-        false,
-        log_writes,
-    )
-    .map(lean_obj::Value::into_obj)
-}
-
-/// `mkTagDeclarationExtension name (asyncMode := mode)` (no `logWrites`).
-#[allow(dead_code)]
-fn mk_tag_declaration_extension(
-    name: lean_types::init::prelude::Name,
-    mode: lean_types::lean::environment::AsyncMode,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::env_extension::mk_tag_declaration_extension(
-        lean_obj::Shared::new(name).into_inner(),
-        mode,
-        false,
-    )
-}
-
-/// `mkMapDeclarationExtension name` (`asyncMode := .async .mainEnv`, no `logWrites`) with this
-/// `exportEntriesFn : Environment → NameMap α → OLeanEntries (Array (Name × α))`.
-#[allow(dead_code)]
-fn mk_map_declaration_extension(
-    name: lean_types::init::prelude::Name,
-    export_entries: impl Fn(lean_obj::Obj, &lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
-    let f = lean_obj::closure::Closure::from_fn_with(vec![], 2, move |_, args| {
-        let mut it = args.into_iter();
-        let env = it.next().expect("the environment");
-        let s = it.next().expect("the map");
-        export_entries(env, &s)
-    });
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<lean_obj::Obj>(
-        lean_obj::Shared::new(name).into_inner(),
-        AsyncMode::r#async(AsyncBranch::MainEnv),
-        false,
-        lean_obj::Shared::new(lean_obj::Value::into_obj(f)).into_inner(),
-    )
-    .map(lean_obj::Value::into_obj)
-}
-
-/// `_private.<module>.0.<name>`: a private declaration's name, multi-threaded.
-#[allow(dead_code)]
-fn private_name(module: &[&str], name: &[&str]) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::{Name, NameApi as _};
-    let mut n = Name::str(Name::anonymous(), lean_obj::LString::new("_private"));
-    for p in module {
-        n = Name::str(n, lean_obj::LString::new(p));
-    }
-    n = Name::num(n, lean_obj::Nat::from_u64(0));
-    for p in name {
-        n = Name::str(n, lean_obj::LString::new(p));
-    }
-    lean_obj::Shared::new(n).into_inner()
-}
-
-/// The empty `PHashMap` (`{}`: an entries root of 32 nulls).
-#[allow(dead_code)]
-fn empty_phash_map() -> lean_obj::Obj {
-    use lean_containers::PersistentHashMapExt as _;
-    lean_obj::Value::into_obj(
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-            lean_types::init::prelude::Name,
-            lean_obj::Obj,
-        >::empty(),
-    )
-}
 
 /// `builtin_initialize matchEqnsExt : EnvExtension MatchEqnsExtState ← registerEnvExtension
 /// (pure {}) (asyncMode := .local) (logWrites := true)` (Lean.Meta.Match.MatchEqsExt): its
@@ -273,15 +187,6 @@ pub fn init_fn_matcher_like_ext() -> Result<lean_obj::Obj, lean_types::init::sys
 // exported function (its `initFn` lambda's entry, or a declaration's) and the registration a pap
 // of its symbol, never a Rust closure (an external object would keep the heap image from saving).
 
-/// `registerReservedNamePredicate p` for a predicate closure over an exported entry.
-fn register_reserved_name_predicate(
-    p: lean_obj::closure::Closure,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::resolve_name::register_reserved_name_predicate(
-        lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
-    )
-}
-
 /// MatchEqs' first predicate (`_lam_0`): `(isMatchEqName? · · |>.isSome)`.
 pub fn match_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
     use lean_types::OptionApi as _;
@@ -333,52 +238,6 @@ lean_obj::import! {
 
 // ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
 // Rust closures, built `Shared`.
-
-type CoreR<T> = Result<T, lean_types::lean::exception::Exception>;
-
-/// `registerReservedNameAction act` (`act : Name → CoreM Bool`).
-#[allow(dead_code)]
-fn register_reserved_name_action(
-    act: impl Fn(&mut lean_types::monad::CoreM<'_>, lean_types::init::prelude::Name) -> CoreR<bool>
-    + Send
-    + Sync
-    + 'static,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_obj::Value as _;
-    let c = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
-        vec![],
-        1,
-        move |c, _, mut args| {
-            let n = lean_types::init::prelude::Name::from_obj(args.pop().expect("the name"));
-            act(c, n)
-                .map(|b| lean_obj::Obj::boxed(b as usize))
-                .map_err(lean_obj::Value::into_obj)
-        },
-    );
-    lean_calls::lean::reserved_name_action::register_reserved_name_action(
-        lean_obj::Shared::new(c.into_obj()).into_inner(),
-    )
-}
-
-/// `MetaM.run' x` (the default context and state).
-#[allow(dead_code)]
-fn run_meta<T>(
-    c: &mut lean_types::monad::CoreM<'_>,
-    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> CoreR<T>,
-) -> CoreR<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
-}
 
 /// MatchEqs' first action: a match equation name's equations generated
 /// (`getEquationsForImpl`).
