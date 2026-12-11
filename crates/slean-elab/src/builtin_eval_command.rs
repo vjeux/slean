@@ -409,3 +409,55 @@ pub fn mk_fresh_monad_app(
     let args = r.fst().clone();
     Ok(lean_calls::lean::expr::mk_app_n(c, &args))
 }
+
+/// One hint of `synthesizeWithHinting`: `if ← isDefEq ty (← mkFreshMonadApp n) then
+/// synthesizeSyntheticMVarsNoPostponing; return`. `Ok(true)` when it returned.
+fn try_monad_hint(
+    m: &mut lean_types::monad::TermM<'_>,
+    ty: &lean_types::lean::expr::Expr,
+    n: Name,
+) -> R<bool> {
+    let app = mk_fresh_monad_app(m.inner_mut(), n)?;
+    if lean_calls::lean::meta::basic::is_def_eq(m.inner_mut(), ty.clone(), app)? {
+        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
+            m, false,
+        )?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// `elabTermForEval.synthesizeWithHinting ty` (private): synthesize the pending metavariables,
+/// hinting on failure that `ty` is a `CommandElabM`, `TermElabM` or `IO` application (each try
+/// from the state before the failure); none working, the original error, from the state it left.
+pub fn synthesize_with_hinting(
+    m: &mut lean_types::monad::TermM<'_>,
+    ty: lean_types::lean::expr::Expr,
+) -> R<()> {
+    use lean_calls::lean::elab::synthetic_m_vars as synth;
+    use lean_calls::lean::elab::term::term_elab_m as term;
+    synth::synthesize_synthetic_m_vars_using_default(m)?;
+    let s = term::save_state(m)?;
+    let ex = match synth::synthesize_synthetic_m_vars_no_postponing(m, false) {
+        Ok(_) => return Ok(()),
+        Err(ex) if is_uncatchable(&ex) => return Err(ex),
+        Err(ex) => ex,
+    };
+    let ex_s = term::save_state(m)?;
+    let hints = [
+        name(&["Lean", "Elab", "Command", "CommandElabM"]),
+        name(&["Lean", "Elab", "Term", "TermElabM"]),
+        name(&["IO"]),
+    ];
+    for n in hints {
+        term::restore(m, s.clone(), true)?;
+        match try_monad_hint(m, &ty, n) {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(e) if is_uncatchable(&e) => return Err(e),
+            Err(_) => {}
+        }
+    }
+    term::restore(m, ex_s, true)?;
+    Err(ex)
+}
