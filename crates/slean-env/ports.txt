@@ -520,6 +520,8 @@ Lean.registerAttributeOfBuilder = attributes::register_attribute_of_builder
 Lean.EnumAttributes.setValue = attributes::enum_set_value
 Lean.ParametricAttribute.setParamFromExt = attributes::set_param_from_ext
 Lean.ParametricAttribute.setParam = attributes::set_param
+# pending (runtime, reached batch 16): Lean.instCoeFormatFormatWithInfos._lam_0 = pp_ext::coe_format_with_infos_lam_0
+# pending (runtime, reached batch 16): Lean.instCoeFormatFormatWithInfos = pp_ext::inst_coe_format_with_infos
 
 _private.Lean.ResolveName.0.Lean.ResolveName.containsDeclOrReserved = resolve_name::exports::contains_decl_or_reserved_e
 _private.Lean.ResolveName.0.Lean.ResolveName.resolvePrivateName = resolve_name::exports::resolve_private_name_e

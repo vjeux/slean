@@ -178,3 +178,18 @@ pub fn pp_goal(ctx: PPContext, mvar_id: MVarId) -> Format {
         Err(ex) => fallback(&ctx, "goal", ex, || format_raw_goal(mvar_id)),
     }
 }
+
+lean_obj::import! {
+    pap fn coe_format_with_infos_lam_0_pap() -> Closure = "l_Lean_instCoeFormatFormatWithInfos___lam__0" / 1;
+}
+
+/// `instance : Coe Format FormatWithInfos where coe fmt := { fmt, infos := ∅ }`'s function
+/// (`_lam_0`, src/Lean/Util/PPExt.lean): the empty `InfoPerPos` is the tree map's `.leaf`.
+pub fn coe_format_with_infos_lam_0(fmt: Obj) -> Obj {
+    Obj::new_ctor(0, [fmt, Obj::boxed(1)], 0).finish()
+}
+
+/// `instance : Coe Format FormatWithInfos`: its function's closure.
+pub fn inst_coe_format_with_infos() -> Obj {
+    coe_format_with_infos_lam_0_pap().into_obj()
+}
