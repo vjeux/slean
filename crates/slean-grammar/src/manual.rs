@@ -109,11 +109,10 @@ pub fn skip_until_ws_or_delim() -> Parser {
 pub fn command_decl_id() -> Parser {
     let k = name(&["Lean", "Parser", "Command", "declId"]);
     let ident = || lean_calls::lean::parser::extra::IDENT.get().clone();
-    // `[',', '}']`, the list the compiled lambda fixes
-    let delims =
-        lean_types::List::<Obj>::from_vec(vec![Obj::boxed(',' as usize), Obj::boxed('}' as usize)]);
+    // the compiled closure's fixed argument is `true`, the value of `c.isWhitespace ||` (4.36's
+    // `declId._lam_0` keeps `[',', '}']` as a closed term of its own)
     let recover_to = lean_calls::lean::parser::command::skip_until(
-        paps::decl_id_lam_0(delims.into_obj()).into_obj(),
+        paps::decl_id_lam_0(Obj::boxed(1)).into_obj(),
     );
     let univs = pb::andthen(
         pb::check_no_ws_before(s("no space before '.{'")),
