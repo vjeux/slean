@@ -1006,7 +1006,7 @@ pub fn ordered_list_marker(
 fn atomic_alternatives(alts: Vec<Closure>, c: &ParserContext, s: ParserState) -> ParserState {
     fn chain(mut alts: Vec<Closure>) -> Closure {
         let first = alts.remove(0);
-        let atomic_first = Closure::from_fn(2, move |args| {
+        let atomic_first = Closure::from_fn_local(2, move |args| {
             let c = ParserContext::from_obj(args[0].clone());
             let s = ParserState::from_obj(args[1].clone());
             atomic_fn_prime(&first, &c, s).into_obj()
@@ -1015,7 +1015,7 @@ fn atomic_alternatives(alts: Vec<Closure>, c: &ParserContext, s: ParserState) ->
             atomic_first
         } else {
             let rest = chain(alts);
-            Closure::from_fn(2, move |args| {
+            Closure::from_fn_local(2, move |args| {
                 let c = ParserContext::from_obj(args[0].clone());
                 let s = ParserState::from_obj(args[1].clone());
                 b::orelse_fn(&atomic_first, &rest, &c, s).into_obj()
@@ -1061,7 +1061,7 @@ fn doc_name(parts: &[&str]) -> Name {
 /// A Lean closure over a Rust parser function (internal alternatives of the combinators below;
 /// these closures never leave the function that builds them).
 fn rs(f: impl Fn(&ParserContext, ParserState) -> ParserState + 'static) -> Closure {
-    Closure::from_fn(2, move |args| {
+    Closure::from_fn_local(2, move |args| {
         let c = ParserContext::from_obj(args[0].clone());
         let s = ParserState::from_obj(args[1].clone());
         f(&c, s).into_obj()
@@ -1501,7 +1501,7 @@ fn pred_holds(p: &Closure, ch: u32) -> bool {
 
 /// A `Char → Bool` closure over a Rust predicate.
 fn rs_char_pred(f: impl Fn(u32) -> bool + 'static) -> Closure {
-    Closure::from_fn(1, move |args| {
+    Closure::from_fn_local(1, move |args| {
         let ch = args[0].unbox().unwrap_or(0) as u32;
         lean_obj::Obj::boxed(f(ch) as usize)
     })
@@ -1551,7 +1551,7 @@ pub fn recover_here_with(
 ) -> ParserState {
     use lean_types::lean::parser::basic::{RecoveryContext, RecoveryContextApi};
     let stxs = stxs.clone();
-    let rec = Closure::from_fn(3, move |args| {
+    let rec = Closure::from_fn_local(3, move |args| {
         let rctx = RecoveryContext::from_obj(args[0].clone());
         let s = ParserState::from_obj(args[2].clone());
         let (sz, p0) = (
@@ -3653,7 +3653,7 @@ pub fn unordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
     use lean_types::lean::doc_string::parser::{ListStyleApi, UnorderedListType};
     let sz = state_stack_size(&s);
     let inner = not_top(ctxt);
-    let p = Closure::from_fn(3, move |args| {
+    let p = Closure::from_fn_local(3, move |args| {
         let ty = args[0].unbox().unwrap_or(0) as u8;
         let ty = match ty {
             0 => UnorderedListType::Asterisk,
@@ -3673,7 +3673,7 @@ pub fn ordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> P
     use lean_types::lean::doc_string::parser::{ListStyleApi, OrderedListType};
     let sz = state_stack_size(&s);
     let inner = not_top(ctxt);
-    let p = Closure::from_fn(4, move |args| {
+    let p = Closure::from_fn_local(4, move |args| {
         let ty = if args[0].unbox().unwrap_or(0) == 0 {
             OrderedListType::NumDot
         } else {
