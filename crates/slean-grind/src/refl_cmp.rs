@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/ReflCmp.lean` and `LawfulEqCmp.lean`
+//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/ReflCmp.lean` and `src/Lean/Meta/Tactic/Grind/LawfulEqCmp.lean`
 //! (Copyright Lean FRO, LLC, Apache 2.0): the `Std.ReflCmp` and `Std.LawfulEqCmp` theorems of a
 //! comparison operator (cached in the grind state), and the equalities they propagate.
 //!

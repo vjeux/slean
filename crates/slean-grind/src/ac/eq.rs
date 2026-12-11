@@ -3,7 +3,7 @@
 //! disequalities are normalized, simplified by the basis (`gen_cnstr_fns`' functions, for both
 //! kinds of constraint), oriented, superposed (with the AC, A and idempotent rules), queued by
 //! `EqCnstr.compare`, and moved to the basis; `check` runs it per operator and propagates the
-//! equalities it finds. Also `AC/DenoteExpr.lean`'s denotations, for the traces.
+//! equalities it finds. Also `src/Lean/Meta/Tactic/Grind/AC/DenoteExpr.lean`'s denotations, for the traces.
 //!
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Finish.lean` and `Solve.lean` (Copyright
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Finish.lean` and `src/Lean/Meta/Tactic/Grind/Solve.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the `finish` action every `grind` call runs
 //! (intros, assertAll, then the solvers, E-matching, case splits and model-based theory
 //! combination in a loop), built as Lean builds it, from closures over `mkFinish`'s lambdas

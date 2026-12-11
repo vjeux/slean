@@ -1,5 +1,5 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Action.lean`,
-//! `Arith/Linear/Action.lean` and `AC/Action.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! `src/Lean/Meta/Tactic/Grind/Arith/Linear/Action.lean` and `src/Lean/Meta/Tactic/Grind/AC/Action.lean` (Copyright Amazon.com, Inc. or its affiliates,
 //! Apache 2.0): the solvers' actions (`lia`, `linarith`, `ac`), each its solver's check under
 //! `terminalAction`/`solverAction` with the tactic naming it, built as Lean builds them (paps
 //! over the check and the tactic's lambda).

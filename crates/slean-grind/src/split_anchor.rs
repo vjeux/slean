@@ -1,5 +1,5 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Split.lean`, the anchors of case-split
-//! candidates (`getSplitCandidateAnchors`, `mkSplitAnchorRefInfo`), with `Anchor.lean`'s
+//! candidates (`getSplitCandidateAnchors`, `mkSplitAnchorRefInfo`), with `src/Lean/Meta/Tactic/Grind/Anchor.lean`'s
 //! `getNumDigitsForAnchors`, `mkAnchorSyntaxFromPrefix` and `mkAnchorSyntax`, and the quotation
 //! `SplitAnchorRefInfo.toSyntax`.
 //!

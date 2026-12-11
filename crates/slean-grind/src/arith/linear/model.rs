@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Model.lean` and `MBTC.lean`
+//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Model.lean` and `src/Lean/Meta/Tactic/Grind/Arith/Linear/MBTC.lean`
 //! (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the values linarith's
 //! candidate assignment gives terms (variables, and the int-module terms over them), and the
 //! classifiers of model-based theory combination. `mkModel` (`finalizeModel` takes a closure) and

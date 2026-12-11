@@ -1,5 +1,5 @@
 //! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Model.lean` and
-//! `MBTC.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the values
+//! `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/MBTC.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the values
 //! cutsat assigns to terms (`embeddingArg?`, `getAssignment?`, `getModelValue?` and their
 //! helpers, `getCutsatAssignment?` reading the solver state from the goal), `mkModel` and the term
 //! classifiers of model-based theory combination. `mbtc` (a structure of closures) stays Lean's.

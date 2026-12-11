@@ -1,5 +1,5 @@
 //! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/PropagateInj.lean` and
-//! `PropagateChar.lean` (Copyright Microsoft Corporation, Apache 2.0): injective functions'
+//! `src/Lean/Meta/Tactic/Grind/PropagateChar.lean` (Copyright Microsoft Corporation, Apache 2.0): injective functions'
 //! left inverses (`Function.Injective f` true makes `leftInv f (f a) = a` for each `f a`), and
 //! the evaluation of `Char.toNat`, `Char.val` and `Char.ofNat` on literal classes.
 //!

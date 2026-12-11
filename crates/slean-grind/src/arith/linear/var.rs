@@ -1,5 +1,6 @@
 //! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Var.lean` and
-//! `DenoteExpr.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), the latter for
+//! `src/Lean/Meta/Tactic/Grind/Arith/Linear/DenoteExpr.lean` (Copyright Amazon.com, Inc. or its
+//! affiliates, Apache 2.0), the latter for
 //! `LinearM`: linarith's variables, and the terms its polynomials and constraints denote, ring
 //! polynomials included (`CommRing.Poly.denoteAsIntModuleExpr`/`toIntModuleExpr`, their monomials
 //! through `LinearM`'s `MonadRing` by the module's compiled `denoteMon` specialization).

@@ -1,5 +1,5 @@
 //! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Reify.lean` and
-//! `Internalize.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's
+//! `src/Lean/Meta/Tactic/Grind/Arith/Linear/Internalize.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's
 //! reification of int-module terms as linear expressions (other terms become variables), and its
 //! internalization hook.
 //!

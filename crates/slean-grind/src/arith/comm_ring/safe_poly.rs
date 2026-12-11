@@ -2,7 +2,7 @@
 //! ring's polynomial operations in `RingM`, run through `Sym.Arith`'s `PolyM` (slean-sym's port)
 //! under the ring's nonzero characteristic: `toPolyM?`, `mulConstM`, `mulMonM`, `mulM`,
 //! `combineM`, S-polynomials (`spolM`), simplification by a polynomial (`simpM?`), and the
-//! inverse-numeral variables (`findInvNumeralVar?`). Also `RingM.lean`'s `nonzeroChar?`.
+//! inverse-numeral variables (`findInvNumeralVar?`). Also `src/Lean/Meta/Tactic/Grind/Arith/CommRing/RingM.lean`'s `nonzeroChar?`.
 //!
 //! Safe code over lean-types handles; entries from export!.
 

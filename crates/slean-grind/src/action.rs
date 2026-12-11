@@ -1,6 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Action.lean`: the actions grind's search
 //! runs at every step (`terminalAction`, `solverAction`, the `mbtc` action) and their helpers
-//! (`saveStateIfTracing`, `closeWith`, `concatTactic`, with `Types.lean`'s `Grind.saveState` and
+//! (`saveStateIfTracing`, `closeWith`, `concatTactic`, with `src/Lean/Meta/Tactic/Grind/Types.lean`'s `Grind.saveState` and
 //! `GoalM.run`). The continuations and the solvers' checks are Lean closures; `checkSeqAt`
 //! (which replays a tactic script) stays Lean's.
 //!

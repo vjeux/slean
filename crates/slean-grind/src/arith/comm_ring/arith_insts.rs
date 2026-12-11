@@ -1,6 +1,6 @@
 //! The `Sym.Arith` class instances of grind's ring solver monads, as implementations of
 //! slean-sym's [`ArithM`]: Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/RingM.lean`,
-//! `SemiringM.lean`, `NonCommRingM.lean`, `NonCommSemiringM.lean` and `PP.lean` (Copyright
+//! `src/Lean/Meta/Tactic/Grind/Arith/CommRing/SemiringM.lean`, `src/Lean/Meta/Tactic/Grind/Arith/CommRing/NonCommRingM.lean`, `src/Lean/Meta/Tactic/Grind/Arith/CommRing/NonCommSemiringM.lean` and `src/Lean/Meta/Tactic/Grind/Arith/CommRing/PP.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0). `ProofM`'s are `RingM`'s, lifted.
 //!
 //! Each monad is wrapped in a local type (the trait and the monad types are both foreign here).
