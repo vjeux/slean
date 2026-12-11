@@ -775,6 +775,10 @@ _private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._h
 # pending (runtime, elab-do handoff batch 20): Lean.popScope = scoped_env_extension::pop_scope_m
 # pending (runtime, elab-do handoff batch 20): Lean.setDelimitsLocal = scoped_env_extension::set_delimits_local_m
 # pending (runtime, elab-do handoff batch 20): Lean.activateScoped = scoped_env_extension::activate_scoped_m
+# pending (runtime, elab-do handoff batch 20): Lean.checkExponent = safe_exponentiation::check_exponent
+# pending (runtime, elab-do handoff batch 20): _private.Lean.Util.SafeExponentiation.0.Lean.initFn._@.Lean.Util.SafeExponentiation.3025597618._hygCtx._hyg.4 = safe_exponentiation::init_fn_exponentiation_threshold
+# pending (runtime, elab-do handoff batch 20): Lean.hasPPUsingAnonymousConstructorAttribute = pp_attributes::has_pp_using_anonymous_constructor_attribute
+# pending (runtime, elab-do handoff batch 20): Lean.hasPPNoDotAttribute = pp_attributes::has_pp_no_dot_attribute
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bae2c27ef556d707
+//! ports.txt fingerprint: 300464c9776facf8
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3726,6 +3726,18 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_prettyprinter_delaborator_attributes_pending;
+    port "Lean.hasPPUsingAnonymousConstructorAttribute" = crate::pp_attributes::has_pp_using_anonymous_constructor_attribute {
+        fn l_Lean_hasPPUsingAnonymousConstructorAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_hasPPUsingAnonymousConstructorAttribute___boxed;
+    }
+    port "Lean.hasPPNoDotAttribute" = crate::pp_attributes::has_pp_no_dot_attribute {
+        fn l_Lean_hasPPNoDotAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_hasPPNoDotAttribute___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_resolvename_pending;
     port "_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.3045884420._hygCtx._hyg.4" = crate::resolve_name_startup::init_fn_backward_private_in_public {
         fn l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_3045884420____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -3773,6 +3785,17 @@ lean_obj::export! {
     }
     port "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3629515885._hygCtx._hyg.4" = crate::pp_ext_startup::init_fn_pp_raw_on_error {
         fn l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3629515885____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_util_safeexponentiation_pending;
+    port "Lean.checkExponent" = crate::safe_exponentiation::check_exponent {
+        fn l_Lean_checkExponent(x0: lean_obj::Nat, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_checkExponent___boxed;
+    }
+    port "_private.Lean.Util.SafeExponentiation.0.Lean.initFn._@.Lean.Util.SafeExponentiation.3025597618._hygCtx._hyg.4" = crate::safe_exponentiation::init_fn_exponentiation_threshold {
+        fn l___private_Lean_Util_SafeExponentiation_0__Lean_initFn_00___x40_Lean_Util_SafeExponentiation_3025597618____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
     }
 }
 
