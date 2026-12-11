@@ -210,12 +210,7 @@ pub fn add_new_instance(
     let sources_list = phash_set_to_list(sources);
     let us = LArray::from_vec(get_unassigned_level_mvars(meta_m(m), &prop)?);
     if !us.is_empty() {
-        let pps = lean_calls::lean::meta::tactic::grind::e_match::assign_unassigned_level_m_vars(
-            goal(m),
-            us,
-            proof,
-            prop.clone(),
-        )?;
+        let pps = assign_unassigned_level_mvars(goal(m), us, proof, prop.clone())?;
         if pps.is_empty() {
             let o = crate::theorems::pp(thm.origin().clone());
             lean_calls::lean::meta::sym::sym_m::report_dbg_issue(
@@ -359,4 +354,121 @@ pub fn entry_get_unassigned_level_mvars(
 ) -> Res<LArray<lean_types::lean::level::LevelMVarId>> {
     let e = &e;
     Ok(LArray::from_vec(get_unassigned_level_mvars(m, e)?))
+}
+
+/// `assignUnassignedLevelMVars us proof prop` (private): the universe metavariables `us` of a
+/// theorem instance assigned by unifying its constants with level metavariables against the
+/// heads of the goal's applications of the same constants (fewest candidates first, then
+/// `quickLt`), every complete assignment's instantiated `(proof, prop)`.
+pub fn assign_unassigned_level_mvars(
+    g: &mut GoalM<'_>,
+    us: LArray<lean_types::lean::level::LevelMVarId>,
+    proof: Expr,
+    prop: Expr,
+) -> Res<LArray<lean_types::Prod<Expr, Expr>>> {
+    use lean_containers::{HashSetExt as _, PersistentHashMapExt as _};
+    use lean_types::lean::meta::tactic::grind::types::{GoalApi as _, GoalStateApi as _};
+    let us: Vec<lean_types::lean::level::Level> = us
+        .iter()
+        .map(|u| lean_types::lean::level::Level::mvar(u.clone()))
+        .collect();
+    let cs = crate::e_match_inst::collect_consts_with_level_mvars(
+        crate::handles::core(g),
+        prop.clone(),
+    )?;
+    let mut candidates: Vec<(Expr, Vec<Expr>)> = Vec::new();
+    for c in cs.iter() {
+        let decl_name = match c.view() {
+            ExprView::Const { decl_name, .. } => decl_name.clone(),
+            _ => lean_calls::init::prelude::panic::<lean_types::init::prelude::Name>(
+                &lean_types::init::prelude::Inhabited::mk(
+                    lean_types::init::prelude::Name::anonymous(),
+                ),
+                lean_obj::LString::new(
+                    "PANIC at Lean.Expr.constName! Lean.Expr:985:17: constant expected",
+                ),
+            ),
+        };
+        let apps = g.with_state(|goal| {
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+                lean_types::lean::head_index::HeadIndex,
+                lean_types::List<Expr>,
+            >::cast_ref(goal.to_goal_state().app_map())
+            .find(&lean_types::lean::head_index::HeadIndex::r#const(decl_name))
+            .cloned()
+        });
+        if let Some(apps) = apps {
+            let mut set = lean_types::lean_std::data::hash_set::basic::HashSet::<Expr>::empty();
+            for a in apps.iter() {
+                set = set.insert(lean_calls::lean::expr::get_app_fn(a));
+            }
+            let consts: Vec<Expr> = set.fold(Vec::new(), |mut v, k| {
+                v.push(k.clone());
+                v
+            });
+            candidates.push((c.clone(), consts));
+        }
+    }
+    candidates.sort_by(|(c1, cs1), (c2, cs2)| {
+        if cs1.len() == cs2.len() {
+            if lean_calls::lean::expr::quick_lt(c1, c2) {
+                std::cmp::Ordering::Less
+            } else if lean_calls::lean::expr::quick_lt(c2, c1) {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        } else {
+            cs1.len().cmp(&cs2.len())
+        }
+    });
+    let mut out: Vec<lean_types::Prod<Expr, Expr>> = Vec::new();
+    assign_level_mvars_search(meta(g), &candidates, us, 0, &proof, &prop, &mut out)?;
+    Ok(LArray::from_vec(out))
+}
+
+/// `assignUnassignedLevelMVars.search us i`: the `i`-th candidate constant unified with each of
+/// its heads in turn (the metavariable context restored after each), the remaining universe
+/// metavariables searched further; a complete assignment records the instance.
+fn assign_level_mvars_search(
+    m: &mut MetaM<'_>,
+    candidates: &[(Expr, Vec<Expr>)],
+    us: Vec<lean_types::lean::level::Level>,
+    i: usize,
+    proof: &Expr,
+    prop: &Expr,
+    out: &mut Vec<lean_types::Prod<Expr, Expr>>,
+) -> Res<()> {
+    use slean_meta::basic::MetaOps as _;
+    m.check_system("grind")?;
+    let Some((c, cs)) = candidates.get(i) else {
+        return Ok(());
+    };
+    for c2 in cs {
+        let saved = m.mctx();
+        let r = (|| -> Res<bool> {
+            if m.is_def_eq(c.clone(), c2.clone())? {
+                let mut us2 = Vec::new();
+                for u in &us {
+                    let u = slean_meta::imports::instantiate_level_mvars(m, u.clone());
+                    if slean_meta::has_assignable_mvar::has_assignable_level_mvar(m, &u)? {
+                        us2.push(u);
+                    }
+                }
+                if us2.is_empty() {
+                    let prop = m.instantiate_mvars(prop.clone());
+                    let proof = m.instantiate_mvars(proof.clone());
+                    out.push(lean_types::Prod::new(proof, prop));
+                    return Ok(true);
+                }
+                assign_level_mvars_search(m, candidates, us2, i + 1, proof, prop, out)?;
+            }
+            Ok(false)
+        })();
+        m.set_mctx(saved);
+        if r? {
+            return Ok(());
+        }
+    }
+    Ok(())
 }
