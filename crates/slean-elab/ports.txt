@@ -367,6 +367,7 @@ Lean.Elab.Command.mkDefViewOfTheorem = def_view::mk_def_view_of_theorem
 Lean.Elab.Command.mkDefViewOfExample = def_view::mk_def_view_of_example
 Lean.Elab.Command.isDefLike = def_view::is_def_like
 Lean.Elab.Command.mkDefView = def_view::mk_def_view
+Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot = def_view::inst_to_snapshot_tree_body_processed_snapshot
 _private.Lean.Elab.Declaration.0.Lean.Elab.Command.isNamedDecl = declaration::is_named_decl
 _private.Lean.Elab.Declaration.0.Lean.Elab.Command.isInstanceDecl = declaration::is_instance_decl
 _private.Lean.Elab.Declaration.0.Lean.Elab.Command.getDeclName? = declaration::get_decl_name_q

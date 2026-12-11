@@ -511,3 +511,29 @@ pub(crate) fn cmd_add_trace(
 ) -> CommandResult<()> {
     instance_imports::add_trace(m, cls, msg).map(|_| ())
 }
+
+lean_obj::import! {
+    fn snapshot_transform(s: lean_obj::Obj, ctx: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_Snapshot_transform";
+    fn snapshot_task_transform_with(t: lean_obj::Obj, f: lean_obj::Obj, ctx: &lean_obj::Obj) -> lean_obj::Obj =
+        "l_Lean_Language_SnapshotTask_transformWith___redArg";
+    pap fn snapshot_tree_transform_pap() -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTree_transform___boxed" / 2;
+}
+
+/// `instance : Language.ToSnapshotTree BodyProcessedSnapshot`: `toSnapshotTreeM s := return
+/// ⟨← s.toSnapshot.transform, ← s.moreSnaps.mapM (·.transform)⟩`, a function of the snapshot and
+/// the transformation context (its reader).
+pub fn inst_to_snapshot_tree_body_processed_snapshot() -> lean_obj::Obj {
+    use lean_obj::{LArray, Obj, Value};
+    crate::port_util::closure_fn(2, |args| {
+        let s = args[0].ctor().expect("a BodyProcessedSnapshot");
+        let ctx = &args[1];
+        let element = snapshot_transform(s.field(0).clone(), ctx);
+        let f = snapshot_tree_transform_pap().into_obj();
+        let children: Vec<Obj> = LArray::<Obj>::cast_ref(s.field(3))
+            .iter()
+            .map(|t| snapshot_task_transform_with(t.clone(), f.clone(), ctx))
+            .collect();
+        Obj::new_ctor(0, [element, LArray::from_vec(children).into_obj()], 0).finish()
+    })
+    .into_obj()
+}
