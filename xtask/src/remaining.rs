@@ -1547,14 +1547,54 @@ fn compiled_symbols(src: &Path, rel: &str) -> Option<std::rc::Rc<BTreeSet<String
         }
         std::rc::Rc::new(set)
     });
+    // Without the module's C (a toolchain checkout, not a Lean build: the lander's box), the
+    // toolchain's shared libraries' exported symbols stand in (every compiled declaration's
+    // `l_…` symbol is exported).
+    let v = v.or_else(|| shared_symbols(src));
     CACHE.with(|c| c.borrow_mut().insert(key, v.clone()));
+    v
+}
+
+/// The `l_…` symbols the toolchain's shared libraries (`lib/lean/*.so`, next to `src/lean`)
+/// export, once per process.
+fn shared_symbols(src: &Path) -> Option<std::rc::Rc<BTreeSet<String>>> {
+    thread_local! {
+        static SHARED: std::cell::RefCell<Option<Option<std::rc::Rc<BTreeSet<String>>>>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    if let Some(v) = SHARED.with(|s| s.borrow().clone()) {
+        return v;
+    }
+    let lib = src.parent()?.parent()?.join("lib/lean");
+    let mut set = BTreeSet::new();
+    for e in std::fs::read_dir(&lib).ok()?.flatten() {
+        let p = e.path();
+        if !p.to_string_lossy().contains(".so") {
+            continue;
+        }
+        if let Ok(o) = std::process::Command::new("nm")
+            .args(["-D", "--defined-only"])
+            .arg(&p)
+            .output()
+        {
+            for l in String::from_utf8_lossy(&o.stdout).lines() {
+                if let Some(s) = l.split_whitespace().nth(2)
+                    && s.starts_with("l_")
+                {
+                    set.insert(s.to_string());
+                }
+            }
+        }
+    }
+    let v = (!set.is_empty()).then(|| std::rc::Rc::new(set));
+    SHARED.with(|s| *s.borrow_mut() = Some(v.clone()));
     v
 }
 
 /// spec 040 FR26: a declaration with no compiled code: none of its names (an anonymous
 /// instance's through the .ilean) has a symbol in its module's compiled C (build, Dec 10:
 /// FamilyDef's Prop instances and a `Nonempty` instance with nested binders counted Left).
-/// False when the C is absent.
+/// Without the C (no Lean build), the toolchain's shared libraries' exported symbols stand in.
 pub fn codeless(
     c: &crate::port_context::Chunk,
     module: &str,
