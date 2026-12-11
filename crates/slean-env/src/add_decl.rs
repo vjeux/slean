@@ -179,14 +179,38 @@ use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 type List<T> = lean_types::List<T>;
 
-lean_obj::import! {
-    /// `ofExceptKernelException` specialized to `CoreM` (compiled with `addDeclCore`): the
-    /// kernel exception thrown with its message, or the value.
-    fn ad_of_except_kex(m: &mut CoreM<'_>, x: Obj) -> core::result::Result<Obj, CoreException> =
-        "l_Lean_ofExceptKernelException___at___00__private_Lean_AddDecl_0__Lean_addDeclCore_addAsAxiom_spec__0___redArg"(x, m..2);
-    /// `throwKernelException` specialized to `CoreM`.
-    fn ad_throw_kex(m: &mut CoreM<'_>, ex: Obj) -> core::result::Result<Obj, CoreException> =
-        "l_Lean_throwKernelException___at___00Lean_ofExceptKernelException___at___00__private_Lean_AddDecl_0__Lean_addDeclCore_addAsAxiom_spec__0_spec__0___redArg"(ex, m..2);
+/// `throwKernelException ex` in `CoreM` (Lean source: src/Lean/Exception.lean): an interrupt as
+/// `throwInterruptException`, any other kernel exception as `throwError` of its message under the
+/// current options.
+fn ad_throw_kex(m: &mut CoreM<'_>, ex: Obj) -> core::result::Result<Obj, CoreException> {
+    use lean_types::lean::core_m::ContextApi;
+    use lean_types::lean::environment::{Exception as KernelException, ExceptionView};
+    use lean_types::lean::exception::ExceptionApi;
+    let kex = KernelException::from_obj(ex);
+    if matches!(kex.view(), ExceptionView::Interrupted) {
+        return Err(CoreException::internal(
+            lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+                .get()
+                .clone(),
+            // `{}`: no extra data
+            lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
+        ));
+    }
+    let opts = crate::core_m_ops::checked_options(m.ctx());
+    let msg = lean_calls::lean::message::exception_to_message_data(kex, opts);
+    // `throwError`: the reference, and the message's context added
+    let r = m.ctx().r#ref().clone();
+    let msg = slean_core::rt::trace::TraceM::add_message_context(m, msg)?;
+    Err(CoreException::error(r, msg))
+}
+
+/// `ofExceptKernelException x` in `CoreM`: the value, or the kernel exception thrown.
+fn ad_of_except_kex(m: &mut CoreM<'_>, x: Obj) -> core::result::Result<Obj, CoreException> {
+    use lean_types::init::prelude::ExceptView;
+    match lean_types::init::prelude::Except::<Obj, Obj>::from_obj(x).view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => ad_throw_kex(m, a0.clone()),
+    }
 }
 
 fn ad_name(parts: &[&str]) -> Name {
