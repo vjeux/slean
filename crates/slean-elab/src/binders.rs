@@ -2491,14 +2491,21 @@ pub fn precheck_fun(
     use lean_types::ProdApi as _;
     let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(r);
     let (binders, body) = (r.fst().clone(), r.snd().fst().clone());
-    let n = binders.len();
-    let ids = lean_calls::lean::elab::binders::precheck_fun_binders_loop(
-        m,
-        &binders,
-        n,
-        0,
-        LArray::<Name>::new(),
-    )?;
+    // `for b in binders do for v in ← toBinderViews b do withNewLocals ids (precheck v.type); ids
+    // := ids.push v.id.getId`.
+    let mut ids = LArray::<Name>::new();
+    for b in binders.iter() {
+        let views = to_binder_views(m.inner_mut(), b.clone())?;
+        for v in views.iter() {
+            let ty = v.r#type().clone();
+            let k = Closure::from_monadic_fn_local::<lean_types::monad::PrecheckFamily>(
+                0,
+                move |m, _| qp::precheck(m, ty.clone()).map_err(|e| e.into_obj()),
+            );
+            qp::with_new_locals::<Obj>(m, &ids, k.into_obj())?;
+            ids = ids.push(lean_calls::init::prelude::get_id(v.id()));
+        }
+    }
     let k = Closure::from_monadic_fn_local::<lean_types::monad::PrecheckFamily>(0, move |m, _| {
         qp::precheck(m, body.clone()).map_err(|e| e.into_obj())
     });
