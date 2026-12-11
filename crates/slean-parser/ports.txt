@@ -857,3 +857,17 @@ Lean.Doc.Parser.document.formatter = safe::doc_printer::document_formatter::docu
 Lean.Parser.testParseModuleAux = safe::module::test_parse_module_aux
 Lean.Parser.testParseModule = safe::module::test_parse_module
 Lean.Parser.testParseFile = safe::module::test_parse_file
+# grind-elab's Lean.DocString.Markdown renderer (batch 11): MarkdownM, the inline/block/part renderers, the renderer registry, findSimpleDocString?.
+Lean.Doc.MarkdownM.run' = safe::markdown::render::run_prime
+_private.Lean.DocString.Markdown.0.Lean.Doc.MarkdownM.addFootnote = safe::markdown::render::entry_add_footnote
+Lean.Doc.withMdRendererBudget = safe::markdown::render::entry_with_md_renderer_budget
+Lean.Doc.withRendererFallback = safe::markdown::render::with_renderer_fallback
+Lean.Doc.partMarkdown = safe::markdown::render::entry_part_markdown
+Lean.Doc.instToMarkdownInlineOfMarkdownInline = safe::markdown::render::inst_to_markdown_inline
+Lean.Doc.instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock = safe::markdown::render::inst_to_markdown_block
+Lean.Doc.instToMarkdownPartOfMarkdownInlineOfMarkdownBlock = safe::markdown::render::inst_to_markdown_part
+_private.Lean.DocString.Markdown.0.Lean.Doc.inlineRendererForUnsafe = safe::markdown::render::inline_renderer_for_unsafe
+_private.Lean.DocString.Markdown.0.Lean.Doc.blockRendererForUnsafe = safe::markdown::render::block_renderer_for_unsafe
+Lean.Doc.addBuiltinInlineMdRenderer = safe::markdown::render::add_builtin_inline_md_renderer
+Lean.Doc.addBuiltinBlockMdRenderer = safe::markdown::render::add_builtin_block_md_renderer
+Lean.findSimpleDocString? = safe::markdown::render::find_simple_doc_string_q
