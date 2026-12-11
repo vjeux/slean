@@ -139,10 +139,7 @@ pub fn is_constructor_app_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Co
 }
 
 fn nat_succ_val(m: &mut MetaM<'_>) -> MetaResult<Option<ConstructorVal>> {
-    let info = lc::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
-        m,
-        N_NAT_SUCC.get().clone(),
-    )?;
+    let info = slean_core::rt::monad_env::get_const_info(m, N_NAT_SUCC.get().clone())?;
     Ok(match info.view() {
         ConstantInfoView::CtorInfo { val } => Some(val.clone()),
         _ => None,

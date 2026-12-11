@@ -528,7 +528,7 @@ fn collect_patterns_q(
                 "\nnew:",
                 indent_d(pp_pattern_list(&new))
             );
-            lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(m, msg)?;
+            slean_core::rt::log::log_warning(m, msg)?;
         }
         return Ok(if use_old { old } else { new });
     }

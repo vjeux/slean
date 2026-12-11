@@ -341,10 +341,8 @@ pub fn process_ctor_app_core(
         Some(ExprView::Const { decl_name, .. }) => decl_name.clone(),
         _ => return throw_ctor_expected_t(m, LOption::some(f_id)),
     };
-    let f_info = lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
-        m.inner_mut().inner_mut(),
-        f_name.clone(),
-    )?;
+    let f_info =
+        slean_core::rt::monad_env::get_const_info(m.inner_mut().inner_mut(), f_name.clone())?;
     let ty = lean_calls::lean::declaration::r_type(&f_info);
     let param_decls = param_decls_of(m.inner_mut(), ty)?;
     let mk = |ctor_val| {

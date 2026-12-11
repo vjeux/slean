@@ -64,8 +64,7 @@ fn get_class_subobject_mask_q(m: &mut MetaM<'_>, f: &Expr) -> MetaResult<Option<
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(None);
     };
-    let info =
-        lc::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(m, decl_name.clone())?;
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ConstantInfoView::CtorInfo { val } = info.view() else {
         return Ok(None);
     };

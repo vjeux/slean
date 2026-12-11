@@ -331,7 +331,7 @@ pub fn check_impossible_instance(
             "\n\nThese arguments are not instance-implicit and appear neither in another instance-implicit argument nor the return type, so they cannot be inferred using typeclass synthesis."
         );
         if has_sorry {
-            lc::meta::tactic::simp::simp_theorems::log_warning_meta(m, msg)?;
+            slean_core::rt::log::log_warning(m, msg)?;
             Ok(())
         } else {
             crate::imports::throw_error_meta(m, msg)
@@ -426,7 +426,7 @@ pub fn add_instance(
                     slean_core::rt::message::of_name(decl_name),
                     "` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this\ndefinition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`."
                 );
-                lc::meta::tactic::simp::simp_theorems::log_warning_meta(m, msg)?;
+                slean_core::rt::log::log_warning(m, msg)?;
             }
         } else if lc::original_const_kind::was_originally_defn(m.env(), decl_name.clone()) {
             let msg = m!(
@@ -434,7 +434,7 @@ pub fn add_instance(
                 slean_core::rt::message::of_name(decl_name),
                 "` must be marked with `@[expose]`"
             );
-            lc::meta::tactic::simp::simp_theorems::log_warning_meta(m, msg)?;
+            slean_core::rt::log::log_warning(m, msg)?;
         }
     }
     let proj_info = lc::proj_fns::environment_get_projection_fn_info_q(m.env(), decl_name.clone());
