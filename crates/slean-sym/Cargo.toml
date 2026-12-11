@@ -14,6 +14,8 @@ lean-types = { path = "../lean-types" }
 slean-core = { path = "../slean-core" }
 # The typed register_builtin_option helper (the startup code of the options it registers).
 slean-data = { path = "../slean-data" }
+# recordExtraModUseFromDecl (slean_env::extra_mod_uses).
+slean-env = { path = "../slean-env" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-meta = { path = "../slean-meta" }
 slean-rt = { path = "../slean-rt" }

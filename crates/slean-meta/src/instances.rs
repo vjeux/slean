@@ -339,6 +339,32 @@ pub fn check_impossible_instance(
     })
 }
 
+/// `ext.add b attrKind` in `MetaM` (src/Lean/ScopedEnvExtension.lean): `modifyEnv
+/// (ext.addCore · b kind (← getCurrNamespace))`, MetaM's `modifyEnv` resetting Core's and Meta's
+/// caches. `attrKind`: `global`, `local`, `scoped` (0, 1, 2).
+pub fn scoped_ext_add<A: lean_obj::Value, B: lean_obj::Value, S: lean_obj::Value>(
+    m: &mut MetaM<'_>,
+    ext: lean_types::lean::scoped_env_extension::ScopedEnvExtension<A, B, S>,
+    b: B,
+    attr_kind: u8,
+) {
+    match attr_kind {
+        0 => crate::imports::meta_modify_env(m, |env| {
+            lc::scoped_env_extension::add_entry(ext, env, b)
+        }),
+        1 => crate::imports::meta_modify_env(m, |env| {
+            lc::scoped_env_extension::add_local_entry(ext, env, b)
+        }),
+        _ => {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            let ns = m.inner().ctx().to_cold().curr_namespace().clone();
+            crate::imports::meta_modify_env(m, |env| {
+                lc::scoped_env_extension::add_scoped_entry(ext, env, ns, b)
+            })
+        }
+    }
+}
+
 /// `instanceExtension.add entry attrKind` in `MetaM` (`modifyEnv` resets the caches).
 fn instance_ext_add(
     m: &mut MetaM<'_>,
@@ -351,21 +377,7 @@ fn instance_ext_add(
         lean_types::lean::meta::instances::InstanceEntry,
         lean_obj::Obj,
     > = lean_obj::Value::from_obj(lc::meta::instances::INSTANCE_EXTENSION.get().clone());
-    match attr_kind {
-        0 => crate::imports::meta_modify_env(m, |env| {
-            lc::scoped_env_extension::add_entry(ext, env, entry)
-        }),
-        1 => crate::imports::meta_modify_env(m, |env| {
-            lc::scoped_env_extension::add_local_entry(ext, env, entry)
-        }),
-        _ => {
-            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-            let ns = m.inner().ctx().to_cold().curr_namespace().clone();
-            crate::imports::meta_modify_env(m, |env| {
-                lc::scoped_env_extension::add_scoped_entry(ext, env, ns, entry)
-            })
-        }
-    }
+    scoped_ext_add(m, ext, entry, attr_kind)
 }
 
 slean_core::static_name! {
