@@ -1060,3 +1060,36 @@ pub fn lctx_replace_fvar_id(fvar_id_: FVarId, e: Expr, l: LocalContext) -> Local
         )
     })
 }
+
+/// `LocalContext.foldrM lctx f init` (src/Lean/LocalContext.lean): the declarations from the
+/// last, holes skipped.
+pub fn lctx_foldr_m(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    l: LocalContext,
+    f: Obj,
+    init: Obj,
+) -> Obj {
+    let mut items =
+        crate::data::persistent_array::elems(&Value::from_obj(decls(&l).clone().into_obj()));
+    items.reverse();
+    crate::monad::Dict::new(&inst).fold_with(
+        lean_obj::LArray::from_vec(items),
+        0,
+        init,
+        vec![f],
+        crate::monad::step_opt_item_r,
+    )
+}
+
+/// `LocalContext.foldr lctx f init`: `Id.run <| lctx.foldrM (pure <| f · ·) init`.
+pub fn lctx_foldr(l: LocalContext, f: Obj, init: Obj) -> Obj {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    let items =
+        crate::data::persistent_array::elems(&Value::from_obj(decls(&l).clone().into_obj()));
+    items.iter().rev().fold(init, |acc, o| {
+        match lean_types::Option::<Obj>::cast_ref(o).get() {
+            None => acc,
+            Some(d) => f.apply2(d.clone(), acc),
+        }
+    })
+}

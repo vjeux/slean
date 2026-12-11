@@ -690,3 +690,17 @@ pub fn array_to_p_array(xs: &LArray<Obj>) -> PArr {
     }
     build(p)
 }
+
+/// `foldrM t f init` (src/Lean/Data/PersistentArray.lean): `foldrMAux f t.root (← t.tail.foldrM
+/// f init)`, the elements from the last (the tail's end) to the first.
+pub fn foldr_m(inst: Monad<Obj>, t: PArr, f: Obj, init: Obj) -> Obj {
+    let mut items = elems(&t);
+    items.reverse();
+    Dict::new(&inst).fold_with(
+        LArray::from_vec(items),
+        0,
+        init,
+        vec![f],
+        crate::monad::step_item_r,
+    )
+}

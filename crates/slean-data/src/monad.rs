@@ -147,3 +147,16 @@ pub fn step_item(_: &Dict, c: &[Obj], acc: Obj, a: &Obj) -> Obj {
 pub fn step_item_unit(_: &Dict, c: &[Obj], _: Obj, a: &Obj) -> Obj {
     Closure::cast_ref(&c[0]).apply1(a.clone())
 }
+
+/// The right-fold step `f a acc` (`foldrM`; `f` the first capture).
+pub fn step_item_r(_: &Dict, c: &[Obj], acc: Obj, a: &Obj) -> Obj {
+    Closure::cast_ref(&c[0]).apply2(a.clone(), acc)
+}
+
+/// The right-fold step over an `Option`: `pure acc` for `none`, `f a acc` for `some a`.
+pub fn step_opt_item_r(d: &Dict, c: &[Obj], acc: Obj, o: &Obj) -> Obj {
+    match lean_types::Option::<Obj>::cast_ref(o).get() {
+        None => d.pure(acc),
+        Some(a) => Closure::cast_ref(&c[0]).apply2(a.clone(), acc),
+    }
+}

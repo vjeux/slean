@@ -2094,6 +2094,9 @@ _private.Lean.Expr.0.Lean.intEqPred = vocab::expr_consts::int_eq_pred
 # pending (runtime, reached batch 12): Std.DTreeMap.Internal.Impl.insert._at_.Lean.MVarIdSet.insert.spec_1._redArg = vocab::expr_odb::spec_entries::dtree_insert_mvar_id
 # pending (runtime, reached batch 12): Std.DTreeMap.Internal.Impl.insert._at_.Lean.instSingletonFVarIdFVarIdSet.spec_1._redArg = vocab::expr_odb::spec_entries::dtree_insert_fvar_id
 # pending (runtime, reached batch 12): Lean.DataValue.str = data::kv_map::data_value_str
+# pending (runtime, reached batch 13): Lean.PersistentArray.foldrM = data::persistent_array::foldr_m
+# pending (runtime, reached batch 13): Lean.LocalContext.foldrM = vocab::local_context::lctx_foldr_m
+# pending (runtime, reached batch 13): Lean.LocalContext.foldr = vocab::local_context::lctx_foldr
 
 Lean.Level.PP.Result.format = vocab::level_pp::format_entries::result_format
 Lean.Level.format = vocab::level_pp::format_entries::level_format
