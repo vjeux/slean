@@ -452,7 +452,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
         lean_calls::lean::message::of_name(d.to_constant_val().name().clone()),
         children,
     );
-    crate::log::core_log_info(m, msg)?;
+    crate::log::log_info(m, msg)?;
     Ok(())
 }
 
