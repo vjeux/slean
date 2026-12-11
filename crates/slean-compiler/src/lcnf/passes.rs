@@ -385,19 +385,12 @@ pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     Ok(())
 }
 
-// ----- Lean/MonadEnv.lean and Lean/Exception.lean at `CoreM` (the compiled specializations'
-// bodies, so the ports reach none of them).
+// ----- Lean/MonadEnv.lean and Lean/Attributes.lean at `CoreM`.
 
-/// `getConstInfo c` in `CoreM`: the environment's declaration, or `throwUnknownConstant c`.
+/// `getConstInfo c` in `CoreM`: the environment's declaration, or `throwUnknownConstant c`
+/// (slean-core's monad_env, in place of addPass's compiled specialization).
 fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<ConstantInfo, Exception> {
-    let env = m.env().clone();
-    match lean_calls::lean::environment::environment_find_q_(env, c.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(info) => Ok(info),
-        None => throw_unknown_constant(m, &c),
-    }
+    slean_core::rt::monad_env::get_const_info(m, c)
 }
 
 /// `throwError msg` in `CoreM`: an error at the current reference, the message in its context.
@@ -410,92 +403,6 @@ fn throw_error_core<T>(
     let r = m.trace_core().ctx().r#ref().clone();
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
-}
-
-/// `mkUnknownIdentifierMessageCore msg declHint`: a note when `declHint` exists but is not
-/// accessible here (private, or imported privately).
-fn mk_unknown_identifier_message_core(
-    m: &mut CoreM<'_>,
-    msg: lean_types::lean::message::MessageData,
-    decl_hint: &Name,
-) -> lean_types::lean::message::MessageData {
-    use lean_calls::lean::message::{of_const_name, of_name};
-    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
-    use lean_types::lean::message::MessageData;
-    let env = m.env().clone();
-    if matches!(
-        decl_hint.view(),
-        lean_types::init::prelude::NameView::Anonymous
-    ) || !env.is_exporting()
-    {
-        return msg;
-    }
-    let private_env = lean_calls::lean::environment::set_exporting(env.clone(), false);
-    if !lean_calls::lean::environment::contains(private_env.clone(), decl_hint.clone(), true) {
-        return msg;
-    }
-    let c = MessageData::with_context(
-        lean_types::lean::message::MessageDataContext::mk(
-            private_env,
-            slean_core::rt::imports::metavar_context_default(),
-            lean_calls::lean::local_context::EMPTY.get().clone(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
-        ),
-        of_const_name(decl_hint.clone(), false),
-    );
-    let note = match lean_calls::lean::environment::get_module_idx_for_q(&env, decl_hint).get() {
-        None => slean_core::m!(
-            "A private declaration `",
-            c,
-            "` (from the current module) exists but would need to be public to access here."
-        ),
-        Some(idx) => {
-            let header = lean_calls::lean::environment::header(&env);
-            let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
-            let module = header
-                .module_names()
-                .iter()
-                .nth(i)
-                .cloned()
-                .unwrap_or_else(Name::anonymous);
-            if lean_calls::lean::private_name::is_private_name(decl_hint) {
-                slean_core::m!(
-                    "A private declaration `",
-                    c,
-                    "` (from `",
-                    of_name(module),
-                    "`) exists but would need to be public to access here."
-                )
-            } else {
-                slean_core::m!(
-                    "A public declaration `",
-                    c,
-                    "` exists but is imported privately; consider adding `public import ",
-                    of_name(module),
-                    "`."
-                )
-            }
-        }
-    };
-    MessageData::compose(msg, lean_calls::lean::message::note(note))
-}
-
-/// `throwUnknownConstant c`: `throwUnknownConstantAt (← getRef) c`, an unknown-identifier error
-/// (`throwUnknownIdentifierAt (declHint := c)`; its reference is the current one).
-fn throw_unknown_constant<T>(m: &mut CoreM<'_>, c: &Name) -> Result<T, Exception> {
-    let msg = slean_core::m!(
-        "Unknown constant `",
-        lean_calls::lean::message::of_const_name(c.clone(), false),
-        "`"
-    );
-    let msg = mk_unknown_identifier_message_core(m, msg, c);
-    let msg = lean_types::lean::message::MessageData::tagged(
-        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
-            .get()
-            .clone(),
-        msg,
-    );
-    throw_error_core(m, msg)
 }
 
 /// `throwAttrDeclNotOfExpectedType attrName declName givenType expectedType`
