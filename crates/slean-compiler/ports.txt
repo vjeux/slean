@@ -134,9 +134,6 @@ _private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Decl.pushProj = lcnf::
 _private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Cases.pushProjs.go = lcnf::push_proj::entry_cases_push_projs_go
 _private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Code.pushProj.go = lcnf::push_proj::entry_code_push_proj_go
 Lean.Compiler.LCNF.pushProj = lcnf::push_proj::push_proj
-# pending: _private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Cases.pushProjs.go = lcnf::push_proj::entry_cases_push_projs_go
-# pending: _private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Code.pushProj.go = lcnf::push_proj::entry_code_push_proj_go
-# pending: Lean.Compiler.LCNF.pushProj = lcnf::push_proj::push_proj
 Lean.Compiler.LCNF.StructProjCases.visitDecl = lcnf::struct_proj_cases::visit_decl
 Lean.Compiler.LCNF.structProjCases._lam_0 = lcnf::struct_proj_cases::struct_proj_cases_lam_0 (via Lean.Compiler.LCNF.CompilerM)
 Lean.Compiler.LCNF.structProjCases = lcnf::struct_proj_cases::struct_proj_cases
@@ -997,7 +994,6 @@ Lean.Compiler.LCNF.instInhabitedPass._lam_0 = lcnf::pass_manager::inhabited_pass
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.840336701._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_extract_closed
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2867675980._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_specialize
 # pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.583794373._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_reuse
-# pending: Lean.Compiler.LCNF.normalizeFVarIds = lcnf::internalize::normalize_fvar_ids
 Lean.Compiler.LCNF.normalizeFVarIds = lcnf::internalize::normalize_fvar_ids
 
 # kernel: forwarded declarations nothing outside their module references (spec 040 FR33, the coordinator's Dec 10 rule)
