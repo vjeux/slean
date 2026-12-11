@@ -206,10 +206,6 @@ _private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.extractJpCase
 _private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.mkJpAlt = lcnf::simp::jp_cases::entries::mk_jp_alt_entry
 _private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.mkJmpNewArgs = lcnf::simp::jp_cases::entries::mk_jmp_new_args_entry
 _private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.mkJmpArgsAtJp = lcnf::simp::jp_cases::entries::mk_jmp_args_at_jp_entry
-Lean.Compiler.LCNF.Simp.FunDeclInfoMap.add = lcnf::simp::fun_decl_info::add
-Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addHo = lcnf::simp::fun_decl_info::add_ho
-Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addMustInline = lcnf::simp::fun_decl_info::add_must_inline
-Lean.Compiler.LCNF.Simp.FunDeclInfoMap.restore = lcnf::simp::fun_decl_info::restore
 Lean.Compiler.LCNF.Code.alphaEqv = lcnf::alpha_eqv::code_alpha_eqv_entry
 Lean.Compiler.LCNF.AlphaEqv.eqvFVar = lcnf::alpha_eqv::entries::eqv_fvar
 Lean.Compiler.LCNF.AlphaEqv.eqvType = lcnf::alpha_eqv::entries::eqv_type
