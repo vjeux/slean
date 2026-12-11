@@ -3519,6 +3519,239 @@ pub(crate) fn elab_param_info_updates_obj(
     Ok(Prod::new(b, o.into_obj()))
 }
 
+/// The overrides map of `elabParamInfoUpdates`.
+type ParamOverrides = lean_types::lean_std::data::hash_map::basic::HashMap<
+    Expr,
+    Prod<Syntax, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>,
+>;
+
+/// The dictionaries and arguments of a generic `elabParamInfoUpdates` call, the closures' first
+/// capture: `[Monad m, MonadError m, MonadLCtx m, MonadLiftT TermElabM m, params, binders,
+/// maybeParam]`.
+type EpiuCtx = LArray<Obj>;
+
+fn epiu_monad(ctx: &EpiuCtx) -> lean_types::init::prelude::Monad<Obj> {
+    lean_types::init::prelude::Monad::from_obj(ctx.get(0).cloned().expect("context"))
+}
+
+fn epiu_binders(ctx: &EpiuCtx) -> LArray<Syntax> {
+    LArray::from_obj(ctx.get(5).cloned().expect("context"))
+}
+
+/// `(binders.extract i, overrides)`, returned.
+fn epiu_return(ctx: &EpiuCtx, i: usize, overrides: ParamOverrides) -> Obj {
+    let rest = LArray::from_vec(epiu_binders(ctx).iter().skip(i).cloned().collect());
+    slean_meta::generic::monad_pure(&epiu_monad(ctx), Prod::new(rest, overrides).into_obj())
+}
+
+/// The loop of the generic `elabParamInfoUpdates` from binder `i` on, as an action of the monad.
+fn epiu_go(ctx: EpiuCtx, i: usize, overrides: ParamOverrides) -> Obj {
+    use lean_types::lean::local_context::MonadLCtxApi as _;
+    let binders = epiu_binders(&ctx);
+    if i >= binders.len() {
+        return slean_meta::generic::monad_pure(
+            &epiu_monad(&ctx),
+            Prod::new(LArray::<Syntax>::new(), overrides).into_obj(),
+        );
+    }
+    let Some((ids, bi)) = typeless_binder(&binders.get(i).cloned().expect("in bounds")) else {
+        return epiu_return(&ctx, i, overrides);
+    };
+    let monad_lctx = lean_types::lean::local_context::MonadLCtx::<Obj>::from_obj(
+        ctx.get(2).cloned().expect("context"),
+    );
+    let get_lctx = monad_lctx.get_l_ctx().clone();
+    let k = Closure::from_fn_with(
+        vec![
+            ctx.clone().into_obj(),
+            Nat::from_u64(i as u64).into_obj(),
+            overrides.into_obj(),
+            ids.into_obj(),
+            lean_types::Boxed::new(bi).into_obj(),
+        ],
+        1,
+        |caps, mut args| {
+            let ctx = EpiuCtx::from_obj(caps[0].clone());
+            let ids = LArray::<Syntax>::from_obj(caps[3].clone());
+            let lctx =
+                lean_types::lean::local_context::LocalContext::from_obj(args.pop().expect("lctx"));
+            let decls: Vec<lean_types::lean::local_context::LocalDecl> = ids
+                .iter()
+                .filter_map(|id| {
+                    lean_calls::lean::local_context::find_from_user_name_q(&lctx, &get_id(id))
+                        .get()
+                        .cloned()
+                })
+                .collect();
+            let decls = LArray::from_vec(decls);
+            let n = Nat::from_u64(decls.len() as u64);
+            let p = Closure::from_fn_with(
+                vec![ctx.get(6).cloned().expect("context")],
+                1,
+                |caps, mut args| {
+                    let decl = lean_types::lean::local_context::LocalDecl::from_obj(
+                        args.pop().expect("decl"),
+                    );
+                    Closure::cast_ref(&caps[0])
+                        .apply1(lean_calls::lean::local_context::fvar_id(&decl).into_obj())
+                },
+            );
+            let filtered = lean_calls::init::data::array::basic::filter_m::<Obj, _>(
+                epiu_monad(&ctx),
+                p.into_obj(),
+                decls,
+                &Nat::from_u64(0),
+                &n,
+            );
+            let then = Closure::from_fn_with(caps.to_vec(), 1, |caps, mut args| {
+                let ctx = EpiuCtx::from_obj(caps[0].clone());
+                let i = Nat::cast_ref(&caps[1]).to_small().expect("small index");
+                let overrides = ParamOverrides::from_obj(caps[2].clone());
+                let ids = LArray::<Syntax>::from_obj(caps[3].clone());
+                let decls = LArray::<lean_types::lean::local_context::LocalDecl>::from_obj(
+                    args.pop().expect("decls"),
+                );
+                if decls.len() != ids.len() {
+                    return epiu_return(&ctx, i, overrides);
+                }
+                epiu_inner(ctx, i, 0, decls, ids, caps[4].clone(), overrides)
+            });
+            slean_meta::generic::monad_bind(&epiu_monad(&ctx), filtered, then)
+        },
+    );
+    slean_meta::generic::monad_bind(&epiu_monad(&ctx), get_lctx, k)
+}
+
+/// `for decl in decls, id in ids do ...` of the generic `elabParamInfoUpdates`, from pair `j` on,
+/// then the rest of the binders.
+fn epiu_inner(
+    ctx: EpiuCtx,
+    i: usize,
+    j: usize,
+    decls: LArray<lean_types::lean::local_context::LocalDecl>,
+    ids: LArray<Syntax>,
+    bi: Obj,
+    overrides: ParamOverrides,
+) -> Obj {
+    use lean_types::init::prelude::MonadLiftTApi as _;
+    if j >= decls.len().min(ids.len()) {
+        return epiu_go(ctx, i + 1, overrides);
+    }
+    let decl = decls.get(j).cloned().expect("in bounds");
+    let id = ids.get(j).cloned().expect("in bounds");
+    let e = lean_calls::lean::local_context::to_expr(decl);
+    // `Term.addTermInfo' id decl.toExpr`, lifted to the monad
+    let info = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![id.clone().into_obj(), e.clone().into_obj()],
+        0,
+        |m, caps, _| {
+            lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                m,
+                Syntax::from_obj(caps[0].clone()),
+                Expr::from_obj(caps[1].clone()),
+                LOption::none(),
+                LOption::none(),
+                Name::anonymous(),
+                false,
+                false,
+            )
+            .map(|_| Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::from_obj(
+        ctx.get(3).cloned().expect("context"),
+    );
+    let lifted = Closure::cast_ref(lift.monad_lift()).apply2(Obj::boxed(0), info.into_obj());
+    let k = Closure::from_fn_with(
+        vec![
+            ctx.clone().into_obj(),
+            Nat::from_u64(i as u64).into_obj(),
+            Nat::from_u64(j as u64).into_obj(),
+            decls.into_obj(),
+            ids.into_obj(),
+            bi,
+            overrides.into_obj(),
+            id.into_obj(),
+            e.into_obj(),
+        ],
+        1,
+        |caps, _| {
+            use lean_containers::hash_map::HashMapExt;
+            let ctx = EpiuCtx::from_obj(caps[0].clone());
+            let i = Nat::cast_ref(&caps[1]).to_small().expect("small index");
+            let j = Nat::cast_ref(&caps[2]).to_small().expect("small index");
+            let id = Syntax::from_obj(caps[7].clone());
+            let e = Expr::from_obj(caps[8].clone());
+            let params = LArray::<Expr>::from_obj(ctx.get(4).cloned().expect("context"));
+            if !params.iter().any(|p| lean_calls::lean::expr::eqv(p, &e)) {
+                use lean_types::init::data::format::basic::{Format, FormatApi};
+                let msg = cat(
+                    text(
+                        "Only parameters appearing in the declaration header may have their binders kinds be overridden",
+                    ),
+                    lean_calls::lean::message::hint_prime(lean_calls::lean::message::of_format(
+                        Format::text(LString::new(
+                            "If this is not intended to be an override, use a binder with a type: for example, `(x : _)`",
+                        )),
+                    )),
+                );
+                return lean_calls::lean::exception::throw_error_at::<Obj>(
+                    epiu_monad(&ctx),
+                    lean_types::lean::exception::MonadError::from_obj(
+                        ctx.get(1).cloned().expect("context"),
+                    ),
+                    id,
+                    msg,
+                );
+            }
+            let bi = caps[5].clone();
+            let overrides = ParamOverrides::from_obj(caps[6].clone()).insert(
+                e,
+                Prod::new(
+                    id,
+                    lean_types::Boxed::<lean_types::lean::expr::BinderInfo>::from_obj(bi.clone()),
+                ),
+            );
+            epiu_inner(
+                ctx,
+                i,
+                j + 1,
+                LArray::from_obj(caps[3].clone()),
+                LArray::from_obj(caps[4].clone()),
+                bi,
+                overrides,
+            )
+        },
+    );
+    slean_meta::generic::monad_bind(&epiu_monad(&ctx), lifted, k)
+}
+
+/// `elabParamInfoUpdates params binders maybeParam` as an entry, generic in the monad (its
+/// `Monad`, `MonadError`, `MonadLCtx` and `MonadLiftT TermElabM` dictionaries): the action that
+/// runs the loop through the dictionaries.
+pub fn elab_param_info_updates_entry(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_monad_error: lean_types::lean::exception::MonadError<Obj>,
+    inst_monad_lctx: lean_types::lean::local_context::MonadLCtx<Obj>,
+    inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    params: LArray<Expr>,
+    binders: LArray<Syntax>,
+    maybe_param: Obj,
+) -> Obj {
+    let ctx = LArray::from_vec(vec![
+        inst_monad.into_obj(),
+        inst_monad_error.into_obj(),
+        inst_monad_lctx.into_obj(),
+        inst_lift.into_obj(),
+        params.into_obj(),
+        binders.into_obj(),
+        maybe_param,
+    ]);
+    use lean_containers::hash_map::HashMapExt;
+    epiu_go(ctx, 0, ParamOverrides::empty())
+}
+
 /// `accLevel u r rOffset typeLMVarIds`: the constraints of `u ≤ ?r + rOffset` on the state, or the
 /// message of an inconsistent one (offsets are small: they fit an `i64`).
 fn acc_level(

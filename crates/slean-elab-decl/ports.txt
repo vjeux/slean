@@ -19,6 +19,7 @@ Lean.Elab.Term.collectPatternVars = pattern_var::collect_pattern_vars
 Lean.Elab.Term.getPatternVars = pattern_var::get_pattern_vars
 Lean.Elab.Term.getPatternsVars = pattern_var::get_patterns_vars
 Lean.Elab.Term.getPatternVarNames = pattern_var::get_pattern_var_names
+# pending (batch off until the landing gate): Lean.Elab.Command.elabParamInfoUpdates = mutual_inductive::elab_param_info_updates_entry
 Lean.Elab.Command.mkInductiveView = mutual_inductive::mk_inductive_view
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkUnsafe = mutual_inductive::check_unsafe
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkClass = mutual_inductive::check_class

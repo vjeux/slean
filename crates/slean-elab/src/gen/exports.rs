@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dae70c867f351af9
+//! ports.txt fingerprint: 6e1ed804d97bf645
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -9782,6 +9782,18 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.Basic.2854690999._hygCtx._hyg.4" = crate::options_startup::init_fn_diagnostics_threshold_proof_size {
         fn l___private_Lean_Elab_PreDefinition_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_PreDefinition_Basic_2854690999____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_structural_basic_pending;
+    port "Lean.Elab.Structural.Positions.groupAndSort" = crate::pre_definition::structural::basic::positions_group_and_sort {
+        fn l_Lean_Elab_Structural_Positions_groupAndSort(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::LArray<lean_obj::Obj>, x6: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>;
+        red_arg l_Lean_Elab_Structural_Positions_groupAndSort___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.Elab.Structural.Positions.mapMwith" = crate::pre_definition::structural::basic::positions_map_m_with {
+        fn l_Lean_Elab_Structural_Positions_mapMwith(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x6: lean_obj::Obj, x7: lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>, x8: lean_obj::LArray<lean_obj::Obj>, x9: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Structural_Positions_mapMwith___redArg(x4, x5, x6, x7, x8, x9);
     }
 }
 

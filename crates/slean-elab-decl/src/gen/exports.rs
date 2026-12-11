@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 92b99ecc4d2649b1
+//! ports.txt fingerprint: 130b8e1258abdbcc
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -1048,6 +1048,10 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_elab_mutualinductive_pending;
+    port "Lean.Elab.Command.elabParamInfoUpdates" = crate::mutual_inductive::elab_param_info_updates_entry {
+        fn l_Lean_Elab_Command_elabParamInfoUpdates(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::local_context::MonadLCtx<lean_obj::Obj>, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::LArray<lean_types::lean::expr::Expr>, x6: lean_obj::LArray<lean_types::init::prelude::Syntax>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_elabParamInfoUpdates___redArg(x1, x2, x3, x4, x5, x6, x7);
+    }
     port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualInductive.3550478639._hygCtx._hyg.4" = crate::options_startup::init_fn_inductive_auto_promote_indices {
         fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_MutualInductive_3550478639____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
     }
