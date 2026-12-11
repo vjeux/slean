@@ -209,49 +209,10 @@ fn log_info_or_error(m: &mut lean_types::monad::CommandM<'_>, msg: MessageData) 
 /// `logException ex` in a monad at or above `CoreM` (Lean source: src/Lean/Exception.lean): an
 /// error at its reference; an internal exception other than an abort or an interrupt as
 /// "internal exception: <name>" at the current reference. Added by elab-decl (for `withLogging`
-/// at `TermElabM` in MutualDef's port).
-pub fn log_exception<'a, H: TraceM<'a>>(
+/// at `TermElabM` in MutualDef's port); runtime's shared port (`slean_core::rt::log`).
+pub fn log_exception<'a, H: slean_core::rt::log::LogM<'a>>(
     h: &mut H,
     ex: lean_types::lean::exception::Exception,
 ) -> Res<()> {
-    use lean_types::lean::exception::ExceptionView;
-    use slean_core::rt::CoreOps as _;
-    match ex.view() {
-        ExceptionView::Error { r#ref, msg } => {
-            let (r, msg) = (r#ref.clone(), msg.clone());
-            log_at(h, &r, msg, MessageSeverity::Error, false)
-        }
-        ExceptionView::Internal { id, .. } => {
-            let id = id.clone();
-            if lean_calls::lean::elab::exception::is_abort_exception_id(&id)
-                || lean_obj::Nat::cast_ref(id.as_obj())
-                    == lean_obj::Nat::cast_ref(
-                        lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
-                            .get()
-                            .as_obj(),
-                    )
-            {
-                return Ok(());
-            }
-            let r = h.trace_core().ref_();
-            let n = lean_calls::lean::internal_exception_id::get_name(&id).map_err(|e| {
-                lean_types::lean::exception::Exception::error(
-                    r.clone(),
-                    lean_calls::lean::message::string_to_message_data(
-                        lean_calls::init::system::io_error::to_string(e),
-                    ),
-                )
-            })?;
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(LString::new(
-                        "internal exception: ",
-                    )),
-                    lean_calls::lean::message::of_name(n),
-                ),
-                lean_calls::lean::message::string_to_message_data(LString::new("")),
-            );
-            log_at(h, &r, msg, MessageSeverity::Error, false)
-        }
-    }
+    slean_core::rt::log::log_exception(h, &ex)
 }
