@@ -971,9 +971,11 @@ pub fn init_fn_tagged_return_attr()
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     lean_calls::lean::attributes::register_tag_attribute(
         TAGGED_RETURN.get().clone(),
-        lean_obj::LString::new("mark extern definition to always return tagged values"),
-        tagged_return_attr_validate().into_obj(),
-        tagged_return_attr_name(),
+        crate::shared(lean_obj::LString::new(
+            "mark extern definition to always return tagged values",
+        )),
+        crate::shared(tagged_return_attr_validate().into_obj()),
+        crate::shared(tagged_return_attr_name()),
         AttributeApplicationTime::AfterTypeChecking as u8,
         AsyncMode::main_only(),
         false,

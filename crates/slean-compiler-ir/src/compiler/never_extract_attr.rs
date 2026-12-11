@@ -61,10 +61,10 @@ slean_core::static_name! {
 pub fn init_fn() -> Result<TagAttribute, IoError> {
     lean_calls::lean::attributes::register_tag_attribute(
         NEVER_EXTRACT.get().clone(),
-        LString::new(
+        crate::shared(LString::new(
             "instruct the compiler that function applications using the tagged declaration should not be extracted when they are closed terms, nor common subexpression should be performed. This is useful for declarations that have implicit effects.",
-        ),
-        init_fn_validate().into_obj(),
+        )),
+        crate::shared(init_fn_validate().into_obj()),
         LEAN_NEVER_EXTRACT_ATTR.get().clone(),
         AttributeApplicationTime::AfterTypeChecking as u8,
         AsyncMode::main_only(),

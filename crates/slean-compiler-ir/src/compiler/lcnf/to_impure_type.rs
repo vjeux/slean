@@ -367,10 +367,10 @@ fn private_ext_name(n: &str) -> Name {
 fn mk_map_ext(n: &str, export: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
-        private_ext_name(n),
+        crate::shared(private_ext_name(n)),
         AsyncMode::sync(),
         false,
-        export,
+        crate::shared(export),
     )
     .map(lean_obj::Value::into_obj)
 }

@@ -257,7 +257,7 @@ pub(crate) fn hygienic_private_name(module: &[&str], name: &[&str], ctx: u64, hy
     n = Name::num(n, Nat::from_u64(ctx));
     n = Name::str(n, LString::new("_hygCtx"));
     n = Name::str(n, LString::new("_hyg"));
-    Name::num(n, Nat::from_u64(hyg))
+    shared(Name::num(n, Nat::from_u64(hyg)))
 }
 
 /// A `builtin_initialize registerTraceClass `<class> (inherited := …)` block's `initFn`: `ref :=
@@ -273,8 +273,16 @@ pub(crate) fn register_trace_class_init(
     name.push("initFn");
     let r = hygienic_private_name(module, &name, ctx, 2);
     lean_calls::lean::util::trace::register_trace_class(
-        slean_core::rt::names::name(class),
+        shared(slean_core::rt::names::name(class)),
         inherited,
         r,
     )
+}
+
+/// The value with its object graph multi-threaded (`lean_obj::Shared`). An `initFn` passes such
+/// values to registrations that keep them in global registries every thread reads, as the
+/// originals' closed terms (persistent objects) are; a fresh object's non-atomic counts would
+/// race there.
+pub(crate) fn shared<T: lean_obj::Value>(v: T) -> T {
+    lean_obj::Shared::new(v).into_inner()
 }

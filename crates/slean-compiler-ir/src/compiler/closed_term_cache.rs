@@ -79,8 +79,8 @@ pub fn init_fn() -> Result<EnvExtension<ClosedTermCache>, lean_types::init::syst
         List::nil(),
     );
     lean_calls::lean::environment::register_env_extension::<ClosedTermCache>(
-        init_fn_mk_initial(empty.into_obj()).into_obj(),
-        LOption::some(init_fn_replay().into_obj()),
+        crate::shared(init_fn_mk_initial(empty.into_obj()).into_obj()),
+        crate::shared(LOption::some(init_fn_replay().into_obj())),
         AsyncMode::sync(),
         LEAN_CLOSED_TERM_CACHE_EXT.get().clone(),
         false,

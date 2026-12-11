@@ -118,7 +118,7 @@ pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
         false,
         init_fn_filter_export(0).into_obj(),
     );
-    lean_calls::lean::attributes::register_parametric_attribute(r#impl)
+    lean_calls::lean::attributes::register_parametric_attribute(crate::shared(r#impl))
 }
 
 /// `initFn`'s `getParam`: the attribute's identifier, a valid C++ name.

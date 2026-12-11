@@ -207,8 +207,8 @@ pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error
         false,
     );
     lean_calls::lean::env_extension::register_simple_persistent_env_extension(
-        &name_set_inhabited(),
-        descr,
+        &crate::shared(name_set_inhabited()),
+        crate::shared(descr),
     )
 }
 

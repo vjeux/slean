@@ -501,8 +501,8 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     );
     let empty = PersistentHashMap::<Name, Decl>::empty().into_obj();
     lean_calls::lean::env_extension::register_simple_persistent_env_extension(
-        &Inhabited::mk(empty),
-        descr,
+        &crate::shared(Inhabited::mk(empty)),
+        crate::shared(descr),
     )
 }
 

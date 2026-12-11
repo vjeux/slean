@@ -860,10 +860,10 @@ pub fn init_fn_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
         List::nil(),
     );
     lean_calls::lean::environment::register_env_extension::<SimpleGroundExtState>(
-        simple_ground_decl_ext_mk_initial(empty.into_obj()).into_obj(),
-        LOption::some(simple_ground_decl_ext_replay().into_obj()),
+        crate::shared(simple_ground_decl_ext_mk_initial(empty.into_obj()).into_obj()),
+        crate::shared(LOption::some(simple_ground_decl_ext_replay().into_obj())),
         AsyncMode::sync(),
-        private_name(),
+        crate::shared(private_name()),
         false,
         false,
     )
