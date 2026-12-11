@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c734e9e17d29bf28
+//! ports.txt fingerprint: 4e7fe2bc50a0fd38
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6404,6 +6404,30 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_sym_alphasharecommon_pending;
     global l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_dummy = crate::alpha_share_common_safe::dummy;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_attr_pending;
+    port "Lean.Meta.Sym.Simp.registerSymSimpAttr" = crate::simp::attr::entry_register_sym_simp_attr {
+        fn l_Lean_Meta_Sym_Simp_registerSymSimpAttr(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_types::init::prelude::Name, x3: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Simp_registerSymSimpAttr___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_theorems_pending;
+    port "Lean.Meta.Sym.Simp.mkSymSimpExt" = crate::simp::theorems::entry_mk_sym_simp_ext {
+        fn l_Lean_Meta_Sym_Simp_mkSymSimpExt(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Simp_mkSymSimpExt___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.mkSymSimpExt._lam_0" = crate::simp::theorems::entry_mk_sym_simp_ext_lam_0 {
+        fn l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.mkSymSimpExt._lam_1" = crate::simp::theorems::entry_mk_sym_simp_ext_lam_1 {
+        fn l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__1___boxed;
+    }
 }
 
 lean_obj::export! {
