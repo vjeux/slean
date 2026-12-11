@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 43752044d63cda8a
+//! ports.txt fingerprint: 3f7a914f60caf4c8
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1149,8 +1149,6 @@ lean_obj::export! {
         l_Lean_Environment_mainModule___boxed(O) -> O; // Lean.Environment.mainModule (boxed)
         l_Lean_Environment_markRecordingStart(O) -> O; // Lean.Environment.markRecordingStart def (Object) : Object
         l_Lean_Environment_raiseRecordingConstGen(O, O) -> O; // Lean.Environment.raiseRecordingConstGen def (Object, TObject) : Object
-        l_Lean_Environment_replayConsts(O, O, O, u8) -> O; // Lean.Environment.replayConsts def (Object, Object, Object, UInt8, Void) : Object
-        l_Lean_Environment_replayConsts___boxed(O, O, O, O, O) -> O; // Lean.Environment.replayConsts (boxed)
         l_Lean_Environment_setExporting(O, u8) -> O; // Lean.Environment.setExporting def (Object, UInt8) : Object
         l_Lean_Environment_setExporting___boxed(O, O) -> O; // Lean.Environment.setExporting (boxed)
         l_Lean_Environment_setRecordingDeps(O, u8) -> O; // Lean.Environment.setRecordingDeps def (Object, UInt8) : Object
@@ -1833,6 +1831,10 @@ lean_obj::export! {
     port "_private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel" = crate::environment::replay_kernel_port {
         fn l___private_Lean_Environment_0__Lean_Environment_replayConsts_replayKernel(x0: bool, x1: &lean_types::lean::environment::KernelEnvironment, x2: &lean_types::lean::environment::KernelEnvironment, x3: &lean_obj::LArray<lean_types::lean::environment::EnvExtension<lean_obj::Obj>>, x4: lean_types::List<lean_types::lean::environment::AsyncConst>, x5: lean_types::lean::environment::KernelEnvironment) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_types::lean::environment::KernelEnvironment>;
         boxed l___private_Lean_Environment_0__Lean_Environment_replayConsts_replayKernel___boxed;
+    }
+    port "Lean.Environment.replayConsts" = crate::environment::replay_consts {
+        fn l_Lean_Environment_replayConsts(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::lean::environment::LeanEnvironment, x3: bool, x4: void) -> lean_types::lean::environment::LeanEnvironment;
+        boxed l_Lean_Environment_replayConsts___boxed;
     }
     port "Lean.instOrdOLeanLevel.ord" = crate::environment::inst_ord_olean_level_ord {
         fn l_Lean_instOrdOLeanLevel_ord(x0: u8 as lean_types::lean::environment::OLeanLevel, x1: u8 as lean_types::lean::environment::OLeanLevel) -> u8 as lean_types::init::data::ord::basic::Ordering;

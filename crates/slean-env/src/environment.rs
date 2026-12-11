@@ -3420,3 +3420,92 @@ pub fn replay_kernel_port(
     }
     Except::ok(kenv)
 }
+
+// ----- `Environment.replayConsts` (Lean source: src/Lean/Environment.lean) -----
+
+lean_obj::import! {
+    pap fn rcs_lam_0_pap(consts: Obj) -> Closure = "l_Lean_Environment_replayConsts___lam__0" / 2;
+    pap fn rcs_lam_3_pap(
+        skip: Obj,
+        exts: Obj,
+        consts: Obj,
+        new_checked: Obj,
+        prio: Obj,
+        old_checked: Obj,
+    ) -> Closure = "l_Lean_Environment_replayConsts___lam__3___boxed" / 7;
+}
+
+/// The constants `new` added over `old`, oldest first (`revList.take (new.size - old.size)
+/// |>.reverse`).
+fn rcs_new_consts(old: &AsyncConsts, new: &AsyncConsts) -> Vec<AsyncConst> {
+    let k = match (new.size().to_u64(), old.size().to_u64()) {
+        (Some(n), Some(o)) => n.saturating_sub(o) as usize,
+        _ => 0,
+    };
+    let mut v: Vec<AsyncConst> = new.rev_list().iter().take(k).cloned().collect();
+    v.reverse();
+    v
+}
+
+/// `Environment.replayConsts dest oldEnv newEnv skipExisting`: the constants `newEnv` added over
+/// `oldEnv` added to `dest` (unless present, with `skipExisting`), its kernel environment
+/// replayed (a task over the three kernel environments, its closures the compiled lambdas') and
+/// the private ones recorded as realizations.
+pub fn replay_consts(
+    dest: LeanEnvironment,
+    old: LeanEnvironment,
+    new: LeanEnvironment,
+    skip_existing: bool,
+) -> LeanEnvironment {
+    let new_private = rcs_new_consts(
+        old.async_consts_map().private(),
+        new.async_consts_map().private(),
+    );
+    let new_public = rcs_new_consts(
+        old.async_consts_map().public(),
+        new.async_consts_map().public(),
+    );
+    let exts = env_extensions_ref().get();
+    let add_all = |init: AsyncConsts, cs: &[AsyncConst]| -> AsyncConsts {
+        cs.iter().fold(init, |acc, c| {
+            if skip_existing
+                && async_consts_find_q(&acc, c.const_info().name())
+                    .get()
+                    .is_some()
+            {
+                acc
+            } else {
+                async_consts_add(acc, c.clone())
+            }
+        })
+    };
+    let private = add_all(dest.async_consts_map().private().clone(), &new_private);
+    let public = add_all(dest.async_consts_map().public().clone(), &new_public);
+    let consts = List::from_vec(new_private).into_obj();
+    let checked = task_bind_core_e(
+        dest.checked().clone().into_obj(),
+        rcs_lam_3_pap(
+            Obj::boxed(skip_existing as usize),
+            exts,
+            consts.clone(),
+            new.checked().clone().into_obj(),
+            Obj::boxed(0),
+            old.checked().clone().into_obj(),
+        )
+        .into_obj(),
+        0,
+        1,
+        0,
+    );
+    let all = task_map_core_e(
+        rcs_lam_0_pap(consts).into_obj(),
+        dest.all_realizations().clone().into_obj(),
+        0,
+        1,
+        0,
+    );
+    let map = lean_types::lean::environment::VisibilityMap::<AsyncConsts>::mk(private, public);
+    dest.with_async_consts_map(map)
+        .with_checked(Task::from_obj(checked))
+        .with_all_realizations(Task::from_obj(all))
+}
