@@ -1,0 +1,5 @@
+{"module": "Lake.Build.Fetch", "symbols": [
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.Build.Fetch","form":"init","modules":6,"references":6,"symbol":"initialize_Lake_Build_Fetch"},
+{"boxed":"l_Lake_ModuleFacet_fetch___redArg___boxed","by_library":{"Lake":4},"decl":"Lake.ModuleFacet.fetch._redArg","form":"call","modules":2,"references":4,"symbol":"l_Lake_ModuleFacet_fetch___redArg"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.buildCycleError","form":"call","modules":1,"references":1,"symbol":"l_Lake_buildCycleError"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.Renaming", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Renaming","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_Renaming"},
+{"boxed":"l_Lean_Compiler_LCNF_Code_applyRenaming___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Code.applyRenaming","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Code_applyRenaming"}
+]}

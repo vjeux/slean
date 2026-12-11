@@ -1,0 +1,4 @@
+{"module": "Lean.Util.SafeExponentiation", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Util.SafeExponentiation","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Util_SafeExponentiation"},
+{"boxed":"l_Lean_checkExponent___boxed","by_library":{"Lean":8,"Mathlib":1},"decl":"Lean.checkExponent","form":"call","modules":7,"references":9,"symbol":"l_Lean_checkExponent"}
+]}

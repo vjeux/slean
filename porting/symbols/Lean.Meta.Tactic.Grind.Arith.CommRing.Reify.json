@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.CommRing.Reify", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Tactic.Grind.Arith.CommRing.Reify","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify"},
+{"boxed":"l_Lean_Meta_Grind_Arith_CommRing_ncreify_x3f___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Arith.CommRing.ncreify?","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_ncreify_x3f"},
+{"boxed":"l_Lean_Meta_Grind_Arith_CommRing_ncsreify_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.CommRing.ncsreify?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_ncsreify_x3f"},
+{"boxed":"l_Lean_Meta_Grind_Arith_CommRing_reify_x3f___boxed","by_library":{"Lean":9},"decl":"Lean.Meta.Grind.Arith.CommRing.reify?","form":"call","modules":4,"references":9,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_reify_x3f"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Grind.Arith.CommRing.reify?._boxed","form":"closure","modules":2,"references":6,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_reify_x3f___boxed"},
+{"boxed":"l_Lean_Meta_Grind_Arith_CommRing_sreify_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.CommRing.sreify?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_sreify_x3f"}
+]}

@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Sym.Canon", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Canon","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Sym_Canon"},
+{"boxed":"l_Lean_Meta_Sym_Canon_isSupport___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Canon.isSupport","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Canon_isSupport"},
+{"boxed":"l_Lean_Meta_Sym_Canon_normNumLit_x3f___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Canon.normNumLit?","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Sym_Canon_normNumLit_x3f"},
+{"boxed":"l_Lean_Meta_Sym_canon___boxed","by_library":{"Lean":106},"decl":"Lean.Meta.Sym.canon","form":"call","modules":20,"references":106,"symbol":"l_Lean_Meta_Sym_canon"}
+]}

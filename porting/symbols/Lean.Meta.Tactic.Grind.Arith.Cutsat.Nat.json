@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_assertNatCast___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.assertNatCast","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_assertNatCast"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_assertNonneg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.assertNonneg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_assertNonneg"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_isNatTerm___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Grind.Arith.Cutsat.isNatTerm._redArg","form":"call","modules":1,"references":5,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_isNatTerm___redArg"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_mkNatVar___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Grind.Arith.Cutsat.mkNatVar","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_mkNatVar"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_natToInt___boxed","by_library":{"Lean":9},"decl":"Lean.Meta.Grind.Arith.Cutsat.natToInt","form":"call","modules":4,"references":9,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_natToInt"}
+]}

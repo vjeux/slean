@@ -1,0 +1,5 @@
+{"module": "Lean.Data.PersistentHashSet", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"ImportGraph":1,"Lean":3},"decl":"Lean.Data.PersistentHashSet","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Data_PersistentHashSet"},
+{"boxed":"l_Lean_PersistentHashSet_forIn___redArg___boxed","by_library":{"ImportGraph":1},"decl":"Lean.PersistentHashSet.forIn._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_PersistentHashSet_forIn___redArg"},
+{"boxed":null,"by_library":{"Aesop":1},"decl":"Lean.PersistentHashSet.toList._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_PersistentHashSet_toList___redArg"}
+]}
