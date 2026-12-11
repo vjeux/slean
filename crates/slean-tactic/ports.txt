@@ -1056,3 +1056,4 @@ _private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic
 _private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2 = meta_startup::elim_info_attr_erase (via Lean.Core.CoreM)
 _private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2 = meta_startup::init_fn_induction_eliminator_attr
 _private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2 = meta_startup::init_fn_cases_eliminator_attr
+_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1076155456._hygCtx._hyg.2 = meta_startup::init_fn_norm_cast_ext
