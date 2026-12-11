@@ -3176,7 +3176,7 @@ pub fn elab_reduce(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         true,
         false,
     );
-    let cfg = lean_calls::lean::elab::builtin_command::elab_reduce_config(m, cfg_stx, init, true)?;
+    let cfg = elab_reduce_config(m, cfg_stx, init, true)?;
     elab_reduce_go(m, tk, term, cfg)
 }
 
@@ -3292,4 +3292,45 @@ fn elab_reduce_go(
         run.into_obj(),
     )?;
     Ok(())
+}
+
+use lean_types::init::meta_types::ReduceConfig;
+
+/// `elabReduceConfig cfg init logExceptions` (`declare_command_config_elab elabReduceConfig
+/// Command.ReduceConfig`, src/Lean/Elab/ConfigEval/Builtins.lean): `#reduce`'s configuration
+/// elaborated by the shared configuration engine under `Command.liftTermElabM`.
+pub fn elab_reduce_config(
+    m: &mut CommandM<'_>,
+    cfg: Syntax,
+    init: ReduceConfig,
+    log_exceptions: bool,
+) -> CommandResult<ReduceConfig> {
+    let cfg = lean_obj::Shared::new(cfg);
+    let init = lean_obj::Shared::new(init);
+    let x = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |t, _args| {
+            let c = t.inner_mut().inner_mut();
+            crate::config_eval::engine::elab_config(
+                c,
+                &<ReduceConfig as lean_types::derive_config::LeanConfigTy>::TY,
+                &crate::config_eval::engine::View::default(),
+                cfg.get().clone(),
+                init.get().clone().into_obj(),
+                log_exceptions,
+            )
+            .map_err(|e| e.into_obj())
+        },
+    );
+    crate::command::lift_term_elab_m(m, x.into_obj()).map(ReduceConfig::from_obj)
+}
+
+/// `elabReduceConfig`.
+pub fn entry_elab_reduce_config(
+    m: &mut CommandM<'_>,
+    cfg: Syntax,
+    init: ReduceConfig,
+    log_exceptions: bool,
+) -> CommandResult<ReduceConfig> {
+    elab_reduce_config(m, cfg, init, log_exceptions)
 }
