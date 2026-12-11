@@ -20,6 +20,7 @@ pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
 
+pub mod attr_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod options_startup;
