@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dae417e4ae59cfda
+//! ports.txt fingerprint: 4fa3400d712aa4c6
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13533,6 +13533,20 @@ lean_obj::export! {
         fn l_Lean_PersistentHashSet_forIn(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::BEq<lean_obj::Obj>, x4: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_types::init::prelude::Monad<lean_obj::Obj>, x6: &lean_types::lean::data::persistent_hash_set::PersistentHashSet<lean_obj::Obj>, x7: lean_obj::Obj, x8: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_PersistentHashSet_forIn___boxed;
         red_arg l_Lean_PersistentHashSet_forIn___redArg(x5, x6 borrowed, x7, x8) boxed l_Lean_PersistentHashSet_forIn___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_data_sset_pending;
+    port "Lean.SSet.instInhabited" = crate::data::s_set::inst_inhabited {
+        fn l_Lean_SSet_instInhabited(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        boxed l_Lean_SSet_instInhabited___boxed;
+        red_arg l_Lean_SSet_instInhabited___redArg(void) boxed l_Lean_SSet_instInhabited___redArg___boxed;
+    }
+    port "Lean.SSet.instInhabited._aux_1" = crate::data::s_set::inst_inhabited_aux_1 {
+        fn l_Lean_SSet_instInhabited___aux__1(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_Lean_SSet_instInhabited___aux__1___boxed;
+        red_arg l_Lean_SSet_instInhabited___aux__1___redArg(void) boxed l_Lean_SSet_instInhabited___aux__1___redArg___boxed;
     }
 }
 
