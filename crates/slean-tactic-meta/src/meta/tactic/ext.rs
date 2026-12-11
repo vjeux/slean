@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `Lean.Meta.Tactic.Ext` (Lean/Meta/Tactic/Ext.lean): the `@[ext]`
 //! theorem store.
 //!
-//! The extension's `addEntry` (a lambda of its initializer), the derived instances and the
-//! monad-generic `ExtTheorems.erase` stay compiled.
+//! The extension's `addEntry` (a lambda of its initializer) and the derived instances stay
+//! compiled; the monad-generic `ExtTheorems.erase` runs the binds compiled Lean does.
 
 use lean_containers::phash_set::PersistentHashSetExt as _;
 use lean_obj::{LArray, Obj, Value};
@@ -93,6 +93,39 @@ pub fn is_ext_theorem(c: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     Ok(ext_theorems_contains(&ext_state(c.env()), decl_name))
 }
 
+/// `ExtTheorems.erase d declName` at any monad (`[Monad m] [MonadError m]`): `d` without the
+/// `[ext]` theorem `declName`, failing when `d` does not contain it (the binds compiled Lean
+/// runs: `throwError msg >>= fun _ => pure (d.eraseCore declName)` then).
+pub fn ext_theorems_erase(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    d: lean_types::lean::meta::tactic::ext::ExtTheorems,
+    decl_name: lean_types::init::prelude::Name,
+) -> lean_obj::Obj {
+    use lean_obj::{Obj, Value};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::meta::tactic::ext::ExtTheorems;
+    use slean_tactic::generic::Monad;
+    let m = Monad(monad.clone());
+    if lean_calls::lean::meta::tactic::ext::contains(&d, decl_name.clone()) {
+        return m.pure(lean_calls::lean::meta::tactic::ext::erase_core(d, decl_name).into_obj());
+    }
+    let msg = slean_core::m!(
+        "Cannot erase `[ext]` attribute from `",
+        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+        "`: It does not have this attribute"
+    );
+    let thrown = lean_calls::lean::exception::throw_error::<Obj>(monad.clone(), error, msg);
+    let caps = vec![monad.into_obj(), d.into_obj(), decl_name.into_obj()];
+    m.bind_with(thrown, caps, |c, _| {
+        let m = Monad(lean_types::init::prelude::Monad::from_obj(c[0].clone()));
+        let d = ExtTheorems::from_obj(c[1].clone());
+        let erased =
+            lean_calls::lean::meta::tactic::ext::erase_core(d, Name::cast_ref(&c[2]).clone());
+        m.pure(erased.into_obj())
+    })
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
@@ -111,5 +144,14 @@ pub mod exports {
 
     pub fn is_ext_theorem(c: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
         super::is_ext_theorem(c, &decl_name)
+    }
+
+    pub fn ext_theorems_erase(
+        monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+        error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+        d: ExtTheorems,
+        decl_name: Name,
+    ) -> lean_obj::Obj {
+        super::ext_theorems_erase(monad, error, d, decl_name)
     }
 }

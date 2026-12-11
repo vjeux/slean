@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c8688882905daf4a
+//! ports.txt fingerprint: eb70b01467395b6c
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -114,8 +114,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic] meta [];
     forward [
-        l_Lean_Elab_Tactic_classical(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.classical def (Erased, Erased, Object, Object, TObject, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_classical___redArg(O, O, O, O, O) -> O; // Lean.Elab.Tactic.classical._redArg def (Object, Object, TObject, TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -123,6 +121,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.evalClassical" = crate::elab::tactic::classical::exports::eval_classical {
         fn l_Lean_Elab_Tactic_evalClassical(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalClassical___boxed;
+    }
+    port "Lean.Elab.Tactic.classical" = crate::elab::tactic::classical::exports::classical {
+        fn l_Lean_Elab_Tactic_classical(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Tactic_classical___redArg(x2, x3, x4, x5, x6);
     }
 }
 
@@ -190,8 +192,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_elabImpossibleConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabImpossibleConfig (boxed)
         l_Lean_Elab_Tactic_elabImpossibleConfig___redArg(O, u8, u8, O, O, O) -> O; // Lean.Elab.Tactic.elabImpossibleConfig._redArg def (TObject, UInt8, UInt8, @& Object, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_elabImpossibleConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabImpossibleConfig._redArg (boxed)
-        l_Lean_Elab_Tactic_evalImpossible(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.evalImpossible def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_evalImpossible___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.evalImpossible (boxed)
     ];
     aliases [];
     globals [l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig];
@@ -199,6 +199,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.mkImpossibleNegType" = crate::elab::tactic::impossible::exports::mk_impossible_neg_type {
         fn l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_mkImpossibleNegType(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_mkImpossibleNegType___boxed;
+    }
+    port "Lean.Elab.Tactic.evalImpossible" = crate::elab::tactic::impossible::exports::eval_impossible {
+        fn l_Lean_Elab_Tactic_evalImpossible(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_evalImpossible___boxed;
     }
 }
 
@@ -399,8 +403,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Lean_Elab_Command] meta [];
     forward [
-        l_Lean_Elab_Command_elabSimprocPatternBuiltin(O, O, O) -> O; // Lean.Elab.Command.elabSimprocPatternBuiltin def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabSimprocPatternBuiltin___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabSimprocPatternBuiltin (boxed)
     ];
     aliases [];
     globals [];
@@ -420,6 +422,10 @@ lean_obj::export! {
     port "Lean.Elab.elabSimprocPattern" = crate::elab::tactic::simproc::exports::elab_simproc_pattern {
         fn l_Lean_Elab_elabSimprocPattern(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_elabSimprocPattern___boxed;
+    }
+    port "Lean.Elab.Command.elabSimprocPatternBuiltin" = crate::elab::tactic::simproc::exports::command_elab_simproc_pattern_builtin {
+        fn l_Lean_Elab_Command_elabSimprocPatternBuiltin(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabSimprocPatternBuiltin___boxed;
     }
 }
 
@@ -1473,8 +1479,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Array_InsertionSort, runtime_initialize_Lean_Meta_DiscrTree] meta [];
     forward [
-        l_Lean_Meta_Ext_ExtTheorems_erase(O, O, O, O, O) -> O; // Lean.Meta.Ext.ExtTheorems.erase def (Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_Meta_Ext_ExtTheorems_erase___redArg(O, O, O, O) -> O; // Lean.Meta.Ext.ExtTheorems.erase._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_Meta_Ext_instBEqExtTheorem_beq(O, O) -> u8; // Lean.Meta.Ext.instBEqExtTheorem.beq def (@& Object, @& Object) : UInt8
         l_Lean_Meta_Ext_instBEqExtTheorem_beq___boxed(O, O) -> O; // Lean.Meta.Ext.instBEqExtTheorem.beq (boxed)
         l_Lean_Meta_Ext_instHashableExtTheorem_hash(O) -> u64; // Lean.Meta.Ext.instHashableExtTheorem.hash def (@& Object) : UInt64
@@ -1501,6 +1505,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Ext_isExtTheorem(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Ext_isExtTheorem___boxed;
         red_arg l_Lean_Meta_Ext_isExtTheorem___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Ext_isExtTheorem___redArg___boxed;
+    }
+    port "Lean.Meta.Ext.ExtTheorems.erase" = crate::meta::tactic::ext::exports::ext_theorems_erase {
+        fn l_Lean_Meta_Ext_ExtTheorems_erase(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::meta::tactic::ext::ExtTheorems, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Ext_ExtTheorems_erase___redArg(x1, x2, x3, x4);
     }
 }
 

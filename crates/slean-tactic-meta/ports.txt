@@ -281,3 +281,7 @@ Lean.Elab.Tactic.Try.observing = elab::tactic::r#try::exports::observing
 Lean.Elab.Tactic.Try.withOriginalHeartbeats = elab::tactic::r#try::exports::with_original_heartbeats
 Lean.Elab.Tactic.Try.evalTryTraceWith = elab::tactic::r#try::exports::eval_try_trace_with
 Lean.Elab.Tactic.elabTryConfig = elab::tactic::r#try::exports::elab_try_config
+Lean.Elab.Command.elabSimprocPatternBuiltin = elab::tactic::simproc::exports::command_elab_simproc_pattern_builtin
+Lean.Elab.Tactic.evalImpossible = elab::tactic::impossible::exports::eval_impossible
+Lean.Elab.Tactic.classical = elab::tactic::classical::exports::classical
+Lean.Meta.Ext.ExtTheorems.erase = meta::tactic::ext::exports::ext_theorems_erase

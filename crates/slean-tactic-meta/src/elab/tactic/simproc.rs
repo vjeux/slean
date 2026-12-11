@@ -1,9 +1,10 @@
 //! Port of Lean v4.36.0's `Lean.Elab.Tactic.Simproc` (Lean/Elab/Tactic/Simproc.lean): the
 //! `simproc_pattern%` command, which registers a `Simproc` or `DSimproc` under the
-//! discrimination-tree keys of a pattern term.
+//! discrimination-tree keys of a pattern term, and `builtin_simproc_pattern%`
+//! (`Command.elabSimprocPatternBuiltin`, used only to build Lean itself), which declares the
+//! builtin initializer registering it.
 //!
-//! `Command.elabSimprocPatternBuiltin` (`builtin_simproc_pattern%`, used only to build Lean
-//! itself) stays compiled. `elabSimprocPattern` (the `MetaM` one) is not exported: its last name
+//! `elabSimprocPattern` (the `MetaM` one) is not exported: its last name
 //! component clashes with the command's, and only this module calls it.
 
 use lean_obj::closure::Closure;
@@ -131,6 +132,97 @@ pub fn command_elab_simproc_pattern(m: &mut CommandM<'_>, stx: &Syntax) -> Res<(
     Ok(())
 }
 
+slean_sym::name! {
+    K_SIMPROC_PATTERN_BUILTIN = "Lean.Parser.simprocPatternBuiltin",
+    N_REGISTER_BUILTIN_SIMPROC = "Lean.Meta.Simp.registerBuiltinSimproc",
+    N_REGISTER_BUILTIN_DSIMPROC = "Lean.Meta.Simp.registerBuiltinDSimproc",
+    N_KEY = "Lean.Meta.DiscrTree.Key",
+    N_LIST_NIL = "List.nil",
+    N_LIST_CONS = "List.cons",
+    N_LIST_TO_ARRAY = "List.toArray",
+    N_DECLARE = "declare",
+}
+
+lean_obj::import! {
+    // `Name.toExprAux n` (Lean/ToExpr.lean, `instToExprName`'s function).
+    #[slot]
+    fn name_to_expr(n: Name) -> Expr = "l___private_Lean_ToExpr_0__Lean_Name_toExprAux"(n);
+}
+
+/// `Command.elabSimprocPatternBuiltin`: `builtin_simproc_pattern% pattern => declName` declares
+/// the builtin initializer registering the (d)simproc `declName` at the pattern's keys.
+pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
+    use lean_types::prelude::*;
+    if !slean_tactic::syntax::is_of_kind(stx, K_SIMPROC_PATTERN_BUILTIN.get()) {
+        return Err(slean_elab::exception::unsupported_syntax_exception());
+    }
+    let caps = vec![
+        slean_tactic::syntax::arg(stx, 1).into_obj(),
+        slean_tactic::syntax::arg(stx, 3).into_obj(),
+    ];
+    let x = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, |t, c, _| {
+        (|| -> Res<()> {
+            let decl_name =
+                lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                    t.inner_mut().inner_mut(),
+                    Syntax::cast_ref(&c[1]).clone(),
+                )?;
+            let dsimp = check_simproc_type(t.inner_mut().inner_mut(), &decl_name)?;
+            let keys = elab_simproc_keys(t.inner_mut(), Syntax::cast_ref(&c[0]))?;
+            let register = if dsimp {
+                N_REGISTER_BUILTIN_DSIMPROC.get()
+            } else {
+                N_REGISTER_BUILTIN_SIMPROC.get()
+            };
+            let mk_const = |n: &Name, us: lean_types::List<lean_types::lean::level::Level>| {
+                lean_calls::lean::expr::mk_const(n.clone(), us)
+            };
+            let level_zero = || {
+                lean_types::List::cons(
+                    lean_types::lean::level::Level::zero(),
+                    lean_types::List::nil(),
+                )
+            };
+            // `toExpr keys` (`instToExprArray`, `instToExprList` over `instToExprKey`).
+            let key_ty = mk_const(N_KEY.get(), lean_types::List::nil());
+            let nil = Expr::app(mk_const(N_LIST_NIL.get(), level_zero()), key_ty.clone());
+            let cons = Expr::app(mk_const(N_LIST_CONS.get(), level_zero()), key_ty.clone());
+            let list = lean_calls::lean::to_expr::list_to_expr_aux(
+                lean_calls::lean::meta::discr_tree::basic::INST_TO_EXPR_KEY
+                    .get()
+                    .clone(),
+                &nil,
+                cons,
+                lean_types::List::from_vec(keys.iter().cloned().collect()),
+            );
+            let keys_expr = lean_calls::lean::expr::mk_app_b(
+                mk_const(N_LIST_TO_ARRAY.get(), level_zero()),
+                key_ty,
+                list,
+            );
+            let val = lean_calls::lean::expr::mk_app_n(
+                mk_const(register, lean_types::List::nil()),
+                &LArray::from_vec(vec![
+                    name_to_expr(decl_name.clone()),
+                    keys_expr,
+                    mk_const(&decl_name, lean_types::List::nil()),
+                ]),
+            );
+            let core = t.inner_mut().inner_mut();
+            let init_decl_name = lean_calls::lean::core_m::mk_fresh_user_name(
+                core,
+                lean_calls::init::prelude::name_append(decl_name, N_DECLARE.get().clone()),
+            )?;
+            lean_calls::lean::compiler::init_attr::declare_builtin(core, init_decl_name, val)
+                .map(drop)
+        })()
+        .map(|()| Obj::boxed(0))
+        .map_err(Value::into_obj)
+    });
+    let _: Obj = lean_calls::lean::elab::command::lift_term_elab_m(m, x.into_obj())?;
+    Ok(())
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
@@ -152,5 +244,9 @@ pub mod exports {
 
     pub fn elab_simproc_pattern(m: &mut MetaM<'_>, stx: Syntax) -> Res<Expr> {
         super::elab_simproc_pattern(m, &stx)
+    }
+
+    pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
+        super::command_elab_simproc_pattern_builtin(m, &stx)
     }
 }
