@@ -1367,6 +1367,15 @@ Lean.checkTraceOption = util::trace::check_trace_option
 Lean.trace.profiler.isExporting = util::trace::profiler_is_exporting
 Lean.trace.profiler.threshold.unitAdjusted = util::trace::profiler_threshold_unit_adjusted
 Lean.registerTraceClass = util::trace::register_trace_class
+# Trace's startup code (compiler-ir, for server): the initFns of its builtin_initialize blocks and options
+# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3842689300._hygCtx._hyg.2 = util::trace::init_fn_inherited_trace_options
+# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1728529786._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler
+# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2834694386._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_threshold
+# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3737982518._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_use_heartbeats
+# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.545552135._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_output
+# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1925802394._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_serve
+# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.4169215340._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_output_pp
+# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2826257906._hygCtx._hyg.2 = util::trace::init_fn_debug_trace_class
 Lean.Firefox.Thread.new = util::profiler::thread_new
 Lean.Firefox.FrameTable.push = util::profiler::frame_table_push
 Lean.Firefox.Profile.export = util::profiler::profile_export

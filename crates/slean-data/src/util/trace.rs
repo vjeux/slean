@@ -110,3 +110,119 @@ pub fn register_trace_class(
     }
     Ok(Obj::boxed(0))
 }
+
+// Startup code of `Lean/Util/Trace.lean` (compiler-ir, for server): its `builtin_initialize`
+// blocks' and `register_builtin_option`s' `initFn`s.
+
+/// `builtin_initialize inheritedTraceOptions : IO.Ref (Std.HashSet Name) ← IO.mkRef ∅`: its
+/// `initFn` (`∅` is `emptyWithCapacity 8`, 16 buckets).
+pub fn init_fn_inherited_trace_options() -> Result<Obj, IoError> {
+    let empty = lean_containers::hash_map::raw::empty(8);
+    Ok(lean_obj::monad::LeanRef::<Obj>::alloc(empty)
+        .as_obj()
+        .clone())
+}
+
+/// A `register_builtin_option trace.profiler… : <type>` block's `initFn` arguments: the option's
+/// name and its `decl_name%` (`Lean.trace.profiler…`).
+fn profiler_option(parts: &[&str]) -> (Name, Name) {
+    let mut n = String::from("trace.profiler");
+    for p in parts {
+        n.push('.');
+        n.push_str(p);
+    }
+    (name(&n), name(&format!("Lean.{n}")))
+}
+
+/// `register_builtin_option trace.profiler : Bool`.
+pub fn init_fn_trace_profiler() -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
+    let (n, r) = profiler_option(&[]);
+    crate::data::options::register_builtin_bool_option(
+        n,
+        false,
+        "activate nested traces with execution time above `trace.profiler.threshold` and annotate with time",
+        r,
+    )
+}
+
+/// `register_builtin_option trace.profiler.threshold : Nat`.
+pub fn init_fn_trace_profiler_threshold()
+-> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
+    let (n, r) = profiler_option(&["threshold"]);
+    crate::data::options::register_builtin_nat_option(
+        n,
+        lean_obj::Nat::from_u64(10),
+        "threshold in milliseconds (or heartbeats if `trace.profiler.useHeartbeats` is true), traces below threshold will not be activated",
+        r,
+    )
+}
+
+/// `register_builtin_option trace.profiler.useHeartbeats : Bool`.
+pub fn init_fn_trace_profiler_use_heartbeats()
+-> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
+    let (n, r) = profiler_option(&["useHeartbeats"]);
+    crate::data::options::register_builtin_bool_option(
+        n,
+        false,
+        "if true, measure and report heartbeats instead of seconds",
+        r,
+    )
+}
+
+/// `register_builtin_option trace.profiler.output : String`.
+pub fn init_fn_trace_profiler_output()
+-> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
+    let (n, r) = profiler_option(&["output"]);
+    crate::data::options::register_builtin_string_option(
+        n,
+        "",
+        "output `trace.profiler` data in Firefox Profiler-compatible format to given file path",
+        r,
+    )
+}
+
+/// `register_builtin_option trace.profiler.serve : Bool`.
+pub fn init_fn_trace_profiler_serve()
+-> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
+    let (n, r) = profiler_option(&["serve"]);
+    crate::data::options::register_builtin_bool_option(
+        n,
+        false,
+        "serve the `trace.profiler` data over HTTP and open it in `https://profiler.firefox.com`; blocks until interrupted with Ctrl+C",
+        r,
+    )
+}
+
+/// `register_builtin_option trace.profiler.output.pp : Bool`.
+pub fn init_fn_trace_profiler_output_pp()
+-> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
+    let (n, r) = profiler_option(&["output", "pp"]);
+    crate::data::options::register_builtin_bool_option(
+        n,
+        false,
+        "if false, limit text in exported trace nodes to trace class name and `TraceData.tag`, if any\n\nThis is useful when we are interested in the time taken by specific subsystems instead of specific invocations, which is the common case.",
+        r,
+    )
+}
+
+/// `builtin_initialize registerTraceClass `debug`: its `initFn` (`ref := decl_name%`, the
+/// `initFn`'s own hygienic name, multi-threaded as the registration keeps it).
+pub fn init_fn_debug_trace_class() -> Result<Obj, IoError> {
+    let mut r = Name::str(Name::anonymous(), LString::new("_private"));
+    for p in ["Lean", "Util", "Trace"] {
+        r = Name::str(r, LString::new(p));
+    }
+    r = Name::num(r, lean_obj::Nat::from_u64(0));
+    for p in ["Lean", "initFn", "_@", "Lean", "Util", "Trace"] {
+        r = Name::str(r, LString::new(p));
+    }
+    r = Name::num(r, lean_obj::Nat::from_u64(2826257906));
+    r = Name::str(r, LString::new("_hygCtx"));
+    r = Name::str(r, LString::new("_hyg"));
+    r = Name::num(r, lean_obj::Nat::from_u64(2));
+    register_trace_class(
+        lean_obj::Shared::new(name("debug")).into_inner(),
+        false,
+        lean_obj::Shared::new(r).into_inner(),
+    )
+}
