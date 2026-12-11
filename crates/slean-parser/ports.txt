@@ -875,3 +875,6 @@ Lean.findSimpleDocString? = safe::markdown::render::find_simple_doc_string_q
 # pending (batch off until the landing gate): _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.indentLine = safe::tactic_doc::entries::indent_line
 # pending (batch off until the landing gate): Lean.Parser.Tactic.Doc.tagInfo = safe::tactic_doc::lookup_entries::tag_info
 # pending (batch off until the landing gate): Lean.Parser.Tactic.Doc.customTacticName = safe::tactic_doc::lookup_entries::custom_tactic_name
+# pending (batch off until the landing gate): Lean.Parser.Tactic.Doc.aliases = safe::tactic_doc::enumerate_entries::aliases
+# pending (batch off until the landing gate): Lean.Parser.Tactic.Doc.allTags = safe::tactic_doc::enumerate_entries::all_tags
+# pending (batch off until the landing gate): Lean.Parser.Tactic.Doc.allTagsWithInfo = safe::tactic_doc::enumerate_entries::all_tags_with_info

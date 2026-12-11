@@ -384,3 +384,108 @@ pub mod lookup_entries {
         })
     }
 }
+
+/// Entries of `aliases`, `allTags` and `allTagsWithInfo` (tactic-meta track).
+pub mod enumerate_entries {
+    use super::*;
+    use lean_containers::name::quick_cmp;
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::Prod;
+
+    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
+
+    /// `{} : NameSet` (a `TreeSet` is its `TreeMap _ Unit`).
+    fn empty_name_set() -> NameSet {
+        NameSet::from_obj(
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, lean_obj::Obj>::empty()
+                .into_obj(),
+        )
+    }
+
+    /// The state's entries in order, then each module's imported entries, as `(key, value)`.
+    fn ext_entries(ext: &lean_obj::Obj, env: LeanEnvironment) -> Vec<(Name, lean_obj::Obj)> {
+        let (imported, state) = super::name_map_ext_state(ext, env);
+        let mut out = state.foldl(Vec::new(), |mut v, k, x| {
+            v.push((k.clone(), x.clone()));
+            v
+        });
+        for arr in imported.iter() {
+            for e in arr.iter() {
+                let p = Prod::<Name, lean_obj::Obj>::cast_ref(e);
+                out.push((p.fst().clone(), p.snd().clone()));
+            }
+        }
+        out
+    }
+
+    fn name_string(n: &Name) -> String {
+        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+            .as_str()
+            .to_string()
+    }
+
+    /// `aliases tac`: the tactics whose canonical form is `tac` (`tacticAlternativeExt`).
+    pub fn aliases(
+        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+        tac: Name,
+    ) -> lean_obj::Obj {
+        with_env_pure(inst_monad, inst_env, vec![tac.into_obj()], |caps, env| {
+            let tac = Name::cast_ref(&caps[0]);
+            let mut found = empty_name_set();
+            for (src, tgt) in ext_entries(TACTIC_ALTERNATIVE_EXT.get(), env) {
+                if Name::cast_ref(&tgt) == tac {
+                    found = lean_calls::lean::data::name_map::basic::name_set_insert(found, src);
+                }
+            }
+            found.into_obj()
+        })
+    }
+
+    /// `allTags`: the known tactic tags, sorted by their strings.
+    pub fn all_tags(
+        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    ) -> lean_obj::Obj {
+        with_env_pure(inst_monad, inst_env, vec![], |_, env| {
+            let mut found = empty_name_set();
+            for (tag, _) in ext_entries(KNOWN_TACTIC_TAG_EXT.get(), env) {
+                found = lean_calls::lean::data::name_map::basic::name_set_insert(found, tag);
+            }
+            // `found.toArray` (in order), `qsort (·.toString < ·.toString)`
+            let set = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, lean_obj::Obj>::from_obj(
+                found.into_obj(),
+            );
+            let mut names = set.foldl(Vec::new(), |mut v, k, _| {
+                v.push(k.clone());
+                v
+            });
+            names.sort_by_cached_key(name_string);
+            lean_types::List::from_vec(names).into_obj()
+        })
+    }
+
+    /// `allTagsWithInfo`: the known tactic tags with their names and docstrings, sorted by the
+    /// tags' strings.
+    pub fn all_tags_with_info(
+        inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+        inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    ) -> lean_obj::Obj {
+        with_env_pure(inst_monad, inst_env, vec![], |_, env| {
+            type Map = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, lean_obj::Obj>;
+            let mut found = Map::empty();
+            for (tag, info) in ext_entries(KNOWN_TACTIC_TAG_EXT.get(), env) {
+                found = found.insert(quick_cmp, tag, info);
+            }
+            let mut arr = found.foldl(Vec::new(), |mut v, k, x| {
+                v.push((k.clone(), x.clone()));
+                v
+            });
+            arr.sort_by_cached_key(|(k, _)| name_string(k));
+            let out: Vec<Prod<Name, lean_obj::Obj>> =
+                arr.into_iter().map(|(k, v)| Prod::new(k, v)).collect();
+            lean_types::List::from_vec(out).into_obj()
+        })
+    }
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f2ba4d0b8d5356b0
+//! ports.txt fingerprint: a7cf4f1484823468
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3378,6 +3378,18 @@ lean_obj::export! {
     port "Lean.Parser.Tactic.Doc.customTacticName" = crate::safe::tactic_doc::lookup_entries::custom_tactic_name {
         fn l_Lean_Parser_Tactic_Doc_customTacticName(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
         red_arg l_Lean_Parser_Tactic_Doc_customTacticName___redArg(x1, x2, x3);
+    }
+    port "Lean.Parser.Tactic.Doc.aliases" = crate::safe::tactic_doc::enumerate_entries::aliases {
+        fn l_Lean_Parser_Tactic_Doc_aliases(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_Parser_Tactic_Doc_aliases___redArg(x1, x2, x3);
+    }
+    port "Lean.Parser.Tactic.Doc.allTags" = crate::safe::tactic_doc::enumerate_entries::all_tags {
+        fn l_Lean_Parser_Tactic_Doc_allTags(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Parser_Tactic_Doc_allTags___redArg(x1, x2);
+    }
+    port "Lean.Parser.Tactic.Doc.allTagsWithInfo" = crate::safe::tactic_doc::enumerate_entries::all_tags_with_info {
+        fn l_Lean_Parser_Tactic_Doc_allTagsWithInfo(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Parser_Tactic_Doc_allTagsWithInfo___redArg(x1, x2);
     }
 }
 
