@@ -723,3 +723,205 @@ pub mod entries {
         Ok(super::get_config(m))
     }
 }
+
+/// Port entries of `Lean.Compiler.LCNF.CompilerM`'s monad-generic substitution interface
+/// (`src/Lean/Compiler/LCNF/CompilerM.lean`): `MonadFVarSubst`/`MonadFVarSubstState`'s lifting
+/// instances, `addSubst`/`addFVarSubst` and the `norm*` wrappers over the current substitution.
+pub mod subst_entries {
+    use super::*;
+    use lean_obj::closure::Closure;
+    type MonadI = lean_types::init::prelude::Monad<Obj>;
+    use lean_types::lean::compiler::lcnf::compiler_m::{
+        MonadFVarSubst as MFSG, MonadFVarSubstState as MFSSG,
+    };
+    type MFS = MFSG<Obj>;
+    type MFSS = MFSSG<Obj>;
+
+    lean_obj::import! {
+        pap fn fvar_id_beq_pap() -> Closure = "l_Lean_instBEqFVarId_beq___boxed" / 2;
+        pap fn fvar_id_hash_pap() -> Closure = "l_Lean_instHashableFVarId_hash___boxed" / 1;
+        pap fn add_subst_lam_0_pap(beq: Obj, hash: Obj, fvar_id: Obj, arg: Obj) -> Closure = "l_Lean_Compiler_LCNF_addSubst___redArg___lam__0" / 5;
+        pap fn add_fvar_subst_lam_0_pap(fvar_id2: Obj, beq: Obj, hash: Obj, fvar_id: Obj) -> Closure = "l_Lean_Compiler_LCNF_addFVarSubst___redArg___lam__0" / 5;
+        pap fn subst_state_lift_lam_0_pap(modify: Obj, lift: Obj) -> Closure = "l_Lean_Compiler_LCNF_instMonadFVarSubstStateOfMonadLift___redArg___lam__0" / 3;
+        pap fn norm_fvar_lam_0_pap(fvar_id: Obj, t: Obj, pure: Obj) -> Closure = "l_Lean_Compiler_LCNF_normFVar___redArg___lam__0___boxed" / 4;
+        pap fn norm_expr_lam_0_pap(pu: Obj, t: Obj, e: Obj, pure: Obj) -> Closure = "l_Lean_Compiler_LCNF_normExpr___redArg___lam__0___boxed" / 5;
+        pap fn norm_arg_lam_0_pap(pu: Obj, arg: Obj, t: Obj, pure: Obj) -> Closure = "l_Lean_Compiler_LCNF_normArg___redArg___lam__0___boxed" / 5;
+        pap fn norm_let_value_lam_0_pap(pu: Obj, e: Obj, t: Obj, pure: Obj) -> Closure = "l_Lean_Compiler_LCNF_normLetValue___redArg___lam__0___boxed" / 5;
+        pap fn norm_args_lam_0_pap(pu: Obj, args: Obj, t: Obj, pure: Obj) -> Closure = "l_Lean_Compiler_LCNF_normArgs___redArg___lam__0___boxed" / 5;
+    }
+
+    fn app(f: &Obj, args: Vec<Obj>) -> Obj {
+        Closure::cast_ref(f).apply(args)
+    }
+
+    fn field(o: &Obj, i: usize) -> Obj {
+        o.ctor().expect("an instance").field(i).clone()
+    }
+
+    /// The monad's `pure` and `bind`.
+    fn pure_bind(monad: &Obj) -> (Obj, Obj) {
+        (field(&field(monad, 0), 1), field(monad, 1))
+    }
+
+    fn e() -> Obj {
+        Obj::boxed(0)
+    }
+
+    /// `instMonadFVarSubstOfMonadLift`: `getSubst := liftM getSubst`.
+    pub fn inst_monad_fvar_subst_of_monad_lift(
+        _pu: Purity,
+        _t: bool,
+        lift: lean_types::init::prelude::MonadLift<Obj>,
+        get_subst: MFS,
+    ) -> MFS {
+        MFS::from_obj(app(lift.as_obj(), vec![e(), get_subst.into_obj()]))
+    }
+
+    /// `instMonadFVarSubstStateOfMonadLift`: `modifySubst f := liftM (modifySubst f)`.
+    pub fn inst_monad_fvar_subst_state_of_monad_lift(
+        _pu: Purity,
+        lift: lean_types::init::prelude::MonadLift<Obj>,
+        modify: MFSS,
+    ) -> MFSS {
+        MFSS::from_obj(subst_state_lift_lam_0_pap(modify.into_obj(), lift.into_obj()).into_obj())
+    }
+
+    /// `instMonadFVarSubstStateOfMonadLift._redArg._lam_0 modify lift f`.
+    pub fn inst_monad_fvar_subst_state_of_monad_lift_lam_0(modify: Obj, lift: Obj, f: Obj) -> Obj {
+        app(&lift, vec![e(), app(&modify, vec![f])])
+    }
+
+    /// `addSubst fvarId arg`: `modifySubst (·.insert fvarId arg)`.
+    pub fn add_subst(_pu: Purity, modify: MFSS, fvar_id: FVarId, arg: Arg) -> Obj {
+        let k = add_subst_lam_0_pap(
+            fvar_id_beq_pap().into_obj(),
+            fvar_id_hash_pap().into_obj(),
+            fvar_id.into_obj(),
+            arg.into_obj(),
+        );
+        app(modify.as_obj(), vec![k.into_obj()])
+    }
+
+    /// `addSubst._redArg._lam_0 _ _ fvarId arg s`: `s.insert fvarId arg`.
+    pub fn add_subst_lam_0(_beq: Obj, _hash: Obj, fvar_id: Obj, arg: Obj, s: Obj) -> Obj {
+        subst(&s)
+            .insert(FVarId::from_obj(fvar_id), Arg::from_obj(arg))
+            .into_obj()
+    }
+
+    /// `addFVarSubst fvarId fvarId'`: `modifySubst (·.insert fvarId (.fvar fvarId'))`.
+    pub fn add_fvar_subst(_pu: Purity, modify: MFSS, fvar_id: FVarId, fvar_id2: FVarId) -> Obj {
+        let k = add_fvar_subst_lam_0_pap(
+            fvar_id2.into_obj(),
+            fvar_id_beq_pap().into_obj(),
+            fvar_id_hash_pap().into_obj(),
+            fvar_id.into_obj(),
+        );
+        app(modify.as_obj(), vec![k.into_obj()])
+    }
+
+    /// `addFVarSubst._redArg._lam_0 fvarId' _ _ fvarId s`: `s.insert fvarId (.fvar fvarId')`.
+    pub fn add_fvar_subst_lam_0(fvar_id2: Obj, _beq: Obj, _hash: Obj, fvar_id: Obj, s: Obj) -> Obj {
+        let arg = Obj::new_ctor(1, [fvar_id2], 0).finish();
+        subst(&s)
+            .insert(FVarId::from_obj(fvar_id), Arg::from_obj(arg))
+            .into_obj()
+    }
+
+    /// `normFVar fvarId`: `return normFVarImp (← getSubst) fvarId t`.
+    pub fn norm_fvar(_pu: Purity, t: bool, get_subst: MFS, monad: MonadI, fvar_id: FVarId) -> Obj {
+        let (pure, bind) = pure_bind(monad.as_obj());
+        let get_subst = get_subst.into_obj();
+        let k = norm_fvar_lam_0_pap(fvar_id.into_obj(), Obj::boxed(t as usize), pure);
+        app(&bind, vec![e(), e(), get_subst, k.into_obj()])
+    }
+
+    /// `normFVar._redArg._lam_0 fvarId t pure s`.
+    pub fn norm_fvar_lam_0(fvar_id: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
+        let r =
+            crate::lcnf::compiler_m::norm_fvar_imp(&subst(s), &FVarId::from_obj(fvar_id), t != 0);
+        app(&pure, vec![e(), norm_fvar_result_obj(r)])
+    }
+
+    /// `normExpr e`: `return normExprImp (← getSubst) e t`.
+    pub fn norm_expr(pu: Purity, t: bool, get_subst: MFS, monad: MonadI, ex: Expr) -> Obj {
+        let (pure, bind) = pure_bind(monad.as_obj());
+        let get_subst = get_subst.into_obj();
+        let k = norm_expr_lam_0_pap(
+            Obj::boxed(pu as usize),
+            Obj::boxed(t as usize),
+            ex.into_obj(),
+            pure,
+        );
+        app(&bind, vec![e(), e(), get_subst, k.into_obj()])
+    }
+
+    /// `normExpr._redArg._lam_0 pu t e pure s`.
+    pub fn norm_expr_lam_0(_pu: u8, t: u8, ex: Obj, pure: Obj, s: &Obj) -> Obj {
+        let r = crate::lcnf::compiler_m::norm_expr_go(&subst(s), &Expr::from_obj(ex), t != 0);
+        app(&pure, vec![e(), r.into_obj()])
+    }
+
+    /// `normArg arg`: `return normArgImp (← getSubst) arg t`.
+    pub fn norm_arg(pu: Purity, t: bool, get_subst: MFS, monad: MonadI, arg: Arg) -> Obj {
+        let (pure, bind) = pure_bind(monad.as_obj());
+        let get_subst = get_subst.into_obj();
+        let k = norm_arg_lam_0_pap(
+            Obj::boxed(pu as usize),
+            arg.into_obj(),
+            Obj::boxed(t as usize),
+            pure,
+        );
+        app(&bind, vec![e(), e(), get_subst, k.into_obj()])
+    }
+
+    /// `normArg._redArg._lam_0 pu arg t pure s`.
+    pub fn norm_arg_lam_0(_pu: u8, arg: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
+        let r = crate::lcnf::compiler_m::norm_arg_imp(&subst(s), &Arg::from_obj(arg), t != 0);
+        app(&pure, vec![e(), r.into_obj()])
+    }
+
+    /// `normLetValue e`: `return normLetValueImp (← getSubst) e t`.
+    pub fn norm_let_value(pu: Purity, t: bool, get_subst: MFS, monad: MonadI, v: LetValue) -> Obj {
+        let (pure, bind) = pure_bind(monad.as_obj());
+        let get_subst = get_subst.into_obj();
+        let k = norm_let_value_lam_0_pap(
+            Obj::boxed(pu as usize),
+            v.into_obj(),
+            Obj::boxed(t as usize),
+            pure,
+        );
+        app(&bind, vec![e(), e(), get_subst, k.into_obj()])
+    }
+
+    /// `normLetValue._redArg._lam_0 pu e t pure s`.
+    pub fn norm_let_value_lam_0(_pu: u8, v: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
+        let r =
+            crate::lcnf::compiler_m::norm_let_value_imp(&subst(s), &LetValue::from_obj(v), t != 0);
+        app(&pure, vec![e(), r.into_obj()])
+    }
+
+    /// `normArgs args`: `return normArgsImp (← getSubst) args t`.
+    pub fn norm_args(pu: Purity, t: bool, get_subst: MFS, monad: MonadI, args: LArray<Arg>) -> Obj {
+        let (pure, bind) = pure_bind(monad.as_obj());
+        let get_subst = get_subst.into_obj();
+        let k = norm_args_lam_0_pap(
+            Obj::boxed(pu as usize),
+            args.into_obj(),
+            Obj::boxed(t as usize),
+            pure,
+        );
+        app(&bind, vec![e(), e(), get_subst, k.into_obj()])
+    }
+
+    /// `normArgs._redArg._lam_0 pu args t pure s`.
+    pub fn norm_args_lam_0(_pu: u8, args: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
+        let r = crate::lcnf::compiler_m::norm_args_imp(&subst(s), &LArray::from_obj(args), t != 0);
+        app(&pure, vec![e(), r.into_obj()])
+    }
+
+    /// `normExprCore s e translator`: `normExprImp s e translator`.
+    pub fn norm_expr_core(_pu: Purity, s: &Obj, ex: Expr, translator: bool) -> Expr {
+        crate::lcnf::compiler_m::norm_expr_go(&subst(s), &ex, translator)
+    }
+}
