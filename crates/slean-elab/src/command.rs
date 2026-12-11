@@ -1427,3 +1427,44 @@ pub fn stateful_linter_pre_state_impl(l: &Obj, pre_st: &Obj) -> Obj {
         ),
     }
 }
+
+/// The trace message of `wrapAsyncAsSnapshot`'s `Elab.async` node (its `_lam_0`, `fun _ => return
+/// desc`).
+pub fn wrap_async_as_snapshot_desc_msg(
+    _m: &mut CommandM<'_>,
+    desc: Obj,
+    _x: &Obj,
+) -> CommandResult<Obj> {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    let fmt = Format::text(lean_obj::LString::from_obj(desc));
+    Ok(lean_calls::lean::message::of_format(fmt).into_obj())
+}
+
+mod wrap_async_as_snapshot_paps {
+    lean_obj::import! {
+        pub pap fn desc_msg(desc: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__0___boxed" / 5;
+        pub pap fn act(act: lean_obj::Obj, desc_msg: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__2___boxed" / 6;
+        pub pap fn run(f: lean_obj::Obj, desc: lean_obj::Obj, ctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__3___boxed" / 5;
+    }
+}
+
+/// `wrapAsyncAsSnapshot act cancelTk? desc` without its erased type (its `_redArg`): `act` wrapped
+/// to run on another thread (`wrapAsync`) with isolated streams under an `Elab.async` trace node,
+/// its messages, traces and snapshot tasks reported as a snapshot tree (the wrapped action and
+/// the final conversion are compiled lambdas, as `import!` paps).
+pub fn wrap_async_as_snapshot_red_arg(
+    m: &mut CommandM<'_>,
+    act: Obj,
+    cancel_tk_q: Obj,
+    desc: Obj,
+) -> CommandResult<Obj> {
+    let msg = wrap_async_as_snapshot_paps::desc_msg(desc.clone());
+    let wrapped = wrap_async_as_snapshot_paps::act(act, msg.into_obj());
+    let f = wrap_async(
+        m,
+        wrapped.into_obj(),
+        lean_types::Option::from_obj(cancel_tk_q),
+    )?;
+    let ctx = m.ctx().clone().into_obj();
+    Ok(wrap_async_as_snapshot_paps::run(f, desc, ctx).into_obj())
+}
