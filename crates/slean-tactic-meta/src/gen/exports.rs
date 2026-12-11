@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 72405e61266278a9
+//! ports.txt fingerprint: cb6efb72cf46a092
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -1917,6 +1917,22 @@ lean_obj::export! {
     pending lean_elab_tactic_try_pending;
     port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Try.1610017672._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_tactic_try_only_user_suggestions {
         fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Try_1610017672____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_tactic_doc_pending;
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2" = crate::tactic_doc_attrs::init_fn_tactic_alt_attr {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2" = crate::tactic_doc_attrs::init_fn_tactic_tag_attr {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2" = crate::tactic_doc_attrs::init_fn_tactic_name_attr {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2_(x0: void) -> eio ();
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2735967850._hygCtx._hyg.2" = crate::tactic_doc_attrs::init_fn_tactic_docs_on_tactics {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2735967850____hygCtx___hyg_2_(x0: void) -> eio ();
     }
 }
 
