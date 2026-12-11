@@ -1165,3 +1165,8 @@ pub fn lctx_mk_binding(
 ) -> Expr {
     mk_binding(is_lambda, &l, &xs, b, used_let_only, generalize_nondep_let)
 }
+
+/// `LocalContext.empty : LocalContext := {}` (src/Lean/LocalContext.lean).
+pub fn lctx_empty() -> LocalContext {
+    mk_empty(Obj::boxed(0))
+}
