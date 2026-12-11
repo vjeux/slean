@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 83b68a1c4db1e99e
+//! ports.txt fingerprint: c775cc532c5f154c
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -1027,6 +1027,11 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___boxed;
         red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_elab_structure_pending;
+    global l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_defaultCtorName = crate::structure::default_ctor_name;
 }
 
 lean_obj::export! {

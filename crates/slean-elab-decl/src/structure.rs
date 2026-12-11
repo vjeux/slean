@@ -2472,6 +2472,11 @@ static_names! {
     DEFAULT_CTOR_NAME = "mk";
 }
 
+/// `defaultCtorName`: a structure's constructor name when it names none, `mk`.
+pub fn default_ctor_name() -> Name {
+    DEFAULT_CTOR_NAME.get().clone()
+}
+
 /// `checkValidCtorModifier modifiers` in `TermElabM`.
 fn check_valid_ctor_modifier(
     m: &mut TermM<'_>,

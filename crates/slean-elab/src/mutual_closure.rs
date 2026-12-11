@@ -927,3 +927,133 @@ pub fn main(
         )
     })
 }
+
+// ----- `FixPoint` (`M := ReaderT (Array FVarId) (StateM State)`) on Lean's maps: `UsedFVarsMap`
+// is `FVarIdMap FVarIdSet`, a `Std.TreeMap` of `Std.TreeSet`s ordered by `Name.quickCmp`
+
+type LFVarSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
+type LUsedFVarsMap = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, LFVarSet>;
+type FixState = lean_types::lean::elab::mutual_def::State;
+
+fn fix_fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
+    quick_cmp(a.name(), b.name())
+}
+
+fn fix_used_map(st: &FixState) -> LUsedFVarsMap {
+    use lean_types::lean::elab::mutual_def::StateApi as _;
+    LUsedFVarsMap::cast_ref(st.used_f_vars_map()).clone()
+}
+
+/// `merge s₁ s₂`: `s₂`'s variables added to `s₁`, the state marked modified for each new one.
+fn fix_merge(s1: LFVarSet, s2: &LFVarSet, st: FixState) -> (LFVarSet, FixState) {
+    use lean_containers::TreeSetExt;
+    use lean_types::lean::elab::mutual_def::StateApi as _;
+    s2.foldl((s1, st), |(s1, st), k| {
+        if s1.contains(fix_fvar_cmp, k) {
+            (s1, st)
+        } else {
+            (s1.insert(fix_fvar_cmp, k.clone()), st.with_modified(true))
+        }
+    })
+}
+
+/// `updateUsedVarsOf fvarId`: its set merged with the sets of the variables in it (read from the
+/// map as it was before).
+fn fix_update_used_vars_of(fvar_id: &FVarId, st: FixState) -> FixState {
+    use lean_containers::{TreeMapExt, TreeSetExt};
+    use lean_types::lean::elab::mutual_def::StateApi as _;
+    let used = fix_used_map(&st);
+    let Some(fvar_ids) = used.get(fix_fvar_cmp, fvar_id).cloned() else {
+        return st;
+    };
+    let (new, st) = fvar_ids.foldl((fvar_ids.clone(), st), |(new, st), other| {
+        if lean_calls::init::prelude::name_beq(fvar_id.name(), other.name()) {
+            return (new, st);
+        }
+        match used.get(fix_fvar_cmp, other) {
+            None => (new, st),
+            Some(other_ids) => fix_merge(new, other_ids, st),
+        }
+    });
+    let map = fix_used_map(&st).insert(fix_fvar_cmp, fvar_id.clone(), new);
+    st.with_used_f_vars_map(map.into_obj())
+}
+
+/// `fixpoint ()`: rounds of `updateUsedVarsOf` over the `let rec` variables until one changes
+/// nothing.
+fn fix_fixpoint(let_rec_fvar_ids: &LArray<FVarId>, st: FixState) -> FixState {
+    use lean_types::lean::elab::mutual_def::StateApi as _;
+    let mut st = st;
+    loop {
+        st = st.with_modified(false);
+        for fvar_id in let_rec_fvar_ids.iter() {
+            st = fix_update_used_vars_of(fvar_id, st);
+        }
+        if !st.modified() {
+            return st;
+        }
+    }
+}
+
+/// Port entries of `MutualClosure.FixPoint`: the reader (the `let rec` variables) borrowed, the
+/// state threaded and returned with each result (`(a, s)`).
+pub mod fix_point_entries {
+    use super::*;
+
+    fn out(a: lean_obj::Obj, st: FixState) -> lean_obj::Obj {
+        lean_types::Prod::<lean_obj::Obj, FixState>::new(a, st).into_obj()
+    }
+    fn unit() -> lean_obj::Obj {
+        lean_obj::Obj::boxed(0)
+    }
+
+    /// `isModified`.
+    pub fn is_modified(_ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
+        let b = st.modified();
+        out(lean_obj::Obj::boxed(b as usize), st)
+    }
+    /// `resetModified`.
+    pub fn reset_modified(_ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
+        out(unit(), st.with_modified(false))
+    }
+    /// `markModified`.
+    pub fn mark_modified(_ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
+        out(unit(), st.with_modified(true))
+    }
+    /// `getUsedFVarsMap`.
+    pub fn get_used_fvars_map(_ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
+        let map = st.used_f_vars_map().clone();
+        out(map, st)
+    }
+    /// `modifyUsedFVars f`.
+    pub fn modify_used_fvars(
+        f: lean_obj::Obj,
+        _ctx: &LArray<FVarId>,
+        st: FixState,
+    ) -> lean_obj::Obj {
+        let map = lean_obj::closure::Closure::from_obj(f).apply1(st.used_f_vars_map().clone());
+        out(unit(), st.with_used_f_vars_map(map))
+    }
+    /// `merge s₁ s₂`.
+    pub fn merge(s1: LFVarSet, s2: LFVarSet, _ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
+        let (r, st) = fix_merge(s1, &s2, st);
+        out(r.into_obj(), st)
+    }
+    /// `updateUsedVarsOf fvarId`.
+    pub fn update_used_vars_of(
+        fvar_id: FVarId,
+        _ctx: &LArray<FVarId>,
+        st: FixState,
+    ) -> lean_obj::Obj {
+        out(unit(), fix_update_used_vars_of(&fvar_id, st))
+    }
+    /// `fixpoint ()`.
+    pub fn fixpoint(_u: lean_obj::Obj, ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
+        out(unit(), fix_fixpoint(ctx, st))
+    }
+    /// `FixPoint.run letRecFVarIds usedFVarsMap`.
+    pub fn run(let_rec_fvar_ids: &LArray<FVarId>, used_fvars_map: lean_obj::Obj) -> lean_obj::Obj {
+        let st = fix_fixpoint(let_rec_fvar_ids, FixState::mk(used_fvars_map, false));
+        st.used_f_vars_map().clone()
+    }
+}
