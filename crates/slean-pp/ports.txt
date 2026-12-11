@@ -664,3 +664,6 @@ Lean.MessageData.ofFormatWithInfosM._lam_2 = pretty_printer::lazy_lams::of_forma
 Lean.MessageData.signature._lam_0 = pretty_printer::lazy_lams::signature_lam_0
 Lean.PrettyPrinter.Delaborator.mkDescribeMVar._redArg._lam_0 = delab_mvar::mk_describe_mvar_lam_0
 Lean.PrettyPrinter.Delaborator.addDelabTermInfo._redArg._lam_0 = delab_basic::add_delab_term_info_lam_0
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.PrettyPrinter.Delaborator = module

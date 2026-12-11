@@ -413,3 +413,7 @@ Lean.Elab.Tactic.Do.elabConfig = do_::vc_gen::basic::exports::elab_config
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 # pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.1636623291._hygCtx._hyg.4 = options_startup::init_fn_mvcgen_warning
 # pending (startup, off until its landing gate): _private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4 = options_startup::init_fn_experimental_vcgen
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Elab.Tactic.Do = module
+Lean.Elab.Tactic.VCGen = module

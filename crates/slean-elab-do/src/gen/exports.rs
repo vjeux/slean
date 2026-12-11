@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d5bf58aa036fa06a
+//! ports.txt fingerprint: 926aa88086f9dc61
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -522,6 +522,26 @@ lean_obj::export! {
         fn l_Lean_Elab_Do_elabDoTry(x0: lean_types::init::prelude::TSyntax, x1: lean_types::lean::elab::r#do::basic::DoElemCont, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::DoElabM<'_>;
         boxed l_Lean_Elab_Do_elabDoTry___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_elab_do = "Lean.Elab.Do";
+    initializers runtime_initialize_Lean_Elab_Do, meta_initialize_Lean_Elab_Do, initialize_Lean_Elab_Do;
+    imports [
+        Lean_Elab_Do_Basic: runtime_initialize_Lean_Elab_Do_Basic, initialize_Lean_Elab_Do_Basic;
+        Lean_Elab_Do_InferControlInfo: runtime_initialize_Lean_Elab_Do_InferControlInfo, initialize_Lean_Elab_Do_InferControlInfo;
+        Lean_Elab_Do_PatternVar: runtime_initialize_Lean_Elab_Do_PatternVar, initialize_Lean_Elab_Do_PatternVar;
+        Lean_Elab_Do_Control: runtime_initialize_Lean_Elab_Do_Control, initialize_Lean_Elab_Do_Control;
+        Lean_Elab_Do_Switch: runtime_initialize_Lean_Elab_Do_Switch, initialize_Lean_Elab_Do_Switch;
+        Lean_Elab_Do_Legacy: runtime_initialize_Lean_Elab_Do_Legacy, initialize_Lean_Elab_Do_Legacy;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Do_Basic, runtime_initialize_Lean_Elab_Do_InferControlInfo, runtime_initialize_Lean_Elab_Do_PatternVar, runtime_initialize_Lean_Elab_Do_Control, runtime_initialize_Lean_Elab_Do_Switch, runtime_initialize_Lean_Elab_Do_Legacy] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -1817,5 +1837,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_builtindo_basic, lean_elab_builtindo_for, lean_elab_builtindo_forward, lean_elab_builtindo_if, lean_elab_builtindo_jump, lean_elab_builtindo_let, lean_elab_builtindo_match, lean_elab_builtindo_matchexpr, lean_elab_builtindo_misc, lean_elab_builtindo_repeat, lean_elab_builtindo_trycatch, lean_elab_do_basic, lean_elab_do_control, lean_elab_do_forwardsyntax, lean_elab_do_infercontrolinfo, lean_elab_do_legacy, lean_elab_do_patternvar, lean_elab_do_switch];
+    entry_points [lean_elab_builtindo_basic, lean_elab_builtindo_for, lean_elab_builtindo_forward, lean_elab_builtindo_if, lean_elab_builtindo_jump, lean_elab_builtindo_let, lean_elab_builtindo_match, lean_elab_builtindo_matchexpr, lean_elab_builtindo_misc, lean_elab_builtindo_repeat, lean_elab_builtindo_trycatch, lean_elab_do, lean_elab_do_basic, lean_elab_do_control, lean_elab_do_forwardsyntax, lean_elab_do_infercontrolinfo, lean_elab_do_legacy, lean_elab_do_patternvar, lean_elab_do_switch];
 }

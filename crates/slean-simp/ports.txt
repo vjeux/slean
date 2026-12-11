@@ -753,3 +753,7 @@ _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tact
 # Simproc's addBuiltin and BuiltinSimprocs.Int's reduceUnary (private)
 _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.addBuiltin = simproc::add_builtin
 _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int.0.Int.reduceUnary = builtin_simprocs::int::entry_reduce_unary
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Meta.Tactic.Simp.Arith.Int = module
+Lean.Meta.Tactic.Simp.Arith.Nat = module

@@ -466,3 +466,6 @@ Lean.LLVM.Linkage.ghost = compiler::ir::llvm_bindings::linkage_ghost
 Lean.LLVM.Linkage.common = compiler::ir::llvm_bindings::linkage_common
 Lean.LLVM.Linkage.linkerPrivate = compiler::ir::llvm_bindings::linkage_linker_private
 Lean.LLVM.Linkage.linkerPrivateWeak = compiler::ir::llvm_bindings::linkage_linker_private_weak
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Compiler = module

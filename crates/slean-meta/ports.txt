@@ -1409,3 +1409,6 @@ _private.Lean.DefEqAttrib.0.Lean.withEqLhsRhs = def_eq_attrib::with_eq_lhs_rhs
 Lean.validateDefEqAttr = def_eq_attrib::validate_def_eq_attr
 _private.Lean.DefEqAttrib.0.Lean.isRflProofCore = def_eq_attrib::is_rfl_proof_core
 Lean.inferDefEqAttr = def_eq_attrib::infer_def_eq_attr
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Meta = module
+Lean.Meta.DiscrTree = module

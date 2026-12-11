@@ -273,3 +273,6 @@ Lean.Elab.Tactic.Grind.orElse = basic::exports::or_else
 Lean.Elab.Tactic.Grind.withMacroExpansion = basic::exports::with_macro_expansion
 Lean.Elab.Tactic.Grind.adaptExpander = basic::exports::adapt_expander
 Lean.Elab.Tactic.Grind.GrindTacticM.run = basic::exports::grind_tactic_m_run
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Elab.Tactic.Grind = module

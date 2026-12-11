@@ -1287,3 +1287,10 @@ Lean.Meta.Sym.Arith.Reify = module
 # pending (batch off until the landing gate): Lean.Elab.WF.instInhabitedEqnInfo = elab::pre_definition::inhabited_defaults::wf_inst_inhabited_eqn_info
 # pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure.default = elab::pre_definition::inhabited_defaults::guess_lex_basic_measure_default
 # pending (batch off until the landing gate): Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure = elab::pre_definition::inhabited_defaults::guess_lex_inst_inhabited_basic_measure
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Meta.Tactic.BVDecide = module
+Lean.Meta.Tactic.BVDecide.Reflect = module
+Lean.Cadical = module
+Lean.Meta.Sym = module
+Lean.Meta.Sym.DSimp = module
