@@ -118,6 +118,7 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Compile Mathlib's knowledge: instances into a resolver, simp sets into matching code, `decide` into compiled kernel evaluation | design (Dec 7 analysis) | same answers in the same order (FR7) |
 | Interned ids and arenas for `Expr`, `Level` and `Name` instead of reference-counted heap objects | design (Dec 7 analysis): RC and freeing are 18–25% of hot profiles | only once all Lean code (Mathlib's included) runs through slean's own code generation; ported code reaches data only through generated views, so the change lands in the generator, not in ported code |
 | Memoize `slean_record::keyed::ext_fp` per extension while a build records (an extension's name never changes) | measured: hashing the extension name was 338 samples (1.06%) of core/simp in plain mode before slean-env computed it only behind `active()`; while recording, every keyed read still hashes it | none (the same fingerprints) |
+| Move the `lake`, `leanexport` and `leanchecker` binaries into bin-only packages, so their libraries' build scripts no longer read the binaries' link-argument files (`SLEAN_LAKE_LINK_ARGS`, …) | measured (Dec 11, spec 004 DEC-5): on a fresh tree the gate link's trap retries rewrite those files, and slean-lake, slean-leanexport and slean-leanchecker recompile, about 13 s per retry | none (build only) |
 
 ## Idiomatic Rust (after the port)
 

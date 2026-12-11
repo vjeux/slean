@@ -90,8 +90,10 @@ pub const USAGE: &str =
       and slean-rt's `asan` feature (quarantined blocks poisoned in ASan's shadow memory) into
       target/asan, and the toolchain target/slean-asan-toolchain.
   slean [stdlib flags] [--toolchain-base DIR]
-      `stdlib`, then `cargo build --release -p slean-cli -p slean-lake -p slean-leanexport -p
-      slean-leanir -p slean-leanchecker` linked with its output, then a toolchain directory
+      `stdlib`, then one `cargo build -p slean-cli -p slean-lake -p slean-leanexport -p
+      slean-leanir -p slean-leanchecker` per binary (the `gate` profile, or `release` with
+      --lto), linked with its output; the Rust crates' symbols come first from `--lib` of the
+      same packages, profile and features (no link). Then a toolchain directory
       target/slean-toolchain (bin/lean = slean, bin/lake = slean's lake, bin/leanexport =
       slean's leanexport, bin/leanir = slean's leanir, bin/leanchecker = slean's leanchecker;
       the rest from
@@ -191,7 +193,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         _ => "target/slean-toolchain",
     });
     let _ = std::fs::remove_file(stamp_dir.join(util::BUILD_STAMP));
-    let rust_symbols = rust_defined_symbols(&cargo, !features.is_empty())?;
     // slean's Rust expects the Lean build's lean-patches (spec 031 FR16).
     let lean_build = lean_build_dir(&args)?;
     crate::lean_build::check_patch_record(&lean_build)?;
@@ -211,7 +212,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::remove_dir_all(&toolchain_dir)
             .map_err(|e| format!("{}: {e}", toolchain_dir.display()))?;
     }
-    let link_file = compile(&args, &rust_symbols)?;
     // A coverage or memcheck build has its own Cargo target directory and toolchain, beside the
     // normal ones.
     let target = root.join(if coverage {
@@ -268,12 +268,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // the builds re-ran it and recompiled everything above it, every time (the coordinator,
     // Dec 10: a gate's toolchain build took ~25 min of a ~32-min cycle).
     // Every toolchain binary's package (leanir too, Dec 10: built with its own features it
-    // recompiled the shared crates): one compile of the shared crates, only the links differ.
-    const PACKAGES: [&str; 4] = [
+    // recompiled the shared crates; leanchecker too, Dec 11): one compile of the shared crates,
+    // only the links differ.
+    const PACKAGES: [&str; 5] = [
         "slean-cli",
         "slean-lake",
         "slean-leanexport",
         "slean-leanir",
+        "slean-leanchecker",
     ];
     let mut cargo_args: Vec<String> = vec!["build".into(), "--profile".into(), profile.into()];
     for p in PACKAGES {
@@ -296,8 +298,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             i += 1;
         }
     }
-    let lake_link = link_file.with_file_name("lake-link-args.txt");
-    let leanexport_link = link_file.with_file_name("leanexport-link-args.txt");
     // sccache, when installed, shares compiled crates by content (third-party crates across
     // worktrees; workspace crates within one): the coordinator, Dec 10.
     let wrapper: Vec<(&str, String)> = match (std::env::var_os("RUSTC_WRAPPER"), sccache()) {
@@ -311,24 +311,92 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // link's own undefined-symbol errors (one retry per new batch). The gate's lean-tests catch a
     // live call to one; LTO builds stay strict.
     let gate = profile == "gate";
-    // slean's `leanchecker` (crates/slean-leanchecker) links like `lake`, from its own arguments.
-    let leanchecker_link = link_file.with_file_name("leanchecker-link-args.txt");
+    // The link-argument files `compile` writes (`SLEAN_LINK_ARGS` for slean and leanir,
+    // `SLEAN_LAKE_LINK_ARGS`, ...; slean's `leanchecker` (crates/slean-leanchecker) links like
+    // `lake`, from its own), and their gate forms (`gate_link_files`).
+    let out = out_dir(&args);
     let base_links = (
-        link_file.clone(),
-        lake_link.clone(),
-        leanexport_link.clone(),
-        leanchecker_link.clone(),
+        out.join("link-args.txt"),
+        out.join("lake-link-args.txt"),
+        out.join("leanexport-link-args.txt"),
+        out.join("leanchecker-link-args.txt"),
     );
+    // spec 004 FR18 (vjeux Dec 11, "Please fix everything"): the C symbols slean's Rust crates
+    // define, read from the rlibs of the binaries' own libraries, built here with the binaries'
+    // packages, features and environment but `--lib`: nothing links, and the binaries' build
+    // below reuses every library. A separate dev-profile build of the packages used to compile the
+    // workspace a second time and link three throwaway binaries (13 GB). An LTO profile's rlibs
+    // hold bitcode without symbol tables, so an LTO build reads the `gate` profile's.
+    let rust_symbols = {
+        let mut scan: Vec<String> = cargo_args.clone();
+        scan[2] = "gate".into();
+        let features_arg = scan
+            .iter()
+            .position(|a| a == "--features")
+            .and_then(|i| scan.get(i + 1).cloned());
+        for p in workspace_closure(&cargo, &root, &PACKAGES, features_arg.as_deref())? {
+            if !PACKAGES.contains(&p.as_str()) {
+                scan.push("-p".into());
+                scan.push(p);
+            }
+        }
+        scan.push("--lib".into());
+        scan.push("--message-format=json-render-diagnostics".into());
+        let mut c = Command::new(&cargo);
+        c.current_dir(&root)
+            .args(&scan)
+            .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
+            .env("CARGO_TARGET_DIR", &target)
+            .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
+            // The gate builds' values, which the libraries see: slean-frontend's build script sets
+            // `cfg(slean_linked)` when SLEAN_LINK_ARGS is set (slean's and leanir's own build
+            // scripts, which read it, run with their binaries only). The packages whose libraries
+            // carry a binary's link arguments read their files: they see them once a build wrote
+            // them (a first build compiles those three libraries again for their links).
+            .env("SLEAN_LINK_ARGS", gate_file_name(&base_links.0));
+        for (var, f) in [
+            ("SLEAN_LAKE_LINK_ARGS", &base_links.1),
+            ("SLEAN_LEANEXPORT_LINK_ARGS", &base_links.2),
+            ("SLEAN_LEANCHECKER_LINK_ARGS", &base_links.3),
+        ] {
+            let g = gate_file_name(f);
+            if g.exists() {
+                c.env(var, g);
+            } else {
+                c.env_remove(var);
+            }
+        }
+        let o = c
+            .stderr(std::process::Stdio::inherit())
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !o.status.success() {
+            return Err("cargo build --lib of the toolchain's libraries failed".into());
+        }
+        rlib_symbols(&o.stdout, &root)?
+    };
+    if let Some(p) = std::env::var_os("SLEAN_RUST_SYMBOLS_OUT") {
+        let text: String = rust_symbols.iter().map(|s| format!("{s}\n")).collect();
+        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", Path::new(&p).display()))?;
+    }
+    let link_file = compile(&args, &rust_symbols)?;
+    if link_file != base_links.0 {
+        return Err(format!(
+            "stdlib wrote {}, expected {}",
+            link_file.display(),
+            base_links.0.display()
+        ));
+    }
     let (link_file, lake_link, leanexport_link, leanchecker_link) = if gate {
         gate_link_files(
             &cc_for_trap(&args),
-            &link_file,
-            &lake_link,
-            &leanexport_link,
-            &leanchecker_link,
+            &base_links.0,
+            &base_links.1,
+            &base_links.2,
+            &base_links.3,
         )?
     } else {
-        (link_file, lake_link, leanexport_link, leanchecker_link)
+        base_links.clone()
     };
     // The same packages, features and environment in every invocation (so the shared crates
     // build once), but one binary at a time: their thin-LTO links take ~23 GB each, and three at
@@ -355,14 +423,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         eprint!("{err}");
         Ok((o.status.success(), err))
     };
-    let mut leanchecker_args: Vec<String> = vec![
-        "build".into(),
-        "--profile".into(),
-        profile.into(),
-        "-p".into(),
-        "slean-leanchecker".into(),
-    ];
-    leanchecker_args.extend(features.iter().map(|f| f.to_string()));
     let steps: Vec<(String, Vec<String>, Vec<&str>)> = vec![
         ("slean".into(), cargo_args.clone(), vec!["--bin", "slean"]),
         ("lake".into(), cargo_args.clone(), vec!["--bin", "lake"]),
@@ -372,9 +432,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             vec!["--bin", "leanexport"],
         ),
         ("leanir".into(), cargo_args.clone(), vec!["--bin", "leanir"]),
-        // Its own package and features (slean-runtime and coverage, like leanexport's), but
-        // the same profile and link environment.
-        ("leanchecker".into(), leanchecker_args, vec![]),
+        (
+            "leanchecker".into(),
+            cargo_args.clone(),
+            vec!["--bin", "leanchecker"],
+        ),
     ];
     for (name, a, b) in &steps {
         let mut tries = 0;
@@ -561,48 +623,14 @@ fn out_dir(args: &Args) -> PathBuf {
     })
 }
 
-/// The C symbols defined by the Rust crates `slean` and slean's `lake` link (the workspace
-/// packages `slean-cli` and `slean-lake` depend on, transitively), read from their rlibs in a
-/// dev-profile build: the release profile's LTO makes rlibs hold LLVM bitcode without symbol
-/// tables. The symbols are the same in both profiles, and the scan sees exactly what is compiled
-/// (macros and cfg included). Lake's ports live in `slean-lake`, which only `lake` links, and
-/// only `lake` links Lake's modules.
-fn rust_defined_symbols(cargo: &str, slean_runtime: bool) -> Result<BTreeSet<String>, String> {
-    let features: &[&str] = if slean_runtime {
-        &[
-            "--features",
-            "slean-cli/slean-runtime,slean-lake/slean-runtime",
-        ]
-    } else {
-        &[]
-    };
-    let root = util::repo_root();
-    let out = Command::new(cargo)
-        .current_dir(&root)
-        .args([
-            "build",
-            "-p",
-            "slean-cli",
-            "-p",
-            "slean-lake",
-            "-p",
-            "slean-leanir",
-            "--message-format=json-render-diagnostics",
-        ])
-        .args(features)
-        .env_remove("SLEAN_LINK_ARGS")
-        .env_remove("SLEAN_LAKE_LINK_ARGS")
-        .env_remove("SLEAN_LEANEXPORT_LINK_ARGS")
-        .env_remove("SLEAN_LEANCHECKER_LINK_ARGS")
-        .stderr(std::process::Stdio::inherit())
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err("cargo build -p slean-cli -p slean-lake (without the frontend) failed".into());
-    }
+/// The C symbols defined by the workspace rlibs a `cargo build --message-format=json` reported
+/// (`stdout`): the Rust crates' definitions that replace Lean's C++ ones. The scan sees exactly
+/// what is compiled (macros and cfg included). Lake's ports live in `slean-lake`, which only
+/// `lake` and `leanchecker` link, and only they link Lake's modules.
+fn rlib_symbols(stdout: &[u8], root: &Path) -> Result<BTreeSet<String>, String> {
     let workspace = format!("path+file://{}", root.display());
     let mut symbols = BTreeSet::new();
-    for line in String::from_utf8_lossy(&out.stdout).lines() {
+    for line in String::from_utf8_lossy(stdout).lines() {
         let Ok(msg) = serde_json::from_str::<serde_json::Value>(line) else {
             continue;
         };
@@ -620,6 +648,96 @@ fn rust_defined_symbols(cargo: &str, slean_runtime: bool) -> Result<BTreeSet<Str
         }
     }
     Ok(symbols)
+}
+
+/// The workspace packages in the normal-dependency closure of `roots` (themselves included), as
+/// `cargo metadata` resolves the workspace with `features` (`--features`' value, packages
+/// qualified): every library the toolchain binaries link, so a `--lib` build of them compiles
+/// each one (a binary-only package's own dependencies included).
+fn workspace_closure(
+    cargo: &str,
+    root: &Path,
+    roots: &[&str],
+    features: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let mut c = Command::new(cargo);
+    c.current_dir(root)
+        .args(["metadata", "--format-version", "1"]);
+    if let Some(f) = features {
+        c.args(["--features", f]);
+    }
+    let o = c
+        .stderr(std::process::Stdio::inherit())
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !o.status.success() {
+        return Err("cargo metadata failed".into());
+    }
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).map_err(|e| e.to_string())?;
+    let members: BTreeSet<&str> = v["workspace_members"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m.as_str())
+        .collect();
+    let name_of: BTreeMap<&str, &str> = v["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| Some((p["id"].as_str()?, p["name"].as_str()?)))
+        .collect();
+    let deps: BTreeMap<&str, Vec<&str>> = v["resolve"]["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|n| {
+            let normal = n["deps"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|d| {
+                    d["dep_kinds"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|k| k["kind"].is_null())
+                })
+                .filter_map(|d| d["pkg"].as_str())
+                .collect();
+            Some((n["id"].as_str()?, normal))
+        })
+        .collect();
+    let mut todo: Vec<&str> = members
+        .iter()
+        .copied()
+        .filter(|m| name_of.get(m).is_some_and(|n| roots.contains(n)))
+        .collect();
+    if todo.len() != roots.len() {
+        return Err(format!(
+            "cargo metadata: not every toolchain package is a workspace member ({roots:?})"
+        ));
+    }
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    while let Some(id) = todo.pop() {
+        if !members.contains(id) || !seen.insert(id) {
+            continue;
+        }
+        todo.extend(deps.get(id).into_iter().flatten().copied());
+    }
+    Ok(seen
+        .iter()
+        .filter_map(|id| name_of.get(id).map(|n| n.to_string()))
+        .collect())
+}
+
+/// The gate profile's form of a link-argument file (`<stem>-gate.txt` beside it,
+/// [`gate_link_files`]).
+fn gate_file_name(f: &Path) -> PathBuf {
+    let stem = f
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("link-args");
+    f.with_file_name(format!("{stem}-gate.txt"))
 }
 
 /// Copies `lib` into `dir` with every definition of a symbol in `replaced` renamed to
@@ -1677,6 +1795,22 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR18: the symbol scan's `--lib` build sees the link-argument variables the gate
+    /// build sets, so the libraries it compiles are the ones the binaries' build reuses: both
+    /// name the gate files the same way.
+    #[test]
+    fn scan_and_gate_build_name_the_gate_files_alike() {
+        let p = std::path::Path::new("/t/slean/lake-link-args.txt");
+        assert_eq!(
+            super::gate_file_name(p),
+            std::path::Path::new("/t/slean/lake-link-args-gate.txt")
+        );
+        assert_eq!(
+            super::gate_file_name(std::path::Path::new("/t/slean/link-args.txt")),
+            std::path::Path::new("/t/slean/link-args-gate.txt")
+        );
+    }
+
     /// spec 004 FR18: an object's cache key follows every input (compiler and flags, headers,
     /// the C file) and nothing else (positive control: changing one changes the key).
     #[test]
@@ -1861,11 +1995,7 @@ fn gate_link_files(
         }
     }
     let gate_file = |f: &Path| -> Result<PathBuf, String> {
-        let stem = f
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("link-args");
-        let out = f.with_file_name(format!("{stem}-gate.txt"));
+        let out = gate_file_name(f);
         let base = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
         let text = format!(
             "{}\n{}\n{}\n-Wl,--error-limit=0\n-Wl,--no-demangle\n",

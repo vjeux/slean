@@ -13,12 +13,34 @@ debug = 1
 lto = "thin"
 codegen-units = 16
 
-# The gates' and the lander's builds (`cargo xtask slean`, spec 004 FR18 and DEC-3): no LTO, so a
-# relink takes seconds. Perf numbers (batch-check, the nightly, lean-bench, any cited under the 2%
-# rule) come from `release` (`cargo xtask slean --lto`).
+# `cargo build`/`cargo test` (spec 004 FR18, vjeux Dec 11: "Please fix everything"): debug
+# assertions on, no debug info. Debug info made each debug binary 4.6 GB and target/debug 550 GB.
+[profile.dev]
+debug = 0
+
+# The gates' and the lander's builds (`cargo xtask slean`, spec 004 FR18, DEC-3 and DEC-5): no
+# cross-crate LTO and no debug info; 256 codegen units and incremental compilation, so a one-crate
+# change recompiles that crate's changed codegen units (1m20s instead of 6m11s for slean-elab,
+# Dec 11), with thin LTO across a crate's own units (`lto = false`), which keeps most of the
+# inlining (startup 0.573 G instructions against 0.638 G without it; 0.534 G for the old profile).
+# Perf numbers (batch-check, the nightly, lean-bench, any cited under the 2% rule) come from
+# `release` (`cargo xtask slean --lto`).
 [profile.gate]
 inherits = "release"
+lto = false
+debug = 0
+codegen-units = 256
+incremental = true
+
+# The xtask tools (`cargo xtask`, .cargo/config.toml): optimized (the oracle parses
+# multi-gigabyte exports and runs thousands of processes) but without LTO or debug info, so an edit
+# to xtask or lean-abi-gen rebuilds in seconds.
+[profile.xtask]
+inherits = "release"
 lto = "off"
+debug = 0
+codegen-units = 256
+incremental = true
 
 # The build benchmarks measure (`cargo xtask kbench-build`): one codegen unit and fat LTO,
 # slower to build than `release`.
