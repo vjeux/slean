@@ -1,7 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Arith/Util.lean`, `…/Arith/Nat/Basic.lean`,
-//! `…/Arith/Nat/Simp.lean`, `…/Arith/Int/Basic.lean` and `…/Arith/Int/Simp.lean` (Copyright
-//! Microsoft Corporation and Amazon.com, Inc. or its affiliates, Apache 2.0) on SAFETY.md's safe
-//! API: `simp +arith`'s recognizers and its linear normalization of `Nat` and `Int` terms and
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Arith/Util.lean`,
+//! `src/Lean/Meta/Tactic/Simp/Arith/Nat/Basic.lean`, `src/Lean/Meta/Tactic/Simp/Arith/Nat/Simp.lean`,
+//! `src/Lean/Meta/Tactic/Simp/Arith/Int/Basic.lean` and `src/Lean/Meta/Tactic/Simp/Arith/Int/Simp.lean`
+//! (Copyright Microsoft Corporation and Amazon.com, Inc. or its affiliates, Apache 2.0) on SAFETY.md's
+//! safe API: `simp +arith`'s recognizers and its linear normalization of `Nat` and `Int` terms and
 //! constraints, with proofs by reflection. The linear arithmetic itself (`toPoly`, `norm`,
 //! `isUnsat`, …) is `Init`'s compiled code; the `ToLinear` translation, the proof terms and the
 //! `Int` polynomial helpers defined in Lean are here.
