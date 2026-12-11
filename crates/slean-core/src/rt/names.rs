@@ -22,3 +22,27 @@ macro_rules! static_name {
         });
     )*};
 }
+
+/// The name of a hygienic `initFn` (a `builtin_initialize` block's, or an option's):
+/// `_private.<module>.0.<name>._@.<module>.<ctx>._hygCtx._hyg.<hyg>`, multi-threaded, as the
+/// `decl_name%` a registration keeps in a global table every thread reads. `ctx` and `hyg` come
+/// from the compiled declaration's name (`cargo xtask abi-gen --ir <module> ''`).
+pub fn hygienic_private_name(module: &[&str], name: &[&str], ctx: u64, hyg: u64) -> Name {
+    use lean_obj::Nat;
+    let mut n = Name::str(Name::anonymous(), LString::new("_private"));
+    for p in module {
+        n = Name::str(n, LString::new(p));
+    }
+    n = Name::num(n, Nat::from_u64(0));
+    for p in name {
+        n = Name::str(n, LString::new(p));
+    }
+    n = Name::str(n, LString::new("_@"));
+    for p in module {
+        n = Name::str(n, LString::new(p));
+    }
+    n = Name::num(n, Nat::from_u64(ctx));
+    n = Name::str(n, LString::new("_hygCtx"));
+    n = Name::str(n, LString::new("_hyg"));
+    lean_obj::Shared::new(Name::num(n, Nat::from_u64(hyg))).into_inner()
+}

@@ -655,3 +655,74 @@ pub fn format_pretty_prime(
         lean_obj::Nat::small(0),
     )
 }
+
+/// `register_builtin_option <name> : <type> := { defValue, descr }`: its `initFn`,
+/// `Option.register name { defValue, descr } (ref := decl_name%)` at the type's `KVMap.Value`
+/// (`dv`, the default as a `DataValue`; `value`, the default as the option holds it). The
+/// registered declaration is multi-threaded: it lives in the global option table every thread
+/// reads, where the original registers closed terms (persistent objects).
+fn register_builtin_option(
+    name: Name,
+    value: Obj,
+    dv: DataValue,
+    descr: &str,
+    r#ref: Name,
+) -> Result<LeanOption<Obj>, IoError> {
+    let decl = OptionDecl::mk(
+        name.clone(),
+        r#ref,
+        dv,
+        LString::new(descr),
+        LOption::none(),
+    );
+    register_option(name.clone(), lean_obj::Shared::new(decl).into_inner())?;
+    Ok(LeanOption::mk(name, value))
+}
+
+/// [`register_builtin_option`] for a `Bool` option.
+pub fn register_builtin_bool_option(
+    name: Name,
+    def_value: bool,
+    descr: &str,
+    r#ref: Name,
+) -> Result<LeanOption<Obj>, IoError> {
+    register_builtin_option(
+        name,
+        Obj::boxed(def_value as usize),
+        DataValue::of_bool(def_value),
+        descr,
+        r#ref,
+    )
+}
+
+/// [`register_builtin_option`] for a `Nat` option.
+pub fn register_builtin_nat_option(
+    name: Name,
+    def_value: lean_obj::Nat,
+    descr: &str,
+    r#ref: Name,
+) -> Result<LeanOption<Obj>, IoError> {
+    register_builtin_option(
+        name,
+        def_value.clone().into_obj(),
+        DataValue::of_nat(def_value),
+        descr,
+        r#ref,
+    )
+}
+
+/// [`register_builtin_option`] for a `String` option.
+pub fn register_builtin_string_option(
+    name: Name,
+    def_value: &str,
+    descr: &str,
+    r#ref: Name,
+) -> Result<LeanOption<Obj>, IoError> {
+    register_builtin_option(
+        name,
+        LString::new(def_value).into_obj(),
+        DataValue::of_string(LString::new(def_value)),
+        descr,
+        r#ref,
+    )
+}
