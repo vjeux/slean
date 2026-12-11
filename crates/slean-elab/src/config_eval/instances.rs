@@ -900,3 +900,283 @@ pub fn inst_list(
     let eval = inst_list_lam(inst.eval_expr().clone());
     EvalExpr::<Obj>::mk(eval.into_obj(), container_expected_type(&inst, "List"))
 }
+
+// ---------------------------------------------------------------------------------------------
+// The remaining instances of Instances.lean as values (tactic-meta track, module handed over by
+// runtime): their evaluators the Rust ones above, in closures that capture at most the
+// element instances' Lean values.
+
+mod inst_values {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalTerm};
+    use lean_types::monad::{MetaFamily, TermFamily};
+
+    fn cnst(c: &str) -> Expr {
+        lean_calls::lean::expr::mk_const(Name::str(Name::anonymous(), LString::new(c)), List::nil())
+    }
+
+    fn dotted(parts: &[&str]) -> Name {
+        parts
+            .iter()
+            .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+    }
+
+    /// `Expr.app (Expr.const c [0]) t`.
+    fn app0(c: &str, t: Expr) -> Expr {
+        let k = lean_calls::lean::expr::mk_const(
+            Name::str(Name::anonymous(), LString::new(c)),
+            List::from_vec(vec![lean_calls::lean::level::LEVEL_ZERO.get().clone()]),
+        );
+        lean_calls::lean::expr::mk_app(k, t)
+    }
+
+    fn term_inst(f: fn(&mut TermM<'_>, &Syntax) -> R<(Obj, Expr)>, ty: Expr) -> EvalTerm<Obj> {
+        let c = Closure::from_monadic_fn::<TermFamily>(1, move |m, mut args| {
+            let stx = Syntax::from_obj(args.pop().expect("one argument"));
+            f(m, &stx)
+                .map(|(v, e)| lean_types::Prod::new(v, e).into_obj())
+                .map_err(Exception::into_obj)
+        });
+        EvalTerm::<Obj>::mk(c.into_obj(), ty)
+    }
+
+    fn expr_inst(
+        f: fn(&mut MetaM<'_>, &Expr) -> R<Obj>,
+        expected: lean_types::Option<Expr>,
+    ) -> EvalExpr<Obj> {
+        let c = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            f(m, &e).map_err(Exception::into_obj)
+        });
+        EvalExpr::<Obj>::mk(c.into_obj(), expected)
+    }
+
+    /// `instance : EvalTerm Bool`.
+    pub fn term_bool() -> EvalTerm<Obj> {
+        term_inst(
+            |m, s| eval_bool_stx(m, s).map(|(b, e)| (lean_types::Boxed::new(b).into_obj(), e)),
+            cnst("Bool"),
+        )
+    }
+    /// `instance : EvalTerm Nat`.
+    pub fn term_nat() -> EvalTerm<Obj> {
+        term_inst(
+            |m, s| eval_nat_stx(m, s).map(|(n, e)| (n.into_obj(), e)),
+            cnst("Nat"),
+        )
+    }
+    /// `instance : EvalTerm Int`.
+    pub fn term_int() -> EvalTerm<Obj> {
+        term_inst(
+            |m, s| eval_int_stx(m, s).map(|(n, e)| (n.into_obj(), e)),
+            cnst("Int"),
+        )
+    }
+    /// `instance : EvalTerm String`.
+    pub fn term_string() -> EvalTerm<Obj> {
+        term_inst(
+            |m, s| eval_string_stx(m, s).map(|(v, e)| (v.into_obj(), e)),
+            cnst("String"),
+        )
+    }
+    /// `instance : EvalTerm Name`.
+    pub fn term_name() -> EvalTerm<Obj> {
+        term_inst(
+            |m, s| name_stx(m, s).map(|(n, e)| (n.into_obj(), e)),
+            lean_calls::lean::expr::mk_const(dotted(&["Lean", "Name"]), List::nil()),
+        )
+    }
+    /// `instance : EvalTerm DataValue`.
+    pub fn term_data_value() -> EvalTerm<Obj> {
+        term_inst(
+            eval_data_value_stx,
+            lean_calls::lean::expr::mk_const(dotted(&["Lean", "DataValue"]), List::nil()),
+        )
+    }
+
+    /// `instance [EvalTerm α] : EvalTerm (Option α)` (and `List`, `Array`): the element
+    /// instance\'s evaluator and type as the closure\'s captures.
+    fn term_container(
+        inst: EvalTerm<Obj>,
+        c: &str,
+        f: fn(&mut TermM<'_>, &Expr, &Obj, &Syntax) -> R<(Obj, Expr)>,
+    ) -> EvalTerm<Obj> {
+        let ty = inst.type_expr().clone();
+        let caps = vec![ty.clone().into_obj(), inst.eval_term().clone()];
+        let ev = Closure::from_monadic_fn_with::<TermFamily>(caps, 1, move |m, caps, mut args| {
+            let stx = Syntax::from_obj(args.pop().expect("one argument"));
+            f(m, Expr::cast_ref(&caps[0]), &caps[1], &stx)
+                .map(|(v, e)| lean_types::Prod::new(v, e).into_obj())
+                .map_err(Exception::into_obj)
+        });
+        EvalTerm::<Obj>::mk(ev.into_obj(), app0(c, ty))
+    }
+    /// `instance [EvalTerm α] : EvalTerm (Option α)`.
+    pub fn term_option(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
+        term_container(inst, "Option", eval_option_stx)
+    }
+    /// `instance [EvalTerm α] : EvalTerm (List α)`.
+    pub fn term_list(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
+        term_container(inst, "List", eval_list_stx)
+    }
+    /// `instance [EvalTerm α] : EvalTerm (Array α)`.
+    pub fn term_array(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
+        term_container(inst, "Array", eval_array_stx)
+    }
+    /// `instance [EvalTerm α] [EvalTerm α'] : EvalTerm (α × α')`.
+    pub fn term_prod(a: EvalTerm<Obj>, b: EvalTerm<Obj>) -> EvalTerm<Obj> {
+        let (ta, tb) = (a.type_expr().clone(), b.type_expr().clone());
+        let caps = vec![
+            ta.clone().into_obj(),
+            tb.clone().into_obj(),
+            a.eval_term().clone(),
+            b.eval_term().clone(),
+        ];
+        let ev = Closure::from_monadic_fn_with::<TermFamily>(caps, 1, |m, caps, mut args| {
+            let stx = Syntax::from_obj(args.pop().expect("one argument"));
+            eval_prod_stx(
+                m,
+                Expr::cast_ref(&caps[0]),
+                Expr::cast_ref(&caps[1]),
+                &caps[2],
+                &caps[3],
+                &stx,
+            )
+            .map(|(v, e)| lean_types::Prod::new(v, e).into_obj())
+            .map_err(Exception::into_obj)
+        });
+        let k = lean_calls::lean::expr::mk_const(
+            Name::str(Name::anonymous(), LString::new("Prod")),
+            List::from_vec(vec![
+                lean_calls::lean::level::LEVEL_ZERO.get().clone(),
+                lean_calls::lean::level::LEVEL_ZERO.get().clone(),
+            ]),
+        );
+        let ty = lean_calls::lean::expr::mk_app(lean_calls::lean::expr::mk_app(k, ta), tb);
+        EvalTerm::<Obj>::mk(ev.into_obj(), ty)
+    }
+
+    /// `instance : EvalExpr Bool`.
+    pub fn expr_bool() -> EvalExpr<Obj> {
+        expr_inst(
+            |m, e| eval_bool_expr(m, e).map(|b| lean_types::Boxed::new(b).into_obj()),
+            lean_types::Option::some(cnst("Bool")),
+        )
+    }
+    /// `instance : EvalExpr Nat`.
+    pub fn expr_nat() -> EvalExpr<Obj> {
+        expr_inst(
+            |m, e| eval_nat_expr(m, e).map(|n| n.into_obj()),
+            lean_types::Option::some(cnst("Nat")),
+        )
+    }
+    /// `instance : EvalExpr Int`.
+    pub fn expr_int() -> EvalExpr<Obj> {
+        expr_inst(
+            |m, e| eval_int_expr(m, e).map(|n| n.into_obj()),
+            lean_types::Option::some(cnst("Int")),
+        )
+    }
+    /// `instance : EvalExpr String`.
+    pub fn expr_string() -> EvalExpr<Obj> {
+        expr_inst(
+            |m, e| eval_string_expr(m, e).map(|s| s.into_obj()),
+            lean_types::Option::some(cnst("String")),
+        )
+    }
+    /// `instance : EvalExpr Name`.
+    pub fn expr_name() -> EvalExpr<Obj> {
+        expr_inst(
+            |m, e| eval_name_expr(m, e).map(|n| n.into_obj()),
+            lean_types::Option::some(lean_calls::lean::expr::mk_const(
+                dotted(&["Lean", "Name"]),
+                List::nil(),
+            )),
+        )
+    }
+    /// `instance : EvalExpr DataValue` (no expected type: numerals would fail to elaborate).
+    pub fn expr_data_value() -> EvalExpr<Obj> {
+        expr_inst(eval_data_value_expr, lean_types::Option::none())
+    }
+    /// `instance [EvalExpr α] : EvalExpr (Array α)`.
+    pub fn expr_array(inst: EvalExpr<Obj>) -> EvalExpr<Obj> {
+        let caps = vec![inst.eval_expr().clone()];
+        let ev = Closure::from_monadic_fn_with::<MetaFamily>(caps, 1, |m, caps, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            eval_array_expr(m, &caps[0], &e)
+                .map(|v| lean_obj::LArray::from_vec(v).into_obj())
+                .map_err(Exception::into_obj)
+        });
+        EvalExpr::<Obj>::mk(
+            ev.into_obj(),
+            super::container_expected_type(&inst, "Array"),
+        )
+    }
+}
+
+/// Entries for the generated exports (`ports.txt`) of the instances above.
+pub mod inst_entries {
+    use super::inst_values as v;
+    use super::*;
+    use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalTerm};
+
+    pub fn term_bool() -> EvalTerm<Obj> {
+        v::term_bool()
+    }
+    pub fn term_nat() -> EvalTerm<Obj> {
+        v::term_nat()
+    }
+    pub fn term_int() -> EvalTerm<Obj> {
+        v::term_int()
+    }
+    pub fn term_string() -> EvalTerm<Obj> {
+        v::term_string()
+    }
+    pub fn term_name() -> EvalTerm<Obj> {
+        v::term_name()
+    }
+    pub fn term_data_value() -> EvalTerm<Obj> {
+        v::term_data_value()
+    }
+    pub fn term_option(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
+        v::term_option(inst)
+    }
+    pub fn term_list(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
+        v::term_list(inst)
+    }
+    pub fn term_array(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
+        v::term_array(inst)
+    }
+    pub fn term_prod(a: EvalTerm<Obj>, b: EvalTerm<Obj>) -> EvalTerm<Obj> {
+        v::term_prod(a, b)
+    }
+    pub fn expr_bool() -> EvalExpr<Obj> {
+        v::expr_bool()
+    }
+    pub fn expr_nat() -> EvalExpr<Obj> {
+        v::expr_nat()
+    }
+    pub fn expr_int() -> EvalExpr<Obj> {
+        v::expr_int()
+    }
+    pub fn expr_string() -> EvalExpr<Obj> {
+        v::expr_string()
+    }
+    pub fn expr_name() -> EvalExpr<Obj> {
+        v::expr_name()
+    }
+    pub fn expr_data_value() -> EvalExpr<Obj> {
+        v::expr_data_value()
+    }
+    pub fn expr_array(inst: EvalExpr<Obj>) -> EvalExpr<Obj> {
+        v::expr_array(inst)
+    }
+    /// `EvalTerm.evalNameStx stx`.
+    pub fn eval_name_stx(
+        m: &mut TermM<'_>,
+        stx: lean_types::init::prelude::TSyntax,
+    ) -> R<lean_types::Prod<Name, Expr>> {
+        name_stx(m, &Syntax::from_obj(stx.into_obj())).map(|(n, e)| lean_types::Prod::new(n, e))
+    }
+}
