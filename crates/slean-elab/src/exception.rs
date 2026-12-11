@@ -217,3 +217,51 @@ pub fn auto_bound_implicit_local_exception(n: Name) -> Exception {
     );
     Exception::internal(AUTO_BOUND_IMPLICIT_EXCEPTION_ID.get().clone(), extra)
 }
+
+// ---------------------------------------------------------------------------------------------
+// Startup code: the `builtin_initialize`d exception ids' `initFn`s (each
+// `registerInternalExceptionId name`), in the module's order.
+
+type InitIoError = lean_types::init::system::io_error::Error;
+type InitResult = Result<lean_types::lean::internal_exception_id::InternalExceptionId, InitIoError>;
+
+fn register(name: &str) -> InitResult {
+    lean_calls::lean::internal_exception_id::register_internal_exception_id(
+        lean_obj::Shared::new(slean_core::rt::names::name(&[name])).into_inner(),
+    )
+}
+
+/// `builtin_initialize postponeExceptionId ← registerInternalExceptionId `postpone`: its `initFn`.
+pub fn init_fn_postpone_exception_id() -> InitResult {
+    register("postpone")
+}
+
+/// `builtin_initialize unsupportedSyntaxExceptionId ← registerInternalExceptionId
+/// `unsupportedSyntax`: its `initFn`.
+pub fn init_fn_unsupported_syntax_exception_id() -> InitResult {
+    register("unsupportedSyntax")
+}
+
+/// `builtin_initialize abortCommandExceptionId ← registerInternalExceptionId `abortCommandElab`:
+/// its `initFn`.
+pub fn init_fn_abort_command_exception_id() -> InitResult {
+    register("abortCommandElab")
+}
+
+/// `builtin_initialize abortTermExceptionId ← registerInternalExceptionId `abortTermElab`: its
+/// `initFn`.
+pub fn init_fn_abort_term_exception_id() -> InitResult {
+    register("abortTermElab")
+}
+
+/// `builtin_initialize abortTacticExceptionId ← registerInternalExceptionId `abortTactic`: its
+/// `initFn`.
+pub fn init_fn_abort_tactic_exception_id() -> InitResult {
+    register("abortTactic")
+}
+
+/// `builtin_initialize autoBoundImplicitExceptionId ← registerInternalExceptionId
+/// `autoBoundImplicit`: its `initFn`.
+pub fn init_fn_auto_bound_implicit_exception_id() -> InitResult {
+    register("autoBoundImplicit")
+}
