@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9c8b4588b03d0d4e
+//! ports.txt fingerprint: 2062c4664a0d9db2
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -161,9 +161,11 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.Basic.393575330._hygCtx._hyg.2" = crate::elab::deriving::basic::startup::init_fn_deriving_handlers_ref {
         fn l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_393575330____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_393575330____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Elab.Deriving.Basic.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.Basic.1443173927._hygCtx._hyg.2" = crate::elab::deriving::basic::startup::init_fn_trace_class {
         fn l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_1443173927____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_1443173927____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1253,6 +1255,7 @@ lean_obj::export! {
     init_steps runtime [init l___private_Lean_Elab_Tactic_BoolToPropSimps_0__Lean_initFn_00___x40_Lean_Elab_Tactic_BoolToPropSimps_428426324____hygCtx___hyg_2_ -> l_Lean_bool__to__prop] meta [];
     port "_private.Lean.Elab.Tactic.BoolToPropSimps.0.Lean.initFn._@.Lean.Elab.Tactic.BoolToPropSimps.428426324._hygCtx._hyg.2" = crate::simp_attr_startup::init_fn_bool_to_prop {
         fn l___private_Lean_Elab_Tactic_BoolToPropSimps_0__Lean_initFn_00___x40_Lean_Elab_Tactic_BoolToPropSimps_428426324____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_BoolToPropSimps_0__Lean_initFn_00___x40_Lean_Elab_Tactic_BoolToPropSimps_428426324____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -3899,21 +3902,27 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.271252928._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_bool {
         fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_271252928____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_271252928____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2643535988._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_nat {
         fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2643535988____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2643535988____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2800514583._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_int {
         fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2800514583____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Int>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2800514583____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.3099127345._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_user_example_string {
         fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_3099127345____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::LString>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_3099127345____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.4244491504._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_simp_trace {
         fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_4244491504____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_4244491504____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Simp.2166378999._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_linter_unused_simp_args {
         fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2166378999____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2166378999____hygCtx___hyg_4____boxed;
     }
     global l_Lean_Elab_Tactic_instImpl_00___x40_Lean_Elab_Tactic_Simp_2597418670____hygCtx___hyg_9_ = crate::gen_constants::c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9;
     global l_Lean_Elab_Tactic_instTypeNameUnusedSimpArgsInfo = crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo;
@@ -4050,6 +4059,7 @@ lean_obj::export! {
     init_steps runtime [init l___private_Lean_Elab_Tactic_TreeTacAttr_0__Std_Internal_initFn_00___x40_Lean_Elab_Tactic_TreeTacAttr_1721268732____hygCtx___hyg_2_ -> l_Std_Internal_treeTacExt] meta [];
     port "_private.Lean.Elab.Tactic.TreeTacAttr.0.Std.Internal.initFn._@.Lean.Elab.Tactic.TreeTacAttr.1721268732._hygCtx._hyg.2" = crate::simp_attr_startup::init_fn_tree_tac_ext {
         fn l___private_Lean_Elab_Tactic_TreeTacAttr_0__Std_Internal_initFn_00___x40_Lean_Elab_Tactic_TreeTacAttr_1721268732____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_TreeTacAttr_0__Std_Internal_initFn_00___x40_Lean_Elab_Tactic_TreeTacAttr_1721268732____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -4277,6 +4287,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.initFn._@.Lean.Meta.Tactic.AC.Main.4236260923._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_a_c {
         fn l___private_Lean_Meta_Tactic_AC_Main_0__Lean_Meta_AC_initFn_00___x40_Lean_Meta_Tactic_AC_Main_4236260923____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_AC_Main_0__Lean_Meta_AC_initFn_00___x40_Lean_Meta_Tactic_AC_Main_4236260923____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -4300,6 +4311,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Acyclic.0.Lean.MVarId.initFn._@.Lean.Meta.Tactic.Acyclic.1360063758._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_acyclic {
         fn l___private_Lean_Meta_Tactic_Acyclic_0__Lean_MVarId_initFn_00___x40_Lean_Meta_Tactic_Acyclic_1360063758____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Acyclic_0__Lean_MVarId_initFn_00___x40_Lean_Meta_Tactic_Acyclic_1360063758____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -4570,6 +4582,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Cases.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Cases.4241171151._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_cases {
         fn l___private_Lean_Meta_Tactic_Cases_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Cases_4241171151____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Cases_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Cases_4241171151____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -4784,6 +4797,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Contradiction.911661800._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_contradiction {
         fn l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Contradiction_911661800____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Contradiction_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Contradiction_911661800____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Meta_ElimEmptyInductive_instMonadBacktrackSavedStateM = crate::gen_constants::c_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem;
 }
@@ -4896,21 +4910,27 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.1692558223._hygCtx._hyg.2" = crate::meta_startup::init_fn_custom_eliminator_ext {
         fn l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_1692558223____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_1692558223____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2" = crate::meta_startup::induction_eliminator_attr_add {
         fn l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2" = crate::meta_startup::cases_eliminator_attr_add {
         fn l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2" = crate::meta_startup::elim_info_attr_erase {
         fn l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2" = crate::meta_startup::init_fn_induction_eliminator_attr {
         fn l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2" = crate::meta_startup::init_fn_cases_eliminator_attr {
         fn l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5119,6 +5139,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.FunIndInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.FunIndInfo.2193198776._hygCtx._hyg.2" = crate::meta_startup::init_fn_fun_ind_info_ext {
         fn l___private_Lean_Meta_Tactic_FunIndInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_FunIndInfo_2193198776____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo>;
+        boxed l___private_Lean_Meta_Tactic_FunIndInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_FunIndInfo_2193198776____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5188,6 +5209,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Induction.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Induction.2221195325._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_induction {
         fn l___private_Lean_Meta_Tactic_Induction_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Induction_2221195325____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Induction_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Induction_2221195325____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5255,6 +5277,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Injection.0.initFn._@.Lean.Meta.Tactic.Injection.1583609249._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_injection {
         fn l___private_Lean_Meta_Tactic_Injection_0__initFn_00___x40_Lean_Meta_Tactic_Injection_1583609249____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Injection_0__initFn_00___x40_Lean_Meta_Tactic_Injection_1583609249____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5518,18 +5541,23 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.2955776588._hygCtx._hyg.2" = crate::meta_startup::init_fn_library_search_ref_2955776588 {
         fn l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_2955776588____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_2955776588____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.4259869437._hygCtx._hyg.2" = crate::meta_startup::init_fn_tactic_library_search {
         fn l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_4259869437____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_4259869437____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.472600257._hygCtx._hyg.2" = crate::meta_startup::init_fn_tactic_library_search_lemmas {
         fn l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_472600257____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_472600257____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.858108106._hygCtx._hyg.2" = crate::meta_startup::init_fn_library_search_ref_858108106 {
         fn l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_858108106____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_858108106____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.989218885._hygCtx._hyg.2" = crate::meta_startup::init_fn_lean_meta_library_search_abort_speculation_exception_id {
         fn l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_989218885____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+        boxed l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_initFn_00___x40_Lean_Meta_Tactic_LibrarySearch_989218885____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Meta_LibrarySearch_droppedKeys = crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys;
 }
@@ -5611,18 +5639,23 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1498661328._hygCtx._hyg.2" = crate::meta_startup::init_fn_push_cast_simp_attr {
         fn l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1498661328____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1498661328____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1076155456._hygCtx._hyg.2" = crate::meta_startup::init_fn_norm_cast_ext {
         fn l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1076155456____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::tactic::norm_cast::NormCastExtension;
+        boxed l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1076155456____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_1._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2" = crate::meta_startup::norm_cast_attr_add {
         fn l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__1_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: u8, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__1_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_2._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2" = crate::meta_startup::norm_cast_attr_erase {
         fn l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__2_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__2_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2" = crate::meta_startup::init_fn_norm_cast_attr {
         fn l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5923,12 +5956,15 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tactic.Rewrites.1824551397._hygCtx._hyg.2" = crate::meta_startup::init_fn_rewrites_ref_1824551397 {
         fn l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_initFn_00___x40_Lean_Meta_Tactic_Rewrites_1824551397____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_initFn_00___x40_Lean_Meta_Tactic_Rewrites_1824551397____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tactic.Rewrites.2316440083._hygCtx._hyg.2" = crate::meta_startup::init_fn_tactic_rewrites {
         fn l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_initFn_00___x40_Lean_Meta_Tactic_Rewrites_2316440083____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_initFn_00___x40_Lean_Meta_Tactic_Rewrites_2316440083____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tactic.Rewrites.414759425._hygCtx._hyg.2" = crate::meta_startup::init_fn_tactic_rewrites_lemmas {
         fn l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_initFn_00___x40_Lean_Meta_Tactic_Rewrites_414759425____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_initFn_00___x40_Lean_Meta_Tactic_Rewrites_414759425____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Meta_Rewrites_droppedKeys = crate::gen_constants::c_l_lean_meta_rewrites_droppedkeys;
 }
@@ -5957,15 +5993,19 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2" = crate::meta::tactic::rfl::startup::init_fn_refl_ext {
         fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_1712517898____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_1712517898____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_3._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::refl_attr_add {
         fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__3_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__3_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_4._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::refl_attr_erase {
         fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__4_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__4_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2" = crate::meta::tactic::rfl::refl_attr::init_fn_refl_attr {
         fn l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -6072,6 +6112,7 @@ lean_obj::export! {
     global l_Lean_Meta_SolveByElim_SolveByElimConfig_instCoeBacktrackConfig = crate::meta::tactic::solve_by_elim::inst_coe_backtrack_config;
     port "_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.initFn._@.Lean.Meta.Tactic.SolveByElim.1979843508._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_solve_by_elim {
         fn l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_initFn_00___x40_Lean_Meta_Tactic_SolveByElim_1979843508____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_initFn_00___x40_Lean_Meta_Tactic_SolveByElim_1979843508____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -6169,9 +6210,11 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.initFn._@.Lean.Meta.Tactic.Split.806046213._hygCtx._hyg.2" = crate::meta::tactic::split::startup::init_fn_discr_gen_ex_id {
         fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_initFn_00___x40_Lean_Meta_Tactic_Split_806046213____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_Split_initFn_00___x40_Lean_Meta_Tactic_Split_806046213____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Split.3995480609._hygCtx._hyg.2" = crate::meta::tactic::split::startup::init_fn_trace_classes {
         fn l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Split_3995480609____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Split_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Split_3995480609____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -6290,9 +6333,11 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.4163081528._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_split {
         fn l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_SplitIf_4163081528____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_SplitIf_4163081528____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.3526097586._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_split_if {
         fn l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_SplitIf_3526097586____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_SplitIf_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_SplitIf_3526097586____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -6365,6 +6410,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Subst.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Subst.1630641459._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_tactic_subst {
         fn l___private_Lean_Meta_Tactic_Subst_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Subst_1630641459____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Subst_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Subst_1630641459____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -6406,15 +6452,19 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._@.Lean.Meta.Tactic.Symm.1414739777._hygCtx._hyg.2" = crate::meta_startup::init_fn_symm_ext {
         fn l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn_00___x40_Lean_Meta_Tactic_Symm_1414739777____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn_00___x40_Lean_Meta_Tactic_Symm_1414739777____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_0._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2" = crate::meta_startup::symm_attr_add {
         fn l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__0_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__0_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_1._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2" = crate::meta_startup::symm_attr_erase {
         fn l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__1_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__1_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2" = crate::meta_startup::init_fn_symm_attr {
         fn l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -6592,12 +6642,15 @@ lean_obj::export! {
     }
     port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.2566314605._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_debug_terminal_tactics_as_sorry {
         fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_2566314605____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_2566314605____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.3824588779._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_skip_assigned_instances {
         fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_3824588779____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_3824588779____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.1901113268._hygCtx._hyg.2" = crate::tactic_util_startup::init_fn_meta_tactic_trace_class {
         fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_1901113268____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_1901113268____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -6605,9 +6658,11 @@ lean_obj::export! {
     pending lean_elab_tactic_induction_pending;
     port "_private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.28371769._hygCtx._hyg.4" = crate::options_startup::init_fn_tactic_custom_eliminators {
         fn l___private_Lean_Elab_Tactic_Induction_0__Lean_initFn_00___x40_Lean_Elab_Tactic_Induction_28371769____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_initFn_00___x40_Lean_Elab_Tactic_Induction_28371769____hygCtx___hyg_4____boxed;
     }
     port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3941137370._hygCtx._hyg.4" = crate::options_startup::init_fn_tactic_fun_induction_unfolding {
         fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_3941137370____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_3941137370____hygCtx___hyg_4____boxed;
     }
 }
 

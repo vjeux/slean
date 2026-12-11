@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 95ae97c8c9aa346b
+//! ports.txt fingerprint: c467b7eea8189f25
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -296,24 +296,31 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1315642830._hygCtx._hyg.2" = crate::attr_startup::init_fn_trace_spec_attr {
         fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1315642830____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1315642830____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.3373485604._hygCtx._hyg.2" = crate::attr_startup::init_fn_mvcgen_simp_ext {
         fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_3373485604____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_3373485604____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1654486625._hygCtx._hyg.2" = crate::attr_startup::init_fn_do_spec_ext {
         fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486625____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486625____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.VCGen.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1654486626._hygCtx._hyg.2" = crate::attr_startup::init_fn_vcgen_spec_ext {
         fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_VCGen_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486626____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_VCGen_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486626____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.3903886647._hygCtx._hyg.2" = crate::attr_startup::init_fn_spec_attr {
         fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_3903886647____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_3903886647____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.545748732._hygCtx._hyg.2" = crate::attr_startup::init_fn_spec_invariant_attr {
         fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._lam_0._@.Lean.Elab.Tactic.Do.Attr.545748732._hygCtx._hyg.2" = crate::attr_startup::init_fn_spec_invariant_validate {
         fn l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn___lam__0_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn___lam__0_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2____boxed;
     }
     port "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_1" = crate::attr_startup::spec_attr_add {
         fn l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: &lean_obj::Obj, x8: u8, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
@@ -1501,6 +1508,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.1636623291._hygCtx._hyg.4" = crate::options_startup::init_fn_mvcgen_warning {
         fn l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_1636623291____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_1636623291____hygCtx___hyg_4____boxed;
     }
     global l_Lean_Elab_Tactic_Do_instMonadLiftSimpMVCGenM = crate::gen_constants::c_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm;
 }
@@ -2671,6 +2679,7 @@ lean_obj::export! {
     pending lean_elab_tactic_vcgen_frontend_pending;
     port "_private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4" = crate::options_startup::init_fn_experimental_vcgen {
         fn l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4____boxed;
     }
 }
 
