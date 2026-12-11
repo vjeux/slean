@@ -2976,6 +2976,22 @@ Lean.Html.Syntax.contentItem.parenthesizer = data::html_syntax::pp_combinators::
 # pending (runtime, elab-do handoff batch 18): Lean.Syntax.modifyArg = vocab::syntax::node_entries::modify_arg
 # pending (runtime, elab-do handoff batch 18): Lean.Syntax.topDown = vocab::syntax::node_entries::top_down
 # pending (runtime, elab-do handoff batch 18): Lean.Syntax.rewriteBottomUp = vocab::syntax::node_entries::rewrite_bottom_up
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.Traverser.setCur = vocab::syntax::traverser_entries::traverser_set_cur
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.MonadTraverser.getCur = vocab::syntax::traverser_entries::get_cur
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.MonadTraverser.setCur = vocab::syntax::traverser_entries::set_cur
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.MonadTraverser.goDown = vocab::syntax::traverser_entries::go_down
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.MonadTraverser.goUp = vocab::syntax::traverser_entries::go_up
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.MonadTraverser.goLeft = vocab::syntax::traverser_entries::go_left
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.MonadTraverser.goRight = vocab::syntax::traverser_entries::go_right
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.MonadTraverser.getIdx = vocab::syntax::traverser_entries::get_idx
+# pending (runtime, elab-do handoff batch 18): Lean.SyntaxNode.getKind = vocab::syntax::syntax_node_entries::get_kind
+# pending (runtime, elab-do handoff batch 18): Lean.SyntaxNode.withArgs = vocab::syntax::syntax_node_entries::with_args
+# pending (runtime, elab-do handoff batch 18): Lean.SyntaxNode.getNumArgs = vocab::syntax::syntax_node_entries::get_num_args
+# pending (runtime, elab-do handoff batch 18): Lean.SyntaxNode.getArg = vocab::syntax::syntax_node_entries::get_arg
+# pending (runtime, elab-do handoff batch 18): Lean.SyntaxNode.getArgs = vocab::syntax::syntax_node_entries::get_args
+# pending (runtime, elab-do handoff batch 18): Lean.SyntaxNode.modifyArgs = vocab::syntax::syntax_node_entries::syntax_node_modify_args
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.ifNode = vocab::syntax::syntax_node_entries::if_node
+# pending (runtime, elab-do handoff batch 18): Lean.Syntax.ifNodeKind = vocab::syntax::syntax_node_entries::if_node_kind
 
 # tactic-do: Lean.Util.ReplaceLevel (runtime handoff Dec 10): ReplaceLevelImpl's cache at Lean's ABI
 Lean.Expr.ReplaceLevelImpl.cacheSize = util::replace_level::impl_entries::cache_size

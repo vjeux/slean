@@ -1331,3 +1331,163 @@ pub mod node_entries {
         go(&Closure::from_obj(f), stx)
     }
 }
+
+/// Port entries of `Syntax.Traverser.setCur` and the `MonadTraverser` operations (src/Lean/Syntax.lean):
+/// a `MonadTraverser m` instance is its `MonadState Traverser m` (`get`, `set`, `modifyGet`).
+pub mod traverser_entries {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    type MT = lean_types::lean::syntax::MonadTraverser<Obj>;
+
+    /// `Traverser.setCur t stx`: `{ t with cur := stx }`.
+    pub fn traverser_set_cur(t: Traverser, stx: Syntax) -> Traverser {
+        Traverser::mk(stx, t.parents().clone(), t.idxs().clone())
+    }
+
+    /// `modify f` through the instance's `modifyGet` (`fun s => (PUnit.unit, f s)`), `f` built from
+    /// the state and the captures.
+    fn modify(st: &Obj, caps: Vec<Obj>, f: fn(Traverser, &[Obj]) -> Traverser) -> Obj {
+        let c = st.ctor().expect("a MonadState instance");
+        let modify_get = Closure::cast_ref(c.field(2)).clone();
+        let g = Closure::from_fn_with(caps, 1, move |caps, a| {
+            let t = f(Traverser::from_obj(a[0].clone()), caps);
+            Obj::new_ctor(0, [Obj::boxed(0), t.into_obj()], 0).finish()
+        });
+        modify_get.apply2(Obj::boxed(0), g.into_obj())
+    }
+
+    /// The instance's `get`.
+    fn get(st: &Obj) -> Obj {
+        st.ctor().expect("a MonadState instance").field(0).clone()
+    }
+
+    /// `MonadTraverser.getCur : m Syntax`: `Traverser.cur <$> t.st.get`.
+    pub fn get_cur(inst: lean_types::init::prelude::Monad<Obj>, t: MT) -> Obj {
+        let t = t.into_obj();
+        use lean_types::init::prelude::{ApplicativeApi as _, FunctorApi as _, MonadApi as _};
+        let map = Closure::cast_ref(inst.to_applicative().to_functor().map()).clone();
+        let cur = Closure::from_fn_with(vec![], 1, |_, a| {
+            Traverser::cast_ref(&a[0]).cur().clone().into_obj()
+        });
+        map.apply4(Obj::boxed(0), Obj::boxed(0), cur.into_obj(), get(&t))
+    }
+
+    /// `MonadTraverser.setCur stx`: `modify fun t => t.setCur stx`.
+    pub fn set_cur(t: MT, stx: Syntax) -> Obj {
+        let t = t.into_obj();
+        modify(&t, vec![stx.into_obj()], |tr, c| {
+            traverser_set_cur(tr, Syntax::from_obj(c[0].clone()))
+        })
+    }
+
+    /// `MonadTraverser.goDown idx`: `modify fun t => t.down idx`.
+    pub fn go_down(t: MT, idx: Nat) -> Obj {
+        let t = t.into_obj();
+        modify(&t, vec![idx.into_obj()], |tr, c| {
+            super::traverser_down(tr, Nat::from_obj(c[0].clone()))
+        })
+    }
+
+    /// `MonadTraverser.goUp`: `modify fun t => t.up`.
+    pub fn go_up(t: MT) -> Obj {
+        let t = t.into_obj();
+        modify(&t, vec![], |tr, _| super::traverser_up(tr))
+    }
+
+    /// `MonadTraverser.goLeft`: `modify fun t => t.left`.
+    pub fn go_left(t: MT) -> Obj {
+        let t = t.into_obj();
+        modify(&t, vec![], |tr, _| super::traverser_left(tr))
+    }
+
+    /// `MonadTraverser.goRight`: `modify fun t => t.right`.
+    pub fn go_right(t: MT) -> Obj {
+        let t = t.into_obj();
+        modify(&t, vec![], |tr, _| super::traverser_right(tr))
+    }
+
+    /// `MonadTraverser.getIdx : m Nat`: `return st.idxs.back?.getD 0` of `t.st.get`.
+    pub fn get_idx(inst: lean_types::init::prelude::Monad<Obj>, t: MT) -> Obj {
+        let t = t.into_obj();
+        let d = crate::monad::Dict::new(&inst);
+        d.bind_with(get(&t), vec![d.inst()], |c, s| {
+            let tr = Traverser::from_obj(s);
+            let n = tr.idxs().len();
+            let i = n
+                .checked_sub(1)
+                .and_then(|k| tr.idxs().get(k).cloned())
+                .unwrap_or_else(|| Nat::small(0));
+            crate::monad::Dict::of(&c[0]).pure(i.into_obj())
+        })
+    }
+}
+
+/// Port entries of `SyntaxNode`'s accessors and `Syntax.ifNode`/`ifNodeKind` (src/Lean/Syntax.lean): a
+/// `SyntaxNode` is its syntax, always a node.
+pub mod syntax_node_entries {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+
+    lean_obj::import! {
+        /// `a[i]!` out of bounds (`lean_array_get`'s slow path): the panic, then the default.
+        fn lean_array_get_panic(def_val: Obj) -> Obj = "lean_array_get_panic";
+    }
+    type Node = lean_types::init::prelude::Subtype<Syntax, Obj>;
+
+    fn parts(n: &Node) -> (SourceInfo, Name, LArray<Syntax>) {
+        match Syntax::cast_ref(n.as_obj()).view() {
+            SyntaxView::Node { info, kind, args } => (info.clone(), kind.clone(), args.clone()),
+            _ => unreachable!("a SyntaxNode is a node"),
+        }
+    }
+
+    /// `SyntaxNode.getKind n`.
+    pub fn get_kind(n: &Node) -> Name {
+        parts(n).1
+    }
+    /// `SyntaxNode.withArgs n fn`: `fn args`.
+    pub fn with_args(n: Node, f: Obj) -> Obj {
+        Closure::from_obj(f).apply1(parts(&n).2.into_obj())
+    }
+    /// `SyntaxNode.getNumArgs n`.
+    pub fn get_num_args(n: &Node) -> Nat {
+        Nat::from_u64(parts(n).2.len() as u64)
+    }
+    /// `SyntaxNode.getArg n i`: `args[i]!`.
+    pub fn get_arg(n: &Node, i: &Nat) -> Syntax {
+        let args = parts(n).2;
+        match i.to_u64().and_then(|k| args.get(k as usize).cloned()) {
+            Some(a) => a,
+            // `args[i]!` out of bounds: the runtime's panic, then `default` (`Syntax.missing`)
+            None => Syntax::from_obj(lean_array_get_panic(Syntax::missing().into_obj())),
+        }
+    }
+    /// `SyntaxNode.getArgs n`.
+    pub fn get_args(n: &Node) -> LArray<Syntax> {
+        parts(n).2
+    }
+    /// `SyntaxNode.modifyArgs n fn`: the node with `fn args`.
+    pub fn syntax_node_modify_args(n: Node, f: Obj) -> Syntax {
+        let (info, kind, args) = parts(&n);
+        let args = Closure::from_obj(f).apply1(args.into_obj());
+        Syntax::node(info, kind, LArray::from_obj(args))
+    }
+    /// `Syntax.ifNode stx hyes hno`: `hyes` of a node, `hno ()` otherwise.
+    pub fn if_node(stx: Syntax, hyes: Obj, hno: Obj) -> Obj {
+        match stx.view() {
+            SyntaxView::Node { .. } => Closure::from_obj(hyes).apply1(stx.into_obj()),
+            _ => Closure::from_obj(hno).apply1(Obj::boxed(0)),
+        }
+    }
+    /// `Syntax.ifNodeKind stx kind hyes hno`: `hyes` of a node of `kind`, `hno ()` otherwise.
+    pub fn if_node_kind(stx: Syntax, kind: &Name, hyes: Obj, hno: Obj) -> Obj {
+        match stx.view() {
+            SyntaxView::Node { kind: k, .. } if k == kind => {
+                Closure::from_obj(hyes).apply1(stx.into_obj())
+            }
+            _ => Closure::from_obj(hno).apply1(Obj::boxed(0)),
+        }
+    }
+}
