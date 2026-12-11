@@ -66,6 +66,35 @@ fn make_mut_copies_shared_objects() {
     assert_eq!(LString::cast_ref(&s).as_str(), "x");
 }
 
+/// `ArrayMut::insert` is `Array.insertIdx`: at the front, in the middle and at the end, on an
+/// exclusive array and on a shared one (which `make_mut` copies first, leaving the original as it
+/// was).
+#[test]
+fn array_insert_moves_slots_up() {
+    use lean_obj::{LArray, Nat};
+    let elems =
+        |a: &LArray<Nat>| -> Vec<usize> { a.iter().map(|n| n.to_small().unwrap()).collect() };
+    let mut a = LArray::from_vec(vec![Nat::small(1), Nat::small(2), Nat::small(3)]);
+    a.make_mut().insert(0, Nat::small(0));
+    assert_eq!(elems(&a), [0, 1, 2, 3]);
+    a.make_mut().insert(2, Nat::small(9));
+    assert_eq!(elems(&a), [0, 1, 9, 2, 3]);
+    a.make_mut().insert(5, Nat::small(7));
+    assert_eq!(elems(&a), [0, 1, 9, 2, 3, 7]);
+    let shared = a.clone();
+    a.make_mut().insert(1, Nat::small(5));
+    assert_eq!(elems(&a), [0, 5, 1, 9, 2, 3, 7]);
+    assert_eq!(elems(&shared), [0, 1, 9, 2, 3, 7]);
+}
+
+#[test]
+#[should_panic(expected = "insert at 4 into an array of 3 elements")]
+fn array_insert_out_of_bounds_panics() {
+    use lean_obj::{LArray, Nat};
+    let mut a = LArray::from_vec(vec![Nat::small(1), Nat::small(2), Nat::small(3)]);
+    a.make_mut().insert(4, Nat::small(0));
+}
+
 #[test]
 fn arrays_push_and_iterate() {
     let a: LArray<LString> = LArray::from_vec(vec![LString::new("p"), LString::new("q")]);

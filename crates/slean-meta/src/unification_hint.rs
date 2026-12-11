@@ -216,7 +216,9 @@ pub fn unification_hints_add(
     use lean_types::lean::meta::unification_hint::{
         UnificationHintEntryApi as _, UnificationHintsApi as _,
     };
-    let tree = hints.discr_tree().clone();
+    // A one-field structure is its field (unboxed): the tree moves out of `hints` instead of being
+    // cloned, so an exclusive tree is updated in place.
+    let tree = lean_types::lean::meta::discr_tree::types::DiscrTree::from_obj(hints.into_obj());
     let tree = lc::meta::discr_tree::basic::insert_key_value(
         lean_calls::init::prelude::INST_B_EQ.get().clone(),
         tree,

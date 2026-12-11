@@ -503,23 +503,33 @@ pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
 }
 
 /// `addInstanceEntry d e`.
+///
+/// As compiled code reuses the matched structure (`reset`/`reuse`), the fields move out of an
+/// exclusive `d` and back, so the discrimination tree and the maps are updated in place (a shared
+/// `d` is copied first, one level). Cloning a field out instead leaves it shared, and every
+/// insertion then copies the root map and the path below it.
 pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
-    let tree = lc::meta::discr_tree::basic::insert_key_value(
-        lc::meta::instances::INST_B_EQ_INSTANCE_ENTRY.get().clone(),
-        d.discr_tree().clone(),
-        e.keys().clone(),
-        e.clone(),
-    );
-    match e.global_name_q().get().cloned() {
-        Some(n) => {
-            let names = instance_names(&d).insert(n.clone(), e.clone());
-            let erased = erased_set(&d).erase(&n);
-            d.with_discr_tree(tree)
-                .with_instance_names(lean_obj::Value::into_obj(names))
-                .with_erased(lean_obj::Value::into_obj(erased))
+    let mut o = d.into_obj();
+    {
+        let mut c = o
+            .make_mut()
+            .unwrap_or_else(|| unreachable!("an Instances structure"));
+        let tree = lean_types::lean::meta::discr_tree::types::DiscrTree::from_obj(c.take(0));
+        let tree = lc::meta::discr_tree::basic::insert_key_value(
+            lc::meta::instances::INST_B_EQ_INSTANCE_ENTRY.get().clone(),
+            tree,
+            e.keys().clone(),
+            e.clone(),
+        );
+        c.set(0, tree.into_obj());
+        if let Some(n) = e.global_name_q().get().cloned() {
+            let names = PersistentHashMap::<Name, Entry>::from_obj(c.take(1)).insert(n.clone(), e);
+            c.set(1, names.into_obj());
+            let erased = PersistentHashSet::<Name>::from_obj(c.take(2)).erase(&n);
+            c.set(2, erased.into_obj());
         }
-        None => d.with_discr_tree(tree),
     }
+    Instances::from_obj(o)
 }
 
 /// `Instances.eraseCore d declName`.
