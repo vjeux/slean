@@ -52,7 +52,7 @@ pub fn syntax_to_extern_attr_data(
             None => {
                 return crate::throw_error_at(
                     m,
-                    s2.clone(),
+                    &s2,
                     slean_core::rt::message::of_str("string literal expected"),
                 );
             }

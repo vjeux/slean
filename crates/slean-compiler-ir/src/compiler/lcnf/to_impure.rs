@@ -543,7 +543,7 @@ fn lower_let(
                                 )),
                             ),
                         );
-                        crate::lcnf_m::throw_error(m, msg)
+                        crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg)
                     }
                     _ => {
                         let msg = slean_core::rt::message::of_format(
@@ -554,7 +554,7 @@ fn lower_let(
                                 )),
                             ),
                         );
-                        crate::lcnf_m::throw_error(m, msg)
+                        crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg)
                     }
                 },
                 None => {
@@ -897,7 +897,7 @@ pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
                     name.clone(),
                     "': @[tagged_return] is only valid for extern declarations"
                 );
-                return crate::lcnf_m::throw_error(m, msg);
+                return crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg);
             }
             DeclValue::code(code_to_impure(m, &mut b, code)?)
         }
@@ -910,7 +910,7 @@ pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
                         "' with scalar return type ",
                         result_type.clone()
                     );
-                    return crate::lcnf_m::throw_error(m, msg);
+                    return crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg);
                 }
                 result_type = ty(TAGGED_N.get());
             }

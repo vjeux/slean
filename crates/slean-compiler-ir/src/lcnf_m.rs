@@ -216,15 +216,6 @@ pub(crate) fn modify_lctx(
     });
 }
 
-/// `throwError msg` in `CompilerM` (its message context, CoreM's reference).
-pub(crate) fn throw_error<T>(m: &mut CompilerM<'_>, msg: MessageData) -> Result<T, Exception> {
-    let msg = CompilerTrace(m).add_message_context(msg)?;
-    Err(Exception::error(
-        slean_core::rt::core_m::CoreOps::ref_(m.inner()),
-        msg,
-    ))
-}
-
 // ----- `ptrEq`-preserving updates (`Lean.Compiler.LCNF.Basic`, `CompilerM`) -----
 
 use lean_types::lean::compiler::lcnf::basic::{Arg, Code, CodeView, LetValue};

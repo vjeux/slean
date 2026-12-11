@@ -280,12 +280,7 @@ fn core<'a, 'b>(m: &'b mut CompilerM<'a>) -> &'b mut CoreM<'a> {
     m.inner_mut()
 }
 
-/// `throwError msg` in `EmitM` (CompilerM's message context).
-fn throw_error<T>(m: &mut CompilerM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {
-    use slean_core::rt::trace::TraceM;
-    let msg = CompilerTrace(m).add_message_context(msg)?;
-    Err(Exception::error(m.inner().ref_(), msg))
-}
+use slean_core::rt::monad_env::throw_error;
 
 /// The exception `unreachable!` produces in `EmitM` (after its panic).
 fn unreachable_err<T>(decl: &str, line: u32, col: u32) -> Res<T> {
@@ -352,7 +347,7 @@ impl Emit {
     /// `throwInvalidExportName`.
     fn throw_invalid_export_name<T>(&mut self, m: &mut CompilerM<'_>, n: &Name) -> Res<T> {
         let msg = format!("invalid export name '{}'", name_str(n));
-        throw_error(m, slean_core::rt::message::of_str(&msg))
+        throw_error(&mut CompilerTrace(m), slean_core::rt::message::of_str(&msg))
     }
 
     /// `toCName` (cached).
@@ -1256,7 +1251,7 @@ impl Emit {
             }
             _ => {
                 let msg = format!("failed to emit extern application '{}'", name_str(f));
-                return throw_error(m, slean_core::rt::message::of_str(&msg));
+                return throw_error(&mut CompilerTrace(m), slean_core::rt::message::of_str(&msg));
             }
         }
         self.emit_ln(";");
@@ -1568,7 +1563,10 @@ impl Emit {
         };
         let ps = jp.view().params;
         if args.len() != ps.len() {
-            return throw_error(m, slean_core::rt::message::of_str("invalid jump"));
+            return throw_error(
+                &mut CompilerTrace(m),
+                slean_core::rt::message::of_str("invalid jump"),
+            );
         }
         for (a, p) in args.iter().zip(ps.iter()) {
             let v = self.var_name(p.binder_name());
@@ -1714,7 +1712,7 @@ impl Emit {
                         "\ncompiling:\n",
                         decl_name(&decl).clone()
                     );
-                    throw_error(m, msg)
+                    throw_error(&mut CompilerTrace(m), msg)
                 },
             );
             r?;
@@ -1815,7 +1813,7 @@ impl Emit {
                 .cloned()
             else {
                 return throw_error(
-                    m,
+                    &mut CompilerTrace(m),
                     slean_core::rt::message::of_str("(internal) import without module index"),
                 );
             };
@@ -1934,14 +1932,14 @@ impl Emit {
         // `emitMainFn`.
         if !matches!(decl.view().value.view(), DeclValueView::Code { .. }) {
             return throw_error(
-                m,
+                &mut CompilerTrace(m),
                 slean_core::rt::message::of_str("Expected Lean function declaration as `main`"),
             );
         }
         let n = sig_of(&decl).view().params.len();
         if n != 1 && n != 2 {
             return throw_error(
-                m,
+                &mut CompilerTrace(m),
                 slean_core::rt::message::of_str(
                     "invalid main function, incorrect arity when generating code",
                 ),

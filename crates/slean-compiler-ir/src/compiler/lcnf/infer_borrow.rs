@@ -356,7 +356,7 @@ impl Infer {
             Some(sig) => Ok(sig.params().clone()),
             None => {
                 let msg = slean_core::m!("Failed to find LCNF signature for ", f.clone());
-                crate::lcnf_m::throw_error(m, msg)
+                crate::throw_error(&mut crate::lcnf_m::CompilerTrace(m), msg)
             }
         }
     }

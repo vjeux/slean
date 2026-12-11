@@ -71,10 +71,7 @@ pub(crate) mod lcnf_m;
 pub mod exports;
 
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, Syntax};
-use lean_types::lean::exception::Exception;
-use lean_types::lean::message::MessageData;
-use lean_types::monad::CoreM;
+use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
 use lean_types::prelude::*;
 
 /// A closed term of Lean's compiled code whose identity can reach saved data (an attribute's
@@ -115,25 +112,9 @@ pub(crate) fn unused_inhabited() -> Inhabited<Obj> {
     Inhabited::mk(Obj::boxed(0))
 }
 
-/// `throwError msg` in `CoreM`: the error at the current reference, with CoreM's message context
-/// (`addMessageContextPartial`).
-pub(crate) fn throw_error<T>(m: &mut CoreM<'_>, msg: MessageData) -> Result<T, Exception> {
-    use slean_core::rt::trace::TraceM;
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(
-        slean_core::rt::core_m::CoreOps::ref_(m),
-        msg,
-    ))
-}
-
-/// `throwErrorAt ref msg` in `CoreM` (`withRef ref (throwError msg)`).
-pub(crate) fn throw_error_at<T>(
-    m: &mut CoreM<'_>,
-    r: Syntax,
-    msg: MessageData,
-) -> Result<T, Exception> {
-    slean_core::rt::core_m::CoreOps::with_ref(m, r, |m| throw_error(m, msg))
-}
+/// `throwError msg` / `throwErrorAt ref msg`: slean-core's, for any `TraceM` (spec 021 FR13; in
+/// `CompilerM` through `lcnf_m::CompilerTrace`).
+pub(crate) use slean_core::rt::monad_env::{throw_error, throw_error_at};
 
 /// `Array.binSearch` over a Lean array of objects, comparing through `key`.
 pub(crate) fn bin_search_by<'a, T: Value, K>(
