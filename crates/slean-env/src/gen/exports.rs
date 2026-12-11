@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 84e0479b92d16b05
+//! ports.txt fingerprint: 266e72540236c57b
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1990,20 +1990,8 @@ lean_obj::export! {
         l_Lean_mkUnknownIdentifierMessageCore___redArg(O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessageCore._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_mkUnknownIdentifierMessage___boxed(O, O, O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessage (boxed)
         l_Lean_mkUnknownIdentifierMessage___redArg(O, O, O, O) -> O; // Lean.mkUnknownIdentifierMessage._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_ofExcept(O, O, O, O, O, O, O) -> O; // Lean.ofExcept def (Erased, Erased, Erased, Object, Object, Object, Object) : TObject
-        l_Lean_ofExceptKernelException(O, O, O, O, O, O) -> O; // Lean.ofExceptKernelException def (Erased, Erased, Object, Object, Object, Object) : TObject
-        l_Lean_ofExceptKernelException___redArg(O, O, O, O) -> O; // Lean.ofExceptKernelException._redArg def (Object, Object, Object, Object) : TObject
-        l_Lean_ofExcept___redArg(O, O, O, O) -> O; // Lean.ofExcept._redArg def (Object, Object, Object, Object) : TObject
-        l_Lean_throwKernelException(O, O, O, O, O, O) -> O; // Lean.throwKernelException def (Erased, Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_throwKernelException___redArg(O, O, O, O) -> O; // Lean.throwKernelException._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_throwMaxRecDepthAt(O, O, O, O) -> O; // Lean.throwMaxRecDepthAt def (Erased, Erased, Object, TObject) : TObject
         l_Lean_throwMaxRecDepthAt___redArg(O, O) -> O; // Lean.throwMaxRecDepthAt._redArg def (Object, TObject) : TObject
-        l_Lean_throwUnknownConstant(O, O, O, O, O, O) -> O; // Lean.throwUnknownConstant def (Erased, Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_throwUnknownConstantAt(O, O, O, O, O, O, O) -> O; // Lean.throwUnknownConstantAt def (Erased, Erased, Object, Object, Object, TObject, TObject) : TObject
-        l_Lean_throwUnknownConstantAt___redArg(O, O, O, O, O) -> O; // Lean.throwUnknownConstantAt._redArg def (Object, Object, Object, TObject, TObject) : TObject
-        l_Lean_throwUnknownConstant___redArg(O, O, O, O) -> O; // Lean.throwUnknownConstant._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_throwUnknownIdentifierAt(O, O, O, O, O, O, O, O) -> O; // Lean.throwUnknownIdentifierAt def (Erased, Erased, Object, Object, Object, TObject, Object, TObject) : TObject
-        l_Lean_throwUnknownIdentifierAt___redArg(O, O, O, O, O, O) -> O; // Lean.throwUnknownIdentifierAt._redArg def (Object, Object, Object, TObject, Object, TObject) : TObject
         l_Lean_withIncRecDepth(O, O, O, O, O, O) -> O; // Lean.withIncRecDepth def (Erased, Erased, Object, Object, Object, TObject) : TObject
         l_Lean_withIncRecDepth___redArg(O, O, O, O) -> O; // Lean.withIncRecDepth._redArg def (Object, Object, Object, TObject) : TObject
     ];
@@ -2041,6 +2029,30 @@ lean_obj::export! {
     port "Lean.throwNamedErrorAt" = crate::exception::throw_named_error_at {
         fn l_Lean_throwNamedErrorAt(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::Syntax, x5: lean_types::init::prelude::Name, x6: lean_types::lean::message::MessageData) -> lean_obj::Obj;
         red_arg l_Lean_throwNamedErrorAt___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.ofExcept" = crate::exception::of_except {
+        fn l_Lean_ofExcept(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::lean::message::ToMessageData<lean_obj::Obj>, x6: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_ofExcept___redArg(x3, x4, x5, x6);
+    }
+    port "Lean.throwKernelException" = crate::exception::throw_kernel_exception {
+        fn l_Lean_throwKernelException(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::environment::Exception) -> lean_obj::Obj;
+        red_arg l_Lean_throwKernelException___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.ofExceptKernelException" = crate::exception::of_except_kernel_exception {
+        fn l_Lean_ofExceptKernelException(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::Except<lean_types::lean::environment::Exception, lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_ofExceptKernelException___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.throwUnknownIdentifierAt" = crate::exception::throw_unknown_identifier_at {
+        fn l_Lean_throwUnknownIdentifierAt(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::init::prelude::Syntax, x6: lean_types::lean::message::MessageData, x7: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_throwUnknownIdentifierAt___redArg(x2, x3, x4, x5, x6, x7);
+    }
+    port "Lean.throwUnknownConstantAt" = crate::exception::throw_unknown_constant_at {
+        fn l_Lean_throwUnknownConstantAt(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::init::prelude::Syntax, x6: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_throwUnknownConstantAt___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Lean.throwUnknownConstant" = crate::exception::throw_unknown_constant {
+        fn l_Lean_throwUnknownConstant(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_throwUnknownConstant___redArg(x2, x3, x4, x5);
     }
     port "Lean.Exception.isInterrupt" = crate::exception::is_interrupt {
         fn l_Lean_Exception_isInterrupt(x0: &lean_types::lean::exception::Exception) -> bool;
