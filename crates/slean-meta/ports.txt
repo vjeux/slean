@@ -1393,3 +1393,19 @@ Lean.LocalDecl.collectFVars = collect_fvars::exports::local_decl_collect_fvars
 # pending (batch off until the landing gate): Lean.Meta.Canonicalizer.instInhabitedState = canonicalizer::exports::inst_inhabited_state
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Meta.viewAux
+
+# Lean.ReservedNameAction (olean/db; the all-Rust link's finish line).
+Lean.registerReservedNameAction = reserved_name_action::register_reserved_name_action
+Lean.executeReservedNameAction = reserved_name_action::execute_reserved_name_action
+Lean.realizeGlobalName = reserved_name_action::realize_global_name
+Lean.realizeGlobalConstCore = reserved_name_action::realize_global_const_core
+Lean.realizeGlobalConstNoOverloadCore = reserved_name_action::realize_global_const_no_overload_core
+Lean.realizeGlobalConst = reserved_name_action::realize_global_const
+Lean.realizeGlobalConstNoOverload = reserved_name_action::realize_global_const_no_overload
+
+# Lean.DefEqAttrib (olean/db; the all-Rust link's finish line).
+_private.Lean.DefEqAttrib.0.Lean.isDefEqCareful = def_eq_attrib::is_def_eq_careful
+_private.Lean.DefEqAttrib.0.Lean.withEqLhsRhs = def_eq_attrib::with_eq_lhs_rhs
+Lean.validateDefEqAttr = def_eq_attrib::validate_def_eq_attr
+_private.Lean.DefEqAttrib.0.Lean.isRflProofCore = def_eq_attrib::is_rfl_proof_core
+Lean.inferDefEqAttr = def_eq_attrib::infer_def_eq_attr
