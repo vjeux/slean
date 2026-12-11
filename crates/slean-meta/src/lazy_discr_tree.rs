@@ -1239,13 +1239,32 @@ fn get_child_ngen(core: &mut slean_core::rt::core_m::CoreM<'_>) -> NameGenerator
     p.fst().clone()
 }
 
-lean_obj::import! {
-    /// `logImportFailure f` in `MetaM` (the compiled specialization; `logError` there).
-    fn log_import_failure_meta(m: &mut MetaM<'_>, f: ImportFailure) -> Result<Obj, Exception> =
-        "l_Lean_Meta_LazyDiscrTree_logImportFailure___at___00Lean_Meta_LazyDiscrTree_createImportedDiscrTree___at___00Lean_Meta_LazyDiscrTree_findImportMatches_spec__0_spec__0"(f, m..4);
-    /// `logImportFailure f` in `CoreM` (the compiled specialization).
-    fn log_import_failure_core(m: &mut slean_core::rt::core_m::CoreM<'_>, f: ImportFailure) -> Result<Obj, Exception> =
-        "l_Lean_Meta_LazyDiscrTree_logImportFailure___at___00Lean_Meta_LazyDiscrTree_createModuleDiscrTree_spec__0"(f, m..2);
+/// `logImportFailure f`: `logError m!"Processing failure with {f.const} in {f.module}:\n  {f.exception.toMessageData}"`,
+/// logged in `CoreM` (from `MetaM` too: the message carries the failing run's own context).
+fn log_import_failure(
+    core: &mut slean_core::rt::core_m::CoreM<'_>,
+    f: &ImportFailure,
+) -> slean_core::rt::core_m::CoreResult<()> {
+    use lean_calls::lean::core_m as cm;
+    let msg = slean_core::m!(
+        "Processing failure with ",
+        f.r#const(),
+        " in ",
+        f.module(),
+        ":\n  ",
+        slean_core::rt::imports::exception_to_message_data(f.exception().clone())
+    );
+    let act = lean_calls::lean::log::log_error::<Obj>(
+        cm::INST_MONAD_CORE_M.get().clone(),
+        cm::INST_MONAD_LOG_CORE_M.get().clone(),
+        cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
+        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        msg,
+    );
+    Closure::from_obj(act)
+        .call(core, Vec::new())
+        .map(|_| ())
+        .map_err(Exception::from_obj)
 }
 
 /// `createImportedDiscrTree cctx ngen env act constantsPerTask` in `MetaM`: the imported modules
@@ -1299,7 +1318,7 @@ pub fn create_imported_discr_tree(
     }
     let r = combine_get(&tasks);
     for f in r.errors().iter() {
-        log_import_failure_meta(m, f.clone())?;
+        log_import_failure(m.inner_mut(), f)?;
     }
     Ok(pre_to_lazy(r.tree()))
 }
@@ -1461,7 +1480,7 @@ pub fn create_module_discr_tree(
     let ctx = core.ctx().clone();
     let t = create_local_pre_discr_tree(&ctx, ngen, &env, &d, entries_for_const);
     for f in errors_ref(&d).get().iter() {
-        log_import_failure_core(core, f.clone())?;
+        log_import_failure(core, f)?;
     }
     Ok(pre_to_lazy(&t))
 }
