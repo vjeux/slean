@@ -76,12 +76,13 @@ pub fn termination_hints_ensure_none(
     let warn = |m: &mut lean_types::monad::CoreM<'_>,
                 r: &lean_types::init::prelude::Syntax,
                 what: &str| {
-        lean_calls::lean::elab::pre_definition::termination_hint::log_warning_at_at_ensure_none(
+        crate::log_at::log_at(
             m,
             r,
             msg(what),
+            lean_types::lean::message::MessageSeverity::Warning,
+            false,
         )
-        .map(|_| ())
     };
     match (
         hints.termination_by_q_q().get().cloned(),

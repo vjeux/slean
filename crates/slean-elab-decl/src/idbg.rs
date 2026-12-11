@@ -698,7 +698,13 @@ pub fn elab_idbg_core(
                 })?;
                 if let Some(result) = res.get() {
                     let msg = cat(text("idbg: "), lean_calls::lean::message::string_to_message_data(result.clone()));
-                    lean_calls::lean::elab::idbg::log_info_at_at_elab_idbg_core(m, ref_sh.get(), msg)?;
+                    slean_elab::log_at::log_at(
+                        m,
+                        ref_sh.get(),
+                        msg,
+                        lean_types::lean::message::MessageSeverity::Information,
+                        false,
+                    )?;
                 }
                 Ok(())
             })()

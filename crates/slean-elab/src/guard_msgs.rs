@@ -422,12 +422,7 @@ pub fn elab_guard_msgs(
     };
     let cmd = arg(&stx, 4);
     let expected = match dc_q {
-        Some(d) => lean_calls::lean::elab::guard_msgs::get_doc_string_text_at_elab_guard_msgs(
-            m,
-            lean_types::init::prelude::TSyntax::from_obj(d.into_obj()),
-        )?
-        .as_str()
-        .to_string(),
+        Some(d) => get_doc_string_text_cmd(m, &d)?.as_str().to_string(),
         None => String::new(),
     };
     let expected = remove_trailing_whitespace_marker(LString::new(&trim_ascii(&expected)))
@@ -506,11 +501,7 @@ pub fn elab_guard_msgs(
         let lines = |s: &str| -> lean_obj::LArray<LString> {
             lean_obj::LArray::from_vec(s.split('\n').map(LString::new).collect())
         };
-        let diff = lean_calls::lean::elab::guard_msgs::diff_at_elab_guard_msgs(
-            lines(&expected),
-            lines(&res),
-        );
-        lean_calls::lean::elab::guard_msgs::lines_to_string_at_elab_guard_msgs(&diff)
+        diff_lines(lines(&expected), lines(&res))
             .as_str()
             .to_string()
     } else {
@@ -520,7 +511,7 @@ pub fn elab_guard_msgs(
         "❌️ Docstring on `#guard_msgs` does not match generated message:\n\n",
         lean_calls::lean::message::string_to_message_data(LString::new(&feedback))
     );
-    lean_calls::lean::elab::guard_msgs::log_error_at_elab_guard_msgs(m, &tk, msg)?;
+    crate::log_at::log_at_cmd(m, &tk, msg, MessageSeverity::Error, false)?;
     let r = crate::command::get_ref(m)?;
     use lean_types::init::dynamic::TypeNameApi;
     let type_name = lean_types::init::dynamic::TypeName::<lean_obj::Obj>::mk(
@@ -528,7 +519,7 @@ pub fn elab_guard_msgs(
     );
     let value = lean_calls::init::dynamic::mk_impl(type_name, LString::new(&res).into_obj());
     let info = Info::of_custom_info(CustomInfo::mk(r, value));
-    lean_calls::lean::elab::guard_msgs::push_info_leaf_at_elab_guard_msgs(m, info)?;
+    crate::info_tree::main::push_info_leaf(m, info);
     Ok(())
 }
 
@@ -562,7 +553,7 @@ pub fn elab_guard_panic(
         m.state().update(|s| s.with_messages(msgs));
         let r = crate::command::get_ref(m)?;
         let msg = crate::port_util::coerced_text("Expected a PANIC but none was found");
-        lean_calls::lean::elab::guard_msgs::log_error_at_elab_guard_msgs(m, &r, msg)?;
+        crate::log_at::log_at_cmd(m, &r, msg, MessageSeverity::Error, false)?;
     }
     Ok(())
 }
@@ -698,4 +689,61 @@ pub fn guard_msgs_code_action(
     });
     let action = LazyCodeAction::mk(eager, LOption::some(lazy.into_obj()));
     Ok(lean_obj::LArray::from_vec(vec![action]))
+}
+
+// ---------------------------------------------------------------------------------------------
+// The generic helpers elabGuardMsgs calls (in place of their compiled specializations): String's
+// instances for `Diff.diff`/`linesToString`, and `getDocStringText` at `CommandElabM`.
+
+lean_obj::global! {
+    pub static TO_STRING_STRING: lean_types::init::data::to_string::basic::ToString<LString> =
+        "l_instToStringString";
+    pub static INHABITED_STRING: lean_types::init::prelude::Inhabited<LString> =
+        "l_String_instInhabited";
+}
+
+lean_obj::import! {
+    pap fn dec_eq_string_pap() -> lean_obj::closure::Closure = "l_instDecidableEqString___boxed" / 2;
+}
+
+/// `Diff.diff original edited` on lines (`String`'s `BEq` from its `DecidableEq`, `Hashable`,
+/// `Inhabited`), then `linesToString` (Lean source: src/Lean/Util/Diff.lean).
+fn diff_lines(original: lean_obj::LArray<LString>, edited: lean_obj::LArray<LString>) -> LString {
+    use lean_obj::Value as _;
+    let beq = lean_calls::init::prelude::inst_b_eq_of_decidable_eq::<LString>(
+        dec_eq_string_pap().into_obj(),
+    );
+    let d = lean_calls::lean::util::diff::diff::<LString>(
+        beq,
+        lean_calls::init::prelude::INST_HASHABLE_STRING
+            .get()
+            .clone(),
+        INHABITED_STRING.get().clone(),
+        original,
+        edited,
+    );
+    lean_calls::lean::util::diff::lines_to_string::<LString>(TO_STRING_STRING.get().clone(), d)
+}
+
+/// `getDocStringText stx` at `CommandElabM`: the comment body's text, else `throwErrorAt stx
+/// "unexpected doc string{indentD stx}"` (Lean source: src/Lean/DocString/Extension.lean).
+fn get_doc_string_text_cmd(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> Result<LString, lean_types::lean::exception::Exception> {
+    use crate::port_util::arg;
+    use lean_types::init::prelude::SyntaxView;
+    let body = arg(stx, 1);
+    if let SyntaxView::Node { kind: k, args, .. } = body.view() {
+        if *k == kind(&["Lean", "Parser", "Command", "commentBody"]) && args.len() == 2 {
+            if let SyntaxView::Atom { val, .. } = args.get(0).expect("two arguments").view() {
+                return Ok(val.clone());
+            }
+        }
+    }
+    let msg = slean_core::m!(
+        "unexpected doc string",
+        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx.clone()))
+    );
+    crate::syntax::throw_error_at_cmd(m, stx, msg)
 }

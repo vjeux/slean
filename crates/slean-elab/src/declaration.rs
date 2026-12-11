@@ -1139,10 +1139,12 @@ pub fn elab_attr(
                     ),
                     s("]"),
                 );
-                lean_calls::lean::elab::guard_msgs::log_error_at_elab_guard_msgs(
+                crate::log_at::log_at_cmd(
                     m,
                     attr_kind_stx,
                     msg,
+                    lean_types::lean::message::MessageSeverity::Error,
+                    false,
                 )?;
             }
         } else {
