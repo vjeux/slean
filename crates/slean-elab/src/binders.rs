@@ -2499,8 +2499,12 @@ pub fn precheck_fun(
     if !is_of_kind(&stx, &mt_term_kind("fun")) || !is_of_kind(&f, &mt_term_kind("basicFun")) {
         return unsupported();
     }
+    // `$[: $ty?]?`: `optType` is `optional typeSpec` (the type is not prechecked).
     let opt_type = arg(&f, 1);
-    if !is_none(&opt_type) && !matches_null(&opt_type, 2) {
+    if !is_none(&opt_type)
+        && !(matches_null(&opt_type, 1)
+            && is_of_kind(&arg(&opt_type, 0), &mt_term_kind("typeSpec")))
+    {
         return unsupported();
     }
     let binders = LArray::from_vec(args(&arg(&f, 0)));
