@@ -2229,6 +2229,14 @@ _private.Lean.Data.Html.CharRef.0.Lean.Html.namedCharacterReferences = data::htm
 # pending (runtime, reached batch 16): Lean.Expr.find? = util::find_expr::find_q
 # pending (runtime, reached batch 16): Lean.Expr.findExt? = util::find_expr::find_ext_q
 # pending (runtime, reached batch 16): Lean.Expr.occurs = util::find_expr::occurs
+# pending (runtime, reached batch 17): Lean.LBool.instToString = data::l_bool::inst_to_string
+# pending (runtime, reached batch 17): Lean.OpenDecl.instInhabited = data::open_decl::inst_inhabited
+# pending (runtime, reached batch 17): Lean.OpenDecl.instToString = data::open_decl::inst_to_string
+# pending (runtime, reached batch 17): Lean.Diff.instToStringAction._lam_0 = util::diff::action_to_string_lam_0
+# pending (runtime, reached batch 17): Lean.Diff.instToStringAction = util::diff::inst_to_string_action
+# pending (runtime, reached batch 17): Lean.CollectMVars.instInhabitedState = util::collect_mvars::inst_inhabited_state
+# pending (runtime, reached batch 17): Lean.CollectLevelMVars.instInhabitedState = util::collect_level_mvars::inst_inhabited_state
+# pending (runtime, reached batch 17): Lean.CollectLevelParams.instInhabitedState = util::collect_level_params::inst_inhabited_state
 # runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.ctorElim._redArg

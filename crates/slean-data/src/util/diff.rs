@@ -369,3 +369,21 @@ pub fn lines_to_string(
     }
     LString::new(&out)
 }
+
+lean_obj::import! {
+    pap fn action_to_string_lam_0_pap() -> Closure = "l_Lean_Diff_instToStringAction___lam__0___boxed" / 1;
+}
+
+/// `instance : ToString Action`'s `toString` (`_lam_0`): `insert`, `delete`, `skip`.
+pub fn action_to_string_lam_0(a: u8) -> LString {
+    LString::new(match a {
+        0 => "insert",
+        1 => "delete",
+        _ => "skip",
+    })
+}
+
+/// `instance : ToString Action`: its `toString`'s closure.
+pub fn inst_to_string_action() -> Obj {
+    action_to_string_lam_0_pap().into_obj()
+}

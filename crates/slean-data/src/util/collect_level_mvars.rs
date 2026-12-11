@@ -131,3 +131,17 @@ pub fn main(e: Expr, s: State) -> State {
 pub fn collect_level_mvars(s: State, e: Expr) -> State {
     main(e, s)
 }
+
+/// `instance : Inhabited State := ⟨{}⟩`: an empty visited set (`Std.HashSet.empty`, 16 buckets)
+/// and no result.
+pub fn inst_inhabited_state() -> lean_obj::Obj {
+    let buckets: LArray<lean_obj::Obj> = LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
+    let set = lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Nat::small(0).into_obj(), buckets.into_obj()],
+        0,
+    )
+    .finish();
+    let empty: LArray<lean_obj::Obj> = LArray::new();
+    lean_obj::Obj::new_ctor(0, [set, empty.into_obj()], 0).finish()
+}

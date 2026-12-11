@@ -43,3 +43,12 @@ pub fn to_lbool_m(
         crate::monad::Dict::of(&c[0]).pure(lean_obj::Obj::boxed(l))
     })
 }
+
+lean_obj::import! {
+    pap fn lbool_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_LBool_toString___boxed" / 1;
+}
+
+/// `instance : ToString LBool := ⟨toString⟩`: `LBool.toString`'s closure.
+pub fn inst_to_string() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(lbool_to_string_pap())
+}

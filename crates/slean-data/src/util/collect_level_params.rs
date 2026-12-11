@@ -165,3 +165,13 @@ pub fn get_unused_level_param(s: &State, pre: Name) -> Level {
 fn append_index_after(n: &Name, idx: u64) -> Name {
     lean_calls::init::meta::defs::append_index_after(n.clone(), Nat::from_u64(idx))
 }
+
+/// `instance : Inhabited State := ⟨{}⟩`: empty visited level and expression sets (one
+/// `Std.HashSet.empty`, 16 buckets, in both) and no parameters.
+pub fn inst_inhabited_state() -> lean_obj::Obj {
+    let buckets: LArray<lean_obj::Obj> = LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
+    let set =
+        lean_obj::Obj::new_ctor(0, [Nat::small(0).into_obj(), buckets.into_obj()], 0).finish();
+    let empty: LArray<lean_obj::Obj> = LArray::new();
+    lean_obj::Obj::new_ctor(0, [set.clone(), set, empty.into_obj()], 0).finish()
+}
