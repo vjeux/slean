@@ -34,7 +34,7 @@ lean_obj::import! {
 
 lean_obj::global! {
     /// `compileDeclsRef : IO.Ref (Array Name → Options → CoreM Unit)` (`src/Lean/CoreM.lean`).
-    static COMPILE_DECLS_REF: Obj = "l_Lean_compileDeclsRef";
+    pub static COMPILE_DECLS_REF: Obj = "l_Lean_compileDeclsRef";
 }
 
 /// `NameMap`'s `Name.quickCmp` order.
@@ -44,6 +44,7 @@ fn name_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
 
 /// `l.toArray`.
 fn list_to_array(l: Obj) -> LArray<Obj> {
+    use lean_types::containers::ListApi as _;
     LArray::from_iter(lean_types::List::<Obj>::from_obj(l).iter().cloned())
 }
 
@@ -52,6 +53,7 @@ fn list_to_array(l: Obj) -> LArray<Obj> {
 /// {…}`: its `initFn` (`name := decl_name%`, `asyncMode := .sync`, the replay over
 /// `SimplePersistentEnvExtension.replayOfFilter`).
 pub fn init_fn_postponed_compile_decls_ext() -> Result<Obj, IoError> {
+    use lean_types::containers::OptionApi as _;
     use lean_types::lean::env_extension::{
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
@@ -119,7 +121,8 @@ pub fn init_fn_lam_4(s: &Obj, e: &Obj) -> u8 {
 
 /// `builtin_initialize compileDeclsRef.set main`: its `initFn`.
 pub fn init_fn_compile_decls_ref() -> Result<Obj, IoError> {
-    let r = lean_obj::monad::LeanRef::<Obj>::cast_ref(COMPILE_DECLS_REF.get());
+    let r = lean_obj::monad::LeanRef::<Obj>::new(COMPILE_DECLS_REF.get().clone())
+        .expect("compileDeclsRef: an IO.Ref");
     r.set(Shared::new(main_closure().into_obj()).into_inner());
     Ok(Obj::boxed(0))
 }
