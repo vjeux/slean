@@ -2,7 +2,7 @@
 //! search path lookups (`SearchPath.findRootWithExt`/`findWithExt`/`findModuleWithExt`,
 //! `findLean`), the search paths read from the environment, and `getBuildDir`. The path
 //! operations are `System.FilePath`'s on Unix (one separator, `/`). `findOLean` and
-//! `initSearchPath` (the search path and cache references), `findAllWithExt`,
+//! `initSearchPath` (the search path and cache references),
 //! `forEachModuleInDir`, `getLibDir` and `findSysroot` stay Lean's.
 
 use lean_calls::init::data::to_string::name::to_string as name_to_string;
@@ -379,4 +379,31 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
         None => crate::exports::lean_util_path::originals::find_olean(m)
             .map_err(|e| IoError::from_obj(e.into_obj())),
     }
+}
+
+/// `SearchPath.findAllWithExt sp ext`: the files with extension `ext` under the search path's
+/// directories, each directory walked in turn (`walkDir`, entering every subdirectory).
+pub fn find_all_with_ext(
+    sp: &List<FilePath>,
+    ext: LString,
+) -> Result<lean_obj::LArray<FilePath>, IoError> {
+    use lean_obj::Value as _;
+    let mut paths = Vec::new();
+    for p in sp.iter() {
+        if !is_dir(p) {
+            continue;
+        }
+        // `walkDir`'s default `enter := fun _ => pure true`, an `IO` closure (`EST.Out`)
+        let enter = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, _| {
+            lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(1)))
+        });
+        let all = lean_calls::init::system::io::walk_dir(p.clone(), enter.into_obj())?;
+        for f in all.iter() {
+            let e = lean_calls::init::system::file_path::extension(f.clone());
+            if e.get().is_some_and(|e| e.as_str() == ext.as_str()) {
+                paths.push(f.clone());
+            }
+        }
+    }
+    Ok(lean_obj::LArray::from_vec(paths))
 }
