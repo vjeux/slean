@@ -927,6 +927,302 @@ fn eval_fin_lit(d: &mut SimpM<'_>, e: &Expr, alpha: &Expr, v: &Expr) -> Res<SRes
 }
 
 /// `evalGroundCore e`: one operation of a builtin type on literals, evaluated.
+/// `evalBitVecCast m a` (`BitVec.cast`): `a` at width `m`.
+fn eval_bit_vec_cast(d: &mut SimpM<'_>, cfg: &Cfg, m: &Expr, a: &Expr) -> Res<SResult> {
+    let Some((_, a)) = bvlit(a) else {
+        return Ok(rfl());
+    };
+    let Some(m) = eval_nat(d, m)? else {
+        return Ok(rfl());
+    };
+    let v = bvn(lean_calls::init::prelude::bit_vec_of_nat(
+        &m,
+        a.to_fin().val(),
+    ));
+    step_bv(d, cfg, &m, &v)
+}
+
+/// `evalBitVecShiftLeftZeroExtend a m`.
+fn eval_bit_vec_shift_left_zero_extend(
+    d: &mut SimpM<'_>,
+    cfg: &Cfg,
+    a: &Expr,
+    m: &Expr,
+) -> Res<SResult> {
+    let Some((n, a)) = bvlit(a) else {
+        return Ok(rfl());
+    };
+    let Some(m) = eval_nat(d, m)? else {
+        return Ok(rfl());
+    };
+    let v = bvn(bv::shift_left_zero_extend(&n, &a, &m));
+    step_bv(d, cfg, &n.add(&m), &v)
+}
+
+/// `evalBitVecExtractLsb' start len a`.
+fn eval_bit_vec_extract_lsb_prime(
+    d: &mut SimpM<'_>,
+    cfg: &Cfg,
+    start: &Expr,
+    len: &Expr,
+    a: &Expr,
+) -> Res<SResult> {
+    let Some((n, a)) = bvlit(a) else {
+        return Ok(rfl());
+    };
+    let Some(start) = eval_nat(d, start)? else {
+        return Ok(rfl());
+    };
+    let Some(len) = eval_nat(d, len)? else {
+        return Ok(rfl());
+    };
+    let v = bvn(bv::extract_lsb_prime(&n, &start, &len, &a));
+    step_bv(d, cfg, &len, &v)
+}
+
+/// `evalBitVecReplicate i a`.
+fn eval_bit_vec_replicate(d: &mut SimpM<'_>, cfg: &Cfg, i: &Expr, a: &Expr) -> Res<SResult> {
+    let Some((n, a)) = bvlit(a) else {
+        return Ok(rfl());
+    };
+    let Some(i) = eval_nat(d, i)? else {
+        return Ok(rfl());
+    };
+    let v = bvn(bv::replicate(&n, &i, &a));
+    step_bv(d, cfg, &n.mul(&i), &v)
+}
+
+/// `evalBitVecAllOnes n`.
+fn eval_bit_vec_all_ones(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr) -> Res<SResult> {
+    let Some(n) = eval_nat(d, n)? else {
+        return Ok(rfl());
+    };
+    let v = bvn(bv::all_ones(&n));
+    step_bv(d, cfg, &n, &v)
+}
+
+/// `evalBitVecToNat a`.
+fn eval_bit_vec_to_nat(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    let Some((_, a)) = bvlit(a) else {
+        return Ok(rfl());
+    };
+    step_val(d, &Val::Nat(bvn(a)))
+}
+
+/// `evalBitVecOfNatClamp n a`.
+fn eval_bit_vec_of_nat_clamp(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResult> {
+    let (Some(n), Some(a)) = (get_nat_value(n), get_nat_value(a)) else {
+        return Ok(rfl());
+    };
+    let v = bvn(lean_calls::init::data::bit_vec::basic_aux::of_nat_clamp(
+        &n, &a,
+    ));
+    step_bv(d, cfg, &n, &v)
+}
+
+/// `evalBitVecToInt a`.
+fn eval_bit_vec_to_int(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    let Some((n, a)) = bvlit(a) else {
+        return Ok(rfl());
+    };
+    let e2 = share(sym(d), to_expr(&Val::Int(bv::to_int(&n, a))))?;
+    Ok(done(e2.clone(), refl(c0(INT.get()), &e2)))
+}
+
+/// `evalBitVecOfInt n i`.
+fn eval_bit_vec_of_int(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, i: &Expr) -> Res<SResult> {
+    let Some(n) = eval_nat(d, n)? else {
+        return Ok(rfl());
+    };
+    let Some(i) = get_int_value(i) else {
+        return Ok(rfl());
+    };
+    let v = bvn(bv::of_int(&n, &i));
+    step_bv(d, cfg, &n, &v)
+}
+
+/// `evalBitVecToFin a`.
+fn eval_bit_vec_to_fin(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    let Some((n, a)) = bvlit(a) else {
+        return Ok(rfl());
+    };
+    let size = lean_calls::init::prelude::pow(&Nat::small(2), &n);
+    fin_result(d, size, bvn(a))
+}
+
+/// `evalBitVecOfFin n a`.
+fn eval_bit_vec_of_fin(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResult> {
+    let Some(n) = eval_nat(d, n)? else {
+        return Ok(rfl());
+    };
+    let Some(a) = get_fin_value(a) else {
+        return Ok(rfl());
+    };
+    let v = bvn(lean_calls::init::prelude::bit_vec_of_nat(&n, a.val().val()));
+    step_bv(d, cfg, &n, &v)
+}
+
+/// `evalInt8ToBitVec a`.
+fn eval_int8_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, cfg, I8, a)
+}
+
+/// `evalInt16ToBitVec a`.
+fn eval_int16_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, cfg, I16, a)
+}
+
+/// `evalInt32ToBitVec a`.
+fn eval_int32_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, cfg, I32, a)
+}
+
+/// `evalInt64ToBitVec a`.
+fn eval_int64_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, cfg, I64, a)
+}
+
+/// `evalUInt8ToBitVec a`.
+fn eval_uint8_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, cfg, U8, a)
+}
+
+/// `evalUInt16ToBitVec a`.
+fn eval_uint16_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, cfg, U16, a)
+}
+
+/// `evalUInt32ToBitVec a`.
+fn eval_uint32_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, cfg, U32, a)
+}
+
+/// `evalUInt64ToBitVec a`.
+fn eval_uint64_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, cfg, U64, a)
+}
+
+/// `evalFinLast n`.
+fn eval_fin_last(d: &mut SimpM<'_>, n: &Expr) -> Res<SResult> {
+    let Some(n) = get_nat_value(n) else {
+        return Ok(rfl());
+    };
+    fin_result(d, n.add(&Nat::small(1)), n)
+}
+
+/// `evalFinVal a`.
+fn eval_fin_val(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    let Some(a) = get_fin_value(a) else {
+        return Ok(rfl());
+    };
+    step_val(d, &Val::Nat(a.val().val().clone()))
+}
+
+/// `evalFinPredecessor a` (`Fin.pred`): only for a nonzero value.
+fn eval_fin_predecessor(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    let Some(a) = get_fin_value(a) else {
+        return Ok(rfl());
+    };
+    let (n, v) = (a.n().clone(), a.val().val().clone());
+    if n.is_zero() || v.is_zero() {
+        return Ok(rfl());
+    }
+    let one = Nat::small(1);
+    fin_result(d, n.sub(&one), v.sub(&one))
+}
+
+/// `evalFinCastAdd m a`.
+fn eval_fin_cast_add(d: &mut SimpM<'_>, m: &Expr, a: &Expr) -> Res<SResult> {
+    let Some(m) = get_nat_value(m) else {
+        return Ok(rfl());
+    };
+    let Some(a) = get_fin_value(a) else {
+        return Ok(rfl());
+    };
+    fin_result(d, a.n().add(&m), a.val().val().clone())
+}
+
+/// `evalFinAddNat a m`.
+fn eval_fin_add_nat(d: &mut SimpM<'_>, a: &Expr, m: &Expr) -> Res<SResult> {
+    let Some(a) = get_fin_value(a) else {
+        return Ok(rfl());
+    };
+    let Some(m) = get_nat_value(m) else {
+        return Ok(rfl());
+    };
+    fin_result(d, a.n().add(&m), a.val().val().add(&m))
+}
+
+/// `evalFinNatAdd n a`.
+fn eval_fin_nat_add(d: &mut SimpM<'_>, n: &Expr, a: &Expr) -> Res<SResult> {
+    let Some(n) = get_nat_value(n) else {
+        return Ok(rfl());
+    };
+    let Some(a) = get_fin_value(a) else {
+        return Ok(rfl());
+    };
+    fin_result(d, n.add(a.n()), n.add(a.val().val()))
+}
+
+/// `evalFinCastLT n a`: only when the value is below `n`.
+fn eval_fin_cast_lt(d: &mut SimpM<'_>, n: &Expr, a: &Expr) -> Res<SResult> {
+    let Some(n) = get_nat_value(n) else {
+        return Ok(rfl());
+    };
+    let Some(a) = get_fin_value(a) else {
+        return Ok(rfl());
+    };
+    if a.val().val() < &n {
+        return fin_result(d, n, a.val().val().clone());
+    }
+    Ok(rfl())
+}
+
+/// `evalFinCastLE m a`: only when the bound is at most `m`.
+fn eval_fin_cast_le(d: &mut SimpM<'_>, m: &Expr, a: &Expr) -> Res<SResult> {
+    let Some(m) = get_nat_value(m) else {
+        return Ok(rfl());
+    };
+    let Some(a) = get_fin_value(a) else {
+        return Ok(rfl());
+    };
+    if a.n() <= &m {
+        return fin_result(d, m, a.val().val().clone());
+    }
+    Ok(rfl())
+}
+
+/// `evalFinSubNat m a`: only when `m` is at most the value.
+fn eval_fin_sub_nat(d: &mut SimpM<'_>, m: &Expr, a: &Expr) -> Res<SResult> {
+    let Some(m) = get_nat_value(m) else {
+        return Ok(rfl());
+    };
+    let Some(a) = get_fin_value(a) else {
+        return Ok(rfl());
+    };
+    if &m <= a.val().val() {
+        return fin_result(d, a.n().sub(&m), a.val().val().sub(&m));
+    }
+    Ok(rfl())
+}
+
+/// `evalNot a`: `¬True` and `¬False`.
+fn eval_not(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    let (g, gargs) = spine(a);
+    if let ExprView::Const { decl_name, .. } = g.view()
+        && gargs.is_empty()
+    {
+        if decl_name == TRUE.get() {
+            let fl = get_false_expr(sym(d))?;
+            return Ok(done(fl, c0(NOT_TRUE_EQ.get())));
+        } else if decl_name == FALSE.get() {
+            let t = get_true_expr(sym(d))?;
+            return Ok(done(t, c0(NOT_FALSE_EQ.get())));
+        }
+    }
+    Ok(rfl())
+}
+
 pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
     let (f, args) = spine(&e);
     let ExprView::Const { decl_name, .. } = f.view() else {
@@ -939,7 +1235,6 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
     let x = &args;
     let bvt = |w: &Expr| Expr::app(c0(BITVEC.get()), w.clone());
     let nat_ty = c0(NAT.get());
-    let int_ty = c0(INT.get());
     macro_rules! r {
         ($e:expr) => {
             return $e
@@ -998,21 +1293,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
         ("Eq", 3) => r!(eval_eq(d, &x[0], &x[1], &x[2])),
         ("BEq.beq", 4) => r!(eval_beq(d, &x[0], &x[2], &x[3], false)),
         ("bne", 4) => r!(eval_beq(d, &x[0], &x[2], &x[3], true)),
-        ("Not", 1) => {
-            let (g, gargs) = spine(&x[0]);
-            if let ExprView::Const { decl_name, .. } = g.view()
-                && gargs.is_empty()
-            {
-                if decl_name == TRUE.get() {
-                    let fl = get_false_expr(sym(d))?;
-                    r!(Ok(done(fl, c0(NOT_TRUE_EQ.get()))));
-                } else if decl_name == FALSE.get() {
-                    let t = get_true_expr(sym(d))?;
-                    r!(Ok(done(t, c0(NOT_FALSE_EQ.get()))));
-                }
-            }
-            r!(Ok(rfl()))
-        }
+        ("Not", 1) => r!(eval_not(d, &x[0])),
         ("Bool.and" | "Bool.or", 2) => {
             let (Some(a), Some(b)) = (get_bool_value(&x[0]), get_bool_value(&x[1])) else {
                 r!(Ok(rfl()))
@@ -1118,117 +1399,30 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             a.clone()
         ))),
         ("BitVec.setWidth'", 4) => r!(bv_extend(d, cfg, &x[1], &x[3], bv::set_width)),
-        ("BitVec.cast", 4) => {
-            let Some((_, a)) = bvlit(&x[3]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(m) = eval_nat(d, &x[1])? else {
-                r!(Ok(rfl()))
-            };
-            let v = bvn(lean_calls::init::prelude::bit_vec_of_nat(
-                &m,
-                a.to_fin().val(),
-            ));
-            r!(step_bv(d, cfg, &m, &v))
-        }
+        ("BitVec.cast", 4) => r!(eval_bit_vec_cast(d, cfg, &x[1], &x[3])),
         ("BitVec.shiftLeftZeroExtend", 3) => {
-            let Some((n, a)) = bvlit(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(m) = eval_nat(d, &x[2])? else {
-                r!(Ok(rfl()))
-            };
-            let v = bvn(bv::shift_left_zero_extend(&n, &a, &m));
-            r!(step_bv(d, cfg, &n.add(&m), &v))
+            r!(eval_bit_vec_shift_left_zero_extend(d, cfg, &x[1], &x[2]))
         }
         ("BitVec.extractLsb'", 4) => {
-            let Some((n, a)) = bvlit(&x[3]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(start) = eval_nat(d, &x[1])? else {
-                r!(Ok(rfl()))
-            };
-            let Some(len) = eval_nat(d, &x[2])? else {
-                r!(Ok(rfl()))
-            };
-            let v = bvn(bv::extract_lsb_prime(&n, &start, &len, &a));
-            r!(step_bv(d, cfg, &len, &v))
+            r!(eval_bit_vec_extract_lsb_prime(d, cfg, &x[1], &x[2], &x[3]))
         }
-        ("BitVec.replicate", 3) => {
-            let Some((n, a)) = bvlit(&x[2]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(i) = eval_nat(d, &x[1])? else {
-                r!(Ok(rfl()))
-            };
-            let v = bvn(bv::replicate(&n, &i, &a));
-            r!(step_bv(d, cfg, &n.mul(&i), &v))
-        }
-        ("BitVec.allOnes", 1) => {
-            let Some(n) = eval_nat(d, &x[0])? else {
-                r!(Ok(rfl()))
-            };
-            let v = bvn(bv::all_ones(&n));
-            r!(step_bv(d, cfg, &n, &v))
-        }
-        ("BitVec.toNat", 2) => {
-            let Some((_, a)) = bvlit(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            r!(step_val(d, &Val::Nat(bvn(a))))
-        }
+        ("BitVec.replicate", 3) => r!(eval_bit_vec_replicate(d, cfg, &x[1], &x[2])),
+        ("BitVec.allOnes", 1) => r!(eval_bit_vec_all_ones(d, cfg, &x[0])),
+        ("BitVec.toNat", 2) => r!(eval_bit_vec_to_nat(d, &x[1])),
         ("BitVec.ofNat", 2) => r!(eval_bv_of_nat(d, cfg, &x[0], &x[1])),
-        ("BitVec.ofNatClamp", 2) => {
-            let (Some(n), Some(a)) = (get_nat_value(&x[0]), get_nat_value(&x[1])) else {
-                r!(Ok(rfl()))
-            };
-            let v = bvn(lean_calls::init::data::bit_vec::basic_aux::of_nat_clamp(
-                &n, &a,
-            ));
-            r!(step_bv(d, cfg, &n, &v))
-        }
-        ("BitVec.toInt", 2) => {
-            let Some((n, a)) = bvlit(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let e2 = share(sym(d), to_expr(&Val::Int(bv::to_int(&n, a))))?;
-            r!(Ok(done(e2.clone(), refl(int_ty, &e2))))
-        }
-        ("BitVec.ofInt", 2) => {
-            let Some(n) = eval_nat(d, &x[0])? else {
-                r!(Ok(rfl()))
-            };
-            let Some(i) = get_int_value(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let v = bvn(bv::of_int(&n, &i));
-            r!(step_bv(d, cfg, &n, &v))
-        }
-        ("BitVec.toFin", 2) => {
-            let Some((n, a)) = bvlit(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let size = lean_calls::init::prelude::pow(&Nat::small(2), &n);
-            r!(fin_result(d, size, bvn(a)))
-        }
-        ("BitVec.ofFin", 2) => {
-            let Some(n) = eval_nat(d, &x[0])? else {
-                r!(Ok(rfl()))
-            };
-            let Some(a) = get_fin_value(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let v = bvn(lean_calls::init::prelude::bit_vec_of_nat(&n, a.val().val()));
-            r!(step_bv(d, cfg, &n, &v))
-        }
-        ("Int8.toBitVec", 1) => r!(eval_to_bitvec(d, cfg, I8, &x[0])),
-        ("Int16.toBitVec", 1) => r!(eval_to_bitvec(d, cfg, I16, &x[0])),
-        ("Int32.toBitVec", 1) => r!(eval_to_bitvec(d, cfg, I32, &x[0])),
-        ("Int64.toBitVec", 1) => r!(eval_to_bitvec(d, cfg, I64, &x[0])),
-        ("UInt8.toBitVec", 1) => r!(eval_to_bitvec(d, cfg, U8, &x[0])),
-        ("UInt16.toBitVec", 1) => r!(eval_to_bitvec(d, cfg, U16, &x[0])),
-        ("UInt32.toBitVec", 1) => r!(eval_to_bitvec(d, cfg, U32, &x[0])),
-        ("UInt64.toBitVec", 1) => r!(eval_to_bitvec(d, cfg, U64, &x[0])),
+        ("BitVec.ofNatClamp", 2) => r!(eval_bit_vec_of_nat_clamp(d, cfg, &x[0], &x[1])),
+        ("BitVec.toInt", 2) => r!(eval_bit_vec_to_int(d, &x[1])),
+        ("BitVec.ofInt", 2) => r!(eval_bit_vec_of_int(d, cfg, &x[0], &x[1])),
+        ("BitVec.toFin", 2) => r!(eval_bit_vec_to_fin(d, &x[1])),
+        ("BitVec.ofFin", 2) => r!(eval_bit_vec_of_fin(d, cfg, &x[0], &x[1])),
+        ("Int8.toBitVec", 1) => r!(eval_int8_to_bit_vec(d, cfg, &x[0])),
+        ("Int16.toBitVec", 1) => r!(eval_int16_to_bit_vec(d, cfg, &x[0])),
+        ("Int32.toBitVec", 1) => r!(eval_int32_to_bit_vec(d, cfg, &x[0])),
+        ("Int64.toBitVec", 1) => r!(eval_int64_to_bit_vec(d, cfg, &x[0])),
+        ("UInt8.toBitVec", 1) => r!(eval_uint8_to_bit_vec(d, cfg, &x[0])),
+        ("UInt16.toBitVec", 1) => r!(eval_uint16_to_bit_vec(d, cfg, &x[0])),
+        ("UInt32.toBitVec", 1) => r!(eval_uint32_to_bit_vec(d, cfg, &x[0])),
+        ("UInt64.toBitVec", 1) => r!(eval_uint64_to_bit_vec(d, cfg, &x[0])),
         ("Fin.succ" | "Fin.castSucc" | "Fin.rev", 2) => {
             let Some(a) = get_fin_value(&x[1]) else {
                 r!(Ok(rfl()))
@@ -1242,92 +1436,15 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             };
             r!(fin_result(d, m, w))
         }
-        ("Fin.last", 1) => {
-            let Some(n) = get_nat_value(&x[0]) else {
-                r!(Ok(rfl()))
-            };
-            r!(fin_result(d, n.add(&Nat::small(1)), n))
-        }
-        ("Fin.val", 2) => {
-            let Some(a) = get_fin_value(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            r!(step_val(d, &Val::Nat(a.val().val().clone())))
-        }
-        ("Fin.pred", 3) => {
-            let Some(a) = get_fin_value(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let (n, v) = (a.n().clone(), a.val().val().clone());
-            if n.is_zero() || v.is_zero() {
-                r!(Ok(rfl()));
-            }
-            let one = Nat::small(1);
-            r!(fin_result(d, n.sub(&one), v.sub(&one)))
-        }
-        ("Fin.castAdd", 3) => {
-            let Some(m) = get_nat_value(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(a) = get_fin_value(&x[2]) else {
-                r!(Ok(rfl()))
-            };
-            r!(fin_result(d, a.n().add(&m), a.val().val().clone()))
-        }
-        ("Fin.addNat", 3) => {
-            let Some(a) = get_fin_value(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(m) = get_nat_value(&x[2]) else {
-                r!(Ok(rfl()))
-            };
-            r!(fin_result(d, a.n().add(&m), a.val().val().add(&m)))
-        }
-        ("Fin.natAdd", 3) => {
-            let Some(n) = get_nat_value(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(a) = get_fin_value(&x[2]) else {
-                r!(Ok(rfl()))
-            };
-            r!(fin_result(d, n.add(a.n()), n.add(a.val().val())))
-        }
-        ("Fin.castLT", 4) => {
-            let Some(n) = get_nat_value(&x[0]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(a) = get_fin_value(&x[2]) else {
-                r!(Ok(rfl()))
-            };
-            if a.val().val() < &n {
-                r!(fin_result(d, n, a.val().val().clone()));
-            }
-            r!(Ok(rfl()))
-        }
-        ("Fin.castLE", 4) => {
-            let Some(m) = get_nat_value(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(a) = get_fin_value(&x[3]) else {
-                r!(Ok(rfl()))
-            };
-            if a.n() <= &m {
-                r!(fin_result(d, m, a.val().val().clone()));
-            }
-            r!(Ok(rfl()))
-        }
-        ("Fin.subNat", 4) => {
-            let Some(m) = get_nat_value(&x[1]) else {
-                r!(Ok(rfl()))
-            };
-            let Some(a) = get_fin_value(&x[2]) else {
-                r!(Ok(rfl()))
-            };
-            if &m <= a.val().val() {
-                r!(fin_result(d, a.n().sub(&m), a.val().val().sub(&m)));
-            }
-            r!(Ok(rfl()))
-        }
+        ("Fin.last", 1) => r!(eval_fin_last(d, &x[0])),
+        ("Fin.val", 2) => r!(eval_fin_val(d, &x[1])),
+        ("Fin.pred", 3) => r!(eval_fin_predecessor(d, &x[1])),
+        ("Fin.castAdd", 3) => r!(eval_fin_cast_add(d, &x[1], &x[2])),
+        ("Fin.addNat", 3) => r!(eval_fin_add_nat(d, &x[1], &x[2])),
+        ("Fin.natAdd", 3) => r!(eval_fin_nat_add(d, &x[1], &x[2])),
+        ("Fin.castLT", 4) => r!(eval_fin_cast_lt(d, &x[0], &x[2])),
+        ("Fin.castLE", 4) => r!(eval_fin_cast_le(d, &x[1], &x[3])),
+        ("Fin.subNat", 4) => r!(eval_fin_sub_nat(d, &x[1], &x[2])),
         ("Fin.mk", 3) | ("Fin.ofNat", 3) => {
             let vi = if head == "Fin.mk" { 1 } else { 2 };
             let (Some(n), Some(v)) = (get_nat_value(&x[0]), get_nat_value(&x[vi])) else {
