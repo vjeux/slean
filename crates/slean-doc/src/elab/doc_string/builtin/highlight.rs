@@ -1,4 +1,5 @@
-//! `highlightSyntax` (Lean.Elab.DocString.Builtin): elaborated syntax rendered as highlighted
+//! Port of `highlightSyntax` from Lean v4.36.0's `src/Lean/Elab/DocString/Builtin.lean` (Copyright
+//! Lean FRO, LLC; Apache 2.0): elaborated syntax rendered as highlighted
 //! code, each identifier and literal annotated from the info trees the elaboration produced.
 
 use crate::elab::doc_string as ds;
