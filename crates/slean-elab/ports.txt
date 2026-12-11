@@ -1541,3 +1541,17 @@ Lean.Core.CoreM.parFirst = parallel::core_par_first
 Lean.Meta.MetaM.parFirst = parallel::meta_par_first
 Lean.Elab.Term.TermElabM.parFirst = parallel::term_par_first
 Lean.Elab.Tactic.TacticM.parFirst = parallel::tactic_par_first
+# Lean.Language.Lean.Types (grind-elab, from elab-do's handover): src/language/lean/types.rs.
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.pushOpt = language::lean::types::push_opt
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeCommandResultSnapshot._lam_0 = language::lean::types::inst_to_snapshot_tree_command_result_snapshot_fn
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot._lam_0 = language::lean::types::inst_to_snapshot_tree_command_elaborating_snapshot_fn
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot.go = language::lean::types::inst_to_snapshot_tree_command_parsed_snapshot_go
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeHeaderProcessedSnapshot._lam_0 = language::lean::types::inst_to_snapshot_tree_header_processed_snapshot_fn
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeHeaderParsedSnapshot._lam_0 = language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot_fn
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.HeaderParsedSnapshot.processedResult._lam_0 = language::lean::types::header_parsed_snapshot_processed_result_lam_0
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.HeaderParsedSnapshot.processedResult = language::lean::types::header_parsed_snapshot_processed_result
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeCommandResultSnapshot = language::lean::types::inst_to_snapshot_tree_command_result_snapshot
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot = language::lean::types::inst_to_snapshot_tree_command_elaborating_snapshot
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot = language::lean::types::inst_to_snapshot_tree_command_parsed_snapshot
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeHeaderProcessedSnapshot = language::lean::types::inst_to_snapshot_tree_header_processed_snapshot
+# pending (batch 14, written, not yet gated): Lean.Language.Lean.instToSnapshotTreeHeaderParsedSnapshot = language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot

@@ -52,6 +52,9 @@ pub mod parallel;
 pub mod synthetic_m_vars;
 pub mod language {
     pub mod basic;
+    pub mod lean {
+        pub mod types;
+    }
 }
 pub mod parse_imports_fast;
 pub(crate) mod port_util;
