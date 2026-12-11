@@ -856,7 +856,7 @@ impl OpenDeclM for CommandM<'_> {
         }
     }
     fn log_warning_at(&mut self, r: &Syntax, msg: MessageData) -> Res<()> {
-        lean_calls::lean::elab::declaration::log_warning_at_elab_declaration(self, r, msg).map(drop)
+        crate::log::log_warning_at(self, r, msg)
     }
     fn catches(&mut self, ex: &Exception) -> bool {
         // `Command.tryCatch`: interrupts are not caught.
@@ -898,9 +898,9 @@ impl OpenDeclM for TermM<'_> {
         self.inner().inner().ctx().r#ref().clone()
     }
     fn error_at(&mut self, r: &Syntax, msg: MessageData) -> Exception {
-        match lean_calls::lean::elab::declaration::throw_error_at_elab_axiom(self, r, msg) {
+        match crate::log::term_throw_error_at::<()>(self, r, msg) {
             Err(e) => e,
-            Ok(_) => unreachable!("throwErrorAt returned"),
+            Ok(()) => unreachable!("throwErrorAt returned"),
         }
     }
     fn log_warning_at(&mut self, r: &Syntax, msg: MessageData) -> Res<()> {
