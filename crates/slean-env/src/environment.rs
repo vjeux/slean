@@ -191,7 +191,7 @@ pub(crate) fn env_state_ref(
     }
 }
 /// `getStateUnsafe`'s state, `None` where it panics.
-fn get_state_port(
+pub(crate) fn get_state_port(
     ext: &EnvExtension<Obj>,
     env: &LeanEnvironment,
     async_mode: &AsyncMode,
