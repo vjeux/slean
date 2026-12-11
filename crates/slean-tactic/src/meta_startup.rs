@@ -347,3 +347,266 @@ pub fn init_fn_symm_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_
         export_uniform,
     )
 }
+
+// ---- Builtin attributes: `attributeExtension`'s state holds every `AttributeImpl`, so `add` and
+// `erase` are exported functions (their `initFn` lambdas' entries, the compiled closures' hoisted
+// constants among their arguments) and the registration holds paps of their symbols, never Rust
+// closures (an external object in the environment keeps the heap image from saving).
+
+type CoreR<T> = Result<T, lean_types::lean::exception::Exception>;
+
+/// `MetaM.run' x` (the default context and state).
+fn run_meta<T>(
+    c: &mut lean_types::monad::CoreM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> CoreR<T>,
+) -> CoreR<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
+
+/// `registerBuiltinAttribute { ref, name, descr, applicationTime, add, erase }`.
+fn register_builtin_attribute(
+    r#ref: lean_types::init::prelude::Name,
+    name: lean_types::init::prelude::Name,
+    descr: &str,
+    time: lean_types::lean::attributes::AttributeApplicationTime,
+    add: lean_obj::closure::Closure,
+    erase: lean_obj::closure::Closure,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::lean::attributes::{
+        AttributeImpl, AttributeImplApi as _, AttributeImplCore, AttributeImplCoreApi as _,
+    };
+    let core = AttributeImplCore::mk(r#ref, name, lean_obj::LString::new(descr), time);
+    let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+    lean_calls::lean::attributes::register_builtin_attribute(
+        lean_obj::Shared::new(attr).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// The default `erase` of an attribute named `attr` (a captured argument):
+/// ``throwError m!"Attribute `[{attr}]` cannot be erased"`` at `AttrM`.
+fn attr_cannot_be_erased(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    use slean_core::rt::trace::TraceM as _;
+    let msg = slean_core::m!(
+        "Attribute `[",
+        lean_calls::lean::message::of_name(lean_types::init::prelude::Name::cast_ref(attr).clone()),
+        "]` cannot be erased"
+    );
+    let r = slean_core::rt::core_m::CoreOps::ref_(c);
+    let msg = c.add_message_context(msg)?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+/// Symm's `symm` attribute's `add` (`_lam_0`; the first two arguments are hoisted constants):
+/// at `MetaM.run'`, the declaration's type a lemma `x ∼ y → y ∼ x` (its conclusion reduced),
+/// then `symmExt.add (decl, key) kind` with the relation's discrimination-tree path.
+pub fn symm_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    _stx: &lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    use lean_types::ProdApi as _;
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::expr::ExprView;
+    use slean_meta::basic::MetaOps as _;
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    let kind = lean_types::lean::attributes::AttributeKind::from_repr(kind);
+    run_meta(c, |m| {
+        let info = slean_core::rt::monad_env::get_const_info(m, decl.clone())?;
+        let decl_ty = crate::calls::constant_info_val(&info).r#type().clone();
+        let fail = |m: &mut lean_types::monad::MetaM<'_>| -> CoreR<lean_obj::Obj> {
+            crate::meta::tactic::util::throw_error(
+                m,
+                slean_core::m!(
+                    "@[symm] attribute only applies to lemmas proving x ∼ y → y ∼ x, got ",
+                    slean_core::rt::message::of_expr(&decl_ty)
+                ),
+            )
+        };
+        let (xs, _, target_ty) = m.with_reducible(|m| {
+            slean_meta::meta_telescope::forall_meta_telescope_reducing_aux(
+                m,
+                decl_ty.clone(),
+                true,
+                None,
+                lean_types::lean::metavar_context::MetavarKind::Natural,
+            )
+        })?;
+        if xs.is_empty() {
+            return fail(m);
+        }
+        let target_ty = slean_meta::reduce::reduce(m, &target_ty, true, true, true)?;
+        let rel = match target_ty.view() {
+            ExprView::App { r#fn: f, .. } => match f.view() {
+                ExprView::App { r#fn: rel, .. } => rel.clone(),
+                _ => return fail(m),
+            },
+            _ => return fail(m),
+        };
+        let key = m.with_reducible(|m| slean_meta::discr_tree::main::mk_path(m, rel, false))?;
+        let entry = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(
+            decl.clone().into_obj(),
+            key.into_obj(),
+        );
+        let ns = {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            m.inner().ctx().to_cold().curr_namespace().clone()
+        };
+        let ext =
+            lean_obj::Value::from_obj(lean_calls::lean::meta::tactic::symm::SYMM_EXT.get().clone());
+        slean_meta::imports::meta_modify_env(m, |env| {
+            slean_env::scoped_env_extension::add_core(env, ext, entry.into_obj(), kind, ns)
+        });
+        Ok(lean_obj::Obj::boxed(0))
+    })
+}
+
+/// Symm's `symm` attribute's `erase` (`_lam_1`; the attribute's name captured): the default.
+pub fn symm_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: lean_obj::Obj,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    attr_cannot_be_erased(c, &attr)
+}
+
+/// Symm's `builtin_initialize registerBuiltinAttribute { name := `symm, … }`: its `initFn`.
+pub fn init_fn_symm_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Tactic", "Symm"],
+        &["Lean", "Meta", "Symm", "initFn"],
+        3447505512,
+        2,
+    );
+    let name = slean_core::rt::names::name(&["symm"]);
+    register_builtin_attribute(
+        r,
+        name.clone(),
+        "symmetric relation",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        symm_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(1)),
+        symm_attr_erase_pap(lean_obj::Shared::new(name).into_inner().into_obj()),
+    )
+}
+
+lean_obj::import! {
+    pap fn symm_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__0_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2____boxed" / 8;
+    pap fn symm_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__1_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2____boxed" / 5;
+}
+
+/// ElimInfo's `induction_eliminator` attribute's `add` (`_lam_0`; two hoisted constants first):
+/// `discard <| addCustomEliminator declName attrKind (induction := true) |>.run {} {}`.
+pub fn induction_eliminator_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    _stx: &lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    run_meta(c, |m| {
+        crate::meta::tactic::elim_info::add_custom_eliminator(m, &decl, kind, true)
+    })?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// ElimInfo's `cases_eliminator` attribute's `add` (`_lam_0`; two hoisted constants first):
+/// `discard <| addCustomEliminator declName attrKind (induction := false) |>.run {} {}`.
+pub fn cases_eliminator_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    _stx: &lean_obj::Obj,
+    kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    run_meta(c, |m| {
+        crate::meta::tactic::elim_info::add_custom_eliminator(m, &decl, kind, false)
+    })?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// ElimInfo's attributes' shared `erase` (`_lam_1` of the first; the attribute's name
+/// captured): the default.
+pub fn elim_info_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    attr: lean_obj::Obj,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    attr_cannot_be_erased(c, &attr)
+}
+
+/// ElimInfo's `builtin_initialize registerBuiltinAttribute { name := `induction_eliminator, … }`:
+/// its `initFn`.
+pub fn init_fn_induction_eliminator_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Tactic", "ElimInfo"],
+        &["Lean", "Meta", "initFn"],
+        2729305610,
+        2,
+    );
+    let name = slean_core::rt::names::name(&["induction_eliminator"]);
+    register_builtin_attribute(
+        r,
+        name.clone(),
+        "custom `rec`-like eliminator for the `induction` tactic",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        induction_eliminator_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(1)),
+        elim_info_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(name).into_inner(),
+        )),
+    )
+}
+
+/// ElimInfo's `builtin_initialize registerBuiltinAttribute { name := `cases_eliminator, … }`: its
+/// `initFn`.
+pub fn init_fn_cases_eliminator_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Tactic", "ElimInfo"],
+        &["Lean", "Meta", "initFn"],
+        913872705,
+        2,
+    );
+    let name = slean_core::rt::names::name(&["cases_eliminator"]);
+    register_builtin_attribute(
+        r,
+        name.clone(),
+        "custom `casesOn`-like eliminator for the `cases` tactic",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        cases_eliminator_attr_add_pap(lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(1)),
+        elim_info_attr_erase_pap(lean_obj::Value::into_obj(
+            lean_obj::Shared::new(name).into_inner(),
+        )),
+    )
+}
+
+lean_obj::import! {
+    pap fn induction_eliminator_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed" / 8;
+    pap fn cases_eliminator_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2____boxed" / 8;
+    pap fn elim_info_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed" / 5;
+}
