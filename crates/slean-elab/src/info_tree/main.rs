@@ -2145,3 +2145,72 @@ pub fn with_macro_expansion_info_red_arg(
         mk_tree.into_obj(),
     )
 }
+
+/// `withSaveInfoContext x` (its erased types dropped).
+#[allow(clippy::too_many_arguments)]
+pub fn with_save_info_context_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    inst_name_generator: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj>,
+    inst_finally: lean_types::init::control::except::MonadFinally<lean_obj::Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    inst_mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>,
+    inst_resolve_name: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>,
+    inst_file_map: lean_types::lean::data::position::MonadFileMap<lean_obj::Obj>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    with_save_info_context_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        inst_name_generator.into_obj(),
+        inst_finally.into_obj(),
+        inst_env.into_obj(),
+        inst_options.into_obj(),
+        inst_mctx.into_obj(),
+        inst_resolve_name.into_obj(),
+        inst_file_map.into_obj(),
+        x,
+    )
+}
+
+/// `withSaveAutoImplicitInfoContext x` (its erased types dropped).
+pub fn with_save_auto_implicit_info_context_entry(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    inst_finally: lean_types::init::control::except::MonadFinally<lean_obj::Obj>,
+    inst_auto_implicits: lean_types::lean::elab::info_tree::types::MonadAutoImplicits<
+        lean_obj::Obj,
+    >,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    with_save_auto_implicit_info_context_red_arg(
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        inst_finally.into_obj(),
+        inst_auto_implicits.into_obj(),
+        x,
+    )
+}
+
+/// `withMacroExpansionInfo stx output x` (its erased types dropped).
+#[allow(clippy::too_many_arguments)]
+pub fn with_macro_expansion_info_entry(
+    inst_finally: lean_types::init::control::except::MonadFinally<lean_obj::Obj>,
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
+    inst_lctx: lean_types::lean::local_context::MonadLCtx<lean_obj::Obj>,
+    stx: lean_types::init::prelude::Syntax,
+    output: lean_types::init::prelude::Syntax,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    with_macro_expansion_info_red_arg(
+        inst_finally.into_obj(),
+        inst_monad.into_obj(),
+        inst_info_tree.into_obj(),
+        inst_lctx.into_obj(),
+        stx.into_obj(),
+        output.into_obj(),
+        x,
+    )
+}
