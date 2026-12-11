@@ -588,9 +588,12 @@ pub fn remaining(
         let code = code_lines(&text);
         // Declarations without compiled code (theorems, structures, inductives, classes,
         // axioms) need no port.
-        let cs: Vec<_> = chunks(&text).into_iter().filter(|c| !no_code(c)).collect();
-        let lines_of = |c: &crate::port_context::Chunk| code.range(c.start..=c.end).count();
         let decls = ilean_decls(&m.rel);
+        let cs: Vec<_> = chunks(&text)
+            .into_iter()
+            .filter(|c| !no_code(c) && !codeless(c, &m.name, &m.rel, &src, &decls))
+            .collect();
+        let lines_of = |c: &crate::port_context::Chunk| code.range(c.start..=c.end).count();
         let st: Vec<Status> = cs
             .iter()
             .map(|c| decl_status(c, &m.name, &decls, on, pending, fns))
@@ -716,7 +719,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let decls = ilean_decls(&rel);
             for c in chunks(&text) {
                 let last = c.name.rsplit('.').next().unwrap_or(&c.name);
-                if no_code(&c) || !names.contains(&norm(last)) {
+                if no_code(&c)
+                    || codeless(&c, &module, &rel, &src, &decls)
+                    || !names.contains(&norm(last))
+                {
                     continue;
                 }
                 if decl_status(&c, &module, &decls, &on, &pending, &fns) == Status::Left {
@@ -758,6 +764,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let n = code.range(c.start..=c.end).count();
             let s = if no_code(&c) {
                 "no code".to_string()
+            } else if codeless(&c, module, &rel, &src, &decls) {
+                "no code (no compiled symbol)".to_string()
             } else {
                 format!("{:?}", decl_status(&c, module, &decls, &on, &pending, &fns))
             };
@@ -855,10 +863,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             let text = std::fs::read_to_string(src.join(&m.rel)).map_err(|e| e.to_string())?;
             let code = code_lines(&text);
-            let cs: Vec<_> = chunks(&text).into_iter().filter(|c| !no_code(c)).collect();
+            let decls = ilean_decls(&m.rel);
+            let cs: Vec<_> = chunks(&text)
+                .into_iter()
+                .filter(|c| !no_code(c) && !codeless(c, &m.name, &m.rel, &src, &decls))
+                .collect();
             let st: Vec<Status> = cs
                 .iter()
-                .map(|c| chunk_status(&c.name, &m.name, &ilean_decls(&m.rel), &on, &pending, &fns))
+                .map(|c| chunk_status(&c.name, &m.name, &decls, &on, &pending, &fns))
                 .collect();
             let left: usize = cs
                 .iter()
@@ -1048,6 +1060,58 @@ mod tests {
     use super::*;
 
     /// spec 040 FR33: a `# unreferenced (…): name` line (a private declaration the Rust engine
+    /// spec 040 FR26: a declaration with no compiled symbol in its module's C is no code; one with
+    /// a symbol, or exported under another name, is (positive controls); no C, no verdict.
+    #[test]
+    fn declarations_without_a_compiled_symbol_are_no_code() {
+        let dir = std::env::temp_dir().join(format!("slean-codeless-{}", std::process::id()));
+        let c_dir = dir.join("build/release/stage1/lib/temp");
+        std::fs::create_dir_all(&c_dir).unwrap();
+        std::fs::write(
+            c_dir.join("M.c"),
+            "LEAN_EXPORT lean_object* l_M_f(lean_object* x_1) {\nreturn x_1;\n}\n",
+        )
+        .unwrap();
+        let src = dir.join("src");
+        let chunk = |name: &str, text: &str| crate::port_context::Chunk {
+            name: name.into(),
+            start: 1,
+            end: 1,
+            text: text.into(),
+            kind: "def",
+        };
+        let none = BTreeMap::new();
+        assert!(!codeless(
+            &chunk("M.f", "def f := 1"),
+            "M",
+            "M.lean",
+            &src,
+            &none
+        ));
+        assert!(codeless(
+            &chunk("M.g", "def g := 1"),
+            "M",
+            "M.lean",
+            &src,
+            &none
+        ));
+        assert!(!codeless(
+            &chunk("M.h", "@[export lean_h]\ndef h := 1"),
+            "M",
+            "M.lean",
+            &src,
+            &none
+        ));
+        assert!(!codeless(
+            &chunk("N.g", "def g := 1"),
+            "N",
+            "N.lean",
+            &src,
+            &none
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// replaced, with refscan's evidence) counts as done; a plain comment does not.
     #[test]
     fn unreferenced_entries_count_as_done() {
@@ -1348,4 +1412,101 @@ pub fn policy_held(root: &Path) -> BTreeSet<String> {
         }
     }
     out
+}
+
+/// The `l_` symbols a module's compiled C defines (functions and static data), cached per file;
+/// `None` when the C is absent (no Lean build: nothing can be told).
+fn compiled_symbols(src: &Path, rel: &str) -> Option<std::rc::Rc<BTreeSet<String>>> {
+    thread_local! {
+        static CACHE: std::cell::RefCell<BTreeMap<String, Option<std::rc::Rc<BTreeSet<String>>>>> =
+            Default::default();
+    }
+    let rel_c = rel
+        .strip_prefix("lake/")
+        .unwrap_or(rel)
+        .replace(".lean", ".c");
+    let path = src
+        .parent()?
+        .join("build/release/stage1/lib/temp")
+        .join(&rel_c);
+    let key = path.display().to_string();
+    if let Some(v) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        return v;
+    }
+    let v = std::fs::read_to_string(&path).ok().map(|text| {
+        let mut set = BTreeSet::new();
+        for l in text.lines() {
+            if l.starts_with(' ') || l.starts_with('\t') || l.starts_with('#') {
+                continue;
+            }
+            let head = if l.trim_end().ends_with('{') {
+                l
+            } else if let Some((lhs, _)) = l.split_once(" = ") {
+                lhs
+            } else {
+                continue;
+            };
+            if let Some(i) = head.find("l_") {
+                let s: String = head[i..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                set.insert(s);
+            }
+        }
+        std::rc::Rc::new(set)
+    });
+    CACHE.with(|c| c.borrow_mut().insert(key, v.clone()));
+    v
+}
+
+/// spec 040 FR26: a declaration with no compiled code: none of its names (an anonymous
+/// instance's through the .ilean) has a symbol in its module's compiled C (build, Dec 10:
+/// FamilyDef's Prop instances and a `Nonempty` instance with nested binders counted Left).
+/// False when the C is absent.
+pub fn codeless(
+    c: &crate::port_context::Chunk,
+    module: &str,
+    rel: &str,
+    src: &Path,
+    decls: &BTreeMap<usize, Vec<String>>,
+) -> bool {
+    // An `@[export X]` or `@[extern …]` declaration compiles under another symbol (or none of its
+    // own): never judged codeless here (Kernel.Environment.find? is `lean_kernel_find`).
+    if c.text.lines().any(|l| {
+        l.trim_start().starts_with("@[") && (l.contains("export ") || l.contains("extern"))
+    }) {
+        return false;
+    }
+    let Some(syms) = compiled_symbols(src, rel) else {
+        return false;
+    };
+    let names: Vec<String> = match c
+        .name
+        .split("<instance at line ")
+        .nth(1)
+        .and_then(|r| r.trim_end_matches('>').parse::<usize>().ok())
+    {
+        Some(line) => decls
+            .range(c.start.min(line)..=line)
+            .flat_map(|(_, v)| v.iter().cloned())
+            .collect(),
+        None if c.name.contains('<') => return false,
+        None => vec![c.name.clone()],
+    };
+    if names.is_empty() {
+        return false;
+    }
+    !names.iter().any(|n| {
+        [n.clone(), format!("_private.{module}.0.{n}")]
+            .iter()
+            .any(|full| {
+                let sym = crate::refscan::c_symbol(full);
+                syms.contains(&sym)
+                    || syms
+                        .range(format!("{sym}___")..)
+                        .next()
+                        .is_some_and(|s| s.starts_with(&format!("{sym}___")))
+            })
+    })
 }
