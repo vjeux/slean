@@ -659,6 +659,9 @@ Lean.Core.instMonadTraceCoreM = globals::core_inst_monad_trace_core_m
 Lean.Core.instMonadLogCoreM = globals::core_inst_monad_log_core_m
 Lean.instMonadExceptOfExceptionCoreM = globals::inst_monad_except_of_exception_core_m
 Lean.useDiagnosticMsg = globals::use_diagnostic_msg
+Lean.useDiagnosticMsg._lam_0 = globals::use_diagnostic_msg_lam_0
+Lean.useDiagnosticMsg._lam_1 = globals::use_diagnostic_msg_lam_1
+Lean.useDiagnosticMsg._lam_2 = globals::use_diagnostic_msg_lam_2
 
 Lean.resolveLocalName = resolve_name::local_name::resolve_local_name
 _private.Lean.ResolveName.0.Lean.resolveLocalName.loop = resolve_name::local_name::resolve_local_name_loop

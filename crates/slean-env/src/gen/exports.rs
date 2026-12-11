@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2961a7b4079f4ff3
+//! ports.txt fingerprint: b9f387278cf81064
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -831,6 +831,18 @@ lean_obj::export! {
     global l_Lean_Core_instMonadLogCoreM = crate::globals::core_inst_monad_log_core_m;
     global l_Lean_instMonadExceptOfExceptionCoreM = crate::globals::inst_monad_except_of_exception_core_m;
     global l_Lean_useDiagnosticMsg = crate::globals::use_diagnostic_msg;
+    port "Lean.useDiagnosticMsg._lam_0" = crate::globals::use_diagnostic_msg_lam_0 {
+        fn l_Lean_useDiagnosticMsg___lam__0(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_useDiagnosticMsg___lam__0___boxed;
+    }
+    port "Lean.useDiagnosticMsg._lam_1" = crate::globals::use_diagnostic_msg_lam_1 {
+        fn l_Lean_useDiagnosticMsg___lam__1(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lean_useDiagnosticMsg___lam__1___boxed;
+    }
+    port "Lean.useDiagnosticMsg._lam_2" = crate::globals::use_diagnostic_msg_lam_2 {
+        fn l_Lean_useDiagnosticMsg___lam__2(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_useDiagnosticMsg___lam__2___boxed;
+    }
 }
 
 lean_obj::export! {
