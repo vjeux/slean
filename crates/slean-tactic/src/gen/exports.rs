@@ -98,6 +98,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Elab_derivingHandlersRef];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_393575330____hygCtx___hyg_2_ -> l_Lean_Elab_derivingHandlersRef, init l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_elabDeriving___regBuiltin_Lean_Elab_elabDeriving__1, init l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_elabDeriving___regBuiltin_Lean_Elab_elabDeriving_declRange__3, init l___private_Lean_Elab_Deriving_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_Basic_1443173927____hygCtx___hyg_2_] meta [];
     port "Lean.Elab.registerDerivingHandler" = crate::elab::deriving::basic::exports::register_deriving_handler {
         fn l_Lean_Elab_registerDerivingHandler(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: void) -> eio ();
         boxed l_Lean_Elab_registerDerivingHandler___boxed;

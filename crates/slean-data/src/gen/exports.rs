@@ -1179,6 +1179,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_JsonNumber_ltProp "Lean.JsonNumber.ltProp", constant l_Lean_JsonNumber_instInhabited "Lean.JsonNumber.instInhabited", constant l_Lean_instInhabitedJson_default "Lean.instInhabitedJson.default", constant l_Lean_instInhabitedJson "Lean.instInhabitedJson"] meta [];
     port "Lean.JsonNumber.fromNat" = crate::data::json::from_nat {
         fn l_Lean_JsonNumber_fromNat(x0: lean_obj::Nat) -> lean_types::lean::data::json::basic::JsonNumber;
     }
@@ -1637,6 +1638,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Data.Json.FromToJson.Extra.0.Lean.TreeMap.toJson" = crate::data::json_from_to::tree_map_to_json {
         fn l___private_Lean_Data_Json_FromToJson_Extra_0__Lean_TreeMap_toJson(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, lean_obj::Obj>) -> lean_types::lean::data::json::basic::Json;
     }
@@ -1695,7 +1697,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Json_Parser_escapedChar___boxed__const__1 "Lean.Json.Parser.escapedChar._boxed_const_1" box u32 65533, constant l_Lean_Json_Parser_escapedChar___boxed__const__2 "Lean.Json.Parser.escapedChar._boxed_const_2" box u32 9, constant l_Lean_Json_Parser_escapedChar___boxed__const__3 "Lean.Json.Parser.escapedChar._boxed_const_3" box u32 13, constant l_Lean_Json_Parser_escapedChar___boxed__const__4 "Lean.Json.Parser.escapedChar._boxed_const_4" box u32 10, constant l_Lean_Json_Parser_escapedChar___boxed__const__5 "Lean.Json.Parser.escapedChar._boxed_const_5" box u32 12, constant l_Lean_Json_Parser_escapedChar___boxed__const__6 "Lean.Json.Parser.escapedChar._boxed_const_6" box u32 8, constant l_Lean_Json_Parser_escapedChar___boxed__const__7 "Lean.Json.Parser.escapedChar._boxed_const_7" box u32 47, constant l_Lean_Json_Parser_escapedChar___boxed__const__8 "Lean.Json.Parser.escapedChar._boxed_const_8" box u32 34, constant l_Lean_Json_Parser_escapedChar___boxed__const__9 "Lean.Json.Parser.escapedChar._boxed_const_9" box u32 92] meta [];
+    init_steps runtime [] meta [];
     port "Lean.Json.parse" = crate::data::json_parse::parse {
         fn l_Lean_Json_parse(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::json::basic::Json>;
     }
@@ -5059,6 +5061,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_NameSet_empty "Lean.NameSet.empty", constant l_Lean_NameSet_instEmptyCollection "Lean.NameSet.instEmptyCollection", constant l_Lean_NameSet_instInhabited "Lean.NameSet.instInhabited", constant l_Lean_NameSSet_empty "Lean.NameSSet.empty", constant l_Lean_NameSSet_instEmptyCollection "Lean.NameSSet.instEmptyCollection", constant l_Lean_NameSSet_instInhabited "Lean.NameSSet.instInhabited", constant l_Lean_NameHashSet_empty "Lean.NameHashSet.empty", constant l_Lean_NameHashSet_instEmptyCollection "Lean.NameHashSet.instEmptyCollection", constant l_Lean_NameHashSet_instInhabited "Lean.NameHashSet.instInhabited"] meta [];
     port "Lean.mkNameMap" = crate::data::name_map::basic::mk_name_map {
         fn l_Lean_mkNameMap(x0: _ O) -> lean_obj::Obj;
         red_arg l_Lean_mkNameMap___redArg(void) boxed l_Lean_mkNameMap___redArg___boxed;
@@ -6111,6 +6114,7 @@ lean_obj::export! {
     aliases [l_Lean_instFromJsonPosition, l_Lean_instInhabitedFileMap, l_Lean_instInhabitedFileMap_default, l_Lean_instInhabitedPosition, l_Lean_instInhabitedPosition_default, l_Lean_instReprPosition, l_Lean_instToJsonPosition];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Position_instToExpr "Lean.Position.instToExpr"] meta [];
     port "Lean.Position.lt" = crate::data::position::lt {
         fn l_Lean_Position_lt(x0: lean_types::lean::data::position::Position, x1: lean_types::lean::data::position::Position) -> bool;
         boxed l_Lean_Position_lt___boxed;
@@ -11947,6 +11951,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Util.ProfilerServer.0.Lean.Firefox.openInBrowser" = crate::util::profiler_server::open_in_browser {
         fn l___private_Lean_Util_ProfilerServer_0__Lean_Firefox_openInBrowser(x0: lean_obj::LString, x1: void) -> eio ();
         boxed l___private_Lean_Util_ProfilerServer_0__Lean_Firefox_openInBrowser___boxed;

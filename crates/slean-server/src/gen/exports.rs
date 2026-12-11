@@ -695,6 +695,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstantsRef, l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_symbolFrequencyMapRef];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_SymbolFrequency_1417651138____hygCtx___hyg_2_ -> l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstantsRef, init l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_SymbolFrequency_2647866048____hygCtx___hyg_2_ -> l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_symbolFrequencyMapRef] meta [];
     port "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants" = crate::library_suggestions::symbol_frequency::imported_relevant_constants {
         fn l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>> via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants___boxed;
@@ -4607,6 +4608,7 @@ lean_obj::export! {
     aliases [l_Lean_Widget_addWidgetSpec, l_Lean_Widget_eraseWidgetSpec, l_Lean_Widget_showPanelWidgetsCmd, l_Lean_Widget_showWidgetSpec, l_Lean_Widget_widgetCmd, l_Lean_Widget_widgetInstanceSpec];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "_private.Lean.Widget.Commands.0.Lean.Widget.elabWidgetInstanceSpecAux" = crate::widget::commands::elab_widget_instance_spec_aux {
         fn l___private_Lean_Widget_Commands_0__Lean_Widget_elabWidgetInstanceSpecAux(x0: lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Widget_Commands_0__Lean_Widget_elabWidgetInstanceSpecAux___boxed;
