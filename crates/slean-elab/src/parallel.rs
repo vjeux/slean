@@ -148,3 +148,140 @@ pub fn tactic_par(m: &mut TacticM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
     m.state().set(initial);
     Ok(reversed(results))
 }
+
+lean_obj::import! {
+    fn core_par_prime_collect(m: &mut CoreM<'_>, tasks: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_forIn_x27_loop___at___00Lean_Core_CoreM_par_x27_spec__0___redArg"(tasks, acc, m..2);
+    fn meta_par_prime_collect(m: &mut MetaM<'_>, tasks: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_forIn_x27_loop___at___00Lean_Meta_MetaM_par_x27_spec__0___redArg"(tasks, acc, m..4);
+    fn term_par_prime_collect(m: &mut TermM<'_>, tasks: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_forIn_x27_loop___at___00Lean_Elab_Term_TermElabM_par_x27_spec__0___redArg"(tasks, acc, m..6);
+    fn tactic_par_prime_collect(m: &mut TacticM<'_>, tasks: Obj, acc: Obj) -> Result<Obj, Exception> = "l_List_forIn_x27_loop___at___00Lean_Elab_Tactic_TacticM_par_x27_spec__0___redArg"(tasks, acc, m..8);
+    fn core_first_loop(m: &mut CoreM<'_>, cancel: u8, hook: Obj, iter: Obj, init: Obj) -> Result<Obj, Exception> = "l_WellFounded_opaqueFix_u2083___at___00Lean_Core_CoreM_parFirst_spec__0___redArg"(cancel, hook, iter, init, m..2);
+    fn meta_first_loop(m: &mut MetaM<'_>, cancel: u8, hook: Obj, iter: Obj, init: Obj) -> Result<Obj, Exception> = "l_WellFounded_opaqueFix_u2083___at___00Lean_Meta_MetaM_parFirst_spec__0___redArg"(cancel, hook, iter, init, m..4);
+    fn term_first_loop(m: &mut TermM<'_>, cancel: u8, hook: Obj, iter: Obj, init: Obj) -> Result<Obj, Exception> = "l_WellFounded_opaqueFix_u2083___at___00Lean_Elab_Term_TermElabM_parFirst_spec__0___redArg"(cancel, hook, iter, init, m..6);
+    fn tactic_first_loop(m: &mut TacticM<'_>, cancel: u8, hook: Obj, iter: Obj, init: Obj) -> Result<Obj, Exception> = "l_WellFounded_opaqueFix_u2083___at___00Lean_Elab_Tactic_TacticM_parFirst_spec__0___redArg"(cancel, hook, iter, init, m..8);
+    fn core_first_fail<T0: lean_obj::Value>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, Exception> = "l_Lean_throwError___at___00Lean_Core_CoreM_parFirst_spec__1"(_, msg, m..2);
+    fn meta_first_fail<T0: lean_obj::Value>(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, Exception> = "l_Lean_throwError___at___00Lean_Meta_MetaM_parFirst_spec__1"(_, msg, m..4);
+    fn term_first_fail<T0: lean_obj::Value>(m: &mut TermM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, Exception> = "l_Lean_throwError___at___00Lean_Elab_Term_TermElabM_parFirst_spec__1"(_, msg, m..6);
+    fn tactic_first_fail<T0: lean_obj::Value>(m: &mut TacticM<'_>, msg: lean_types::lean::message::MessageData) -> Result<T0, Exception> = "l_Lean_throwError___at___00Lean_Elab_Tactic_TacticM_parFirst_spec__1"(_, msg, m..8);
+}
+
+/// `Lean.Core.CoreM.par' jobs`: as `par`, each result without its state.
+pub fn core_par_prime(m: &mut CoreM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+    let initial = m.get_state();
+    let tasks = core_par_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0))?;
+    let results = core_par_prime_collect(m, tasks, Obj::boxed(0))?;
+    m.state().set(initial);
+    Ok(reversed(results))
+}
+
+/// `Lean.Meta.MetaM.par' jobs`.
+pub fn meta_par_prime(m: &mut MetaM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+    let initial = m.get_state();
+    let tasks = meta_par_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0))?;
+    let results = meta_par_prime_collect(m, tasks, Obj::boxed(0))?;
+    m.state().set(initial);
+    Ok(reversed(results))
+}
+
+/// `Lean.Elab.Term.TermElabM.par' jobs`.
+pub fn term_par_prime(m: &mut TermM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+    let initial = m.get_state();
+    let tasks = term_par_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0))?;
+    let results = term_par_prime_collect(m, tasks, Obj::boxed(0))?;
+    m.state().set(initial);
+    Ok(reversed(results))
+}
+
+/// `Lean.Elab.Tactic.TacticM.par' jobs`.
+pub fn tactic_par_prime(m: &mut TacticM<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+    let initial = m.get_state();
+    let tasks = tactic_par_tasks(m, lean_obj::Value::into_obj(jobs), Obj::boxed(0))?;
+    let results = tactic_par_prime_collect(m, tasks, Obj::boxed(0))?;
+    m.state().set(initial);
+    Ok(reversed(results))
+}
+
+/// `parFirst`'s loop start (`(none, ())`) and its failure message.
+fn first_init() -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(0), Obj::boxed(0)], 0).finish()
+}
+
+fn all_failed() -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        "All parallel tasks failed",
+    ))
+}
+
+/// The first value of a `parFirst` loop result, if any task succeeded.
+fn first_value(r: Obj) -> Option<Obj> {
+    let p = r.ctor().expect("a pair").clone();
+    p.field(0).ctor().map(|v| v.field(0).clone())
+}
+
+/// `Lean.Core.CoreM.parFirst jobs cancel`: the first job to succeed (the others cancelled when
+/// `cancel`), or "All parallel tasks failed".
+pub fn core_par_first(m: &mut CoreM<'_>, jobs: Jobs, cancel: bool) -> R<Obj> {
+    let p = core_greedy_with_cancel(m, lean_obj::Value::into_obj(jobs))?;
+    let c = p.ctor().expect("a pair").clone();
+    let r = core_first_loop(
+        m,
+        cancel as u8,
+        c.field(0).clone(),
+        c.field(1).clone(),
+        first_init(),
+    )?;
+    match first_value(r) {
+        Some(v) => Ok(v),
+        None => core_first_fail(m, all_failed()),
+    }
+}
+
+/// `Lean.Meta.MetaM.parFirst jobs cancel`.
+pub fn meta_par_first(m: &mut MetaM<'_>, jobs: Jobs, cancel: bool) -> R<Obj> {
+    let p = meta_greedy_with_cancel(m, lean_obj::Value::into_obj(jobs))?;
+    let c = p.ctor().expect("a pair").clone();
+    let r = meta_first_loop(
+        m,
+        cancel as u8,
+        c.field(0).clone(),
+        c.field(1).clone(),
+        first_init(),
+    )?;
+    match first_value(r) {
+        Some(v) => Ok(v),
+        None => meta_first_fail(m, all_failed()),
+    }
+}
+
+/// `Lean.Elab.Term.TermElabM.parFirst jobs cancel`.
+pub fn term_par_first(m: &mut TermM<'_>, jobs: Jobs, cancel: bool) -> R<Obj> {
+    let p = term_greedy_with_cancel(m, lean_obj::Value::into_obj(jobs))?;
+    let c = p.ctor().expect("a pair").clone();
+    let r = term_first_loop(
+        m,
+        cancel as u8,
+        c.field(0).clone(),
+        c.field(1).clone(),
+        first_init(),
+    )?;
+    match first_value(r) {
+        Some(v) => Ok(v),
+        None => term_first_fail(m, all_failed()),
+    }
+}
+
+/// `Lean.Elab.Tactic.TacticM.parFirst jobs cancel`.
+pub fn tactic_par_first(m: &mut TacticM<'_>, jobs: Jobs, cancel: bool) -> R<Obj> {
+    let p = tactic_greedy_with_cancel(m, lean_obj::Value::into_obj(jobs))?;
+    let c = p.ctor().expect("a pair").clone();
+    let r = tactic_first_loop(
+        m,
+        cancel as u8,
+        c.field(0).clone(),
+        c.field(1).clone(),
+        first_init(),
+    )?;
+    match first_value(r) {
+        Some(v) => Ok(v),
+        None => tactic_first_fail(m, all_failed()),
+    }
+}
