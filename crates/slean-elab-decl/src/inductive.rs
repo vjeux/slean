@@ -485,10 +485,12 @@ pub fn inductive_syntax_to_view(
                 lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
             });
         }
-        lean_calls::lean::elab::structure::add_declaration_ranges_for_builtin_at_structure_syntax_to_view(
-            m,
+        slean_meta::dicts::add_declaration_ranges_for_builtin_meta(
+            m.inner_mut(),
             decl_name.clone(),
-            modifiers.stx().clone(),
+            lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(
+                modifiers.stx().clone(),
+            )),
             decl.clone(),
         )?;
         if lean_calls::init::prelude::has_macro_scopes(&decl_name) && is_coinductive {
@@ -673,11 +675,11 @@ fn inductive_ctor_view(
     })?;
     let p = lean_calls::lean::elab::decl_util::expand_opt_decl_sig(&arg(&ctor, 4));
     let (binders, type_q) = (p.fst().clone(), p.snd().clone());
-    lean_calls::lean::elab::structure::add_declaration_ranges_from_syntax_at_expand_ctor(
-        m,
+    slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
+        m.inner_mut(),
         ctor_name.clone(),
         &ctor,
-        &arg(&ctor, 3),
+        (&arg(&ctor, 3)).clone(),
     )?;
     if is_meta {
         let dn = ctor_name.clone();

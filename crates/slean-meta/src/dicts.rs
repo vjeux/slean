@@ -254,3 +254,55 @@ pub fn log_at_meta(
     );
     run_meta(m, action).map(|_| ())
 }
+
+/// `MetaM`'s `MonadFileMap` (its lifted `MonadLog`'s parent instance).
+pub fn meta_monad_file_map() -> lean_types::lean::data::position::MonadFileMap<Obj> {
+    use lean_types::lean::log::MonadLogApi as _;
+    meta_monad_log().to_monad_file_map().clone()
+}
+
+/// `addDeclarationRangesFromSyntax declName rangeStx selectionRangeStx` at `MetaM` (the generic
+/// declaration on `MetaM`'s dictionaries; Lean source: src/Lean/Elab/DeclarationRange.lean).
+pub fn add_declaration_ranges_from_syntax_meta(
+    m: &mut MetaM<'_>,
+    decl_name: lean_types::init::prelude::Name,
+    range_stx: &lean_types::init::prelude::Syntax,
+    selection_range_stx: lean_types::init::prelude::Syntax,
+) -> Result<(), Exception> {
+    let action = lean_calls::lean::elab::declaration_range::add_declaration_ranges_from_syntax::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        meta_monad_file_map(),
+        decl_name,
+        range_stx,
+        selection_range_stx,
+    );
+    run_meta(m, action).map(|_| ())
+}
+
+/// `addDeclarationRangesForBuiltin declName modsStx declStx` at `MetaM` (the generic declaration
+/// on `MetaM`'s dictionaries).
+pub fn add_declaration_ranges_for_builtin_meta(
+    m: &mut MetaM<'_>,
+    decl_name: lean_types::init::prelude::Name,
+    mods_stx: lean_types::init::prelude::TSyntax,
+    decl_stx: lean_types::init::prelude::Syntax,
+) -> Result<(), Exception> {
+    let action = lean_calls::lean::elab::declaration_range::add_declaration_ranges_for_builtin::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        meta_monad_file_map(),
+        decl_name,
+        mods_stx,
+        decl_stx,
+    );
+    run_meta(m, action).map(|_| ())
+}
