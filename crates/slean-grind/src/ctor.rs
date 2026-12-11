@@ -120,7 +120,7 @@ pub(crate) fn get_const_info(g: &mut GoalM<'_>, n: &Name) -> Res<ConstantInfo> {
 }
 
 /// `info.type`.
-fn const_type(info: &ConstantInfo) -> Expr {
+pub(crate) fn const_type(info: &ConstantInfo) -> Expr {
     match info.view() {
         ConstantInfoView::AxiomInfo { val } => val.to_constant_val().r#type().clone(),
         ConstantInfoView::DefnInfo { val } => val.to_constant_val().r#type().clone(),

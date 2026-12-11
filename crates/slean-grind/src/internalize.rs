@@ -30,7 +30,6 @@ use lean_calls::lean::meta::lit_values::{
     get_string_value_q, get_u_int8_value_q, get_u_int16_value_q, get_u_int32_value_q,
     get_u_int64_value_q,
 };
-use lean_calls::lean::meta::tactic::grind::internalize as lean_internalize;
 use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::Key;
 use lean_containers::key::KeyOps;
@@ -380,7 +379,7 @@ pub fn use_fun_congr_at_fn_grind(m: &mut GrindM<'_>, f: &Expr) -> Res<bool> {
         return Ok(true);
     };
     let n = decl_name.clone();
-    lean_internalize::use_fun_congr_at_decl(m, n)
+    use_fun_congr_at_decl(m, n)
 }
 
 /// `useFunCongrAtFn f` from `GoalM`.
@@ -737,7 +736,7 @@ pub fn internalize_impl(
             return Ok(());
         }
         internalize_go(g, &e, &generation, &parent)?;
-        lean_internalize::propagate_eta_struct(g, e, generation)?;
+        propagate_eta_struct(g, e, generation)?;
         Ok(())
     })
 }
@@ -858,7 +857,7 @@ fn internalize_go(
                 return internalize_of_nat_fin_bit_vec_literal(g, e.clone(), generation, p());
             }
             if is_app_of_arity(e, MATCH_COND.get(), 1) {
-                lean_internalize::internalize_match_cond(g, e.clone(), generation.clone())?;
+                internalize_match_cond(g, e.clone(), generation.clone())?;
                 return Ok(());
             }
             let f = app_fn(e).clone();
@@ -867,7 +866,7 @@ fn internalize_go(
             mk_enode(g, e.clone(), generation.clone(), fun_cc)?;
             update_app_map(g, e.clone())?;
             check_and_add_split_candidate(g, e.clone())?;
-            lean_internalize::add_match_eqns(g, f.clone(), generation.clone())?;
+            add_match_eqns(g, f.clone(), generation.clone())?;
             if grind_ctx(g).debug() {
                 modify_internalizing(g, |a| a.push(e.clone()));
                 let r = internalize_args(g, e, &f, &args, fun_cc, generation);
@@ -1047,4 +1046,291 @@ pub fn forbidden_split_types() -> List<Name> {
         ])
     });
     V.get().clone()
+}
+
+name! {
+    CLS_MATCH_COND_LAMBDA = "grind.debug.matchCond.lambda",
+}
+
+/// `internalizeMatchCond matchCond generation` (private): the `MatchCond` gadget's E-node
+/// (no `funCC`), its closed left-hand sides internalized as its children, the condition as a
+/// function applied to them internalized and equated to the gadget, then the simple
+/// implication case.
+pub fn internalize_match_cond(g: &mut GoalM<'_>, match_cond: Expr, generation: Nat) -> Res<()> {
+    mk_enode_prime(g, match_cond.clone(), &generation, false)?;
+    let r = crate::match_cond::collect_match_cond_lhss_and_abstract(g, match_cond.clone())?;
+    let (lhss, e2) = (r.fst().clone(), r.snd().clone());
+    for lhs in lhss.iter() {
+        internalize_impl(g, lhs.clone(), generation.clone(), LOption::none())?;
+        register_parent(g, match_cond.clone(), lhs)?;
+    }
+    push_propagate_up(g, match_cond.clone())?;
+    internalize_impl(g, e2.clone(), generation.clone(), LOption::none())?;
+    {
+        let f = lean_calls::lean::expr::get_app_fn(&e2);
+        trace_goal(g, CLS_MATCH_COND_LAMBDA.get(), |g| {
+            use lean_types::lean::meta::tactic::grind::types::ENodeApi as _;
+            let idx = crate::handles::get_enode(g, f.clone())?.idx().clone();
+            Ok(m!(
+                "(idx := ",
+                slean_core::rt::message::of_text(&idx.to_string()),
+                ") ",
+                f
+            ))
+        })?;
+    }
+    trace_goal(g, CLS_MATCH_COND_LAMBDA.get(), |_| {
+        Ok(m!("auxiliary application", indent_expr(&e2)))
+    })?;
+    let h = mk_eq_refl(meta(g), match_cond.clone())?;
+    push_eq(g, match_cond.clone(), e2, h)?;
+    internalize_simple_match_cond_imp(g, &match_cond, &generation)
+}
+
+/// `internalizeMatchCond.internalizeSimpleMatchCondImp`: a `MatchCond` over a non-dependent
+/// implication `d → b` equated to the implication, internalized when `d` is a proposition.
+fn internalize_simple_match_cond_imp(
+    g: &mut GoalM<'_>,
+    match_cond: &Expr,
+    generation: &Nat,
+) -> Res<()> {
+    // `let_expr`: the scrutinee's metavariable head instantiated, its annotations removed.
+    let mc = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(g), match_cond);
+    let mc = slean_meta::basic::cleanup_annotations(mc);
+    let (head, args) = spine(&mc);
+    let Some([e]) = app_of(&head, &args, MATCH_COND.get(), 1) else {
+        return Ok(());
+    };
+    let e = e.clone();
+    let ExprView::ForallE {
+        binder_type: d,
+        body: b,
+        ..
+    } = e.view()
+    else {
+        return Ok(());
+    };
+    if lean_calls::lean::expr::has_loose_b_vars(b) {
+        return Ok(());
+    }
+    let d = d.clone();
+    if is_prop(meta(g), d)? {
+        internalize_impl(g, e.clone(), generation.clone(), LOption::none())?;
+    }
+    let h = mk_eq_refl(meta(g), match_cond.clone())?;
+    push_eq(g, match_cond.clone(), e, h)
+}
+
+/// `addMatchEqns f generation` (private): with `matchEqs`, a matcher's congruence equations
+/// activated as E-matching theorems (pattern normalization off), once per matcher.
+pub fn add_match_eqns(g: &mut GoalM<'_>, f: Expr, generation: Nat) -> Res<()> {
+    use lean_containers::phash_set::PersistentHashSetExt as _;
+    use lean_types::init::grind::config::ConfigApi as _;
+    use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+    use lean_types::lean::meta::tactic::grind::types::{
+        EMatchStateApi as _, GoalApi as _, GoalStateApi as _,
+    };
+    if !config(g).match_eqs() {
+        return Ok(());
+    }
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return Ok(());
+    };
+    let decl_name = decl_name.clone();
+    let env = slean_core::rt::core_m::CoreOps::env(core(g));
+    if !lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env, decl_name.clone()) {
+        return Ok(());
+    }
+    let names = g.with_state(|goal| goal.to_goal_state().ematch().match_eq_names().clone());
+    if PersistentHashSet::<Name>::cast_ref(&names).contains(&decl_name) {
+        return Ok(());
+    }
+    {
+        let decl_name = decl_name.clone();
+        g.state().update(|goal| {
+            let gs = goal.to_goal_state().clone();
+            let em = gs.ematch().clone();
+            let set =
+                PersistentHashSet::<Name>::from_obj(em.match_eq_names().clone()).insert(decl_name);
+            goal.with_to_goal_state(gs.with_ematch(em.with_match_eq_names(set.into_obj())))
+        });
+    }
+    let eqns =
+        lean_calls::lean::meta::r#match::match_eqs_ext::gen_match_congr_eqns(meta(g), decl_name)?;
+    for eqn in eqns.iter() {
+        let thm =
+            crate::emt_eq::mk_ematch_eq_theorem(meta(g), eqn.clone(), false, true, false, false)?;
+        crate::internalize_thms::activate_theorem(g, thm, generation.clone())?;
+    }
+    Ok(())
+}
+
+/// `useFunCongrAtDecl declName` (private): `funCC` for applications of the constant when it
+/// has the `funCC` modifier; not for instances or class fields; for a structure field when its
+/// type is a function type; otherwise not.
+pub fn use_fun_congr_at_decl(m: &mut GrindM<'_>, decl_name: Name) -> Res<bool> {
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+    use slean_meta::basic::MetaOps as _;
+    if crate::grind_m::has_fun_cc_modifier(m, &decl_name)? {
+        return Ok(true);
+    }
+    let env =
+        slean_core::rt::core_m::CoreOps::env(m.inner_mut().inner_mut().inner_mut().inner_mut());
+    if lean_calls::lean::reducibility_attrs::is_instance_reducible_core(
+        env.clone(),
+        decl_name.clone(),
+    ) {
+        return Ok(false);
+    }
+    let Some(proj_info) = lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(
+        env.clone(),
+        decl_name.clone(),
+    )
+    .get()
+    .cloned() else {
+        return Ok(false);
+    };
+    if proj_info.from_class() {
+        return Ok(false);
+    }
+    let meta = m.inner_mut().inner_mut().inner_mut();
+    // `getConstInfo declName`: a projection function is a constant of the environment.
+    let info =
+        match lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+            .get()
+            .cloned()
+        {
+            Some(info) => info,
+            None => {
+                return slean_meta::synth_instance::throw_error(
+                    meta,
+                    m!("Unknown constant `", decl_name, "`"),
+                );
+            }
+        };
+    let ty = crate::ctor::const_type(&info);
+    let n = proj_info.num_params().to_u64().unwrap_or(0) as usize + 1;
+    meta.forall_telescope_reducing_aux(ty, Some(n), false, false, |m, _, ty| {
+        let ty = whnf(m, ty)?;
+        Ok(matches!(ty.view(), ExprView::ForallE { .. }))
+    })
+}
+
+name! {
+    EQ_REFL_ETA = "Eq.refl",
+}
+
+/// `matchConstNonRecStructure e` (`Lean/MonadEnv.lean`): the inductive type, its universe levels
+/// and its one constructor when `e` is the constant of a non-recursive structure-like type without
+/// indices.
+fn match_const_non_rec_structure(
+    g: &mut GoalM<'_>,
+    e: &Expr,
+) -> Res<
+    Option<(
+        lean_types::lean::declaration::InductiveVal,
+        List<Level>,
+        lean_types::lean::declaration::ConstructorVal,
+    )>,
+> {
+    use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
+    let ExprView::Const { decl_name, us } = e.view() else {
+        return Ok(None);
+    };
+    let env = slean_core::rt::core_m::CoreOps::env(core(g));
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        return Ok(None);
+    };
+    let ConstantInfoView::InductInfo { val } = info.view() else {
+        return Ok(None);
+    };
+    let val = val.clone();
+    if val.is_rec() || val.num_indices().to_u64() != Some(0) {
+        return Ok(None);
+    }
+    let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
+    let [ctor] = ctors.as_slice() else {
+        return Ok(None);
+    };
+    // `getConstInfo ctor`: a constructor of an inductive type of the environment.
+    let cinfo = crate::ctor::get_const_info(g, ctor)?;
+    match cinfo.view() {
+        ConstantInfoView::CtorInfo { val: cval } => Ok(Some((val, us.clone(), cval.clone()))),
+        _ => Ok(None),
+    }
+}
+
+/// `propagateEtaStruct a generation` (private): with `etaStruct`, when `a`'s type is a
+/// non-recursive structure tagged `[grind ext]` (or without fields) and `a` is not a constructor
+/// application, `a = ⟨a.1, …, a.n⟩` (proofs among the projections marked), the constructor
+/// application preprocessed and internalized.
+pub fn propagate_eta_struct(g: &mut GoalM<'_>, a: Expr, generation: Nat) -> Res<()> {
+    use lean_types::init::grind::config::ConfigApi as _;
+    use lean_types::lean::declaration::{
+        ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
+    };
+    if !config(g).eta_struct() {
+        return Ok(());
+    }
+    let ty = infer_type(meta(g), a.clone())?;
+    let a_type = whnf(meta(g), ty)?;
+    let Some((induct_val, us, ctor_val)) = match_const_non_rec_structure(g, app_fn(&a_type))?
+    else {
+        return Ok(());
+    };
+    let ctor_name = ctor_val.to_constant_val().name().clone();
+    if let ExprView::Const { decl_name, .. } = app_fn(&a).view() {
+        if *decl_name == ctor_name {
+            return Ok(());
+        }
+    }
+    let induct_name = induct_val.to_constant_val().name().clone();
+    let num_fields = ctor_val.num_fields().to_u64().unwrap_or(0) as usize;
+    if !(crate::grind_m::is_ext_theorem(grind(g), &induct_name)? || num_fields == 0) {
+        return Ok(());
+    }
+    let num_params = induct_val.num_params().to_u64().unwrap_or(0) as usize;
+    let params: Vec<Expr> = app_args(&a_type).into_iter().take(num_params).collect();
+    let mut ctor_app = params
+        .iter()
+        .fold(Expr::r#const(ctor_name, us.clone()), |f, p| {
+            Expr::app(f, p.clone())
+        });
+    for j in 0..num_fields {
+        let mut proj = slean_meta::whnf::mk_proj_fn(meta(g), &ctor_val, &us, &params, j, &a);
+        if slean_meta::infer_type::is_proof(meta(g), &proj)? {
+            proj = crate::mark_nested_subsingletons::mark_proof(grind(g), proj)?;
+        }
+        ctor_app = Expr::app(ctor_app, proj);
+    }
+    let ctor_app = crate::simp::preprocess_light(g, ctor_app)?;
+    internalize_impl(g, ctor_app.clone(), generation, LOption::none())?;
+    let u = get_level(meta(g), a_type.clone())?;
+    let expected_prop = Expr::app(
+        Expr::app(
+            Expr::app(
+                Expr::r#const(EQ.get().clone(), List::from_vec(vec![u.clone()])),
+                a_type.clone(),
+            ),
+            a.clone(),
+        ),
+        ctor_app.clone(),
+    );
+    let refl = Expr::app(
+        Expr::app(
+            Expr::r#const(EQ_REFL_ETA.get().clone(), List::from_vec(vec![u])),
+            a_type,
+        ),
+        a.clone(),
+    );
+    push_eq(
+        g,
+        a,
+        ctor_app,
+        slean_meta::app_builder::mk_expected_prop_hint(refl, expected_prop),
+    )
 }

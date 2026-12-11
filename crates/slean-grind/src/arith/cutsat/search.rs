@@ -1219,9 +1219,6 @@ pub fn trace_active_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
 /// `searchAssignment`: a rational model first; when it is imprecise and `qlia` is off, an integer
 /// model with Cooper resolution; then the eliminated variables.
 pub fn search_assignment(g: &mut GoalM<'_>) -> Res<()> {
-    use lean_calls::lean::meta::tactic::grind::arith::cutsat::search::{
-        search_lia_assignment, search_q_lia_assignment,
-    };
     let precise = search_q_lia_assignment(g)?;
     if is_inconsistent(g)? {
         return Ok(());
@@ -1266,4 +1263,50 @@ pub fn check(g: &mut GoalM<'_>) -> Res<bool> {
         Ok(lean_types::Boxed::new(true))
     })
     .map(|b| b.get())
+}
+
+/// `({} : Search.State)`: no cases, precise, no decision variables, no steps.
+fn empty_search_state() -> lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::State {
+    use lean_containers::TreeSetExt as _;
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{State, StateApi as _};
+    State::mk(
+        lean_types::lean::data::persistent_array::PersistentArray::<lean_obj::Obj>::empty()
+            .into_obj(),
+        true,
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        lean_obj::Nat::small(0),
+    )
+}
+
+/// `searchQLiaAssignment` (private): the search with rational assignments (`.rat`) from the empty
+/// search state, its precision, then the decision stack reset and the steps saved.
+pub fn search_q_lia_assignment(g: &mut GoalM<'_>) -> Res<bool> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::StateApi as _;
+    let (r, _) = lean_obj::monad::StateLayer::run(empty_search_state(), g.reborrow(), |sl| {
+        let mut m = lean_obj::monad::ScalarReaderLayer::new(0u8, sl.reborrow());
+        search_assignment_main(&mut m)?;
+        let precise = m.inner().with_state(|s| s.precise());
+        reset_decision_stack(&mut m)?;
+        super::search_m::save_steps(&mut m)?;
+        Ok(precise)
+    });
+    r
+}
+
+/// `searchLiaAssignment` (private): the active constraints traced around the variable reordering,
+/// then the search with integer assignments (`.int`, Cooper splits) from the empty search state.
+pub fn search_lia_assignment(g: &mut GoalM<'_>) -> Res<()> {
+    use lean_obj::monad::MonadHandle as _;
+    trace_active_cnstrs(g)?;
+    super::reorder_vars::reorder_vars(g)?;
+    trace_active_cnstrs(g)?;
+    let (r, _) = lean_obj::monad::StateLayer::run(empty_search_state(), g.reborrow(), |sl| {
+        let mut m = lean_obj::monad::ScalarReaderLayer::new(1u8, sl.reborrow());
+        search_assignment_main(&mut m)?;
+        reset_decision_stack(&mut m)?;
+        super::search_m::save_steps(&mut m)
+    });
+    r
 }

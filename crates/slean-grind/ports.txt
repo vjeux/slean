@@ -2062,3 +2062,13 @@ Lean.Meta.Grind.GrindM.run = main_run::entry_grind_m_run
 Lean.Meta.Grind.GrindM.run._redArg._lam_0 = main_run::default_simproc_lam (via Lean.Meta.Sym.Simp.SimpM)
 Lean.Meta.Grind.GrindM.run._redArg._lam_1 = main_run::default_dsimproc_lam (via Lean.Meta.Sym.DSimp.DSimpM)
 # unreferenced (oracle refscan 9581e0bb: no reference in slean or Mathlib's compiled code): Lean.Grind.Linarith.Poly.denoteExpr
+# pending: _private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCommRingCnstr? = order::internalize::mk_comm_ring_cnstr_q
+# pending: _private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNonCommRingCnstr? = order::internalize::mk_non_comm_ring_cnstr_q
+# pending: _private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.toOffsetTermCommRing? = order::internalize::to_offset_term_comm_ring_q
+# pending: _private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.toOffsetTermNonCommRing? = order::internalize::to_offset_term_non_comm_ring_q
+# pending: _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeMatchCond = internalize::internalize_match_cond
+# pending: _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addMatchEqns = internalize::add_match_eqns
+# pending: _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.useFunCongrAtDecl = internalize::use_fun_congr_at_decl
+# pending: _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.propagateEtaStruct = internalize::propagate_eta_struct
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchQLiaAssignment = arith::cutsat::search::search_q_lia_assignment
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchLiaAssignment = arith::cutsat::search::search_lia_assignment
