@@ -537,3 +537,125 @@ pub fn decl_to_string(d: Decl) -> LString {
 
 #[allow(dead_code)]
 fn _int(_: Int) {}
+
+// Own constants (spec 002 FR16): this module's instances, built in Rust instead of copied from the
+// compiled original, with the functions they close over.
+
+/// `instance : ToFormat Arg := ⟨private_decl% formatArg⟩`: its function.
+pub fn inst_to_format_arg_private_1(a: Arg) -> Format {
+    format_arg_entry(a)
+}
+
+/// `instance : ToFormat LitVal := ⟨private_decl% formatLitVal⟩`: its function.
+pub fn inst_to_format_lit_val_private_1(v: LitVal) -> Format {
+    format_lit_val_entry(v)
+}
+
+/// `instance : ToFormat CtorInfo := ⟨private_decl% formatCtorInfo⟩`: its function.
+pub fn inst_to_format_ctor_info_private_1(info: CtorInfo) -> Format {
+    format_ctor_info_entry(info)
+}
+
+/// `instance : ToFormat Expr := ⟨private_decl% formatExpr⟩`: its function.
+pub fn inst_to_format_expr_private_1(e: Expr) -> Format {
+    format_expr_entry(e)
+}
+
+/// `instance : ToFormat IRType := ⟨private_decl% formatIRType⟩`: its function.
+pub fn inst_to_format_ir_type_private_1(t: IRType) -> Format {
+    format_ir_type_entry(t)
+}
+
+/// `instance : ToFormat Param := ⟨private_decl% formatParam⟩`: its function.
+pub fn inst_to_format_param_private_1(p: Param) -> Format {
+    format_param_entry(p)
+}
+
+/// `instance : ToString Expr := ⟨fun e => Format.pretty (format e)⟩`: its function.
+pub fn inst_to_string_expr_lam_0(e: Obj) -> Obj {
+    pretty(format_expr_entry(Expr::from_obj(e))).into_obj()
+}
+
+/// `instance : ToString IRType := ⟨toString ∘ format⟩`: its `toString` (the composition's first
+/// function, on the formatted type).
+pub fn inst_to_string_ir_type_lam_0(f: Obj) -> Obj {
+    pretty(Format::from_obj(f)).into_obj()
+}
+
+/// `instance : ToFormat FnBody := ⟨formatFnBody⟩` (`indent := 2`): its function.
+pub fn inst_to_format_fn_body_lam_0(b: Obj) -> Obj {
+    format_fn_body(FnBody::from_obj(b), Nat::from_u64(2)).into_obj()
+}
+
+/// `instance : ToString FnBody := ⟨fun b => (format b).pretty⟩`: its function.
+pub fn inst_to_string_fn_body_lam_0(b: Obj) -> Obj {
+    pretty(format_fn_body(FnBody::from_obj(b), Nat::from_u64(2))).into_obj()
+}
+
+/// `instance : ToFormat Decl := ⟨formatDecl⟩` (`indent := 2`): its function.
+pub fn inst_to_format_decl_lam_0(d: Obj) -> Obj {
+    format_decl(Decl::from_obj(d), Nat::from_u64(2)).into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_format_arg_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToFormatArg___private__1" / 1;
+    pap fn inst_to_format_lit_val_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToFormatLitVal___private__1" / 1;
+    pap fn inst_to_format_ctor_info_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToFormatCtorInfo___private__1" / 1;
+    pap fn inst_to_format_expr_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToFormatExpr___private__1" / 1;
+    pap fn inst_to_format_ir_type_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToFormatIRType___private__1" / 1;
+    pap fn inst_to_format_param_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToFormatParam___private__1" / 1;
+    pap fn inst_to_string_expr_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToStringExpr___lam__0" / 1;
+    pap fn inst_to_string_ir_type_lam_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToStringIRType___lam__0" / 1;
+    pap fn inst_to_format_fn_body_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToFormatFnBody___lam__0" / 1;
+    pap fn inst_to_string_fn_body_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToStringFnBody___lam__0" / 1;
+    pap fn inst_to_format_decl_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToFormatDecl___lam__0" / 1;
+    pap fn inst_to_string_decl_pap() -> lean_obj::closure::Closure = "l_Lean_IR_declToString" / 1;
+    /// `Function.comp g f` (three erased type arguments first), awaiting its argument.
+    pap fn function_comp(a: Obj, b: Obj, c: Obj, g: Obj, f: Obj) -> lean_obj::closure::Closure = "l_Function_comp" / 6;
+}
+
+macro_rules! format_instances {
+    ($($(#[$doc:meta])* $f:ident = $lazy:ident($value:expr);)*) => {$(
+        static $lazy: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| $value);
+        $(#[$doc])*
+        pub fn $f() -> Obj {
+            $lazy.get().clone()
+        }
+    )*};
+}
+
+format_instances! {
+    /// `instToFormatArg`.
+    inst_to_format_arg = INST_TO_FORMAT_ARG(inst_to_format_arg_pap().into_obj());
+    /// `instToFormatLitVal`.
+    inst_to_format_lit_val = INST_TO_FORMAT_LIT_VAL(inst_to_format_lit_val_pap().into_obj());
+    /// `instToFormatCtorInfo`.
+    inst_to_format_ctor_info = INST_TO_FORMAT_CTOR_INFO(inst_to_format_ctor_info_pap().into_obj());
+    /// `instToFormatExpr`.
+    inst_to_format_expr = INST_TO_FORMAT_EXPR(inst_to_format_expr_pap().into_obj());
+    /// `instToFormatIRType`.
+    inst_to_format_ir_type = INST_TO_FORMAT_IR_TYPE(inst_to_format_ir_type_pap().into_obj());
+    /// `instToFormatParam`.
+    inst_to_format_param = INST_TO_FORMAT_PARAM(inst_to_format_param_pap().into_obj());
+    /// `instToStringExpr`.
+    inst_to_string_expr = INST_TO_STRING_EXPR(inst_to_string_expr_pap().into_obj());
+    /// `instToStringIRType`: `toString ∘ format`.
+    inst_to_string_ir_type = INST_TO_STRING_IR_TYPE(
+        function_comp(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_to_string_ir_type_lam_pap().into_obj(),
+            inst_to_format_ir_type(),
+        )
+        .into_obj()
+    );
+    /// `instToFormatFnBody`.
+    inst_to_format_fn_body = INST_TO_FORMAT_FN_BODY(inst_to_format_fn_body_pap().into_obj());
+    /// `instToStringFnBody`.
+    inst_to_string_fn_body = INST_TO_STRING_FN_BODY(inst_to_string_fn_body_pap().into_obj());
+    /// `instToFormatDecl`.
+    inst_to_format_decl = INST_TO_FORMAT_DECL(inst_to_format_decl_pap().into_obj());
+    /// `instance : ToString Decl := ⟨declToString⟩`.
+    inst_to_string_decl = INST_TO_STRING_DECL(inst_to_string_decl_pap().into_obj());
+}
