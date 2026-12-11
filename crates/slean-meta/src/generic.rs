@@ -425,7 +425,7 @@ fn with_ctx_mod<R>(
 
 /// `withConfig f x` with `f` a Rust update of the configuration: `{ ctx with keyedConfig :=
 /// { config := f ctx.config } }` (the key recomputed).
-fn with_config_mod<R>(
+pub(crate) fn with_config_mod<R>(
     m: &mut MetaM<'_>,
     f: impl FnOnce(lean_types::lean::meta::basic::Config) -> lean_types::lean::meta::basic::Config,
     k: impl FnOnce(&mut MetaM<'_>) -> R,
