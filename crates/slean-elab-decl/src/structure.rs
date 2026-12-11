@@ -5273,7 +5273,7 @@ fn structure_finalize(
                 let env = m.inner().inner().env().clone();
                 if lean_calls::lean::class::is_class(env, struct_name) {
                     set_reducibility_status(
-                        m.inner_mut().inner_mut(),
+                        m.inner_mut(),
                         fi.decl_name().clone(),
                         lean_types::lean::reducibility_attrs::ReducibilityStatus::InstanceReducible
                             as u8,

@@ -59,9 +59,8 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
         });
         if !user_set {
             // `setIrreducibleAttribute`: `setReducibilityStatus declName .irreducible`
-            use slean_core::rt::core_m::CoreOps;
             let n = pre_def.decl_name().clone();
-            m.inner_mut().inner_mut().modify_env(|env| {
+            slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
                 lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
                     env,
                     n,

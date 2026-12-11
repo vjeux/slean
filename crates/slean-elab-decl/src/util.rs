@@ -370,13 +370,14 @@ pub(crate) fn mk_const_with_level_params(
 }
 
 /// `setReducibilityStatus declName s` (`modifyEnv fun env => setReducibilityStatusCore env
-/// declName s .global .anonymous`; Lean source: src/Lean/ReducibilityAttrs.lean).
+/// declName s .global .anonymous`, `MetaM`'s `modifyEnv`: Core's and Meta's caches reset; Lean source:
+/// src/Lean/ReducibilityAttrs.lean).
 pub(crate) fn set_reducibility_status(
-    m: &mut lean_types::monad::CoreM<'_>,
+    m: &mut lean_types::monad::MetaM<'_>,
     decl_name: Name,
     status: u8,
 ) {
-    m.modify_env(|env| {
+    slean_meta::imports::meta_modify_env(m, |env| {
         lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
             env,
             decl_name,

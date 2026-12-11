@@ -2638,8 +2638,9 @@ pub fn term_elab_mutual_def(
     use slean_core::rt::CoreOps;
     let saved_env = m.inner().inner().env();
     let env = lean_calls::lean::environment::unlock_async(saved_env.clone());
-    // `withEnv env x`: `setEnv env`, then `x`, then `setEnv saved` (also when `x` fails)
-    m.inner_mut().inner_mut().modify_env(|_| env);
+    // `withEnv env x`: `setEnv env`, then `x`, then `setEnv saved` (also when `x` fails), each a
+    // `MetaM` `modifyEnv` that resets Meta's caches as well as Core's
+    slean_meta::imports::meta_modify_env(m.inner_mut(), |_| env);
     let r = crate::info_tree::main::with_save_info_context_term(m, |m| {
         let r = elab_mutual_def_go(m, vars, sc, views);
         let d = lean_calls::lean::meta::diagnostics::report_diag(m.inner_mut());
@@ -2649,7 +2650,7 @@ pub fn term_elab_mutual_def(
             (Ok(()), Ok(_)) => Ok(()),
         }
     });
-    m.inner_mut().inner_mut().modify_env(|_| saved_env);
+    slean_meta::imports::meta_modify_env(m.inner_mut(), |_| saved_env);
     r
 }
 
@@ -2787,9 +2788,8 @@ fn elab_mutual_def_go_body(
                 // `ReducibilityStatus.instanceReducible`
                 // `setReducibilityStatus`: `modifyEnv fun env => setReducibilityStatusCore env declName s
                 // .global .anonymous`
-                use slean_core::rt::core_m::CoreOps;
                 let n = header.to_def_view_elab_header_data().decl_name().clone();
-                m.inner_mut().inner_mut().modify_env(|env| {
+                slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
                     lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
                         env,
                         n,
