@@ -433,3 +433,26 @@ pub fn fn_body_replace_var(x: VarId, y: VarId, b: FnBody) -> FnBody {
         &b,
     )
 }
+
+/// `instance : MonadLift M N := ⟨fun x m => return x m⟩`: its function (`N`'s state passed
+/// through).
+pub fn inst_monad_lift_mn_lam_0(
+    x: lean_obj::Obj,
+    m: lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::{Prod, ProdApi as _};
+    let r = lean_obj::closure::Closure::from_obj(x).apply1(m);
+    lean_obj::Value::into_obj(Prod::<lean_obj::Obj, lean_obj::Obj>::new(r, s))
+}
+
+/// `instMonadLiftMN` (own constant, spec 002 FR16).
+pub fn inst_monad_lift_mn() -> lean_obj::Obj {
+    static I: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_monad_lift_mn_pap()));
+    I.get().clone()
+}
+
+lean_obj::import! {
+    pap fn inst_monad_lift_mn_pap() -> lean_obj::closure::Closure = "l_Lean_IR_NormalizeIds_instMonadLiftMN___lam__0" / 4;
+}
