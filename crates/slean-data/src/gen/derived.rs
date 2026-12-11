@@ -20,19 +20,6 @@ pub fn lean_inst_repr_binder_info_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
-/// `Lean.Cadical.Internal.instHashableStatus.hash`.
-pub fn lean_cadical_internal_inst_hashable_status_hash(
-    x: lean_types::lean::cadical::internal::Status,
-) -> u64 {
-    Hashable::hash(&x)
-}
-/// `Lean.Cadical.Internal.instReprStatus.repr`.
-pub fn lean_cadical_internal_inst_repr_status_repr(
-    x: lean_types::lean::cadical::internal::Status,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 /// `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr`.
 pub fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr(
     x: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo,

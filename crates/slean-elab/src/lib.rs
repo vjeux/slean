@@ -105,7 +105,6 @@ pub mod quotation {
 }
 pub mod rec_app_syntax;
 pub mod struct_inst;
-pub mod sym_macros;
 pub mod syntax;
 pub mod time;
 pub mod util;

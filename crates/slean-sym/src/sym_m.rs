@@ -1178,3 +1178,172 @@ pub fn inst_inhabited_sym_m_red_arg() -> lean_obj::Obj {
 pub fn inst_inhabited_sym_m() -> lean_obj::Obj {
     inst_inhabited_sym_m_red_arg()
 }
+
+// ----- `reportIssue!` / `reportDbgIssue!`: their `MacroM` expanders. The quotations are the
+// compiled ones' trees (`namespace Lean.Meta.Sym`, nothing open), each run in the macro's
+// context: source info from its reference, identifiers under its main module and macro scope.
+
+/// A quotation's context in `MacroM`.
+struct MacroQuot {
+    info: lean_types::init::prelude::SourceInfo,
+    main_module: Name,
+    scp: Nat,
+}
+
+impl MacroQuot {
+    fn of(ctx: &lean_types::init::prelude::Context) -> Self {
+        use lean_types::init::prelude::ContextApi as _;
+        MacroQuot {
+            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            main_module: ctx.quot_context().clone(),
+            scp: ctx.curr_macro_scope().clone(),
+        }
+    }
+    fn atom(&self, v: &str) -> lean_types::init::prelude::Syntax {
+        lean_types::init::prelude::Syntax::atom(self.info.clone(), lean_obj::LString::new(v))
+    }
+    fn node(
+        &self,
+        kind: Name,
+        args: Vec<lean_types::init::prelude::Syntax>,
+    ) -> lean_types::init::prelude::Syntax {
+        lean_types::init::prelude::Syntax::node(
+            self.info.clone(),
+            kind,
+            lean_obj::LArray::from_vec(args),
+        )
+    }
+    fn ident(
+        &self,
+        raw: &str,
+        val: Name,
+        pre: Vec<lean_types::init::prelude::Preresolved>,
+    ) -> lean_types::init::prelude::Syntax {
+        lean_types::init::prelude::Syntax::ident(
+            self.info.clone(),
+            lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(raw)),
+            lean_calls::init::prelude::lean_add_macro_scope(
+                self.main_module.clone(),
+                val,
+                self.scp.clone(),
+            ),
+            lean_types::List::from_vec(pre),
+        )
+    }
+}
+
+fn names(parts: &[&str]) -> Name {
+    parts.iter().fold(Name::anonymous(), |p, s| {
+        Name::str(p, lean_obj::LString::new(s))
+    })
+}
+
+fn pre_decl(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
+    use lean_types::init::prelude::PreresolvedApi as _;
+    lean_types::init::prelude::Preresolved::decl(names(parts), lean_types::List::nil())
+}
+
+fn pre_namespace(parts: &[&str]) -> lean_types::init::prelude::Preresolved {
+    use lean_types::init::prelude::PreresolvedApi as _;
+    lean_types::init::prelude::Preresolved::namespace(names(parts))
+}
+
+/// The message: `` `(m! $s) `` for an interpolated string, else `` `(($s : MessageData)) ``.
+fn report_message(
+    q: &MacroQuot,
+    s: lean_types::init::prelude::Syntax,
+) -> lean_types::init::prelude::Syntax {
+    let term = |k: &str| names(&["Lean", "Parser", "Term", k]);
+    if lean_calls::init::prelude::get_kind(s.clone()) == names(&["interpolatedStrKind"]) {
+        return q.node(names(&["Lean", "termM!_"]), vec![q.atom("m!"), s]);
+    }
+    let hygiene = q.node(
+        names(&["hygieneInfo"]),
+        vec![q.ident(
+            "",
+            Name::anonymous(),
+            vec![pre_namespace(&["Lean", "Meta", "Sym"])],
+        )],
+    );
+    let ty = q.ident(
+        "MessageData",
+        names(&["MessageData"]),
+        vec![
+            pre_decl(&["Lean", "MessageData"]),
+            pre_namespace(&["Lean", "MessageData"]),
+        ],
+    );
+    q.node(
+        term("typeAscription"),
+        vec![
+            q.node(term("hygienicLParen"), vec![q.atom("("), hygiene]),
+            s,
+            q.atom(":"),
+            q.node(names(&["null"]), vec![ty]),
+            q.atom(")"),
+        ],
+    )
+}
+
+/// `` `(doElem| Sym.f $msg) `` (`Sym.f` resolving to `Lean.Meta.Sym.f`).
+fn report_do_elem(
+    q: &MacroQuot,
+    f: &str,
+    msg: lean_types::init::prelude::Syntax,
+) -> lean_types::init::prelude::Syntax {
+    let term = |k: &str| names(&["Lean", "Parser", "Term", k]);
+    let fun = q.ident(
+        &format!("Sym.{f}"),
+        names(&["Sym", f]),
+        vec![pre_decl(&["Lean", "Meta", "Sym", f])],
+    );
+    q.node(
+        term("doExpr"),
+        vec![q.node(term("app"), vec![fun, q.node(names(&["null"]), vec![msg])])],
+    )
+}
+
+fn expand_report(
+    s: lean_types::init::prelude::Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+    f: &str,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    use lean_types::init::prelude::ResultApi as _;
+    let msg = report_message(&MacroQuot::of(ctx), s);
+    let r = report_do_elem(&MacroQuot::of(ctx), f, msg);
+    lean_types::init::prelude::Result::ok(
+        lean_types::init::prelude::TSyntax::from_obj(r.into_obj()),
+        st,
+    )
+}
+
+/// `expandReportIssueMacro s` (private): `Sym.reportIssueIfVerbose msg`.
+pub fn expand_report_issue_macro(
+    s: lean_types::init::prelude::Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    expand_report(s, ctx, st, "reportIssueIfVerbose")
+}
+
+/// `expandReportDbgIssueMacro s`: `Sym.reportDbgIssue msg`.
+pub fn expand_report_dbg_issue_macro(
+    s: lean_types::init::prelude::Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    expand_report(s, ctx, st, "reportDbgIssue")
+}

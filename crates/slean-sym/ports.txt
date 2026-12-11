@@ -1222,3 +1222,8 @@ Lean.Meta.Sym.Simp.instInhabitedSimpM = simp::simp_m::inst_inhabited_simp_m
 # Batch AA (kernel-perf): Lean.Cadical.Internal's definitions with code (the rest are @[extern] bindings to CaDiCaL's C++).
 Lean.Cadical.Internal.Status.toInt32 = cadical::basic::entry_internal_status_to_int32
 Lean.Cadical.Internal.signature = cadical::basic::entry_internal_signature
+# Batch AA (kernel-perf): SymM's reportIssue!/reportDbgIssue! expanders.
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro = sym_m::expand_report_issue_macro
+Lean.Meta.Sym.expandReportDbgIssueMacro = sym_m::expand_report_dbg_issue_macro
+Lean.Cadical.Internal.instHashableStatus.hash = cadical::basic::entry_internal_inst_hashable_status_hash
+Lean.Cadical.Internal.instReprStatus.repr = cadical::basic::entry_internal_inst_repr_status_repr

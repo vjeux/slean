@@ -505,3 +505,21 @@ pub fn entry_internal_status_to_int32(s: IStatus) -> u32 {
 pub fn entry_internal_signature() -> LString {
     ffi::get_signature(lean_obj::Obj::boxed(0))
 }
+
+/// `Lean.Cadical.Internal.instHashableStatus.hash` (derived): lean-derive's impl, here with the
+/// rest of the module's exports.
+pub fn entry_internal_inst_hashable_status_hash(x: IStatus) -> u64 {
+    lean_types::derive::Hashable::hash(&x)
+}
+
+/// `Lean.Cadical.Internal.instReprStatus.repr` (derived): lean-derive's impl over slean-data's
+/// runtime.
+pub fn entry_internal_inst_repr_status_repr(
+    x: IStatus,
+    prec: &Nat,
+) -> lean_types::init::data::format::basic::Format {
+    lean_types::derive::Repr::repr_prec::<slean_data::derive_rt::Rt>(
+        &x,
+        lean_types::derive::prec_of(prec),
+    )
+}
