@@ -1,6 +1,6 @@
 //! Port of Lake's `Lake.Util.Binder` (`src/lake/Lake/Util/Binder.lean`): binder syntax views
 //! (`BinderSyntaxView`), read from binder syntax and turned back into bracketed binders, function
-//! binders, dependent arrows and named arguments. The `binder` parser, the `Coe` instances and
+//! binders, dependent arrows and named arguments. The `binder` parser and
 //! the derived `Repr`/`Inhabited` instances stay the original's. Lake code is not under a
 //! heartbeat budget.
 //!
@@ -390,3 +390,80 @@ type MacroContext = lean_types::init::prelude::Context;
 type MacroState = lean_types::init::prelude::State;
 type MacroResult<T> =
     lean_types::init::prelude::Result<lean_types::lean::exception::Exception, MacroState, T>;
+
+// ----- The `Coe` instances between binder syntax kinds (each `coe s := ⟨s.raw⟩`)
+
+lean_obj::import! {
+    pap fn coe_raw_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeTermArgument___lam__0___boxed" / 1;
+    pap fn coe_raw_binder_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeBinderIdentBinder___lam__0___boxed" / 1;
+}
+
+/// `Lake.instCoeTermArgument._lam_0 s`: `⟨s.raw⟩`, the syntax itself.
+pub fn inst_coe_term_argument_lam_0(s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}
+
+/// `Lake.instCoeBinderIdentBinder._lam_0 stx`: `⟨stx.raw⟩`, the syntax itself.
+pub fn inst_coe_binder_ident_binder_lam_0(s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}
+
+/// The `Coe` instances whose `coe` is `instCoeTermArgument._lam_0` (`Term`/`Ellipsis`/
+/// `NamedArgument` to `Argument`, `Hole` to `Term`/`BinderIdent`, `Ident` to `BinderIdent`,
+/// `BinderIdent` to `FunBinder`).
+pub fn inst_coe_raw() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    coe_raw_pap().into_obj()
+}
+
+/// The `Coe` instances whose `coe` is `instCoeBinderIdentBinder._lam_0` (`BinderIdent`/
+/// `BracketedBinder` to `Binder`, `Binder` to `DeclBinder`, `DepArrow` to `Term`).
+pub fn inst_coe_raw_binder() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    coe_raw_binder_pap().into_obj()
+}
+
+/// `Lake.instCoeTermArgument`.
+pub fn inst_coe_term_argument() -> lean_obj::Obj {
+    inst_coe_raw()
+}
+/// `Lake.instCoeEllipsisArgument`.
+pub fn inst_coe_ellipsis_argument() -> lean_obj::Obj {
+    inst_coe_raw()
+}
+/// `Lake.instCoeNamedArgumentArgument`.
+pub fn inst_coe_named_argument_argument() -> lean_obj::Obj {
+    inst_coe_raw()
+}
+/// `Lake.instCoeHoleTerm`.
+pub fn inst_coe_hole_term() -> lean_obj::Obj {
+    inst_coe_raw()
+}
+/// `Lake.instCoeHoleBinderIdent`.
+pub fn inst_coe_hole_binder_ident() -> lean_obj::Obj {
+    inst_coe_raw()
+}
+/// `Lake.instCoeIdentBinderIdent`.
+pub fn inst_coe_ident_binder_ident() -> lean_obj::Obj {
+    inst_coe_raw()
+}
+/// `Lake.instCoeBinderIdentFunBinder`.
+pub fn inst_coe_binder_ident_fun_binder() -> lean_obj::Obj {
+    inst_coe_raw()
+}
+/// `Lake.instCoeBinderIdentBinder`.
+pub fn inst_coe_binder_ident_binder() -> lean_obj::Obj {
+    inst_coe_raw_binder()
+}
+/// `Lake.instCoeBracketedBinderBinder`.
+pub fn inst_coe_bracketed_binder_binder() -> lean_obj::Obj {
+    inst_coe_raw_binder()
+}
+/// `Lake.instCoeBinderDeclBinder`.
+pub fn inst_coe_binder_decl_binder() -> lean_obj::Obj {
+    inst_coe_raw_binder()
+}
+/// `Lake.instCoeDepArrowTerm`.
+pub fn inst_coe_dep_arrow_term() -> lean_obj::Obj {
+    inst_coe_raw_binder()
+}

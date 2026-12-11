@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e1420a3c206396c4
+//! ports.txt fingerprint: 466778072938dba8
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14847,6 +14847,29 @@ lean_obj::export! {
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPriv = crate::cli::shake::needs_kind_meta_priv;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPub = crate::cli::shake::needs_kind_meta_pub;
+}
+
+lean_obj::export! {
+    pending lake_util_binder_pending;
+    port "Lake.instCoeTermArgument._lam_0" = crate::util::binder::inst_coe_term_argument_lam_0 {
+        fn l_Lake_instCoeTermArgument___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instCoeTermArgument___lam__0___boxed;
+    }
+    port "Lake.instCoeBinderIdentBinder._lam_0" = crate::util::binder::inst_coe_binder_ident_binder_lam_0 {
+        fn l_Lake_instCoeBinderIdentBinder___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instCoeBinderIdentBinder___lam__0___boxed;
+    }
+    global l_Lake_instCoeTermArgument = crate::util::binder::inst_coe_term_argument;
+    global l_Lake_instCoeEllipsisArgument = crate::util::binder::inst_coe_ellipsis_argument;
+    global l_Lake_instCoeNamedArgumentArgument = crate::util::binder::inst_coe_named_argument_argument;
+    global l_Lake_instCoeHoleTerm = crate::util::binder::inst_coe_hole_term;
+    global l_Lake_instCoeHoleBinderIdent = crate::util::binder::inst_coe_hole_binder_ident;
+    global l_Lake_instCoeIdentBinderIdent = crate::util::binder::inst_coe_ident_binder_ident;
+    global l_Lake_instCoeBinderIdentFunBinder = crate::util::binder::inst_coe_binder_ident_fun_binder;
+    global l_Lake_instCoeBinderIdentBinder = crate::util::binder::inst_coe_binder_ident_binder;
+    global l_Lake_instCoeBracketedBinderBinder = crate::util::binder::inst_coe_bracketed_binder_binder;
+    global l_Lake_instCoeBinderDeclBinder = crate::util::binder::inst_coe_binder_decl_binder;
+    global l_Lake_instCoeDepArrowTerm = crate::util::binder::inst_coe_dep_arrow_term;
 }
 
 lean_obj::export! {
