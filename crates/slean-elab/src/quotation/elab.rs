@@ -718,3 +718,776 @@ pub mod entries {
         super::elab_no_error_if_unused(m, stx, expected_type_q)
     }
 }
+
+/// The namespaces open at this module's quotations (their `hygieneInfo` preresolved names):
+/// `Lean.Elab.Term.Quotation` and the `open`s of `Quotation.lean`, innermost first.
+const OPEN: &[&[&str]] = &[
+    &["Lean", "Elab", "Term", "Quotation"],
+    &["Lean", "TSyntax", "Compat"],
+    &["Lean", "Meta"],
+    &["Lean", "Syntax"],
+    &["Lean", "Parser", "Term"],
+];
+
+fn term_kind(k: &str) -> Name {
+    name(&["Lean", "Parser", "Term", k])
+}
+
+/// `fun x => body` quoted.
+fn quoted_fun1(q: &Quot, x: Syntax, body: Syntax) -> Syntax {
+    q.node(
+        term_kind("fun"),
+        vec![
+            q.atom("fun"),
+            q.node(
+                term_kind("basicFun"),
+                vec![q.null(vec![x]), q.null(Vec::new()), q.atom("=>"), body],
+            ),
+        ],
+    )
+}
+
+/// `mkSyntaxQuotation stx kind`: the term binding the reference's source information, the macro
+/// scope and the quotation context once, then building `stx` (of kind `kind`).
+pub fn mk_syntax_quotation(m: &TermM<'_>, stx: Syntax, kind: &Name) -> Syntax {
+    let q = quot_of(m);
+    let bind = || {
+        q.ident_pre(
+            "Bind.bind",
+            name(&["Bind", "bind"]),
+            vec![decl(&["Bind", "bind"])],
+        )
+    };
+    let paren = |t: Syntax| q.paren(OPEN, t);
+    let mk = q.node(
+        term_kind("explicit"),
+        vec![
+            q.atom("@"),
+            q.ident_pre(
+                "TSyntax.mk",
+                name(&["TSyntax", "mk"]),
+                vec![
+                    decl(&["Lean", "TSyntax", "mk"]),
+                    namespace(&["Lean", "TSyntax", "mk"]),
+                ],
+            ),
+        ],
+    );
+    let pure = q.ident_pre(
+        "Pure.pure",
+        name(&["Pure", "pure"]),
+        vec![decl(&["Pure", "pure"])],
+    );
+    let inner = app(
+        &q,
+        pure,
+        vec![paren(app(&q, mk, vec![crate::quot::quote_name(kind), stx]))],
+    );
+    let get_context = q.ident_pre(
+        "MonadQuotation.getContext",
+        name(&["MonadQuotation", "getContext"]),
+        vec![decl(&["Lean", "MonadQuotation", "getContext"])],
+    );
+    let l3 = quoted_fun1(&q, q.ident("quotCtx"), inner);
+    let a3 = app(&q, bind(), vec![get_context, paren(l3)]);
+    let get_scope = q.ident_pre(
+        "getCurrMacroScope",
+        name(&["getCurrMacroScope"]),
+        vec![decl(&["Lean", "MonadQuotation", "getCurrMacroScope"])],
+    );
+    let l2 = quoted_fun1(&q, q.ident("scp"), a3);
+    let a2 = app(&q, bind(), vec![get_scope, paren(l2)]);
+    let mk_info = q.ident_pre(
+        "MonadRef.mkInfoFromRefPos",
+        name(&["MonadRef", "mkInfoFromRefPos"]),
+        vec![decl(&["Lean", "MonadRef", "mkInfoFromRefPos"])],
+    );
+    let l1 = quoted_fun1(&q, q.ident("info"), a2);
+    app(&q, bind(), vec![mk_info, paren(l1)])
+}
+
+/// `stxQuot.expand stx`: a syntax quotation as the term building its syntax.
+pub fn stx_quot_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
+    let stx = if num_args(stx) == 1 {
+        arg(stx, 0)
+    } else {
+        stx.clone()
+    };
+    let kind = get_quot_kind(m, &stx)?;
+    let content = lean_calls::lean::syntax::get_quot_content(stx);
+    let quoted = quote_syntax(m, &content)?;
+    Ok(mk_syntax_quotation(m, quoted, &kind))
+}
+
+lean_obj::import! {
+    /// `quote preresolved` (`quoteList` at `Syntax.Preresolved`, as `quoteSyntax` specializes it).
+    fn quote_preresolved_list(xs: List<lean_types::init::prelude::Preresolved>) -> Syntax =
+        "l___private_Init_Meta_Defs_0__Lean_quoteList___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_quoteSyntax_spec__12"(xs);
+    /// `quote ks` for syntax kinds (`quoteList` at `Name`, as `quoteSyntax` specializes it).
+    fn quote_name_list(xs: List<Name>) -> Syntax =
+        "l___private_Init_Meta_Defs_0__Lean_quoteList___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_quoteSyntax_spec__9"(xs);
+    /// `resolveGlobalName id enableLog` in `TermElabM` (as `quoteSyntax` specializes it).
+    fn resolve_global_name(m: &mut TermM<'_>, id: Name, enable_log: bool) -> Result<List<Prod<Name, List<LString>>>, Exception> =
+        "l_Lean_resolveGlobalName___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_quoteSyntax_spec__13"(id, enable_log, m..6);
+    /// `resolveNamespaceCore id allowEmpty` in `TermElabM` (as `quoteSyntax` specializes it).
+    fn resolve_namespace_core(m: &mut TermM<'_>, id: Name, allow_empty: bool) -> Result<List<Name>, Exception> =
+        "l_Lean_resolveNamespaceCore___at___00__private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_quoteSyntax_spec__14"(id, allow_empty, m..6);
+}
+
+/// `quote (s : Substring.Raw)`: `String.toRawSubstring' "s"`.
+fn quote_substring(s: &lean_types::init::prelude::SubstringRaw) -> Syntax {
+    use lean_types::init::prelude::SubstringRawApi as _;
+    let text =
+        lean_calls::init::data::string::basic::raw_extract(s.str(), s.start_pos(), s.stop_pos());
+    let lit = Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_str_lit(text, SourceInfo::none()).into_obj(),
+    );
+    Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_c_app(
+            name(&["String", "toRawSubstring'"]),
+            LArray::from_vec(vec![lit]).into_obj(),
+        )
+        .into_obj(),
+    )
+}
+
+/// `quote (s : String)`: the string literal.
+fn quote_string(s: &LString) -> Syntax {
+    Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_str_lit(s.clone(), SourceInfo::none()).into_obj(),
+    )
+}
+
+/// `mkAtom ","`, the separator `mkSepArray` puts between the quoted elements of a list.
+fn comma() -> Syntax {
+    Syntax::atom(SourceInfo::none(), LString::new(","))
+}
+
+/// `mkSepArray as sep`.
+fn sep_array(xs: Vec<Syntax>, sep: Syntax) -> Vec<Syntax> {
+    let mut out = Vec::new();
+    for (i, x) in xs.into_iter().enumerate() {
+        if i > 0 {
+            out.push(sep.clone());
+        }
+        out.push(x);
+    }
+    out
+}
+
+/// `floatOutAntiquotTerms stx` (private): every antiquotation of `stx` whose term is not an
+/// atomic identifier replaced by a fresh `__stx_lift` identifier; the last one replaced (its
+/// identifier and term) is the `let` the caller wraps around its result (the state's
+/// `modify (fun _ stx => …)` keeps only that one).
+pub fn float_out_antiquot_terms(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    last: &mut Option<(Syntax, Syntax)>,
+) -> R<Syntax> {
+    let syn = lean_calls::lean::syntax::is_antiquots(stx.clone())
+        && !lean_calls::lean::syntax::is_escaped_antiquot(
+            &lean_calls::lean::syntax::get_canonical_antiquot(stx.clone()),
+        );
+    if syn {
+        let e = lean_calls::lean::syntax::get_antiquot_term(
+            &lean_calls::lean::syntax::get_canonical_antiquot(stx.clone()),
+        );
+        let atomic_ident = matches!(e.view(), SyntaxView::Ident { .. })
+            && lean_calls::lean::data::name::is_atomic(&lean_calls::init::prelude::get_id(&e));
+        if atomic_ident {
+            return Ok(stx);
+        }
+        let a = crate::term::term_elab_m::with_fresh_macro_scope_r(m, |m| {
+            quot_of(m).ident("__stx_lift")
+        });
+        *last = Some((a.clone(), e));
+        let stx = if crate::quot::is_of_kind(&stx, &name(&["choice"])) {
+            let args: Vec<Syntax> = crate::quot::args(&stx)
+                .into_iter()
+                .map(|s| crate::quot::set_arg(s, 2, a.clone()))
+                .collect();
+            Syntax::node(
+                SourceInfo::none(),
+                crate::quot::null_kind(),
+                LArray::from_vec(args),
+            )
+        } else {
+            crate::quot::set_arg(stx, 2, a)
+        };
+        return Ok(stx);
+    }
+    match stx.view() {
+        SyntaxView::Node { info, kind, args } => {
+            let (info, kind) = (info.clone(), kind.clone());
+            let args: Vec<Syntax> = args.iter().cloned().collect();
+            let mut out = Vec::with_capacity(args.len());
+            for a in args {
+                out.push(float_out_antiquot_terms(m, a, last)?);
+            }
+            Ok(Syntax::node(info, kind, LArray::from_vec(out)))
+        }
+        _ => Ok(stx),
+    }
+}
+
+/// The `let` a floated antiquotation term binds around `stx` (`bindLets stx`).
+fn bind_lets(m: &TermM<'_>, last: &Option<(Syntax, Syntax)>, stx: Syntax) -> Syntax {
+    let Some((a, e)) = last else {
+        return stx;
+    };
+    let q = quot_of(m);
+    q.node(
+        term_kind("let"),
+        vec![
+            q.atom("let"),
+            q.node(term_kind("letConfig"), vec![q.null(Vec::new())]),
+            q.node(
+                term_kind("letDecl"),
+                vec![q.node(
+                    term_kind("letIdDecl"),
+                    vec![
+                        q.node(term_kind("letId"), vec![a.clone()]),
+                        q.null(Vec::new()),
+                        q.null(Vec::new()),
+                        q.atom(":="),
+                        e.clone(),
+                    ],
+                )],
+            ),
+            q.atom(";"),
+            stx,
+        ],
+    )
+}
+
+fn explicit_ident(
+    q: &Quot,
+    raw: &str,
+    val: &[&str],
+    pre: Vec<lean_types::init::prelude::Preresolved>,
+) -> Syntax {
+    q.node(
+        term_kind("explicit"),
+        vec![q.atom("@"), q.ident_pre(raw, name(val), pre)],
+    )
+}
+
+/// `quoteSyntax stx` (private): the term building `stx` at the quotation's run time (its
+/// identifiers with the global scopes resolved now, its antiquotations inserted, its splices
+/// expanded).
+pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
+    match stx.view() {
+        SyntaxView::Ident {
+            raw_val,
+            val,
+            preresolved,
+            ..
+        } => {
+            let (raw_val, val, preresolved) = (raw_val.clone(), val.clone(), preresolved.clone());
+            let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+            let hygiene = slean_core::rt::options::get_bool(&opts, &name(&["hygiene"]), true);
+            let q = quot_of(m);
+            let syntax_ident = || {
+                q.ident_pre(
+                    "Syntax.ident",
+                    name(&["Syntax", "ident"]),
+                    vec![
+                        decl(&["Lean", "Syntax", "ident"]),
+                        namespace(&["Lean", "Syntax", "ident"]),
+                    ],
+                )
+            };
+            if !hygiene {
+                return Ok(app(
+                    &q,
+                    syntax_ident(),
+                    vec![
+                        q.ident("info"),
+                        quote_substring(&raw_val),
+                        crate::quot::quote_name(&val),
+                        quote_preresolved_list(preresolved),
+                    ],
+                ));
+            }
+            let consts = resolve_global_name(m, val.clone(), true)?;
+            let section_vars = {
+                use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+                resolve_section_variable(m.ctx().section_vars(), val.clone())
+            };
+            let namespaces = resolve_namespace_core(m, val.clone(), true)?;
+            let mut pre: Vec<lean_types::init::prelude::Preresolved> = Vec::new();
+            for p in consts.iter().chain(section_vars.iter()) {
+                use lean_types::init::prelude::PreresolvedApi as _;
+                pre.push(lean_types::init::prelude::Preresolved::decl(
+                    p.fst().clone(),
+                    p.snd().clone(),
+                ));
+            }
+            for ns in namespaces.iter() {
+                use lean_types::init::prelude::PreresolvedApi as _;
+                pre.push(lean_types::init::prelude::Preresolved::namespace(
+                    ns.clone(),
+                ));
+            }
+            pre.extend(preresolved.iter().cloned());
+            let q = quot_of(m);
+            let add_scope = q.paren(
+                OPEN,
+                app(
+                    &q,
+                    q.ident_pre(
+                        "addMacroScope",
+                        name(&["addMacroScope"]),
+                        vec![decl(&["Lean", "addMacroScope"])],
+                    ),
+                    vec![
+                        q.ident("quotCtx"),
+                        crate::quot::quote_name(&val),
+                        q.ident("scp"),
+                    ],
+                ),
+            );
+            Ok(app(
+                &q,
+                syntax_ident(),
+                vec![
+                    q.ident("info"),
+                    quote_substring(&raw_val),
+                    add_scope,
+                    quote_preresolved_list(List::from_vec(pre)),
+                ],
+            ))
+        }
+        SyntaxView::Node { kind, .. } => {
+            let k = kind.clone();
+            if let Some(p) = lean_calls::lean::syntax::antiquot_kind_q(stx).get() {
+                if let Some(n) = super::util::get_antiquot_kind_spec_q(stx).get() {
+                    try_add_syntax_node_kind_info(m, n.clone(), p.fst().clone())?;
+                }
+            }
+            let canonical = lean_calls::lean::syntax::get_canonical_antiquot(stx.clone());
+            if lean_calls::lean::syntax::is_antiquots(stx.clone())
+                && !lean_calls::lean::syntax::is_escaped_antiquot(&canonical)
+            {
+                let ks: Vec<Name> = lean_calls::lean::syntax::antiquot_kinds(stx.clone())
+                    .iter()
+                    .map(|p| p.fst().clone())
+                    .collect();
+                let q = quot_of(m);
+                let raw_f = explicit_ident(
+                    &q,
+                    "TSyntax.raw",
+                    &["TSyntax", "raw"],
+                    vec![decl(&["Lean", "TSyntax", "raw"])],
+                );
+                return Ok(app(
+                    &q,
+                    raw_f,
+                    vec![
+                        quote_name_list(List::from_vec(ks)),
+                        lean_calls::lean::syntax::get_antiquot_term(&canonical),
+                    ],
+                ));
+            }
+            if lean_calls::lean::syntax::is_token_antiquot(stx.clone())
+                && !lean_calls::lean::syntax::is_escaped_antiquot(stx)
+            {
+                let tok = arg(stx, 0);
+                let SyntaxView::Atom { val, .. } = tok.view() else {
+                    return crate::port_util::throw_error_at(m, stx, s("expected token"));
+                };
+                let val = val.clone();
+                let q = quot_of(m);
+                let from_ref = app(
+                    &q,
+                    q.ident_pre(
+                        "SourceInfo.fromRef",
+                        name(&["SourceInfo", "fromRef"]),
+                        vec![
+                            decl(&["Lean", "SourceInfo", "fromRef"]),
+                            namespace(&["Lean", "SourceInfo", "fromRef"]),
+                        ],
+                    ),
+                    vec![
+                        lean_calls::lean::syntax::get_antiquot_term(stx),
+                        q.node(
+                            term_kind("namedArgument"),
+                            vec![
+                                q.atom("("),
+                                q.ident("canonical"),
+                                q.atom(":="),
+                                q.ident_pre("true", name(&["true"]), vec![decl(&["Bool", "true"])]),
+                                q.atom(")"),
+                            ],
+                        ),
+                    ],
+                );
+                let atom_f = q.ident_pre(
+                    "Syntax.atom",
+                    name(&["Syntax", "atom"]),
+                    vec![
+                        decl(&["Lean", "Syntax", "atom"]),
+                        namespace(&["Lean", "Syntax", "atom"]),
+                    ],
+                );
+                return Ok(app(
+                    &q,
+                    atom_f,
+                    vec![q.paren(OPEN, from_ref), quote_string(&val)],
+                ));
+            }
+            if lean_calls::lean::syntax::is_antiquot_suffix_splice(stx)
+                && !lean_calls::lean::syntax::is_escaped_antiquot(
+                    &lean_calls::lean::syntax::get_canonical_antiquot(
+                        lean_calls::lean::syntax::get_antiquot_suffix_splice_inner(stx),
+                    ),
+                )
+            {
+                return crate::port_util::throw_error_at(
+                    m,
+                    stx,
+                    s("unexpected antiquotation splice"),
+                );
+            }
+            if lean_calls::lean::syntax::is_antiquot_splice(stx)
+                && !lean_calls::lean::syntax::is_escaped_antiquot(stx)
+            {
+                return crate::port_util::throw_error_at(
+                    m,
+                    stx,
+                    s("unexpected antiquotation splice"),
+                );
+            }
+            let stx = lean_calls::lean::syntax::unescape_antiquot(stx.clone());
+            let mut args = array_stx_builder_empty();
+            let env = {
+                use slean_core::rt::CoreOps as _;
+                m.inner().inner().env().clone()
+            };
+            let append_name =
+                if lean_calls::lean::environment::contains(env, name(&["Array", "append"]), true) {
+                    name(&["Array", "append"])
+                } else {
+                    name(&["Array", "appendCore"])
+                };
+            let is_null = k == crate::quot::null_kind();
+            for a in crate::quot::args(&stx) {
+                if is_null
+                    && lean_calls::lean::syntax::is_antiquot_suffix_splice(&a)
+                    && !lean_calls::lean::syntax::is_escaped_antiquot(
+                        &lean_calls::lean::syntax::get_canonical_antiquot(
+                            lean_calls::lean::syntax::get_antiquot_suffix_splice_inner(&a),
+                        ),
+                    )
+                {
+                    let antiquot = lean_calls::lean::syntax::get_antiquot_suffix_splice_inner(&a);
+                    let ks: Vec<Name> = lean_calls::lean::syntax::antiquot_kinds(antiquot.clone())
+                        .iter()
+                        .map(|p| p.fst().clone())
+                        .collect();
+                    let val = lean_calls::lean::syntax::get_antiquot_term(
+                        &lean_calls::lean::syntax::get_canonical_antiquot(antiquot),
+                    );
+                    let ksq = || quote_name_list(List::from_vec(ks.clone()));
+                    let kind = lean_calls::lean::syntax::antiquot_suffix_splice_q(&a);
+                    let simple = kind.get().and_then(|n| match n.view() {
+                        NameView::Str { pre, str: s } if *pre == Name::anonymous() => {
+                            Some(s.as_str().to_string())
+                        }
+                        _ => None,
+                    });
+                    let q = quot_of(m);
+                    let spliced = match simple.as_deref() {
+                        Some("optional") => {
+                            let raw_f = explicit_ident(
+                                &q,
+                                "TSyntax.raw",
+                                &["TSyntax", "raw"],
+                                vec![decl(&["Lean", "TSyntax", "raw"])],
+                            );
+                            let mapped = app(
+                                &q,
+                                q.ident_pre(
+                                    "Option.map",
+                                    name(&["Option", "map"]),
+                                    vec![decl(&["Option", "map"])],
+                                ),
+                                vec![q.paren(OPEN, app(&q, raw_f, vec![ksq()])), val],
+                            );
+                            let x = || q.ident("x");
+                            let some_x = app(
+                                &q,
+                                q.ident_pre(
+                                    "some",
+                                    name(&["some"]),
+                                    vec![decl(&["Option", "some"])],
+                                ),
+                                vec![x()],
+                            );
+                            let push = app(
+                                &q,
+                                q.ident_pre(
+                                    "Array.empty.push",
+                                    name(&["Array", "empty", "push"]),
+                                    vec![{
+                                        use lean_types::init::prelude::PreresolvedApi as _;
+                                        lean_types::init::prelude::Preresolved::decl(
+                                            name(&["Array", "empty"]),
+                                            List::from_vec(vec![LString::new("push")]),
+                                        )
+                                    }],
+                                ),
+                                vec![x()],
+                            );
+                            let none = q.ident_pre(
+                                "none",
+                                name(&["none"]),
+                                vec![decl(&["Option", "none"])],
+                            );
+                            let empty = q.ident_pre(
+                                "Array.empty",
+                                name(&["Array", "empty"]),
+                                vec![decl(&["Array", "empty"])],
+                            );
+                            quoted_match(
+                                &q,
+                                vec![mapped],
+                                vec![(vec![some_x], push), (vec![none], empty)],
+                            )
+                        }
+                        Some("many") => {
+                            let f = explicit_ident(
+                                &q,
+                                "TSyntaxArray.raw",
+                                &["TSyntaxArray", "raw"],
+                                vec![decl(&["Lean", "TSyntaxArray", "raw"])],
+                            );
+                            app(&q, f, vec![ksq(), val])
+                        }
+                        Some("sepBy") => {
+                            let sep = quote_string(&get_sep_from_splice(&a));
+                            let f = explicit_ident(
+                                &q,
+                                "TSepArray.elemsAndSeps",
+                                &["TSepArray", "elemsAndSeps"],
+                                vec![decl(&["Lean", "Syntax", "TSepArray", "elemsAndSeps"])],
+                            );
+                            app(&q, f, vec![ksq(), sep, val])
+                        }
+                        _ => {
+                            let k = kind.get().cloned().unwrap_or_else(Name::anonymous);
+                            let msg = MessageData::compose(
+                                MessageData::compose(
+                                    s("invalid antiquotation suffix splice kind `"),
+                                    lean_calls::lean::message::of_name(k),
+                                ),
+                                s("`"),
+                            );
+                            return crate::port_util::throw_error_at(m, &a, msg);
+                        }
+                    };
+                    args = array_stx_builder_append(args, spliced, append_name.clone());
+                } else if is_null
+                    && lean_calls::lean::syntax::is_antiquot_splice(&a)
+                    && !lean_calls::lean::syntax::is_escaped_antiquot(&a)
+                {
+                    let kind = lean_calls::lean::syntax::antiquot_splice_kind_q(&a);
+                    let is_kind = |s0: &str| kind.get().is_some_and(|n| *n == name(&[s0]));
+                    let mut last = None;
+                    let a2 = float_out_antiquot_terms(m, a.clone(), &mut last)?;
+                    let mut inner: Vec<Syntax> = Vec::new();
+                    for c in lean_calls::lean::syntax::get_antiquot_splice_contents(&a2).iter() {
+                        inner.push(quote_syntax(m, c)?);
+                    }
+                    let ids: Vec<Syntax> = super::util::get_antiquotation_ids(m, a2.clone())?
+                        .iter()
+                        .map(raw)
+                        .collect();
+                    if ids.is_empty() {
+                        return crate::port_util::throw_error_at(
+                            m,
+                            &stx,
+                            s("antiquotation splice must contain at least one antiquotation"),
+                        );
+                    }
+                    let arr = if is_kind("optional") {
+                        let q = quot_of(m);
+                        let somes: Vec<Syntax> = ids
+                            .iter()
+                            .map(|id| {
+                                app(
+                                    &q,
+                                    q.ident_pre(
+                                        "some",
+                                        name(&["some"]),
+                                        vec![decl(&["Option", "some"])],
+                                    ),
+                                    vec![id.clone()],
+                                )
+                            })
+                            .collect();
+                        let holes: Vec<Syntax> = ids
+                            .iter()
+                            .map(|id| {
+                                q.node(
+                                    term_kind("hole"),
+                                    vec![Syntax::atom(
+                                        lean_calls::init::prelude::from_ref(id, true),
+                                        LString::new("_"),
+                                    )],
+                                )
+                            })
+                            .collect();
+                        let inner_arr = raw(&quote_array(LArray::from_vec(
+                            inner.iter().cloned().map(tsyntax).collect(),
+                        )));
+                        let empty = q.ident_pre(
+                            "Array.empty",
+                            name(&["Array", "empty"]),
+                            vec![decl(&["Array", "empty"])],
+                        );
+                        quoted_match(&q, ids.clone(), vec![(somes, inner_arr), (holes, empty)])
+                    } else {
+                        let back = ids.last().cloned().expect("ids is not empty");
+                        let mut arr = back;
+                        for id in ids[..ids.len() - 1].iter().rev() {
+                            let q = quot_of(m);
+                            arr = app(
+                                &q,
+                                q.ident_pre(
+                                    "Array.zip",
+                                    name(&["Array", "zip"]),
+                                    vec![decl(&["Array", "zip"])],
+                                ),
+                                vec![id.clone(), arr],
+                            );
+                        }
+                        let tuple = mk_tuple(m, &ids);
+                        // `inner[0]!`: `lean_array_get`'s out-of-bounds panic, then `default`.
+                        let first = inner.first().cloned().unwrap_or_else(|| {
+                            lean_calls::init::prelude::panic_core(
+                                &lean_types::init::prelude::Inhabited::mk(Syntax::missing()),
+                                LString::new("Error: index out of bounds"),
+                            )
+                        });
+                        let q = quot_of(m);
+                        app(
+                            &q,
+                            q.ident_pre(
+                                "Array.map",
+                                name(&["Array", "map"]),
+                                vec![decl(&["Array", "map"])],
+                            ),
+                            vec![q.paren(OPEN, quoted_fun1(&q, tuple, first)), arr],
+                        )
+                    };
+                    let arr = if is_kind("sepBy") {
+                        let q = quot_of(m);
+                        app(
+                            &q,
+                            q.ident_pre(
+                                "mkSepArray",
+                                name(&["mkSepArray"]),
+                                vec![decl(&["Lean", "mkSepArray"])],
+                            ),
+                            vec![arr, get_sep_stx_from_splice(&a2)],
+                        )
+                    } else {
+                        arr
+                    };
+                    let arr = bind_lets(m, &last, arr);
+                    args = array_stx_builder_append(args, arr, append_name.clone());
+                } else {
+                    let q = quote_syntax(m, &a)?;
+                    args = array_stx_builder_push(args, q);
+                }
+            }
+            Ok(raw(&array_stx_builder_mk_node(m, args, &k)))
+        }
+        SyntaxView::Atom { val, .. } => {
+            let q = quot_of(m);
+            let f = q.ident_pre(
+                "Syntax.atom",
+                name(&["Syntax", "atom"]),
+                vec![
+                    decl(&["Lean", "Syntax", "atom"]),
+                    namespace(&["Lean", "Syntax", "atom"]),
+                ],
+            );
+            Ok(app(&q, f, vec![q.ident("info"), quote_string(val)]))
+        }
+        _ => Err(crate::exception::unsupported_syntax_exception()),
+    }
+}
+
+/// `match d₁, d₂, … with | p₁₁, p₁₂, … => rhs₁ | …` quoted (no motive, no generalizing).
+fn quoted_match(q: &Quot, discrs: Vec<Syntax>, alts: Vec<(Vec<Syntax>, Syntax)>) -> Syntax {
+    let discrs: Vec<Syntax> = discrs
+        .into_iter()
+        .map(|d| q.node(term_kind("matchDiscr"), vec![q.null(Vec::new()), d]))
+        .collect();
+    let alts: Vec<Syntax> = alts
+        .into_iter()
+        .map(|(pats, rhs)| {
+            q.node(
+                term_kind("matchAlt"),
+                vec![
+                    q.atom("|"),
+                    q.null(vec![q.null(sep_array(pats, comma()))]),
+                    q.atom("=>"),
+                    rhs,
+                ],
+            )
+        })
+        .collect();
+    q.node(
+        term_kind("match"),
+        vec![
+            q.atom("match"),
+            q.null(Vec::new()),
+            q.null(Vec::new()),
+            q.null(sep_array(discrs, comma())),
+            q.atom("with"),
+            q.node(term_kind("matchAlts"), vec![q.null(alts)]),
+        ],
+    )
+}
+
+/// Port entries of the quotation term elaborator.
+pub mod quote_entries {
+    use super::*;
+
+    pub fn quote_syntax(m: &mut TermM<'_>, stx: Syntax) -> R<TSyntax> {
+        super::quote_syntax(m, &stx).map(tsyntax)
+    }
+    pub fn mk_syntax_quotation(m: &mut TermM<'_>, stx: Syntax, kind: Name) -> R<Syntax> {
+        Ok(super::mk_syntax_quotation(m, stx, &kind))
+    }
+    pub fn stx_quot_expand(m: &mut TermM<'_>, stx: Syntax) -> R<Syntax> {
+        super::stx_quot_expand(m, &stx)
+    }
+    /// `floatOutAntiquotTerms stx` run from the state `bindLets`: the new state is the `let`
+    /// of the last floated term (as a `TermElabM` function), or `bindLets` when none floated.
+    pub fn float_out_antiquot_terms(
+        m: &mut TermM<'_>,
+        stx: Syntax,
+        bind_lets: Obj,
+    ) -> R<Prod<Syntax, Obj>> {
+        let mut last = None;
+        let stx = super::float_out_antiquot_terms(m, stx, &mut last)?;
+        let state = match last {
+            None => bind_lets,
+            Some((a, e)) => lean_obj::closure::Closure::from_monadic_fn_with::<
+                lean_types::monad::TermFamily,
+            >(vec![a.into_obj(), e.into_obj()], 1, |m, caps, args| {
+                let last = Some((
+                    Syntax::from_obj(caps[0].clone()),
+                    Syntax::from_obj(caps[1].clone()),
+                ));
+                Ok(super::bind_lets(m, &last, Syntax::from_obj(args[0].clone())).into_obj())
+            })
+            .into_obj(),
+        };
+        Ok(Prod::new(stx, state))
+    }
+}
