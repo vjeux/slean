@@ -3269,32 +3269,6 @@ pub fn inst_inhabited_persistent_env_extension_state(
 }
 
 lean_obj::import! {
-    pap fn iee_lam_0_pap() -> Closure =
-        "l_Lean_instInhabitedEnvExtension_default___redArg___lam__0___boxed" / 1;
-}
-/// `instInhabitedEnvExtension`'s `mkInitial` (`_lam_0`, an `IO` action): `throw default` (an
-/// `IO.Error`).
-pub fn iee_lam_0() -> Obj {
-    lean_obj::closure::est_out(Err(ext_io_user_error(
-        "(`Inhabited.default` for `IO.Error`)",
-    )
-    .into_obj()))
-}
-/// `instInhabitedEnvExtension.default`: index 0, an initial state that throws, `sync`, no replay,
-/// no name, no generation.
-pub fn inst_inhabited_env_extension_default() -> EnvExtension<Obj> {
-    EnvExtension::<Obj>::mk(
-        Nat::small(0),
-        iee_lam_0_pap().into_obj(),
-        lean_types::lean::environment::AsyncMode::sync(),
-        LOption::none(),
-        Name::anonymous(),
-        LOption::none(),
-        false,
-    )
-}
-
-lean_obj::import! {
     pap fn ipee_lam_0_pap() -> Closure =
         "l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__0___boxed" / 3;
     pap fn ipee_lam_1_pap() -> Closure =
@@ -3332,7 +3306,10 @@ pub fn inst_inhabited_persistent_env_extension(
     // `Inhabited α` is a structure of one field: the default itself
     lean_types::init::prelude::Inhabited::from_obj(
         PersistentEnvExtension::<Obj, Obj, Obj>::mk(
-            EnvExtension::from_obj(inst_inhabited_env_extension_default().into_obj()),
+            // `default`: `EnvExtension`'s derived instance
+            EnvExtension::from_obj(
+                lean_calls::lean::environment::inst_inhabited_env_extension::<Obj>().into_obj(),
+            ),
             Name::anonymous(),
             ipee_lam_0_pap().into_obj(),
             ees_lam_0_pap0().into_obj(),
