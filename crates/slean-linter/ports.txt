@@ -224,6 +224,20 @@ Lean.Linter.getLinterOptions = init::generic_entries::get_linter_options
 Lean.Linter.logLint = init::generic_entries::log_lint
 Lean.Linter.logLintIf = init::generic_entries::log_lint_if
 Lean.Linter.Extra.DupNamespaceLinter.dupNamespace = constants::dup_namespace_linter
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.DupNamespaceLinter.getNamesFrom
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.DupNamespaceLinter.getNamesFrom._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.DupNamespaceLinter.getAliasSyntax
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.DupNamespaceLinter.getAliasSyntax._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.getTactics
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.getTactics._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.LinterOptions.get
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.LinterOptions.get._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.LinterOptions.get?
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.LinterOptions.get?._redArg
 Lean.Linter.linter.ambiguousOpen = ambiguous_open::linter_ambiguous_open
 _private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates = ambiguous_open::entries::scope_candidates
 # Lean.Linter.CodeQuality.Frontend (tactic-meta):

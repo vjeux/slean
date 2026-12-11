@@ -1184,3 +1184,9 @@ Lean.Doc.runMarkdown = safe::markdown::render::run_markdown
 # pending (batch off until the landing gate): Lean.Parser.withoutPosition._lam_0 = safe::lams::without_position_lam_0
 # pending (batch off until the landing gate): Lean.Parser.adaptUncacheableContextFn._lam_0 = safe::lams::adapt_uncacheable_context_fn_lam_0
 # pending (batch off until the landing gate): Lean.Parser.withResetCacheFn._lam_0 = safe::lams::with_reset_cache_fn_lam_0
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.foldArgsM
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.foldArgsM._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.foldArgs
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.foldArgs._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.forArgsM
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Syntax.forArgsM._redArg
