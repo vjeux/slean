@@ -3,7 +3,43 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5ee19e928f3597d9
+//! ports.txt fingerprint: 6e0996e6e454f5bb
+
+lean_obj::export! {
+    module lean_linter = "Lean.Linter";
+    initializers runtime_initialize_Lean_Linter, meta_initialize_Lean_Linter, initialize_Lean_Linter;
+    imports [
+        Lean_Linter_Util: runtime_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
+        Lean_Linter_AmbiguousOpen: runtime_initialize_Lean_Linter_AmbiguousOpen, initialize_Lean_Linter_AmbiguousOpen;
+        Lean_Linter_Builtin: runtime_initialize_Lean_Linter_Builtin, initialize_Lean_Linter_Builtin;
+        Lean_Linter_CheckUnivs: runtime_initialize_Lean_Linter_CheckUnivs, initialize_Lean_Linter_CheckUnivs;
+        Lean_Linter_CodeQuality: runtime_initialize_Lean_Linter_CodeQuality, initialize_Lean_Linter_CodeQuality;
+        Lean_Linter_ConstructorAsVariable: runtime_initialize_Lean_Linter_ConstructorAsVariable, initialize_Lean_Linter_ConstructorAsVariable;
+        Lean_Linter_DefProp: runtime_initialize_Lean_Linter_DefProp, initialize_Lean_Linter_DefProp;
+        Lean_Linter_Deprecated: runtime_initialize_Lean_Linter_Deprecated, initialize_Lean_Linter_Deprecated;
+        Lean_Linter_DocsOnAlt: runtime_initialize_Lean_Linter_DocsOnAlt, initialize_Lean_Linter_DocsOnAlt;
+        Lean_Linter_UnusedVariables: runtime_initialize_Lean_Linter_UnusedVariables, initialize_Lean_Linter_UnusedVariables;
+        Lean_Linter_MissingDocs: runtime_initialize_Lean_Linter_MissingDocs, initialize_Lean_Linter_MissingDocs;
+        Lean_Linter_Omit: runtime_initialize_Lean_Linter_Omit, initialize_Lean_Linter_Omit;
+        Lean_Linter_List: runtime_initialize_Lean_Linter_List, initialize_Lean_Linter_List;
+        Lean_Linter_Sets: runtime_initialize_Lean_Linter_Sets, initialize_Lean_Linter_Sets;
+        Lean_Linter_UnusedSimpArgs: runtime_initialize_Lean_Linter_UnusedSimpArgs, initialize_Lean_Linter_UnusedSimpArgs;
+        Lean_Linter_Coe: runtime_initialize_Lean_Linter_Coe, initialize_Lean_Linter_Coe;
+        Lean_Linter_GlobalAttributeIn: runtime_initialize_Lean_Linter_GlobalAttributeIn, initialize_Lean_Linter_GlobalAttributeIn;
+        Lean_Linter_EnvLinter: runtime_initialize_Lean_Linter_EnvLinter, initialize_Lean_Linter_EnvLinter;
+        Lean_Linter_PersistentLintLog: runtime_initialize_Lean_Linter_PersistentLintLog, initialize_Lean_Linter_PersistentLintLog;
+        Lean_Linter_Extra: runtime_initialize_Lean_Linter_Extra, initialize_Lean_Linter_Extra;
+        Lean_Linter_TacticTypeCheck: runtime_initialize_Lean_Linter_TacticTypeCheck, initialize_Lean_Linter_TacticTypeCheck;
+        Lean_Linter_CoreInternal: runtime_initialize_Lean_Linter_CoreInternal, initialize_Lean_Linter_CoreInternal;
+    ];
+    phases runtime [runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_Linter_AmbiguousOpen, runtime_initialize_Lean_Linter_Builtin, runtime_initialize_Lean_Linter_CheckUnivs, runtime_initialize_Lean_Linter_CodeQuality, runtime_initialize_Lean_Linter_ConstructorAsVariable, runtime_initialize_Lean_Linter_DefProp, runtime_initialize_Lean_Linter_Deprecated, runtime_initialize_Lean_Linter_DocsOnAlt, runtime_initialize_Lean_Linter_UnusedVariables, runtime_initialize_Lean_Linter_MissingDocs, runtime_initialize_Lean_Linter_Omit, runtime_initialize_Lean_Linter_List, runtime_initialize_Lean_Linter_Sets, runtime_initialize_Lean_Linter_UnusedSimpArgs, runtime_initialize_Lean_Linter_Coe, runtime_initialize_Lean_Linter_GlobalAttributeIn, runtime_initialize_Lean_Linter_EnvLinter, runtime_initialize_Lean_Linter_PersistentLintLog, runtime_initialize_Lean_Linter_Extra, runtime_initialize_Lean_Linter_TacticTypeCheck, runtime_initialize_Lean_Linter_CoreInternal] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
 
 lean_obj::export! {
     module lean_linter_ambiguousopen = "Lean.Linter.AmbiguousOpen";
@@ -1335,5 +1371,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_linter_ambiguousopen, lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_codequality_frontend, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_tactictypecheck, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
+    entry_points [lean_linter, lean_linter_ambiguousopen, lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_codequality_frontend, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_tactictypecheck, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
 }
