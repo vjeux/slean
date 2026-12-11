@@ -561,6 +561,9 @@ struct GlueModule {
     /// The port's own globals, copied into the original's after the port's initializer ran
     /// (`__share_globals`: `set_original_global`, `original_addr`).
     shared: usize,
+    /// The initializer steps' functions (`init_steps ... [init <initFn> -> <global>]`), which the
+    /// module initializer resolves by name at run time (`resolve`).
+    init_fns: Vec<String>,
 }
 
 /// The `aliases [...]`, `globals [...]` and `scalar_globals [...]` of every generated module block.
@@ -616,10 +619,41 @@ fn glue_modules_of(krate: &str, text: &str) -> Vec<GlueModule> {
                 g.shared += v.len();
             } else if let Some(v) = list(t, "globals") {
                 g.shared += v.len();
+            } else if t.starts_with("init_steps ") {
+                for part in t.split("init ").skip(1) {
+                    let sym: String = part
+                        .chars()
+                        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                        .collect();
+                    if !sym.is_empty() {
+                        g.init_fns.push(sym);
+                    }
+                }
             }
         }
     }
     out.extend(cur);
+    out
+}
+
+/// The function symbols the generated exports define (`fn l_…(` in their port blocks).
+fn glue_functions(root: &Path) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for dir in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(dir.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        for line in text.lines() {
+            if let Some(rest) = line.trim_start().strip_prefix("fn ")
+                && let Some((name, _)) = rest.split_once('(')
+            {
+                out.insert(name.to_string());
+            }
+        }
+    }
     out
 }
 
@@ -642,7 +676,19 @@ fn startup_gap_report(
     // (kind, owner, module, symbol, crate whose glue needs it)
     let mut rows: Vec<(String, String, String, String, String)> = vec![];
     let shared_modules: Vec<&GlueModule> = glue.iter().filter(|g| g.shared > 0).collect();
+    let defined = glue_functions(root);
     for g in &glue {
+        for f in &g.init_fns {
+            if !defined.contains(f) {
+                rows.push((
+                    "init-step".into(),
+                    owner(&g.module),
+                    g.module.clone(),
+                    f.clone(),
+                    g.krate.clone(),
+                ));
+            }
+        }
         for a in &g.aliases {
             rows.push((
                 "alias".into(),
@@ -679,11 +725,18 @@ fn startup_gap_report(
     println!(
         "\nstartup gap at {head} (every module initializer runs at start-up, so each item blocks every test):\n\
          - glue sharing the port's globals into the original's (`__share_globals`, `set_original_global`): {} modules, {} globals. The all-Rust binary has no originals, so the first such module aborts; a missing original should be skipped there (slean-leanobj, frontend), not ported;\n\
+         - initializer steps whose function no port defines (`init_steps`, resolved by name at run time; builtin_initialize refs, options, attributes and registrations): {} in {} modules;\n\
          - alias statics the glue takes from the original (`__alias_statics`, `original_global`): {} symbols in {} modules (each needs a Rust value: a `global` entry);\n\
          - modules no crate ports, their initializers stubbed (no globals, no builtin registrations): {};\n\
          - unresolved data symbols (zeroed-word stubs): {}\n",
         shared_modules.len(),
         shared_modules.iter().map(|g| g.shared).sum::<usize>(),
+        count("init-step"),
+        rows.iter()
+            .filter(|r| r.0 == "init-step")
+            .map(|r| r.2.as_str())
+            .collect::<BTreeSet<_>>()
+            .len(),
         count("alias"),
         glue.iter().filter(|g| !g.aliases.is_empty()).count(),
         count("unported-module"),
@@ -701,7 +754,7 @@ fn startup_gap_report(
             .or_default() += 1;
     }
     println!(
-        "| owner | alias statics | unported modules | data symbols | most (module: items) |\n|---|--:|--:|--:|---|"
+        "| owner | init steps | alias statics | unported modules | data symbols | most (module: items) |\n|---|--:|--:|--:|--:|---|"
     );
     let mut owners: Vec<(&String, &BTreeMap<String, BTreeMap<String, usize>>)> =
         by_owner.iter().collect();
@@ -720,7 +773,8 @@ fn startup_gap_report(
         let mut top: Vec<(&&String, &usize)> = mods.iter().collect();
         top.sort_by_key(|(_, c)| std::cmp::Reverse(**c));
         println!(
-            "| {o} | {} | {} | {} | {} |",
+            "| {o} | {} | {} | {} | {} | {} |",
+            n("init-step"),
             n("alias"),
             n("unported-module"),
             n("data"),
@@ -938,7 +992,7 @@ mod tests {
     /// up by name at run time) and counts the globals it shares into the originals.
     #[test]
     fn startup_gap_reads_aliases_and_shared_globals() {
-        let text = "lean_obj::export! {\n    module lean_a = \"Lean.A\";\n    forward [\n    ];\n    aliases [l_Lean_A_x, l_Lean_A_y];\n    globals [l_Lean_A_g];\n    scalar_globals [l_Lean_A_s: u8];\n}\n\nlean_obj::export! {\n    module lean_b = \"Lean.B\";\n    aliases [];\n    globals [];\n    scalar_globals [];\n}\n";
+        let text = "lean_obj::export! {\n    module lean_a = \"Lean.A\";\n    forward [\n    ];\n    aliases [l_Lean_A_x, l_Lean_A_y];\n    globals [l_Lean_A_g];\n    scalar_globals [l_Lean_A_s: u8];\n    init_steps runtime [init l_Lean_A_initFn -> l_Lean_A_g] meta [];\n}\n\nlean_obj::export! {\n    module lean_b = \"Lean.B\";\n    aliases [];\n    globals [];\n    scalar_globals [];\n}\n";
         let g = glue_modules_of("slean-x", text);
         assert_eq!(g.len(), 2);
         assert_eq!(
@@ -947,6 +1001,7 @@ mod tests {
         );
         assert_eq!(g[0].aliases, ["l_Lean_A_x", "l_Lean_A_y"]);
         assert_eq!(g[0].shared, 2);
+        assert_eq!(g[0].init_fns, ["l_Lean_A_initFn"]);
         assert_eq!(g[1].module, "Lean.B");
         assert!(g[1].aliases.is_empty());
         assert_eq!(g[1].shared, 0);
