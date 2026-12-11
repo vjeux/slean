@@ -38,13 +38,17 @@ fn name(dotted: &str) -> Name {
         .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
 }
 
+/// `throwError msg` at `CoreM`.
+fn throw_error_core(m: &mut CoreM<'_>, msg: MessageData) -> Result<Obj, Exception> {
+    slean_elab::log::core_throw_error(m, msg)
+}
+
+/// `throwError msg` at `TermElabM`.
+fn throw_error_term(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> {
+    slean_elab::log::term_throw_error(m, msg)
+}
+
 lean_obj::import! {
-    /// `throwError msg` at `CoreM`, as compiled `ensureBvDecide` specializes it.
-    fn throw_error_core(m: &mut CoreM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00Lean_Elab_Tactic_BVDecide_ensureBvDecide_spec__0___redArg"(msg, m..2);
-    /// `throwError msg` at `TermElabM`, as compiled `BVCheck.getSrcDir` specializes it.
-    fn throw_error_term(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00Lean_Elab_Tactic_BVDecide_BVCheck_getSrcDir_spec__0___redArg"(msg, m..6);
     /// `ReifyM.run x hypotheses cfg` (`x` a Lean closure).
     fn reify_m_run(g: &mut lean_types::monad::GrindM<'_>, x: Obj, hypotheses: LArray<Hyp>, cfg: BVDecideConfig) -> Result<Obj, Exception> =
         "l_Lean_Meta_Tactic_BVDecide_ReifyM_run___redArg"(x, hypotheses, cfg, g..9);
@@ -553,10 +557,9 @@ fn default_grind_config() -> lean_types::init::grind::config::Config {
     )
 }
 
-lean_obj::import! {
-    /// `logWarning msg` at `MetaM`, as compiled `evalBvCheckTactic` specializes it.
-    fn log_warning_meta(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logWarning___at___00Lean_Elab_Tactic_BVDecide_evalBvCheckTactic_spec__0"(msg, m..4);
+/// `logWarning msg` at `MetaM`.
+fn log_warning_meta(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> {
+    slean_elab::log::core_log_warning(m, msg).map(|()| Obj::boxed(0))
 }
 
 /// `` `(tactic| bv_normalize $cfgStx $[$typesStx:bvTypes]?) ``, at the current reference.
@@ -876,10 +879,9 @@ pub fn eval_bv_trace(
     ))
 }
 
-lean_obj::import! {
-    /// `throwError msg` at `MetaM`, as compiled `evalBvTrace` specializes it.
-    fn throw_error_meta_bv_trace(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00Lean_Elab_Tactic_BVDecide_BVTrace_evalBvTrace_spec__0___redArg"(msg, m..4);
+/// `throwError msg` at `MetaM`.
+fn throw_error_meta_bv_trace(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exception> {
+    slean_elab::log::meta_throw_error(m, msg)
 }
 
 /// `node info kind args`.
