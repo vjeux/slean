@@ -961,3 +961,15 @@ fn option_get_bang_none<T>(default: T) -> T {
     );
     default
 }
+
+/// `builtin_initialize registerTraceClass `Compiler.explicitRc (inherited := true)`: its
+/// `initFn` (startup code, compiler-ir's; the module's port is kernel's).
+pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    crate::register_trace_class_init(
+        &["Lean", "Compiler", "LCNF", "ExplicitRC"],
+        &["Lean", "Compiler", "LCNF"],
+        3791338971,
+        &["Compiler", "explicitRc"],
+        true,
+    )
+}
