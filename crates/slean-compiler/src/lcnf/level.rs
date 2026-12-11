@@ -15,42 +15,18 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::lean::util::collect_level_params::State as CState;
 use lean_types::prelude::*;
-use std::collections::HashMap;
 
-/// `NormLevelParam.State`.
+/// `NormLevelParam.State`: its map is Lean's `Std.HashMap Name Level`, so that an entry's state
+/// comes and goes as Lean's.
 struct NormState {
-    next_idx: usize,
-    map: HashMap<Vec<u8>, Level>,
+    next_idx: Nat,
+    map: lean_types::lean_std::data::hash_map::basic::HashMap<Name, Level>,
     param_names: Vec<Name>,
-}
-
-fn name_key(n: &Name) -> Vec<u8> {
-    use lean_types::init::prelude::NameView;
-    let mut out = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                out.push(b's');
-                out.extend_from_slice(str.as_str().as_bytes());
-                out.push(0);
-                pre.clone()
-            }
-            NameView::Num { pre, i } => {
-                out.push(b'n');
-                out.extend_from_slice(format!("{i}").as_bytes());
-                out.push(0);
-                pre.clone()
-            }
-        };
-        cur = next;
-    }
-    out
 }
 
 /// `NormLevelParam.normLevel u`.
 fn norm_level(st: &mut NormState, u: &Level) -> Level {
+    use lean_containers::hash_map::HashMapExt;
     if !lean_calls::lean::level::has_param_ex(u.clone()) {
         return u.clone();
     }
@@ -71,17 +47,25 @@ fn norm_level(st: &mut NormState, u: &Level) -> Level {
         }
         LevelView::Mvar { .. } => unreachable!("normLevel: metavariable"),
         LevelView::Param { a0: n } => {
-            let k = name_key(n);
-            if let Some(l) = st.map.get(&k) {
+            if let Some(l) = st.map.get(n) {
                 return l.clone();
             }
             let base = Name::str(Name::anonymous(), LString::new("u"));
             let l = Level::param(lean_calls::init::meta::defs::append_index_after(
                 base,
-                Nat::small(st.next_idx),
+                st.next_idx.clone(),
             ));
-            st.next_idx += 1;
-            st.map.insert(k, l.clone());
+            st.next_idx = Nat::from_u64(
+                st.next_idx
+                    .to_u64()
+                    .and_then(|n| n.checked_add(1))
+                    .expect("nextIdx counts one expression's universe parameters"),
+            );
+            let map = std::mem::replace(
+                &mut st.map,
+                lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
+            );
+            st.map = map.insert(n.clone(), l.clone());
             st.param_names.push(n.clone());
             l
         }
@@ -148,13 +132,30 @@ fn norm_expr(st: &mut NormState, e: &Expr) -> Expr {
 /// `normLevelParams e`: `e` with its universe parameters renamed `u_1, u_2, …` in order of
 /// occurrence, and the original names.
 pub fn norm_level_params(e: &Expr) -> (Expr, Vec<Name>) {
+    use lean_containers::hash_map::HashMapExt;
     let mut st = NormState {
-        next_idx: 1,
-        map: HashMap::new(),
+        next_idx: Nat::small(1),
+        map: lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
         param_names: Vec::new(),
     };
     let e = norm_expr(&mut st, e);
     (e, st.param_names)
+}
+
+/// A `NormLevelParam.M` entry: `run` on Lean's `State`, returning Lean's `(a, s)`.
+fn run_norm<T: lean_obj::Value>(
+    s: lean_types::lean::compiler::lcnf::level::State,
+    run: impl FnOnce(&mut NormState) -> T,
+) -> lean_obj::Obj {
+    use lean_types::lean::compiler::lcnf::level::{State, StateApi as _};
+    let mut st = NormState {
+        next_idx: s.next_idx().clone(),
+        map: s.map().clone(),
+        param_names: s.param_names().iter().cloned().collect(),
+    };
+    let r = run(&mut st);
+    let s2 = State::mk(st.next_idx, st.map, LArray::from_vec(st.param_names));
+    lean_types::Prod::new(r, s2).into_obj()
 }
 
 // `CollectLevelParams` visitors over LCNF code, threading Lean's `CollectLevelParams.State`.
@@ -258,8 +259,68 @@ pub mod entries {
         let (e, ns) = super::norm_level_params(&e);
         lean_types::Prod::new(e, lean_types::List::from_vec(ns))
     }
+    /// `NormLevelParam.normLevel`.
+    pub fn norm_level(
+        u: Level,
+        s: lean_types::lean::compiler::lcnf::level::State,
+    ) -> lean_obj::Obj {
+        run_norm(s, |st| super::norm_level(st, &u))
+    }
+    /// `NormLevelParam.normExpr`.
+    pub fn norm_expr(e: Expr, s: lean_types::lean::compiler::lcnf::level::State) -> lean_obj::Obj {
+        run_norm(s, |st| super::norm_expr(st, &e))
+    }
     /// `Decl.setLevelParams`.
     pub fn decl_set_level_params(decl: Decl) -> Decl {
         super::decl_set_level_params(decl)
+    }
+    /// `CollectLevelParams.visitType`.
+    pub fn visit_type(ty: Expr, s: CState) -> CState {
+        super::visit_type(&ty, s)
+    }
+    /// `CollectLevelParams.visitArg`.
+    pub fn visit_arg(a: Arg, s: CState) -> CState {
+        super::visit_arg(&a, s)
+    }
+    /// `CollectLevelParams.visitArgs`.
+    pub fn visit_args(args: &LArray<Arg>, s: CState) -> CState {
+        super::visit_args(args, s)
+    }
+    /// `CollectLevelParams.visitLetValue`.
+    pub fn visit_let_value(e: LetValue, s: CState) -> CState {
+        super::visit_let_value(&e, s)
+    }
+    /// `CollectLevelParams.visitParam`.
+    pub fn visit_param(p: Param, s: CState) -> CState {
+        super::visit_type(p.r#type(), s)
+    }
+    /// `CollectLevelParams.visitParams`.
+    pub fn visit_params(ps: &LArray<Param>, s: CState) -> CState {
+        super::visit_params(ps, s)
+    }
+    /// `CollectLevelParams.visitDeclValue`.
+    pub fn visit_decl_value(v: DeclValue, s: CState) -> CState {
+        super::visit_decl_value(&v, s)
+    }
+    /// `CollectLevelParams.visitAlt`: a constructor alternative's parameters, then its code.
+    pub fn visit_alt(alt: lean_types::lean::compiler::lcnf::basic::Alt, s: CState) -> CState {
+        match alt.view() {
+            AltView::Alt { params, code, .. } => {
+                let s = super::visit_params(params, s);
+                super::visit_code(code, s)
+            }
+            _ => super::visit_code(alt_code(&alt), s),
+        }
+    }
+    /// `CollectLevelParams.visitAlts`.
+    pub fn visit_alts(
+        alts: &LArray<lean_types::lean::compiler::lcnf::basic::Alt>,
+        s: CState,
+    ) -> CState {
+        alts.iter().fold(s, |s, alt| visit_alt(alt.clone(), s))
+    }
+    /// `CollectLevelParams.visitCode`.
+    pub fn visit_code(c: Code, s: CState) -> CState {
+        super::visit_code(&c, s)
     }
 }
