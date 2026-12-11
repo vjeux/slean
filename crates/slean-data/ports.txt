@@ -3165,3 +3165,4 @@ Lean.instBEqTraceResult.beq = derived::lean_inst_beq_trace_result_beq
 Lean.instReprTraceResult.repr = derived::lean_inst_repr_trace_result_repr
 Lean.Util.ParamMinimizer.instReprStatus.repr = derived::lean_util_param_minimizer_inst_repr_status_repr
 # ---- end of derived instances ----
+# pending (batch off until the landing gate): _private.Lean.Level.0.Lean.Level.substParams.go = vocab::level::subst_params_go

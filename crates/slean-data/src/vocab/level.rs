@@ -521,6 +521,11 @@ pub fn subst_params(u: Level, s: Obj) -> Level {
             .cloned()
     })
 }
+/// `Level.substParams.go s u` (private): `substParams`' worker, which other modules' compiled
+/// specializations of `substParams` call directly.
+pub fn subst_params_go(s: Obj, u: Level) -> Level {
+    subst_params(u, s)
+}
 fn param_subst(ps: &List<Name>, us: &List<Level>, p: &Name) -> Option<Level> {
     ps.iter()
         .zip(us.iter())
