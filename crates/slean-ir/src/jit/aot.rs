@@ -1251,7 +1251,7 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
     std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
 }
 
-/// The slean-ir version that produced an object (the commit it was built from), for traces.
+/// The slean-ir version that produced an object (a hash of its sources, build.rs), for traces.
 pub const VERSION: &str = env!("SLEAN_IR_COMMIT");
 
 /// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
