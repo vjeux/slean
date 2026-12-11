@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b068e65241638835
+//! ports.txt fingerprint: c8e5c8544f27b223
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6403,6 +6403,29 @@ lean_obj::export! {
     port "Lean.Expr.instantiateLevelParamsCore" = crate::level_params::exports::instantiate_level_params_core {
         fn l_Lean_Expr_instantiateLevelParamsCore(x0: lean_obj::Obj, x1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_instantiateLevelParamsCore___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_basic_pending;
+    port "Lean.Meta.instMonadMetaM._lam_0" = crate::basic_misc::exports::inst_monad_meta_m_pure {
+        fn l_Lean_Meta_instMonadMetaM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_instMonadMetaM___lam__0___boxed;
+    }
+    port "Lean.Meta.instMonadMetaM._lam_1" = crate::basic_misc::exports::inst_monad_meta_m_bind {
+        fn l_Lean_Meta_instMonadMetaM___lam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_instMonadMetaM___lam__1___boxed;
+    }
+    port "Lean.Meta.instInhabitedMetaM._redArg._lam_0" = crate::basic_misc::exports::inst_inhabited_meta_m_lam {
+        fn l_Lean_Meta_instInhabitedMetaM___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_instInhabitedMetaM___redArg___lam__0___boxed;
+    }
+    port "Lean.Meta.instInhabitedMetaM" = crate::basic_misc::exports::inst_inhabited_meta_m {
+        fn l_Lean_Meta_instInhabitedMetaM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+    }
+    port "Lean.Meta.instInhabitedMetaM._redArg" = crate::basic_misc::exports::inst_inhabited_meta_m_red_arg {
+        fn l_Lean_Meta_instInhabitedMetaM___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_instInhabitedMetaM___redArg___boxed;
     }
 }
 

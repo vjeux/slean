@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b69ae911b8e817bc
+//! ports.txt fingerprint: 80c1f49786381283
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3752,6 +3752,21 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_getUserConfigOption(x0: _ O, x1: lean_types::lean::data::kv_map::Value<lean_obj::Obj>, x2: &lean_types::lean::data::options::Option<lean_obj::Obj>, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_getUserConfigOption___boxed;
         red_arg l_Lean_Meta_Simp_getUserConfigOption___redArg(x1, x2 borrowed, x4 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_getUserConfigOption___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_main_pending;
+    port "Lean.Meta.Simp.instInhabitedSimpM._redArg._lam_0" = crate::types::exports::inst_inhabited_simp_m_lam {
+        fn l_Lean_Meta_Simp_instInhabitedSimpM___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_instInhabitedSimpM___redArg___lam__0___boxed;
+    }
+    port "Lean.Meta.Simp.instInhabitedSimpM" = crate::types::exports::inst_inhabited_simp_m {
+        fn l_Lean_Meta_Simp_instInhabitedSimpM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+    }
+    port "Lean.Meta.Simp.instInhabitedSimpM._redArg" = crate::types::exports::inst_inhabited_simp_m_red_arg {
+        fn l_Lean_Meta_Simp_instInhabitedSimpM___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_instInhabitedSimpM___redArg___boxed;
     }
 }
 

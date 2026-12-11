@@ -1184,3 +1184,8 @@ Lean.Meta.instantiateStructDefaultValueFn? = generic::instantiate_struct_default
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitForall
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitLambda
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.visitLet
+# pending (batch off until the landing gate): Lean.Meta.instMonadMetaM._lam_0 = basic_misc::exports::inst_monad_meta_m_pure
+# pending (batch off until the landing gate): Lean.Meta.instMonadMetaM._lam_1 = basic_misc::exports::inst_monad_meta_m_bind
+# pending (batch off until the landing gate): Lean.Meta.instInhabitedMetaM._redArg._lam_0 = basic_misc::exports::inst_inhabited_meta_m_lam
+# pending (batch off until the landing gate): Lean.Meta.instInhabitedMetaM = basic_misc::exports::inst_inhabited_meta_m
+# pending (batch off until the landing gate): Lean.Meta.instInhabitedMetaM._redArg = basic_misc::exports::inst_inhabited_meta_m_red_arg

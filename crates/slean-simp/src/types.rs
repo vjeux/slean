@@ -1452,6 +1452,45 @@ pub fn simp_m_run(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// `instance : Inhabited (SimpM α) := ⟨fun _ _ _ => default⟩`'s function
+    /// (`instInhabitedSimpM._redArg._lam_0`, over the methods, context and state references and
+    /// MetaM's four): `throw default`, the exception `.error .missing default`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn inst_inhabited_simp_m_lam(
+        _methods: &Obj,
+        _ctx: &Obj,
+        _sref: &Obj,
+        _mctx: &Obj,
+        _msref: &Obj,
+        _cctx: &Obj,
+        _csref: &Obj,
+    ) -> Obj {
+        use lean_types::lean::exception::ExceptionApi as _;
+        let ex = lean_types::lean::exception::Exception::error(
+            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
+            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+                .get()
+                .clone(),
+        );
+        lean_obj::closure::est_out(Err(ex.into_obj()))
+    }
+
+    lean_obj::import! {
+        // The instance's function: the lambda above (a Rust export once switched on).
+        pap fn inst_inhabited_simp_m_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_Simp_instInhabitedSimpM___redArg___lam__0___boxed" / 8;
+    }
+
+    /// `instInhabitedSimpM._redArg`: the instance's `default`, the lambda above.
+    pub fn inst_inhabited_simp_m_red_arg() -> Obj {
+        inst_inhabited_simp_m_pap().into_obj()
+    }
+
+    /// `instance : Inhabited (SimpM α)` (the structure is its one field, unboxed).
+    pub fn inst_inhabited_simp_m() -> lean_types::init::prelude::Inhabited<Obj> {
+        lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_simp_m_red_arg())
+    }
+
     pub fn mk_congr_simp_q_e(
         m: &mut SimpM<'_>,
         f: Expr,

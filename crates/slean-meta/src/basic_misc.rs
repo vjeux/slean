@@ -798,6 +798,76 @@ pub fn map_forall_telescope_core(
 
 /// The compiled entries.
 pub mod exports {
+    use lean_obj::{Obj, Value as _};
+
+    /// `instance : Monad MetaM`'s `pure` (`instMonadMetaM._lam_0`): `EST.Out.ok a`.
+    pub fn inst_monad_meta_m_pure(
+        a: Obj,
+        _ctx: &Obj,
+        _sref: &Obj,
+        _cctx: &Obj,
+        _csref: &Obj,
+    ) -> Obj {
+        lean_obj::closure::est_out(Ok(a))
+    }
+
+    /// `instance : Monad MetaM`'s `bind` (`instMonadMetaM._lam_1`): `x` run with the four
+    /// contexts, then `f a` on its value; an exception passes through.
+    pub fn inst_monad_meta_m_bind(
+        x: Obj,
+        f: Obj,
+        ctx: &Obj,
+        sref: &Obj,
+        cctx: &Obj,
+        csref: &Obj,
+    ) -> Obj {
+        let args = |v: Option<Obj>| {
+            let mut a: Vec<Obj> = v.into_iter().collect();
+            a.extend([
+                ctx.clone(),
+                sref.clone(),
+                cctx.clone(),
+                csref.clone(),
+                Obj::boxed(0),
+            ]);
+            a
+        };
+        let r = lean_obj::closure::Closure::from_obj(x).apply(args(None));
+        match lean_obj::closure::decode_est_out(r) {
+            Ok(a) => lean_obj::closure::Closure::from_obj(f).apply(args(Some(a))),
+            Err(e) => lean_obj::closure::est_out(Err(e)),
+        }
+    }
+
+    /// `instance : Inhabited (MetaM α) := ⟨fun _ _ => default⟩`'s function
+    /// (`instInhabitedMetaM._redArg._lam_0`): `throw default`, the exception
+    /// `.error .missing default`.
+    pub fn inst_inhabited_meta_m_lam(_ctx: &Obj, _sref: &Obj, _cctx: &Obj, _csref: &Obj) -> Obj {
+        use lean_types::lean::exception::ExceptionApi as _;
+        let ex = lean_types::lean::exception::Exception::error(
+            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
+            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+                .get()
+                .clone(),
+        );
+        lean_obj::closure::est_out(Err(ex.into_obj()))
+    }
+
+    lean_obj::import! {
+        // The instance's function: the lambda above (a Rust export once switched on).
+        pap fn inst_inhabited_meta_m_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_instInhabitedMetaM___redArg___lam__0___boxed" / 5;
+    }
+
+    /// `instInhabitedMetaM._redArg`: the instance's `default`, the lambda above.
+    pub fn inst_inhabited_meta_m_red_arg() -> Obj {
+        inst_inhabited_meta_m_pap().into_obj()
+    }
+
+    /// `instance : Inhabited (MetaM α)` (the structure is its one field, unboxed).
+    pub fn inst_inhabited_meta_m() -> lean_types::init::prelude::Inhabited<Obj> {
+        lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_meta_m_red_arg())
+    }
 
     /// `MetaM.toIO x ctxCore sCore ctx s`: `(x.run ctx s).toIO ctxCore sCore` (Lean.CoreM's
     /// compiled `CoreM.toIO`), reshaped to the value, the Core state and the Meta state.

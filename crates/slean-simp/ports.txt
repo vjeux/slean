@@ -707,3 +707,6 @@ Lean.Meta.ppSimpTheorem = simp_theorems::exports::pp_simp_theorem_e
 Lean.Meta.SimpTheorems.erase = simp_theorems::exports::simp_theorems_erase_e
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Simp.lambdaTelescopeDSimp
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.Simp.withFreshUsedTheorems
+# pending (batch off until the landing gate): Lean.Meta.Simp.instInhabitedSimpM._redArg._lam_0 = types::exports::inst_inhabited_simp_m_lam
+# pending (batch off until the landing gate): Lean.Meta.Simp.instInhabitedSimpM = types::exports::inst_inhabited_simp_m
+# pending (batch off until the landing gate): Lean.Meta.Simp.instInhabitedSimpM._redArg = types::exports::inst_inhabited_simp_m_red_arg
