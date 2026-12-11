@@ -8,6 +8,7 @@
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod gen_pp_doc_parser;
+pub mod options_startup;
 pub mod safe;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.

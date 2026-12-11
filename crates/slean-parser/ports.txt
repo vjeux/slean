@@ -1053,3 +1053,6 @@ Lean.Parser.Term.Doc.addRecommendedSpelling = safe::term_doc::add_recommended_sp
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprUnorderedListType.repr
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker
 Lean.Doc.runMarkdown = safe::markdown::render::run_markdown
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+# pending (startup, off until its landing gate): _private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.4243742150._hygCtx._hyg.4 = options_startup::init_fn_internal_parse_quot_with_current_stage
