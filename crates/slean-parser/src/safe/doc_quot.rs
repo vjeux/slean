@@ -1093,35 +1093,97 @@ pub fn command_quot(c: &ParserContext, st: ParserState) -> ParserState {
 pub fn inline_text() -> Parser {
     quot_parser(text_quot_pap())
 }
-/// `Inline.emph`.
+/// Emphasis, often rendered as italics.
+///
+/// Emphasis may be nested by using longer sequences of `_` for the outer delimiters.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Inline.emph",
+    lean_src = "Lean/DocString/Syntax.lean:704",
+    doc
+)]
 pub fn inline_emph() -> Parser {
     quot_parser(emph_quot_pap())
 }
-/// `Inline.bold`.
+/// Bold emphasis.
+///
+/// A single `*` suffices to make text bold. Use `_` for emphasis.
+///
+/// Bold text may be nested by using longer sequences of `*` for the outer delimiters.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Inline.bold",
+    lean_src = "Lean/DocString/Syntax.lean:555",
+    doc
+)]
 pub fn inline_bold() -> Parser {
     quot_parser(bold_quot_pap())
 }
-/// `Inline.code`: `inlineCode`.
+/// Literal code.
+///
+/// Code may begin with any non-zero number of backticks. It must be terminated with the same number,
+/// and it may not contain a sequence of backticks that is at least as long as its starting or ending
+/// delimiters.
+///
+/// If the first and last characters are space, and it contains at least one non-space character, then
+/// the resulting string has a single space stripped from each end. Thus, ``` `` `x `` ``` represents
+/// ``"`x"``, not ``" `x "``.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Inline.code",
+    lean_src = "Lean/DocString/Syntax.lean:28",
+    doc
+)]
 pub fn inline_code_parser() -> Parser {
     syn::INLINE_CODE.get().clone()
 }
-/// `Inline.inline_math`.
+/// Inline mathematical notation (equivalent to LaTeX's `$` notation)
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Inline.inline_math",
+    lean_src = "Lean/DocString/Syntax.lean:729",
+    doc
+)]
 pub fn inline_inline_math() -> Parser {
     quot_parser(inline_math_quot_pap())
 }
-/// `Inline.display_math`.
+/// Display-mode mathematical notation
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Inline.display_math",
+    lean_src = "Lean/DocString/Syntax.lean:732",
+    doc
+)]
 pub fn inline_display_math() -> Parser {
     quot_parser(display_math_quot_pap())
 }
-/// `Inline.link`.
+/// A link. The link's target may either be a concrete URL (written in parentheses) or a named URL
+/// (written in square brackets).
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Inline.link",
+    lean_src = "Lean/DocString/Syntax.lean:69",
+    doc
+)]
 pub fn inline_link() -> Parser {
     quot_parser(link_quot_pap())
 }
-/// `Inline.image`.
+/// An image, with alternate text and a URL.
+///
+/// The alternate text is a plain string, rather than Verso markup.
+///
+/// The image URL may either be a concrete URL (written in parentheses) or a named URL (written in
+/// square brackets).
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Inline.image",
+    lean_src = "Lean/DocString/Syntax.lean:151",
+    doc
+)]
 pub fn inline_image() -> Parser {
     quot_parser(image_quot_pap())
 }
-/// `Inline.footnote`.
+/// A footnote use site.
+///
+/// Footnotes must be defined elsewhere using the `[^NAME]: TEXT` syntax.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Inline.footnote",
+    lean_src = "Lean/DocString/Syntax.lean:69",
+    doc
+)]
 pub fn inline_footnote() -> Parser {
     quot_parser(footnote_quot_pap())
 }
@@ -1129,7 +1191,24 @@ pub fn inline_footnote() -> Parser {
 pub fn inline_linebreak() -> Parser {
     quot_parser(linebreak_quot_pap())
 }
-/// `Inline.role`.
+/// A _role_ is an extension to the Verso document language in an inline position.
+///
+/// Text is given a role using the following syntax: `{NAME ARGS*}[CONTENT]`. The `NAME` is an
+/// identifier that determines which role is being used, akin to a function name. Each of the `ARGS` may
+/// have the following forms:
+/// * A value, which is a string literal, natural number, or identifier
+/// * A named argument, of the form `(NAME := VALUE)`
+/// * A flag, of the form `+NAME` or `-NAME`
+///
+/// The `CONTENT` is a sequence of inline content. If there is only one piece of content and it has
+/// beginning and ending delimiters (e.g. code literals, links, or images, but not ordinary text), then
+/// the `[` and `]` may be omitted. In particular, `` {NAME ARGS*}`x` `` is equivalent to
+/// ``{NAME ARGS*}[`x`]``.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Inline.role",
+    lean_src = "Lean/DocString/Syntax.lean:760",
+    doc
+)]
 pub fn inline_role() -> Parser {
     quot_parser(role_quot_pap())
 }
@@ -1137,59 +1216,190 @@ pub fn inline_role() -> Parser {
 pub fn inline() -> Parser {
     quot_parser(inline_quot_pap())
 }
-/// `ListItem.item`.
+/// A list item
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.ListItem.item",
+    lean_src = "Lean/DocString/Syntax.lean:533",
+    doc
+)]
 pub fn list_item_item() -> Parser {
     quot_parser(list_item_quot_pap(syn::LIST_MARKER.get().clone()))
 }
-/// `DescItem.item`.
+/// A description of an item
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.DescItem.item",
+    lean_src = "Lean/DocString/Syntax.lean:533",
+    doc
+)]
 pub fn desc_item_item() -> Parser {
     quot_parser(desc_item_quot_pap())
 }
-/// `Block.para`.
+/// Paragraph
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.para",
+    lean_src = "Lean/DocString/Syntax.lean:872",
+    doc
+)]
 pub fn block_para() -> Parser {
     quot_parser(para_quot_pap())
 }
-/// `Block.ul`.
+/// Unordered List
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.ul",
+    lean_src = "Lean/DocString/Syntax.lean:875",
+    doc
+)]
 pub fn block_ul() -> Parser {
     quot_parser(ul_quot_pap())
 }
-/// `Block.ol`.
+/// Ordered list
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.ol",
+    lean_src = "Lean/DocString/Syntax.lean:878",
+    doc
+)]
 pub fn block_ol() -> Parser {
     quot_parser(ol_quot_pap())
 }
-/// `Block.dl`.
+/// Description list
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.dl",
+    lean_src = "Lean/DocString/Syntax.lean:881",
+    doc
+)]
 pub fn block_dl() -> Parser {
     quot_parser(dl_quot_pap())
 }
-/// `Block.blockquote`.
+/// A quotation, which contains a sequence of blocks that are at least as indented as the `>`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.blockquote",
+    lean_src = "Lean/DocString/Syntax.lean:886",
+    doc
+)]
 pub fn block_blockquote() -> Parser {
     quot_parser(blockquote_quot_pap())
 }
-/// `Block.codeblock`.
+/// A code block that contains literal code. The contents of a code block are not written in Verso
+/// syntax.
+///
+/// Code blocks have the following syntax:
+/// ````
+/// ```(NAME ARGS*)?
+/// CONTENT
+/// ```
+/// ````
+///
+/// `CONTENT` is a literal string. If the `CONTENT` contains a sequence of three or more backticks, then
+/// the opening and closing ` ``` ` (called _fences_) must have more backticks than the longest
+/// sequence in `CONTENT`. Additionally, the opening and closing fences must have the same number of
+/// backticks.
+///
+/// If `NAME` and `ARGS` are not provided, then the code block represents literal text. If provided, the
+/// `NAME` is an identifier that selects an interpretation of the block. Unlike Markdown, this name is
+/// not necessarily the language in which the code is written, though many custom code blocks are, in
+/// practice, named after the language that they contain. `NAME` is more akin to a function name that
+/// determines the interpretation of the code block's contents. Each of the `ARGS` may have the
+/// following forms:
+/// * A value, which is a string literal, natural number, or identifier
+/// * A named argument, of the form `(NAME := VALUE)`
+/// * A flag, of the form `+NAME` or `-NAME`
+///
+/// The `CONTENT` is interpreted according to the indentation of the fences. If the fences are indented
+/// `n` spaces, then `n` spaces are removed from the start of each line of `CONTENT`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.codeblock",
+    lean_src = "Lean/DocString/Syntax.lean:917",
+    doc
+)]
 pub fn block_codeblock() -> Parser {
     quot_parser(codeblock_quot_pap())
 }
-/// `Block.directive`.
+/// A _directive_, which is an extension to the Verso language in block position. The contents of a
+/// directive are written in Verso syntax.
+///
+/// Directives have the following syntax:
+/// ```
+/// :::NAME ARGS*
+/// CONTENT*
+/// :::
+/// ```
+///
+/// The `NAME` is an identifier that determines which directive is being used, akin to a function name.
+/// Each of the `ARGS` may have the following forms:
+/// * A value, which is a string literal, natural number, or identifier
+/// * A named argument, of the form `(NAME := VALUE)`
+/// * A flag, of the form `+NAME` or `-NAME`
+///
+/// The `CONTENT` is a sequence of block content. Directives may be nested by using more colons in
+/// the outer directive. For example:
+/// ```
+/// ::::outer +flag (arg := 5)
+/// A paragraph.
+/// :::inner "label"
+/// * 1
+/// * 2
+/// :::
+/// ::::
+/// ```
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.directive",
+    lean_src = "Lean/DocString/Syntax.lean:921",
+    doc
+)]
 pub fn block_directive() -> Parser {
     quot_parser(directive_quot_pap())
 }
-/// `Block.header`.
+/// A header
+///
+/// Headers must be correctly nested to form a tree structure. The first header in a document must
+/// start with `#`, and subsequent headers must have at most one more `#` than the preceding header.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.header",
+    lean_src = "Lean/DocString/Syntax.lean:952",
+    doc
+)]
 pub fn block_header() -> Parser {
     quot_parser(header_quot_pap())
 }
-/// `Block.link_ref`.
+/// A named URL that can be used in links and images.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.link_ref",
+    lean_src = "Lean/DocString/Syntax.lean:963",
+    doc
+)]
 pub fn block_link_ref() -> Parser {
     quot_parser(link_ref_quot_pap())
 }
-/// `Block.footnote_ref`.
+/// A footnote definition.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.footnote_ref",
+    lean_src = "Lean/DocString/Syntax.lean:968",
+    doc
+)]
 pub fn block_footnote_ref() -> Parser {
     quot_parser(footnote_ref_quot_pap())
 }
-/// `Block.metadata_block`.
+/// Metadata for the preceding header.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.metadata_block",
+    lean_src = "Lean/DocString/Syntax.lean:973",
+    doc
+)]
 pub fn block_metadata_block() -> Parser {
     quot_parser(metadata_quot_pap())
 }
-/// `Block.command`.
+/// A block-level command, which invokes an extension during documentation processing.
+///
+/// The `NAME` is an identifier that determines which command is being used, akin to a function name.
+/// Each of the `ARGS` may have the following forms:
+/// * A value, which is a string literal, natural number, or identifier
+/// * A named argument, of the form `(NAME := VALUE)`
+/// * A flag, of the form `+NAME` or `-NAME`
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Block.command",
+    lean_src = "Lean/DocString/Syntax.lean:977",
+    doc
+)]
 pub fn block_command() -> Parser {
     quot_parser(command_quot_pap())
 }
