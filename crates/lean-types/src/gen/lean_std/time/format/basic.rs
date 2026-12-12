@@ -1535,6 +1535,12 @@ pub mod kinds {
     pub struct Awareness;
     pub struct Format<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct FormatConfig;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.FormatPart", rust = crate::lean_std::time::format::basic::FormatPart, inductive)]
+    #[lean(ctor = "string", variant = String, mk = <crate::lean_std::time::format::basic::FormatPart as crate::lean_std::time::format::basic::FormatPartApi>::string(val), fields(val: lean_obj::LString = "val"))]
+    #[lean(reprctor = "Std.Time.FormatPart.string", variant = String, args(val))]
+    #[lean(ctor = "modifier", variant = Modifier, mk = <crate::lean_std::time::format::basic::FormatPart as crate::lean_std::time::format::basic::FormatPartApi>::modifier(modifier), fields(modifier: crate::lean_std::time::format::modifier::Modifier = "modifier"))]
+    #[lean(reprctor = "Std.Time.FormatPart.modifier", variant = Modifier, args(modifier))]
     pub struct FormatPart;
     pub struct GenericFormat;
     pub struct DateBuilder;

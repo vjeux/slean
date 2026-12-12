@@ -1374,6 +1374,22 @@ pub fn lean_html_syntax_inst_inhabited_text_comments_view()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TextCommentsView> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(<lean_types::lean::data::html::syntax::TextCommentsView as Inhabited>::default_value())
 }
+/// `Lean.Html.Syntax.instReprTextCommentsView.repr`.
+pub fn lean_html_syntax_inst_repr_text_comments_view_repr(
+    x: lean_types::lean::data::html::syntax::TextCommentsView,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Html.Syntax.instReprTextCommentsView.repr`.
+    pap fn lean_html_syntax_inst_repr_text_comments_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprTextCommentsView_repr___boxed" / 2;
+}
+/// `Lean.Html.Syntax.instReprTextCommentsView`: the closure over its one method.
+pub fn lean_html_syntax_inst_repr_text_comments_view()
+-> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TextCommentsView> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(lean_obj::Value::into_obj(lean_html_syntax_inst_repr_text_comments_view_closure()))
+}
 /// `Lean.Html.Syntax.instBEqValAttrView.beq`.
 pub fn lean_html_syntax_inst_beq_val_attr_view_beq(
     a: &lean_types::lean::data::html::syntax::ValAttrView,
@@ -11631,6 +11647,53 @@ pub fn lean_inst_inhabited_reducibility_hints_default()
 pub fn lean_inst_inhabited_reducibility_hints()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ReducibilityHints> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ReducibilityHints> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::ReducibilityHints>>::mk(<lean_types::lean::declaration::ReducibilityHints as Inhabited>::default_value())
+}
+/// `Lean.instFromJsonSerialMessage.fromJson`.
+pub fn lean_inst_from_json_serial_message_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::message::SerialMessage>
+{
+    except(<lean_types::lean::message::SerialMessage as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instFromJsonSerialMessage.fromJson`.
+    pap fn lean_inst_from_json_serial_message_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonSerialMessage_fromJson" / 1;
+}
+/// `Lean.instFromJsonSerialMessage`: the closure over its one method.
+pub fn lean_inst_from_json_serial_message()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::message::SerialMessage,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::message::SerialMessage,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::message::SerialMessage,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_inst_from_json_serial_message_closure(),
+    ))
+}
+/// `Lean.instToJsonSerialMessage.toJson`.
+pub fn lean_inst_to_json_serial_message_to_json(
+    x: lean_types::lean::message::SerialMessage,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instToJsonSerialMessage.toJson`.
+    pap fn lean_inst_to_json_serial_message_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonSerialMessage_toJson" / 1;
+}
+/// `Lean.instToJsonSerialMessage`: the closure over its one method.
+pub fn lean_inst_to_json_serial_message()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::message::SerialMessage,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::message::SerialMessage,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::message::SerialMessage,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_inst_to_json_serial_message_closure(),
+    ))
 }
 /// `Lean.instBEqSourceInfo_lean.beq`.
 pub fn lean_inst_beq_source_info_lean_beq(

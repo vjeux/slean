@@ -124,6 +124,12 @@ pub fn lean_compiler_lcnf_inst_repr_ctor_info()
 -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_ctor_info_closure()))
 }
+/// `Lean.Compiler.LCNF.instInhabitedDecl.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_decl_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::Decl {
+    <lean_types::lean::compiler::lcnf::basic::Decl as Inhabited>::default_value()
+}
 /// `Lean.Compiler.LCNF.instInhabitedDeclValue.default`.
 pub fn lean_compiler_lcnf_inst_inhabited_decl_value_default<P0>(
     _p0: P0,
