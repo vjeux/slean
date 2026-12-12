@@ -612,9 +612,10 @@ const OWNERS: &[(&str, &str)] = &[
     // (since 05:04, olean/db being on lean-derive only); the Expr/Level/Declaration/LocalContext
     // leftovers, Lean.Data and Lean.Util runtime's (since 01:14); and whole modules handed to
     // the owners nearly done.
-    ("Lean.Environment", "elab-do"),
-    ("Lean.CoreM", "elab-do"),
-    ("Lean.EnvExtension", "elab-do"),
+    // Dec 12 03:33 (the coordinator): elab-do is done (box released); frontend owns its modules.
+    ("Lean.Environment", "frontend"),
+    ("Lean.CoreM", "frontend"),
+    ("Lean.EnvExtension", "frontend"),
     ("Lean.Attributes", "runtime"),
     ("Lean.KeyedDeclsAttribute", "runtime"),
     ("Lean.ScopedEnvExtension", "runtime"),
@@ -672,9 +673,9 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.ReducibilityAttrs", "elaborator core"),
     ("Lean.Util.CollectAxioms", "elaborator core"),
     ("Lean.InternalExceptionId", "elaborator core"),
-    ("Lean.AddDecl", "elab-do"),
-    ("Lean.Exception", "elab-do"),
-    ("Lean.DeprecatedModule", "elab-do"),
+    ("Lean.AddDecl", "frontend"),
+    ("Lean.Exception", "frontend"),
+    ("Lean.DeprecatedModule", "frontend"),
     ("Lean.Util.Path", "runtime"),
     // 09:08 (runtime): the environment and code-quality linters and DocString.Links to tactic-meta.
     ("Lean.Linter.EnvLinter", "tactics"),
@@ -758,7 +759,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.GuardMsgs", "elaborator core"),
     ("Lean.Elab.Extra", "elaborator core"),
     ("Lean.Elab.InfoTree.Types", "runtime"),
-    ("Lean.Elab.InfoTrees", "elab-do"),
+    ("Lean.Elab.InfoTrees", "frontend"),
     // 19:16 (elab-do, the coordinator's 19:00 rebalance): Lean.Language.Lean (Util, Types),
     // Frontend, Open and SetOption to grind-elab; Quotation (Precheck), Print and Eval to kernel perf.
     ("Lean.Language.Lean", "tactics"),
@@ -1024,8 +1025,8 @@ const OWNERS: &[(&str, &str)] = &[
     // PORT-DESIGN.md section 6: the elaborator, info trees, snapshots and the command driver are
     // the frontend's; the rest of Lean's core files (the vocabulary: Expr, Syntax, CoreM, ...)
     // olean/db's.
-    ("Lean.Elab.Do", "elab-do"),
-    ("Lean.Elab.BuiltinDo", "elab-do"),
+    ("Lean.Elab.Do", "frontend"),
+    ("Lean.Elab.BuiltinDo", "frontend"),
     ("Lean.Elab.Structure", "elaborator core"),
     ("Lean.Elab.Inductive", "elaborator core"),
     ("Lean.Elab.MutualInductive", "elaborator core"),
