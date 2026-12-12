@@ -3224,7 +3224,8 @@ pub fn with_fn_ref_when_tag_app_fns(
         ExprView::Const { .. }
     ) && opt(m, crate::delab_options::get_pp_tag_app_fns)?
     {
-        let head = crate::delab_basic::with_nary_fn(m, crate::delab_basic::delab)?;
+        // `delabConst` itself, not `delab`: no step counted, no proof check of the head
+        let head = crate::delab_basic::with_nary_fn(m, delab_const)?;
         with_ref(m, head.raw(), d)
     } else {
         d(m)
