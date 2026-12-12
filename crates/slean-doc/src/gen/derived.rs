@@ -150,6 +150,56 @@ pub fn lean_doc_data_inst_repr_tactic()
 -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Tactic> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Tactic> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Tactic>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_tactic_closure()))
 }
+/// `Lean.Doc.instBEqDeferredCheckSite.beq`.
+pub fn lean_doc_inst_beq_deferred_check_site_beq(
+    a: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+    b: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.instBEqDeferredCheckSite.beq`.
+    pap fn lean_doc_inst_beq_deferred_check_site_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed" / 2;
+}
+/// `Lean.Doc.instBEqDeferredCheckSite`: the closure over its one method.
+pub fn lean_doc_inst_beq_deferred_check_site()
+-> lean_types::init::prelude::BEq<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> {
+    <lean_types::init::prelude::BEq<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::prelude::BEqApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(lean_obj::Value::into_obj(lean_doc_inst_beq_deferred_check_site_closure()))
+}
+/// `Lean.Doc.instInhabitedDeferredCheckSite.default`.
+pub fn lean_doc_inst_inhabited_deferred_check_site_default()
+-> lean_types::lean::doc_string::deferred_check::DeferredCheckSite {
+    <lean_types::lean::doc_string::deferred_check::DeferredCheckSite as Inhabited>::default_value()
+}
+/// `Lean.Doc.instInhabitedDeferredCheckSite`: its default (a one-field class is its field).
+pub fn lean_doc_inst_inhabited_deferred_check_site() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(<lean_types::lean::doc_string::deferred_check::DeferredCheckSite as Inhabited>::default_value())
+}
+/// `Lean.Doc.instReprDeferredCheckSite.repr`.
+pub fn lean_doc_inst_repr_deferred_check_site_repr(
+    x: lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.instReprDeferredCheckSite.repr`.
+    pap fn lean_doc_inst_repr_deferred_check_site_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instReprDeferredCheckSite_repr___boxed" / 2;
+}
+/// `Lean.Doc.instReprDeferredCheckSite`: the closure over its one method.
+pub fn lean_doc_inst_repr_deferred_check_site() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_doc_inst_repr_deferred_check_site_closure(),
+    ))
+}
 /// `Lean.Doc.instBEqSuggestionMode.beq`.
 pub fn lean_doc_inst_beq_suggestion_mode_beq(
     a: lean_types::lean::elab::doc_string::SuggestionMode,

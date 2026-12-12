@@ -436,7 +436,6 @@ pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
 /// its `initFn`, a reference to the empty search path.
 pub fn init_fn_search_path_ref() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
-    use lean_obj::Value as _;
     Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(
         lean_types::List::<lean_obj::Obj>::nil().into_obj(),
     )
@@ -448,7 +447,6 @@ pub fn init_fn_search_path_ref() -> Result<lean_obj::Obj, lean_types::init::syst
 /// IO.mkRef ([], [])` (src/Lean/Util/Path.lean:134): its `initFn`.
 pub fn init_fn_olean_root_cache_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_obj::Value as _;
     let nil = || lean_types::List::<lean_obj::Obj>::nil().into_obj();
     let pair = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(nil(), nil());
     Ok(

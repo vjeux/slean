@@ -56,3 +56,28 @@ pub fn init_fn_missing_docs_builtin_handlers_ref() -> Result<lean_obj::Obj, IoEr
             .clone(),
     )
 }
+
+/// `builtin_initialize addBuiltinLinterSet `linter.extra <| NameSet.empty |>.insert … ` (src/Lean/
+/// Linter/Extra.lean): its `initFn`, the extra linters' set in insertion order.
+pub fn init_fn_linter_extra_set() -> Result<(), IoError> {
+    let set = [
+        "dupNamespace",
+        "unnecessarySeqFocus",
+        "unreachableTactic",
+        "unusedDecidableInType",
+    ]
+    .iter()
+    .fold(
+        slean_data::data::name_map::basic::name_set_empty(),
+        |s, n| {
+            slean_data::data::name_map::basic::name_set_insert(
+                s,
+                slean_core::rt::names::name(&["linter", "extra", n]),
+            )
+        },
+    );
+    crate::init::add_builtin_linter_set(
+        slean_core::rt::names::name(&["linter", "extra"]),
+        lean_obj::Value::from_obj(set.into_obj()),
+    )
+}
