@@ -21,8 +21,3 @@ lean_obj::global! {
     /// `Lean.Elab.Command.structure.strictResolutionOrder`
     pub static STRICT_RESOLUTION_ORDER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Command_structure_strictResolutionOrder";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.addInheritedDocString._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructField.spec_13` (calls-aux.txt)
-    pub fn add_inherited_doc_string_at_with_struct_field(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name, target: lean_types::init::prelude::Name, s: lean_types::lean::elab::structure::State) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::structure::State>, lean_types::lean::exception::Exception> = "l_Lean_addInheritedDocString___at___00__private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withStructField_spec__13"(decl_name, target, s, m..6);
-}

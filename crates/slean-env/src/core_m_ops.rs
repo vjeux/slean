@@ -275,6 +275,23 @@ pub fn check_max_heartbeats_core(
     Ok(unit())
 }
 
+/// `getRecordedOption opt` (src/Lean/CoreM.lean) for a `Nat` option: its raw value in the
+/// context's options (`getOptionsUnrestricted`), the access recorded, read as a `Nat`
+/// (`KVMap.Value.ofDataValue?`), else the option's default.
+pub fn get_recorded_option_nat(
+    m: &mut CoreM<'_>,
+    opt: &lean_types::lean::data::options::Option<Nat>,
+) -> CoreResult<Nat> {
+    use lean_types::lean::data::kv_map::DataValueView;
+    use lean_types::lean::data::options::OptionApi as _;
+    let raw = slean_data::data::options::find_q(m.ctx().to_cold().options(), opt.name());
+    record_option_access(m, opt.name().clone(), &raw)?;
+    Ok(match raw.get().map(|v| v.view()) {
+        Some(DataValueView::OfNat { v }) => v.clone(),
+        _ => opt.def_value().clone(),
+    })
+}
+
 /// `recordOptionAccess name value` (private): inside a recording computation, the first lookup of
 /// `name` that agrees with the recording's base options.
 pub fn record_option_access(

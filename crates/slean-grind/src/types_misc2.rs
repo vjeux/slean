@@ -106,7 +106,7 @@ pub fn save_ematch_theorem(m: &mut GrindM<'_>, thm: &EMatchTheorem) -> Res<()> {
 
 fn diagnostics_enabled(m: &mut GrindM<'_>) -> Res<bool> {
     let core: &mut CoreM<'_> = m.inner_mut().inner_mut().inner_mut().inner_mut();
-    lean_calls::lean::core_m::is_diagnostics_enabled(core)
+    slean_env::core_m_ops::is_diagnostics_enabled(core)
 }
 
 /// `saveAppOf h`: under `diagnostics`, an application of the constant `h` counted.

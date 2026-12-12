@@ -69,7 +69,6 @@ Lean.Elab.Tactic.Do.VCGen: Lean.Elab.Tactic.Do.SplitInfo.splitWith._at_._private
 # elab-decl's Match port: the specializations of monad-generic helpers Match's compiled code uses.
 # elab-decl's Inductive port: `localDeclDependsOnPred` at MetaM, as reorderCtorArgs specializes it.
 # elab-decl's ComputedFields port.
-Lean.Elab.Structure: Lean.addInheritedDocString._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructField.spec_13 = fn add_inherited_doc_string_at_with_struct_field(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name, target: lean_types::init::prelude::Name, s: lean_types::lean::elab::structure::State) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::structure::State>, lean_types::lean::exception::Exception>
 Lean.Elab.BuiltinTerm: panic._at_.Lean.Elab.Term.elabValueOf.spec_1 = fn panic_at_elab_value_of(m: &mut lean_types::monad::TermM<'_>, msg: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception>
 Lean.Elab.BuiltinTerm: Lean.withoutExporting._at_.Lean.Elab.Term.elabDoubleQuotedName.spec_1._redArg = fn without_exporting_at_elab_double_quoted_name(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj, when: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception>
 Lean.Elab.BuiltinTerm: Lean.Elab.withSaveInfoContext._at_.Lean.Elab.Term.elabOpen.spec_3._redArg = fn with_save_info_context_at_elab_open(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception>
@@ -89,7 +88,6 @@ Lean.IdentifierSuggestion: Lean.throwUnknownNameWithSuggestions._redArg = fn thr
 # tactic-do's ProofMode.Delab port: Std's SPred.Notation.unpack as the module specializes it at DelabM.
 # tactic-do's Do.Syntax port: Std's SPred.Notation.unpack as the module specializes it at DelabM.
 Lean.Elab.Command: Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4 = fn log_exception_at_run_linters(m: &mut lean_types::monad::CommandM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception>
-Lean.Elab.Command: Lean.recordExtraModUseFromDecl._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommand.go.spec_2.spec_4 = fn record_extra_mod_use_from_decl_at_elab_command_go(m: &mut lean_types::monad::CommandM<'_>, decl_name: lean_types::init::prelude::Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception>
 # tactic-do (frontend's SyntheticMVars share): runTactic's specializations.
 Lean.Elab.ErrorUtils: _private.Lean.Elab.ErrorUtils.0.Nat.toOrdinal = fn nat_to_ordinal(n: lean_obj::Nat) -> lean_obj::LString
 Lean.Elab.App: Lean.Elab.addCompletionInfo._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.spec_0 = fn add_completion_info_at_resolve_dotted_ident_fn(m: &mut lean_types::monad::TermM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception>

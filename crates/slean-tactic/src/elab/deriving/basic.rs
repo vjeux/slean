@@ -464,10 +464,9 @@ mod delta {
 
     type R<T> = Result<T, Exception>;
 
-    lean_obj::import! {
-        /// `logException ex` at `TermElabM`.
-        fn log_exception(m: &mut TermM<'_>, ex: Exception) -> Result<Obj, Exception> =
-            "l_Lean_Elab_logException___at___00Lean_Elab_ConfigEval_EvalConfigItem_trySet_spec__0"(ex, m..6);
+    /// `logException ex` at `TermElabM` (slean-elab's port).
+    fn log_exception(m: &mut TermM<'_>, ex: Exception) -> Result<Obj, Exception> {
+        slean_elab::term::term_elab_m::log_exception(m, ex).map(|()| Obj::boxed(0))
     }
 
     fn deriving_cls() -> Name {
@@ -1453,10 +1452,9 @@ mod def_deriving {
 
     type R<T> = Result<T, Exception>;
 
-    lean_obj::import! {
-        /// `logException ex` at `TermElabM`.
-        fn log_exception(m: &mut TermM<'_>, ex: Exception) -> Result<Obj, Exception> =
-            "l_Lean_Elab_logException___at___00Lean_Elab_ConfigEval_EvalConfigItem_trySet_spec__0"(ex, m..6);
+    /// `logException ex` at `TermElabM` (slean-elab's port).
+    fn log_exception(m: &mut TermM<'_>, ex: Exception) -> Result<Obj, Exception> {
+        slean_elab::term::term_elab_m::log_exception(m, ex).map(|()| Obj::boxed(0))
     }
 
     /// `withRef ref x` at `TermElabM`.

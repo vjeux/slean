@@ -1,5 +1,5 @@
-//! Port of `findBRecOnLHS`, `deltaRHS?`, `mkProof` (with `goUnfold` and `go`), `mkUnfoldEq`'s
-//! `doRealize`, `getUnfoldFor?` and `getStructuralRecArgPosImp?` from Lean v4.36.0's
+//! Port of `findBRecOnLHS`, `deltaRHS?`, `mkProof` (with `goUnfold` and `go`), `mkUnfoldEq` (with
+//! its `doRealize`), `getUnfoldFor?` and `getStructuralRecArgPosImp?` from Lean v4.36.0's
 //! `src/Lean/Elab/PreDefinition/Structural/Eqns.lean` (Copyright (c) 2022 Microsoft Corporation,
 //! Apache 2.0): the unfolding lemma of a structurally recursive function, proved by rewriting
 //! with `.brecOn.eq` and splitting the `match`es.
@@ -307,15 +307,112 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
     )
 }
 
-/// `mkProof.go declName mvarId` (compiled: its `simp` call takes `Simp.mkContext`'s default
-/// configuration, a closed term of the compiled module).
+/// `mkProof.go declName mvarId`: the goal closed by `rfl` or contradiction, else stepped by
+/// `whnfR` of the left side, `match` and `if` splitting, `simp` (`Simp.mkContext`'s defaults, no
+/// simprocs), unfolding `declName` on the right, `cases` on a stuck left side or splitting the
+/// target, each new goal in turn; no progress is an error.
 fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
-    lean_calls::lean::elab::pre_definition::structural::eqns::mk_proof_go(
+    use lean_calls::lean::elab::pre_definition::eqns_utils as eu;
+    use lean_types::lean::meta::tactic::util::TacticResultCNMView;
+    let g = mvar_id.clone();
+    with_trace_node(
         m,
-        decl_name.clone(),
-        mvar_id.clone(),
+        cls(),
+        default_trace_result,
+        move |_, _| Ok(c(of_str("step:\n"), of_goal(&g))),
+        |m| {
+            let step = |m: &mut MetaM<'_>, msg: &'static str| trace(m, cls(), || of_str(msg));
+            if eu::try_u_refl(m, mvar_id.clone())? {
+                return step(m, "tryURefl succeeded");
+            }
+            if eu::try_contradiction(m, mvar_id.clone())? {
+                return step(m, "tryContadiction succeeded");
+            }
+            if let Some(g) = eu::whnf_reducible_lhs_q(m, mvar_id.clone())?.get().cloned() {
+                step(m, "whnfReducibleLHS succeeded")?;
+                return go(m, decl_name, &g);
+            }
+            if let Some(g) = eu::simp_match_q(m, mvar_id.clone())?.get().cloned() {
+                step(m, "simpMatch? succeeded")?;
+                return go(m, decl_name, &g);
+            }
+            if let Some(g) = eu::simp_if_q(m, mvar_id.clone(), true)?.get().cloned() {
+                step(m, "simpIf? succeeded")?;
+                return go(m, decl_name, &g);
+            }
+            // `Simp.mkContext`: the default configuration, no theorems, no congruence theorems
+            let config = {
+                use lean_types::derive_config::LeanDefault as _;
+                lean_types::init::meta_types::SimpConfig::lean_default()
+            };
+            let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+                m,
+                config,
+                LArray::new(),
+                lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+                    .get()
+                    .clone(),
+                lean_calls::lean::data::options::EMPTY.get().clone(),
+            )?;
+            let r = lean_calls::lean::meta::tactic::simp::main::simp_target_star(
+                m,
+                mvar_id.clone(),
+                ctx,
+                LArray::new(),
+                lean_types::Option::none(),
+                lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                    .get()
+                    .clone(),
+            )?;
+            match r.fst().view() {
+                TacticResultCNMView::Closed => step(m, "simpTargetStar closed the goal"),
+                TacticResultCNMView::Modified { mvar_id: g } => {
+                    let g = g.clone();
+                    step(m, "simpTargetStar modified the goal")?;
+                    go(m, decl_name, &g)
+                }
+                TacticResultCNMView::NoChange => {
+                    if let Some(g) = delta_rhs_q(m, mvar_id, decl_name)? {
+                        step(m, "deltaRHS? succeeded")?;
+                        return go(m, decl_name, &g);
+                    }
+                    if let Some(gs) =
+                        lean_calls::lean::meta::tactic::cases_on_stuck_lhs::cases_on_stuck_lhs_q(
+                            m,
+                            mvar_id.clone(),
+                        )?
+                        .get()
+                        .cloned()
+                    {
+                        step(m, "casesOnStuckLHS? succeeded")?;
+                        for g in gs.iter() {
+                            go(m, decl_name, g)?;
+                        }
+                        return Ok(());
+                    }
+                    if let Some(gs) = lean_calls::lean::meta::tactic::split::split_target_q(
+                        m,
+                        mvar_id.clone(),
+                        true,
+                        true,
+                    )?
+                    .get()
+                    .cloned()
+                    {
+                        step(m, "splitTarget? succeeded")?;
+                        for g in gs.iter() {
+                            go(m, decl_name, g)?;
+                        }
+                        return Ok(());
+                    }
+                    throw(m, c(of_str("no progress at goal\n"), of_goal(mvar_id)))
+                }
+                _ => unreachable!("TacticResultCNM has three constructors"),
+            }
+        },
+        true,
+        "",
     )
-    .map(|_| ())
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -422,15 +519,95 @@ pub fn get_unfold_for_q(
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().env();
     match eqn_info_find(env, decl_name) {
-        Some(info) => Ok(Some(
-            lean_calls::lean::elab::pre_definition::structural::eqns::mk_unfold_eq(
-                m,
-                decl_name.clone(),
-                info,
-            )?,
-        )),
+        Some(info) => Ok(Some(mk_unfold_eq(m, decl_name, info)?)),
         None => Ok(None),
     }
+}
+
+/// `mkUnfoldEq declName info`: the unfold theorem `info.declName.eq_def`, realized for the
+/// clique's first function under the equation options of `declName` by
+/// `mkUnfoldEq.doRealize`; its name.
+pub fn mk_unfold_eq(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    info: lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo,
+) -> Res<Name> {
+    use lean_types::lean::elab::pre_definition::structural::eqns::{EqnInfo, EqnInfoApi as _};
+    let name = slean_meta::eqns::mk_eq_like_name_for(&m.env(), info.decl_name(), "eq_def");
+    let first = match info.decl_names().iter().next() {
+        Some(n) => n.clone(),
+        None => {
+            crate::sym_m::lean_panic("Error: index out of bounds");
+            Name::anonymous()
+        }
+    };
+    // run by realizeConst, maybe elsewhere: its Lean values are captures (spec 003 FR13)
+    let caps = vec![
+        decl_name.clone().into_obj(),
+        info.into_obj(),
+        name.clone().into_obj(),
+    ];
+    let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        caps,
+        0,
+        |m, caps, _| {
+            let decl_name = Name::cast_ref(&caps[0]).clone();
+            let info = EqnInfo::cast_ref(&caps[1]).clone();
+            let name = Name::cast_ref(&caps[2]).clone();
+            slean_meta::eqns::with_eqn_options_ported(m, &decl_name, &|m| {
+                mk_unfold_eq_do_realize(m, &decl_name, &info, &name)
+            })
+            .map(|()| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+        },
+    );
+    slean_meta::realize::realize_const(m, first, name.clone(), act.into_obj())?;
+    Ok(name)
+}
+
+/// `mkUnfoldEq.doRealize name` (unhygienic): `declName xs = body` over the definition's
+/// parameters, proved by `mkProof` (not exported), its `defeq` attribute inferred.
+fn mk_unfold_eq_do_realize(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    info: &lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo,
+    name: &Name,
+) -> Res<()> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, TheoremVal,
+        TheoremValApi as _,
+    };
+    use lean_types::lean::elab::pre_definition::structural::eqns::EqnInfoApi as _;
+    crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
+        crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(
+            m,
+            info.value().clone(),
+            |m, xs, body| {
+                let us = lean_types::List::from_vec(
+                    info.level_params()
+                        .iter()
+                        .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+                        .collect(),
+                );
+                let lhs = mk_app_n(Expr::r#const(decl_name.clone(), us), xs);
+                let ty = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, body)?;
+                let value =
+                    slean_meta::imports::without_exporting(m, |m| mk_proof(m, decl_name, &ty))?;
+                let ty =
+                    crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, ty)?;
+                let ty = lean_calls::lean::meta::let_to_have::let_to_have(m, ty)?;
+                let value = mk_lambda_fvars(m, xs, value)?;
+                let decl = Declaration::thm_decl(TheoremVal::mk(
+                    ConstantVal::mk(name.clone(), info.level_params().clone(), ty),
+                    value,
+                    lean_types::List::cons(name.clone(), lean_types::List::nil()),
+                ));
+                slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;
+                lean_calls::lean::def_eq_attrib::infer_def_eq_attr(m, name.clone())?;
+                Ok(())
+            },
+        )
+    })
 }
 
 /// `getStructuralRecArgPosImp? declName`: the recursive argument's position.

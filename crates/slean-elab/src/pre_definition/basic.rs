@@ -399,7 +399,7 @@ pub fn add_pre_def_info(m: &mut TermM<'_>, pre_def: PreDefinition) -> Result<()>
 pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
     use slean_core::rt::CoreOps;
-    if !lean_calls::lean::core_m::is_diagnostics_enabled(m.inner_mut().inner_mut())? {
+    if !slean_env::core_m_ops::is_diagnostics_enabled(m.inner_mut().inner_mut())? {
         return Ok(());
     }
     let proof_size = num_objs(d.value().clone()).map_err(|e| io_err(m, e))?;

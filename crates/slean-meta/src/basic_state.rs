@@ -257,7 +257,7 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
         != lean_calls::lean::environment::tracked_gen(&restored)
         || env.decl_change_log().size() != restored.decl_change_log().size()
         || env.const_gen() != restored.const_gen();
-    lean_calls::lean::core_m::restore(m.core_mut(), b.core())?;
+    slean_env::core_m_ops::saved_state_restore(m.core_mut(), b.core())?;
     let recording = env.recording_const_gen().clone();
     m.core_mut().state().update(|s| {
         let e = lean_calls::lean::environment::raise_recording_const_gen(

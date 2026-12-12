@@ -7,6 +7,7 @@ lean_obj::import! {
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    fn f_l_lean_name_mkstr8(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr8";
     pap fn p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqSimpTheorem___lam__0___boxed" / 2;
     pap fn p_l_lean_meta_simp_dsimp_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_dsimp___boxed" / 9;
     pap fn p_l_lean_meta_simp_instmonadsimpsimpm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instMonadSimpSimpM___lam__0___boxed" / 9;
@@ -1147,6 +1148,229 @@ pub fn c_l_lean_meta_simpglobalconfig_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_meta_simpglobalconfig_closed_0();
         f_l_lean_meta_config_toconfigwithkey(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr`
+pub fn c_l_lean_parser_command_registersimpattr() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_parser_command_registersimpattr_closed_23());
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_0`
+pub fn c_l_lean_parser_command_registersimpattr_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_1`
+pub fn c_l_lean_parser_command_registersimpattr_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Meta")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_10`
+pub fn c_l_lean_parser_command_registersimpattr_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("optional")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_11`
+pub fn c_l_lean_parser_command_registersimpattr_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_10();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_12`
+pub fn c_l_lean_parser_command_registersimpattr_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("docComment")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_13`
+pub fn c_l_lean_parser_command_registersimpattr_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_12();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_14`
+pub fn c_l_lean_parser_command_registersimpattr_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_13();
+        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_15`
+pub fn c_l_lean_parser_command_registersimpattr_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_14();
+        let x_2 = c_l_lean_parser_command_registersimpattr_closed_11();
+        lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_16`
+pub fn c_l_lean_parser_command_registersimpattr_closed_16() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("register_simp_attr"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_17`
+pub fn c_l_lean_parser_command_registersimpattr_closed_17() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_16();
+        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_18`
+pub fn c_l_lean_parser_command_registersimpattr_closed_18() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_17();
+        let x_2 = c_l_lean_parser_command_registersimpattr_closed_15();
+        let x_3 = c_l_lean_parser_command_registersimpattr_closed_9();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_19`
+pub fn c_l_lean_parser_command_registersimpattr_closed_19() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ident")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_2`
+pub fn c_l_lean_parser_command_registersimpattr_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Simp")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_20`
+pub fn c_l_lean_parser_command_registersimpattr_closed_20() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_19();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_21`
+pub fn c_l_lean_parser_command_registersimpattr_closed_21() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_20();
+        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_22`
+pub fn c_l_lean_parser_command_registersimpattr_closed_22() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_21();
+        let x_2 = c_l_lean_parser_command_registersimpattr_closed_18();
+        let x_3 = c_l_lean_parser_command_registersimpattr_closed_9();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_23`
+pub fn c_l_lean_parser_command_registersimpattr_closed_23() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_22();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let x_3 = c_l_lean_parser_command_registersimpattr_closed_7();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_3`
+pub fn c_l_lean_parser_command_registersimpattr_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("_root_")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_4`
+pub fn c_l_lean_parser_command_registersimpattr_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_5`
+pub fn c_l_lean_parser_command_registersimpattr_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Command")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_6`
+pub fn c_l_lean_parser_command_registersimpattr_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("registerSimpAttr"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_7`
+pub fn c_l_lean_parser_command_registersimpattr_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_6();
+        let x_2 = c_l_lean_parser_command_registersimpattr_closed_5();
+        let x_3 = c_l_lean_parser_command_registersimpattr_closed_4();
+        let x_4 = c_l_lean_parser_command_registersimpattr_closed_3();
+        let x_5 = c_l_lean_parser_command_registersimpattr_closed_2();
+        let x_6 = c_l_lean_parser_command_registersimpattr_closed_1();
+        let x_7 = c_l_lean_parser_command_registersimpattr_closed_0();
+        f_l_lean_name_mkstr8(
+            x_7.clone(),
+            x_6.clone(),
+            x_5.clone(),
+            x_4.clone(),
+            x_7.clone(),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_8`
+pub fn c_l_lean_parser_command_registersimpattr_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.registerSimpAttr._closed_9`
+pub fn c_l_lean_parser_command_registersimpattr_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_parser_command_registersimpattr_closed_8();
+        f_l_lean_name_mkstr1(x_1.clone())
     });
     V.get().clone()
 }

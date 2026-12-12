@@ -1282,6 +1282,11 @@ Lean.Widget.Types = module
 Lean.LibrarySuggestions.Default = module
 
 Lean.Server.Test = module
+# elab-do: the server's reference-finding test declarations (the link-check's Server.Test symbols)
+Lean.Server.Test.Refs.test7 = server::test::refs::test7
+Lean.Server.Test.Refs.test8 = server::test::refs::test8
+Lean.Server.Test.Refs.test9 = server::test::refs::test9
+Lean.Server.Test.Refs.test10 = server::test::refs::test10
 Lean.IR.EmitLLVM.instToStringRefcountKind._lam_0 = options_startup::inst_to_string_refcount_kind_lam_0
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.initFn._@.Lean.Server.Rpc.Deriving.198155338._hygCtx._hyg.2 = server_startup::init_fn_rpc_encodable_deriving
 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.925824488._hygCtx._hyg.2 = server_startup::init_fn_module_registry

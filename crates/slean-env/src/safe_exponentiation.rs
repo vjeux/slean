@@ -21,11 +21,7 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
     let opt = lean_calls::lean::util::safe_exponentiation::THRESHOLD
         .get()
         .clone();
-    let threshold: Nat = lean_calls::lean::core_m::get_recorded_option(
-        m,
-        lean_calls::lean::data::kv_map::INST_VALUE_NAT.get().clone(),
-        opt,
-    )?;
+    let threshold: Nat = crate::core_m_ops::get_recorded_option_nat(m, &opt)?;
     if n <= threshold {
         return Ok(true);
     }

@@ -787,10 +787,12 @@ lean_obj::import! {
         "l_Lean_mkMapDeclarationExtension___redArg___lam__4___boxed" / 2;
     pap fn mmde_add_imported_lam_pap(empty: Obj) -> Closure =
         "l_Lean_mkMapDeclarationExtension___redArg___lam__5___boxed" / 4;
-    // The descriptor's default `statsFn` (`fun _ => .nil`), the `deriving Inhabited` default's
-    // lambda that Lean's compiled code shares.
+    // The descriptor's default `statsFn` (`fun _ => .nil`), as compiled: the `deriving
+    // Inhabited` default's lambda, which Lean's compiled code shares. The ported lambda of the
+    // same body (`TagDeclarationExtension`'s `Inhabited`) stands in for it: the derived
+    // instance's own lambda has no Rust (spec 002 FR17).
     pap fn mmde_stats_pap() -> Closure =
-        "l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__3___boxed" / 1;
+        "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__3___boxed" / 1;
 }
 
 /// `mkMapDeclarationExtension name asyncMode logWrites exportEntriesFn`: a persistent extension
@@ -831,4 +833,41 @@ pub fn mk_map_declaration_extension(
         d,
     )?;
     Ok(lean_types::lean::env_extension::MapDeclarationExtension::from_obj(ext.into_obj()))
+}
+
+// ----- `instance : Inhabited TagDeclarationExtension` (src/Lean/EnvExtension.lean) -----
+// `inferInstanceAs (Inhabited (SimplePersistentEnvExtension Name NameSet))`: the default
+// descriptor's functions (compiled as `instInhabited._aux_1`'s lambdas), which its generated
+// constant paps.
+
+/// `_lam_0`, the default `addImportedFn`: `throw default` (``IO.userError "(`Inhabited.default`
+/// for `IO.Error`)"``).
+pub fn tde_inhabited_lam_0(_a: &Obj, _b: &Obj) -> Obj {
+    use lean_types::init::system::io_error::{Error, ErrorApi as _};
+    lean_obj::closure::est_out(Err(Error::user_error(lean_obj::LString::new(
+        "(`Inhabited.default` for `IO.Error`)",
+    ))
+    .into_obj()))
+}
+
+/// `_lam_1`, the default `addEntryFn`: `fun s _ => s`.
+pub fn tde_inhabited_lam_1(s: &Obj, _e: &Obj) -> Obj {
+    s.clone()
+}
+
+/// `_lam_2`, the default `exportEntriesFn`: the empty `OLeanEntries`.
+pub fn tde_inhabited_lam_2(_env: &Obj, _s: &Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    OLeanEntries::<Obj>::mk(
+        LArray::<Obj>::new().into_obj(),
+        LArray::<Obj>::new().into_obj(),
+        LArray::<Obj>::new().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `_lam_3`, the default `statsFn`: `fun _ => .nil`.
+pub fn tde_inhabited_lam_3(_s: &Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    Format::nil().into_obj()
 }
