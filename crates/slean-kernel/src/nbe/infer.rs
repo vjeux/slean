@@ -325,42 +325,89 @@ impl Vk<'_> {
         }
         args.reverse();
         let mut ft = self.infer(f, env, sub, infer_only)?;
-        for &a in &args {
-            let an = self.ex(a);
+        let mut i = 0;
+        while i < args.len() {
             let p = self.ensure_pi(ft)?;
-            if !infer_only {
-                let d = V(self.node(p).d);
-                if an.kind() == ExprKind::Lam && self.node(d).tag == Tag::Pi {
-                    if !self.check_lam(a, env, sub, d)? {
-                        return reject("application type mismatch");
-                    }
-                } else {
-                    let at = self.infer_node(a, an, env, sub, false)?;
-                    // Equal values need neither the comparison nor its mode.
-                    if at != d {
-                        if !self.is_eager_reduce(an) {
-                            if !self.def_eq(at, d)? {
-                                return reject("application type mismatch");
-                            }
-                        } else {
-                            let saved = std::mem::replace(&mut self.eager, true);
-                            let r = self.def_eq(at, d);
-                            self.eager = saved;
-                            if !r? {
-                                return reject("application type mismatch");
-                            }
-                        }
-                    }
+            let pn = self.node(p);
+            if pn.tag != Tag::Pi {
+                // The type of a lambda: its codomain is inferred, one argument at a time.
+                let a = args[i];
+                let an = self.ex(a);
+                if !infer_only {
+                    self.check_arg(a, an, env, sub, V(pn.d))?;
                 }
+                let x = if self.uses_arg(p) {
+                    self.eval_node(a, an, env, sub)?
+                } else {
+                    self.w.dummy
+                };
+                ft = self.inst(p, x)?;
+                i += 1;
+                continue;
             }
-            let x = if self.uses_arg(p) {
-                self.eval_node(a, an, env, sub)?
-            } else {
-                self.w.dummy
-            };
-            ft = self.inst(p, x)?;
+            // A Pi closure: walk the chain of Pi terms under it as (term, environment)
+            // pairs, evaluating each domain where the argument is checked, and make a value
+            // only for the type after the last argument (or where the chain stops being
+            // Pi terms). Each closure the walk skips would have been made only to be
+            // instantiated at once; the domains and the result are the values the closures
+            // would give (the same terms in environments that agree on every variable they
+            // read).
+            let (mut t, mut tenv, s) = (ExprId(pn.a), EnvId(pn.b), Sub(pn.c));
+            let mut d = V(pn.d);
+            loop {
+                let a = args[i];
+                let an = self.ex(a);
+                if !infer_only {
+                    self.check_arg(a, an, env, sub, d)?;
+                }
+                let body = self.ex(t).binder_body();
+                let bn = self.ex(body);
+                let x = if bn.loose_bvar_range() > 0 {
+                    self.eval_node(a, an, env, sub)?
+                } else {
+                    self.w.dummy
+                };
+                tenv = self.push(tenv, x);
+                i += 1;
+                if i < args.len() && bn.kind() == ExprKind::Pi {
+                    t = body;
+                    d = self.eval(bn.binder_type(), tenv, s)?;
+                    continue;
+                }
+                ft = self.eval_node(body, bn, tenv, s)?;
+                break;
+            }
         }
         Ok(ft)
+    }
+
+    /// Checks argument `a` (node `an`, in `env`) against the domain `d` of the function's
+    /// type (`infer_app` in check mode).
+    #[inline(always)]
+    fn check_arg(&mut self, a: ExprId, an: &ExprNode, env: EnvId, sub: Sub, d: V) -> R<()> {
+        if an.kind() == ExprKind::Lam && self.node(d).tag == Tag::Pi {
+            if !self.check_lam(a, env, sub, d)? {
+                return reject("application type mismatch");
+            }
+            return Ok(());
+        }
+        let at = self.infer_node(a, an, env, sub, false)?;
+        // Equal values need neither the comparison nor its mode.
+        if at != d {
+            if !self.is_eager_reduce(an) {
+                if !self.def_eq(at, d)? {
+                    return reject("application type mismatch");
+                }
+            } else {
+                let saved = std::mem::replace(&mut self.eager, true);
+                let r = self.def_eq(at, d);
+                self.eager = saved;
+                if !r? {
+                    return reject("application type mismatch");
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Whether `n` is `eagerReduce _ _`.
@@ -394,22 +441,41 @@ impl Vk<'_> {
         mut want: V,
         opened: &mut smallvec::SmallVec<[V; 8]>,
     ) -> R<bool> {
-        while let ExprView::Lam(_, t, b, _) = self.ex(e).view() {
+        while self.ex(e).kind() == ExprKind::Lam {
             let wn = self.node(want);
             if wn.tag != Tag::Pi {
                 break;
             }
-            let s = self.infer(t, env, sub, false)?;
-            self.ensure_sort(s)?;
-            let d = self.eval(t, env, sub)?;
-            if !self.def_eq(d, V(wn.d))? {
-                return Ok(false);
+            // Walk the expected type's chain of Pi terms as (term, environment) pairs beside
+            // the lambda's binders, as `infer_app` does, making a value only for what is left
+            // after the last binder.
+            let (mut wt, mut wenv, ws) = (ExprId(wn.a), EnvId(wn.b), Sub(wn.c));
+            let mut wd = V(wn.d);
+            loop {
+                let ExprView::Lam(_, t, b, _) = self.ex(e).view() else {
+                    unreachable!("a lambda")
+                };
+                let s = self.infer(t, env, sub, false)?;
+                self.ensure_sort(s)?;
+                let d = self.eval(t, env, sub)?;
+                if !self.def_eq(d, wd)? {
+                    return Ok(false);
+                }
+                let x = self.open_local(d, V::NONE);
+                opened.push(x);
+                env = self.push(env, x);
+                wenv = self.push(wenv, x);
+                e = b;
+                let wbody = self.ex(wt).binder_body();
+                let wbn = self.ex(wbody);
+                if wbn.kind() == ExprKind::Pi && self.ex(e).kind() == ExprKind::Lam {
+                    wt = wbody;
+                    wd = self.eval(wbn.binder_type(), wenv, ws)?;
+                    continue;
+                }
+                want = self.eval_node(wbody, wbn, wenv, ws)?;
+                break;
             }
-            let x = self.open_local(d, V::NONE);
-            opened.push(x);
-            env = self.push(env, x);
-            want = self.inst(want, x)?;
-            e = b;
         }
         let bt = self.infer(e, env, sub, false)?;
         self.def_eq(bt, want)
@@ -507,21 +573,54 @@ impl Vk<'_> {
                 self.proj_type(NameId(n.a), n.b, x, xt)?
             }
             Tag::App => {
-                let mut t = self.type_of(V(n.a))?;
-                for i in 0..n.c {
-                    let p = self.ensure_pi(t)?;
-                    let x = if self.uses_arg(p) {
-                        self.spine[(n.b + i) as usize]
-                    } else {
-                        self.w.dummy
-                    };
-                    t = self.inst(p, x)?;
-                }
-                t
+                let t = self.type_of(V(n.a))?;
+                let args = self.args(v);
+                self.inst_args(t, &args)?
             }
         };
         self.memo_mut(v).ty = t;
         Ok(t)
+    }
+
+    /// The function type `ft` instantiated with the values `xs`, one after another (the type
+    /// of an application from the type of its head). Pi closures are walked as chains of Pi
+    /// terms, as in `infer_app`: only the type after the last argument is made a value, and
+    /// no domain is evaluated.
+    fn inst_args(&mut self, mut ft: V, xs: &[V]) -> R<V> {
+        let mut i = 0;
+        while i < xs.len() {
+            let p = self.ensure_pi(ft)?;
+            let pn = self.node(p);
+            if pn.tag != Tag::Pi {
+                let x = if self.uses_arg(p) {
+                    xs[i]
+                } else {
+                    self.w.dummy
+                };
+                ft = self.inst(p, x)?;
+                i += 1;
+                continue;
+            }
+            let (mut t, mut tenv, s) = (ExprId(pn.a), EnvId(pn.b), Sub(pn.c));
+            loop {
+                let body = self.ex(t).binder_body();
+                let bn = self.ex(body);
+                let x = if bn.loose_bvar_range() > 0 {
+                    xs[i]
+                } else {
+                    self.w.dummy
+                };
+                tenv = self.push(tenv, x);
+                i += 1;
+                if i < xs.len() && bn.kind() == ExprKind::Pi {
+                    t = body;
+                    continue;
+                }
+                ft = self.eval_node(body, bn, tenv, s)?;
+                break;
+            }
+        }
+        Ok(ft)
     }
 
     /// The type of the projection `s.i x`, where `x` has type `xt` (Lean's `infer_proj`).
