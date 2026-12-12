@@ -42,3 +42,12 @@ pub fn short_circuit_run(m: &mut PreProcessM<'_>, pre: Obj) -> Res<bool> {
 pub fn entry_short_circuit_run(m: &mut PreProcessM<'_>, pre: Obj) -> Res<Obj> {
     Ok(Obj::boxed(short_circuit_run(m, pre)? as usize))
 }
+
+/// `shortCircuitPass._lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.
+pub fn short_circuit_pass_lam_0(
+    _m: &mut lean_types::monad::SimpM<'_>,
+    _e: &lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
+    Ok(lean_obj::Value::into_obj(SResult::rfl(false, false)))
+}

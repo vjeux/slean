@@ -170,3 +170,20 @@ pub fn entry_embedded_constraint_body(
 ) -> Res<lean_obj::Obj> {
     Ok(lean_obj::Obj::boxed(embedded_constraint_body(m)? as usize))
 }
+
+/// `embeddedConstraintPass._lam_1 f` (src/Lean/Meta/Tactic/BVDecide/Normalize/EmbeddedConstraint.lean):
+/// `f` (the pass body's closure) in the target goal's context.
+pub fn entry_embedded_constraint_run(
+    m: &mut lean_types::monad::PreProcessM<'_>,
+    f: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    let g = m.with_state(|s| {
+        use lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessStateApi as _;
+        super::basic::target_mvar_id(s.target())
+    });
+    super::basic::with_mvar_context(m, &g, |m| {
+        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f.clone())
+            .call(m, vec![])
+            .map_err(Exception::from_obj)
+    })
+}
