@@ -322,6 +322,13 @@ pub(crate) fn prim_more(
                 r(v)?
             ))
         })(),
+        ("Array.propagateMark", [_, _, xs, ys]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::array_propagate_mark({}, {}.clone())",
+                r(xs)?,
+                r(ys)?
+            ))
+        })(),
         ("Array.swap", [_, a, i, j, _, _]) => (|| {
             Ok(format!(
                 "lean_obj::lean_h::array_fswap({}.clone(), {}, {})",

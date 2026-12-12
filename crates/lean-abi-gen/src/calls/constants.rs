@@ -570,6 +570,18 @@ impl Tr<'_> {
                 // spec 016 FR53: a closure application (`lean_apply_n`), the arguments owned.
                 Expr::Ap(f, args) => {
                     let call: Vec<String> = args.iter().map(|a| arg(a, types, false)).collect();
+                    // spec 016 FR53: one to four arguments go through `lean_apply_1..4` (no
+                    // argument vector; the start-up lambdas apply closures ~300k times).
+                    let fr53 = self.func.is_some() || self.fr53;
+                    if fr53 && (1..=4).contains(&call.len()) {
+                        let _ = writeln!(
+                            out,
+                            "        let {xn} = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_{f}).apply{}({});",
+                            call.len(),
+                            call.join(", ")
+                        );
+                        continue;
+                    }
                     let _ = writeln!(
                         out,
                         "        let {xn} = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_{f}).apply(vec![{}]);",
@@ -1507,7 +1519,7 @@ mod tests {
             "{code}"
         );
         assert!(
-            code.contains("cast_ref(&x_3).apply(vec![x_4.clone()])"),
+            code.contains("cast_ref(&x_3).apply1(x_4.clone())"),
             "{code}"
         );
         assert!(code.contains("return x_6;"), "{code}");
