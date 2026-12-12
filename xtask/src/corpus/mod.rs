@@ -177,9 +177,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             if a.recompare {
                 // The verdicts again from the recorded runs, with the current comparison rules.
                 for p in r.packages.iter_mut().filter(|p| !p.slean.is_empty()) {
-                    let (v, problems) = judge(&p.reference, &p.slean);
+                    let (v, problems, notes) = judge(&p.reference, &p.slean);
                     p.verdict = v;
                     p.problems = problems;
+                    p.notes.retain(|n| !n.contains("heartbeat counts"));
+                    p.notes.extend(notes);
                 }
                 if let Some(dir) = f.parent() {
                     write_report(&r, dir)?;
@@ -620,9 +622,10 @@ fn run_package(
         res.verdict = Verdict::ReferenceOnly;
         return res;
     };
-    let (verdict, problems) = judge(&res.reference, &res.slean);
+    let (verdict, problems, notes) = judge(&res.reference, &res.slean);
     res.verdict = verdict;
     res.problems = problems;
+    res.notes.extend(notes);
     if res.verdict == Verdict::Differs {
         res.olean_diffs = olean_diffs(cache, reference, &prepared, &r0, &s0);
     }
@@ -761,10 +764,17 @@ fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
 
 /// A package's verdict and problems from its runs (FR3–FR5, FR9): the first rounds compared, the
 /// no-op rebuilds compared, and every later round checked against its side's first.
-pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>) {
+pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>, Vec<String>) {
     let (Some(r0), Some(s0)) = (reference.first(), slean.first()) else {
-        return (Verdict::ReferenceOnly, vec![]);
+        return (Verdict::ReferenceOnly, vec![], vec![]);
     };
+    let mut notes = vec![];
+    let hb = compare::heartbeat_only_blocks(&r0.log, &s0.log);
+    if hb > 0 {
+        notes.push(format!(
+            "{hb} job block(s) differ only in heartbeat counts (not compared: spec 001 FR5, DEC-4)"
+        ));
+    }
     let (verdict, mut problems) = compare::compare(
         &compare::Side {
             exit: r0.exit,
@@ -809,5 +819,5 @@ pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>)
     } else {
         Verdict::Differs
     };
-    (verdict, problems)
+    (verdict, problems, notes)
 }

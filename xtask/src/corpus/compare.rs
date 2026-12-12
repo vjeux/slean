@@ -352,10 +352,10 @@ pub fn compare(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
         }
         out
     };
-    let (br, bs) = (
-        only(&r.log.blocks, &s.log.blocks),
-        only(&s.log.blocks, &r.log.blocks),
-    );
+    // Heartbeat counts are not compared until the heartbeat phase (spec 001 FR5, DEC-4).
+    let masked = |v: &[String]| v.iter().map(|b| mask_heartbeats(b)).collect::<Vec<_>>();
+    let (mr, ms) = (masked(&r.log.blocks), masked(&s.log.blocks));
+    let (br, bs) = (only(&mr, &ms), only(&ms, &mr));
     let first_line = |b: &String| b.lines().take(3).collect::<Vec<_>>().join(" ⏎ ");
     for b in br.iter().take(max) {
         problems.push(format!("only the reference printed: {}", first_line(b)));
@@ -505,6 +505,27 @@ mod tests {
         );
         assert_eq!(compare(&s3, &s2, 5).0, Verdict::Identical);
         assert_eq!(compare(&s3, &s5, 5).0, Verdict::Differs);
+        // Heartbeat counts are not compared (spec 001 FR5, DEC-4).
+        let hb = |n: u32| {
+            normalize_log(
+                &format!(
+                    "ℹ [1/2] Built A\ninfo: A.lean:3:2: proof: {n} heartbeats\nBuild completed successfully (2 jobs).\n"
+                ),
+                &[],
+            )
+        };
+        let (h1, h2) = (hb(755), hb(422));
+        assert_eq!(
+            compare(
+                &side(Exit::Code(0), &h1, &o),
+                &side(Exit::Code(0), &h2, &o),
+                5
+            )
+            .0,
+            Verdict::Identical
+        );
+        assert_eq!(heartbeat_only_blocks(&h1, &h2), 1);
+        assert_eq!(heartbeat_only_blocks(&h1, &h1), 0);
     }
 
     /// spec 041 FR3: outputs are the files a build created, restamped or deleted; only traces
@@ -534,4 +555,44 @@ mod tests {
         assert_ne!(out["A.olean"], out_b["A.olean"]);
         let _ = std::fs::remove_dir_all(&d);
     }
+}
+
+/// spec 001 FR5 (DEC-4): heartbeat counts are not compared until the heartbeat phase, so the
+/// numbers of a line that mentions heartbeats are masked.
+pub fn mask_heartbeats(block: &str) -> String {
+    block
+        .lines()
+        .map(|l| {
+            if !l.to_ascii_lowercase().contains("heartbeat") {
+                return l.to_string();
+            }
+            let mut out = String::new();
+            let mut digits = false;
+            for c in l.chars() {
+                if c.is_ascii_digit() {
+                    if !digits {
+                        out.push('#');
+                    }
+                    digits = true;
+                } else {
+                    out.push(c);
+                    digits = false;
+                }
+            }
+            out
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The job blocks that differ between the logs only in heartbeat counts.
+pub fn heartbeat_only_blocks(r: &NormalizedLog, s: &NormalizedLog) -> usize {
+    let raw = r.blocks.iter().filter(|b| !s.blocks.contains(b)).count();
+    let ms: Vec<String> = s.blocks.iter().map(|b| mask_heartbeats(b)).collect();
+    let masked = r
+        .blocks
+        .iter()
+        .filter(|b| !ms.contains(&mask_heartbeats(b)))
+        .count();
+    raw - masked
 }
