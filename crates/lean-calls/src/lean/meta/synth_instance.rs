@@ -18,8 +18,6 @@ lean_obj::import! {
     pub fn synth_instance_q(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, max_result_size_q1: lean_types::Option<lean_obj::Nat>) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_synthInstance_x3f"(r_type0, max_result_size_q1, m..4);
 }
 lean_obj::global! {
-    /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig`
-    pub static SYNTH_INSTANCE_CONFIG: lean_types::lean::meta::basic::Config = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_synthInstanceConfig";
     /// `Lean.Meta.synthInstance.maxSize`
     pub static MAX_SIZE: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_synthInstance_maxSize";
     /// `Lean.Meta.debug.synthInstance.checkCacheHits`
