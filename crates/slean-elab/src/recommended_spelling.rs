@@ -7,10 +7,13 @@ use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 
-lean_obj::import! {
-    /// `recordExtraModUseFromDecl declName isMeta` at `CommandElabM`.
-    fn record_extra_mod_use_from_decl(m: &mut CommandM<'_>, decl: Name, is_meta: bool) -> Result<Obj, Exception> =
-        "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_Command_elabSyntax_spec__7"(decl, is_meta, m..2);
+/// `recordExtraModUseFromDecl declName isMeta` at `CommandElabM` (syntax.rs's, through `liftCoreM`).
+fn record_extra_mod_use_from_decl(
+    m: &mut CommandM<'_>,
+    decl: Name,
+    is_meta: bool,
+) -> Result<Obj, Exception> {
+    crate::syntax::es_imports::record_extra_mod_use_from_decl(m, decl, is_meta)
 }
 
 static K_RECOMMENDED_SPELLING: LeanLazy<Name> =

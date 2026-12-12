@@ -340,12 +340,6 @@ pub fn mk_def_view_of_opaque(
 
 mod instance_imports {
     lean_obj::import! {
-        /// `liftMacroM x` at `CommandElabM`, as compiled `elabSyntax` specializes it.
-        pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Command_elabSyntax_spec__2___redArg"(x, m..2);
-        /// `addTrace cls msg` at `CommandElabM`.
-        pub fn add_trace(m: &mut lean_types::monad::CommandM<'_>, cls: lean_types::init::prelude::Name, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_addTrace___at___00Lean_Elab_Command_elabSyntax_spec__3"(cls, msg, m..2);
         /// `checkTraceOption.go inherited opts opt` (private).
         pub fn check_trace_option_go(inherited: &lean_obj::Obj, opts: &lean_types::lean::data::options::Options, opt: lean_types::init::prelude::Name) -> bool =
             "l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go";
@@ -357,6 +351,23 @@ mod instance_imports {
     lean_obj::global! {
         /// `Lean.inheritedTraceOptions : IO.Ref (Std.HashSet Name)`.
         pub static INHERITED_TRACE_OPTIONS: lean_obj::Obj = "l_Lean_inheritedTraceOptions";
+    }
+
+    type R = Result<lean_obj::Obj, lean_types::lean::exception::Exception>;
+
+    /// `liftMacroM x` at `CommandElabM`.
+    pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> R {
+        crate::util::lift_macro_m(m, &x)
+    }
+
+    /// `addTrace cls msg` at `CommandElabM`.
+    pub fn add_trace(
+        m: &mut lean_types::monad::CommandM<'_>,
+        cls: lean_types::init::prelude::Name,
+        msg: lean_types::lean::message::MessageData,
+    ) -> R {
+        crate::syntax::add_trace_cmd(m, &cls, msg)?;
+        Ok(lean_obj::Obj::boxed(0))
     }
 }
 

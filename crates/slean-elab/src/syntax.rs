@@ -1254,7 +1254,7 @@ pub mod pd_entries {
 // ---------------------------------------------------------------------------------------------
 // The `syntax` command (Syntax.lean: elabSyntax, elabSyntaxAux)
 
-mod es_imports {
+pub(crate) mod es_imports {
     lean_obj::import! {
         /// `checkTraceOption.go inherited opts opt` (private).
         pub fn check_trace_option_go(inherited: &lean_obj::Obj, opts: &lean_types::lean::data::options::Options, opt: lean_types::init::prelude::Name) -> bool =
