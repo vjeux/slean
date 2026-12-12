@@ -158,6 +158,8 @@ pub struct Bisect<'a> {
     pub last_failure: std::sync::Mutex<Option<String>>,
     /// Where the SLEAN_RUST_CHECK logs are kept (`<module>-<culprit>.jsonl`), if anywhere.
     pub keep_check_logs: Option<PathBuf>,
+    /// How long one compilation may run.
+    pub compile_timeout: Duration,
 }
 
 impl Bisect<'_> {
@@ -199,13 +201,12 @@ impl Bisect<'_> {
             &[("LEAN_PATH".to_string(), c.lean_path.clone())],
             &own,
             None,
-            Duration::from_secs(3600),
+            self.compile_timeout,
         );
         let log = dir.join("log.txt");
         let o = process::run(&spec, &log)?;
-        if o.exit == Exit::Timeout {
-            return Err(format!("{}: timed out", c.module));
-        }
+        // A compilation that times out or fails differs from the reference's (its outputs are
+        // missing): a configuration that hangs is not one that restores the reference's outputs.
         if o.exit != Exit::Code(0) {
             // Kept for `failure`: the end of what the compiler printed.
             let text = std::fs::read_to_string(&log).unwrap_or_default();
