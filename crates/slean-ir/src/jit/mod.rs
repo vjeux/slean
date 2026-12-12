@@ -206,16 +206,19 @@ fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<(usize, 
     let addr: HashMap<Name, usize> = compiled.into_iter().collect();
     let mut n_compiled = 0;
     for n in &names {
-        if n.last_str() == Some("_boxed") {
-            continue;
-        }
         let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
             continue;
         };
-        let boxed = addr.get(&n.str("_boxed")).copied();
+        // A boxed wrapper's own entry takes and returns objects: the interpreter runs it so
+        // (stub closures run the boxed version of a function).
+        let boxed = if is_boxed_name(n) {
+            None
+        } else {
+            n_compiled += 1;
+            addr.get(&n.str("_boxed")).copied()
+        };
         let _ = c.jit.set(Some(crate::code::JitCode { unboxed, boxed }));
         publish_entry(&c, unboxed);
-        n_compiled += 1;
     }
     // The compiled code lives as long as the process.
     static LIVE: std::sync::Mutex<Vec<Jit>> = std::sync::Mutex::new(Vec::new());

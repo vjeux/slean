@@ -103,16 +103,14 @@ fn jit_pile_hot() {
     pile("jit", &["--hot"], 1);
 }
 
-/// spec 015 FR10: a batch compiles the hot function and only the callees the interpreter ran:
-/// `tests/jit/cold_callee.lean`'s `f` is compiled alone (it never called `g` before it got hot),
-/// and `g` later in a batch of its own, with the program's output unchanged.
-#[test]
-fn jit_compiles_hot_code_only() {
+/// Runs `tests/jit/<file>` with `SLEAN_JIT=1` and the threshold `threshold`: its outcome, and the
+/// lines of its JIT log.
+fn run_jit_logged(file: &str, threshold: u32) -> (Outcome, String) {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("jit");
-    let tmp = std::env::temp_dir().join(format!("slean-ir-hot-only-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("slean-ir-jit-log-{}-{file}", std::process::id()));
     std::fs::create_dir_all(&tmp).unwrap();
     let log = tmp.join("jit.log");
     let tools = Tools {
@@ -123,7 +121,7 @@ fn jit_compiles_hot_code_only() {
         aot: false,
         run_env: vec![
             ("SLEAN_JIT".to_string(), "1".to_string()),
-            ("SLEAN_JIT_THRESHOLD".to_string(), "64".to_string()),
+            ("SLEAN_JIT_THRESHOLD".to_string(), threshold.to_string()),
             (
                 "SLEAN_JIT_LOG".to_string(),
                 log.to_string_lossy().into_owned(),
@@ -132,18 +130,28 @@ fn jit_compiles_hot_code_only() {
         tmp: tmp.clone(),
         timeout: Duration::from_secs(300),
     };
-    let outcome = slean_ir::harness::run_test(&dir, "cold_callee.lean", &tools);
+    let outcome = slean_ir::harness::run_test(&dir, file, &tools);
     let text = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_dir_all(&tmp);
+    (outcome, text)
+}
+
+/// The index of the line of `log` for the batch compiled because `f` got hot.
+fn batch_of(log: &str, f: &str) -> usize {
+    log.lines()
+        .position(|l| l.starts_with(&format!("slean-ir jit: {f} (")))
+        .unwrap_or_else(|| panic!("no batch for {f}:\n{log}"))
+}
+
+/// spec 015 FR10: a batch compiles the hot function and only the callees the interpreter ran:
+/// `tests/jit/cold_callee.lean`'s `f` is compiled alone (it never called `g` before it got hot),
+/// and `g` later in a batch of its own, with the program's output unchanged.
+#[test]
+fn jit_compiles_hot_code_only() {
+    let (outcome, text) = run_jit_logged("cold_callee.lean", 64);
     assert_eq!(outcome, Outcome::Pass, "{text}");
     let lines: Vec<&str> = text.lines().collect();
-    let batch = |f: &str| {
-        lines
-            .iter()
-            .position(|l| l.starts_with(&format!("slean-ir jit: {f} (")))
-            .unwrap_or_else(|| panic!("no batch for {f}:\n{text}"))
-    };
-    let (f, g) = (batch("f"), batch("g"));
+    let (f, g) = (batch_of(&text, "f"), batch_of(&text, "g"));
     assert!(f < g, "f must be compiled before g:\n{text}");
     for i in [f, g] {
         assert!(
@@ -152,4 +160,14 @@ fn jit_compiles_hot_code_only() {
             lines[i]
         );
     }
+}
+
+/// spec 015 FR12: loop iterations count as runs: `tests/jit/hot_loop.lean`'s `loop`, called once,
+/// is compiled while it runs 10,000 iterations at the default threshold, and the loop finishes in
+/// its native code with the output unchanged.
+#[test]
+fn jit_compiles_hot_loops() {
+    let (outcome, text) = run_jit_logged("hot_loop.lean", 1024);
+    assert_eq!(outcome, Outcome::Pass, "{text}");
+    batch_of(&text, "loop");
 }

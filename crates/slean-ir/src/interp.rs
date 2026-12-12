@@ -363,15 +363,16 @@ mod reuse_tests {
     }
 }
 
-/// Interpreted calls of a function before it is compiled just in time (`SLEAN_JIT_THRESHOLD`,
-/// default 64).
+/// Runs (interpreted calls and loop iterations) of a function before it is compiled just in time
+/// (`SLEAN_JIT_THRESHOLD`, default 1024: a function compiled after fewer runs rarely runs long
+/// enough to win back its compilation, spec 015 FR12).
 fn jit_threshold() -> u32 {
     static T: OnceLock<u32> = OnceLock::new();
     *T.get_or_init(|| {
         std::env::var("SLEAN_JIT_THRESHOLD")
             .ok()
             .and_then(|s| s.parse().ok())
-            .unwrap_or(64)
+            .unwrap_or(1024)
             .max(1)
     })
 }
@@ -889,6 +890,17 @@ impl Interp {
                     let st = self.st();
                     st.stack.copy_within(top..top + ys.len(), bp);
                     st.stack.truncate(top);
+                    if jit_enabled() {
+                        // A loop iteration counts as a run (spec 015 FR12); once the function is
+                        // compiled, the loop goes on in its native code: a tail call returns the
+                        // callee's result.
+                        self.note_run(code);
+                        if let Some(nat) = jit_native(code) {
+                            let n = code.params.len();
+                            return self
+                                .call_native(code.id, code, nat, n, |i| self.get(bp, i as u32));
+                        }
+                    }
                     b = &body.entry;
                     self.check_system();
                 }
@@ -1158,34 +1170,7 @@ impl Interp {
     fn call_with(&self, f: FnId, n: usize, arg: impl Fn(usize) -> u64) -> u64 {
         let (code, native) = self.slot(f);
         if let Some(nat) = native {
-            // SAFETY: boxed-ABI call with arguments of the declared types.
-            unsafe {
-                let mut buf = ArgBuf::new(n);
-                let args = buf.slice();
-                for (i, p) in code.params.iter().enumerate().take(n) {
-                    if p.unsupported {
-                        throw(UNSUPPORTED_TYPE);
-                    }
-                    let o = box_t(arg(i), p.ty);
-                    if nat.boxed && p.borrow {
-                        // The boxed wrapper owns all of its parameters and decrements originally
-                        // borrowed ones after the call.
-                        abi::lean_inc(o);
-                    }
-                    args[i] = o;
-                }
-                self.push_frame(f);
-                let o = curry(nat.addr, args);
-                self.pop_frame();
-                if code.ret.is_scalar() {
-                    // This unboxing is not in the IR: consume the box.
-                    let r = unbox_t(o, code.ret);
-                    abi::lean_dec(o);
-                    r
-                } else {
-                    o as u64
-                }
-            }
+            self.call_native(f, code, nat, n, arg)
         } else {
             if code.is_extern {
                 let (mangled, boxed) = self.env.native_names(&code.name);
@@ -1204,10 +1189,52 @@ impl Interp {
         }
     }
 
-    /// Runs `code` in a new frame at `new_bp` whose parameters were pushed.
-    fn invoke(&self, code: &Code, new_bp: usize) -> u64 {
-        if jit_enabled()
-            && code.jit.get().is_none()
+    /// A saturated call of `f`, whose code is `code`, through its native code `nat` (the boxed
+    /// ABI), with `n` arguments, the `i`-th being the slot value `arg(i)` (borrowed parameters
+    /// borrowed, owned ones consumed).
+    #[inline]
+    fn call_native(
+        &self,
+        f: FnId,
+        code: &Code,
+        nat: Native,
+        n: usize,
+        arg: impl Fn(usize) -> u64,
+    ) -> u64 {
+        // SAFETY: boxed-ABI call with arguments of the declared types.
+        unsafe {
+            let mut buf = ArgBuf::new(n);
+            let args = buf.slice();
+            for (i, p) in code.params.iter().enumerate().take(n) {
+                if p.unsupported {
+                    throw(UNSUPPORTED_TYPE);
+                }
+                let o = box_t(arg(i), p.ty);
+                if nat.boxed && p.borrow {
+                    // The boxed wrapper owns all of its parameters and decrements originally
+                    // borrowed ones after the call.
+                    abi::lean_inc(o);
+                }
+                args[i] = o;
+            }
+            self.push_frame(f);
+            let o = curry(nat.addr, args);
+            self.pop_frame();
+            if code.ret.is_scalar() {
+                // This unboxing is not in the IR: consume the box.
+                let r = unbox_t(o, code.ret);
+                abi::lean_dec(o);
+                r
+            } else {
+                o as u64
+            }
+        }
+    }
+
+    /// Counts a run of `code`, a call or a loop iteration, and compiles it with the interpreted
+    /// code it calls once it ran [`jit_threshold`] times (`SLEAN_JIT=1`, spec 015 FR12).
+    fn note_run(&self, code: &Code) {
+        if code.jit.get().is_none()
             && code
                 .calls
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -1222,6 +1249,30 @@ impl Interp {
                 {
                     s.native = Some(n);
                 }
+            }
+        }
+    }
+
+    /// Runs `code` in a new frame at `new_bp` whose parameters were pushed: its native code
+    /// once it was compiled just in time (a stub closure, or a slot resolved before), else its
+    /// body.
+    fn invoke(&self, code: &Code, new_bp: usize) -> u64 {
+        if jit_enabled() {
+            self.note_run(code);
+            if let Some(nat) = jit_native(code) {
+                let n = code.params.len();
+                let mut vals = [0u64; abi::LEAN_CLOSURE_MAX_ARGS];
+                let heap: Vec<u64>;
+                let st = self.st();
+                let args: &[u64] = if n <= vals.len() {
+                    vals[..n].copy_from_slice(&st.stack[new_bp..new_bp + n]);
+                    &vals[..n]
+                } else {
+                    heap = st.stack[new_bp..new_bp + n].to_vec();
+                    &heap
+                };
+                st.stack.truncate(new_bp);
+                return self.call_native(code.id, code, nat, n, |i| args[i]);
             }
         }
         let frame = code.body().map_or(0, |b| b.frame as usize);

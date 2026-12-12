@@ -11,7 +11,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 ## Terms
 
 - **Interpreter mode**: the default; slean-ir interprets IR bodies and calls native code for compiled declarations.
-- **JIT**: `SLEAN_JIT=1`; hot declarations are compiled with Cranelift (`SLEAN_JIT_THRESHOLD` calls, default as documented in slean-ir).
+- **JIT**: `SLEAN_JIT=1`; hot declarations are compiled with Cranelift (FR12: `SLEAN_JIT_THRESHOLD` runs, default 1024).
 - **AOT library**: a shared library of compiled modules built by slean-build, loaded by default (`SLEAN_AOT=0` turns it off).
 
 ## Requirements
@@ -27,6 +27,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 - **FR9 — One interpreter per environment and thread.** A top-level evaluation (no interpreter active on the thread) on the environment the thread's previous top-level evaluation ran on (the same environment and options objects, `is_eqp` in C++) MUST reuse that evaluation's interpreter, its decoded code and constant cache included; on another environment it MUST get a new interpreter, and the reused one is dropped. While it waits, the reused interpreter MUST hold references to its environment's objects, so they stay alive and no other environment can take their identity. Results stay FR1's: Lean's C++ interpreter makes one interpreter per top-level evaluation, so an import that runs each module's interpreted `[init]` declarations decoded and evaluated their IR again at every call.
 - **FR10 — The JIT compiles hot code only.** A JIT batch MUST compile only the function that reached the threshold and, transitively, the functions it calls that the interpreter has run; a function the interpreter never ran stays out of the batch. Compiled code MUST call such a function through the interpreter until the function is compiled in turn, and its native code from then on.
 - **FR11 — Compilation cost.** Release builds MUST compile without Cranelift's IR verifier, which checks code without changing it (debug builds, and so the tests, and `SLEAN_CRANELIFT_VERIFY=1` run it). The JIT MUST compile without Cranelift's optimizations, whose cost a process pays again for every function it compiles; object code (AOT libraries, compiled once) keeps them.
+- **FR12 — What counts as hot.** A function MUST be compiled once it ran `SLEAN_JIT_THRESHOLD` times (default 1024) in the interpreter, a run being an interpreted call or an iteration of its loop (a self tail call). Once a function is compiled, the interpreter MUST run its native code wherever it would run its body: a call through a stub closure or a slot resolved before the compilation, and the rest of a loop under way (a self tail call returns the native call's result).
 
 ## Verification plan
 
@@ -43,6 +44,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR9 | slean-ir `interp::reuse_tests::top_level_calls_on_one_environment_share_an_interpreter`; `oracle lean-tests`; `oracle mathlib-modules --canary` | unit, integration, corpus |
 | FR10 | slean-ir `jit_compiles_hot_code_only`; `jit_pile_hot` and `compile_pile_hot` (every function compiled at its first interpreted call, before its callees ran) | integration |
 | FR11 | slean-ir `jit::settings_tests::verifier_only_when_asked_and_jit_code_unoptimized`; instructions with `SLEAN_JIT=1` before and after (commit of record) | unit, benchmark |
+| FR12 | slean-ir `jit_compiles_hot_loops`; `jit_pile_hot` and `compile_pile_hot` (stub closures and loops switch to native code at their first run); Mathlib canary CPU with `SLEAN_JIT=1` against without (commit of record) | integration, corpus |
 
 ## Decision log
 

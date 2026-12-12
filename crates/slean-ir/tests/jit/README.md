@@ -13,6 +13,8 @@ are `lean --run X.lean` of Lean v4.36.0 (stdout and stderr together). A test wit
 - `cold_callee.lean`: a function compiled just in time before it ever called its callee, which
   the JIT leaves out of the batch and compiles later on its own (spec 015 FR10;
   `jit_compiles_hot_code_only` checks the JIT log).
+- `hot_loop.lean`: a loop called once gets hot by its iterations, is compiled while it runs and
+  finishes in native code (spec 015 FR12; `jit_compiles_hot_loops` checks the JIT log).
 
 Neither runs with `--aot` here: object code raises the interpreter's error (`slean_ir_throw`),
 which then unwinds through the C++ frames of the reference toolchain's `libleanshared.so`
