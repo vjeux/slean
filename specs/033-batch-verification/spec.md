@@ -19,6 +19,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 - **FR7 — Wall-clock limit.** With `--timeout-ms T`, a file still running T ms after it started MUST fail with a `timeout` error: its worker is stopped, and the worker's other unfinished files run again as in FR6 (a stopped worker's files are not crash suspects). Without it, files are limited by heartbeats (the `maxHeartbeats` option), as in `lean`.
 - **FR8 — Axioms.** Each result MUST list in `axioms` the axioms the file's declarations depend on beyond `propext`, `Classical.choice` and `Quot.sound` (`sorryAx` being the `sorry` verdict): an `axiom` the file declares, the axiom `native_decide` adds for its result (`<decl>._native.native_decide.ax_…`). `lean <file>` accepts such files, and so does `ok` by default (FR5); with `--forbid-axioms`, a file with any is not `ok`.
 - **FR9 — Kernel replay.** With `--kernel-replay`, the constants a file added MUST be replayed through the kernel from the imported environment (`Lean.Kernel.Environment.replay`, what `leanchecker` runs), whatever options or metaprograms added them, and a file whose replay fails is not `ok`: `set_option debug.skipKernelTC true` with a metaprogram's `addDecl` proves `False` with no error, no `sorry` and no axiom, which `lean <file>` accepts. `--strict` is `--forbid-axioms` and `--kernel-replay`.
+- **FR10 — Hidden `sorry`.** A file without errors whose declarations depend on `sorryAx` with no `declaration uses sorry` warning MUST be reported with `sorry` and an error, and so not `ok`: `#guard_msgs (drop all) in` around a failed proof drops its error (the elaborator adds the declaration with `sorry`), and a later theorem using it draws no warning, so `lean <file>` reports nothing. A dependency on a `sorry` in an imported module counts too.
 
 ## Verification plan
 
@@ -33,6 +34,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 | FR7 | `xtask verify-batch` | integration |
 | FR8 | `xtask verify-batch` | integration |
 | FR9 | `xtask verify-batch` | integration |
+| FR10 | `xtask verify-batch` | integration |
 
 ## Decision log
 

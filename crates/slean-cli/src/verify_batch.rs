@@ -779,13 +779,25 @@ impl Work {
             }));
         }
         let errors = messages.iter().filter(|m| m["severity"] == "error").count();
-        let sorry = messages.iter().any(|m| {
+        let warned_sorry = messages.iter().any(|m| {
             m["severity"] == "warning"
                 && m["text"].as_str().is_some_and(|t| {
                     t.contains("declaration uses `sorry`") || t.contains("declaration uses 'sorry'")
                 })
         });
-        let axioms = file_axioms(&env_after);
+        let (axioms, uses_sorry_ax) = file_axioms(&env_after);
+        // A declaration resting on `sorryAx` without the warning, in a file without errors: its
+        // messages were dropped (`#guard_msgs (drop all) in` around a failed proof, which the
+        // elaborator added with `sorry`), so `lean` reports nothing (spec 033 FR10).
+        let hidden_sorry = errors == 0 && !warned_sorry && uses_sorry_ax;
+        if hidden_sorry {
+            messages.push(json!({
+                "severity": "error", "line": 1, "column": 0,
+                "text": "a declaration depends on `sorryAx`, through a declaration whose error or `sorry` warning no message reports",
+            }));
+        }
+        let errors = errors + usize::from(hidden_sorry);
+        let sorry = warned_sorry || hidden_sorry;
         json!({
             "id": s.id,
             "ok": errors == 0 && !sorry && (!FORBID_AXIOMS.load(Ordering::Relaxed) || axioms.is_empty()),
@@ -802,7 +814,7 @@ impl Work {
 /// `Classical.choice`, `Quot.sound`; `sorryAx` is the `sorry` verdict): an `axiom` the file
 /// declares, the axiom `native_decide` adds for its result, and so on (`Lean.collectAxioms` over the
 /// constants the file added, imported ones read from their modules' precomputed entries).
-fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> Vec<String> {
+fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> (Vec<String>, bool) {
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     const STANDARD: [&str; 4] = ["propext", "Classical.choice", "Quot.sound", "sorryAx"];
@@ -816,6 +828,7 @@ fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> Vec<Stri
     // `pure` for `collectAxioms`' continuation: the axioms themselves.
     let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());
     let mut out = std::collections::BTreeSet::new();
+    let mut sorry_ax = false;
     for c in names {
         let r = slean_env::collect_axioms::generic::collect_lam_0(
             slean_env::collect_axioms::generic::INST_INHABITED_STATE
@@ -829,12 +842,14 @@ fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> Vec<Stri
             let s = lean_calls::init::data::to_string::name::to_string(a.clone(), true)
                 .as_str()
                 .to_string();
-            if !STANDARD.contains(&s.as_str()) {
+            if s == "sorryAx" {
+                sorry_ax = true;
+            } else if !STANDARD.contains(&s.as_str()) {
                 out.insert(s);
             }
         }
     }
-    out.into_iter().collect()
+    (out.into_iter().collect(), sorry_ax)
 }
 
 fn failure(id: &Json, error: &str, elapsed_ms: f64) -> Json {

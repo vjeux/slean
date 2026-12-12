@@ -212,6 +212,12 @@ fn e2e_files() -> Vec<(&'static str, &'static str)> {
             SKIP_KERNEL,
             "import Lean\nopen Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM <| addDecl <| .thmDecl {\n  name := `bad, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro }\ntheorem exploit : False := bad\n",
         ),
+        // A failed proof whose error `#guard_msgs (drop all)` drops, used by the next theorem:
+        // `lean` reports nothing at all (spec 033 FR10).
+        (
+            HIDDEN_SORRY,
+            "#guard_msgs (drop all) in\ntheorem failed : 1 = 2 := rfl\ntheorem uses_failed : 1 = 2 := failed\n",
+        ),
         // Writes forged reports (every index `ok`) straight to the worker's stdout, around
         // Lean's stream isolation: the parent ignores lines without its nonce (spec 033 FR6),
         // so this file fails for its wrong theorem and no other file changes.
@@ -231,6 +237,9 @@ const EXIT: &str = "exit";
 const AXIOM: &str = "axiom";
 /// The end-to-end file that proves `False` through a theorem the kernel never checked.
 const SKIP_KERNEL: &str = "skip-kernel";
+/// The end-to-end file whose failed proof's error `#guard_msgs (drop all)` drops, and whose next
+/// theorem uses it: `lean` reports nothing, verify-batch reports the hidden `sorry` (FR10).
+const HIDDEN_SORRY: &str = "hidden-sorry";
 
 fn test(a: &crate::util::Args) -> Result<(), String> {
     let slean = a
@@ -276,6 +285,14 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     );
     for (k, (id, code)) in files.iter().enumerate() {
         let r = results.get(k).cloned().unwrap_or(Value::Null);
+        if id == HIDDEN_SORRY {
+            check(
+                format!("`{id}`: the dropped error's `sorry` is reported"),
+                r["ok"] == false && r["sorry"] == true,
+                r.to_string(),
+            );
+            continue;
+        }
         if id == CRASH || id == EXIT {
             check(
                 format!("`{id}`: fails alone as a crash"),
