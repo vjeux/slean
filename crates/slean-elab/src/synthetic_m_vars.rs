@@ -1121,7 +1121,7 @@ pub fn synthesize_synthetic_mvars_step(
 }
 
 /// `withSynthesize (postpone := postpone) k` for a Rust `k`.
-pub(crate) fn with_synthesize<T>(
+pub fn with_synthesize<T>(
     m: &mut TermM<'_>,
     k: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
     postpone: u8,

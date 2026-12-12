@@ -630,3 +630,828 @@ pub mod ext_type_exports {
         super::mk_ext_iff_type(m, &ext_thm_name)
     }
 }
+
+// ---- `realizeExtTheorem` / `realizeExtIffTheorem` and the `@[ext]` attribute (src/Lean/Elab/Tactic/Ext.lean).
+
+use lean_obj::Value as _;
+
+fn qn(s: &str) -> Name {
+    let parts: Vec<&str> = s.split('.').collect();
+    slean_core::rt::names::name(&parts)
+}
+
+/// `by intro $params* {..} {..}; intros; subst_eqs; rfl` (the quotation of `realizeExtTheorem`),
+/// `params` the parameters' holes.
+#[rustfmt::skip]
+fn ext_proof_stx(q: &crate::quote::Q, params: &[Syntax]) -> Syntax {
+    let n = qn;
+    q.node_of(&n("Lean.Parser.Term.byTactic"), vec![
+        q.atom("by"),
+        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                q.null(vec![
+                    q.node_of(&n("Lean.Parser.Tactic.intro"), vec![
+                        q.atom("intro"),
+                        q.null({
+                            let mut v: Vec<Syntax> = params.to_vec();
+                            v.extend([
+                            q.node_of(&n("Lean.Parser.Term.structInst"), vec![
+                                q.atom("{"),
+                                q.null(vec![]),
+                                q.node_of(&n("Lean.Parser.Term.structInstFields"), vec![
+                                    q.null(vec![]),
+                                ]),
+                                q.node_of(&n("Lean.Parser.Term.optEllipsis"), vec![
+                                    q.null(vec![
+                                        q.atom(".."),
+                                    ]),
+                                ]),
+                                q.null(vec![]),
+                                q.atom("}"),
+                            ]),
+                            q.node_of(&n("Lean.Parser.Term.structInst"), vec![
+                                q.atom("{"),
+                                q.null(vec![]),
+                                q.node_of(&n("Lean.Parser.Term.structInstFields"), vec![
+                                    q.null(vec![]),
+                                ]),
+                                q.node_of(&n("Lean.Parser.Term.optEllipsis"), vec![
+                                    q.null(vec![
+                                        q.atom(".."),
+                                    ]),
+                                ]),
+                                q.null(vec![]),
+                                q.atom("}"),
+                            ]),
+                            ]);
+                            v
+                        }),
+                    ]),
+                    q.atom(";"),
+                    q.node_of(&n("Lean.Parser.Tactic.intros"), vec![
+                        q.atom("intros"),
+                        q.null(vec![]),
+                    ]),
+                    q.atom(";"),
+                    q.node_of(&n("Lean.Parser.Tactic.substEqs"), vec![
+                        q.atom("subst_eqs"),
+                    ]),
+                    q.atom(";"),
+                    q.node_of(&n("Lean.Parser.Tactic.tacticRfl"), vec![
+                        q.atom("rfl"),
+                    ]),
+                ]),
+            ]),
+        ]),
+    ])
+}
+
+/// The proof script of `realizeExtIffTheorem`'s quotation, `extName` spliced as a global
+/// identifier (`mkCIdent`).
+#[rustfmt::skip]
+fn ext_iff_proof_stx(q: &crate::quote::Q, ext_name: &Name) -> Syntax {
+    use crate::quote::decl;
+    let n = qn;
+    let _ = decl;
+    q.node_of(&n("Lean.Parser.Term.byTactic"), vec![
+        q.atom("by"),
+        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                q.null(vec![
+                    q.node_of(&n("Lean.Parser.Tactic.intros"), vec![
+                        q.atom("intros"),
+                        q.null(vec![]),
+                    ]),
+                    q.null(vec![]),
+                    q.node_of(&n("Lean.Parser.Tactic.refine"), vec![
+                        q.atom("refine"),
+                        q.node_of(&n("Lean.Parser.Term.anonymousCtor"), vec![
+                            q.atom("⟨"),
+                            q.null(vec![
+                                q.node_of(&n("Lean.Parser.Term.syntheticHole"), vec![
+                                    q.atom("?"),
+                                    q.atom("_"),
+                                ]),
+                                q.atom(","),
+                                q.node_of(&n("Lean.Parser.Term.syntheticHole"), vec![
+                                    q.atom("?"),
+                                    q.atom("_"),
+                                ]),
+                            ]),
+                            q.atom("⟩"),
+                        ]),
+                    ]),
+                    q.null(vec![]),
+                    q.node_of(&n("Lean.cdot"), vec![
+                        q.node_of(&n("Lean.cdotTk"), vec![
+                            q.atom("·"),
+                        ]),
+                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                q.null(vec![
+                                    q.node_of(&n("Lean.Parser.Tactic.intro"), vec![
+                                        q.atom("intro"),
+                                        q.null(vec![
+                                            q.ident("h", &n("h"), vec![]),
+                                        ]),
+                                    ]),
+                                    q.atom(";"),
+                                    q.node_of(&n("Lean.Parser.Tactic.cases"), vec![
+                                        q.atom("cases"),
+                                        q.null(vec![
+                                            q.node_of(&n("Lean.Parser.Tactic.elimTarget"), vec![
+                                                q.null(vec![]),
+                                                q.ident("h", &n("h"), vec![]),
+                                            ]),
+                                        ]),
+                                        q.null(vec![]),
+                                        q.null(vec![]),
+                                    ]),
+                                    q.atom(";"),
+                                    q.node_of(&n("Lean.Parser.Tactic.tactic_<;>_"), vec![
+                                        q.node_of(&n("Lean.Parser.Tactic.tacticAnd_intros"), vec![
+                                            q.atom("and_intros"),
+                                        ]),
+                                        q.atom("<;>"),
+                                        q.node_of(&n("Lean.Parser.Tactic.paren"), vec![
+                                            q.atom("("),
+                                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                    q.null(vec![
+                                                        q.node_of(&n("Lean.Parser.Tactic.intros"), vec![
+                                                            q.atom("intros"),
+                                                            q.null(vec![]),
+                                                        ]),
+                                                        q.atom(";"),
+                                                        q.node_of(&n("Lean.Parser.Tactic.first"), vec![
+                                                            q.atom("first"),
+                                                            q.null(vec![
+                                                                q.node_of(&n("group"), vec![
+                                                                    q.atom("|"),
+                                                                    q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                                            q.null(vec![
+                                                                                q.node_of(&n("Lean.Parser.Tactic.tacticRfl"), vec![
+                                                                                    q.atom("rfl"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                ]),
+                                                                q.node_of(&n("group"), vec![
+                                                                    q.atom("|"),
+                                                                    q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                                            q.null(vec![
+                                                                                q.node_of(&n("Lean.Parser.Tactic.simp"), vec![
+                                                                                    q.atom("simp"),
+                                                                                    q.node_of(&n("Lean.Parser.Tactic.optConfig"), vec![
+                                                                                        q.null(vec![]),
+                                                                                    ]),
+                                                                                    q.null(vec![]),
+                                                                                    q.null(vec![]),
+                                                                                    q.null(vec![]),
+                                                                                    q.null(vec![]),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                ]),
+                                                                q.node_of(&n("group"), vec![
+                                                                    q.atom("|"),
+                                                                    q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                                            q.null(vec![
+                                                                                q.node_of(&n("Lean.Parser.Tactic.fail"), vec![
+                                                                                    q.atom("fail"),
+                                                                                    q.null(vec![
+                                                                                        q.node_of(&n("str"), vec![
+                                                                                            q.atom("\"Failed to prove converse of ext theorem\""),
+                                                                                        ]),
+                                                                                    ]),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                            q.atom(")"),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                    q.null(vec![]),
+                    q.node_of(&n("Lean.cdot"), vec![
+                        q.node_of(&n("Lean.cdotTk"), vec![
+                            q.atom("·"),
+                        ]),
+                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                q.null(vec![
+                                    q.node_of(&n("Lean.Parser.Tactic.intro"), vec![
+                                        q.atom("intro"),
+                                        q.null(vec![]),
+                                    ]),
+                                    q.atom(";"),
+                                    q.node_of(&n("Lean.Parser.Tactic.paren"), vec![
+                                        q.atom("("),
+                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+                                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                q.null(vec![
+                                                    q.node_of(&n("Lean.Parser.Tactic.tacticRepeat_"), vec![
+                                                        q.atom("repeat"),
+                                                        q.node_of(&n("Lean.Parser.Tactic.tacticSeq"), vec![
+                                                            q.node_of(&n("Lean.Parser.Tactic.tacticSeq1Indented"), vec![
+                                                                q.null(vec![
+                                                                    q.node_of(&n("Lean.Parser.Tactic.cases"), vec![
+                                                                        q.atom("cases"),
+                                                                        q.null(vec![
+                                                                            q.node_of(&n("Lean.Parser.Tactic.elimTarget"), vec![
+                                                                                q.null(vec![]),
+                                                                                q.node_of(&n("term‹_›"), vec![
+                                                                                    q.atom("‹"),
+                                                                                    q.node_of(&n("term_∧_"), vec![
+                                                                                        q.node_of(&n("Lean.Parser.Term.hole"), vec![
+                                                                                            q.atom("_"),
+                                                                                        ]),
+                                                                                        q.atom("∧"),
+                                                                                        q.node_of(&n("Lean.Parser.Term.hole"), vec![
+                                                                                            q.atom("_"),
+                                                                                        ]),
+                                                                                    ]),
+                                                                                    q.atom("›"),
+                                                                                ]),
+                                                                            ]),
+                                                                        ]),
+                                                                        q.null(vec![]),
+                                                                        q.null(vec![]),
+                                                                    ]),
+                                                                ]),
+                                                            ]),
+                                                        ]),
+                                                    ]),
+                                                ]),
+                                            ]),
+                                        ]),
+                                        q.atom(")"),
+                                    ]),
+                                    q.atom(";"),
+                                    q.node_of(&n("Lean.Parser.Tactic.tactic_<;>_"), vec![
+                                        q.node_of(&n("Lean.Parser.Tactic.apply"), vec![
+                                            q.atom("apply"),
+                                            crate::quote::mk_c_ident(ext_name),
+                                        ]),
+                                        q.atom("<;>"),
+                                        q.node_of(&n("Lean.Parser.Tactic.assumption"), vec![
+                                            q.atom("assumption"),
+                                        ]),
+                                    ]),
+                                ]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+            ]),
+        ]),
+    ])
+}
+
+type TermRes<T> = Result<T, lean_types::lean::exception::Exception>;
+
+fn term_env(t: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+    use slean_core::rt::core_m::CoreOps as _;
+    t.inner().inner().env()
+}
+
+/// `withLCtx {} {} x` at `TermElabM`: `x` in an empty local context.
+fn with_empty_lctx<R>(t: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R) -> R {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use slean_meta::term::TermOps as _;
+    let empty = lean_types::lean::local_context::LocalContext::from_obj(
+        lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    let mctx = t
+        .meta()
+        .ctx()
+        .clone()
+        .with_lctx(empty)
+        .with_local_instances(LArray::new());
+    t.with_meta_ctx(&mctx, x)
+}
+
+/// `withDeclName n x` at `TermElabM`.
+fn with_decl_name<R>(t: &mut TermM<'_>, n: &Name, x: impl FnOnce(&mut TermM<'_>) -> R) -> R {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use slean_meta::term::TermOps as _;
+    let ctx = t
+        .context()
+        .clone()
+        .with_decl_name_q(lean_types::Option::some(n.clone()));
+    t.with_term_ctx(&ctx, x)
+}
+
+/// `withoutExporting x` at `TermElabM` (src/Lean/Environment.lean): `x` with the environment's
+/// exporting flag off in a module, the flag put back afterwards.
+fn without_exporting<T>(
+    t: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermRes<T>,
+) -> TermRes<T> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let env = term_env(t);
+    let old = env.is_exporting();
+    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+        return x(t);
+    }
+    slean_meta::imports::meta_modify_env(t.inner_mut(), |env| {
+        lean_calls::lean::environment::set_exporting(env, false)
+    });
+    let r = x(t);
+    slean_meta::imports::meta_modify_env(t.inner_mut(), |env| {
+        lean_calls::lean::environment::set_exporting(env, old)
+    });
+    r
+}
+
+/// `Name.isAtomic n`: anonymous, or one component.
+fn name_is_atomic(n: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    match n.view() {
+        NameView::Str { pre, .. } | NameView::Num { pre, .. } => {
+            matches!(pre.view(), NameView::Anonymous)
+        }
+        _ => true,
+    }
+}
+
+/// Whether `try … catch` at `TermElabM` hands `ex` to its handler (runtime exceptions pass).
+fn catchable(ex: &lean_types::lean::exception::Exception) -> bool {
+    !slean_env::core_m::is_runtime(ex.clone())
+}
+
+/// The elaborated proof of a realized theorem: `withoutExporting <| withSynthesize do
+/// elabTermEnsuringType (expectedType? := type) (implicitLambda := …) stx`, then its metavariables
+/// instantiated (none may remain).
+fn elab_realized_proof(
+    t: &mut TermM<'_>,
+    ty: &lean_types::lean::expr::Expr,
+    implicit_lambda: bool,
+    what: &str,
+    stx: impl FnOnce(&mut TermM<'_>) -> TermRes<Syntax>,
+) -> TermRes<lean_types::lean::expr::Expr> {
+    let pf = without_exporting(t, |t| {
+        slean_elab::synthetic_m_vars::with_synthesize(
+            t,
+            |t| {
+                let stx = stx(t)?;
+                slean_elab::term::term_elab_m::elab_term_ensuring_type(
+                    t,
+                    stx,
+                    lean_types::Option::some(ty.clone()),
+                    true,
+                    implicit_lambda,
+                    lean_types::Option::none(),
+                )
+            },
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::No as u8,
+        )
+    })?;
+    let pf = t.inner_mut().instantiate_mvars(pf);
+    if pf.has_mvar() {
+        let msg = m!(
+            "Internal error: Synthesized `",
+            what,
+            "` proof contains metavariables",
+            slean_core::rt::message::indent_d(slean_core::rt::message::of_expr(&pf))
+        );
+        return throw_error(t.inner_mut(), msg);
+    }
+    Ok(pf)
+}
+
+/// `addDecl <| Declaration.thmDecl { name, type, value, levelParams }`.
+fn add_theorem(
+    t: &mut TermM<'_>,
+    name: &Name,
+    ty: lean_types::lean::expr::Expr,
+    value: lean_types::lean::expr::Expr,
+    level_params: List<Name>,
+) -> TermRes<()> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, TheoremVal,
+        TheoremValApi as _,
+    };
+    let cv = ConstantVal::mk(name.clone(), level_params, ty);
+    let thm = TheoremVal::mk(cv, value, List::cons(name.clone(), List::nil()));
+    slean_env::add_decl::add_decl(t.inner_mut().inner_mut(), Declaration::thm_decl(thm), false)?;
+    Ok(())
+}
+
+/// `realizeExtTheorem structName flat`: the structure's `ext` theorem, generated (and proved by
+/// `intro … {..} {..}; intros; subst_eqs; rfl`) unless it exists.
+pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) -> TermRes<Name> {
+    use lean_types::lean::declaration::InductiveValApi as _;
+    let env = term_env(t);
+    if !slean_env::structure::is_structure(env.clone(), struct_name.clone()) {
+        let msg = m!(
+            "Internal error when realizing `ext` theorem: `",
+            struct_name.clone(),
+            "` is not a structure"
+        );
+        return throw_error(t.inner_mut(), msg);
+    }
+    let ext_name = Name::str(struct_name.clone(), lean_obj::LString::new("ext"));
+    if !lean_calls::lean::environment::contains(env.clone(), ext_name.clone(), true) {
+        let r = with_empty_lctx(t, |t| {
+            use slean_meta::term::TermOps as _;
+            t.without_err_to_sorry(|t| {
+                with_decl_name(t, &ext_name, |t| -> TermRes<()> {
+                    let ty = mk_ext_type(t.inner_mut(), struct_name, flat)?;
+                    let pf = elab_realized_proof(t, &ty, false, "ext", |t| {
+                        let ind_val = slean_elab::term::term_elab_m::get_const_info_induct(
+                            t,
+                            struct_name.clone(),
+                        )?;
+                        let core = t.inner().inner().ctx().clone();
+                        let q = crate::quote::Q::new(&core);
+                        let hole = q.node_of(&qn("Lean.Parser.Term.hole"), vec![q.atom("_")]);
+                        let n = ind_val.num_params().to_u64().unwrap_or(0) as usize;
+                        let params = vec![hole; n];
+                        Ok(ext_proof_stx(&q, &params))
+                    })?;
+                    let info = slean_core::rt::monad_env::get_const_info(t, struct_name.clone())?;
+                    add_theorem(
+                        t,
+                        &ext_name,
+                        ty,
+                        pf,
+                        lean_calls::lean::declaration::level_params(&info),
+                    )?;
+                    let n = ext_name.clone();
+                    slean_meta::imports::meta_modify_env(t.inner_mut(), move |env| {
+                        lean_calls::lean::modifiers::add_protected(env, n)
+                    });
+                    let r = slean_core::rt::core_m::CoreOps::ref_(t.inner().inner());
+                    slean_elab::log::add_declaration_ranges_from_syntax(
+                        t,
+                        ext_name.clone(),
+                        &r,
+                        &Syntax::missing(),
+                    );
+                    Ok(())
+                })
+            })
+        });
+        if let Err(e) = r {
+            if !catchable(&e) {
+                return Err(e);
+            }
+            let msg = m!(
+                "Failed to generate an `ext` theorem for `",
+                lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                "`: ",
+                lean_calls::lean::exception::to_message_data(e)
+            );
+            return throw_error(t.inner_mut(), msg);
+        }
+    }
+    Ok(ext_name)
+}
+
+/// `realizeExtIffTheorem extName`: the `ext_iff` theorem of an `ext` theorem (`S.ext` →
+/// `S.ext_iff`, else `extName.ext_iff`), generated (and proved by its tactic script) unless it
+/// exists.
+pub fn realize_ext_iff_theorem(t: &mut TermM<'_>, ext_name: &Name) -> TermRes<Name> {
+    use lean_types::init::prelude::NameView;
+    let ext_iff_name = match ext_name.view() {
+        NameView::Str { pre, str, .. } => Name::str(
+            pre.clone(),
+            lean_obj::LString::new(&format!("{}_iff", str.as_str())),
+        ),
+        _ => Name::str(ext_name.clone(), lean_obj::LString::new("ext_iff")),
+    };
+    let env = term_env(t);
+    if !lean_calls::lean::environment::contains(env.clone(), ext_iff_name.clone(), true) {
+        let r = (|| -> TermRes<()> {
+            let info = slean_core::rt::monad_env::get_const_info(t, ext_name.clone())?;
+            with_empty_lctx(t, |t| {
+                use slean_meta::term::TermOps as _;
+                t.without_err_to_sorry(|t| {
+                    with_decl_name(t, &ext_iff_name, |t| -> TermRes<()> {
+                        let ty = mk_ext_iff_type(t.inner_mut(), ext_name)?;
+                        let pf = elab_realized_proof(t, &ty, true, "ext_iff", |t| {
+                            let core = t.inner().inner().ctx().clone();
+                            let q = crate::quote::Q::new(&core);
+                            Ok(ext_iff_proof_stx(&q, ext_name))
+                        })?;
+                        add_theorem(
+                            t,
+                            &ext_iff_name,
+                            ty,
+                            pf,
+                            lean_calls::lean::declaration::level_params(&info),
+                        )?;
+                        // Only declarations in a namespace can be protected.
+                        if !name_is_atomic(&ext_iff_name) {
+                            let n = ext_iff_name.clone();
+                            slean_meta::imports::meta_modify_env(t.inner_mut(), move |env| {
+                                lean_calls::lean::modifiers::add_protected(env, n)
+                            });
+                        }
+                        let r = slean_core::rt::core_m::CoreOps::ref_(t.inner().inner());
+                        slean_elab::log::add_declaration_ranges_from_syntax(
+                            t,
+                            ext_iff_name.clone(),
+                            &r,
+                            &Syntax::missing(),
+                        );
+                        Ok(())
+                    })
+                })
+            })
+        })();
+        if let Err(e) = r {
+            if !catchable(&e) {
+                return Err(e);
+            }
+            let msg = lean_types::lean::message::MessageData::compose(
+                m!(
+                    "Failed to generate an `ext_iff` theorem from `",
+                    lean_calls::lean::message::of_const_name(ext_name.clone(), false),
+                    "`: ",
+                    lean_calls::lean::exception::to_message_data(e)
+                ),
+                lean_calls::lean::message::hint_prime(m!(
+                    "Try `@[ext (iff := false)]` to prevent generating an `ext_iff` theorem."
+                )),
+            );
+            return throw_error(t.inner_mut(), msg);
+        }
+    }
+    Ok(ext_iff_name)
+}
+
+/// The optional `(iff := false)` / `(flat := false)` group of an `ext` attribute: none (an empty
+/// node), the `false` token, or a mismatch.
+fn ext_attr_flag(opt: &Syntax, kind: &str) -> Result<Option<Syntax>, ()> {
+    let args: Vec<Syntax> = crate::syntax::args(opt).iter().cloned().collect();
+    match args.len() {
+        0 => Ok(None),
+        1 if crate::syntax::is_of_kind(&args[0], &qn(kind))
+            && crate::syntax::args(&args[0]).len() == 5 =>
+        {
+            Ok(Some(crate::syntax::arg(&args[0], 3)))
+        }
+        _ => Err(()),
+    }
+}
+
+/// The `ext` attribute's `add` body at `TermElabM`: a structure gets its `ext` theorem realized; a
+/// theorem `x = y` between variables is added to `extExtension` under its type's keys with its
+/// priority; then (unless `(iff := false)`) its `ext_iff` theorem is realized.
+fn ext_attr_add_term(
+    t: &mut TermM<'_>,
+    decl_name: &Name,
+    stx: &Syntax,
+    kind: lean_types::lean::attributes::AttributeKind,
+) -> TermRes<()> {
+    use lean_types::lean::meta::tactic::ext::ExtTheoremApi as _;
+    let invalid = |t: &mut TermM<'_>| -> TermRes<()> {
+        throw_error(t.inner_mut(), m!("Invalid `[ext]` attribute syntax"))
+    };
+    let args: Vec<Syntax> = crate::syntax::args(stx).iter().cloned().collect();
+    if !crate::syntax::is_of_kind(stx, &qn("Lean.Parser.Attr.ext")) || args.len() != 4 {
+        return invalid(t);
+    }
+    let (Ok(iff_false), Ok(flat_false)) = (
+        ext_attr_flag(&args[1], "Lean.Parser.Attr.extIff"),
+        ext_attr_flag(&args[2], "Lean.Parser.Attr.extFlat"),
+    ) else {
+        return invalid(t);
+    };
+    let prio_args: Vec<Syntax> = crate::syntax::args(&args[3]).iter().cloned().collect();
+    let prio = match prio_args.as_slice() {
+        [] => None,
+        [p] => Some(p.clone()),
+        _ => return invalid(t),
+    };
+    let iff = iff_false.is_none();
+    let flat = flat_false.is_none();
+    let mut decl_name = decl_name.clone();
+    if slean_env::structure::is_structure(term_env(t), decl_name.clone()) {
+        let d = decl_name.clone();
+        decl_name = crate::elab::tactic::rcases::with_ref_term_pub(t, stx, |t| {
+            realize_ext_theorem(t, &d, flat)
+        })?;
+    } else if let Some(stx) = flat_false {
+        return slean_core::rt::monad_env::throw_error_at(
+            t,
+            &stx,
+            m!("Unexpected `flat` configuration on `[ext]` theorem"),
+        );
+    }
+    let info = slean_core::rt::monad_env::get_const_info(t, decl_name.clone())?;
+    let decl_ty = crate::calls::constant_info_val(&info).r#type().clone();
+    let (_, _, decl_ty) = t
+        .inner_mut()
+        .with_transparency(TransparencyMode::Default, |m| {
+            slean_meta::meta_telescope::forall_meta_telescope_reducing_aux(
+                m,
+                decl_ty,
+                true,
+                None,
+                lean_types::lean::metavar_context::MetavarKind::Natural,
+            )
+        })?;
+    let fail_not_eq = |t: &mut TermM<'_>, ty: &lean_types::lean::expr::Expr| -> TermRes<()> {
+        throw_error(
+            t.inner_mut(),
+            m!(
+                "`[ext]` attribute only applies to structures and to theorems proving `x = y` where `x` and `y` are variables, but this theorem proves",
+                slean_core::rt::message::indent_d(slean_core::rt::message::of_expr(ty))
+            ),
+        )
+    };
+    let eq = {
+        let f = lean_calls::lean::expr::get_app_fn(&decl_ty);
+        let a: Vec<lean_types::lean::expr::Expr> =
+            lean_calls::lean::expr::get_app_args(decl_ty.clone())
+                .iter()
+                .cloned()
+                .collect();
+        match f.view() {
+            ExprView::Const { decl_name: c, .. }
+                if calls::name_beq(c, NAME_EQ.get()) && a.len() == 3 =>
+            {
+                Some((a[0].clone(), a[1].clone(), a[2].clone()))
+            }
+            _ => None,
+        }
+    };
+    let Some((ty, lhs, rhs)) = eq else {
+        return fail_not_eq(t, &decl_ty);
+    };
+    if !(lhs.is_mvar() && rhs.is_mvar()) {
+        return fail_not_eq(t, &decl_ty);
+    }
+    let keys = t
+        .inner_mut()
+        .with_reducible(|m| slean_meta::discr_tree::main::mk_path(m, ty, false))?;
+    // `liftMacroM <| evalPrio (prio.getD (← `(prio| default)))`
+    let prio_stx = match prio {
+        Some(p) => p,
+        None => {
+            let core = t.inner().inner().ctx().clone();
+            let q = crate::quote::Q::new(&core);
+            q.node_of(&qn("prioDefault"), vec![q.atom("default")])
+        }
+    };
+    let priority = lean_obj::Nat::from_obj(slean_elab::term::term_elab_m::lift_macro_m_spec(
+        t,
+        eval_prio_pap(prio_stx.into_obj()).into_obj(),
+    )?);
+    let entry =
+        lean_types::lean::meta::tactic::ext::ExtTheorem::mk(decl_name.clone(), priority, keys);
+    let ns = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        t.inner().inner().ctx().to_cold().curr_namespace().clone()
+    };
+    let ext = lean_obj::Value::from_obj(
+        lean_calls::lean::meta::tactic::ext::EXT_EXTENSION
+            .get()
+            .clone(),
+    );
+    slean_meta::imports::meta_modify_env(t.inner_mut(), |env| {
+        slean_env::scoped_env_extension::add_core(env, ext, entry.into_obj(), kind, ns)
+    });
+    if iff {
+        crate::elab::tactic::rcases::with_ref_term_pub(t, stx, |t| {
+            realize_ext_iff_theorem(t, &decl_name)
+        })?;
+    }
+    Ok(())
+}
+
+lean_obj::import! {
+    /// `Lean.evalPrio stx : MacroM Nat` (Init), as a `MacroM` action.
+    pap fn eval_prio_pap(stx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalPrio" / 3;
+}
+
+/// The `ext` attribute's `add` (`initFn._lam_4`; its six hoisted constants first): the body at
+/// `MetaM.run' <| TermElabM.run'`.
+pub fn ext_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _x0: lean_obj::Obj,
+    _x1: lean_obj::Obj,
+    _x2: lean_obj::Obj,
+    _x3: lean_obj::Obj,
+    _x4: lean_obj::Obj,
+    _x5: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    stx: lean_obj::Obj,
+    kind: u8,
+) -> TermRes<lean_obj::Obj> {
+    let decl = Name::from_obj(decl);
+    let stx = Syntax::from_obj(stx);
+    let kind = lean_types::lean::attributes::AttributeKind::from_repr(kind);
+    slean_meta::startup::run_meta(c, |m| {
+        let (k, _scope) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
+            0,
+            move |t, _| {
+                ext_attr_add_term(t, &decl, &stx, kind)
+                    .map(|()| lean_obj::Obj::boxed(0))
+                    .map_err(|e| e.into_obj())
+            },
+        );
+        slean_elab::term::term_elab_m::term_elab_m_run_prime(
+            m,
+            k.into_obj(),
+            slean_meta::mk_iff::default_term_context(),
+            lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+                .get()
+                .clone(),
+        )
+    })?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// The `ext` attribute's `erase` (`initFn._lam_2`; `instInhabitedExtTheorems.default` captured):
+/// the declaration erased from `extExtension`'s state, or "Cannot erase `[ext]` attribute from
+/// …" when it is not an `@[ext]` theorem.
+pub fn ext_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _inhabited: &lean_obj::Obj,
+    decl: lean_obj::Obj,
+) -> TermRes<lean_obj::Obj> {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::meta::tactic::ext::{ExtTheorem, ExtTheorems};
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+    let decl = Name::from_obj(decl);
+    let ext = ScopedEnvExtension::<ExtTheorem, ExtTheorem, ExtTheorems>::from_obj(
+        lean_calls::lean::meta::tactic::ext::EXT_EXTENSION
+            .get()
+            .clone(),
+    );
+    let env = slean_core::rt::core_m::CoreOps::env(c);
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    let s = lean_calls::lean::scoped_env_extension::get_state(
+        lean_calls::lean::meta::tactic::ext::INST_INHABITED_EXT_THEOREMS.get(),
+        &ext,
+        env,
+        &async_mode,
+        false,
+    );
+    if !lean_calls::lean::meta::tactic::ext::contains(&s, decl.clone()) {
+        return slean_core::rt::monad_env::throw_error(
+            c,
+            m!(
+                "Cannot erase `[ext]` attribute from `",
+                lean_calls::lean::message::of_const_name(decl, false),
+                "`: It does not have this attribute"
+            ),
+        );
+    }
+    let s = lean_calls::lean::meta::tactic::ext::erase_core(s, decl);
+    let f =
+        lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].clone())
+            .into_obj();
+    slean_core::rt::core_m::CoreOps::modify_env(c, move |env| {
+        lean_calls::lean::scoped_env_extension::modify_state(ext, env, f)
+    });
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn ext_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_initFn___lam__4_00___x40_Lean_Elab_Tactic_Ext_2565641293____hygCtx___hyg_2____boxed" / 12;
+    pap fn ext_attr_erase_pap(inhabited: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_initFn___lam__2_00___x40_Lean_Elab_Tactic_Ext_2565641293____hygCtx___hyg_2____boxed" / 5;
+}
+
+/// `builtin_initialize registerBuiltinAttribute { name := `ext, descr := "Marks a theorem as an
+/// extensionality theorem", add, erase }`: its `initFn`.
+pub fn init_fn_ext_attr() -> Result<(), lean_types::init::system::io_error::Error> {
+    let b = || lean_obj::Obj::boxed(0);
+    slean_meta::startup::register_builtin_attribute(
+        slean_core::rt::names::hygienic_private_name(
+            &["Lean", "Elab", "Tactic", "Ext"],
+            &["Lean", "Elab", "Tactic", "Ext", "initFn"],
+            2565641293,
+            2,
+        ),
+        qn("ext"),
+        "Marks a theorem as an extensionality theorem",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        ext_attr_add_pap(b(), b(), b(), b(), b(), b()),
+        ext_attr_erase_pap(b()),
+    )
+    .map(drop)
+}
