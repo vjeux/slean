@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ac1dd7a75f8dd84d
+//! ports.txt fingerprint: c957cf9415850045
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -4828,7 +4828,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Basic] meta [];
     forward [
-        l___private_Lean_Meta_Iterator_0__Lean_Meta_Iterator_filterMapM___next___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Iterator.0.Lean.Meta.Iterator.filterMapM._next (boxed)
     ];
     aliases [];
     globals [];
@@ -4842,6 +4841,11 @@ lean_obj::export! {
     port "Lean.Meta.Iterator.filterMapM" = crate::iterator::exports::filter_map_m {
         fn l_Lean_Meta_Iterator_filterMapM(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::meta::iterator::Iterator<lean_obj::Obj>) -> lean_types::lean::meta::iterator::Iterator<lean_obj::Obj>;
         red_arg l_Lean_Meta_Iterator_filterMapM___redArg(x2, x3);
+    }
+    port "_private.Lean.Meta.Iterator.0.Lean.Meta.Iterator.filterMapM._next" = crate::iterator::exports::filter_map_m_next {
+        fn l___private_Lean_Meta_Iterator_0__Lean_Meta_Iterator_filterMapM___next(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::meta::iterator::Iterator<lean_obj::Obj>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::basic::SavedState>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Iterator_0__Lean_Meta_Iterator_filterMapM___next___boxed;
+        red_arg l___private_Lean_Meta_Iterator_0__Lean_Meta_Iterator_filterMapM___next___redArg(x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Meta_Iterator_0__Lean_Meta_Iterator_filterMapM___next___redArg___boxed;
     }
     port "Lean.Meta.Iterator.head" = crate::iterator::exports::head {
         fn l_Lean_Meta_Iterator_head(x0: _ O, x1: lean_types::lean::meta::iterator::Iterator<lean_obj::Obj>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;

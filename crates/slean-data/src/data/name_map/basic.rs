@@ -386,3 +386,40 @@ pub mod for_in {
         )
     }
 }
+
+/// The specializations of `Std.DTreeMap.Internal.Impl`'s operations at `NameMap` (`Name.quickCmp`)
+/// that compiled code outside Lean core calls by symbol (the oracle's downstream and no-Rust-code
+/// lists, Dec 12): each is its generic operation, the comparison fixed. Ported by elaborator core.
+pub mod specs {
+    use super::*;
+
+    /// `Impl.Const.get?._at_.Lean.NameMap.find?.spec_0._redArg t k` (both borrowed).
+    pub fn get_q_red_arg(t: &Obj, k: &Obj) -> Obj {
+        let m = NameMap::cast_ref(t);
+        LOption::from_option(m.get(quick_cmp, Name::cast_ref(k)).cloned()).into_obj()
+    }
+
+    /// `Impl.contains._at_.Lean.NameMap.contains.spec_0._redArg k t` (both borrowed).
+    pub fn contains_red_arg(k: &Obj, t: &Obj) -> u8 {
+        NameMap::cast_ref(t).contains(quick_cmp, Name::cast_ref(k)) as u8
+    }
+
+    /// `Impl.insert._at_.Lean.NameMap.insert.spec_0._redArg k v t`.
+    pub fn insert_red_arg(k: Obj, v: Obj, t: Obj) -> Obj {
+        NameMap::from_obj(t)
+            .insert(quick_cmp, Name::from_obj(k), v)
+            .into_obj()
+    }
+
+    lean_obj::import! {
+        /// `Std.DTreeMap.Internal.Impl.filter f t` (Std's compiled generic, `_redArg`): the
+        /// specialization's algorithm with `f` applied as a closure (a filter needs no
+        /// comparison), so the same tree.
+        fn std_impl_filter_red_arg(f: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_filter___redArg";
+    }
+
+    /// `Impl.filter._at_.Lean.NameMap.filter.spec_0._redArg f t`.
+    pub fn filter_red_arg(f: Obj, t: Obj) -> Obj {
+        std_impl_filter_red_arg(f, t)
+    }
+}

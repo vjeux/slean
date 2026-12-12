@@ -3188,3 +3188,36 @@ pub mod is_well_formed {
         }
     }
 }
+
+/// The `PersistentHashMap` specializations of `Lean.MetavarContext` that compiled code outside
+/// Lean core calls by symbol (the oracle's no-Rust-code list, Dec 12). Each is its generic
+/// operation on the map it specializes: `userNames` (`Name` keys, `Name.hash`, 1723 for the
+/// anonymous name) or `eAssignment` (a fold, no hashing). Ported by elaborator core.
+pub mod specs {
+    use super::*;
+
+    /// `PersistentHashMap.find?._at_.Lean.MetavarContext.findUserName?.spec_0._redArg m n` (both
+    /// borrowed).
+    pub fn find_q_user_name_red_arg(m: &Obj, n: &Obj) -> Obj {
+        LOption::from_option(UserNames::cast_ref(m).find(Name::cast_ref(n)).cloned()).into_obj()
+    }
+
+    /// `PersistentHashMap.insert._at_.Lean.MetavarContext.addExprMVarDecl.spec_0._redArg m n mvarId`:
+    /// the `userNames` insert (`Name ↦ MVarId`, keyed by `Name.hash`; the declarations' insert is
+    /// `assignExp`'s specialization, keyed by `MVarId`'s derived hash, `mixHash 0 (hash name)`).
+    pub fn insert_add_expr_mvar_decl_red_arg(m: Obj, k: Obj, v: Obj) -> Obj {
+        UserNames::from_obj(m)
+            .insert(Name::from_obj(k), MVarId::from_obj(v))
+            .into_obj()
+    }
+
+    /// `PersistentHashMap.foldlMAux._at_.…getExprAssignmentDomain.spec_0.spec_0.spec_1._redArg f
+    /// n acc` (`Id`; the node borrowed): `f acc k v` over the entries in slot order, children
+    /// recursively, collision pairs in order (`foldlMAux`'s and `foldlMAux.traverse`'s order).
+    pub fn fold_aux_expr_assignment_red_arg(f: Obj, n: &Obj, acc: Obj) -> Obj {
+        let f = Closure::cast_ref(&f);
+        lean_containers::phash_map::raw::foldl(n, acc, |a, k, v| {
+            f.apply(vec![a, k.clone(), v.clone()])
+        })
+    }
+}
