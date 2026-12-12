@@ -1,6 +1,6 @@
 # The lean-calls items the workspace's Rust reaches, one `<module path>::<item>` per line:
-# `cargo xtask abi-gen --calls` generates only these (spec 016 FR47). Rewritten by
 # `cargo xtask abi-gen --calls --prune`; add a line (or rerun it) for a new call.
+# `cargo xtask abi-gen --calls` generates only these (spec 016 FR47). Rewritten by
 init::control::basic::control_at
 init::control::basic::inst_monad_control_t_of_pure
 init::control::id::INST_MONAD
