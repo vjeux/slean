@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d793cc05b85b3ad8
+//! ports.txt fingerprint: 3fca2c3533f51958
 
 lean_obj::export! {
     module lean = "Lean";
@@ -787,36 +787,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Prelude] meta [runtime_initialize_Init_Data_Sum_Basic, runtime_initialize_Lean_Meta_Hint, runtime_initialize_Lean_Data_Html_Spec, runtime_initialize_Lean_Data_Html_CharRef];
     forward [
-        l_Lean_Html_Syntax_attrVal_formatter(O, O, O, O) -> O; // Lean.Html.Syntax.attrVal.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_attrVal_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.attrVal.formatter (boxed)
-        l_Lean_Html_Syntax_attrVal_parenthesizer(O, O, O, O) -> O; // Lean.Html.Syntax.attrVal.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_attrVal_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.attrVal.parenthesizer (boxed)
-        l_Lean_Html_Syntax_attr_formatter(O, O, O, O) -> O; // Lean.Html.Syntax.attr.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_attr_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.attr.formatter (boxed)
-        l_Lean_Html_Syntax_attr_parenthesizer(O, O, O, O) -> O; // Lean.Html.Syntax.attr.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_attr_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.attr.parenthesizer (boxed)
-        l_Lean_Html_Syntax_elementWith_formatter(O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.formatter def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_elementWith_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.formatter (boxed)
-        l_Lean_Html_Syntax_elementWith_parenthesizer(O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.parenthesizer def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_elementWith_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.parenthesizer (boxed)
-        l_Lean_Html_Syntax_interpMany_formatter(u8, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.formatter def (UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_interpMany_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.formatter (boxed)
-        l_Lean_Html_Syntax_interpMany_parenthesizer(u8, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.parenthesizer def (UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_interpMany_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.parenthesizer (boxed)
-        l_Lean_Html_Syntax_interpMany_parenthesizer___redArg(O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.parenthesizer._redArg def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_interpMany_parenthesizer___redArg___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.parenthesizer._redArg (boxed)
-        l_Lean_Html_Syntax_interpWith_formatter(O, O, u8, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.formatter def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_interpWith_formatter___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.formatter (boxed)
-        l_Lean_Html_Syntax_interpWith_parenthesizer(O, O, u8, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.parenthesizer def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_interpWith_parenthesizer___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.parenthesizer (boxed)
-        l_Lean_Html_Syntax_interpWith_parenthesizer___redArg(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.parenthesizer._redArg def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_interpWith_parenthesizer___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.parenthesizer._redArg (boxed)
-        l_Lean_Html_Syntax_interp_formatter(u8, O, O, O, O) -> O; // Lean.Html.Syntax.interp.formatter def (UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_interp_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interp.formatter (boxed)
-        l_Lean_Html_Syntax_interp_parenthesizer(u8, O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer def (UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_interp_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer (boxed)
-        l_Lean_Html_Syntax_interp_parenthesizer___redArg(O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer._redArg def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_interp_parenthesizer___redArg___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer._redArg (boxed)
     ];
     aliases [l_Lean_Html_Syntax_instBEqAttrValView, l_Lean_Html_Syntax_instBEqAttrView, l_Lean_Html_Syntax_instBEqContentItemView, l_Lean_Html_Syntax_instReprAttrValView, l_Lean_Html_Syntax_instReprAttrView, l_Lean_Html_Syntax_instReprContentItemView];
     globals [];
@@ -1016,6 +986,57 @@ lean_obj::export! {
     port "Lean.Html.Syntax.comment.formatter" = crate::data::html_syntax::formatters::comment_formatter {
         fn l_Lean_Html_Syntax_comment_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Html_Syntax_comment_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.interpWith.formatter" = crate::data::html_syntax::combinator_formatters::interp_with_formatter {
+        fn l_Lean_Html_Syntax_interpWith_formatter(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_interpWith_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.interp.formatter" = crate::data::html_syntax::combinator_formatters::interp_formatter {
+        fn l_Lean_Html_Syntax_interp_formatter(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_interp_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.interpMany.formatter" = crate::data::html_syntax::combinator_formatters::interp_many_formatter {
+        fn l_Lean_Html_Syntax_interpMany_formatter(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_interpMany_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.interpWith.parenthesizer" = crate::data::html_syntax::combinator_formatters::interp_with_parenthesizer {
+        fn l_Lean_Html_Syntax_interpWith_parenthesizer(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Html_Syntax_interpWith_parenthesizer___boxed;
+        red_arg l_Lean_Html_Syntax_interpWith_parenthesizer___redArg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Html_Syntax_interpWith_parenthesizer___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.interp.parenthesizer" = crate::data::html_syntax::combinator_formatters::interp_parenthesizer {
+        fn l_Lean_Html_Syntax_interp_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Html_Syntax_interp_parenthesizer___boxed;
+        red_arg l_Lean_Html_Syntax_interp_parenthesizer___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_Html_Syntax_interp_parenthesizer___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.interpMany.parenthesizer" = crate::data::html_syntax::combinator_formatters::interp_many_parenthesizer {
+        fn l_Lean_Html_Syntax_interpMany_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Html_Syntax_interpMany_parenthesizer___boxed;
+        red_arg l_Lean_Html_Syntax_interpMany_parenthesizer___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_Html_Syntax_interpMany_parenthesizer___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.attrVal.formatter" = crate::data::html_syntax::combinator_formatters::attr_val_formatter {
+        fn l_Lean_Html_Syntax_attrVal_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_attrVal_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.attrVal.parenthesizer" = crate::data::html_syntax::combinator_formatters::attr_val_parenthesizer {
+        fn l_Lean_Html_Syntax_attrVal_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Html_Syntax_attrVal_parenthesizer___boxed;
+    }
+    port "Lean.Html.Syntax.attr.formatter" = crate::data::html_syntax::combinator_formatters::attr_formatter {
+        fn l_Lean_Html_Syntax_attr_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_attr_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.attr.parenthesizer" = crate::data::html_syntax::combinator_formatters::attr_parenthesizer {
+        fn l_Lean_Html_Syntax_attr_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Html_Syntax_attr_parenthesizer___boxed;
+    }
+    port "Lean.Html.Syntax.elementWith.formatter" = crate::data::html_syntax::combinator_formatters::element_with_formatter {
+        fn l_Lean_Html_Syntax_elementWith_formatter(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_elementWith_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.elementWith.parenthesizer" = crate::data::html_syntax::combinator_formatters::element_with_parenthesizer {
+        fn l_Lean_Html_Syntax_elementWith_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Html_Syntax_elementWith_parenthesizer___boxed;
     }
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.flushWs" = crate::data::html_syntax::flush_ws {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_TextAcc_flushWs(x0: lean_types::lean::data::html::syntax::TextAcc) -> lean_types::lean::data::html::syntax::TextAcc;
