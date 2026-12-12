@@ -1642,3 +1642,51 @@ pub mod analyze_m_entries {
         at_analyze_m(m, |m, cx, st| super::maybe_add_block_implicit(m, cx, st))
     }
 }
+
+/// `instance (priority := low) : MonadReaderOf SubExpr AnalyzeM`'s `read` (`_lam_0`):
+/// `Context.subExpr <$> read`.
+pub fn inst_monad_reader_of_sub_expr_analyze_m_read(
+    ctx: &lean_obj::Obj,
+    _sref: &lean_obj::Obj,
+    _mctx: &lean_obj::Obj,
+    _msref: &lean_obj::Obj,
+    _cctx: &lean_obj::Obj,
+    _csref: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContextApi as _;
+    let ctx = lean_types::lean::pretty_printer::delaborator::top_down_analyze::TopDownAnalyzeContext::cast_ref(ctx);
+    lean_obj::closure::est_out(Ok(ctx.sub_expr().clone().into_obj()))
+}
+
+/// `instance (priority := low) : MonadWithReaderOf SubExpr AnalyzeM`'s `withReader f x`
+/// (`_lam_0`): `fun ctx => x { ctx with subExpr := f ctx.subExpr }`.
+#[allow(clippy::too_many_arguments)]
+pub fn inst_monad_with_reader_of_sub_expr_analyze_m_with_reader(
+    f: lean_obj::Obj,
+    x: lean_obj::Obj,
+    ctx: lean_obj::Obj,
+    sref: &lean_obj::Obj,
+    mctx: &lean_obj::Obj,
+    msref: &lean_obj::Obj,
+    cctx: &lean_obj::Obj,
+    csref: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::pretty_printer::delaborator::top_down_analyze::{
+        TopDownAnalyzeContext, TopDownAnalyzeContextApi as _,
+    };
+    let ctx = TopDownAnalyzeContext::from_obj(ctx);
+    let sub_expr =
+        lean_obj::closure::Closure::from_obj(f).apply1(ctx.sub_expr().clone().into_obj());
+    let ctx = ctx.with_sub_expr(lean_types::lean::sub_expr::SubExpr::from_obj(sub_expr));
+    lean_obj::closure::Closure::from_obj(x).apply(vec![
+        ctx.into_obj(),
+        sref.clone(),
+        mctx.clone(),
+        msref.clone(),
+        cctx.clone(),
+        csref.clone(),
+        lean_obj::Obj::boxed(0),
+    ])
+}
