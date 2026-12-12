@@ -1130,6 +1130,12 @@ Lean.Meta.NormCast.instReprLabel.repr = derived::lean_meta_norm_cast_inst_repr_l
 Lean.Meta.NormCast.instReprLabel = derived::lean_meta_norm_cast_inst_repr_label
 # ---- end of derived instances ----
 
+# initFn docString steps (spec 002 FR24): documented builtin_initialize attribute registrations
+_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2 = doc_startup::init_fn_doc_string_cases_eliminator
+_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2 = doc_startup::init_fn_doc_string_induction_eliminator
+_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._regBuiltin._private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn.docString_1._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2 = doc_startup::init_fn_doc_string_refl
+_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._regBuiltin._private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn.docString_1._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2 = doc_startup::init_fn_doc_string_symm
+_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._regBuiltin._private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn.docString_1._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2 = doc_startup::init_fn_doc_string_partial_fixpoint_monotone
 # startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)
 _private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.initFn._@.Lean.Meta.Tactic.AC.Main.4236260923._hygCtx._hyg.2 = meta_startup::init_fn_meta_a_c
 _private.Lean.Meta.Tactic.Acyclic.0.Lean.MVarId.initFn._@.Lean.Meta.Tactic.Acyclic.1360063758._hygCtx._hyg.2 = meta_startup::init_fn_meta_tactic_acyclic
@@ -1264,5 +1270,6 @@ Lean.Meta.LibrarySearch.getStarLemmas = meta::tactic::library_search::exports::g
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FindSplitImpl.checkVisited
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FindSplitImpl.visit
 # unreferenced (refscan 01663261 with Mathlib v4.36.0's C, the first round's lines marked dead: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.extractLetsAddVarInfo
+
 
 

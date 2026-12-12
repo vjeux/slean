@@ -10,6 +10,7 @@
 pub mod derived;
 
 pub mod calls;
+pub mod doc_startup;
 pub mod elab;
 pub mod expr_util;
 pub mod generic;
