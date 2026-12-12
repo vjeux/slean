@@ -923,6 +923,7 @@ Lean.mkLabelAttr._lam_2 = label_attribute::mk_label_attr_lam_2 (via Lean.Core.Co
 Lean.mkLabelAttr = label_attribute::mk_label_attr
 Lean.registerLabelAttr = label_attribute::register_label_attr
 Lean.labelled = label_attribute::labelled
+_private.Lean.LabelAttribute.0.Lean.initFn._@.Lean.LabelAttribute.897315755._hygCtx._hyg.2 = label_attribute_startup::init_fn_label_extension_map_ref
 
 # runtime's remaining declarations with no live reference (refscan --module --all --mathlib, Dec 11)
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.TagAttribute.setTag
@@ -1652,9 +1653,9 @@ Lean.instToStringModuleIdx = gen_constants::c_l_lean_insttostringmoduleidx
 # pending (generated constants, off until their landing gate): Lean.getMaxHeight._boxed_const_1 = gen_constants::c_l_lean_getmaxheight_boxed_const_1
 Lean.Unhygienic.instMonadQuotation = gen_constants::c_l_lean_unhygienic_instmonadquotation
 Lean.Parser.Command.registerLabelAttr = gen_constants::c_l_lean_parser_command_registerlabelattr
-# pending (generated constants, off until their landing gate): Lean.mkLabelAttr._auto_1 = gen_constants::c_l_lean_mklabelattr_auto_1
-# pending (generated constants, off until their landing gate): Lean.mkLabelExt._auto_1 = gen_constants::c_l_lean_mklabelext_auto_1
-# pending (generated constants, off until their landing gate): Lean.registerLabelAttr._auto_1 = gen_constants::c_l_lean_registerlabelattr_auto_1
+Lean.mkLabelAttr._auto_1 = gen_constants::c_l_lean_mklabelattr_auto_1
+Lean.mkLabelExt._auto_1 = gen_constants::c_l_lean_mklabelext_auto_1
+Lean.registerLabelAttr._auto_1 = gen_constants::c_l_lean_registerlabelattr_auto_1
 _private.Lean.LoadDynlib.0.Lean.DynlibImpl = gen_constants::c_l_private_lean_loaddynlib_0_lean_dynlibimpl
 Lean.errorDescriptionWidget = gen_constants::c_l_lean_errordescriptionwidget
 Lean.Plugin.instCoeFilePath = gen_constants::c_l_lean_plugin_instcoefilepath

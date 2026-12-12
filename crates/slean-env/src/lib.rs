@@ -28,6 +28,7 @@ pub mod hygiene;
 pub mod internal_exception_id;
 pub mod keyed_decls_attribute;
 pub mod label_attribute;
+pub mod label_attribute_startup;
 pub mod load_dynlib;
 pub mod log;
 pub mod module_data;

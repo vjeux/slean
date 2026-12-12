@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 06a7d48bb95a7930
+//! ports.txt fingerprint: 9f79a45a44a144fd
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2583,8 +2583,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_labelExtensionMapRef, l_Lean_mkLabelAttr___auto__1, l_Lean_mkLabelExt___auto__1, l_Lean_registerLabelAttr___auto__1];
+    globals [l_Lean_labelExtensionMapRef];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_LabelAttribute_0__Lean_initFn_00___x40_Lean_LabelAttribute_897315755____hygCtx___hyg_2_ -> l_Lean_labelExtensionMapRef] meta [constant l_Lean_mkLabelExt___auto__1 "Lean.mkLabelExt._auto_1", constant l_Lean_mkLabelAttr___auto__1 "Lean.mkLabelAttr._auto_1", constant l_Lean_registerLabelAttr___auto__1 "Lean.registerLabelAttr._auto_1"];
     port "Lean.mkLabelExt._lam_0" = crate::label_attribute::mk_label_ext_lam_0 {
         fn l_Lean_mkLabelExt___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_mkLabelExt___lam__0___boxed;
@@ -2624,7 +2625,14 @@ lean_obj::export! {
         fn l_Lean_labelled(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_labelled___boxed;
     }
+    port "_private.Lean.LabelAttribute.0.Lean.initFn._@.Lean.LabelAttribute.897315755._hygCtx._hyg.2" = crate::label_attribute_startup::init_fn_label_extension_map_ref {
+        fn l___private_Lean_LabelAttribute_0__Lean_initFn_00___x40_Lean_LabelAttribute_897315755____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_LabelAttribute_0__Lean_initFn_00___x40_Lean_LabelAttribute_897315755____hygCtx___hyg_2____boxed;
+    }
     global l_Lean_Parser_Command_registerLabelAttr = crate::gen_constants::c_l_lean_parser_command_registerlabelattr;
+    global l_Lean_mkLabelAttr___auto__1 = crate::gen_constants::c_l_lean_mklabelattr_auto_1;
+    global l_Lean_mkLabelExt___auto__1 = crate::gen_constants::c_l_lean_mklabelext_auto_1;
+    global l_Lean_registerLabelAttr___auto__1 = crate::gen_constants::c_l_lean_registerlabelattr_auto_1;
 }
 
 lean_obj::export! {
@@ -4435,13 +4443,6 @@ lean_obj::export! {
         boxed l_Lean_Environment_contains___boxed;
     }
     global l_Lean_getMaxHeight___boxed__const__1 = crate::gen_constants::c_l_lean_getmaxheight_boxed_const_1;
-}
-
-lean_obj::export! {
-    pending lean_labelattribute_pending;
-    global l_Lean_mkLabelAttr___auto__1 = crate::gen_constants::c_l_lean_mklabelattr_auto_1;
-    global l_Lean_mkLabelExt___auto__1 = crate::gen_constants::c_l_lean_mklabelext_auto_1;
-    global l_Lean_registerLabelAttr___auto__1 = crate::gen_constants::c_l_lean_registerlabelattr_auto_1;
 }
 
 lean_obj::export! {
