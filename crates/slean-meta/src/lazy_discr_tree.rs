@@ -601,20 +601,20 @@ impl Tries {
         ));
         sz
     }
-    /// `addLazyEntryToTrie i e`.
+    /// `addLazyEntryToTrie i e`: `modify i (fun t => { t with pending := t.pending.push e })`, in
+    /// place as Lean's is. The trie is taken out of its slot and its pending array out of the trie,
+    /// so both are exclusive when pushed to; a copy of the trie held its arrays shared, and every
+    /// push copied the whole array (quadratic for a node collecting many entries: `exact?`'s first
+    /// matching over Mathlib).
     fn add_lazy_entry(&mut self, i: usize, e: Obj) {
-        if let Some(t) = self.tries.get(i).cloned() {
-            let pending = t.pending().clone().push(e);
-            self.set(
-                i,
-                Trie::mk(
-                    t.values().clone(),
-                    t.star().clone(),
-                    t.children().clone(),
-                    pending,
-                ),
-            );
+        if i >= self.tries.len() {
+            return;
         }
+        let t = self.tries.make_mut().take(i);
+        let pending = t.pending().clone();
+        let t = t.with_pending(LArray::new());
+        let t = t.with_pending(pending.push(e));
+        self.tries.make_mut().set(i, t);
     }
 }
 
@@ -679,6 +679,9 @@ fn eval_node(m: &mut MetaM<'_>, st: &mut Tries, c: usize) -> R<(LArray<Obj>, usi
         c,
         lc::meta::lazy_discr_tree::inst_inhabited_trie_default::<Obj>(),
     );
+    // Lean's trie is released here (its slot reset): its arrays and children map are then this
+    // evaluation's alone, and the inserts below update them in place.
+    drop(t);
     let mut p = (vs.iter().cloned().collect::<Vec<Obj>>(), star, cs);
     for e in pending.iter() {
         p = eval_lazy_entry(m, st, p, e)?;
