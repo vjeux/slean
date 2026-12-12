@@ -748,9 +748,9 @@ pub fn find_const_val_info(
     find_const_val(env, n, skip_realize)
 }
 /// `env.contains n skipRealize` (`(env.findAsync? n skipRealize).isSome`) for Rust callers:
-/// borrowed, the same read recorded as [`contains`]'s.
+/// borrowed, the same read recorded as [`contains`]'s, and nothing cloned.
 pub fn contains_name(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> bool {
-    find_async_info(env, n, skip_realize).is_some()
+    find_async_with(env, n, skip_realize, |c| c.is_some())
 }
 fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantVal> {
     if let Some(c) = map1_find_memo(env, n) {
@@ -760,6 +760,146 @@ fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option
         return Some(c);
     }
     find_found_rest(env, n, skip_realize).map(|f| f.constant_val())
+}
+
+// ----- Lending lookups -----
+//
+// `find?`, `findAsync?` and `findConstVal?` for Rust callers that read a kind or a field of the
+// constant (slean-meta's whnf, `inferType` and unfolding): `f` sees the constant borrowed where
+// the lookup found it, so a hit on a memoized constant clones nothing, where the cloning forms
+// clone it, the caller reads it, then drops it. Each records the read its cloning form records.
+// `f` runs while a per-thread memo is borrowed: a lookup it makes itself through that memo
+// bypasses the memo (correct, only slower), so `f` should read, not look up.
+
+/// `ConstantInfo.toConstantVal`, borrowed: every `…Val` begins with its `ConstantVal`.
+fn constant_val_ref(c: &ConstantInfo) -> &ConstantVal {
+    match c.view() {
+        ConstantInfoView::AxiomInfo { val } => val.to_constant_val(),
+        ConstantInfoView::DefnInfo { val } => val.to_constant_val(),
+        ConstantInfoView::ThmInfo { val } => val.to_constant_val(),
+        ConstantInfoView::OpaqueInfo { val } => val.to_constant_val(),
+        ConstantInfoView::QuotInfo { val } => val.to_constant_val(),
+        ConstantInfoView::InductInfo { val } => val.to_constant_val(),
+        ConstantInfoView::CtorInfo { val } => val.to_constant_val(),
+        ConstantInfoView::RecInfo { val } => val.to_constant_val(),
+    }
+}
+
+/// [`map1_find_memo`] reading the imported constant where the memo holds it (`None` when
+/// `env.constants.map₁` has no `n`).
+fn map1_find_read<R>(
+    env: &LeanEnvironment,
+    n: &Name,
+    read: impl Fn(&ConstantInfo) -> R,
+) -> Option<R> {
+    id_memoized_read(
+        &ENV_MAP1_FIND_MEMO,
+        env.as_obj(),
+        n.obj(),
+        || {
+            let map1 = base_get(env).constants().map1();
+            id_memoized(&MAP1_FIND_MEMO, map1.obj(), n.obj(), || {
+                map1.get(n).cloned()
+            })
+        },
+        |c| c.as_ref().map(&read),
+    )
+}
+
+/// `f` as a `Fn` that calls it once (the lookups above take a reader each stage may call; one
+/// stage finds the constant, or none does).
+struct Once<F>(std::cell::Cell<Option<F>>);
+impl<F> Once<F> {
+    fn new(f: F) -> Self {
+        Once(std::cell::Cell::new(Some(f)))
+    }
+    fn call<A, R>(&self, a: A) -> R
+    where
+        F: FnOnce(A) -> R,
+    {
+        (self
+            .0
+            .take()
+            .expect("a lending lookup calls its reader once"))(a)
+    }
+}
+
+/// `env.find? n skipRealize` lending the constant (see "Lending lookups"); records the read
+/// [`find`] records.
+pub fn find_info_with<R>(
+    env: &LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+    f: impl FnOnce(Option<&ConstantInfo>) -> R,
+) -> R {
+    record_local(env, n, ConstPart::Body);
+    let f = Once::new(f);
+    if let Some(r) = map1_find_read(env, n, |c| f.call(Some(c))) {
+        return r;
+    }
+    if let Some(r) =
+        env_async_find_read(env, n, |c| f.call(Some(c.const_info().const_info().get())))
+    {
+        return r;
+    }
+    match find_found_rest(env, n, skip_realize) {
+        Some(Found::Async(c)) => f.call(Some(c.const_info().const_info().get())),
+        Some(Found::AsyncOwned(c)) => f.call(Some(c.const_info().const_info().get())),
+        Some(Found::Kernel(c)) => f.call(Some(c)),
+        None => f.call(None),
+    }
+}
+
+/// `env.findAsync? n skipRealize` lending the constant (see "Lending lookups"); records the read
+/// [`find_async_info`] records, by what it finds. An imported constant is lent as the
+/// `AsyncConstantInfo.ofConstantInfo` the cloning form builds.
+pub fn find_async_with<R>(
+    env: &LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+    f: impl FnOnce(Option<&AsyncConstantInfo>) -> R,
+) -> R {
+    let f = Once::new(f);
+    let call = |c: Option<&AsyncConstantInfo>| {
+        record_local(env, n, async_read_part(c));
+        f.call(c)
+    };
+    if let Some(r) = map1_find_read(env, n, |c| call(Some(&aci_of(c.clone())))) {
+        return r;
+    }
+    if let Some(r) = env_async_find_read(env, n, |c| call(Some(c.const_info()))) {
+        return r;
+    }
+    match find_found_rest(env, n, skip_realize) {
+        Some(Found::Async(c)) => call(Some(c.const_info())),
+        Some(Found::AsyncOwned(c)) => call(Some(c.const_info())),
+        Some(Found::Kernel(c)) => call(Some(&aci_of(c.clone()))),
+        None => call(None),
+    }
+}
+
+/// `env.findConstVal? n skipRealize` lending the signature (see "Lending lookups"); records the
+/// read [`find_const_val_info`] records.
+pub fn find_const_val_with<R>(
+    env: &LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+    f: impl FnOnce(Option<&ConstantVal>) -> R,
+) -> R {
+    record_local(env, n, ConstPart::Interface);
+    let f = Once::new(f);
+    if let Some(r) = map1_find_read(env, n, |c| f.call(Some(constant_val_ref(c)))) {
+        return r;
+    }
+    if let Some(r) = env_async_find_read(env, n, |c| f.call(Some(c.const_info().sig().get()))) {
+        return r;
+    }
+    match find_found_rest(env, n, skip_realize) {
+        Some(Found::Async(c)) => f.call(Some(c.const_info().sig().get())),
+        Some(Found::AsyncOwned(c)) => f.call(Some(c.const_info().sig().get())),
+        Some(Found::Kernel(c)) => f.call(Some(constant_val_ref(c))),
+        None => f.call(None),
+    }
 }
 
 // ----- Kernel.Environment (Lean/Environment.lean, `namespace Kernel`) -----
@@ -1244,9 +1384,10 @@ fn local_realization_ctxs(env: &LeanEnvironment) -> &NameMapOf<RealizationContex
 pub fn are_realizations_enabled_for_const(env: &LeanEnvironment, c: &Name) -> bool {
     is_imported_const(env, c) || local_realization_ctxs(env).contains(quick_cmp, c)
 }
-/// `Environment.contains env n skipRealize`: whether `findAsync?` finds `n`.
+/// `Environment.contains env n skipRealize`: whether `findAsync?` finds `n` (the read
+/// `findAsync?` records, nothing cloned).
 pub fn contains(env: LeanEnvironment, n: Name, skip_realize: bool) -> bool {
-    find_async_q(env, n, skip_realize).get().is_some()
+    find_async_with(&env, &n, skip_realize, |c| c.is_some())
 }
 /// `Environment.containsOnBranch env n`: known without blocking.
 /// Records the existence read: name resolution (`containsDeclOrReserved`) asks it first.
