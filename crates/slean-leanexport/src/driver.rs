@@ -1,6 +1,6 @@
 //! Port of lean4 `src/LeanExport.lean` (v4.36.0; Copyright (c) 2025 Lean FRO, LLC, Apache 2.0):
 //! `leanexport`'s driver, `main`. slean's `leanexport` binary calls it from its own Rust `main`
-//! (crates/slean-leanexport/src/main.rs), so the library exports no `_lean_main` (Lake, which
+//! (crates/slean-leanexport-bin/src/main.rs), so the library exports no `_lean_main` (Lake, which
 //! links this library, has its own).
 
 use crate::basic::IoError;

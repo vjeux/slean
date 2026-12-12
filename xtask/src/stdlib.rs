@@ -329,34 +329,24 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // Every toolchain binary's package (leanir too, Dec 10: built with its own features it
     // recompiled the shared crates; leanchecker too, Dec 11): one compile of the shared crates,
     // only the links differ.
+    // `lake`, `leanexport` and `leanchecker` are bin-only packages over their libraries, so that the
+    // link-argument files their build scripts read (rewritten by the gate link's retries below)
+    // relink them without recompiling the libraries (`LIBRARIES`, which the symbol scan builds).
     const PACKAGES: [&str; 5] = [
+        "slean-cli",
+        "slean-lake-bin",
+        "slean-leanexport-bin",
+        "slean-leanir",
+        "slean-leanchecker-bin",
+    ];
+    const LIBRARIES: [&str; 5] = [
         "slean-cli",
         "slean-lake",
         "slean-leanexport",
         "slean-leanir",
         "slean-leanchecker",
     ];
-    let mut cargo_args: Vec<String> = vec!["build".into(), "--profile".into(), profile.into()];
-    for p in PACKAGES {
-        cargo_args.push("-p".into());
-        cargo_args.push(p.into());
-    }
-    let mut i = 0;
-    while i < features.len() {
-        if features[i] == "--features" && i + 1 < features.len() {
-            let qualified: Vec<String> = features[i + 1]
-                .split(',')
-                .filter(|f| !f.is_empty())
-                .flat_map(|f| PACKAGES.iter().map(move |p| format!("{p}/{f}")))
-                .collect();
-            cargo_args.push("--features".into());
-            cargo_args.push(qualified.join(","));
-            i += 2;
-        } else {
-            cargo_args.push(features[i].to_string());
-            i += 1;
-        }
-    }
+    let cargo_args = toolchain_cargo_args(profile, &features, &PACKAGES);
     // sccache, when installed, shares compiled crates by content (third-party crates across
     // worktrees; workspace crates within one): the coordinator, Dec 10.
     let wrapper: Vec<(&str, String)> = match (std::env::var_os("RUSTC_WRAPPER"), sccache()) {
@@ -372,7 +362,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // reference every function, so no dead function (nor its bindings) is dropped either.
     let traps = profile == "gate" || pgo == Pgo::Generate;
     // The link-argument files `compile` writes (`SLEAN_LINK_ARGS` for slean and leanir,
-    // `SLEAN_LAKE_LINK_ARGS`, ...; slean's `leanchecker` (crates/slean-leanchecker) links like
+    // `SLEAN_LAKE_LINK_ARGS`, ...; slean's `leanchecker` (crates/slean-leanchecker-bin) links like
     // `lake`, from its own), and their gate forms (`gate_link_files`).
     let out = out_dir(&args);
     let base_links = (
@@ -388,8 +378,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // workspace a second time and link three throwaway binaries (13 GB). An LTO profile's rlibs
     // hold bitcode without symbol tables, so an LTO build reads the `gate` profile's.
     let rust_symbols = {
-        let mut scan: Vec<String> = cargo_args.clone();
-        scan[2] = "gate".into();
+        let mut scan: Vec<String> = toolchain_cargo_args("gate", &features, &LIBRARIES);
         // A build with its own codegen flags (thin LTO, PGO) reads the normal build's libraries (the
         // same symbols, nothing compiled twice): no explicit target, no codegen flags, the normal
         // target directory and link-argument files.
@@ -414,8 +403,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .iter()
             .position(|a| a == "--features")
             .and_then(|i| scan.get(i + 1).cloned());
-        for p in workspace_closure(&cargo, &root, &PACKAGES, features_arg.as_deref())? {
-            if !PACKAGES.contains(&p.as_str()) {
+        for p in workspace_closure(&cargo, &root, &LIBRARIES, features_arg.as_deref())? {
+            if !LIBRARIES.contains(&p.as_str()) {
                 scan.push("-p".into());
                 scan.push(p);
             }
@@ -430,22 +419,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
             // The gate builds' values, which the libraries see: slean-frontend's build script sets
             // `cfg(slean_linked)` when SLEAN_LINK_ARGS is set (slean's and leanir's own build
-            // scripts, which read it, run with their binaries only). The packages whose libraries
-            // carry a binary's link arguments read their files: they see them once a build wrote
-            // them (a first build compiles those three libraries again for their links).
-            .env("SLEAN_LINK_ARGS", gate_file_name(&scan_links.0));
-        for (var, f) in [
-            ("SLEAN_LAKE_LINK_ARGS", &scan_links.1),
-            ("SLEAN_LEANEXPORT_LINK_ARGS", &scan_links.2),
-            ("SLEAN_LEANCHECKER_LINK_ARGS", &scan_links.3),
-        ] {
-            let g = gate_file_name(f);
-            if g.exists() {
-                c.env(var, g);
-            } else {
-                c.env_remove(var);
-            }
-        }
+            // scripts, which read it, run with their binaries only). The other binaries' link
+            // arguments are read by their bin-only packages' build scripts, which a `--lib` build
+            // does not run.
+            .env("SLEAN_LINK_ARGS", gate_file_name(&scan_links.0))
+            .env_remove("SLEAN_LAKE_LINK_ARGS")
+            .env_remove("SLEAN_LEANEXPORT_LINK_ARGS")
+            .env_remove("SLEAN_LEANCHECKER_LINK_ARGS");
         let o = c
             .stderr(std::process::Stdio::inherit())
             .output()
@@ -1303,7 +1283,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
 
     // `LeanChecker`, the `leanchecker` driver (one module, outside the packages), for slean's
-    // `leanchecker` (crates/slean-leanchecker): its C `main` becomes `slean_leanchecker_main`.
+    // `leanchecker` (crates/slean-leanchecker-bin): its C `main` becomes `slean_leanchecker_main`.
     // Its references (some to other modules' specializations) are left out of the ported modules'
     // required symbols: what Rust does not define stays in the originals it links.
     let leanchecker_main_c = temp.join("LeanChecker.c");
@@ -2411,4 +2391,32 @@ fn gate_add_unresolved(link_file: &Path, stderr: &str) -> Result<usize, String> 
     let text: String = list.iter().map(|s| format!("{s}\n")).collect();
     write_if_changed(&dir.join("gate-unresolved.txt"), &text)?;
     Ok(list.len() - before)
+}
+
+/// `cargo build --profile <profile>` of the toolchain's `packages`, with `features` (the
+/// `cargo xtask slean` flags' cargo arguments): each `--features` list qualified by every package,
+/// the other arguments as they are.
+fn toolchain_cargo_args(profile: &str, features: &[&str], packages: &[&str]) -> Vec<String> {
+    let mut args: Vec<String> = vec!["build".into(), "--profile".into(), profile.into()];
+    for p in packages {
+        args.push("-p".into());
+        args.push(p.to_string());
+    }
+    let mut i = 0;
+    while i < features.len() {
+        if features[i] == "--features" && i + 1 < features.len() {
+            let qualified: Vec<String> = features[i + 1]
+                .split(',')
+                .filter(|f| !f.is_empty())
+                .flat_map(|f| packages.iter().map(move |p| format!("{p}/{f}")))
+                .collect();
+            args.push("--features".into());
+            args.push(qualified.join(","));
+            i += 2;
+        } else {
+            args.push(features[i].to_string());
+            i += 1;
+        }
+    }
+    args
 }

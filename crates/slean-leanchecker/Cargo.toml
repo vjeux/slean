@@ -25,10 +25,6 @@ slean-lake = { path = "../slean-lake" }
 slean-ir = { path = "../slean-ir" }
 slean-coverage = { path = "../slean-coverage", optional = true }
 
-[[bin]]
-name = "leanchecker"
-path = "src/main.rs"
-
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.
 slean-runtime = ["slean-rt/lean-lib"]

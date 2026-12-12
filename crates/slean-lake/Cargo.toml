@@ -9,10 +9,6 @@ repository.workspace = true
 [lib]
 path = "src/lib.rs"
 
-[[bin]]
-name = "lake"
-path = "src/main.rs"
-
 [dependencies]
 slean-data = { path = "../slean-data" }
 slean-panic = { path = "../slean-panic" }

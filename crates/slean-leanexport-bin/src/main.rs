@@ -8,6 +8,8 @@
 #![forbid(unsafe_code)]
 
 use slean_frontend as _;
+// The library this binary runs (its driver is called only when LeanExport is linked).
+use slean_leanexport as _;
 
 #[cfg(feature = "slean-runtime")]
 #[global_allocator]

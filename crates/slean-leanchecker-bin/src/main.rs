@@ -6,6 +6,8 @@
 //! renames its C `main` `slean_leanchecker_main`) supplies the module initializer only.
 
 use slean_frontend as _;
+// The library this binary runs (its driver is called only when LeanChecker is linked).
+use slean_leanchecker as _;
 
 #[cfg(feature = "slean-runtime")]
 #[global_allocator]

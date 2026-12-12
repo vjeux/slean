@@ -12,6 +12,8 @@ use std::ffi::CString;
 
 // slean's runtime and interpreter, which Lake's code runs on, come with the frontend crate.
 use slean_frontend as _;
+// The library this binary runs (its entry points are named only when Lake is linked).
+use slean_lake as _;
 use slean_leanexport as _;
 
 /// With slean-rt as the runtime, Rust allocations go to its heap (as `slean`'s).

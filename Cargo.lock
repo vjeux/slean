@@ -1373,6 +1373,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-lake-bin"
+version = "0.0.0"
+dependencies = [
+ "slean-build",
+ "slean-coverage",
+ "slean-frontend",
+ "slean-ir",
+ "slean-lake",
+ "slean-leanexport",
+ "slean-leanobj",
+ "slean-panic",
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-lean-core"
 version = "0.0.0"
 dependencies = [
@@ -1405,6 +1420,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-leanchecker-bin"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "lean-types",
+ "slean-coverage",
+ "slean-frontend",
+ "slean-ir",
+ "slean-lake",
+ "slean-leanchecker",
+ "slean-leanexport",
+ "slean-leanobj",
+ "slean-panic",
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-leanexport"
 version = "0.0.0"
 dependencies = [
@@ -1417,6 +1449,21 @@ dependencies = [
  "slean-data",
  "slean-frontend",
  "slean-ir",
+ "slean-leanobj",
+ "slean-panic",
+ "slean-rt",
+]
+
+[[package]]
+name = "slean-leanexport-bin"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "lean-types",
+ "slean-coverage",
+ "slean-frontend",
+ "slean-ir",
+ "slean-leanexport",
  "slean-leanobj",
  "slean-panic",
  "slean-rt",

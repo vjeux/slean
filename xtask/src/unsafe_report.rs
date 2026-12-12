@@ -268,6 +268,9 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-db", 5),
     ("slean-frontend", 94),
     ("slean-cli", 4),
+    // `leanchecker`'s main (moved from slean-leanchecker, which no budget listed): its C `main`'s
+    // entry and `lean_run_main` call.
+    ("slean-leanchecker-bin", 2),
     ("slean-export", 3),
     ("slean-build", 1),
     ("lean-abi-gen", 26),
@@ -278,7 +281,8 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-meta", 324),
 ];
 
-/// Tier-3 crates: their lib.rs MUST say `#![forbid(unsafe_code)]` (spec 003 FR1).
+/// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
+/// (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
     "slean-elab",
     "slean-doc",
@@ -306,6 +310,8 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-elab-decl",
     "slean-sat",
     "slean-sat-lean",
+    "slean-lake-bin",
+    "slean-leanexport-bin",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
@@ -377,7 +383,12 @@ fn check_tier1() -> Result<(), String> {
         }
     }
     for c in FORBID {
-        let lib = Path::new("crates").join(c).join("src").join("lib.rs");
+        let src = Path::new("crates").join(c).join("src");
+        let lib = if src.join("lib.rs").exists() {
+            src.join("lib.rs")
+        } else {
+            src.join("main.rs")
+        };
         let text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
         if !text.lines().any(|l| l.trim() == "#![forbid(unsafe_code)]") {
             errors.push(format!(
