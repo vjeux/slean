@@ -213,6 +213,11 @@ pub fn eval_lift_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.extractLets",
+        decl = "Lean.Elab.Tactic.evalExtractLets",
+        lean_src = "Lean/Elab/Tactic/Lets.lean:44"
+    )]
     pub fn eval_extract_lets(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_extract_lets(t, &stx)

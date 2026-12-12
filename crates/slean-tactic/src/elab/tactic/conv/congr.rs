@@ -946,10 +946,22 @@ pub fn eval_enter(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.skip",
+        decl = "Lean.Elab.Tactic.Conv.evalSkip",
+        lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:95",
+        range = "95:47-95:88",
+        selection = "95:51-95:59"
+    )]
     pub fn eval_skip(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_skip(t, stx)
     }
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.enter",
+        decl = "Lean.Elab.Tactic.Conv.evalEnter",
+        lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:332"
+    )]
     pub fn eval_enter(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_enter(t, stx)

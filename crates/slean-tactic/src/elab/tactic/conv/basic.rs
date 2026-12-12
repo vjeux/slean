@@ -646,22 +646,57 @@ pub mod exports {
         crate::init_ports();
         super::eval_sep_by_indent_conv(t, stx)
     }
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.convSeq1Indented",
+        decl = "Lean.Elab.Tactic.Conv.evalConvSeq1Indented",
+        lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:109",
+        range = "109:59-110:28",
+        selection = "109:63-109:83"
+    )]
     pub fn eval_conv_seq1_indented(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_conv_seq1_indented(t, stx)
     }
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.convSeqBracketed",
+        decl = "Lean.Elab.Tactic.Conv.evalConvSeqBracketed",
+        lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:112",
+        range = "112:59-118:64",
+        selection = "112:63-112:83"
+    )]
     pub fn eval_conv_seq_bracketed(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_conv_seq_bracketed(t, &stx)
     }
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.nestedConv",
+        decl = "Lean.Elab.Tactic.Conv.evalNestedConv",
+        lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:120",
+        range = "120:53-121:29",
+        selection = "120:57-120:71"
+    )]
     pub fn eval_nested_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_nested_conv(t, stx)
     }
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.first",
+        decl = "Lean.Elab.Tactic.Conv.evalFirst",
+        lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:187",
+        range = "187:56-188:18",
+        selection = "187:60-187:69"
+    )]
     pub fn eval_conv_first(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_conv_first(t, stx)
     }
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.conv",
+        decl = "Lean.Elab.Tactic.Conv.evalConv",
+        lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:174",
+        range = "174:47-185:31",
+        selection = "174:51-174:59"
+    )]
     pub fn eval_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_conv(t, &stx)
