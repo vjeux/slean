@@ -72,26 +72,30 @@ pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
 /// `L.filterMapM f`: the iterator and `f` are the closure's captures (spec 003 FR13).
 pub fn filter_map_m(l: Obj, f: Obj) -> Obj {
     let next = Closure::from_monadic_fn_with::<MetaFamily>(vec![l, f], 0, |m, caps, _| {
-        let run = |m: &mut MetaM<'_>| -> R<Obj> {
-            loop {
-                let Some((v, s)) = next(m, &caps[0])? else {
-                    return Ok(none());
-                };
-                lc::meta::basic::restore(m, s)?;
-                let r = Closure::cast_ref(&caps[1])
-                    .clone()
-                    .call(m, vec![v])
-                    .map_err(Exception::from_obj)?;
-                let r: lean_types::Option<Obj> = Value::from_obj(r);
-                if let Some(r) = r.get().cloned() {
-                    let s2 = lc::meta::basic::save_state(m)?;
-                    return Ok(some_pair(r, s2));
-                }
-            }
-        };
-        run(m).map_err(|e| e.into_obj())
+        filter_map_m_next(m, &caps[1], &caps[0]).map_err(|e| e.into_obj())
     });
     next.into_obj()
+}
+
+/// `filterMapM`'s private `next` (`filterMapM._next f L`, Iterator.lean): `L`'s next values,
+/// each run from its saved state, until `f` maps one to `some`, then that value with the state
+/// after it.
+pub fn filter_map_m_next(m: &mut MetaM<'_>, f: &Obj, l: &Obj) -> R<Obj> {
+    loop {
+        let Some((v, s)) = next(m, l)? else {
+            return Ok(none());
+        };
+        lc::meta::basic::restore(m, s)?;
+        let r = Closure::cast_ref(f)
+            .clone()
+            .call(m, vec![v])
+            .map_err(Exception::from_obj)?;
+        let r: lean_types::Option<Obj> = Value::from_obj(r);
+        if let Some(r) = r.get().cloned() {
+            let s2 = lc::meta::basic::save_state(m)?;
+            return Ok(some_pair(r, s2));
+        }
+    }
 }
 
 /// `L.head`.
@@ -124,6 +128,11 @@ pub mod exports {
     }
     pub fn filter_map_m(f: Obj, l: It) -> It {
         It::from_obj(super::filter_map_m(l.into_obj(), f))
+    }
+    /// `_private.Lean.Meta.Iterator.0.Lean.Meta.Iterator.filterMapM._next f L` (a symbol compiled
+    /// code outside Lean core builds closures of).
+    pub fn filter_map_m_next(m: &mut MetaM<'_>, f: Obj, l: It) -> R<Obj> {
+        super::filter_map_m_next(m, &f, &l.into_obj())
     }
     pub fn head(m: &mut MetaM<'_>, l: It) -> R<Obj> {
         super::head(m, &l.into_obj())

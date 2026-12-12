@@ -280,6 +280,10 @@ Lean.mkNameMap = data::name_map::basic::mk_name_map
 Lean.NameMap.insert = data::name_map::basic::name_map_insert
 Lean.NameMap.contains = data::name_map::basic::name_map_contains
 Lean.NameMap.find? = data::name_map::basic::name_map_find_q
+Std.DTreeMap.Internal.Impl.Const.get?._at_.Lean.NameMap.find?.spec_0._redArg = data::name_map::basic::specs::get_q_red_arg
+Std.DTreeMap.Internal.Impl.contains._at_.Lean.NameMap.contains.spec_0._redArg = data::name_map::basic::specs::contains_red_arg
+Std.DTreeMap.Internal.Impl.insert._at_.Lean.NameMap.insert.spec_0._redArg = data::name_map::basic::specs::insert_red_arg
+Std.DTreeMap.Internal.Impl.filter._at_.Lean.NameMap.filter.spec_0._redArg = data::name_map::basic::specs::filter_red_arg
 Lean.NameSet.insert = data::name_map::basic::name_set_insert
 Lean.NameSet.contains = data::name_map::basic::name_set_contains
 Lean.NameSSet.insert = data::name_map::basic::name_s_set_insert
@@ -1060,6 +1064,9 @@ Lean.indentD = vocab::message::indent_d
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.MetavarContext.addExprMVarDeclExp = vocab::metavar_context::add_expr_mvar_decl_exp
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.MetavarContext.addLevelMVarDecl = vocab::metavar_context::add_level_mvar_decl
 Lean.MetavarContext.findUserName? = vocab::metavar_context::find_user_name_q
+Lean.PersistentHashMap.find?._at_.Lean.MetavarContext.findUserName?.spec_0._redArg = vocab::metavar_context::specs::find_q_user_name_red_arg
+Lean.PersistentHashMap.insert._at_.Lean.MetavarContext.addExprMVarDecl.spec_0._redArg = vocab::metavar_context::specs::insert_add_expr_mvar_decl_red_arg
+Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.MetavarContext.getExprAssignmentDomain.spec_0.spec_0.spec_1._redArg = vocab::metavar_context::specs::fold_aux_expr_assignment_red_arg
 Lean.MetavarContext.modifyExprMVarDecl = vocab::metavar_context::modify_expr_mvar_decl
 Lean.MetavarContext.setMVarKind = vocab::metavar_context::set_mvar_kind
 Lean.MetavarContext.setMVarUserName = vocab::metavar_context::set_mvar_user_name
@@ -3278,7 +3285,6 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.synthetic.elim._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.syntheticOpaque.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.syntheticOpaque.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.find?._at_.Lean.MetavarContext.findUserName?.spec_0._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.insert._at_.Lean.MetavarContext.addExprMVarDecl.spec_0._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instBEqLocalInstance
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instHashableLocalInstance

@@ -423,6 +423,7 @@ Lean.Meta.CheckTactic.mkCheckGoalType = small_utils2::exports::mk_check_goal_typ
 Lean.Meta.CheckTactic.matchCheckGoalType = small_utils2::exports::match_check_goal_type
 Lean.Meta.Iterator.ofList = iterator::exports::of_list
 Lean.Meta.Iterator.filterMapM = iterator::exports::filter_map_m
+_private.Lean.Meta.Iterator.0.Lean.Meta.Iterator.filterMapM._next = iterator::exports::filter_map_m_next
 Lean.Meta.Iterator.head = iterator::exports::head
 Lean.Meta.Iterator.firstM = iterator::exports::first_m
 Lean.Meta.addToCompletionBlackList = completion_name::exports::add_to_completion_black_list
