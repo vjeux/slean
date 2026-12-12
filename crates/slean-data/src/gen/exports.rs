@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fc5b2f5b3ac84a86
+//! ports.txt fingerprint: f3b61b4042fc5242
 
 lean_obj::export! {
     module lean = "Lean";
@@ -907,6 +907,13 @@ lean_obj::export! {
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar" = crate::data::html_syntax::is_text_char {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar(x0: char) -> bool;
         boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___boxed;
+    }
+    port "Lean.Html.Syntax.text._lam_2" = crate::data::html_syntax::text_fn {
+        fn l_Lean_Html_Syntax_text___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Html.Syntax.tagName._lam_0" = crate::data::html_syntax::tag_name_first_char {
+        fn l_Lean_Html_Syntax_tagName___lam__0(x0: u32) -> u8;
+        boxed l_Lean_Html_Syntax_tagName___lam__0___boxed;
     }
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.flushWs" = crate::data::html_syntax::flush_ws {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_TextAcc_flushWs(x0: lean_types::lean::data::html::syntax::TextAcc) -> lean_types::lean::data::html::syntax::TextAcc;
