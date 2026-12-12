@@ -39,3 +39,9 @@ def sm : SerialMessage := { fileName := "f.lean", pos := ⟨1, 0⟩, endPos := s
 #eval (fromJson? (Json.mkObj []) : Except String Lsp.WindowClientCapabilities).map toJson
 #eval toJson ({ openClose := true, change := .incremental, willSave := false, willSaveWaitUntil := false, save? := some ⟨false⟩ } : Lsp.TextDocumentSyncOptions)
 #eval toJson ({ colorProvider? := some {} } : Lsp.ServerCapabilities)
+-- A `Lean.Lsp.RpcRef` as a generic type's argument (`StrictOrLazy … RpcRef`): read as its object type.
+open Lean.Server.Test.Runner (Client.MsgEmbed Client.StrictOrLazy) in
+def me : Client.MsgEmbed := .trace 0 `cls (.text "m") false (.lazy ⟨7⟩)
+#eval toJson me
+#eval (fromJson? (toJson me) : Except String Lean.Server.Test.Runner.Client.MsgEmbed).map toJson
+#eval toJson (Lean.Server.Test.Runner.Client.MsgEmbed.trace 1 `c (.text "x") true (.strict #[.text "y"]))

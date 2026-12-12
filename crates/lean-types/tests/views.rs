@@ -100,3 +100,33 @@ fn scalars_follow_usize_fields() {
     let q = p.with_kind(GoToKind::Definition);
     assert_eq!((q.kind(), q.info()), (GoToKind::Definition, 2));
 }
+
+/// spec 002 FR20: a one-field configuration structure over a `Bool` (`ConstructorConfig`) is its
+/// boxed field; its wrapper carries the descriptor: one field, read and replaced whole.
+#[test]
+fn bool_config_wrapper_descriptor() {
+    use lean_types::derive_config::{ConfigTy, LeanConfig, LeanConfigTy};
+    use lean_types::init::tactics::ConstructorConfigCfg;
+    let d = <ConstructorConfigCfg as LeanConfig>::config_desc();
+    assert_eq!(d.name, "Lean.Parser.Tactic.ConstructorConfig");
+    assert_eq!(d.fields.len(), 1);
+    let f = &d.fields[0];
+    assert_eq!(
+        (f.name, f.proj),
+        ("first", "Lean.Parser.Tactic.ConstructorConfig.first")
+    );
+    assert!(matches!(f.ty, ConfigTy::Bool));
+    let on = Obj::boxed(1);
+    assert_eq!((f.get)(&on).unbox(), Some(1));
+    assert_eq!((f.set)(Obj::boxed(0), on).unbox(), Some(1));
+    let c = ConstructorConfigCfg::from_obj(Obj::boxed(1));
+    assert!(c.view());
+    assert!(!ConstructorConfigCfg::from_obj(Obj::boxed(0)).view());
+    let ConfigTy::Ind(ind) = <ConstructorConfigCfg as LeanConfigTy>::TY else {
+        panic!("a structure's descriptor");
+    };
+    let ind = ind();
+    assert_eq!(ind.ctors.len(), 1);
+    assert_eq!(ind.ctors[0].name, "Lean.Parser.Tactic.ConstructorConfig.mk");
+    assert_eq!((ind.ctors[0].mk)(vec![Obj::boxed(1)]).unbox(), Some(1));
+}

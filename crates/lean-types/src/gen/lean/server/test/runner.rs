@@ -2517,7 +2517,19 @@ pub mod kinds {
     #[lean(field = "info", get = info, ty = usize, via = crate::derive_hand::RpcRefJson)]
     #[lean(mk = <crate::lean::server::test::runner::GetGoToLocationParams as crate::lean::server::test::runner::GetGoToLocationParamsApi>::mk(kind, info))]
     pub struct GetGoToLocationParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.HighlightMatchesParams", rust = crate::lean::server::test::runner::HighlightMatchesParams, structure)]
+    #[lean(field = "query", get = query, ty = lean_obj::LString)]
+    #[lean(field = "msg", get = msg, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::MsgEmbed>)]
+    #[lean(mk = <crate::lean::server::test::runner::HighlightMatchesParams as crate::lean::server::test::runner::HighlightMatchesParamsApi>::mk(query, msg))]
     pub struct HighlightMatchesParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.HighlightedMsgEmbed", rust = crate::lean::server::test::runner::HighlightedMsgEmbed, inductive)]
+    #[lean(ctor = "expr", variant = Expr, mk = <crate::lean::server::test::runner::HighlightedMsgEmbed as crate::lean::server::test::runner::HighlightedMsgEmbedApi>::expr(a0), fields(a0: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::HighlightedSubexprInfo> = _))]
+    #[lean(ctor = "goal", variant = Goal, mk = <crate::lean::server::test::runner::HighlightedMsgEmbed as crate::lean::server::test::runner::HighlightedMsgEmbedApi>::goal(a0), fields(a0: crate::lean::server::test::runner::InteractiveGoal = _))]
+    #[lean(ctor = "widget", variant = Widget, mk = <crate::lean::server::test::runner::HighlightedMsgEmbed as crate::lean::server::test::runner::HighlightedMsgEmbedApi>::widget(wi, alt), fields(wi: crate::lean::server::test::runner::WidgetInstance = "wi", alt: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::HighlightedMsgEmbed> = "alt"))]
+    #[lean(ctor = "trace", variant = Trace, mk = <crate::lean::server::test::runner::HighlightedMsgEmbed as crate::lean::server::test::runner::HighlightedMsgEmbedApi>::trace(indent, cls, msg, collapsed, children), fields(indent: lean_obj::Nat = "indent", cls: crate::init::prelude::Name = "cls", msg: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::HighlightedMsgEmbed> = "msg", collapsed: bool = "collapsed", children: crate::lean::server::test::runner::StrictOrLazy<lean_obj::LArray<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::HighlightedMsgEmbed>>, crate::Boxed<usize>> as crate::lean::server::test::runner::StrictOrLazy<lean_obj::LArray<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::HighlightedMsgEmbed>>, crate::derive_hand::RpcRefBoxed> = "children"))]
+    #[lean(ctor = "highlighted", variant = Highlighted, mk = <crate::lean::server::test::runner::HighlightedMsgEmbed as crate::lean::server::test::runner::HighlightedMsgEmbedApi>::highlighted(), fields())]
     pub struct HighlightedMsgEmbed;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Server.Test.Runner.Client.HighlightedSubexprInfo", rust = crate::lean::server::test::runner::HighlightedSubexprInfo, inductive)]
@@ -2576,6 +2588,12 @@ pub mod kinds {
     #[lean(field = "term", get = term, ty = usize, via = crate::derive_hand::RpcRefJson)]
     #[lean(mk = <crate::lean::server::test::runner::InteractiveTermGoal as crate::lean::server::test::runner::InteractiveTermGoalApi>::mk(<crate::lean::server::test::runner::InteractiveGoalCore as crate::lean::server::test::runner::InteractiveGoalCoreApi>::mk(hyps, r#type, ctx), range, term))]
     pub struct InteractiveTermGoal;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.MsgEmbed", rust = crate::lean::server::test::runner::MsgEmbed, inductive)]
+    #[lean(ctor = "expr", variant = Expr, mk = <crate::lean::server::test::runner::MsgEmbed as crate::lean::server::test::runner::MsgEmbedApi>::expr(a0), fields(a0: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::SubexprInfo> = _))]
+    #[lean(ctor = "goal", variant = Goal, mk = <crate::lean::server::test::runner::MsgEmbed as crate::lean::server::test::runner::MsgEmbedApi>::goal(a0), fields(a0: crate::lean::server::test::runner::InteractiveGoal = _))]
+    #[lean(ctor = "widget", variant = Widget, mk = <crate::lean::server::test::runner::MsgEmbed as crate::lean::server::test::runner::MsgEmbedApi>::widget(wi, alt), fields(wi: crate::lean::server::test::runner::WidgetInstance = "wi", alt: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::MsgEmbed> = "alt"))]
+    #[lean(ctor = "trace", variant = Trace, mk = <crate::lean::server::test::runner::MsgEmbed as crate::lean::server::test::runner::MsgEmbedApi>::trace(indent, cls, msg, collapsed, children), fields(indent: lean_obj::Nat = "indent", cls: crate::init::prelude::Name = "cls", msg: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::MsgEmbed> = "msg", collapsed: bool = "collapsed", children: crate::lean::server::test::runner::StrictOrLazy<lean_obj::LArray<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::MsgEmbed>>, crate::Boxed<usize>> as crate::lean::server::test::runner::StrictOrLazy<lean_obj::LArray<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::MsgEmbed>>, crate::derive_hand::RpcRefBoxed> = "children"))]
     pub struct MsgEmbed;
     pub struct NormalizeState;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]

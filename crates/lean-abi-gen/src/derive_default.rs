@@ -359,6 +359,16 @@ impl TypeDb {
                     "<crate::init::system::file_path::FilePath as crate::init::system::file_path::FilePathApi>::mk(lean_obj::LString::new({s:?}))"
                 ));
             }
+            // `instInhabitedFloat := ⟨UInt64.toFloat 0⟩`: a float from a natural number literal.
+            (
+                "UInt64.toFloat" | "Float.ofNat" | "Nat.toFloat",
+                RustTy::Scalar(crate::types::Scalar::F64),
+            ) if args.len() == 1 => {
+                let n = self
+                    .eval_nat(arg(0)?, env, d)
+                    .ok_or("a float of a non-literal")?;
+                return Ok(format!("{n}f64"));
+            }
             ("Char.ofNat", RustTy::Char) if args.len() == 1 => {
                 let n = self
                     .eval_nat(arg(0)?, env, d)

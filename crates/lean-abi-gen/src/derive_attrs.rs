@@ -46,6 +46,22 @@ const HAND_BASE: &[(&str, &[&str])] = &[
         "lean::data::lsp::diagnostics::LeanDiagnosticTag",
         &["ToJson", "FromJson"],
     ),
+    (
+        "lean::data::lsp::language_features::ParameterInformationLabel",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::InlayHintTooltip",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::InlayHintLabel",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::InlayHintKind",
+        &["ToJson", "FromJson"],
+    ),
     ("init::prelude::SubstringRaw", &["BEq", "Repr"]),
     ("init::prelude::Syntax", &["BEq"]),
     ("init::prelude::TSyntax", &["BEq"]),
@@ -132,6 +148,22 @@ const VIA: &[(&str, &[&str], &str)] = &[(
     &["ToJson", "FromJson"],
     "crate::derive_hand::RpcRefJson",
 )];
+
+/// The object type such a value reads as inside an object (an argument of a generic type), with
+/// the same instances (lean-derive's `cast`): Lean type, classes, type.
+const VIA_BOXED: &[(&str, &[&str], &str)] = &[(
+    "Lean.Lsp.RpcRef",
+    &["ToJson", "FromJson"],
+    "crate::derive_hand::RpcRefBoxed",
+)];
+
+/// The object type a boxed value of Lean type head `head` reads as for `class`.
+pub fn via_boxed(class: &str, head: &str) -> Option<&'static str> {
+    VIA_BOXED
+        .iter()
+        .find(|(t, cs, _)| *t == head && cs.contains(&class))
+        .map(|(_, _, w)| *w)
+}
 
 /// The wrapper a field of Lean type head `head` reaches its class through.
 pub fn via(class: &str, head: &str) -> Option<&'static str> {
@@ -505,6 +537,7 @@ impl TypeDb {
             "Lean.Name" => "lean_types::init::prelude::Name",
             // A structure over a scalar: compiled code passes the scalar (OptionFlags, RpcRef).
             "Bool" => "bool",
+            "Float" => "f64",
             "UInt8" => "u8",
             "UInt16" => "u16",
             "UInt32" => "u32",
@@ -829,6 +862,61 @@ impl TypeDb {
         (head, args)
     }
 
+    /// The type a value of `ty` (Lean type `e`) reads as when some boxed position in it has its own
+    /// object type (`VIA_BOXED`): `StrictOrLazy … RpcRef` as `StrictOrLazy<…, RpcRefBoxed>`; `None`
+    /// when nothing changes.
+    pub(crate) fn cast_ty(
+        &self,
+        classes: &[&str],
+        ty: &RustTy,
+        e: Option<ExprId>,
+    ) -> Option<String> {
+        let (head, args) = e.map_or((None, Vec::new()), |e| self.head_args(e));
+        let arg = |i: usize| args.get(i).copied();
+        let sub = |t: &RustTy, i: usize| -> (String, bool) {
+            match self.cast_ty(classes, t, arg(i)) {
+                Some(s) => (s, true),
+                None => (crate::safe_views::sty(t, &[]), false),
+            }
+        };
+        match ty {
+            RustTy::Bool | RustTy::Scalar(_) => {
+                let h = head?;
+                classes
+                    .iter()
+                    .find_map(|c| via_boxed(c, &h))
+                    .map(String::from)
+            }
+            RustTy::Array(t) => {
+                let (s, c) = sub(t, 0);
+                c.then(|| format!("lean_obj::LArray<{s}>"))
+            }
+            RustTy::List(t) => {
+                let (s, c) = sub(t, 0);
+                c.then(|| format!("crate::List<{s}>"))
+            }
+            RustTy::Option(t) => {
+                let (s, c) = sub(t, 0);
+                c.then(|| format!("crate::Option<{s}>"))
+            }
+            RustTy::Prod(a, b) => {
+                let ((sa, ca), (sb, cb)) = (sub(a, 0), sub(b, 1));
+                (ca || cb).then(|| format!("crate::Prod<{sa}, {sb}>"))
+            }
+            RustTy::View {
+                path, args: targs, ..
+            } if !targs.is_empty() => {
+                let parts: Vec<(String, bool)> =
+                    targs.iter().enumerate().map(|(i, t)| sub(t, i)).collect();
+                parts.iter().any(|(_, c)| *c).then(|| {
+                    let ss: Vec<&str> = parts.iter().map(|(s, _)| s.as_str()).collect();
+                    format!("crate::{path}<{}>", ss.join(", "))
+                })
+            }
+            _ => None,
+        }
+    }
+
     fn field_ok(
         &self,
         class: &str,
@@ -929,6 +1017,14 @@ impl TypeDb {
             return true;
         }
         let (head, args) = e.map_or((None, Vec::new()), |e| self.head_args(e));
+        // A boxed one-field structure over a scalar with an object type of its own (`cast`).
+        if matches!(ty, RustTy::Bool | RustTy::Scalar(_))
+            && head
+                .as_deref()
+                .is_some_and(|h| via_boxed(class, h).is_some())
+        {
+            return true;
+        }
         if matches!(
             ty,
             RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
@@ -1033,7 +1129,6 @@ impl TypeDb {
                     .get(&ind.name)
                     .is_some_and(|cs| cs.iter().any(|(c, _)| *c == "Inhabited"))
                     && self.view_path(&ind.name).is_some()
-                    && !self.computed_type(&ind.name)
                     && self.derive_shape(ind).is_some()
             })
             .collect();
@@ -1139,7 +1234,16 @@ impl TypeDb {
                             .filter(|(i, _)| {
                                 class != "Repr" || explicit.get(*i).copied().unwrap_or(true)
                             })
-                            .map(|(i, f)| (f.ty.clone(), exprs.get(i).map(|(_, e)| *e)))
+                            .map(|(i, f)| {
+                                let e = exprs.get(i).map(|(_, e)| *e);
+                                // An unboxed argument has no wrapper (`via` is structures').
+                                if matches!(f.ty, RustTy::Bool | RustTy::Scalar(_))
+                                    && self.field_via(class, &f.ty, e).is_some()
+                                {
+                                    return (RustTy::Obj, None);
+                                }
+                                (f.ty.clone(), e)
+                            })
                             .collect::<Vec<_>>()
                     })
                     .collect(),
@@ -1237,6 +1341,10 @@ impl TypeDb {
                             .map(|(w, opt)| {
                                 format!(", {} = {w}", if opt { "via_opt" } else { "via" })
                             })
+                            .or_else(|| {
+                                self.cast_ty(classes, &f.ty, f.expr)
+                                    .map(|c| format!(", cast = {c}"))
+                            })
                             .unwrap_or_default();
                         s.push_str(&format!(
                             "#[lean(field = \"{}\", get = {}, ty = {}{w})]\n",
@@ -1322,16 +1430,22 @@ impl TypeDb {
                 for c in &ctors {
                     let short = c.lean_name.rsplit('.').next().unwrap_or(&c.lean_name);
                     let args: Vec<String> = c.fields.iter().map(|f| f.ident.clone()).collect();
+                    let exprs = self.ctor_field_types(&c.lean_name, ind.num_params);
                     let fields: Vec<String> = c
                         .fields
                         .iter()
-                        .map(|f| {
+                        .enumerate()
+                        .map(|(i, f)| {
                             let user = if hygienic(&f.lean_name) {
                                 "_".to_string()
                             } else {
                                 format!("\"{}\"", f.lean_name)
                             };
-                            format!("{}: {} = {user}", f.ident, fty(&f.ty, &[]))
+                            let cast = self
+                                .cast_ty(classes, &f.ty, exprs.get(i).map(|(_, e)| *e))
+                                .map(|c| format!(" as {c}"))
+                                .unwrap_or_default();
+                            format!("{}: {}{cast} = {user}", f.ident, fty(&f.ty, &[]))
                         })
                         .collect();
                     s.push_str(&format!(

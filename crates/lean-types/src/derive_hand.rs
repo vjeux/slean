@@ -564,3 +564,136 @@ use crate::lean::data::lsp::diagnostics::LeanDiagnosticTag;
 // LeanDiagnosticTag"`.
 lsp_enum_json!(LeanDiagnosticTag, 2, 1, |_j| "unknown LeanDiagnosticTag"
     .to_owned());
+
+/// A `Lean.Lsp.RpcRef` inside an object (an argument of a generic type: `StrictOrLazy … RpcRef`):
+/// its boxed `USize`, with the RpcRef's JSON (`RpcRefJson`). Derived code reads such a value as
+/// this type (lean-derive's `cast`).
+pub type RpcRefBoxed = lean_obj::Lean<kinds::RpcRefBoxed>;
+pub mod kinds {
+    /// The kind of [`super::RpcRefBoxed`].
+    pub struct RpcRefBoxed;
+}
+impl lean_obj::Kind for kinds::RpcRefBoxed {
+    type View<'a> = usize;
+    fn view(o: &lean_obj::Obj) -> usize {
+        use crate::BoxedApi;
+        <crate::Boxed<usize> as lean_obj::Value>::cast_ref(o).get()
+    }
+    fn matches(o: &lean_obj::Obj) -> bool {
+        <crate::containers::kinds::Boxed<usize> as lean_obj::Kind>::matches(o)
+    }
+}
+impl ToJson for RpcRefBoxed {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        RpcRefJson(self.view()).to_json::<R>()
+    }
+}
+impl FromJson for RpcRefBoxed {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        use crate::BoxedApi;
+        RpcRefJson::from_json::<R>(j).map(|w| {
+            <Self as lean_obj::Value>::from_obj(lean_obj::Value::into_obj(
+                <crate::Boxed<usize> as BoxedApi<usize>>::new(w.0),
+            ))
+        })
+    }
+}
+
+use crate::lean::data::lsp::language_features::{
+    InlayHintLabel, InlayHintLabelApi, InlayHintLabelView, InlayHintTooltip, InlayHintTooltipApi,
+    InlayHintTooltipView, ParameterInformationLabel, ParameterInformationLabelApi,
+    ParameterInformationLabelView,
+};
+/// `instance : ToJson ParameterInformationLabel` (Lean/Data/Lsp/LanguageFeatures.lean): the name,
+/// or the two UTF-16 offsets as an array.
+impl ToJson for ParameterInformationLabel {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        match self.view() {
+            ParameterInformationLabelView::Name { name } => <Json as JsonApi>::str(name.clone()),
+            ParameterInformationLabelView::Range {
+                start_utf16_offset,
+                end_utf16_offset,
+            } => <Json as JsonApi>::arr(lean_obj::LArray::from_vec(vec![
+                start_utf16_offset.to_json::<R>(),
+                end_utf16_offset.to_json::<R>(),
+            ])),
+            ParameterInformationLabelView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+/// `instance : FromJson ParameterInformationLabel`: a string, or an array of exactly two offsets.
+impl FromJson for ParameterInformationLabel {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Str { s } => Ok(<Self as ParameterInformationLabelApi>::name(s.clone())),
+            JsonView::Arr { elems } if elems.len() == 2 => {
+                let (Some(x), Some(y)) = (elems.get(0), elems.get(1)) else {
+                    unreachable!("two elements")
+                };
+                let a = Nat::from_json::<R>(x)?;
+                let b = Nat::from_json::<R>(y)?;
+                Ok(<Self as ParameterInformationLabelApi>::range(a, b))
+            }
+            _ => Err(LString::new(
+                "unexpected JSON for `ParameterInformationLabel`",
+            )),
+        }
+    }
+}
+/// `instance : ToJson InlayHintTooltip`: the text, or the markup's object.
+impl ToJson for InlayHintTooltip {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        match self.view() {
+            InlayHintTooltipView::Plaintext { text } => <Json as JsonApi>::str(text.clone()),
+            InlayHintTooltipView::Markdown { markup } => markup.to_json::<R>(),
+            InlayHintTooltipView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+/// `instance : FromJson InlayHintTooltip`: a string is plain text, an object markup.
+impl FromJson for InlayHintTooltip {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Str { s } => Ok(<Self as InlayHintTooltipApi>::plaintext(s.clone())),
+            JsonView::Obj { .. } => Ok(<Self as InlayHintTooltipApi>::markdown(
+                FromJson::from_json::<R>(j)?,
+            )),
+            _ => Err(LString::new(&format!(
+                "invalid inlay hint tooltip {}",
+                R::to_string(j)
+            ))),
+        }
+    }
+}
+/// `instance : ToJson InlayHintLabel`: the name, or the parts' array.
+impl ToJson for InlayHintLabel {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        match self.view() {
+            InlayHintLabelView::Name { n } => <Json as JsonApi>::str(n.clone()),
+            InlayHintLabelView::Parts { p } => p.to_json::<R>(),
+            InlayHintLabelView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+/// `instance : FromJson InlayHintLabel`: a string is a name, an array the parts.
+impl FromJson for InlayHintLabel {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Str { s } => Ok(<Self as InlayHintLabelApi>::name(s.clone())),
+            JsonView::Arr { .. } => Ok(<Self as InlayHintLabelApi>::parts(
+                FromJson::from_json::<R>(j)?,
+            )),
+            _ => Err(LString::new(&format!(
+                "invalid inlay hint label {}",
+                R::to_string(j)
+            ))),
+        }
+    }
+}
+use crate::lean::data::lsp::language_features::InlayHintKind;
+// Lean/Data/Lsp/LanguageFeatures.lean: `| 1 => .ok .type` `| 2 => .ok .parameter` `| j => .error
+// s!"unknown inlay hint kind {j}"`.
+lsp_enum_json!(InlayHintKind, 2, 1, |j| format!(
+    "unknown inlay hint kind {}",
+    R::to_string(j)
+));

@@ -35,3 +35,13 @@ instances a `deriving instance` command put in another module than their type's.
 #eval toJson ({ id := .str "r1" } : Lsp.CancelParams)
 #eval (fromJson? (Json.mkObj [("id", "r2")]) : Except String Lsp.CancelParams).map (toJson ·)
 #eval (fromJson? (Json.mkObj [("id", Json.null)]) : Except String Lsp.CancelParams).map (toJson ·)
+-- `ParameterInformationLabel`'s, `InlayHintLabel`'s, `InlayHintTooltip`'s and `InlayHintKind`'s hand-written JSON as fields.
+#eval toJson ({ label := .range 1 4 } : Lsp.ParameterInformation)
+#eval toJson ({ label := .name "x" } : Lsp.ParameterInformation)
+#eval (fromJson? (Json.mkObj [("label", Json.arr #[1, 2, 3])]) : Except String Lsp.ParameterInformation).map toJson
+#eval (fromJson? (Json.mkObj [("label", Json.arr #[2, 5])]) : Except String Lsp.ParameterInformation).map toJson
+def ih : Lsp.InlayHint := { position := ⟨0, 1⟩, label := .parts #[{ value := "v", tooltip? := some (.plaintext "t") }], kind? := some .parameter }
+#eval toJson ih
+#eval (fromJson? (toJson ih) : Except String Lsp.InlayHint).map toJson
+#eval (fromJson? ((toJson ih).setObjVal! "label" 5) : Except String Lsp.InlayHint).map toJson
+#eval (fromJson? ((toJson ih).setObjVal! "kind" 3) : Except String Lsp.InlayHint).map toJson

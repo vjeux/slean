@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d05b60d99773d4d4
+//! ports.txt fingerprint: cb763b0dfce0b0c6
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -4038,16 +4038,10 @@ lean_obj::export! {
         l_Lean_Server_Test_Runner_Client_StrictOrLazy_lazy_elim___redArg(O, O) -> O; // Lean.Server.Test.Runner.Client.StrictOrLazy.lazy.elim._redArg def (Object, TObject) : TObject
         l_Lean_Server_Test_Runner_Client_StrictOrLazy_strict_elim(O, O, O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.StrictOrLazy.strict.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Server_Test_Runner_Client_StrictOrLazy_strict_elim___redArg(O, O) -> O; // Lean.Server.Test.Runner.Client.StrictOrLazy.strict.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonHighlightMatchesParams.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed.fromJson def (TObject) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonStrictOrLazy(O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy def (Erased, Erased, Object, Object) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonStrictOrLazy___redArg(O, O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy._redArg def (Object, Object) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonStrictOrLazy_fromJson(O, O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy.fromJson def (Erased, Erased, Object, Object, TObject) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonStrictOrLazy_fromJson___redArg(O, O, O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy.fromJson._redArg def (Object, Object, TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonHighlightMatchesParams.toJson def (Object) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonHighlightedMsgEmbed.toJson def (TObject) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonMsgEmbed.toJson def (Object) : TObject
         l_Lean_Server_Test_Runner_Client_instToJsonStrictOrLazy(O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.instToJsonStrictOrLazy def (Erased, Erased, Object, Object) : Object
         l_Lean_Server_Test_Runner_Client_instToJsonStrictOrLazy___redArg(O, O) -> O; // Lean.Server.Test.Runner.Client.instToJsonStrictOrLazy._redArg def (Object, Object) : Object
         l_Lean_Server_Test_Runner_Client_instToJsonStrictOrLazy_toJson(O, O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.instToJsonStrictOrLazy.toJson def (Erased, Erased, Object, Object, Object) : TObject
@@ -4056,7 +4050,7 @@ lean_obj::export! {
         l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse_fromJson(O) -> O; // Lean.Server.Test.Runner.instFromJsonGetWidgetsResponse.fromJson def (TObject) : Object
         l_Lean_Server_Test_Runner_word(O) -> O; // Lean.Server.Test.Runner.word def (Object) : Object
     ];
-    aliases [l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed, l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse];
+    aliases [l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -4069,6 +4063,22 @@ lean_obj::export! {
         boxed l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams_toJson___boxed;
     }
     global l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams = crate::derived::lean_server_test_runner_client_inst_to_json_get_go_to_location_params;
+    port "Lean.Server.Test.Runner.Client.instFromJsonHighlightMatchesParams.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_highlight_matches_params_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::HighlightMatchesParams>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams = crate::derived::lean_server_test_runner_client_inst_from_json_highlight_matches_params;
+    port "Lean.Server.Test.Runner.Client.instToJsonHighlightMatchesParams.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_highlight_matches_params_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams_toJson(x0: lean_types::lean::server::test::runner::HighlightMatchesParams) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams = crate::derived::lean_server_test_runner_client_inst_to_json_highlight_matches_params;
+    port "Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_highlighted_msg_embed_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::HighlightedMsgEmbed>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed = crate::derived::lean_server_test_runner_client_inst_from_json_highlighted_msg_embed;
+    port "Lean.Server.Test.Runner.Client.instToJsonHighlightedMsgEmbed.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_highlighted_msg_embed_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed_toJson(x0: lean_types::lean::server::test::runner::HighlightedMsgEmbed) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed = crate::derived::lean_server_test_runner_client_inst_to_json_highlighted_msg_embed;
     port "Lean.Server.Test.Runner.Client.instFromJsonHighlightedSubexprInfo.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_highlighted_subexpr_info_from_json {
         fn l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::HighlightedSubexprInfo>;
     }
@@ -4125,6 +4135,14 @@ lean_obj::export! {
         fn l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal_toJson(x0: lean_types::lean::server::test::runner::InteractiveTermGoal) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal = crate::derived::lean_server_test_runner_client_inst_to_json_interactive_term_goal;
+    port "Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_msg_embed_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::MsgEmbed>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed = crate::derived::lean_server_test_runner_client_inst_from_json_msg_embed;
+    port "Lean.Server.Test.Runner.Client.instToJsonMsgEmbed.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_msg_embed_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed_toJson(x0: lean_types::lean::server::test::runner::MsgEmbed) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed = crate::derived::lean_server_test_runner_client_inst_to_json_msg_embed;
     port "Lean.Server.Test.Runner.Client.instFromJsonSubexprInfo.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_subexpr_info_from_json {
         fn l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::SubexprInfo>;
     }
@@ -5013,6 +5031,7 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_4075166457____hygCtx___hyg_3_ = crate::derived::lean_widget_inst_impl_lean_widget_basic_4075166457_hyg_ctx_hyg_3;
 }
 
 lean_obj::export! {
@@ -5628,7 +5647,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_widget_basic_pending;
-    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_4075166457____hygCtx___hyg_3_ = crate::derived::lean_widget_inst_impl_lean_widget_basic_4075166457_hyg_ctx_hyg_3;
     global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_173954553____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_173954553_hygctx_hyg_3;
     global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2038268869____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3;
     global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2318528980____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2318528980_hygctx_hyg_3;

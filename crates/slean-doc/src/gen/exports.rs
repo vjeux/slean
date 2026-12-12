@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0df30cbed84025b8
+//! ports.txt fingerprint: 6789fc4df6d3f474
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -171,15 +171,23 @@ lean_obj::export! {
         l_Lean_Doc_DeferredCheckSite_decl_elim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.decl.elim._redArg def (Object, TObject) : TObject
         l_Lean_Doc_DeferredCheckSite_moduleDoc_elim(O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.moduleDoc.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Doc_DeferredCheckSite_moduleDoc_elim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.moduleDoc.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_instBEqDeferredCheckSite_beq(O, O) -> u8; // Lean.Doc.instBEqDeferredCheckSite.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed(O, O) -> O; // Lean.Doc.instBEqDeferredCheckSite.beq (boxed)
-        l_Lean_Doc_instReprDeferredCheckSite_repr(O, O) -> O; // Lean.Doc.instReprDeferredCheckSite.repr def (Object, @& TObject) : TObject
-        l_Lean_Doc_instReprDeferredCheckSite_repr___boxed(O, O) -> O; // Lean.Doc.instReprDeferredCheckSite.repr (boxed)
     ];
-    aliases [l_Lean_Doc_instBEqDeferredCheckSite, l_Lean_Doc_instInhabitedDeferredCheckSite, l_Lean_Doc_instInhabitedDeferredCheckSite_default, l_Lean_Doc_instReprDeferredCheckSite];
+    aliases [];
     globals [l_Lean_Doc_deferredCheckExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_ -> l_Lean_Doc_deferredCheckExt] meta [];
+    port "Lean.Doc.instBEqDeferredCheckSite.beq" = crate::derived::lean_doc_inst_beq_deferred_check_site_beq {
+        fn l_Lean_Doc_instBEqDeferredCheckSite_beq(x0: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x1: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite) -> bool;
+        boxed l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed;
+    }
+    global l_Lean_Doc_instBEqDeferredCheckSite = crate::derived::lean_doc_inst_beq_deferred_check_site;
+    global l_Lean_Doc_instInhabitedDeferredCheckSite = crate::derived::lean_doc_inst_inhabited_deferred_check_site;
+    global l_Lean_Doc_instInhabitedDeferredCheckSite_default = crate::derived::lean_doc_inst_inhabited_deferred_check_site_default;
+    port "Lean.Doc.instReprDeferredCheckSite.repr" = crate::derived::lean_doc_inst_repr_deferred_check_site_repr {
+        fn l_Lean_Doc_instReprDeferredCheckSite_repr(x0: lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_instReprDeferredCheckSite_repr___boxed;
+    }
+    global l_Lean_Doc_instReprDeferredCheckSite = crate::derived::lean_doc_inst_repr_deferred_check_site;
 }
 
 lean_obj::export! {
@@ -1605,22 +1613,6 @@ lean_obj::export! {
         boxed l_Lean_Doc_instFromDocArgDocScope___private__1___boxed;
     }
     global l_Lean_Doc_instFromDocArgDocScope = crate::elab::doc_string::builtin::scopes::inst_from_doc_arg_doc_scope;
-}
-
-lean_obj::export! {
-    pending lean_docstring_deferredcheck_pending;
-    port "Lean.Doc.instBEqDeferredCheckSite.beq" = crate::derived::lean_doc_inst_beq_deferred_check_site_beq {
-        fn l_Lean_Doc_instBEqDeferredCheckSite_beq(x0: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x1: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite) -> bool;
-        boxed l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed;
-    }
-    global l_Lean_Doc_instBEqDeferredCheckSite = crate::derived::lean_doc_inst_beq_deferred_check_site;
-    global l_Lean_Doc_instInhabitedDeferredCheckSite = crate::derived::lean_doc_inst_inhabited_deferred_check_site;
-    global l_Lean_Doc_instInhabitedDeferredCheckSite_default = crate::derived::lean_doc_inst_inhabited_deferred_check_site_default;
-    port "Lean.Doc.instReprDeferredCheckSite.repr" = crate::derived::lean_doc_inst_repr_deferred_check_site_repr {
-        fn l_Lean_Doc_instReprDeferredCheckSite_repr(x0: lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Doc_instReprDeferredCheckSite_repr___boxed;
-    }
-    global l_Lean_Doc_instReprDeferredCheckSite = crate::derived::lean_doc_inst_repr_deferred_check_site;
 }
 
 lean_obj::export! {
