@@ -929,7 +929,6 @@ Lean.LLVM.Linkage.linkerPrivateWeak = compiler::ir::llvm_bindings::linkage_linke
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findAtSorted?
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.findEnvDecl
-# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.findDecl
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.containsDecl
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.getDecl
@@ -941,7 +940,6 @@ Lean.LLVM.Linkage.linkerPrivateWeak = compiler::ir::llvm_bindings::linkage_linke
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.findDecl'
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.containsDecl'
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.getDecl'
-# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.setImplementedBy
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.setImplementedBy._redArg
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.getImplementedBy?
