@@ -42,6 +42,16 @@ pub fn lean_meta_inst_inhabited_abstract_mvars_result()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::AbstractMVarsResult> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::AbstractMVarsResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::AbstractMVarsResult>>::mk(<lean_types::lean::meta::basic::AbstractMVarsResult as Inhabited>::default_value())
 }
+/// `Lean.Meta.instInhabitedArgsPacker.default`.
+pub fn lean_meta_inst_inhabited_args_packer_default()
+-> lean_types::lean::meta::args_packer::basic::ArgsPacker {
+    <lean_types::lean::meta::args_packer::basic::ArgsPacker as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedArgsPacker`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_args_packer()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::args_packer::basic::ArgsPacker> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::args_packer::basic::ArgsPacker> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::args_packer::basic::ArgsPacker>>::mk(<lean_types::lean::meta::args_packer::basic::ArgsPacker as Inhabited>::default_value())
+}
 /// `Lean.Meta.instInhabitedCache.default`.
 pub fn lean_meta_inst_inhabited_cache_default() -> lean_types::lean::meta::basic::Cache {
     <lean_types::lean::meta::basic::Cache as Inhabited>::default_value()
@@ -436,6 +446,16 @@ pub fn lean_meta_lazy_discr_tree_inst_inhabited_partial_match_default()
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_partial_match()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::PartialMatch> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::PartialMatch> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::lazy_discr_tree::PartialMatch>>::mk(<lean_types::lean::meta::lazy_discr_tree::PartialMatch as Inhabited>::default_value())
+}
+/// `Lean.Meta.MonadSimp.instInhabitedResult.default`.
+pub fn lean_meta_monad_simp_inst_inhabited_result_default()
+-> lean_types::lean::meta::monad_simp::Result {
+    <lean_types::lean::meta::monad_simp::Result as Inhabited>::default_value()
+}
+/// `Lean.Meta.MonadSimp.instInhabitedResult`: its default (a one-field class is its field).
+pub fn lean_meta_monad_simp_inst_inhabited_result()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::monad_simp::Result> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::monad_simp::Result> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::monad_simp::Result>>::mk(<lean_types::lean::meta::monad_simp::Result as Inhabited>::default_value())
 }
 /// `Lean.Meta.instInhabitedParamInfo.default`.
 pub fn lean_meta_inst_inhabited_param_info_default() -> lean_types::lean::meta::basic::ParamInfo {

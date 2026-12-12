@@ -106,3 +106,14 @@ pub fn eval_code_action_provider_unsafe(
         decl_name,
     )
 }
+
+/// `private builtin_initialize builtinCodeActionProviders : IO.Ref (NameMap CodeActionProvider) ←
+/// IO.mkRef ∅`: its `initFn`.
+pub fn init_fn_builtin_code_action_providers() -> Result<Obj, IoError> {
+    use lean_containers::TreeMapExt as _;
+    Ok(
+        LeanRef::<Obj>::alloc(TreeMap::<Name, Obj>::empty().into_obj())
+            .as_obj()
+            .clone(),
+    )
+}

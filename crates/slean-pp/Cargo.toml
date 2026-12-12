@@ -21,3 +21,5 @@ slean-core = { path = "../slean-core" }
 slean-meta = { path = "../slean-meta" }
 # The typed register_builtin_option helper (the startup code of the options it registers).
 slean-data = { path = "../slean-data" }
+# The attribute helpers (getIdent, recordExtraModUseFromDecl, PersistentEnvExtension.addEntry) of the formatter/parenthesizer attributes' startup.
+slean-env = { path = "../slean-env" }
