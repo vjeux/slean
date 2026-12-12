@@ -8,10 +8,13 @@
 use lean_obj::{LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::parser::types::Parser;
+use lean_types::prelude::*;
 
 /// A `Name` literal.
 fn name(parts: &[&str]) -> Name {
-    slean_core::rt::names::name(parts)
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
 /// `Lean.Parser.Attr.instance`
