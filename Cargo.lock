@@ -1088,6 +1088,7 @@ dependencies = [
  "slean-env",
  "slean-leanobj",
  "slean-meta",
+ "slean-meta-match",
  "slean-rt",
  "slean-rt-std",
 ]
@@ -1210,6 +1211,7 @@ dependencies = [
  "slean-env",
  "slean-leanobj",
  "slean-meta",
+ "slean-meta-match",
  "slean-rt",
  "slean-sym",
 ]
@@ -1225,6 +1227,7 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-elab",
+ "slean-env",
  "slean-grind",
  "slean-leanobj",
  "slean-meta",
@@ -1626,6 +1629,7 @@ dependencies = [
  "slean-env",
  "slean-leanobj",
  "slean-meta",
+ "slean-meta-match",
  "slean-rt",
 ]
 
