@@ -1046,30 +1046,75 @@ pub mod missing_docs_entries {
         .map(drop)
     }
 
+    #[lean_obj::builtin_registrar(
+        "Lean.Linter.MissingDocs.addBuiltinHandler",
+        names = "Lean.Elab.ConfigEval.defEvalConfigItemCmd",
+        arity = "4",
+        wrap = "Lean.Linter.MissingDocs.SimpleHandler.toHandler",
+        wrap_arity = "6",
+        decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDefEvalConfigItemCmd",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:88"
+    )]
     pub fn check_def_eval_config_item_cmd(
         c: &mut CommandM<'_>,
         stx: &Syntax,
     ) -> Result<(), Exception> {
         config_elab_handler(c, stx)
     }
+    #[lean_obj::builtin_registrar(
+        "Lean.Linter.MissingDocs.addBuiltinHandler",
+        names = "Lean.Elab.ConfigEval.declareCoreConfigElab",
+        arity = "4",
+        wrap = "Lean.Linter.MissingDocs.SimpleHandler.toHandler",
+        wrap_arity = "6",
+        decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareCoreConfigElab",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:141"
+    )]
     pub fn check_declare_core_config_elab(
         c: &mut CommandM<'_>,
         stx: &Syntax,
     ) -> Result<(), Exception> {
         config_elab_handler(c, stx)
     }
+    #[lean_obj::builtin_registrar(
+        "Lean.Linter.MissingDocs.addBuiltinHandler",
+        names = "Lean.Elab.ConfigEval.elabDeclareTermConfigElab",
+        arity = "4",
+        wrap = "Lean.Linter.MissingDocs.SimpleHandler.toHandler",
+        wrap_arity = "6",
+        decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTermConfigElab",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:156"
+    )]
     pub fn check_declare_term_config_elab(
         c: &mut CommandM<'_>,
         stx: &Syntax,
     ) -> Result<(), Exception> {
         config_elab_handler(c, stx)
     }
+    #[lean_obj::builtin_registrar(
+        "Lean.Linter.MissingDocs.addBuiltinHandler",
+        names = "Lean.Elab.ConfigEval.elabDeclareTacticConfig",
+        arity = "4",
+        wrap = "Lean.Linter.MissingDocs.SimpleHandler.toHandler",
+        wrap_arity = "6",
+        decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTacticConfig",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:171"
+    )]
     pub fn check_declare_tactic_config(
         c: &mut CommandM<'_>,
         stx: &Syntax,
     ) -> Result<(), Exception> {
         config_elab_handler(c, stx)
     }
+    #[lean_obj::builtin_registrar(
+        "Lean.Linter.MissingDocs.addBuiltinHandler",
+        names = "Lean.Elab.ConfigEval.elabDeclareCommandConfig",
+        arity = "4",
+        wrap = "Lean.Linter.MissingDocs.SimpleHandler.toHandler",
+        wrap_arity = "6",
+        decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkCommandConfigElab",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:186"
+    )]
     pub fn check_command_config_elab(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
         config_elab_handler(c, stx)
     }

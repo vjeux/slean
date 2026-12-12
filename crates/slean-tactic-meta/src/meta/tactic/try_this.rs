@@ -1026,6 +1026,13 @@ slean_sym::name! {
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
+    #[lean_obj::builtin_registrar(
+        "Lean.Server.addBuiltinCodeActionProvider",
+        names = "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.tryThisProvider",
+        arity = "4",
+        decl = "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.tryThisProvider",
+        lean_src = "Lean/Meta/Tactic/TryThis.lean:39"
+    )]
     pub fn try_this_provider(
         params: lean_types::lean::data::lsp::code_actions::CodeActionParams,
         snap: lean_types::lean::server::snapshots::Snapshot,

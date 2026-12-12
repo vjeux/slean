@@ -3501,6 +3501,13 @@ pub fn elab_register_try_tactic(
 pub mod exports {
     use super::*;
 
+    /// Elaborate `register_try?_tactic` command
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.registerTryTactic",
+        decl = "Lean.Elab.Tactic.Try.elabRegisterTryTactic",
+        lean_src = "Lean/Elab/Tactic/Try.lean:318",
+        doc
+    )]
     pub fn elab_register_try_tactic(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: &Syntax,
