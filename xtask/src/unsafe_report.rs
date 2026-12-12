@@ -247,7 +247,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // -3 (Dec 12, spec 003 DEC-4): `LArray::as_slice` reads an array's slots once (`len`, `get`
     // and `iter` on it), and `Obj::rc` (public, 0 for a scalar) serves `is_exclusive` and two
     // test-only reads.
-    ("lean-obj", 136),
+    // +1 (Dec 12, runtime, Phase 2, coordinator-approved): `ArrayMut::as_mut_slice`, whose
+    // `rotate_right` makes `ArrayMut::insert` one memmove (DiscrTree insertion at import).
+    ("lean-obj", 137),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the

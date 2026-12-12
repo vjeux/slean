@@ -248,25 +248,29 @@ impl<T: Value> ArrayMut<'_, T> {
         }
     }
 
-    /// `a.insertIdx i v`: `v` appended, then moved down to slot `i`, the elements from `i` on
-    /// shifted up by one slot. Lean's `Array.insertIdx` swaps it down one slot at a time (two reads
-    /// and two writes per step); this moves each element once (a take and a set). Panics when
-    /// `i > len`.
+    /// The elements, mutably: the array is exclusive ([`LArray::make_mut`]), so nothing else reads
+    /// its slots while the slice lives. Writing an element releases the one it replaces, as in a
+    /// `Vec`.
+    #[inline]
+    pub fn as_mut_slice(&mut self) -> &mut [T] {
+        let n = self.len();
+        // SAFETY: an exclusive array object whose first `n` slots hold valid elements owned by the
+        // array; `&mut self` borrows it uniquely for the slice's lifetime; `T` and `Obj` are
+        // `repr(transparent)` over the slot's pointer, so the slice's owned values are the slots'
+        // references (a write drops the old one, a swap or rotation moves them).
+        unsafe {
+            std::slice::from_raw_parts_mut(lean_array_cptr(self.arr.obj.as_raw()) as *mut T, n)
+        }
+    }
+
+    /// `a.insertIdx i v`: `v` appended, then rotated down to slot `i`, the elements from `i` on
+    /// shifted up by one slot in one `memmove` (Lean's `Array.insertIdx` swaps it down one slot
+    /// at a time). Panics when `i > len`.
     pub fn insert(&mut self, i: usize, v: T) {
         let n = self.len();
         assert!(i <= n, "insert at {i} into an array of {n} elements");
         self.push(v);
-        if i == n {
-            return;
-        }
-        let last = self.take(n);
-        let mut j = n;
-        while j > i {
-            let x = self.take(j - 1);
-            self.set(j, x);
-            j -= 1;
-        }
-        self.set(i, last);
+        self.as_mut_slice()[i..].rotate_right(1);
     }
 
     /// Appends `v` (growing the array as Lean's `Array.push` does).

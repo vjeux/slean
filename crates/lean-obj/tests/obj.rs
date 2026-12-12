@@ -87,6 +87,25 @@ fn array_insert_moves_slots_up() {
     assert_eq!(elems(&shared), [0, 1, 9, 2, 3, 7]);
 }
 
+/// `ArrayMut::insert` and `as_mut_slice` move heap elements' references, never duplicating or
+/// dropping one: each element's reference count is what it was, and a slice write releases the
+/// element it replaces.
+#[test]
+fn array_insert_moves_references_once() {
+    let s: Vec<LString> = ["a", "b", "c"].iter().map(|x| LString::new(x)).collect();
+    let mut a = LArray::from_vec(s.clone());
+    let rc = |x: &LString| x.as_obj().rc();
+    let before: Vec<_> = s.iter().map(rc).collect();
+    a.make_mut().insert(1, LString::new("v"));
+    let got: Vec<String> = a.iter().map(|x| x.as_str().to_string()).collect();
+    assert_eq!(got, ["a", "v", "b", "c"]);
+    assert_eq!(s.iter().map(rc).collect::<Vec<_>>(), before);
+    let keep = s[2].clone();
+    a.make_mut().as_mut_slice()[3] = LString::new("w");
+    assert_eq!(rc(&keep), before[2], "the replaced element was released");
+    assert_eq!(a.get(3).unwrap().as_str(), "w");
+}
+
 #[test]
 #[should_panic(expected = "insert at 4 into an array of 3 elements")]
 fn array_insert_out_of_bounds_panics() {
