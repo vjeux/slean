@@ -108,6 +108,43 @@ pub(crate) fn modify_goal_state<R>(g: &mut GoalM<'_>, f: impl FnOnce(&mut GoalSt
     out.expect("set by the update")
 }
 
+/// Object-field indices of `EMatchState`'s constructor, as its generated `with_*` setters use them.
+pub(crate) mod em_field {
+    pub const THM_MAP: usize = 0;
+    pub const NEW_THMS: usize = 3;
+}
+
+/// `f` over field `i` of the goal's E-matching state (`accessor` reads the same field), the state
+/// and the field taken out (see [`GoalStateMut`]) so an exclusive field updates in place.
+pub(crate) fn modify_ematch_field<R>(
+    g: &mut GoalM<'_>,
+    i: usize,
+    accessor: fn(&lean_types::lean::meta::tactic::grind::types::EMatchState) -> &lean_obj::Obj,
+    f: impl FnOnce(lean_obj::Obj) -> (lean_obj::Obj, R),
+) -> R {
+    use lean_types::lean::meta::tactic::grind::types::EMatchState;
+    modify_goal_state(g, |gs| {
+        let mut out = None;
+        gs.modify_field(
+            gs_field::EMATCH,
+            |s: &GoalState| s.ematch().as_obj(),
+            |mut em| {
+                debug_assert!(
+                    accessor(EMatchState::cast_ref(&em))
+                        .ptr_eq(em.ctor().expect("EMatchState").field(i)),
+                    "EMatchState field {i}"
+                );
+                let v = em.make_mut().expect("EMatchState").take(i);
+                let (v, r) = f(v);
+                em.make_mut().expect("EMatchState").set(i, v);
+                out = Some(r);
+                em
+            },
+        );
+        out.expect("set by the update")
+    })
+}
+
 /// `ext.modifyState f` for the solver extension numbered `id` (`modifyStateImpl`: `Array.modify`,
 /// unchanged out of range): the solver's state taken out of `sstates`, itself taken out of the
 /// goal's state, so `f` updates an exclusive state in place.
