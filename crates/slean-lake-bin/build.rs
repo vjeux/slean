@@ -14,7 +14,9 @@ fn main() {
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("SLEAN_LAKE_LINK_ARGS={path}: {e}"));
     for arg in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
-        if arg.ends_with(".a") || arg.ends_with(".o") {
+        // A path only: `-l:libuv.a` names no file, and a missing file re-runs this script (and
+        // recompiles the binary) on every build.
+        if (arg.ends_with(".a") || arg.ends_with(".o")) && !arg.starts_with('-') {
             println!("cargo::rerun-if-changed={arg}");
         }
         println!("cargo::rustc-link-arg-bins={arg}");
