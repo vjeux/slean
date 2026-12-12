@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f5f55e89bd278100
+//! ports.txt fingerprint: acabe0e225473d45
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13931,6 +13931,14 @@ lean_obj::export! {
     port "Lean.findSysroot" = crate::util::path::find_sysroot {
         fn l_Lean_findSysroot(x0: lean_obj::LString, x1: void) -> eio lean_types::init::system::file_path::FilePath;
         boxed l_Lean_findSysroot___boxed;
+    }
+    port "_private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.2007882598._hygCtx._hyg.2" = crate::util::path::init_fn_search_path_ref {
+        fn l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_2007882598____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_2007882598____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2" = crate::util::path::init_fn_olean_root_cache_ref {
+        fn l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_182869876____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_182869876____hygCtx___hyg_2____boxed;
     }
 }
 

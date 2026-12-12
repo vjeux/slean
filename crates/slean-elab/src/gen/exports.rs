@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f389df488c8a2e7d
+//! ports.txt fingerprint: 8938fc5e5d6df473
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -1163,6 +1163,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Binders.0.Lean.Elab.Term.initFn._@.Lean.Elab.Binders.415587511._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_binders_415587511 {
         fn l___private_Lean_Elab_Binders_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Binders_415587511____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_Binders_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Binders_415587511____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Binders.0.Lean.Elab.Term.initFn._@.Lean.Elab.Binders.2819082416._hygCtx._hyg.4" = crate::options_startup::init_fn_check_binder_annotations {
+        fn l___private_Lean_Elab_Binders_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Binders_2819082416____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Binders_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Binders_2819082416____hygCtx___hyg_4____boxed;
     }
 }
 

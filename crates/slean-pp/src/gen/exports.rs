@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 449b43a97e4bce5f
+//! ports.txt fingerprint: 16c6697406222ae6
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -278,6 +278,10 @@ lean_obj::export! {
     port "Lean.MessageData.signature._lam_0" = crate::pretty_printer::lazy_lams::signature_lam_0 {
         fn l_Lean_MessageData_signature___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lean_MessageData_signature___lam__0___boxed;
+    }
+    port "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.675687902._hygCtx._hyg.2" = crate::options_startup::init_fn_trace_class_pretty_printer {
+        fn l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_675687902____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_675687902____hygCtx___hyg_2____boxed;
     }
 }
 

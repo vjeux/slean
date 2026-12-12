@@ -1072,6 +1072,7 @@ lean::compiler::lcnf::bind::decl_eta_expand
 lean::compiler::lcnf::bind::fun_decl_eta_expand
 lean::compiler::lcnf::compiler_m::INST_INHABITED_CONTEXT_DEFAULT
 lean::compiler::lcnf::compiler_m::INST_INHABITED_STATE_DEFAULT
+lean::compiler::lcnf::compiler_m::INST_MONAD_COMPILER_M
 lean::compiler::lcnf::compiler_m::add_subst
 lean::compiler::lcnf::compiler_m::arg_is_constructor_app
 lean::compiler::lcnf::compiler_m::erase

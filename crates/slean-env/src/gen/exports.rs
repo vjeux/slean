@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4c12bb4ea00ff04f
+//! ports.txt fingerprint: 7adf6d992f8ac3b8
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3040,6 +3040,18 @@ lean_obj::export! {
         fn l_Lean_hasPPNoDotAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_hasPPNoDotAttribute___boxed;
     }
+    port "_private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Attributes.4229509627._hygCtx._hyg.2" = crate::pp_attributes::init_fn_pp_using_anonymous_constructor_attr {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Attributes_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Attributes_4229509627____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Attributes_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Attributes_4229509627____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Attributes.2550701167._hygCtx._hyg.2" = crate::pp_attributes::init_fn_pp_no_dot_attr {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Attributes_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Attributes_2550701167____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Attributes_0__Lean_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Attributes_2550701167____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Attributes.4229509627._hygCtx._hyg.2" = crate::pp_attributes::init_fn_validate_lam_0 {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Attributes_0__Lean_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Attributes_4229509627____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Attributes_0__Lean_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Attributes_4229509627____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3704,6 +3716,10 @@ lean_obj::export! {
     port "Lean.activateScoped" = crate::scoped_env_extension::activate_scoped_m {
         fn l_Lean_activateScoped(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
         red_arg l_Lean_activateScoped___redArg(x1, x2, x3, x4);
+    }
+    port "_private.Lean.ScopedEnvExtension.0.Lean.initFn._@.Lean.ScopedEnvExtension.3284267871._hygCtx._hyg.2" = crate::scoped_env_extension::init_fn_scoped_env_extensions_ref {
+        fn l___private_Lean_ScopedEnvExtension_0__Lean_initFn_00___x40_Lean_ScopedEnvExtension_3284267871____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ScopedEnvExtension_0__Lean_initFn_00___x40_Lean_ScopedEnvExtension_3284267871____hygCtx___hyg_2____boxed;
     }
 }
 

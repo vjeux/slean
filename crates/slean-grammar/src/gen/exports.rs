@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cc2878cfa2b5a2ce
+//! ports.txt fingerprint: 9ab26c15542222d2
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -167,6 +167,14 @@ lean_obj::export! {
     port "Lean.Parser.Attr.tactic_tag.parenthesizer" = crate::gen_pp::attr::attr_tactic_tag_parenthesizer {
         fn l_Lean_Parser_Attr_tactic__tag_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Attr_tactic__tag_parenthesizer___boxed;
+    }
+    port "_private.Lean.Parser.Attr.0.Lean.Parser.initFn._@.Lean.Parser.Attr.249558774._hygCtx._hyg.2" = crate::gen_init::attr::init_fn_249558774_2 {
+        fn l___private_Lean_Parser_Attr_0__Lean_Parser_initFn_00___x40_Lean_Parser_Attr_249558774____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Attr_0__Lean_Parser_initFn_00___x40_Lean_Parser_Attr_249558774____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Parser.Attr.0.Lean.Parser.initFn._@.Lean.Parser.Attr.1857506627._hygCtx._hyg.2" = crate::gen_init::attr::init_fn_1857506627_2 {
+        fn l___private_Lean_Parser_Attr_0__Lean_Parser_initFn_00___x40_Lean_Parser_Attr_1857506627____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Attr_0__Lean_Parser_initFn_00___x40_Lean_Parser_Attr_1857506627____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1357,6 +1365,14 @@ lean_obj::export! {
         fn l_Lean_Parser_Command_declId___lam__0(x0: u8, x1: u32) -> u8;
         boxed l_Lean_Parser_Command_declId___lam__0___boxed;
     }
+    port "_private.Lean.Parser.Command.0.Lean.Parser.Command.initFn._@.Lean.Parser.Command.395056849._hygCtx._hyg.2" = crate::gen_init::command::init_fn_395056849_2 {
+        fn l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_395056849____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_395056849____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Parser.Command.0.Lean.Parser.Command.initFn._@.Lean.Parser.Command.1135912363._hygCtx._hyg.2" = crate::gen_init::command::init_fn_1135912363_2 {
+        fn l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_1135912363____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_1135912363____hygCtx___hyg_2____boxed;
+    }
     global l_Lean_Parser_Command_InternalSyntax_end__local__scope = crate::gen_constants::c_l_lean_parser_command_internalsyntax_end_local_scope;
 }
 
@@ -1956,6 +1972,18 @@ lean_obj::export! {
     }
     port "Lean.Parser.Term.getDoElems" = ::slean_parser::safe::term_preds::entries::get_do_elems {
         fn l_Lean_Parser_Term_getDoElems(x0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lean.Parser.Do.0.Lean.Parser.initFn._@.Lean.Parser.Do.3778045372._hygCtx._hyg.2" = crate::gen_init::r_do::init_fn_3778045372_2 {
+        fn l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_3778045372____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_3778045372____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Parser.Do.0.Lean.Parser.Term.initFn._@.Lean.Parser.Do.3210983095._hygCtx._hyg.2" = crate::gen_init::r_do::init_fn_3210983095_2 {
+        fn l___private_Lean_Parser_Do_0__Lean_Parser_Term_initFn_00___x40_Lean_Parser_Do_3210983095____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Do_0__Lean_Parser_Term_initFn_00___x40_Lean_Parser_Do_3210983095____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Parser.Do.0.Lean.Parser.initFn._@.Lean.Parser.Do.1779894534._hygCtx._hyg.2" = crate::gen_init::r_do::init_fn_1779894534_2 {
+        fn l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_1779894534____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_1779894534____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Parser_Term_InternalSyntax_doSkip = crate::gen_constants::c_l_lean_parser_term_internalsyntax_doskip;
 }
@@ -2572,6 +2600,10 @@ lean_obj::export! {
         fn l_Lean_Parser_sepBy1Indent(x0: lean_types::lean::parser::types::Parser, x1: lean_obj::LString, x2: lean_types::lean::parser::types::Parser, x3: bool) -> lean_types::lean::parser::types::Parser;
         boxed l_Lean_Parser_sepBy1Indent___boxed;
     }
+    port "_private.Lean.Parser.Extra.0.Lean.initFn._@.Lean.Parser.Extra.2431976320._hygCtx._hyg.2" = crate::gen_init::extra::init_fn_2431976320_2 {
+        fn l___private_Lean_Parser_Extra_0__Lean_initFn_00___x40_Lean_Parser_Extra_2431976320____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Extra_0__Lean_initFn_00___x40_Lean_Parser_Extra_2431976320____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2661,6 +2693,10 @@ lean_obj::export! {
     port "Lean.Parser.Level.ident.formatter" = crate::gen_pp::level::level_ident_formatter {
         fn l_Lean_Parser_Level_ident_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Level_ident_formatter___boxed;
+    }
+    port "_private.Lean.Parser.Level.0.Lean.Parser.initFn._@.Lean.Parser.Level.2271617841._hygCtx._hyg.2" = crate::gen_init::level::init_fn_2271617841_2 {
+        fn l___private_Lean_Parser_Level_0__Lean_Parser_initFn_00___x40_Lean_Parser_Level_2271617841____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Level_0__Lean_Parser_initFn_00___x40_Lean_Parser_Level_2271617841____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -3157,6 +3193,14 @@ lean_obj::export! {
         fn l_Lean_Parser_Command_syntaxAbbrev_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Command_syntaxAbbrev_parenthesizer___boxed;
     }
+    port "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2" = crate::gen_init::syntax::init_fn_3213497322_2 {
+        fn l___private_Lean_Parser_Syntax_0__Lean_Parser_initFn_00___x40_Lean_Parser_Syntax_3213497322____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Syntax_0__Lean_Parser_initFn_00___x40_Lean_Parser_Syntax_3213497322____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._@.Lean.Parser.Syntax.1451715088._hygCtx._hyg.2" = crate::gen_init::syntax::init_fn_1451715088_2 {
+        fn l___private_Lean_Parser_Syntax_0__Lean_Parser_initFn_00___x40_Lean_Parser_Syntax_1451715088____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Syntax_0__Lean_Parser_initFn_00___x40_Lean_Parser_Syntax_1451715088____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3227,6 +3271,14 @@ lean_obj::export! {
     port "Lean.Parser.Tactic.introMatch.parenthesizer" = crate::gen_pp::tactic::tactic_intro_match_parenthesizer {
         fn l_Lean_Parser_Tactic_introMatch_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Tactic_introMatch_parenthesizer___boxed;
+    }
+    port "_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.255552617._hygCtx._hyg.2" = crate::gen_init::tactic::init_fn_255552617_2 {
+        fn l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Tactic_255552617____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Tactic_255552617____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.2276592124._hygCtx._hyg.2" = crate::gen_init::tactic::init_fn_2276592124_2 {
+        fn l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Tactic_2276592124____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Tactic_2276592124____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -4923,6 +4975,10 @@ lean_obj::export! {
     port "Lean.Parser.Command.versoCommentBody._lam_0" = crate::manual::aux_lams::verso_comment_body_lam_0 {
         fn l_Lean_Parser_Command_versoCommentBody___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "_private.Lean.Parser.Term.0.Lean.Parser.initFn._@.Lean.Parser.Term.1815602713._hygCtx._hyg.8" = crate::gen_init::term::init_fn_1815602713_8 {
+        fn l___private_Lean_Parser_Term_0__Lean_Parser_initFn_00___x40_Lean_Parser_Term_1815602713____hygCtx___hyg_8_(x0: void) -> eio ();
+        boxed l___private_Lean_Parser_Term_0__Lean_Parser_initFn_00___x40_Lean_Parser_Term_1815602713____hygCtx___hyg_8____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -5269,98 +5325,6 @@ lean_obj::export! {
         fn l_Lean_Parser_Term_binderDefault_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_binderDefault_parenthesizer___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_parser_attr_pending;
-    port "_private.Lean.Parser.Attr.0.Lean.Parser.initFn._@.Lean.Parser.Attr.249558774._hygCtx._hyg.2" = crate::gen_init::attr::init_fn_249558774_2 {
-        fn l___private_Lean_Parser_Attr_0__Lean_Parser_initFn_00___x40_Lean_Parser_Attr_249558774____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Attr_0__Lean_Parser_initFn_00___x40_Lean_Parser_Attr_249558774____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Parser.Attr.0.Lean.Parser.initFn._@.Lean.Parser.Attr.1857506627._hygCtx._hyg.2" = crate::gen_init::attr::init_fn_1857506627_2 {
-        fn l___private_Lean_Parser_Attr_0__Lean_Parser_initFn_00___x40_Lean_Parser_Attr_1857506627____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Attr_0__Lean_Parser_initFn_00___x40_Lean_Parser_Attr_1857506627____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_command_pending;
-    port "_private.Lean.Parser.Command.0.Lean.Parser.Command.initFn._@.Lean.Parser.Command.395056849._hygCtx._hyg.2" = crate::gen_init::command::init_fn_395056849_2 {
-        fn l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_395056849____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_395056849____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Parser.Command.0.Lean.Parser.Command.initFn._@.Lean.Parser.Command.1135912363._hygCtx._hyg.2" = crate::gen_init::command::init_fn_1135912363_2 {
-        fn l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_1135912363____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_1135912363____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_do_pending;
-    port "_private.Lean.Parser.Do.0.Lean.Parser.initFn._@.Lean.Parser.Do.3778045372._hygCtx._hyg.2" = crate::gen_init::r_do::init_fn_3778045372_2 {
-        fn l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_3778045372____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_3778045372____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Parser.Do.0.Lean.Parser.Term.initFn._@.Lean.Parser.Do.3210983095._hygCtx._hyg.2" = crate::gen_init::r_do::init_fn_3210983095_2 {
-        fn l___private_Lean_Parser_Do_0__Lean_Parser_Term_initFn_00___x40_Lean_Parser_Do_3210983095____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Do_0__Lean_Parser_Term_initFn_00___x40_Lean_Parser_Do_3210983095____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Parser.Do.0.Lean.Parser.initFn._@.Lean.Parser.Do.1779894534._hygCtx._hyg.2" = crate::gen_init::r_do::init_fn_1779894534_2 {
-        fn l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_1779894534____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_1779894534____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_extra_pending;
-    port "_private.Lean.Parser.Extra.0.Lean.initFn._@.Lean.Parser.Extra.2431976320._hygCtx._hyg.2" = crate::gen_init::extra::init_fn_2431976320_2 {
-        fn l___private_Lean_Parser_Extra_0__Lean_initFn_00___x40_Lean_Parser_Extra_2431976320____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Extra_0__Lean_initFn_00___x40_Lean_Parser_Extra_2431976320____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_level_pending;
-    port "_private.Lean.Parser.Level.0.Lean.Parser.initFn._@.Lean.Parser.Level.2271617841._hygCtx._hyg.2" = crate::gen_init::level::init_fn_2271617841_2 {
-        fn l___private_Lean_Parser_Level_0__Lean_Parser_initFn_00___x40_Lean_Parser_Level_2271617841____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Level_0__Lean_Parser_initFn_00___x40_Lean_Parser_Level_2271617841____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_syntax_pending;
-    port "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2" = crate::gen_init::syntax::init_fn_3213497322_2 {
-        fn l___private_Lean_Parser_Syntax_0__Lean_Parser_initFn_00___x40_Lean_Parser_Syntax_3213497322____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Syntax_0__Lean_Parser_initFn_00___x40_Lean_Parser_Syntax_3213497322____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._@.Lean.Parser.Syntax.1451715088._hygCtx._hyg.2" = crate::gen_init::syntax::init_fn_1451715088_2 {
-        fn l___private_Lean_Parser_Syntax_0__Lean_Parser_initFn_00___x40_Lean_Parser_Syntax_1451715088____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Syntax_0__Lean_Parser_initFn_00___x40_Lean_Parser_Syntax_1451715088____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_tactic_pending;
-    port "_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.255552617._hygCtx._hyg.2" = crate::gen_init::tactic::init_fn_255552617_2 {
-        fn l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Tactic_255552617____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Tactic_255552617____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.2276592124._hygCtx._hyg.2" = crate::gen_init::tactic::init_fn_2276592124_2 {
-        fn l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Tactic_2276592124____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Tactic_2276592124____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_term_pending;
-    port "_private.Lean.Parser.Term.0.Lean.Parser.initFn._@.Lean.Parser.Term.1815602713._hygCtx._hyg.8" = crate::gen_init::term::init_fn_1815602713_8 {
-        fn l___private_Lean_Parser_Term_0__Lean_Parser_initFn_00___x40_Lean_Parser_Term_1815602713____hygCtx___hyg_8_(x0: void) -> eio ();
-        boxed l___private_Lean_Parser_Term_0__Lean_Parser_initFn_00___x40_Lean_Parser_Term_1815602713____hygCtx___hyg_8____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_term_basic_pending;
     port "_private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.initFn._@.Lean.Parser.Term.Basic.2382944618._hygCtx._hyg.2" = crate::gen_init::term_basic::init_fn_2382944618_2 {
         fn l___private_Lean_Parser_Term_Basic_0__Lean_Parser_Term_initFn_00___x40_Lean_Parser_Term_Basic_2382944618____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Parser_Term_Basic_0__Lean_Parser_Term_initFn_00___x40_Lean_Parser_Term_Basic_2382944618____hygCtx___hyg_2____boxed;
