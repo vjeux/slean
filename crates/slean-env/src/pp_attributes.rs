@@ -19,3 +19,66 @@ pub fn has_pp_no_dot_attribute(env: LeanEnvironment, decl: Name) -> bool {
     let attr = lean_calls::lean::pretty_printer::delaborator::attributes::PP_NO_DOT_ATTR.get();
     crate::attributes::has_tag(attr, env, decl)
 }
+
+// `@[builtin_doc] builtin_initialize ppUsingAnonymousConstructorAttr : TagAttribute ←
+// registerTagAttribute `pp_using_anonymous_constructor "…"` and `ppNoDotAttr`
+// (src/Lean/PrettyPrinter/Delaborator/Attributes.lean:23, 28): their `initFn`s, the defaults spelled
+// out (`validate := fun _ => pure ()`, the first `initFn`'s `_lam_0`, shared; `ref` the attribute's declaration;
+// `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`, `logWrites := false`).
+
+lean_obj::import! {
+    pap fn pp_using_anonymous_constructor_validate() -> lean_obj::closure::Closure =
+        "l___private_Lean_PrettyPrinter_Delaborator_Attributes_0__Lean_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Attributes_4229509627____hygCtx___hyg_2____boxed" / 4;
+}
+
+/// `registerTagAttribute name descr validate ref` with the other defaults.
+fn register_pp_tag_attribute(
+    attr: &[&str],
+    descr: &str,
+    validate: lean_obj::closure::Closure,
+    decl: &[&str],
+) -> Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    crate::attributes::register_tag_attribute(
+        slean_core::rt::names::name(attr),
+        lean_obj::LString::new(descr),
+        validate.into_obj(),
+        slean_core::rt::names::name(decl),
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        AsyncMode::main_only(),
+        false,
+    )
+}
+
+/// `ppUsingAnonymousConstructorAttr`'s `initFn`.
+pub fn init_fn_pp_using_anonymous_constructor_attr()
+-> Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> {
+    register_pp_tag_attribute(
+        &["pp_using_anonymous_constructor"],
+        "mark structure to be pretty printed using `⟨a,b,c⟩` notation",
+        pp_using_anonymous_constructor_validate(),
+        &["Lean", "ppUsingAnonymousConstructorAttr"],
+    )
+}
+
+/// `ppNoDotAttr`'s `initFn`.
+pub fn init_fn_pp_no_dot_attr()
+-> Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> {
+    register_pp_tag_attribute(
+        &["pp_nodot"],
+        "mark declaration to never be pretty printed using field notation",
+        // the compiler shares the first `initFn`'s `_lam_0` (the same `fun _ => pure ()`)
+        pp_using_anonymous_constructor_validate(),
+        &["Lean", "ppNoDotAttr"],
+    )
+}
+
+/// The attributes' `validate := fun _ => pure ()` (the first `initFn`'s `_lam_0`).
+pub fn init_fn_validate_lam_0(
+    _decl: &lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    _s: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(0)))
+}

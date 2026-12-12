@@ -18,6 +18,7 @@ mod elab_prof;
 mod externs;
 mod gen_check;
 mod grammar_gen;
+mod grammar_gen_init;
 mod grammar_gen_pp;
 mod images_aot_check;
 mod interfaces;

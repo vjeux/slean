@@ -3762,6 +3762,9 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.any
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Nat.toLevel
 
+# pending (runtime batch 29): _private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.2007882598._hygCtx._hyg.2 = util::path::init_fn_search_path_ref
+# pending (runtime batch 29): _private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2 = util::path::init_fn_olean_root_cache_ref
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToFormatDataValue = gen_constants::c_l_lean_insttoformatdatavalue
 Lean.instToFormatKVMap = gen_constants::c_l_lean_insttoformatkvmap

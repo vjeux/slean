@@ -44,6 +44,8 @@ lean_obj::global! {
     pub static DO_MATCH_ALTS: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_doMatchAlts";
     /// `Lean.Parser.Term.dependentParam`
     pub static DEPENDENT_PARAM: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_dependentParam";
+    /// `Lean.Parser.Term.termBeforeDo`
+    pub static TERM_BEFORE_DO: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_termBeforeDo";
     /// `Lean.Parser.Term.notFollowedByRedefinedTermToken`
     pub static NOT_FOLLOWED_BY_REDEFINED_TERM_TOKEN: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_notFollowedByRedefinedTermToken";
     /// `Lean.Parser.Term.doMatchExprAlts`

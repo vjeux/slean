@@ -935,3 +935,15 @@ pub fn activate_scoped_m(
 ) -> Obj {
     for_each_scoped_ext(monad, menv, lift.into_obj(), 3, ns.into_obj())
 }
+
+/// `builtin_initialize scopedEnvExtensionsRef : IO.Ref (Array (ScopedEnvExtension …)) ← IO.mkRef
+/// #[]` (src/Lean/ScopedEnvExtension.lean:164): its `initFn`.
+pub fn init_fn_scoped_env_extensions_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(
+        lean_obj::LArray::<lean_obj::Obj>::new().into_obj(),
+    )
+    .as_obj()
+    .clone())
+}

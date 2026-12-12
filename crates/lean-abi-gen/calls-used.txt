@@ -6011,6 +6011,8 @@ lean::parser::command::CONTRACT_DECL_VAL
 lean::parser::command::CTOR
 lean::parser::command::DECL_BODY
 lean::parser::command::DECL_ID
+lean::parser::command::DECL_MODIFIERS_F
+lean::parser::command::DECL_MODIFIERS_T
 lean::parser::command::DECL_SIG
 lean::parser::command::DECL_VAL
 lean::parser::command::DECL_VAL_EQNS
@@ -6102,7 +6104,11 @@ lean::parser::extension::leading_ident_behavior
 lean::parser::extension::mk_input_context
 lean::parser::extension::mk_parser_state
 lean::parser::extension::parser_of_stack
+lean::parser::extension::register_alias
 lean::parser::extension::register_alias_core
+lean::parser::extension::register_builtin_dynamic_parser_attribute
+lean::parser::extension::register_builtin_node_kind
+lean::parser::extension::register_builtin_parser_attribute
 lean::parser::extension::register_parser_attribute_hook
 lean::parser::extension::register_parser_category
 lean::parser::extension::run_parser_category
@@ -6122,6 +6128,7 @@ lean::parser::extra::NAME_LIT
 lean::parser::extra::NUM_LIT
 lean::parser::extra::PP_ALLOW_UNGROUPED
 lean::parser::extra::PP_HARD_LINE_UNLESS_UNGROUPED
+lean::parser::extra::PP_HARD_SPACE
 lean::parser::extra::PP_LINE
 lean::parser::extra::PP_SPACE
 lean::parser::extra::RAW_IDENT
@@ -6286,6 +6293,7 @@ lean::parser::r#do::LEFT_ARROW
 lean::parser::r#do::LET_ID_DECL_NO_BINDERS
 lean::parser::r#do::NOT_FOLLOWED_BY_REDEFINED_TERM_TOKEN
 lean::parser::r#do::OPT_META_FALSE
+lean::parser::r#do::TERM_BEFORE_DO
 lean::parser::r#do::do_seq_formatter
 lean::parser::r#do::do_seq_parenthesizer
 lean::parser::r#do::get_do_elems
@@ -6377,9 +6385,11 @@ lean::parser::term::MATCH_EXPR_PAT
 lean::parser::term::MOTIVE
 lean::parser::term::NAMED_ARGUMENT
 lean::parser::term::NEG_CONFIG_ITEM
+lean::parser::term::OPT_CONFIG
 lean::parser::term::OPT_EXPR_PRECEDENCE
 lean::parser::term::PAREN
 lean::parser::term::PARTIAL_FIXPOINT
+lean::parser::term::PLAIN_DOC_COMMENT
 lean::parser::term::POS_CONFIG_ITEM
 lean::parser::term::SCOPED
 lean::parser::term::SEMICOLON_OR_LINEBREAK

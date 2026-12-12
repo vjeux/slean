@@ -371,6 +371,8 @@ lean_obj::global! {
     pub static NAME_LIT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_nameLit";
     /// `Lean.Parser.ppAllowUngrouped`
     pub static PP_ALLOW_UNGROUPED: lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppAllowUngrouped";
+    /// `Lean.Parser.ppHardSpace`
+    pub static PP_HARD_SPACE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppHardSpace";
     /// `Lean.Parser.charLit`
     pub static CHAR_LIT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_charLit";
     /// `Lean.Parser.rawIdent`

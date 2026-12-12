@@ -91,6 +91,8 @@ lean_obj::global! {
     pub static STRUCT_CTOR: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_structCtor";
     /// `Lean.Parser.Command.declBody`
     pub static DECL_BODY: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_declBody";
+    /// `Lean.Parser.Command.declModifiersF`
+    pub static DECL_MODIFIERS_F: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_declModifiersF";
     /// `Lean.Parser.Command.openScoped`
     pub static OPEN_SCOPED: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_openScoped";
     /// `Lean.Parser.Command.sectionHeader`
@@ -101,6 +103,8 @@ lean_obj::global! {
     pub static DEF_TYPE_SPEC: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_defTypeSpec";
     /// `Lean.Parser.Command.structExplicitBinder`
     pub static STRUCT_EXPLICIT_BINDER: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_structExplicitBinder";
+    /// `Lean.Parser.Command.declModifiersT`
+    pub static DECL_MODIFIERS_T: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_declModifiersT";
     /// `Lean.Parser.Command.optNamedPrio`
     pub static OPT_NAMED_PRIO: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_optNamedPrio";
     /// `Lean.Parser.Command.private`

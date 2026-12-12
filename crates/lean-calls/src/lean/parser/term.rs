@@ -280,6 +280,8 @@ lean_obj::global! {
     pub static MATCH_DISCR: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_matchDiscr";
     /// `Lean.Parser.Term.letOpts`
     pub static LET_OPTS: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_letOpts";
+    /// `Lean.Parser.Command.plainDocComment`
+    pub static PLAIN_DOC_COMMENT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_plainDocComment";
     /// `Lean.Parser.Term.funImplicitBinder`
     pub static FUN_IMPLICIT_BINDER: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_funImplicitBinder";
     /// `Lean.Parser.Term.letOptUsedOnly`
@@ -334,6 +336,8 @@ lean_obj::global! {
     pub static BASIC_FUN: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_basicFun";
     /// `Lean.Parser.Termination.partialFixpoint`
     pub static PARTIAL_FIXPOINT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Termination_partialFixpoint";
+    /// `Lean.Parser.Term.optConfig`
+    pub static OPT_CONFIG: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_optConfig";
     /// `Lean.Parser.Command.versoCommentBody`
     pub static VERSO_COMMENT_BODY: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_versoCommentBody";
     /// `Lean.Parser.Term.letIdDecl`
