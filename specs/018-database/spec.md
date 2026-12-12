@@ -48,3 +48,7 @@ A database stores each module's data once and resolves an environment when asked
 ### DEC-2 — Fingerprints are content hashes, not ids
 
 The build track reuses results across processes and across closures, so a fingerprint can only depend on what it hashes: term-store ids and module indexes differ between closures. BLAKE3 over a fixed serialization (version 1), with binder names, binder infos and metadata included because they change elaboration. Dec 7, 2026.
+
+### DEC-3 — Interface and proof tiers may split into separate files
+
+vjeux, Dec 11: "Yes, add the interface-proofs split to perf-db scope" (after asking whether `slean-db` can split lightweight interfaces from cold proof blobs). Downstream elaboration never inspects theorem proof bodies (about 74% of Mathlib's expressions and over 99% of certificate-heavy proofs); splitting `PROOF_OFFSETS` and `PROOFS` into an optional companion `.proofs` file (or omitting them in interface-only builds) lets downstream consumers download and map only the interface tier while keeping full kernel verification available when the proof file is attached. `perf-db` adds FR8 and its verification test with the implementation. Dec 11, 2026.
