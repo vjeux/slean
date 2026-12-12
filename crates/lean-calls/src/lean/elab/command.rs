@@ -99,6 +99,4 @@ lean_obj::import! {
     pub fn command_throw_error(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__0"(_, msg, m..2);
     /// `Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4` (calls-aux.txt)
     pub fn log_exception_at_run_linters(m: &mut lean_types::monad::CommandM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00Lean_Elab_Command_runLinters_spec__4"(ex, m..2);
-    /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommand.go` (calls-aux.txt)
-    pub fn elab_command_go(m: &mut lean_types::monad::CommandM<'_>, stx: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommand_go"(stx, m..2);
 }

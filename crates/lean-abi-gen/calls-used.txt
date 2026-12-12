@@ -5494,7 +5494,6 @@ lean::pretty_printer::parenthesizer::with_forbiddens_parenthesizer
 lean::pretty_printer::parenthesizer::with_position_after_linebreak_parenthesizer
 lean::pretty_printer::parenthesizer::with_position_parenthesizer
 lean::pretty_printer::parenthesizer::without_info_parenthesizer
-lean::pretty_printer::parenthesizer::wrap_parens
 lean::pretty_printer::pp_category
 lean::pretty_printer::pp_expr
 lean::pretty_printer::pp_expr_with_infos

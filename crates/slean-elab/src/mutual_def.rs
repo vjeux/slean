@@ -1613,7 +1613,7 @@ pub fn get_body_term_q(
 }
 
 /// `promise.resultD dflt` (`promise.result?.map (sync := true) (·.getD dflt)`).
-fn promise_result_d<T: Value>(
+pub(crate) fn promise_result_d<T: Value>(
     promise: &lean_types::init::system::promise::Promise<T>,
     dflt: T,
 ) -> lean_types::Task<T> {

@@ -115,7 +115,8 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
             .max_rec_depth()
             .to_small()
             .unwrap_or(usize::MAX);
-        if curr == max {
+        // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
+        if max != 0 && curr == max {
             return Err(max_rec_depth_error(self.ref_()));
         }
         let inner = copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1));
