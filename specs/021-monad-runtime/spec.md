@@ -36,6 +36,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 - **FR19 — `modifyEnv` goes through the monad.** `TraceM::modify_env_m(f)` MUST be the monad's `modifyEnv f`. For `CoreM` it is Core's (the environment updated in place, `Core.Cache` cleared). For `MetaM`, and every layer lifted over it, it MUST also clear `Meta.Cache`, as `instance : MonadEnv MetaM` does. A Rust port that changes the environment on behalf of a Lean-generic caller MUST go through it, not through `CoreM`'s.
 - **FR20 — Extra module uses are recorded through the monad.** *(review)* `record_extra_mod_use_core(m, module, is_meta, hint)` and `record_extra_mod_use_from_decl(m, decl, is_meta)` in slean-env MUST be Lean's `recordExtraModUseCore`/`recordExtraModUseFromDecl` for every monad at or above `CoreM` (`m: &mut impl TraceM`): the entry added through `m.modify_env_m` (FR19), the `extraModUses` trace through `m`'s `addMessageContext`.
 - **FR21 — CoreM's asynchronous helpers without the original.** `Core.wrapAsyncAsSnapshot`'s isolated action (its message log marked reported, trace state, snapshot tasks and info state reset, the action under an `Elab.async` trace node, its exception logged unless an interrupt, `addTraceAsMessages` after it, the output captured by `IO.FS.withIsolatedStreams`) and `Core.traceBlock`'s wait on an unfinished task (under an `Elab.block` trace node, profiled as `blocked`) MUST run in Rust as Lean/CoreM.lean does: the all-Rust binary has no compiled original to delegate to.
+- **FR22 — instantiateValueLevelParams' error without the original.** `Core.instantiateValueLevelParams` on a constant without a value (or an opaque one without `allowOpaque`) MUST throw Lean's `Not a definition or theorem: {.ofConstName c.name}` from Rust: through `lean_calls` it bound back to the port itself once its entry is on (the all-Rust binary).
 
 ## Verification plan
 
@@ -62,6 +63,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR19 | `oracle slean-tests` (tests/lean/env/extra_mod_use_meta_cache.lean: a stale Meta cache shifts the hygienic names the test prints; tests/lean/tactic/eval_extra_mod_use_meta_cache.lean: evalTactic's eval path records a non-builtin elaborator's module with MetaM's modifyEnv, and the fresh name printed after it shifts with a stale Meta cache; tests/lean/tactic/grind_eq_both_cache.lean: grind's attribute handlers add their entries with MetaM's modifyEnv, so the right-hand side of a grind _=_ theorem takes the reference's fresh names) | integration |
 | FR20 | `oracle slean-tests` (tests/lean/env/extra_mod_use_meta_cache.lean); `review: record_extra_mod_use goes through modify_env_m and addMessageContext` | integration, review |
 | FR21 | `oracle slean-tests` (tests/lean/env/core_async_snapshot.lean: what asynchronously elaborated proofs log and print, compared with the reference) | integration |
+| FR22 | `oracle slean-tests` (tests/lean/env/instantiate_value_level_params_error.lean: an inductive's error and a definition's value) | integration |
 
 ## Decision log
 

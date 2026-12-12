@@ -204,7 +204,7 @@ pub fn instantiate_type_level_params(
     Ok(r)
 }
 /// `Core.instantiateValueLevelParams c us allowOpaque`, cached by name; a constant without a value
-/// is reported by the original.
+/// is Lean's error.
 pub fn instantiate_value_level_params(
     m: &mut CoreM<'_>,
     c: &ConstantInfo,
@@ -219,9 +219,15 @@ pub fn instantiate_value_level_params(
         .get()
         .cloned()
     else {
-        // The original reports it. While this entry is pending (ports.txt) the compiled declaration is
-        // the original; switching the entry on again needs `originals::` here.
-        return lean_calls::lean::core_m::instantiate_value_level_params(m, c, us, allow_opaque);
+        // `throwError "Not a definition or theorem: {.ofConstName c.name}"`
+        use lean_types::lean::message::{MessageData, MessageDataApi as _};
+        let msg = MessageData::compose(
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                "Not a definition or theorem: ",
+            )),
+            lean_calls::lean::message::of_const_name(name.clone(), false),
+        );
+        return slean_core::rt::monad_env::throw_error(m, msg);
     };
     let lps = slean_data::vocab::declaration::level_params(c);
     let r = instantiate_level_params(&v, lps, us.clone());
