@@ -429,6 +429,9 @@ _private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.
 _private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._lam_0._@.Lean.Elab.Tactic.Do.Attr.545748732._hygCtx._hyg.2 = attr_startup::init_fn_spec_invariant_validate (via Lean.Core.CoreM)
 Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_1 = attr_startup::spec_attr_add (via Lean.Core.CoreM)
 Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_2 = attr_startup::spec_attr_erase (via Lean.Core.CoreM)
+Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_0 = attr_startup::spec_attr_invalid (via Lean.Meta.MetaM)
+Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default.spec_0._redArg = attr_startup::spec_theorems_erased_empty
+Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default.spec_0._redArg = attr_startup::vcgen_spec_theorems_erased_empty
 # Import-only module swapped whole (spec 016 FR31), so the all-Rust link has its initializer
 Lean.Elab.Tactic.Do.ProofMode = module
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)

@@ -333,3 +333,36 @@ pub fn init_fn_spec_attr() -> Result<Obj, IoError> {
         imports::spec_attr_erase(Shared::new(name_of(&["spec"])).into_inner().into_obj()),
     )
 }
+
+/// `mkSpecAttr.add`'s last resort (`_lam_0`, the `MetaM` action the compiled `add` captures and
+/// the generated `mkSpecAttr` constant references): `throwError "Invalid 'spec': target was
+/// neither a Hoare triple specification nor a 'simp' lemma"`.
+pub fn spec_attr_invalid(
+    m: &mut lean_types::monad::MetaM<'_>,
+    _unit: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_core::rt::monad_env::throw_error(
+        m,
+        lean_calls::lean::message::string_to_message_data(LString::new(
+            "Invalid 'spec': target was neither a Hoare triple specification nor a 'simp' lemma",
+        )),
+    )
+}
+
+/// The empty `PersistentHashMap` (its layout does not depend on the key and value types).
+fn empty_phash_map() -> Obj {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty().into_obj()
+}
+
+/// `PersistentHashMap.empty` specialized at `Do.SpecAttr.instInhabitedSpecTheorems.default`
+/// (`spec_0._redArg`).
+pub fn spec_theorems_erased_empty() -> Obj {
+    empty_phash_map()
+}
+
+/// `PersistentHashMap.empty` specialized at `VCGen.SpecAttr.instInhabitedSpecTheorems.default`
+/// (`spec_0._redArg`).
+pub fn vcgen_spec_theorems_erased_empty() -> Obj {
+    empty_phash_map()
+}
