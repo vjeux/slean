@@ -371,3 +371,37 @@ fn package_config_to_toml(n: Name, cfg: Obj, t: Obj) -> Obj {
     let unused = Obj::boxed(0);
     crate::gen_encoders::package_config_to_toml(Name::cast_ref(&unused), n, cfg, t)
 }
+
+/// The instance lambdas FR46's generated objects close over (Lake/CLI/Translate/Toml.lean).
+pub mod lams {
+    use super::*;
+
+    /// `instToTomlBackend`'s `toToml` (`_lam_0`): the backend's name as a string.
+    pub fn inst_to_toml_backend(b: u8) -> Obj {
+        string(crate::config::lean_config::backend_to_string(b))
+    }
+
+    /// `instToTomlBuildType`'s `toToml` (`_lam_0`): the build type's name as a string.
+    pub fn inst_to_toml_build_type(t: u8) -> Obj {
+        string(crate::config::lean_config::build_type_to_string(t))
+    }
+
+    /// `instToTomlArrayLeanOption`'s `toToml` (`_lam_0`): the options as a table.
+    pub fn inst_to_toml_array_lean_option(opts: &Obj) -> Obj {
+        table(encode_lean_options(&LArray::from_obj(opts.clone())))
+    }
+
+    /// `instSmartInsertBackend`'s `smartInsert k b t` (`_lam_0`): `t` for `.default`
+    /// (constructor 2), else `b` as a string under `k`.
+    pub fn inst_smart_insert_backend(k: Obj, b: u8, t: Obj) -> Obj {
+        if b == 2 {
+            t
+        } else {
+            insert_name(
+                t,
+                Name::from_obj(k),
+                string(crate::config::lean_config::backend_to_string(b)),
+            )
+        }
+    }
+}

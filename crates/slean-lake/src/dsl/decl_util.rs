@@ -662,3 +662,9 @@ fn mk_fresh_ident(m: &mut CommandM<'_>, r: &Syntax, canonical: bool) -> Result<S
         .map(Syntax::from_obj)
         .map_err(Exception::from_obj)
 }
+
+/// `instCoePackageCommandCommand`'s coercion (its `_lam_0`, Lake/DSL/Syntax.lean): the package
+/// command is a command as it is.
+pub fn inst_coe_package_command_command_lam_0(x: &lean_obj::Obj) -> lean_obj::Obj {
+    x.clone()
+}
