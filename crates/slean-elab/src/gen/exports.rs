@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0e5d5b2e2ef9d6c5
+//! ports.txt fingerprint: fe7dab8277edfafa
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -9397,18 +9397,11 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Coe, runtime_initialize_Lean_Util_CollectLevelMVars, runtime_initialize_Lean_Linter_Deprecated, runtime_initialize_Lean_Elab_DeprecatedSyntax, runtime_initialize_Lean_Elab_Attributes, runtime_initialize_Lean_Elab_Level, runtime_initialize_Lean_Elab_PreDefinition_TerminationHint, runtime_initialize_Lean_Elab_DeclarationRange, runtime_initialize_Lean_Elab_WhereFinally, runtime_initialize_Lean_Elab_InfoTree_InlayHints] meta [runtime_initialize_Lean_Parser_Term];
     forward [
-        l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go(O, O) -> O; // Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot.go def (Object, @& Object) : Object
-        l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed(O, O) -> O; // Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot.go (boxed)
-        l_Lean_Elab_Term_instInhabitedTermElabM(O) -> O; // Lean.Elab.Term.instInhabitedTermElabM def (Erased) : Object
-        l_Lean_Elab_Term_instInhabitedTermElabM___redArg() -> O; // Lean.Elab.Term.instInhabitedTermElabM._redArg def (Void) : Object
-        l_Lean_Elab_Term_instInhabitedTermElabM___redArg___boxed(O) -> O; // Lean.Elab.Term.instInhabitedTermElabM._redArg (boxed)
         l_Lean_Elab_Term_withRestoreOrSaveFull___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.withRestoreOrSaveFull._redArg def (TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0_spec__1_spec__2(O, O) -> u8; // Lean.Option.get._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.Elab.Term.throwErrorIfErrors.spec_0.spec_1.spec_2 def (@& Object, @& Object) : UInt8
         l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0_spec__1_spec__2___boxed(O, O) -> O; // Lean.Option.get._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.Elab.Term.throwErrorIfErrors.spec_0.spec_1.spec_2 (boxed)
         l_Lean_Option_register___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_3465893884____hygCtx___hyg_4__spec__0(O, O, O) -> O; // Lean.Option.register._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn.«_@».Lean.Elab.Term.TermElabM.3465893884._hygCtx._hyg.4.spec_0 def (TObject, @& Object, TObject, Void) : Object
         l_Lean_Option_register___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_3465893884____hygCtx___hyg_4__spec__0___boxed(O, O, O, O) -> O; // Lean.Option.register._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn.«_@».Lean.Elab.Term.TermElabM.3465893884._hygCtx._hyg.4.spec_0 (boxed)
-        l_List_elem___at___00Lean_Elab_Term_levelMVarToParam_spec__0(O, O) -> u8; // List.elem._at_.Lean.Elab.Term.levelMVarToParam.spec_0 def (@& TObject, @& TObject) : UInt8
-        l_List_elem___at___00Lean_Elab_Term_levelMVarToParam_spec__0___boxed(O, O) -> O; // List.elem._at_.Lean.Elab.Term.levelMVarToParam.spec_0 (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Term_debug_byAsSorry, l_Lean_Elab_Term_derivableRef, l_Lean_Elab_Term_termElabAttribute];
@@ -10037,6 +10030,21 @@ lean_obj::export! {
     port "Lean.Elab.Term.instInhabitedTermElabM._redArg._lam_0" = crate::term::term_elab_m::inst_inhabited_term_elab_m_lam_0 {
         fn l_Lean_Elab_Term_instInhabitedTermElabM___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_instInhabitedTermElabM___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.Term.instInhabitedTermElabM._redArg" = crate::term::term_elab_m::inst_inhabited_term_elab_m_red_arg {
+        fn l_Lean_Elab_Term_instInhabitedTermElabM___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_instInhabitedTermElabM___redArg___boxed;
+    }
+    port "Lean.Elab.Term.instInhabitedTermElabM" = crate::term::term_elab_m::inst_inhabited_term_elab_m {
+        fn l_Lean_Elab_Term_instInhabitedTermElabM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+    }
+    port "List.elem._at_.Lean.Elab.Term.levelMVarToParam.spec_0" = crate::term::term_elab_m::level_names_elem {
+        fn l_List_elem___at___00Lean_Elab_Term_levelMVarToParam_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_List_elem___at___00Lean_Elab_Term_levelMVarToParam_spec__0___boxed;
+    }
+    port "Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot.go" = crate::term::term_elab_m::inst_to_snapshot_tree_tactic_parsed_snapshot_go {
+        fn l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go(x0: lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot, x1: &lean_types::lean::language::basic::SnapshotTreeTransform) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed;
     }
     port "Lean.Elab.Term.useTraceSynthMsg._lam_0" = crate::term::term_elab_m::use_trace_synth_msg_lam_0 {
         fn l_Lean_Elab_Term_useTraceSynthMsg___lam__0(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
