@@ -1274,6 +1274,7 @@ fn decode_errors<T>(log: &mut Log, ictx: &Obj, errs: &LArray<Obj>) -> Result<T, 
 }
 
 lean_obj::import! {
+    fn lake_mk_name_map(e: Obj) -> Obj = "l_Lean_mkNameMap";
     fn lake_name_map_insert(e: Obj, m: Obj, k: Name, v: Obj) -> Obj = "l_Lean_NameMap_insert";
     fn lake_name_map_find(e: Obj, m: &Obj, k: &Name) -> Obj = "l_Lean_NameMap_find_x3f";
 }
@@ -1327,9 +1328,11 @@ fn loaded_lake_config_mk_default(env: &Obj) -> Obj {
         0,
     )
     .finish();
+    // `{}`: the empty NameMap is `mkNameMap`'s `box(1)` (`Impl.leaf`), never `box(0)`, which
+    // compiled code reads as a tree node.
     let services = lake_name_map_insert(
         Obj::boxed(0),
-        Obj::boxed(0),
+        lake_mk_name_map(Obj::boxed(0)),
         simple_name("reservoir"),
         default.clone(),
     );
@@ -1376,7 +1379,8 @@ fn load_lake_config_core_go(path: Obj, env: &Obj, log: &mut Log) -> Result<Obj, 
     let api_url = LString::cast_ref(field(env, 3)).clone();
     let default_service =
         crate::config::cache::reservoir_service(api_url.clone(), reservoir_name());
-    let mut services = Obj::boxed(0);
+    // `{}`: the empty NameMap, `mkNameMap`'s box(1).
+    let mut services = lake_mk_name_map(Obj::boxed(0));
     for cfg in LArray::<Obj>::cast_ref(field(&config, 2)).iter() {
         let name = LString::cast_ref(field(cfg, 0)).clone();
         let validate = |log: &mut Log, key: &str, url: &Obj| -> Result<LString, Failed> {

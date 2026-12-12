@@ -1898,4 +1898,11 @@ Lean.Elab.WF.GuessLex.GuessLexRel.ofNat = derived::lean_elab_wf_guess_lex_guess_
 Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel = derived::lean_elab_wf_guess_lex_inst_decidable_eq_guess_lex_rel
 Lean.Meta.Sym.instInhabitedSymExtension._redArg = derived::lean_meta_sym_inst_inhabited_sym_extension_red_arg
 Lean.Meta.Sym.instInhabitedSymExtension.default._redArg = derived::lean_meta_sym_inst_inhabited_sym_extension_default_red_arg
+_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode.evalExpr._lam_0 = derived::_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_solver_mode_eval_expr_lam_0
+Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1 = derived::array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1
+Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1 = derived::std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_0_spec_1
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1.spec_3.spec_5 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_0_spec_1_spec_3_spec_5
+Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3 = derived::std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3
+List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3.spec_6 = derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3_spec_6
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3.spec_6.spec_8 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3_spec_6_spec_8
 # ---- end of derived instances ----

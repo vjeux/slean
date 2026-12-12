@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e0524b463f9e1e11
+//! ports.txt fingerprint: b8db0581f9b74b7b
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -877,6 +877,22 @@ lean_obj::export! {
     port "Lean.Meta.instReprConfig_2.repr._redArg" = crate::derived::lean_meta_inst_repr_config_2_repr_red_arg {
         fn l_Lean_Meta_instReprConfig__2_repr___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_instReprConfig__2_repr___redArg___boxed;
+    }
+    port "Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_0._redArg" = crate::derived::array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_0_red_arg {
+        fn l_Array_isEqvAux___at___00Lean_Meta_instBEqSynthInstanceCacheKey_beq_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> u8;
+        boxed l_Array_isEqvAux___at___00Lean_Meta_instBEqSynthInstanceCacheKey_beq_spec__0___redArg___boxed;
+    }
+    port "Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_1._redArg" = crate::derived::array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_1_red_arg {
+        fn l_Array_isEqvAux___at___00Lean_Meta_instBEqSynthInstanceCacheKey_beq_spec__1___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> u8;
+        boxed l_Array_isEqvAux___at___00Lean_Meta_instBEqSynthInstanceCacheKey_beq_spec__1___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_0" = crate::derived::_private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_meta_inst_hashable_synth_instance_cache_key_hash_spec_0 {
+        fn l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Meta_instHashableSynthInstanceCacheKey_hash_spec__0(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: u64) -> u64;
+        boxed l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Meta_instHashableSynthInstanceCacheKey_hash_spec__0___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_1" = crate::derived::_private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_meta_inst_hashable_synth_instance_cache_key_hash_spec_1 {
+        fn l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Meta_instHashableSynthInstanceCacheKey_hash_spec__1(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: u64) -> u64;
+        boxed l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Meta_instHashableSynthInstanceCacheKey_hash_spec__1___boxed;
     }
     port "Lean.Meta.whnfForall" = crate::meta_basic::exports::whnf_forall {
         fn l_Lean_Meta_whnfForall(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
