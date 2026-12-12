@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6a04f05fc2a286c8
+//! ports.txt fingerprint: f3e6d081a0ff4c58
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -1579,6 +1579,10 @@ lean_obj::export! {
         fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_1535841126____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_1535841126____hygCtx___hyg_2____boxed;
     }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4" = crate::server_startup::init_fn_server_report_delay_ms {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_3591085687____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_3591085687____hygCtx___hyg_4____boxed;
+    }
     global l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics = crate::gen_constants::c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics;
 }
 
@@ -2302,6 +2306,18 @@ lean_obj::export! {
     port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.616148837._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_get_interactive_goals {
         fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_616148837____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_616148837____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.1264552272._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_msg_to_interactive {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_0._@.Lean.Server.FileWorker.WidgetRequests.1264552272._hygCtx._hyg.2" = crate::server_startup::msg_to_interactive_lam_0 {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_1._@.Lean.Server.FileWorker.WidgetRequests.1264552272._hygCtx._hyg.2" = crate::server_startup::msg_to_interactive_lam_1 {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Widget_instRpcEncodableGetGoToLocationParams = crate::gen_constants::c_l_lean_widget_instrpcencodablegetgotolocationparams;
     global l_Lean_Widget_instRpcEncodableHighlightMatchesParams = crate::gen_constants::c_l_lean_widget_instrpcencodablehighlightmatchesparams;
@@ -3310,6 +3326,30 @@ lean_obj::export! {
     port "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._@.Lean.Server.Rpc.RequestHandling.475519820._hygCtx._hyg.2" = crate::options_startup::init_fn_builtin_rpc_procedures {
         fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_475519820____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_475519820____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._@.Lean.Server.Rpc.RequestHandling.2946836025._hygCtx._hyg.2" = crate::server_startup::init_fn_user_rpc_procedures {
+        fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_2946836025____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::init::prelude::Name>;
+        boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_2946836025____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._lam_0._@.Lean.Server.Rpc.RequestHandling.2946836025._hygCtx._hyg.2" = crate::server_startup::user_rpc_procedures_lam_0 {
+        fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_Rpc_RequestHandling_2946836025____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_Rpc_RequestHandling_2946836025____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._@.Lean.Server.Rpc.RequestHandling.1370296685._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_call_handler {
+        fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_1370296685____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_1370296685____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._@.Lean.Server.Rpc.RequestHandling.1988373275._hygCtx._hyg.2" = crate::server_startup::init_fn_server_rpc_method_attr {
+        fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._lam_0._@.Lean.Server.Rpc.RequestHandling.1988373275._hygCtx._hyg.2" = crate::server_startup::server_rpc_method_attr_add {
+        fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: u8, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._lam_1._@.Lean.Server.Rpc.RequestHandling.1988373275._hygCtx._hyg.2" = crate::server_startup::server_rpc_method_attr_erase {
+        fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2____boxed;
     }
 }
 
