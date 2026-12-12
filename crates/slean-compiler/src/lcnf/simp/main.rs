@@ -996,7 +996,8 @@ impl Simp {
                 }
                 CtorInfo::NatVal(n) if n.to_u64() == Some(0) => Ok(Some(self.simp(m, k)?)),
                 CtorInfo::NatVal(n) => {
-                    let pred = Nat::from_u64(n.to_u64().map_or(u64::MAX, |x| x - 1));
+                    // `n - 1`, as a Nat: the literal can exceed any fixed width (a curve order).
+                    let pred = n.sub(&Nat::small(1));
                     let aux = infer_type::mk_aux_let_decl(
                         m,
                         Purity::Pure,
