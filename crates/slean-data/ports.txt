@@ -3810,9 +3810,9 @@ Lean.Data.Iterators.Producers = module
 Lean.instToExprDeclarationRange._lam_0 = inst_lambdas::inst_to_expr_declaration_range_lam_0
 Lean.instToExprDeclarationRanges._lam_0 = inst_lambdas::inst_to_expr_declaration_ranges_lam_0
 
-# pending (runtime batch 37): _private.Lean.Util.Profiler.0.Lean.Firefox.addTrace.go._boxed_const_1 = util::profiler::add_trace_go_boxed_const_1
-# pending (runtime batch 37): WellFounded.opaqueFix₃._at_._private.Lean.Util.Profiler.0.Lean.Firefox.collideThreads.collideSamples.spec_0._redArg._boxed_const_1 = util::profiler::collide_samples_boxed_const_1
-# pending (runtime batch 37): _private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.Firefox.Profile.export.spec_6._redArg._closed_0._boxed_const_1 = util::profiler::export_qsort_boxed_const_1
+_private.Lean.Util.Profiler.0.Lean.Firefox.addTrace.go._boxed_const_1 = util::profiler::add_trace_go_boxed_const_1
+WellFounded.opaqueFix₃._at_._private.Lean.Util.Profiler.0.Lean.Firefox.collideThreads.collideSamples.spec_0._redArg._boxed_const_1 = util::profiler::collide_samples_boxed_const_1
+_private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.Firefox.Profile.export.spec_6._redArg._closed_0._boxed_const_1 = util::profiler::export_qsort_boxed_const_1
 # pending (init! would interpret: the module's other computed constants are not all Rust yet, its derived instInhabitedScore is lean-derive's): Lean.FuzzyMatching.fuzzyMatchScore?._closed_3._boxed_const_1 = data::fuzzy_matching::fuzzy_match_score_q_boxed_const_1
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
