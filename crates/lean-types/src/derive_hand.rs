@@ -13,7 +13,9 @@ use lean_obj::{Int, LString, Nat};
 /// `instance : BEq Expr where beq := Expr.eqv` (Lean/Expr.lean): the extern structural equality.
 impl BEq for Expr {
     fn beq(&self, other: &Self) -> bool {
-        lean_glue::instances::lean_expr_eqv(self.obj(), other.obj())
+        // the same object first (the extern's own first test, without the call)
+        self.obj().ptr_eq(other.obj())
+            || lean_glue::instances::lean_expr_eqv(self.obj(), other.obj())
     }
 }
 /// `instance : Hashable Expr := ⟨Expr.hash⟩` (Lean/Expr.lean): `e.data.hash`, the low 32 bits of
@@ -1265,5 +1267,49 @@ impl ToJson for crate::lean::data::json_rpc::Message {
 impl FromJson for crate::lean::data::json_rpc::Message {
     fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
         R::json_rpc_message_from_json(j).map(lean_obj::Value::from_obj)
+    }
+}
+
+/// `instance : BEq ExprConfigCacheKey` (Lean/Meta/Basic.lean): `Expr.equal a.expr b.expr &&
+/// a.configKey == b.configKey` (`Expr.equal` compares binder names and annotations too; the same
+/// object is equal to itself).
+impl BEq for crate::lean::meta::basic::ExprConfigCacheKey {
+    fn beq(&self, other: &Self) -> bool {
+        use crate::lean::meta::basic::ExprConfigCacheKeyApi as _;
+        self.config_key() == other.config_key()
+            && (self.expr().obj().ptr_eq(other.expr().obj())
+                || lean_glue::instances::lean_expr_equal(self.expr().obj(), other.expr().obj()))
+    }
+}
+/// `instance : Hashable ExprConfigCacheKey` (Lean/Meta/Basic.lean):
+/// `mixHash (hash expr) (hash configKey)`.
+impl Hashable for crate::lean::meta::basic::ExprConfigCacheKey {
+    fn hash(&self) -> u64 {
+        use crate::lean::meta::basic::ExprConfigCacheKeyApi as _;
+        crate::derive::mix_hash(Hashable::hash(self.expr()), self.config_key())
+    }
+}
+/// `instance : Hashable InfoCacheKey` (Lean/Meta/Basic.lean):
+/// `mixHash (hash configKey) <| mixHash (hash expr) (hash nargs?)`.
+impl Hashable for crate::lean::meta::basic::InfoCacheKey {
+    fn hash(&self) -> u64 {
+        use crate::derive::mix_hash;
+        use crate::lean::meta::basic::InfoCacheKeyApi as _;
+        mix_hash(
+            self.config_key(),
+            mix_hash(Hashable::hash(self.expr()), Hashable::hash(self.nargs_q())),
+        )
+    }
+}
+/// `instance : Hashable DefEqCacheKey` (Lean/Meta/Basic.lean):
+/// `mixHash (hash lhs) <| mixHash (hash rhs) (hash configKey)`.
+impl Hashable for crate::lean::meta::basic::DefEqCacheKey {
+    fn hash(&self) -> u64 {
+        use crate::derive::mix_hash;
+        use crate::lean::meta::basic::DefEqCacheKeyApi as _;
+        mix_hash(
+            Hashable::hash(self.lhs()),
+            mix_hash(Hashable::hash(self.rhs()), self.config_key()),
+        )
     }
 }

@@ -74,7 +74,8 @@ impl HashEq for expr_kinds::Expr {
         Lean::<expr_kinds::Expr>::cast_ref(o).data() as u32 as u64
     }
     fn lean_beq(a: &Obj, b: &Obj) -> bool {
-        lean_glue::instances::lean_expr_eqv(a, b)
+        // the same object first (the extern's own first test, without the call)
+        a.ptr_eq(b) || lean_glue::instances::lean_expr_eqv(a, b)
     }
 }
 
@@ -343,4 +344,28 @@ impl HashEq
         <prelude_kinds::Name as HashEq>::lean_beq(a.fst().obj(), b.fst().obj())
             && crate::derive::BEq::beq(a.snd(), b.snd())
     }
+}
+
+/// `Hash`/`Eq` of the Meta caches' keys (`inferType`'s and `whnf`'s `ExprConfigCacheKey`, the
+/// function-information cache's `InfoCacheKey`, `isDefEq`'s `DefEqCacheKey`) and of
+/// `DiscrTree.Key`, through lean-types' derive traits: their Lean instances are derived (lean-derive)
+/// or hand-written (derive_hand.rs), so a probe reads the fields in place instead of calling the
+/// instances' C entries (spec 026 FR8: the same hashes and equalities).
+macro_rules! native_hash_eq {
+    ($($kind:ty => $handle:ty),* $(,)?) => {$(
+        impl HashEq for $kind {
+            fn lean_hash(o: &Obj) -> u64 {
+                crate::derive::Hashable::hash(<$handle>::cast_ref(o))
+            }
+            fn lean_beq(a: &Obj, b: &Obj) -> bool {
+                crate::derive::BEq::beq(<$handle>::cast_ref(a), <$handle>::cast_ref(b))
+            }
+        }
+    )*};
+}
+native_hash_eq! {
+    crate::lean::meta::basic::kinds::ExprConfigCacheKey => crate::lean::meta::basic::ExprConfigCacheKey,
+    crate::lean::meta::basic::kinds::InfoCacheKey => crate::lean::meta::basic::InfoCacheKey,
+    crate::lean::meta::basic::kinds::DefEqCacheKey => crate::lean::meta::basic::DefEqCacheKey,
+    crate::lean::meta::discr_tree::types::kinds::Key => crate::lean::meta::discr_tree::types::Key,
 }

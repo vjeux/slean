@@ -2586,6 +2586,12 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
                 "a: &lean_obj::Obj, b: &lean_obj::Obj",
                 "bool"
             ),
+            (
+                "Lean.Expr.equal",
+                "lean_expr_equal",
+                "a: &lean_obj::Obj, b: &lean_obj::Obj",
+                "bool"
+            ),
         ]
         .iter()
         .map(|(d, s, ps, r)| format!("    /// `{d}`\n    pub fn {s}({ps}) -> {r} = \"{s}\";\n"))
@@ -4447,12 +4453,18 @@ fn derived_hash_eq(
 ) -> Result<String, String> {
     use slean_ir::types::{Decl, IrType};
     let search = vec![lib.to_path_buf()];
-    // Hand-written in lean-types' hash_eq.rs (their instances are externs or computed fields).
+    // Hand-written in lean-types' hash_eq.rs (their instances are externs or computed fields), and
+    // the Meta caches' keys and `DiscrTree.Key`, read in place through the derive traits (a probe
+    // per `isDefEq`/`whnf`/`inferType` cache lookup and per discrimination tree edge).
     let hand = [
         "Lean.Name",
         "Lean.Level",
         "Lean.Expr",
         "Lean.Meta.Sym.ExprPtr",
+        "Lean.Meta.ExprConfigCacheKey",
+        "Lean.Meta.InfoCacheKey",
+        "Lean.Meta.DefEqCacheKey",
+        "Lean.Meta.DiscrTree.Key",
     ];
     let mut glue = String::new();
     let mut decls_of: std::collections::BTreeMap<String, rustc_hash::FxHashMap<String, Decl>> =

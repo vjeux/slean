@@ -6,6 +6,8 @@ lean_obj::import! {
     pub fn lean_level_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "lean_level_eq";
     /// `Lean.Expr.eqv`
     pub fn lean_expr_eqv(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "lean_expr_eqv";
+    /// `Lean.Expr.equal`
+    pub fn lean_expr_equal(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "lean_expr_equal";
     /// `Lean.Compiler.LCNF.instHashableAuxDeclCacheKey.hash`
     pub fn l_Lean_Compiler_LCNF_instHashableAuxDeclCacheKey_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableAuxDeclCacheKey_hash";
     /// `Lean.Compiler.LCNF.instBEqAuxDeclCacheKey.beq`
@@ -174,18 +176,6 @@ lean_obj::import! {
     pub fn l_Lean_Meta_Canonicalizer_instHashableExprVisited___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Canonicalizer_instHashableExprVisited___lam__0";
     /// `Lean.Meta.Canonicalizer.instBEqExprVisited._lam_0`
     pub fn l_Lean_Meta_Canonicalizer_instBEqExprVisited___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Canonicalizer_instBEqExprVisited___lam__0";
-    /// `Lean.Meta.instHashableDefEqCacheKey._private_1`
-    pub fn l_Lean_Meta_instHashableDefEqCacheKey___private__1(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableDefEqCacheKey___private__1";
-    /// `Lean.Meta.instBEqDefEqCacheKey.beq`
-    pub fn l_Lean_Meta_instBEqDefEqCacheKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqDefEqCacheKey_beq";
-    /// `Lean.Meta.DiscrTree.Key.hash`
-    pub fn l_Lean_Meta_DiscrTree_Key_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_DiscrTree_Key_hash";
-    /// `Lean.Meta.DiscrTree.instBEqKey.beq`
-    pub fn l_Lean_Meta_DiscrTree_instBEqKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_DiscrTree_instBEqKey_beq";
-    /// `Lean.Meta.instHashableExprConfigCacheKey._private_1`
-    pub fn l_Lean_Meta_instHashableExprConfigCacheKey___private__1(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableExprConfigCacheKey___private__1";
-    /// `Lean.Meta.instBEqExprConfigCacheKey._lam_0`
-    pub fn l_Lean_Meta_instBEqExprConfigCacheKey___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqExprConfigCacheKey___lam__0";
     /// `Lean.Meta.Ext.instHashableExtTheorem.hash`
     pub fn l_Lean_Meta_Ext_instHashableExtTheorem_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Ext_instHashableExtTheorem_hash";
     /// `Lean.Meta.Ext.instBEqExtTheorem.beq`
@@ -222,10 +212,6 @@ lean_obj::import! {
     pub fn l_Lean_Meta_Grind_SplitInfo_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_SplitInfo_hash";
     /// `Lean.Meta.Grind.SplitInfo.beq`
     pub fn l_Lean_Meta_Grind_SplitInfo_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_SplitInfo_beq";
-    /// `Lean.Meta.instHashableInfoCacheKey._private_1`
-    pub fn l_Lean_Meta_instHashableInfoCacheKey___private__1(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableInfoCacheKey___private__1";
-    /// `Lean.Meta.instBEqInfoCacheKey.beq`
-    pub fn l_Lean_Meta_instBEqInfoCacheKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqInfoCacheKey_beq";
     /// `Lean.Meta.instHashableOrigin._lam_0`
     pub fn l_Lean_Meta_instHashableOrigin___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableOrigin___lam__0";
     /// `Lean.Meta.instBEqOrigin._lam_0`
