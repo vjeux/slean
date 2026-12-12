@@ -27,12 +27,6 @@ type Decls = PersistentHashMap<MVarId, MetavarDecl>;
 type LDecls = PersistentHashMap<LevelMVarId, LevelMetavarDecl>;
 type UserNames = PersistentHashMap<Name, MVarId>;
 
-macro_rules! orig {
-    ($f:ident($($a:expr),*)) => {
-        crate::exports::lean_metavarcontext::originals::$f($($a),*)
-    };
-}
-
 // Field indices of `MetavarContext` (its declaration order).
 const DECLS: usize = 5;
 const L_DECLS: usize = 4;
@@ -50,6 +44,39 @@ fn is_anonymous(n: &Name) -> bool {
 }
 fn find_decl(mctx: &MetavarContext, m: &MVarId) -> Option<MetavarDecl> {
     mctx.decls().find(m).cloned()
+}
+/// `MetavarContext.getDecl mctx mvarId`: an unknown metavariable is the source's `panic!`
+/// (Lean/MetavarContext.lean:521), returning `default`, with which the callers go on.
+fn get_decl_or_default(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
+    match find_decl(mctx, m) {
+        Some(d) => d,
+        None => crate::panic::panic_with_pos(
+            crate::derived::lean_inst_inhabited_metavar_decl_default(),
+            "Lean.MetavarContext",
+            "Lean.MetavarContext.getDecl",
+            521,
+            17,
+            &format!("unknown metavariable {}", crate::panic::name_str(m.name())),
+        ),
+    }
+}
+/// `MetavarContext.getLevelDecl mctx mvarId`: an unknown metavariable is the source's `panic!`
+/// (Lean/MetavarContext.lean:508), returning `default`.
+fn get_level_decl_or_default(mctx: &MetavarContext, m: &LevelMVarId) -> LevelMetavarDecl {
+    match mctx.l_decls().find(m) {
+        Some(d) => d.clone(),
+        None => crate::panic::panic_with_pos(
+            crate::derived::lean_inst_inhabited_level_metavar_decl_default(),
+            "Lean.MetavarContext",
+            "Lean.MetavarContext.getLevelDecl",
+            508,
+            17,
+            &format!(
+                "unknown universe metavariable {}",
+                crate::panic::name_str(m.name())
+            ),
+        ),
+    }
 }
 fn insert_decl(mctx: MetavarContext, m: MVarId, d: MetavarDecl) -> MetavarContext {
     let (mctx, decls): (_, Decls) = take_field(mctx, DECLS);
@@ -134,27 +161,14 @@ pub fn modify_expr_mvar_decl(mctx: MetavarContext, m: MVarId, f: Obj) -> Metavar
         None => mctx,
     }
 }
-/// The declaration of `m`; `None` where `getDecl` panics.
-fn with_decl(
-    mctx: MetavarContext,
-    m: MVarId,
-    f: impl FnOnce(MetavarDecl) -> MetavarDecl,
-) -> Result<MetavarContext, (MetavarContext, MVarId)> {
-    match find_decl(&mctx, &m) {
-        Some(d) => Ok(insert_decl(mctx, m, f(d))),
-        None => Err((mctx, m)),
-    }
-}
 /// `MetavarContext.setMVarKind mctx mvarId kind`.
 pub fn set_mvar_kind(mctx: MetavarContext, m: MVarId, kind: MetavarKind) -> MetavarContext {
-    with_decl(mctx, m, |d| d.with_kind(kind))
-        .unwrap_or_else(|(mctx, m)| orig!(set_mvar_kind(mctx, m, kind as u8)))
+    let d = get_decl_or_default(&mctx, &m);
+    insert_decl(mctx, m, d.with_kind(kind))
 }
 /// `MetavarContext.setMVarUserName mctx mvarId userName`: the user-name table follows.
 pub fn set_mvar_user_name(mctx: MetavarContext, m: MVarId, user_name: Name) -> MetavarContext {
-    let Some(d) = find_decl(&mctx, &m) else {
-        return orig!(set_mvar_user_name(mctx, m, user_name));
-    };
+    let d = get_decl_or_default(&mctx, &m);
     let old = d.user_name().clone();
     let mctx = insert_decl(mctx, m.clone(), d.with_user_name(user_name.clone()));
     let (mctx, names): (_, UserNames) = take_field(mctx, USER_NAMES);
@@ -172,15 +186,13 @@ pub fn set_mvar_user_name_temporarily(
     m: MVarId,
     user_name: Name,
 ) -> MetavarContext {
-    let n = user_name.clone();
-    with_decl(mctx, m, |d| d.with_user_name(n))
-        .unwrap_or_else(|(mctx, m)| orig!(set_mvar_user_name_temporarily(mctx, m, user_name)))
+    let d = get_decl_or_default(&mctx, &m);
+    insert_decl(mctx, m, d.with_user_name(user_name))
 }
 /// `MetavarContext.setMVarType mctx mvarId type`.
 pub fn set_mvar_type(mctx: MetavarContext, m: MVarId, ty: Expr) -> MetavarContext {
-    let t = ty.clone();
-    with_decl(mctx, m, |d| d.with_type(t))
-        .unwrap_or_else(|(mctx, m)| orig!(set_mvar_type(mctx, m, ty)))
+    let d = get_decl_or_default(&mctx, &m);
+    insert_decl(mctx, m, d.with_type(ty))
 }
 fn modify_lctx(
     mctx: MetavarContext,
@@ -227,12 +239,9 @@ pub fn set_fvar_type(mctx: MetavarContext, m: MVarId, fvar_id: FVarId, ty: Expr)
 pub fn find_level_depth_q(mctx: &MetavarContext, m: &LevelMVarId) -> LOption<Nat> {
     LOption::from_option(mctx.l_decls().find(m).map(|d| d.depth().clone()))
 }
-/// `MetavarContext.getLevelDepth mctx mvarId`; an unknown metavariable panics as the original does.
+/// `MetavarContext.getLevelDepth mctx mvarId`: `(getLevelDecl mctx mvarId).depth`.
 pub fn get_level_depth(mctx: &MetavarContext, m: LevelMVarId) -> Nat {
-    match mctx.l_decls().find(&m) {
-        Some(d) => d.depth().clone(),
-        None => orig!(get_level_depth(mctx, m)),
-    }
+    get_level_decl_or_default(mctx, &m).depth().clone()
 }
 /// `MetavarContext.findLevelIndex? mctx mvarId`.
 pub fn find_level_index_q(mctx: &MetavarContext, m: &LevelMVarId) -> LOption<Nat> {
@@ -263,30 +272,16 @@ pub fn get_expr_assignment_domain(mctx: &MetavarContext) -> LArray<MVarId> {
     });
     LArray::from_vec(v)
 }
-/// `LocalInstances.erase localInsts fvarId`: the first instance whose fvar is `fvarId` dropped.
+/// `LocalInstances.erase localInsts fvarId`: `localInsts.eraseP (·.fvar.fvarId! == fvarId)`, the
+/// first match dropped. A non-fvar instance makes `fvarId!` panic and compare its `default`
+/// (the anonymous id), as the original does, and the scan goes on.
 pub fn local_instances_erase(
     insts: LArray<LocalInstance>,
     fvar_id: FVarId,
 ) -> LArray<LocalInstance> {
-    let mut pos = None;
-    let mut non_fvar = false;
-    for (i, inst) in insts.iter().enumerate() {
-        match inst.fvar().view() {
-            ExprView::Fvar { fvar_id: f } if *f == fvar_id => {
-                pos = Some(i);
-                break;
-            }
-            ExprView::Fvar { .. } => {}
-            _ => {
-                non_fvar = true;
-                break;
-            }
-        }
-    }
-    if non_fvar {
-        // `fvarId!` panics on a non-fvar: the original, with its message.
-        return orig!(local_instances_erase(insts, fvar_id));
-    }
+    let pos = insts
+        .iter()
+        .position(|inst| super::expr::fvar_id_bang(inst.fvar()) == fvar_id);
     match pos {
         Some(i) => {
             let mut v: Vec<LocalInstance> = insts.iter().cloned().collect();
@@ -335,12 +330,9 @@ pub fn metavar_kind_is_synthetic_opaque(k: MetavarKind) -> bool {
     matches!(k, MetavarKind::SyntheticOpaque)
 }
 
-/// `MetavarContext.getLevelDecl mctx mvarId` (an unknown one panics through the original).
+/// `MetavarContext.getLevelDecl mctx mvarId`.
 pub fn get_level_decl(mctx: &MetavarContext, m: LevelMVarId) -> LevelMetavarDecl {
-    match mctx.l_decls().find(&m) {
-        Some(d) => d.clone(),
-        None => orig!(get_level_decl(mctx, m)),
-    }
+    get_level_decl_or_default(mctx, &m)
 }
 
 // ----- Assignment lookups and `assignExp` -----
@@ -508,16 +500,14 @@ impl Dep<'_> {
     }
 }
 
-/// `MetavarContext.getDecl mctx mvarId` (an unknown one panics through the original).
+/// `MetavarContext.getDecl mctx mvarId` (an unknown one is the source's panic, returning
+/// `default`).
 fn get_decl(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
-    match find_decl(mctx, m) {
-        Some(d) => d,
-        None => crate::exports::lean_metavarcontext::originals::mctx_get_decl(mctx, m.clone()),
-    }
+    get_decl_or_default(mctx, m)
 }
 
-/// `MetavarContext.getDecl mctx mvarId`: the declaration (an unknown metavariable panics through
-/// the original, with its message).
+/// `MetavarContext.getDecl mctx mvarId`: the declaration (an unknown metavariable is the source's
+/// panic, with its message, returning `default`).
 pub fn mctx_get_decl(mctx: &MetavarContext, m: MVarId) -> MetavarDecl {
     get_decl(mctx, &m)
 }
@@ -1675,7 +1665,7 @@ pub mod lctx_inst {
         /// panic).
         #[allow(clippy::too_many_arguments)]
         pub fn ilctx_lam_0(
-            cmp: Obj,
+            _cmp: Obj,
             aux: Obj,
             fvar_id: Obj,
             acc: Obj,
@@ -1699,9 +1689,25 @@ pub mod lctx_inst {
                     );
                     pure(&p, l.into_obj())
                 }
-                None => crate::exports::lean_metavarcontext::originals::ilctx_lam_0(
-                    cmp, aux, fvar_id, acc, user_name, p, inh, ty,
-                ),
+                None => {
+                    // The source's `panic!` (Lean/MetavarContext.lean:674) through `panic` with
+                    // `inh`, the `Inhabited (m LocalContext)` instance.
+                    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                        &lean_obj::LString::new("Lean.MetavarContext"),
+                        &lean_obj::LString::new("Lean.instantiateLCtxMVars"),
+                        Nat::small(674),
+                        Nat::small(12),
+                        &lean_obj::LString::new(&format!(
+                            "Invalid auxiliary declaration found in local context: {} does not \
+                             have an associated full name.",
+                            crate::panic::name_str(Name::cast_ref(&user_name))
+                        )),
+                    );
+                    lean_calls::init::prelude::panic::<Obj>(
+                        lean_types::init::prelude::Inhabited::<Obj>::cast_ref(inh),
+                        msg,
+                    )
+                }
             }
         }
         /// `pure (acc.mkLocalDecl fvarId userName type bi kind)`.

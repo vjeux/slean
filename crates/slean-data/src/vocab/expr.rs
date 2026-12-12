@@ -549,19 +549,41 @@ pub fn is_char_lit(e: &Expr) -> bool {
 }
 
 // ----- accessors -----
+// Their entries are held compiled (hot accessors): a fallback must not call the compiled accessor,
+// which is the entry itself when held entries are on (the all-Rust binary). Each panics as the
+// source's `panic!` (Lean/Expr.lean, the compiled code's line and column) with the same default.
+
+fn accessor_panic<T: Value>(default: T, decl: &str, line: u64, col: u64, msg: &str) -> T {
+    crate::panic::panic_with_pos(default, "Lean.Expr", decl, line, col, msg)
+}
+fn expr_default() -> Expr {
+    super::expr_consts::inst_inhabited_expr()
+}
 
 /// `Expr.appFn! e`.
 pub fn app_fn_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => lean_calls::lean::expr::app_fn_bang(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.appFn!",
+            931,
+            15,
+            "application expected",
+        ),
     }
 }
 /// `Expr.appArg! e`.
 pub fn app_arg_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::App { arg, .. } => arg.clone(),
-        _ => lean_calls::lean::expr::app_arg_bang(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.appArg!",
+            935,
+            15,
+            "application expected",
+        ),
     }
 }
 fn skip_mdata(mut e: &Expr) -> &Expr {
@@ -574,35 +596,65 @@ fn skip_mdata(mut e: &Expr) -> &Expr {
 pub fn app_fn_bang_prime(e: &Expr) -> Expr {
     match skip_mdata(e).view() {
         ExprView::App { r#fn, .. } => r#fn.clone(),
-        _ => lean_calls::lean::expr::app_fn_bang_prime(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.appFn!'",
+            940,
+            17,
+            "application expected",
+        ),
     }
 }
 /// `Expr.appArg!' e`: through metadata.
 pub fn app_arg_bang_prime(e: &Expr) -> Expr {
     match skip_mdata(e).view() {
         ExprView::App { arg, .. } => arg.clone(),
-        _ => lean_calls::lean::expr::app_arg_bang_prime(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.appArg!'",
+            945,
+            17,
+            "application expected",
+        ),
     }
 }
-/// `Expr.sortLevel! e`.
+/// `Expr.sortLevel! e` (default `Level.zero`).
 pub fn sort_level_bang(e: &Expr) -> Level {
     match e.view() {
         ExprView::Sort { u } => u.clone(),
-        _ => lean_calls::lean::expr::sort_level_bang(e),
+        _ => accessor_panic(
+            Level::from_obj(lean_obj::Obj::boxed(0)),
+            "Lean.Expr.sortLevel!",
+            957,
+            14,
+            "sort expected",
+        ),
     }
 }
 /// `Expr.litValue! e`.
 pub fn lit_value_bang(e: &Expr) -> Literal {
     match e.view() {
         ExprView::Lit { a0 } => a0.clone(),
-        _ => lean_calls::lean::expr::lit_value_bang(e),
+        _ => accessor_panic(
+            crate::derived::lean_inst_inhabited_literal_default(),
+            "Lean.Expr.litValue!",
+            961,
+            13,
+            "literal expected",
+        ),
     }
 }
 /// `Expr.constName! e`.
 pub fn const_name_bang(e: &Expr) -> Name {
     match e.view() {
         ExprView::Const { decl_name, .. } => decl_name.clone(),
-        _ => lean_calls::lean::expr::const_name_bang(e),
+        _ => accessor_panic(
+            Name::anonymous(),
+            "Lean.Expr.constName!",
+            985,
+            17,
+            "constant expected",
+        ),
     }
 }
 /// `Expr.constName? e`.
@@ -623,21 +675,39 @@ pub fn const_name(e: &Expr) -> Name {
 pub fn const_levels_bang(e: &Expr) -> List<Level> {
     match e.view() {
         ExprView::Const { us, .. } => us.clone(),
-        _ => lean_calls::lean::expr::const_levels_bang(e),
+        _ => accessor_panic(
+            List::nil(),
+            "Lean.Expr.constLevels!",
+            1005,
+            18,
+            "constant expected",
+        ),
     }
 }
 /// `Expr.bvarIdx! e`.
 pub fn bvar_idx_bang(e: &Expr) -> Nat {
     match e.view() {
         ExprView::Bvar { de_bruijn_index } => de_bruijn_index.clone(),
-        _ => lean_calls::lean::expr::bvar_idx_bang(e),
+        _ => accessor_panic(
+            Nat::small(0),
+            "Lean.Expr.bvarIdx!",
+            1009,
+            16,
+            "bvar expected",
+        ),
     }
 }
-/// `Expr.fvarId! e`.
+/// `Expr.fvarId! e` (default: the anonymous id).
 pub fn fvar_id_bang(e: &Expr) -> FVarId {
     match e.view() {
         ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => lean_calls::lean::expr::fvar_id_bang(e),
+        _ => accessor_panic(
+            FVarId::from_obj(lean_obj::Obj::boxed(0)),
+            "Lean.Expr.fvarId!",
+            1013,
+            14,
+            "fvar expected",
+        ),
     }
 }
 /// `Expr.fvarId? e`.
@@ -647,11 +717,17 @@ pub fn fvar_id_q(e: &Expr) -> LOption<FVarId> {
         _ => none(),
     }
 }
-/// `Expr.mvarId! e`.
+/// `Expr.mvarId! e` (default: the anonymous id).
 pub fn mvar_id_bang(e: &Expr) -> MVarId {
     match e.view() {
         ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => lean_calls::lean::expr::mvar_id_bang(e),
+        _ => accessor_panic(
+            MVarId::from_obj(lean_obj::Obj::boxed(0)),
+            "Lean.Expr.mvarId!",
+            1021,
+            14,
+            "mvar expected",
+        ),
     }
 }
 /// `Expr.bindingName! e`.
@@ -660,7 +736,13 @@ pub fn binding_name_bang(e: &Expr) -> Name {
         ExprView::ForallE { binder_name, .. } | ExprView::Lam { binder_name, .. } => {
             binder_name.clone()
         }
-        _ => lean_calls::lean::expr::binding_name_bang(e),
+        _ => accessor_panic(
+            Name::anonymous(),
+            "Lean.Expr.bindingName!",
+            1026,
+            23,
+            "binding expected",
+        ),
     }
 }
 /// `Expr.bindingDomain! e`.
@@ -669,61 +751,110 @@ pub fn binding_domain_bang(e: &Expr) -> Expr {
         ExprView::ForallE { binder_type, .. } | ExprView::Lam { binder_type, .. } => {
             binder_type.clone()
         }
-        _ => lean_calls::lean::expr::binding_domain_bang(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.bindingDomain!",
+            1031,
+            23,
+            "binding expected",
+        ),
     }
 }
 /// `Expr.bindingBody! e`.
 pub fn binding_body_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
-        _ => lean_calls::lean::expr::binding_body_bang(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.bindingBody!",
+            1036,
+            23,
+            "binding expected",
+        ),
     }
 }
-/// `Expr.bindingInfo! e`.
+/// `Expr.bindingInfo! e` (default `BinderInfo.default`).
 pub fn binding_info_bang(e: &Expr) -> BinderInfo {
     match e.view() {
         ExprView::ForallE { binder_info, .. } | ExprView::Lam { binder_info, .. } => binder_info,
-        _ => match lean_calls::lean::expr::binding_info_bang(e) {
-            1 => BinderInfo::Implicit,
-            2 => BinderInfo::StrictImplicit,
-            3 => BinderInfo::InstImplicit,
-            _ => BinderInfo::Default,
-        },
+        _ => {
+            accessor_panic(
+                lean_obj::Obj::boxed(0),
+                "Lean.Expr.bindingInfo!",
+                1041,
+                24,
+                "binding expected",
+            );
+            BinderInfo::Default
+        }
     }
 }
 /// `Expr.letName! e`.
 pub fn let_name_bang(e: &Expr) -> Name {
     match e.view() {
         ExprView::LetE { decl_name, .. } => decl_name.clone(),
-        _ => lean_calls::lean::expr::let_name_bang(e),
+        _ => accessor_panic(
+            Name::anonymous(),
+            "Lean.Expr.letName!",
+            1057,
+            17,
+            "let expression expected",
+        ),
     }
 }
 /// `Expr.letType! e`.
 pub fn let_type_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::LetE { r#type, .. } => r#type.clone(),
-        _ => lean_calls::lean::expr::let_type_bang(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.letType!",
+            1061,
+            19,
+            "let expression expected",
+        ),
     }
 }
 /// `Expr.letValue! e`.
 pub fn let_value_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::LetE { value, .. } => value.clone(),
-        _ => lean_calls::lean::expr::let_value_bang(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.letValue!",
+            1065,
+            21,
+            "let expression expected",
+        ),
     }
 }
 /// `Expr.letBody! e`.
 pub fn let_body_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::LetE { body, .. } => body.clone(),
-        _ => lean_calls::lean::expr::let_body_bang(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.letBody!",
+            1069,
+            23,
+            "let expression expected",
+        ),
     }
 }
-/// `Expr.letNondep! e`.
+/// `Expr.letNondep! e` (default `false`).
 pub fn let_nondep_bang(e: &Expr) -> bool {
     match e.view() {
         ExprView::LetE { nondep, .. } => nondep,
-        _ => lean_calls::lean::expr::let_nondep_bang(e),
+        _ => {
+            accessor_panic(
+                lean_obj::Obj::boxed(0),
+                "Lean.Expr.letNondep!",
+                1073,
+                27,
+                "let expression expected",
+            );
+            false
+        }
     }
 }
 /// `Expr.consumeMData e`.
@@ -734,21 +865,39 @@ pub fn consume_mdata(e: &Expr) -> Expr {
 pub fn mdata_expr_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::Mdata { expr, .. } => expr.clone(),
-        _ => lean_calls::lean::expr::mdata_expr_bang(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.mdataExpr!",
+            1081,
+            17,
+            "mdata expression expected",
+        ),
     }
 }
 /// `Expr.projExpr! e`.
 pub fn proj_expr_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::Proj { r#struct, .. } => r#struct.clone(),
-        _ => lean_calls::lean::expr::proj_expr_bang(e),
+        _ => accessor_panic(
+            expr_default(),
+            "Lean.Expr.projExpr!",
+            1085,
+            18,
+            "proj expression expected",
+        ),
     }
 }
 /// `Expr.projIdx! e`.
 pub fn proj_idx_bang(e: &Expr) -> Nat {
     match e.view() {
         ExprView::Proj { idx, .. } => idx.clone(),
-        _ => lean_calls::lean::expr::proj_idx_bang(e),
+        _ => accessor_panic(
+            Nat::small(0),
+            "Lean.Expr.projIdx!",
+            1089,
+            18,
+            "proj expression expected",
+        ),
     }
 }
 /// `Expr.getForallBody e`.

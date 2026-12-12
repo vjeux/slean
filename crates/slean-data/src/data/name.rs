@@ -50,7 +50,7 @@ pub fn get_string_bang(n: &Name) -> LString {
         _ => panic_core(
             &Inhabited::mk(LString::new("")),
             LString::new(
-                "PANIC at Lean.Name.getString! Lean.Data.Name:31:14: unreachable code has been reached",
+                "PANIC at Lean.Name.getString! Lean.Data.Name:31:15: unreachable code has been reached",
             ),
         ),
     }

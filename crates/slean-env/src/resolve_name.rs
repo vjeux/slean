@@ -321,12 +321,16 @@ fn using_scope(env: &LeanEnvironment, n: &Name, ns: &Name) -> Option<Name> {
                 let n = replace_prefix(n.clone(), ROOT_NAMESPACE.get(), &Name::anonymous());
                 return is_namespace(env, &n).then_some(n);
             }
-            // `unreachable!` on a numeric component: the original panics with its message.
+            // `unreachable!` on a numeric component (Lean/ResolveName.lean:230): its panic,
+            // returning `default` (`none`).
             _ => {
-                return crate::exports::lean_resolvename::originals::resolve_namespace_using_scope_q(
-                    env.clone(),
-                    n.clone(),
-                    ns.clone(),
+                return slean_data::panic::panic_with_pos(
+                    LOption::<Name>::none(),
+                    "Lean.ResolveName",
+                    "Lean.ResolveName.resolveNamespaceUsingScope?",
+                    230,
+                    9,
+                    "unreachable code has been reached",
                 )
                 .get()
                 .cloned();
@@ -1393,8 +1397,18 @@ pub mod consts {
     ) -> Obj {
         let mut it = cs.iter();
         match (it.next(), it.next()) {
-            (None, _) => crate::exports::lean_resolvename::originals::ensure_non_ambiguous(
-                inst_monad, inst_error, id, cs,
+            // `unreachable!` (Lean/ResolveName.lean:429): its panic, returning `default`
+            // (`instInhabitedOfMonad`: `pure default`, the anonymous name).
+            (None, _) => slean_data::panic::panic_with_pos(
+                pure(
+                    &inst_monad.to_applicative().to_pure().pure().clone(),
+                    Name::anonymous().into_obj(),
+                ),
+                "Lean.ResolveName",
+                "Lean.ensureNonAmbiguous",
+                429,
+                11,
+                "unreachable code has been reached",
             ),
             (Some(c), None) => pure(
                 &inst_monad.to_applicative().to_pure().pure().clone(),

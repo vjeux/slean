@@ -113,11 +113,19 @@ pub fn is_unsafe_inductive_decl_ex(d: Declaration) -> bool {
         }
     )
 }
-/// `Declaration.definitionVal! d`; not a definition panics as the original does.
+/// `Declaration.definitionVal! d`; not a definition is the source's `panic!`, returning
+/// `default`.
 pub fn definition_val_bang(d: &Declaration) -> DefinitionVal {
     match d.view() {
         DeclarationView::DefnDecl { val } => val.clone(),
-        _ => crate::exports::lean_declaration::originals::definition_val_bang(d),
+        _ => crate::panic::panic_with_pos(
+            crate::derived::lean_inst_inhabited_definition_val_default(),
+            "Lean.Declaration",
+            "Lean.Declaration.definitionVal!",
+            184,
+            9,
+            "Expected a `Declaration.defnDecl`.",
+        ),
     }
 }
 /// `[``Quot]` and `[``Quot, ``Quot.mk, ``Quot.lift, ``Quot.ind]`: closed lists (spec 002 FR16).

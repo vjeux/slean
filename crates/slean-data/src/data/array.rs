@@ -14,23 +14,21 @@ pub fn mask(mask: &LArray<Boxed<bool>>, xs: LArray<Obj>) -> LArray<Obj> {
     LArray::from_vec(ys)
 }
 /// `Array.zipMasked mask xs ys`: for each `mask` entry, the next element of `ys` (`true`) or of
-/// `xs` (`false`); running out panics as the original does.
+/// `xs` (`false`). Running out skips the entry: the source's `panic!` is a `Id PUnit` do-element
+/// whose result is unused, which the compiler drops (the compiled original prints nothing and
+/// leaves `zs`, `i` and `j` unchanged).
 pub fn zip_masked(mask: &LArray<Boxed<bool>>, xs: &LArray<Obj>, ys: &LArray<Obj>) -> LArray<Obj> {
     let (mut i, mut j) = (0, 0);
     let mut zs = Vec::with_capacity(mask.len());
     for b in mask.iter() {
-        let next = if b.get() {
-            j += 1;
-            ys.get(j - 1)
-        } else {
-            i += 1;
-            xs.get(i - 1)
-        };
-        match next {
-            Some(z) => zs.push(z.clone()),
-            None => {
-                return crate::exports::lean_data_array::originals::zip_masked(mask, xs, ys);
+        if b.get() {
+            if let Some(z) = ys.get(j) {
+                zs.push(z.clone());
+                j += 1;
             }
+        } else if let Some(z) = xs.get(i) {
+            zs.push(z.clone());
+            i += 1;
         }
     }
     LArray::from_vec(zs)

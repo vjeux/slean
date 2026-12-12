@@ -241,14 +241,22 @@ pub fn get_obj_val_d(j: Json, k: &LString) -> Json {
         _ => Json::null(),
     }
 }
-/// `Json.setObjVal! j k v`; not an object panics as the original does.
+/// `Json.setObjVal! j k v`; not an object is the source's `panic!` (its literal message, `{j}`
+/// included: `panic!` does not interpolate) returning `default` (`null`).
 pub fn set_obj_val_bang(j: Json, k: LString, v: Json) -> Json {
     match j.view() {
         JsonView::Obj { kv_pairs } => {
             let m = map(kv_pairs).clone().insert(cmp, k, v);
             Json::obj_(Obj_::from_obj(m.into_obj()))
         }
-        _ => crate::exports::lean_data_json_basic::originals::set_obj_val_bang(j, k, v),
+        _ => crate::panic::panic_with_pos(
+            Json::null(),
+            "Lean.Data.Json.Basic",
+            "Lean.Json.setObjVal!",
+            290,
+            21,
+            "Json.setObjVal!: not an object: {j}",
+        ),
     }
 }
 /// `Json.mergeObj o₁ o₂`: `o₂`'s fields inserted into `o₁`, else `o₂`.
