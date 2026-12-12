@@ -1981,6 +1981,16 @@ pub fn needs_sub_port(needs: Obj, k: &Obj, s: Obj) -> Obj {
         .to_obj()
 }
 
+/// `Lake.Shake.calcNeeds s i` (private) on its Lean objects: code Lean exports for inlining
+/// (`Lake.Shake.run`'s `Array.mapFinIdxMUnsafe` specialization) reaches it by symbol. It reads only
+/// `s.env` and `s.indirectModUses`, `Lake.Shake.State`'s fields 0 and 6 (every field an object).
+pub fn calc_needs_port(s: Obj, i: Nat) -> Obj {
+    let c = s.ctor().expect("a Lake.Shake.State");
+    let env: LeanEnvironment = lean_obj::Value::from_obj(c.field(0).clone());
+    let st = State::new(env, c.field(6).clone());
+    calc_needs(&st, i.to_u64().expect("a module index") as usize).to_obj()
+}
+
 /// `Lake.Shake.decodeImport stx` (private).
 pub fn decode_import_port(
     stx: lean_types::init::prelude::TSyntax,

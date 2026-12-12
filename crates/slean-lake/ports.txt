@@ -2362,6 +2362,7 @@ _private.Lake.CLI.Shake.0.Lake.Shake.Needs.set = cli::shake::needs_set_port
 _private.Lake.CLI.Shake.0.Lake.Shake.Needs.union = cli::shake::needs_union_port
 _private.Lake.CLI.Shake.0.Lake.Shake.Needs.sub = cli::shake::needs_sub_port
 _private.Lake.CLI.Shake.0.Lake.Shake.decodeImport = cli::shake::decode_import_port
+_private.Lake.CLI.Shake.0.Lake.Shake.calcNeeds = cli::shake::calc_needs_port
 # lake-config: the instances and closed terms of swapped modules, built in Rust (spec 002 FR16).
 Lake.ArtifactDescr.instFromJson = config::artifact::artifact_descr_inst_from_json
 Lake.ArtifactDescr.instToJson = config::artifact::artifact_descr_inst_to_json
@@ -4972,7 +4973,6 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.addTransitiveImps
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.isDeclMeta'
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.getDepConstName?
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.calcNeeds
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.getExplanations
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.initStateFromEnv
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.getImportClosure
@@ -7041,7 +7041,6 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.Util.String.0.Lake.lowerHexByte
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.Util.String.0.Lake.lowerHexChar
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.lowerHexUInt64
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instMonadTask_lake
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instMonadBaseIOTask
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instInhabitedBaseIOTask
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instInhabitedOptionIOTask
