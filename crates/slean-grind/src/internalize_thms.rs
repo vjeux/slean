@@ -10,7 +10,8 @@ use crate::goal_limits::add_new_raw_fact;
 use crate::handles::{Res, config, grind, meta, sym, trace_goal};
 use crate::internalize::HeadIndexOps;
 use crate::theorems::{
-    array_insert, array_is_erased, array_retrieve_q, key as origin_key, pp as origin_pp,
+    array_insert, array_is_erased, array_retrieve_finds, array_retrieve_q, key as origin_key,
+    pp as origin_pp,
 };
 use lean_calls::lean::meta::tactic::grind::extension::{
     INST_THEOREM_LIKE_E_MATCH_THEOREM, INST_THEOREM_LIKE_INJECTIVE_THEOREM,
@@ -27,8 +28,8 @@ use lean_types::lean::meta::tactic::grind::extension::{
 };
 use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView};
 use lean_types::lean::meta::tactic::grind::types::{
-    EMatchDiagSource, EMatchDiagSourceApi, EMatchStateApi, GoalStateApi, InjectiveStateApi,
-    SplitSource, SplitSourceApi,
+    EMatchDiagSource, EMatchDiagSourceApi, GoalStateApi, InjectiveStateApi, SplitSource,
+    SplitSourceApi,
 };
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
@@ -159,42 +160,54 @@ pub fn activate_theorem(g: &mut GoalM<'_>, thm: EMatchTheorem, generation: Nat) 
             ))
         })?;
     }
-    crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            let em = gs.ematch().clone();
-            let arr = em.new_thms().clone();
-            let em = em.with_new_thms(Obj::boxed(0));
+    crate::goal_types::modify_ematch_field(
+        g,
+        crate::goal_types::em_field::NEW_THMS,
+        <lean_types::lean::meta::tactic::grind::types::EMatchState as lean_types::lean::meta::tactic::grind::types::EMatchStateApi>::new_thms,
+        |arr| {
             let arr = lean_containers::PersistentArrayExt::push(
-                lean_types::lean::data::persistent_array::PersistentArray::<EMatchTheorem>::cast_ref(
-                    &arr,
-                )
-                .clone(),
+                lean_types::lean::data::persistent_array::PersistentArray::<EMatchTheorem>::from_obj(
+                    arr,
+                ),
                 thm,
             );
-            gs.with_ematch(em.with_new_thms(arr.into_obj()))
-        })
-    });
+            (arr.into_obj(), ())
+        },
+    );
     Ok(())
 }
 
 /// `activateTheoremPatterns fName generation` (private, `activateTheoremsCore` on the
 /// E-matching theorems).
 fn activate_theorem_patterns(g: &mut GoalM<'_>, decl_name: &Name, generation: &Nat) -> Res<()> {
-    let map = g.with_state(|goal| goal.to_goal_state().ematch().thm_map().clone());
-    let Some(r) = array_retrieve_q(map, decl_name.clone()).get().cloned() else {
-        return Ok(());
-    };
-    let (thms, s) = (r.fst().clone(), r.snd().clone());
+    use lean_types::lean::meta::tactic::grind::types::{EMatchState, EMatchStateApi};
+    // `if let some (thms, s) := (← getThms).retrieve? declName then setThms s`, with the map taken
+    // out of the goal state so the retrieval updates it in place. `s.isErased` is read on that
+    // snapshot (before any reinsertion), so it is computed up front.
+    if !g
+        .with_state(|goal| array_retrieve_finds(goal.to_goal_state().ematch().thm_map(), decl_name))
     {
-        let s = s.clone();
-        crate::goal_types::modify_goal_state(g, |gsm| {
-            gsm.update(|gs| {
-                let em = gs.ematch().clone().with_thm_map(s);
-                gs.with_ematch(em)
-            })
-        });
+        return Ok(());
     }
-    for thm in thms.iter() {
+    let (thms, erased_flags): (List<Obj>, Vec<bool>) = crate::goal_types::modify_ematch_field(
+        g,
+        crate::goal_types::em_field::THM_MAP,
+        <EMatchState as EMatchStateApi>::thm_map,
+        |map| {
+            let r = array_retrieve_q(map, decl_name.clone())
+                .get()
+                .cloned()
+                .expect("retrieve? finds theorems");
+            let (thms, s) = (r.fst().clone(), r.snd().clone());
+            drop(r);
+            let flags = thms
+                .iter()
+                .map(|t| array_is_erased(&s, EMatchTheorem::cast_ref(t).origin()))
+                .collect();
+            (s, (thms, flags))
+        },
+    );
+    for (thm, erased) in thms.iter().zip(erased_flags) {
         let thm = EMatchTheorem::cast_ref(thm).clone();
         let origin = thm.origin().clone();
         {
@@ -203,7 +216,7 @@ fn activate_theorem_patterns(g: &mut GoalM<'_>, decl_name: &Name, generation: &N
                 Ok(m!("`", d.clone(), "` => `", k.clone(), "`"))
             })?;
         }
-        if array_is_erased(&s, &origin) {
+        if erased {
             continue;
         }
         let syms: Vec<HeadIndex> = thm.symbols().iter().cloned().collect();
@@ -225,11 +238,11 @@ fn activate_theorem_patterns(g: &mut GoalM<'_>, decl_name: &Name, generation: &N
             trace_goal(g, CLS_THEOREM_ACTIVATE.get(), |_| {
                 Ok(m!("reinsert `", k.clone(), "`"))
             })?;
-            crate::goal_types::modify_goal_state(g, |gsm| {
-                gsm.update(|gs| {
-                    let em = gs.ematch().clone();
-                    let map = em.thm_map().clone();
-                    let em = em.with_thm_map(Obj::boxed(0));
+            crate::goal_types::modify_ematch_field(
+                g,
+                crate::goal_types::em_field::THM_MAP,
+                <EMatchState as EMatchStateApi>::thm_map,
+                |map| {
                     let inst = INST_THEOREM_LIKE_E_MATCH_THEOREM.get().clone().into_obj();
                     let map = array_insert(
                         lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(
@@ -238,9 +251,9 @@ fn activate_theorem_patterns(g: &mut GoalM<'_>, decl_name: &Name, generation: &N
                         map,
                         thm.into_obj(),
                     );
-                    gs.with_ematch(em.with_thm_map(map))
-                })
-            });
+                    (map, ())
+                },
+            );
         }
     }
     Ok(())

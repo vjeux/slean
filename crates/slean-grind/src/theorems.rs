@@ -82,6 +82,24 @@ fn push_at<K: lean_containers::Key>(
     m.insert(k, List::cons(v, thms))
 }
 
+/// Field indices of `Theorems.mk smap origins erased omap`.
+const SMAP: usize = 0;
+const ORIGINS: usize = 1;
+const ERASED: usize = 2;
+const OMAP: usize = 3;
+
+/// `f` over field `i` of `s`, taken out of it: in place when `s` is exclusive (the update copies
+/// neither `s` nor a persistent map it holds alone, as Lean's reset/reuse does).
+fn modify_field(s: Theorems<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> Theorems<Obj> {
+    let mut o = s.into_obj();
+    {
+        let mut m = o.make_mut().expect("Theorems");
+        let v = m.take(i);
+        m.set(i, f(v));
+    }
+    Theorems::from_obj(o)
+}
+
 /// `Theorems.insert s thm`: `thm` under its first symbol, with that symbol dropped from it.
 pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Obj> {
     let syms =
@@ -95,16 +113,16 @@ pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Ob
     };
     let thm = Closure::cast_ref(inst.set_symbols()).apply2(thm, rest.into_obj());
     let origin = Origin::from_obj(Closure::cast_ref(inst.get_origin()).apply1(thm.clone()));
-    let new_origins = origins(&s).clone().insert(origin.clone());
-    let new_erased = erased(&s).clone().erase(&origin);
-    let new_smap = push_at(smap(&s).clone(), decl_name, thm.clone());
-    let new_omap = push_at(omap(&s).clone(), origin, thm);
-    Theorems::mk(
-        new_smap.into_obj(),
-        new_origins.into_obj(),
-        new_erased.into_obj(),
-        new_omap.into_obj(),
-    )
+    let s = modify_field(s, SMAP, |m| {
+        push_at(SMap::from_obj(m), decl_name, thm.clone()).into_obj()
+    });
+    let s = modify_field(s, ORIGINS, |m| {
+        OSet::from_obj(m).insert(origin.clone()).into_obj()
+    });
+    let s = modify_field(s, ERASED, |m| OSet::from_obj(m).erase(&origin).into_obj());
+    modify_field(s, OMAP, |m| {
+        push_at(OMap::from_obj(m), origin, thm).into_obj()
+    })
 }
 
 /// `Theorems.insert`'s `unreachable!`: Lean's panic, then the default theorems.
@@ -122,10 +140,10 @@ pub fn contains(s: &Theorems<Obj>, origin: &Origin) -> bool {
 
 /// `Theorems.erase s origin`: marked erased and removed from the origins.
 pub fn erase(s: Theorems<Obj>, origin: Origin) -> Theorems<Obj> {
-    let new_erased = erased(&s).clone().insert(origin.clone());
-    let new_origins = origins(&s).clone().erase(&origin);
-    s.with_erased(new_erased.into_obj())
-        .with_origins(new_origins.into_obj())
+    let s = modify_field(s, ERASED, |m| {
+        OSet::from_obj(m).insert(origin.clone()).into_obj()
+    });
+    modify_field(s, ORIGINS, |m| OSet::from_obj(m).erase(&origin).into_obj())
 }
 
 /// `Theorems.isErased s origin`.
@@ -142,9 +160,27 @@ pub fn retrieve_q(s: Theorems<Obj>, sym: Name) -> LOption<Prod<List<Obj>, Theore
 }
 
 fn retrieve(s: Theorems<Obj>, sym: &Name) -> Option<(List<Obj>, Theorems<Obj>)> {
-    let thms = smap(&s).find(sym)?.clone();
-    let new_smap = smap(&s).clone().erase(sym);
-    Some((thms, s.with_smap(new_smap.into_obj())))
+    match retrieve_in(s, sym) {
+        (s, Some(thms)) => Some((thms, s)),
+        (_, None) => None,
+    }
+}
+
+/// `retrieve` keeping `s` (unchanged) when `sym` has no entry; the entry erased in place.
+fn retrieve_in(s: Theorems<Obj>, sym: &Name) -> (Theorems<Obj>, Option<List<Obj>>) {
+    let Some(thms) = smap(&s).find(sym).cloned() else {
+        return (s, None);
+    };
+    let s = modify_field(s, SMAP, |m| SMap::from_obj(m).erase(sym).into_obj());
+    (s, Some(thms))
+}
+
+/// Whether `TheoremsArray.retrieve? s sym` finds theorems (some element has a non-empty list
+/// under `sym`).
+pub fn array_retrieve_finds(s: &Obj, sym: &Name) -> bool {
+    LArray::<Theorems<Obj>>::cast_ref(s)
+        .iter()
+        .any(|t| smap(t).find(sym).is_some_and(|l| !l.is_nil()))
 }
 
 /// `Theorems.find s origin`: the theorems of `origin`.
@@ -168,34 +204,36 @@ fn append(l1: &List<Obj>, l2: List<Obj>) -> List<Obj> {
 
 /// `TheoremsArray.retrieve? s sym`: the theorems under `sym` in every element, removed.
 pub fn array_retrieve_q(s: Obj, sym: Name) -> LOption<Prod<List<Obj>, Obj>> {
-    let mut arr: Vec<Theorems<Obj>> = LArray::<Theorems<Obj>>::from_obj(s)
-        .iter()
-        .cloned()
-        .collect();
+    let mut arr = LArray::<Theorems<Obj>>::from_obj(s);
     let mut result = List::nil();
-    for slot in arr.iter_mut() {
-        if let Some((thms, a)) = retrieve(slot.clone(), &sym) {
-            result = append(&result, thms);
-            *slot = a;
+    {
+        let mut m = arr.make_mut();
+        for i in 0..m.len() {
+            let (t, thms) = retrieve_in(m.take(i), &sym);
+            m.set(i, t);
+            if let Some(thms) = thms {
+                result = append(&result, thms);
+            }
         }
     }
     if result.is_nil() {
         return LOption::none();
     }
-    LOption::some(Prod::new(result, LArray::from_vec(arr).into_obj()))
+    LOption::some(Prod::new(result, arr.into_obj()))
 }
 
 /// `TheoremsArray.insert s thm`: into the first element (a new one when `s` is empty).
 pub fn array_insert(inst: TheoremLike<Obj>, s: Obj, thm: Obj) -> Obj {
-    let mut arr: Vec<Theorems<Obj>> = LArray::<Theorems<Obj>>::from_obj(s)
-        .iter()
-        .cloned()
-        .collect();
-    if arr.is_empty() {
+    let mut arr = LArray::<Theorems<Obj>>::from_obj(s);
+    if arr.len() == 0 {
         return LArray::from_vec(vec![insert(inst, mk_empty(), thm)]).into_obj();
     }
-    arr[0] = insert(inst, arr[0].clone(), thm);
-    LArray::from_vec(arr).into_obj()
+    {
+        let mut m = arr.make_mut();
+        let t = m.take(0);
+        m.set(0, insert(inst, t, thm));
+    }
+    arr.into_obj()
 }
 
 /// `TheoremsArray.isErased s origin`.
