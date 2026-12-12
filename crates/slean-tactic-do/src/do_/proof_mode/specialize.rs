@@ -494,11 +494,21 @@ pub mod exports {
         Ok(opt(super::m_specialize_forall(t, &p, &ψ, &arg)?))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mspecialize",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMSpecialize",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Specialize.lean:87"
+    )]
     pub fn elab_m_specialize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_specialize(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mspecializePure",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMspecializePure",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Specialize.lean:131"
+    )]
     pub fn elab_mspecialize_pure(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_mspecialize_pure(t, &stx)

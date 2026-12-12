@@ -968,6 +968,16 @@ pub mod exports {
 
     use super::*;
 
+    /// Expand a `def` carrying `given`/`requires`/`ensures`/`throws` clauses into the plain `def`
+    /// plus a spec theorem `@[spec] theorem f.spec : ∀ xs, ⦃P⦄ f args ⦃fun b => Q; E⦄` proved by
+    /// `vcgen`. A `where finally | spec => steps` section supplies `grind`-mode steps for the
+    /// verification conditions `finish` leaves open.
+    #[lean_obj::builtin_macro(
+        "Lean.Parser.Command.declaration",
+        decl = "Lean.Elab.Tactic.Do.expandDefContract",
+        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:92",
+        doc
+    )]
     pub fn expand_def_contract(
         stx: Syntax,
         macro_ctx: &lean_types::init::prelude::Context,
@@ -1016,6 +1026,14 @@ pub mod exports {
         super::simp_only_with(m, &names, &e)
     }
 
+    /// Elaborating `contract_eposts% e` unfolds the `EPostSlot.set` applications and `⊥` in `e`, e.g.
+    /// to an `estack⟨...⟩` expression. Used in the expansion of `throws` clauses to yield simpler specs.
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.contractEPosts",
+        decl = "Lean.Elab.Tactic.Do.elabContractEPosts",
+        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:196",
+        doc
+    )]
     pub fn elab_contract_e_posts(
         m: &mut lean_types::monad::TermM<'_>,
         stx: &Syntax,
@@ -1072,6 +1090,14 @@ pub mod exports {
         super::mk_contract_notice(val)
     }
 
+    /// Report the experimental status of each contract clause the notice carries, in a slight
+    /// command-level misuse of a `contractDeclVal` node. Does not change the environment.
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.contractDeclVal",
+        decl = "Lean.Elab.Tactic.Do.elabContractNotice",
+        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:220",
+        doc
+    )]
     pub fn elab_contract_notice(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
         crate::util::init();
         super::elab_contract_notice(c, stx)

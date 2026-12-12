@@ -270,6 +270,11 @@ pub mod exports {
         super::elab_m_pure(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mpureIntro",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMPureIntro",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Pure.lean:72"
+    )]
     pub fn elab_m_pure_intro(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_pure_intro(t, &stx)

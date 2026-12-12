@@ -451,6 +451,11 @@ pub fn elab_m_cases(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mcases",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMCases",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Cases.lean:191"
+    )]
     pub fn elab_m_cases(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: Syntax,
