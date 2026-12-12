@@ -1089,6 +1089,8 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     std::fs::create_dir_all(lib_dir.join("orig")).map_err(|e| e.to_string())?;
     // References from everything linked into `slean` or slean's `lake` (Lake, its driver).
     let mut referenced: BTreeSet<String> = crate::symbols::object_undefined(&lake_main_o)?;
+    // spec 016 FR52: the declarations the crates record unreferenced.
+    let dead = crate::refscan::marked_symbols(std::path::Path::new("."));
     for u in &units {
         referenced.extend(crate::symbols::object_undefined(&u.o)?);
     }
@@ -1270,11 +1272,21 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             let base = s.strip_suffix("___boxed").unwrap_or(s);
             base.ends_with("___redArg") || boxed_of_replaced(s)
         };
+        // spec 016 FR52: a declaration recorded unreferenced (spec 040 FR33), and its boxed and
+        // `_redArg` forms, need no Rust counterpart: its exports keep no forward, nothing calls
+        // it, and the original's copy keeps its own definition for a call by name (the
+        // interpreter's), as the forward did.
+        let is_dead = |s: &str| {
+            let base = s.strip_suffix("___boxed").unwrap_or(s);
+            let base = base.strip_suffix("___redArg").unwrap_or(base);
+            dead.contains(base)
+        };
         let (missing, missing_new): (Vec<&str>, Vec<&str>) = defs
             .iter()
             .filter(|s| {
                 (referenced.contains(*s) || is_init(s) || is_public_decl(s) || boxed_of_replaced(s))
                     && !replaced.contains(*s)
+                    && !(is_dead(s) && !referenced.contains(*s))
             })
             .map(|s| s.as_str())
             .partition(|s| referenced.contains(*s) || is_init(s) || !is_new_rule(s));
