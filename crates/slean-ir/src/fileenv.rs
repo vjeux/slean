@@ -378,6 +378,11 @@ impl FileEnv {
         self.index.len()
     }
 
+    /// The names of the indexed declarations, in no particular order.
+    pub fn decl_names(&self) -> impl Iterator<Item = &Name> {
+        self.index.keys()
+    }
+
     /// The IR declaration of `f`.
     pub fn decl(&self, f: &Name) -> Option<Result<Decl, String>> {
         self.index.get(f).map(|&(m, p)| {

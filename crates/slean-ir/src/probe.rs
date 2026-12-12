@@ -42,6 +42,13 @@ pub fn enabled() -> bool {
     path().is_some()
 }
 
+/// Appends `text` as one line, when the probe log is on.
+pub fn line(text: &str) {
+    if let Some(p) = path() {
+        append(p, text);
+    }
+}
+
 /// The `native-miss` line for a lookup of `symbol`, the native code of `decl`, that missed — or
 /// would have, had FR16 not skipped it for a module without its initializer — if it is a gap: a
 /// declaration of an imported `Lean.*` or `Lake.*` module whose initializer is here (its symbol,

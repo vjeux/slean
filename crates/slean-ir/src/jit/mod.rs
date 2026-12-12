@@ -33,6 +33,7 @@ use crate::types::*;
 
 pub mod aot;
 mod ops;
+pub mod shim;
 
 /// What the compiler needs to know about the declarations it compiles and calls.
 pub trait JitEnv: Env {

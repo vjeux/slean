@@ -235,6 +235,66 @@ fn compile_main_module(
 
 /// `slean-ir aot`: compiles the modules of packages (every module with a package, by default all
 /// of the closure's but Lean's own) to object files and links them into one shared library.
+/// `slean-ir shim PLUGIN [--lack SYMBOL]... [--out DIR]`: builds the shim of a plugin (spec 015
+/// FR18) for this process, as if it lacked the `--lack` symbols too, into DIR.
+fn shim(args: &[String]) -> Result<u32, String> {
+    let mut plugin = None;
+    let mut lack = std::collections::HashSet::new();
+    let mut out = std::env::temp_dir().join("slean-plugin-shims");
+    // `--exports FILE`: the symbols the target process defines, one per line, instead of this
+    // process's.
+    let mut exports: Option<std::collections::HashSet<String>> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--lack" => {
+                i += 1;
+                lack.insert(args.get(i).ok_or("--lack needs a symbol")?.clone());
+            }
+            "--out" => {
+                i += 1;
+                out = PathBuf::from(args.get(i).ok_or("--out needs a directory")?);
+            }
+            "--exports" => {
+                i += 1;
+                let f = args.get(i).ok_or("--exports needs a file")?;
+                let text = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?;
+                exports = Some(
+                    text.lines()
+                        .map(str::to_string)
+                        .collect::<std::collections::HashSet<_>>(),
+                );
+            }
+            p => plugin = Some(PathBuf::from(p)),
+        }
+        i += 1;
+    }
+    let plugin = plugin.ok_or("usage: slean-ir shim PLUGIN [--lack SYMBOL]... [--out DIR]")?;
+    let dir = abi::toolchain_dir()?;
+    abi::load_toolchain(&dir)?;
+    let mut search: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    search.push(dir.join("lib").join("lean"));
+    let has = |s: &str| {
+        !lack.contains(s)
+            && match &exports {
+                Some(e) => e.contains(s),
+                None => !abi::lookup_symbol(s).is_null(),
+            }
+    };
+    let t0 = std::time::Instant::now();
+    match slean_ir::jit::shim::build(&plugin, &search, &out, &has)? {
+        Some((lib, name)) => eprintln!(
+            "shim: {} ({name}) in {:.2} s",
+            lib.display(),
+            t0.elapsed().as_secs_f64()
+        ),
+        None => eprintln!("shim: none needed"),
+    }
+    Ok(0)
+}
+
 fn aot(args: &[String]) -> Result<u32, String> {
     const USAGE: &str = "usage: slean-ir aot [--lean-path DIR]... [--package NAME]... [--jobs N] --out DIR --lib LIB (ROOT_MODULE... | --file FILE)
   Compiles the IR of the modules of ROOT_MODULE's import closure that belong to a package (every
@@ -349,6 +409,7 @@ fn main() -> ExitCode {
         Some("exts") => exts(&args[1..]).map(|()| 0),
         Some("run") => run(&args[1..]),
         Some("aot") => aot(&args[1..]),
+        Some("shim") => shim(&args[1..]),
         _ => Err(
             "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ..."
                 .to_string(),

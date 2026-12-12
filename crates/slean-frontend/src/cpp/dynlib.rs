@@ -61,6 +61,19 @@ fn last_dl_error() -> String {
 /// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_object {
+    // SAFETY: `path` is a borrowed Lean string.
+    let file = unsafe { CStr::from_ptr(lean_string_cstr(path) as *const c_char) }
+        .to_string_lossy()
+        .into_owned();
+    // spec 015 FR18 (perf-jit, slean-ir's plugin shim): the functions the library imports that
+    // this binary lacks (Lean's specializations, on a binary without Lean's compiled code),
+    // compiled from their IR and loaded first; any failure leaves the load as it was, noted in
+    // the probe log.
+    match slean_ir::jit::shim::prepare(std::path::Path::new(&file)) {
+        Ok(None) => {}
+        Ok(Some(lib)) => slean_ir::probe::line(&format!("plugin-shim\t{file}\t{}", lib.display())),
+        Err(e) => slean_ir::probe::line(&format!("plugin-shim-error\t{file}\t{e}")),
+    }
     // Both dynlibs and plugins are loaded with RTLD_GLOBAL, so the interpreter finds plugin
     // definitions that are also imported.
     let h = unsafe {
