@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a50023c3fb319729
+//! ports.txt fingerprint: a14c02016c7ece8e
 
 lean_obj::export! {
     module lean = "Lean";
@@ -4916,9 +4916,6 @@ lean_obj::export! {
         l_Lean_Lsp_instHashableCallHierarchyItem_hash___boxed(O) -> O; // Lean.Lsp.instHashableCallHierarchyItem.hash (boxed)
         l_Lean_Lsp_instHashableCompletionItem_hash(O) -> u64; // Lean.Lsp.instHashableCompletionItem.hash def (@& Object) : UInt64
         l_Lean_Lsp_instHashableCompletionItem_hash___boxed(O) -> O; // Lean.Lsp.instHashableCompletionItem.hash (boxed)
-        l_Lean_Lsp_instToJsonColorInformation_toJson(O) -> O; // Lean.Lsp.instToJsonColorInformation.toJson def (Object) : TObject
-        l_Lean_Lsp_instToJsonColor_toJson(O) -> O; // Lean.Lsp.instToJsonColor.toJson def (@& Object) : TObject
-        l_Lean_Lsp_instToJsonColor_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonColor.toJson (boxed)
         l_Lean_Lsp_instToJsonDocumentColorOptions_toJson(u8) -> O; // Lean.Lsp.instToJsonDocumentColorOptions.toJson def (UInt8) : TObject
         l_Lean_Lsp_instToJsonDocumentColorOptions_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonDocumentColorOptions.toJson (boxed)
         l_Lean_Lsp_instToJsonDocumentSymbolAux(O, O) -> O; // Lean.Lsp.instToJsonDocumentSymbolAux def (Erased, Object) : Object
@@ -4940,7 +4937,7 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonSignatureHelp_toJson(O) -> O; // Lean.Lsp.instToJsonSignatureHelp.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonSignatureInformation_toJson(O) -> O; // Lean.Lsp.instToJsonSignatureInformation.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instBEqCallHierarchyItem, l_Lean_Lsp_instBEqCompletionItem, l_Lean_Lsp_instBEqResolvableCompletionItem, l_Lean_Lsp_instFromJsonColor, l_Lean_Lsp_instFromJsonColorInformation, l_Lean_Lsp_instFromJsonDocumentColorOptions, l_Lean_Lsp_instFromJsonInlayHint, l_Lean_Lsp_instFromJsonInlayHintLabelPart, l_Lean_Lsp_instFromJsonParameterInformation, l_Lean_Lsp_instFromJsonReferenceContext, l_Lean_Lsp_instFromJsonReferenceParams, l_Lean_Lsp_instFromJsonRenameOptions, l_Lean_Lsp_instFromJsonResolvableCompletionItem, l_Lean_Lsp_instFromJsonResolvableCompletionList, l_Lean_Lsp_instFromJsonSignatureHelp, l_Lean_Lsp_instFromJsonSignatureHelpContext, l_Lean_Lsp_instFromJsonSignatureHelpParams, l_Lean_Lsp_instFromJsonSignatureInformation, l_Lean_Lsp_instHashableCallHierarchyItem, l_Lean_Lsp_instHashableCompletionItem, l_Lean_Lsp_instToJsonColor, l_Lean_Lsp_instToJsonColorInformation, l_Lean_Lsp_instToJsonDocumentColorOptions, l_Lean_Lsp_instToJsonInlayHint, l_Lean_Lsp_instToJsonInlayHintLabelPart, l_Lean_Lsp_instToJsonParameterInformation, l_Lean_Lsp_instToJsonReferenceContext, l_Lean_Lsp_instToJsonReferenceParams, l_Lean_Lsp_instToJsonRenameOptions, l_Lean_Lsp_instToJsonResolvableCompletionItem, l_Lean_Lsp_instToJsonResolvableCompletionList, l_Lean_Lsp_instToJsonSignatureHelp, l_Lean_Lsp_instToJsonSignatureHelpContext, l_Lean_Lsp_instToJsonSignatureHelpParams, l_Lean_Lsp_instToJsonSignatureInformation];
+    aliases [l_Lean_Lsp_instBEqCallHierarchyItem, l_Lean_Lsp_instBEqCompletionItem, l_Lean_Lsp_instBEqResolvableCompletionItem, l_Lean_Lsp_instFromJsonColor, l_Lean_Lsp_instFromJsonColorInformation, l_Lean_Lsp_instFromJsonDocumentColorOptions, l_Lean_Lsp_instFromJsonInlayHint, l_Lean_Lsp_instFromJsonInlayHintLabelPart, l_Lean_Lsp_instFromJsonParameterInformation, l_Lean_Lsp_instFromJsonReferenceContext, l_Lean_Lsp_instFromJsonReferenceParams, l_Lean_Lsp_instFromJsonRenameOptions, l_Lean_Lsp_instFromJsonResolvableCompletionItem, l_Lean_Lsp_instFromJsonResolvableCompletionList, l_Lean_Lsp_instFromJsonSignatureHelp, l_Lean_Lsp_instFromJsonSignatureHelpContext, l_Lean_Lsp_instFromJsonSignatureHelpParams, l_Lean_Lsp_instFromJsonSignatureInformation, l_Lean_Lsp_instHashableCallHierarchyItem, l_Lean_Lsp_instHashableCompletionItem, l_Lean_Lsp_instToJsonDocumentColorOptions, l_Lean_Lsp_instToJsonInlayHint, l_Lean_Lsp_instToJsonInlayHintLabelPart, l_Lean_Lsp_instToJsonParameterInformation, l_Lean_Lsp_instToJsonReferenceContext, l_Lean_Lsp_instToJsonReferenceParams, l_Lean_Lsp_instToJsonRenameOptions, l_Lean_Lsp_instToJsonResolvableCompletionItem, l_Lean_Lsp_instToJsonResolvableCompletionList, l_Lean_Lsp_instToJsonSignatureHelp, l_Lean_Lsp_instToJsonSignatureHelpContext, l_Lean_Lsp_instToJsonSignatureHelpParams, l_Lean_Lsp_instToJsonSignatureInformation];
     globals [];
     scalar_globals [l_Lean_Lsp_instInhabitedCompletionItemKind: u8, l_Lean_Lsp_instInhabitedCompletionItemKind_default: u8, l_Lean_Lsp_instInhabitedSymbolKind: u8, l_Lean_Lsp_instInhabitedSymbolKind_default: u8];
     port "Lean.Lsp.instFromJsonCallHierarchyIncomingCall.fromJson" = crate::derived::lean_lsp_inst_from_json_call_hierarchy_incoming_call_from_json {
@@ -4997,6 +4994,15 @@ lean_obj::export! {
         fn l_Lean_Lsp_instToJsonCallHierarchyPrepareParams_toJson(x0: lean_types::lean::data::lsp::language_features::CallHierarchyPrepareParams) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Lsp_instToJsonCallHierarchyPrepareParams = crate::derived::lean_lsp_inst_to_json_call_hierarchy_prepare_params;
+    port "Lean.Lsp.instToJsonColor.toJson" = crate::derived::lean_lsp_inst_to_json_color_to_json {
+        fn l_Lean_Lsp_instToJsonColor_toJson(x0: &lean_types::lean::data::lsp::language_features::Color) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonColor_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonColor = crate::derived::lean_lsp_inst_to_json_color;
+    port "Lean.Lsp.instToJsonColorInformation.toJson" = crate::derived::lean_lsp_inst_to_json_color_information_to_json {
+        fn l_Lean_Lsp_instToJsonColorInformation_toJson(x0: lean_types::lean::data::lsp::language_features::ColorInformation) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonColorInformation = crate::derived::lean_lsp_inst_to_json_color_information;
     port "Lean.Lsp.instBEqCompletionIdentifier.beq" = crate::derived::lean_lsp_inst_beq_completion_identifier_beq {
         fn l_Lean_Lsp_instBEqCompletionIdentifier_beq(x0: &lean_types::lean::data::lsp::language_features::CompletionIdentifier, x1: &lean_types::lean::data::lsp::language_features::CompletionIdentifier) -> bool;
         boxed l_Lean_Lsp_instBEqCompletionIdentifier_beq___boxed;

@@ -3141,6 +3141,78 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprSSet._redArg
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.forEachModuleInDir
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.forEachModuleInDir._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.elabPostprocessStoredTraces
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.elabStoreTraceAs
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.StoredTrace.postprocess
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.StoredTrace.trees
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.allStoredTraces
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.findStoredTrace
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.findStoredTrace?
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.storeTraces
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.storeTraces._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.StoredTraces.0.Lean.Elab.PostprocessTraces.resolveStoredTrace
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Expr.traverseAppWithPos
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Expr.traverseAppWithPos._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.ctorElim
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.ctorElim._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hyp.elim
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hyp.elim._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hypType.elim
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hypType.elim._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hypValue.elim
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hypValue.elim._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.target.elim
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.target.elim._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldlM
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldlM._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldrM
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldrM._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.fromString!
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instDecidableEq
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.asNat
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.root
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instInhabited
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.isRoot
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.head
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.tail
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.push
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldl
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldr
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.depth
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.all
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.append
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.ofArray
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.toArray
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushBindingDomain
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushBindingBody
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushLetVarType
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushLetValue
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushLetBody
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushAppFn
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushAppArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushProj
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushType
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushNaryFn
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushNaryArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushNthBindingDomain
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushNthBindingBody
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.toString
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.SubExpr.0.Lean.SubExpr.Pos.ofStringCoord
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.fromString?
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instOrd
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instToString
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instEmptyCollection
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instRepr
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instToJson
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instFromJson
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.mkRoot
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.isRoot
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.bindingBody!
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.bindingDomain!
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.instToJsonFVarId
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.instToJsonMVarId
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.instFromJsonFVarId
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.instFromJsonMVarId
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToFormatDataValue = gen_constants::c_l_lean_insttoformatdatavalue
@@ -3523,6 +3595,10 @@ Lean.Lsp.instFromJsonCodeActionOptions.fromJson = derived::lean_lsp_inst_from_js
 Lean.Lsp.instFromJsonCodeActionOptions = derived::lean_lsp_inst_from_json_code_action_options
 Lean.Lsp.instToJsonCodeActionOptions.toJson = derived::lean_lsp_inst_to_json_code_action_options_to_json
 Lean.Lsp.instToJsonCodeActionOptions = derived::lean_lsp_inst_to_json_code_action_options
+Lean.Lsp.instToJsonColor.toJson = derived::lean_lsp_inst_to_json_color_to_json
+Lean.Lsp.instToJsonColor = derived::lean_lsp_inst_to_json_color
+Lean.Lsp.instToJsonColorInformation.toJson = derived::lean_lsp_inst_to_json_color_information_to_json
+Lean.Lsp.instToJsonColorInformation = derived::lean_lsp_inst_to_json_color_information
 Lean.Lsp.instFromJsonCommand.fromJson = derived::lean_lsp_inst_from_json_command_from_json
 Lean.Lsp.instFromJsonCommand = derived::lean_lsp_inst_from_json_command
 Lean.Lsp.instToJsonCommand.toJson = derived::lean_lsp_inst_to_json_command_to_json

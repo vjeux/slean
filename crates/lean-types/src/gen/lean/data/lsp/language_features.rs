@@ -7448,7 +7448,17 @@ pub mod kinds {
     #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
     #[lean(mk = <crate::lean::data::lsp::language_features::CallHierarchyPrepareParams as crate::lean::data::lsp::language_features::CallHierarchyPrepareParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct CallHierarchyPrepareParams;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Lsp.Color", rust = crate::lean::data::lsp::language_features::Color, structure)]
+    #[lean(field = "red", get = red, ty = f64)]
+    #[lean(field = "green", get = green, ty = f64)]
+    #[lean(field = "blue", get = blue, ty = f64)]
+    #[lean(field = "alpha", get = alpha, ty = f64)]
     pub struct Color;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Lsp.ColorInformation", rust = crate::lean::data::lsp::language_features::ColorInformation, structure)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "color", get = color, ty = crate::lean::data::lsp::language_features::Color)]
     pub struct ColorInformation;
     #[derive(lean_derive::BEq, lean_derive::Hashable)]
     #[lean(name = "Lean.Lsp.CompletionIdentifier", rust = crate::lean::data::lsp::language_features::CompletionIdentifier, inductive)]

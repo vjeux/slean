@@ -696,6 +696,15 @@ impl TypeDb {
             // A `Char` is a `u32`, whose `Repr` is `UInt32`'s.
             RustTy::Char => raw && !repr,
             RustTy::Enum { path, .. } => ok.contains(path) || hand_base(class, path),
+            // `Std.TreeMap String α compare`'s `ToJson` (Lean/Data/Json/FromToJson/Extra.lean).
+            RustTy::View { path, args, .. }
+                if class == "ToJson"
+                    && path == "lean_std::data::tree_map::basic::TreeMap"
+                    && args.len() == 2
+                    && matches!(args[0], RustTy::Str) =>
+            {
+                self.derive_ty_ok(class, &args[1], arg(1), ok)
+            }
             // Single-field structures deriving the class, or with a hand-written base instance in
             // lean-types.
             RustTy::View {
@@ -729,6 +738,8 @@ impl TypeDb {
                             && (path == "lean::data::json::basic::Json"
                                 || path == "lean::data::json::basic::JsonNumber")))
             }
+            // `Float`'s `ToJson` (derive_hand.rs).
+            RustTy::Scalar(crate::types::Scalar::F64) => class == "ToJson",
             RustTy::Array(t) | RustTy::List(t) | RustTy::Option(t) => {
                 self.derive_ty_ok(class, t, last, ok)
             }
