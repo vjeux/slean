@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.Tactic.Clear", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Lean":4,"Mathlib":2},"decl":"Lean.Meta.Tactic.Clear","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Tactic_Clear"},
+{"boxed":"l_Lean_MVarId_clear___boxed","by_library":{"Aesop":1,"Lean":18,"Mathlib":9},"decl":"Lean.MVarId.clear","form":"call","modules":17,"references":28,"symbol":"l_Lean_MVarId_clear"},
+{"boxed":null,"by_library":{"Aesop":1,"Lean":4},"decl":"Lean.MVarId.clear._boxed","form":"closure","modules":2,"references":5,"symbol":"l_Lean_MVarId_clear___boxed"},
+{"boxed":"l_Lean_MVarId_tryClear___boxed","by_library":{"Aesop":2,"Lean":12,"Mathlib":9},"decl":"Lean.MVarId.tryClear","form":"call","modules":20,"references":23,"symbol":"l_Lean_MVarId_tryClear"},
+{"boxed":"l_Lean_MVarId_tryClearMany___boxed","by_library":{"Aesop":1,"Lean":6,"Mathlib":5},"decl":"Lean.MVarId.tryClearMany","form":"call","modules":12,"references":12,"symbol":"l_Lean_MVarId_tryClearMany"},
+{"boxed":"l_Lean_MVarId_tryClearMany_x27___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.tryClearMany'","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_tryClearMany_x27"},
+{"boxed":null,"by_library":{"Aesop":1},"decl":"Lean.MVarId.tryClearMany'._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_MVarId_tryClearMany_x27___boxed"}
+]}

@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Injective", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Injective":1},"ctor":"_private.Lean.Meta.Injective.0.Lean.Meta.MkHInjTypeResult.mk","field_reads":{"numIndices":{"Lean.Meta.Injective":1},"thmType":{"Lean.Meta.Injective":2},"us":{"Lean.Meta.Injective":1}},"fields":["thmType","us","numIndices"],"matched_by":{"Lean.Meta.Injective":2}}],"type":"_private.Lean.Meta.Injective.0.Lean.Meta.MkHInjTypeResult"}
+]}

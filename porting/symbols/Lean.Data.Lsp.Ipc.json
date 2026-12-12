@@ -1,0 +1,19 @@
+{"module": "Lean.Data.Lsp.Ipc", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Data.Lsp.Ipc","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Data_Lsp_Ipc"},
+{"boxed":"l_Lean_Lsp_Ipc_collectDiagnostics___boxed","by_library":{"Lean":3},"decl":"Lean.Lsp.Ipc.collectDiagnostics","form":"call","modules":1,"references":3,"symbol":"l_Lean_Lsp_Ipc_collectDiagnostics"},
+{"boxed":"l_Lean_Lsp_Ipc_expandIncomingCallHierarchy___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.expandIncomingCallHierarchy","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_expandIncomingCallHierarchy"},
+{"boxed":"l_Lean_Lsp_Ipc_expandModuleHierarchyImportedBy___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.expandModuleHierarchyImportedBy","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_expandModuleHierarchyImportedBy"},
+{"boxed":"l_Lean_Lsp_Ipc_expandModuleHierarchyImports___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.expandModuleHierarchyImports","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_expandModuleHierarchyImports"},
+{"boxed":"l_Lean_Lsp_Ipc_expandOutgoingCallHierarchy___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.expandOutgoingCallHierarchy","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_expandOutgoingCallHierarchy"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.instToJsonCallHierarchy.toJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_instToJsonCallHierarchy_toJson"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.instToJsonModuleHierarchy.toJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_instToJsonModuleHierarchy_toJson"},
+{"boxed":"l_Lean_Lsp_Ipc_readMessage___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.readMessage","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_readMessage"},
+{"boxed":"l_Lean_Lsp_Ipc_readResponseAs___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.readResponseAs._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_readResponseAs___redArg"},
+{"boxed":"l_Lean_Lsp_Ipc_runWith___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.runWith._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_runWith___redArg"},
+{"boxed":"l_Lean_Lsp_Ipc_shutdown___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.shutdown","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_shutdown"},
+{"boxed":"l_Lean_Lsp_Ipc_stdin___boxed","by_library":{"Lean":15},"decl":"Lean.Lsp.Ipc.stdin","form":"call","modules":1,"references":15,"symbol":"l_Lean_Lsp_Ipc_stdin"},
+{"boxed":"l_Lean_Lsp_Ipc_stdout___boxed","by_library":{"Lean":12},"decl":"Lean.Lsp.Ipc.stdout","form":"call","modules":1,"references":12,"symbol":"l_Lean_Lsp_Ipc_stdout"},
+{"boxed":"l_Lean_Lsp_Ipc_waitForExit___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.waitForExit","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_waitForExit"},
+{"boxed":"l_Lean_Lsp_Ipc_waitForILeans___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.waitForILeans","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_waitForILeans"},
+{"boxed":"l_Lean_Lsp_Ipc_writeRequest___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Lsp.Ipc.writeRequest._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Lsp_Ipc_writeRequest___redArg"}
+]}

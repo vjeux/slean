@@ -1,0 +1,20 @@
+{"module": "Lean.Data.Options", "symbols": [
+{"boxed":null,"by_library":{"Aesop":2,"Lean":11,"LeanSearchClient":1},"decl":"Lean.Data.Options","form":"init","modules":14,"references":14,"symbol":"initialize_Lean_Data_Options"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.OptionDecl.fullDescr","form":"call","modules":1,"references":1,"symbol":"l_Lean_OptionDecl_fullDescr"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Option.getM._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Option_getM___redArg"},
+{"boxed":"l_Lean_Option_get___redArg___boxed","by_library":{"Aesop":79,"Lake":2,"Lean":49,"Mathlib":67},"decl":"Lean.Option.get._redArg","form":"call","modules":34,"references":197,"symbol":"l_Lean_Option_get___redArg"},
+{"boxed":"l_Lean_Option_get_x3f___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Option.get?._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Option_get_x3f___redArg"},
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":1},"decl":"Lean.Option.set._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Option_set___redArg"},
+{"boxed":null,"by_library":{"Aesop":9,"Batteries":31,"ImportGraph":3,"Lake":5,"Lean":330,"Mathlib":106,"ProofWidgets":1},"decl":"Lean.Options.empty","form":"global","modules":325,"references":485,"symbol":"l_Lean_Options_empty"},
+{"boxed":"l_Lean_Options_erase___boxed","by_library":{"Mathlib":2},"decl":"Lean.Options.erase","form":"call","modules":1,"references":2,"symbol":"l_Lean_Options_erase"},
+{"boxed":"l_Lean_Options_getInPattern___boxed","by_library":{"Lean":1},"decl":"Lean.Options.getInPattern","form":"call","modules":1,"references":1,"symbol":"l_Lean_Options_getInPattern"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Options.mergeBy","form":"call","modules":5,"references":5,"symbol":"l_Lean_Options_mergeBy"},
+{"boxed":null,"by_library":{"Aesop":2,"Lean":4},"decl":"Lean.Options.set._redArg","form":"call","modules":5,"references":6,"symbol":"l_Lean_Options_set___redArg"},
+{"boxed":"l_Lean_getOptionDecl___boxed","by_library":{"Lean":11,"Mathlib":1},"decl":"Lean.getOptionDecl","form":"call","modules":9,"references":12,"symbol":"l_Lean_getOptionDecl"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.getOptionDecl._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_getOptionDecl___boxed"},
+{"boxed":"l_Lean_getOptionDecls___boxed","by_library":{"Batteries":1,"Lean":5},"decl":"Lean.getOptionDecls","form":"call","modules":6,"references":6,"symbol":"l_Lean_getOptionDecls"},
+{"boxed":null,"by_library":{"Aesop":1},"decl":"Lean.instInhabitedOption.default._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_instInhabitedOption_default___redArg"},
+{"boxed":null,"by_library":{"Aesop":11,"Lean":21,"Mathlib":4},"decl":"Lean.instMonadOptionsOfMonadLift._redArg","form":"call","modules":14,"references":36,"symbol":"l_Lean_instMonadOptionsOfMonadLift___redArg"},
+{"boxed":null,"by_library":{"Aesop":6},"decl":"Lean.instMonadWithOptionsOfMonadFunctor._redArg._lam_1","form":"closure","modules":1,"references":6,"symbol":"l_Lean_instMonadWithOptionsOfMonadFunctor___redArg___lam__1"},
+{"boxed":"l_Lean_registerOption___boxed","by_library":{"Aesop":5,"Batteries":3,"Lean":139,"LeanSearchClient":2,"Mathlib":52,"Qq":1},"decl":"Lean.registerOption","form":"call","modules":176,"references":202,"symbol":"lean_register_option"}
+]}
