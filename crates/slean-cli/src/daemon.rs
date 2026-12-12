@@ -394,6 +394,12 @@ impl LeanEngine {
         let elab_ms = started.elapsed().as_secs_f64() * 1000.0;
         let start = spans[i].0 as u64;
         let new_rec = settled_recordings(Duration::from_millis(500)).remove(&start);
+        if old.recs.get(&start).is_none() {
+            return Err("the edited command was not recorded".into());
+        }
+        if new_rec.is_none() {
+            return Err("the edited command's new recording did not settle".into());
+        }
         let effects = daemon_fast::changes(
             &oc.state_before(i),
             &oc.state_after(i),
