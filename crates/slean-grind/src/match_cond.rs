@@ -10,15 +10,15 @@ use crate::handles::{
     Res, forall_telescope_reducing_goal, meta, report_issue, sym, trace_goal, with_local_decl_goal,
     with_new_mctx_depth,
 };
+use crate::meta_calls::mk_eq;
+use crate::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
 use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::lean::expr::update_forall_e_bang;
 use lean_calls::lean::meta::app_builder::{
-    mk_decide_proof, mk_eq, mk_eq_of_h_eq, mk_eq_trans, mk_eq_true_core, mk_h_eq_trans,
-    mk_no_confusion, mk_of_eq_true_core,
+    mk_decide_proof, mk_eq_of_h_eq, mk_eq_trans, mk_eq_true_core, mk_h_eq_trans, mk_no_confusion,
+    mk_of_eq_true_core,
 };
-use lean_calls::lean::meta::basic::{
-    forall_meta_telescope, infer_type, is_def_eq, is_def_eq_d, mk_lambda_f_vars, whnf_d,
-};
+use lean_calls::lean::meta::basic::{forall_meta_telescope, mk_lambda_f_vars, whnf_d};
 use lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q;
 use lean_calls::lean::meta::has_assignable_m_var::has_assignable_m_var;
 use lean_calls::lean::meta::lit_values::{is_lit_value, norm_lit_value};

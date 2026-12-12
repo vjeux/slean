@@ -200,7 +200,7 @@ pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<
         let meta = crate::handles::meta(g);
         let saved = meta.mctx();
         let r = meta.with_transparency(TransparencyMode::Instances, |m| {
-            lean_calls::lean::meta::basic::is_def_eq(m, p_arg, e_arg)
+            crate::meta_calls::is_def_eq(m, p_arg, e_arg)
         });
         meta.set_mctx(saved);
         return r;
@@ -209,7 +209,7 @@ pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<
         return Ok(true);
     }
     crate::handles::meta(g).with_transparency(TransparencyMode::Instances, |m| {
-        lean_calls::lean::meta::basic::is_def_eq(m, p_arg, e_arg)
+        crate::meta_calls::is_def_eq(m, p_arg, e_arg)
     })
 }
 

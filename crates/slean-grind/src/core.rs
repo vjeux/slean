@@ -12,13 +12,14 @@ use crate::goal_types::{
     is_inconsistent, mark_as_inconsistent, reset_parents_of, set_enode,
 };
 use crate::handles::{Res, core, is_tracing_enabled, meta, sym, trace_goal};
+use crate::meta_calls::mk_eq;
 use crate::types_misc::close_goal;
 use crate::types_misc::{propagate_down, propagate_up};
 use crate::types_solvers::{
     pending_solver_propagations_propagate as propagate_pending, solvers_internalize,
     solvers_merge_terms, solvers_new_diseq, solvers_new_eq,
 };
-use lean_calls::lean::meta::app_builder::{mk_decide, mk_eq, mk_eq_false, mk_eq_true, mk_h_eq};
+use lean_calls::lean::meta::app_builder::{mk_decide, mk_eq_false, mk_eq_true, mk_h_eq};
 use lean_calls::lean::meta::sym::sym_m::{get_false_expr, get_true_expr, is_false_expr};
 use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_containers::key::KeyOps;
@@ -985,7 +986,7 @@ pub fn propagate_unit_const_funs(
             continue;
         };
         let (d1, b1) = (d1.clone(), b1.clone());
-        let u = lean_calls::lean::meta::infer_type::get_level(meta(g), d1.clone())?;
+        let u = crate::meta_calls::get_level(meta(g), d1.clone())?;
         let us = List::from_vec(vec![u]);
         let inh = Expr::app(
             Expr::r#const(C_INHABITED.get().clone(), us.clone()),
@@ -1040,7 +1041,7 @@ pub fn propagate_unit_const_funs(
         let h = mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
         let cf = lean_calls::lean::meta::app_builder::mk_congr_fun(meta(g), h, val)?;
         let eq = mk_eq(meta(g), lhs, rhs)?;
-        let p = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(cf, eq);
+        let p = crate::meta_calls::mk_expected_prop_hint(cf, eq);
         crate::simp::push_new_fact(g, p, Nat::small(0))?;
     }
     Ok(())

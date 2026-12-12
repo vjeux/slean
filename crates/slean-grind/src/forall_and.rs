@@ -6,12 +6,12 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::Res;
+use crate::meta_calls::get_level;
 use lean_calls::lean::expr::{
     get_forall_body, has_loose_b_var, instantiate1, mk_and, mk_forall, mk_lambda,
 };
 use lean_calls::lean::meta::app_builder::mk_eq_trans_core_prop;
 use lean_calls::lean::meta::basic::{mk_forall_f_vars, mk_lambda_f_vars};
-use lean_calls::lean::meta::infer_type::get_level;
 use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};

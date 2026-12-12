@@ -339,7 +339,7 @@ pub fn get_local_theorem_anchors(
             }
             found.push(thm.origin().clone());
             let meta = m.inner_mut().inner_mut().inner_mut();
-            let ty = lean_calls::lean::meta::basic::infer_type(meta, thm.proof().clone())?;
+            let ty = crate::meta_calls::infer_type(meta, thm.proof().clone())?;
             let anchor = crate::anchor::get_anchor(m, ty.clone())?;
             result.push(ExprWithAnchor::mk(ty, anchor));
         }

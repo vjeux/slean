@@ -16,10 +16,11 @@ use super::util::{
     at, denote_poly, dvd_throw_unexpected, eq_throw_unexpected, gcd_coeffs_prime, get, idx,
 };
 use crate::handles::{Res, meta, panic_m, throw_error, trace};
+use crate::meta_calls::mk_eq_refl;
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::lean::expr::{mk_int_le, mk_int_lit, r_abstract};
 use lean_calls::lean::meta::app_builder::{
-    mk_eq_refl, mk_of_eq_false, mk_of_eq_false_core, mk_of_eq_true, mk_of_eq_true_core,
+    mk_of_eq_false, mk_of_eq_false_core, mk_of_eq_true, mk_of_eq_true_core,
 };
 use lean_calls::lean::meta::int_inst_testers::structural_is_inst_h_mul_int;
 use lean_calls::lean::meta::lit_values::get_int_value_q;

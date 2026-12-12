@@ -17,8 +17,8 @@ use super::order_m::{
     modify_struct_with, modify_with, node_map, nodes, run, weight_add, weight_is_neg, weight_le,
 };
 use crate::handles::{Res, grind, grind_ctx, meta, sym, trace};
+use crate::meta_calls::mk_eq_refl;
 use lean_calls::lean::expr::{mk_int_le, mk_int_lt};
-use lean_calls::lean::meta::app_builder::mk_eq_refl;
 use lean_calls::lean::meta::check::meta_check;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::nat::nat_to_int;
 use lean_calls::lean::meta::tactic::grind::arith::util::{

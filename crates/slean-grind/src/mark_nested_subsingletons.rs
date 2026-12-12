@@ -10,12 +10,14 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::Res;
+use crate::meta_calls::infer_type;
+use crate::meta_calls::is_prop;
 use lean_calls::lean::environment::constant_info_instantiate_type_level_params;
 use lean_calls::lean::expr::instantiate_rev;
 use lean_calls::lean::meta::basic::{
-    get_type as fvar_get_type, infer_type, mk_forall_f_vars, mk_lambda_f_vars,
+    get_type as fvar_get_type, mk_forall_f_vars, mk_lambda_f_vars,
 };
-use lean_calls::lean::meta::infer_type::{is_prop, is_prop_quick};
+use lean_calls::lean::meta::infer_type::is_prop_quick;
 use lean_calls::lean::meta::sym::sym_m::unfold_reducible;
 use lean_calls::lean::meta::sym::util::normalize_levels;
 use lean_calls::lean::meta::tactic::grind::util::{erase_irrelevant_m_data, fold_projs};

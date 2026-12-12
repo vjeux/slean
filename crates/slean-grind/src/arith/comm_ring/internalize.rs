@@ -25,7 +25,7 @@ use super::types::{
 };
 use crate::arith::util::is_int_module_virtual_parent;
 use crate::handles::{Res, config, meta, trace_goal};
-use lean_calls::lean::meta::app_builder::{mk_eq, mk_expected_prop_hint};
+use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
 use lean_calls::lean::meta::lit_values::get_nat_value_q;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
 use lean_calls::lean::meta::tactic::grind::simp::push_new_fact;

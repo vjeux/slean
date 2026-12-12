@@ -179,7 +179,7 @@ fn const_levels(f: &Expr) -> List<Level> {
 
 /// `inferEMatchProofType proof gen` (private).
 fn infer_ematch_proof_type(m: &mut MetaM<'_>, proof: &Expr, r#gen: bool) -> Res<Expr> {
-    let ty = lean_calls::lean::meta::basic::infer_type(m, proof.clone())?;
+    let ty = crate::meta_calls::infer_type(m, proof.clone())?;
     if emt::is_match_congr_eq_const(m.inner_mut(), proof.clone())? {
         preprocess_match_congr_eq_type(m, ty)
     } else if r#gen {
@@ -331,7 +331,7 @@ fn get_proof_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
     if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
         let ty = info.r#type().clone();
-        if !lean_calls::lean::meta::infer_type::is_prop(m, ty)? {
+        if !crate::meta_calls::is_prop(m, ty)? {
             return slean_meta::synth_instance::throw_error(
                 m,
                 m!(

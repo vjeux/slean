@@ -1013,10 +1013,7 @@ fn ineq_core(m: &mut LinearProofM<'_>, c2: &IneqCnstr) -> Res<Expr> {
             );
             let p = mk_poly_decl(m, c2.p())?;
             let one = lm::get_one(lin(m))?;
-            let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(
-                crate::handles::meta(goal(m)),
-                one,
-            )?;
+            let refl = crate::meta_calls::mk_eq_refl(crate::handles::meta(goal(m)), one)?;
             Ok(app_n(h, &[p, rfl_true(), refl]))
         }
         IneqCnstrProofView::OfEq { a, b, la, lb } => {
@@ -1677,12 +1674,8 @@ pub fn propagate_imp_eq(m: &mut LinearM<'_>, c: EqCnstr) -> Res<()> {
         let hc = eq_cnstr_to_expr_proof(pm, &cc)?;
         Ok(app_n(h, &[pd, xd, yd, rfl_true(), hc]))
     })?;
-    let eq = lean_calls::lean::meta::app_builder::mk_eq(
-        crate::handles::meta(m.inner_mut()),
-        a.clone(),
-        b.clone(),
-    )?;
-    let h = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(h, eq);
+    let eq = crate::meta_calls::mk_eq(crate::handles::meta(m.inner_mut()), a.clone(), b.clone())?;
+    let h = crate::meta_calls::mk_expected_prop_hint(h, eq);
     crate::goal_types::push_eq(m.inner_mut(), a, b, h)
 }
 

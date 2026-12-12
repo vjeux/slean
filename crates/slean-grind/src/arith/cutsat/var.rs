@@ -9,8 +9,8 @@
 use super::nat::{assert_nat_cast, assert_nonneg, mk_nat_var};
 use super::util::{CUTSAT_EXT, at, elim_eqs, get, idx, modify, var_map, vars};
 use crate::handles::{Res, instantiate_mvars, meta, report_issue, trace};
-use lean_calls::lean::meta::basic::infer_type;
-use lean_calls::lean::meta::basic::is_def_eq;
+use crate::meta_calls::infer_type;
+use crate::meta_calls::is_def_eq;
 use lean_calls::lean::meta::int_inst_testers as int_inst;
 use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::var::propagate_nonlinear_term;

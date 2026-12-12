@@ -5,10 +5,11 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::Res;
+use crate::meta_calls::infer_type;
 use lean_calls::lean::expr::head_beta;
 use lean_calls::lean::local_context::r_type as local_decl_type;
 use lean_calls::lean::meta::app_builder::mk_no_confusion;
-use lean_calls::lean::meta::basic::{infer_type, whnf_d};
+use lean_calls::lean::meta::basic::whnf_d;
 use lean_calls::lean::meta::ctor_recognizer::is_constructor_app_core_q;
 use lean_calls::lean::meta::tactic::clear::try_clear;
 use lean_calls::lean::meta::tactic::util::{

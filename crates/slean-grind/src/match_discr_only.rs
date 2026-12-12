@@ -90,9 +90,9 @@ pub fn erase_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<SResult> 
         Ok(TStep::Done(x.clone()))
     };
     let e2 = core_transform(m.inner_mut(), &e, &mut pre, &mut post)?;
-    let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, e2.clone())?;
-    let eq = lean_calls::lean::meta::app_builder::mk_eq(m, e, e2.clone())?;
-    let h = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(refl, eq);
+    let refl = crate::meta_calls::mk_eq_refl(m, e2.clone())?;
+    let eq = crate::meta_calls::mk_eq(m, e, e2.clone())?;
+    let h = crate::meta_calls::mk_expected_prop_hint(refl, eq);
     Ok(SResult::mk(e2, LOption::some(h), true))
 }
 

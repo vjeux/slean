@@ -36,8 +36,8 @@ use super::types::{
 use crate::arith::util::gcd_ext;
 use crate::check_result::join;
 use crate::handles::{Res, core, meta, panic_m, report_issue, sym, trace, trace_goal};
+use crate::meta_calls::mk_eq;
 use lean_calls::init::grind::ring::comm_solver as cs;
-use lean_calls::lean::meta::app_builder::mk_eq;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_m::{get_next_q, get_one};

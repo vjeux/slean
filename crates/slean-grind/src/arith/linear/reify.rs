@@ -9,7 +9,7 @@
 use super::linear_m::{get_struct, run, set_term_struct_id};
 use super::var::mk_var;
 use crate::handles::{Res, config, meta, report_issue, throw_error, trace};
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq_d};
+use crate::meta_calls::{infer_type, is_def_eq_d};
 use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
 use lean_calls::lean::meta::tactic::grind::arith::linear::of_nat_module::of_nat_module;
 use lean_calls::lean::meta::tactic::grind::arith::linear::struct_id::{

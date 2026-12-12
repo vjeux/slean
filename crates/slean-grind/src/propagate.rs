@@ -7,9 +7,10 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::{Res, get_enode, meta, sym};
+use crate::meta_calls::{mk_eq, mk_eq_refl};
 use lean_calls::lean::meta::app_builder::{
-    mk_congr_fun, mk_eq, mk_eq_of_h_eq, mk_eq_refl, mk_eq_trans, mk_eq_true_core, mk_h_eq_of_eq,
-    mk_h_eq_trans, mk_no_confusion, mk_of_eq_false_core, mk_of_eq_true_core,
+    mk_congr_fun, mk_eq_of_h_eq, mk_eq_trans, mk_eq_true_core, mk_h_eq_of_eq, mk_h_eq_trans,
+    mk_no_confusion, mk_of_eq_false_core, mk_of_eq_true_core,
 };
 use lean_calls::lean::meta::basic::mk_lambda_f_vars;
 use lean_calls::lean::meta::sym::sym_m::{

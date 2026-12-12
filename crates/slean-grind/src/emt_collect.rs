@@ -105,8 +105,8 @@ fn has_loose_bvars(e: &Expr) -> bool {
 fn get_prop_types(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<Vec<Expr>> {
     let mut out = Vec::new();
     for x in xs {
-        let ty = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
-        if lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())? {
+        let ty = crate::meta_calls::infer_type(m, x.clone())?;
+        if crate::meta_calls::is_prop(m, ty.clone())? {
             out.push(ty);
         }
     }
@@ -290,10 +290,10 @@ fn is_arrow_props(m: &mut MetaM<'_>, e: &Expr, d: &Expr, b: &Expr) -> Res<bool> 
     if !lean_calls::lean::expr::is_arrow(e) {
         return Ok(false);
     }
-    if !lean_calls::lean::meta::infer_type::is_prop(m, d.clone())? {
+    if !crate::meta_calls::is_prop(m, d.clone())? {
         return Ok(false);
     }
-    lean_calls::lean::meta::infer_type::is_prop(m, b.clone())
+    crate::meta_calls::is_prop(m, b.clone())
 }
 
 /// `sizeOfDiff s₁ s₂` (private): the elements of `s₁` not in `s₂`.
@@ -796,7 +796,7 @@ pub fn mk_ematch_theorem_using_singleton_patterns(
                     };
                     let mut acc = Vec::new();
                     for x in xs {
-                        let t = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
+                        let t = crate::meta_calls::infer_type(m, x.clone())?;
                         collect_singletons(m, &mut c, &mut acc, &t)?;
                     }
                     collect_singletons(m, &mut c, &mut acc, &ty)?;
@@ -990,13 +990,13 @@ pub fn get_pattern_arg_kinds(
         .iter()
         .map(|p| p.has_fwd_deps())
         .collect();
-    let ty = lean_calls::lean::meta::basic::infer_type(m, f)?;
+    let ty = crate::meta_calls::infer_type(m, f)?;
     m.forall_telescope_reducing_aux(ty, Some(n), false, false, |m, xs, _| {
         let mut out = Vec::with_capacity(xs.len());
         for (idx, x) in xs.iter().enumerate() {
-            let k = if lean_calls::lean::meta::infer_type::is_prop(m, x.clone())? {
+            let k = if crate::meta_calls::is_prop(m, x.clone())? {
                 PatternArgKind::Relevant
-            } else if lean_calls::lean::meta::infer_type::is_proof(m, x.clone())? {
+            } else if crate::meta_calls::is_proof(m, x.clone())? {
                 PatternArgKind::Proof
             } else if lean_calls::lean::meta::infer_type::is_type_former(m, x.clone())? {
                 match pinfos.get(idx) {

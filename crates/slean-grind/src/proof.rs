@@ -9,15 +9,17 @@
 use crate::handles::{
     Res, get_enode, get_goal, grind, meta, panic_m, throw_error, with_inc_rec_depth,
 };
+use crate::meta_calls::get_level;
+use crate::meta_calls::infer_type;
+use crate::meta_calls::mk_eq_refl;
 use lean_calls::lean::core_m::mk_fresh_user_name;
 use lean_calls::lean::expr::get_app_args_n;
 use lean_calls::lean::meta::app_builder::{
-    mk_congr, mk_congr_arg, mk_congr_fun, mk_eq_nd_rec, mk_eq_of_h_eq, mk_eq_refl, mk_eq_symm,
-    mk_eq_trans, mk_h_eq, mk_h_eq_of_eq, mk_h_eq_refl, mk_h_eq_symm, mk_h_eq_trans,
+    mk_congr, mk_congr_arg, mk_congr_fun, mk_eq_nd_rec, mk_eq_of_h_eq, mk_eq_symm, mk_eq_trans,
+    mk_h_eq, mk_h_eq_of_eq, mk_h_eq_refl, mk_h_eq_symm, mk_h_eq_trans,
 };
-use lean_calls::lean::meta::basic::{infer_type, mk_lambda_f_vars, whnf_d};
+use lean_calls::lean::meta::basic::{mk_lambda_f_vars, whnf_d};
 use lean_calls::lean::meta::fun_info::{get_arity, get_fun_info};
-use lean_calls::lean::meta::infer_type::get_level;
 use lean_calls::lean::meta::tactic::grind::types::{
     get_root_e_node, goal_has_same_root, has_same_type, mk_h_congr_with_arity, use_fun_cc,
 };

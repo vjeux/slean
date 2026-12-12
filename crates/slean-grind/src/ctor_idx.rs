@@ -5,10 +5,12 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
 
 use crate::handles::{Res, core, meta, panic_m, sym};
+use crate::meta_calls::infer_type;
+use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
 use lean_calls::lean::environment::contains_on_branch;
 use lean_calls::lean::expr::mk_nat_lit;
-use lean_calls::lean::meta::app_builder::{mk_congr_arg, mk_eq, mk_expected_prop_hint};
-use lean_calls::lean::meta::basic::{infer_type, whnf_d};
+use lean_calls::lean::meta::app_builder::mk_congr_arg;
+use lean_calls::lean::meta::basic::whnf_d;
 use lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_q;
 use lean_calls::lean::meta::ctor_idx_h_inj::mk_ctor_idx_h_inj_theorem_name_for;
 use lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q;

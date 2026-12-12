@@ -153,11 +153,11 @@ fn add_new_instance_go(
     )? {
         let init_app = m.ctx().init_app().clone();
         prop = annotate_match_eqn_type(m, prop, init_app)?;
-        proof = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(proof, prop.clone());
+        proof = crate::meta_calls::mk_expected_prop_hint(proof, prop.clone());
     } else if lean_calls::lean::meta::eqns::is_eqn_thm(core(goal(m)), &key)? {
         let mut k = |_: &mut EMatchM<'_>, p: Expr| -> Res<Expr> { Ok(p) };
         prop = annotate_eqn_type_conds(m, prop, &mut k)?;
-        proof = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(proof, prop.clone());
+        proof = crate::meta_calls::mk_expected_prop_hint(proof, prop.clone());
     }
     // `withGTransparency do addTheoremInstance …`
     let mode = if config(goal(m)).reducible() {
@@ -206,7 +206,7 @@ pub fn add_new_instance(
     if slean_core::rt::options::get_bool(&opts, &pname, pdef) {
         lean_calls::lean::meta::check::meta_check(meta_m(m), proof.clone(), 0)?;
     }
-    let prop = lean_calls::lean::meta::basic::infer_type(meta_m(m), proof.clone())?;
+    let prop = crate::meta_calls::infer_type(meta_m(m), proof.clone())?;
     let sources_list = phash_set_to_list(sources);
     let us = LArray::from_vec(get_unassigned_level_mvars(meta_m(m), &prop)?);
     if !us.is_empty() {

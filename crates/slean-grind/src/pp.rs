@@ -109,8 +109,8 @@ pub fn goal_pp_enode_ref(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<Messag
     let Some(n) = find_enode(goal, e) else {
         return Ok(of_str("_"));
     };
-    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
-    let u = lean_calls::lean::meta::infer_type::get_level(m, ty.clone())?;
+    let ty = crate::meta_calls::infer_type(m, e.clone())?;
+    let u = crate::meta_calls::get_level(m, ty.clone())?;
     let c = Expr::r#const(NODE_DEF.get().clone(), List::from_vec(vec![u]));
     let d = [
         slean_sym::arith::to_expr::nat_to_expr(n.idx()),
@@ -389,7 +389,7 @@ fn pp_eqcs(
                 ));
             }
         } else if eqc.len() >= 2 {
-            if lean_calls::lean::meta::infer_type::is_proof(m, eqc[0].clone())? {
+            if crate::meta_calls::is_proof(m, eqc[0].clone())? {
                 continue;
             }
             let mut main = Vec::new();

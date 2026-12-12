@@ -207,7 +207,7 @@ fn in_lctx(
 }
 
 fn infer(m: &mut MetaM<'_>, e: &lean_types::lean::expr::Expr) -> Res<lean_types::lean::expr::Expr> {
-    lean_calls::lean::meta::basic::infer_type(m, e.clone())
+    crate::meta_calls::infer_type(m, e.clone())
 }
 
 /// `mkCostMessages diag`: the instances whose cost (one plus their share of the cost of the
