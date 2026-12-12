@@ -44,8 +44,12 @@ pub fn mk_name(parts: &[&str]) -> Obj {
 /// `operator==` on names (`lean_name_eq`).
 #[inline]
 pub fn name_eq(a: &Obj, b: &Obj) -> bool {
-    use lean_obj::Value as _;
-    lean_types::init::prelude::Name::cast_ref(a) == lean_types::init::prelude::Name::cast_ref(b)
+    lean_name_eq(a, b)
+}
+
+lean_obj::import! {
+    // The runtime's `lean_name_eq` (pointer, then hash, then components), as the C++ calls it.
+    fn lean_name_eq(a: &Obj, b: &Obj) -> bool = "lean_name_eq";
 }
 
 /// `is_anonymous`.

@@ -85,9 +85,13 @@ fn check_heartbeat() -> R<()> {
 }
 
 fn cancel_tk_is_set(tk: &Obj) -> bool {
-    // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`.
-    lean_obj::monad::LeanRef::<Obj>::new(tk.field(1).clone())
-        .is_some_and(|r| r.get().unbox() != Some(0))
+    // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`: the flag read through the borrowed
+    // reference (no reference count taken on the token's shared ref).
+    lean_st_ref_get(tk.field(1)).unbox() != Some(0)
+}
+
+lean_obj::import! {
+    fn lean_st_ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
 }
 
 /// Whether the cancellation token `tk` (an `IO.CancelToken` object, or none) is set.

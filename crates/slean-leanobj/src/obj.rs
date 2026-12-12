@@ -484,13 +484,14 @@ impl LevelExt for Level {
     }
 }
 
-/// C++ `name == name` (`lean_name_eq`).
+/// C++ `name == name`: the runtime's `lean_name_eq` (pointer, then hash, then components).
 #[inline]
 pub fn name_eq(a: &ObjRef, b: &ObjRef) -> bool {
-    lean_calls::init::prelude::name_beq(
-        lean_types::init::prelude::Name::cast_ref(a),
-        lean_types::init::prelude::Name::cast_ref(b),
-    )
+    lean_name_eq(a, b)
+}
+
+lean_obj::import! {
+    fn lean_name_eq(a: &ObjRef, b: &ObjRef) -> bool = "lean_name_eq";
 }
 
 /// C++ `nat == nat`.
