@@ -17,7 +17,7 @@ pub const USAGE: &str = "  snapshot test [--slean BIN] [--lean REF] [--keep DIR]
       reference Lean (REF, default elan's v4.36.0) agreeing with the snapshot's verdict. BIN
       defaults to target/slean-toolchain/bin/lean.
   snapshot bench --file F.lean --candidates C.txt [--slean BIN] [--lean REF] [--mathlib DIR]
-      [--lean-path P] [--jobs N (default 8)] [--warmup W (default 2)] [--json OUT]
+      [--lean-path P] [--jobs N (default 8)] [--warmup W (default 2)] [--soak N] [--snapshot-only] [--json OUT]
       Every `sorry` of F times every line of C: the cold fallback (each candidate spliced into F
       and the file elaborated by `lean`, sequentially and N at a time) against one server
       (capture each hole once, then `snapshotBranch` all candidates in parallel): wall times,
@@ -76,6 +76,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "mathlib",
             "jobs",
             "warmup",
+            "soak",
             "json",
         ],
     )?;
@@ -89,6 +90,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "mathlib",
         "jobs",
         "warmup",
+        "soak",
+        "snapshot-only",
         "json",
     ])?;
     match a.positional.first().map(String::as_str) {
@@ -977,6 +980,46 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         .map(|b| candidates.iter().map(|cand| closed(b, cand)).collect())
         .collect();
     let rss_after = worker.and_then(rss_kib);
+    // `--soak N`: N more parallel rounds, the worker's resident memory after each, so that a long
+    // search's growth shows (a leak grows with every round; caches level off).
+    let soak = match a.value("soak") {
+        Some(w) => w.parse::<usize>().map_err(|_| format!("--soak: {w}"))?,
+        None => 0,
+    };
+    let mut soak_rss: Vec<u64> = vec![];
+    let t_soak = Instant::now();
+    for r in 0..soak {
+        let round = s
+            .branch_all(&requests, &no_children)
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("soak round {r}: {e}"))?;
+        let verdicts: Vec<Vec<bool>> = round
+            .iter()
+            .map(|b| candidates.iter().map(|cand| closed(b, cand)).collect())
+            .collect();
+        if verdicts != round3_verdicts {
+            return Err(format!("soak round {r}: verdicts changed"));
+        }
+        soak_rss.push(worker.and_then(rss_kib).map_or(0, |r| r.1));
+    }
+    let soak_s = t_soak.elapsed().as_secs_f64();
+    if soak > 0 {
+        let first = rss_after.map_or(0, |r| r.1);
+        let last = *soak_rss.last().unwrap_or(&first);
+        println!(
+            "soak: {soak} rounds of {n_pairs} branches in {soak_s:.2} s ({:.0} branches/s); worker RSS {} MiB -> {} MiB ({:+.1} KiB per branch); per round: {}",
+            (soak * n_pairs) as f64 / soak_s.max(1e-9),
+            first / 1024,
+            last / 1024,
+            (last as f64 - first as f64) / (soak * n_pairs) as f64,
+            soak_rss
+                .iter()
+                .map(|k| (k / 1024).to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+    }
     let snap_verdicts: Vec<Vec<bool>> = round1
         .iter()
         .map(|b| candidates.iter().map(|cand| closed(b, cand)).collect())
@@ -987,6 +1030,24 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         .collect();
     let branch_reports = round1;
     s.close();
+    if a.has("snapshot-only") {
+        println!(
+            "snapshot (1 server): {:.2} s elaboration, {:.3} s capture, {:.2} s for {n_pairs} branches (warm {:.2} s, one at a time {:.2} s); worker peak {} MiB",
+            elab.as_secs_f64(),
+            capture_s,
+            branch_s,
+            branch2_s,
+            branch3_s,
+            rss_after.map_or(0, |r| r.0 / 1024),
+        );
+        let _ = (
+            &branch_reports,
+            &snap_verdicts,
+            &round2_verdicts,
+            rss_before,
+        );
+        return Ok(());
+    }
 
     // Cold fallback: every pair spliced into the file and elaborated from scratch.
     let ranges = decl_ranges(&text);
