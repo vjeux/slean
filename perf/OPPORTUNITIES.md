@@ -68,6 +68,9 @@ Columns:
 | Memoize stuck type-class instance problems of assigned instance metavariables (`leanprover/lean4#16570`) | claimed: upstream post-v4.36 perf PR | answer order (FR7) | elaborator core, any time |
 | Free command `InfoTree`s early in the batch CLI driver (`leanprover/lean4#17088`) | claimed: upstream post-v4.36 perf PR; cuts peak memory in batch builds | none (batch driver only; LSP keeps InfoTrees) | frontend, any time |
 | Make `Meta.letToHave` linear on nested binders (`leanprover/lean4#16620`) and skip wasted matcher reduction when generating equation lemmas (`leanprover/lean4#17064`) | claimed: upstream post-v4.36 perf PRs | identical elaborated terms | elaborator core, any time |
+| Cache `isUnitLikeType` in `Meta.isDefEq` (`leanprover/lean4#16348`) | claimed: upstream post-v4.36 perf PR | identical outcomes | elaborator core, any time |
+| Check `_fix_eq` of mutual `partial_fixpoint` blocks without an exponential kernel check (`leanprover/lean4#17087`) | claimed: upstream post-v4.36 perf PR | changes the elaborated `_fix_eq` proofs: a fast mode (spec 001 FR2, FR8) | elaborator core, any time |
+| Avoid task allocations when unfolding imported constants (`getUnfoldableConst?`, `leanprover/lean4#15670`) | claimed: upstream post-v4.36 perf PR | none (heartbeats deferred, spec 001 FR5) | olean/db, Environment optimization pass |
 | `grind` post-v4.36 speedups: hash maps for order-solver distance tables (`#16983`), skip paths through numeral `0` (`#16985`), and skip `isDefEq` for distinct interpreted values in ground patterns (`#16989`) | claimed: upstream post-v4.36 perf PRs | identical outcomes | tactics / kernel-perf, any time |
 | Avoid copying `KeyedDeclsAttribute` tables on builtin registration (`leanprover/lean4#17072`) | claimed: upstream post-v4.36 perf PR | identical registration order (spec 002 FR5) | frontend, any time |
 | Prebuilt per-module `exact?`/`apply?` search index (`LazyDiscrTree`) stored alongside each module ([leanopt.pdf] §1.4 #5) | claimed ([leanopt.pdf]): first `exact?` on Mathlib drops 4.7 s (+2 GB) → 1.4 s (+0.2 GB) (−70% time, −90% RAM) | identical suggestion order (FR7) | olean/db / tactics, any time |
@@ -118,10 +121,17 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Export reader: intern names off the main thread | measured: the records stage (names, 1.75 s) is one of three ~2 s stages of the Mathlib export read; deferring declarations alone gave nothing | none |
 | Lazy arguments, designed in from the start | measured: never-compared arguments are 9–15% of evaluation misses; a bolt-on prototype rejected valid exports and was slower | none |
 | Keep facts about constants across sessions | measured: session resets redo work (+4% instructions after the memory-footprint change) | `-j` independence (spec 014 FR4) |
-| Post-v4.36 upstream kernel cache and parallelism wins: cache `isUnitLikeType` (`#17076`/`#16348`), cache every term and projection step in `whnf_core` (`#17068`/`#17036`), read cached `Level` data and binder infos directly (`#17084`), avoid exponential `_fix_eq` checks on mutual `partial_fixpoint` (`#17087`), and parallel per-declaration kernel checking inside `lean` (`#16343`) | claimed: upstream post-v4.36 perf PRs | identical kernel verdicts (spec 013 / spec 014) |
-| Additional upstream kernel & exporter wins: compare nested `let`s without copying join points (`#16547`), linear-time bounded quantifiers (`#15504`), fast `Nat.powMod` (`#15167`), shortcut trivial structural eq (`#17058`), compare applied struct projections without reducing to ctors (`#16613`), avoid task allocs unfolding imported constants (`#15670`), and lower `leanexport` peak RAM (`#16705`: 1,076 → 363 MB) | claimed: upstream post-v4.36 perf PRs and issues (`#16343` cuts `BitVec.Lemmas` 4.2 → 2.6 s) | identical kernel verdicts and exports |
+| Lower `leanexport` peak RAM (`leanprover/lean4#16705`) | claimed: 1,076 → 363 MB (upstream post-v4.36 PR) | identical exports |
 | Reclaimable file-backed `mmap` expression arena for bounded-memory million-declaration verification (`Ikaro2023/lean-slice-oss`), plus 41-checker arena techniques (`nanobruijn` pure de Bruijn indices, `pestka` namespace-grouped decls & bidirectional head-stepping, `kefir` fixed-size overwrite tables, `con-ron-stream` streaming checks) | claimed (`Ikaro2023/lean-slice-oss`): 4.10×–8.51× lower Linux `RssAnon` (4.16×–14.64× Windows commit) on 445 MiB exports; causal ablation proves disabling theorem unfolding breaks Mathlib on `Rat.instEncodable`, so reclaimable disk arenas (not permanent proof deletion) are needed for full verification | identical kernel verdicts; preserves theorem unfolding for full kernel checks |
 | Current gap | Mathlib export 31.0 s; gruszka 28.7 s; nano-lean 42.9 s | |
+
+## Exact kernel (`slean-kernel-lean`)
+
+| Opportunity | Evidence | Constraint | Owner, when |
+|---|---|---|---|
+| Speculative parallel kernel checks on by default (`SLEAN_PAR_KERNEL=1`, spec 013 FR9, DEC-5) | see the landing commit of spec 013 FR9 | spec 001 FR8: the default only once Lean's tests, lean-bench and Mathlib are identical with it on, and on vjeux's word | perf-elab-kernel, now |
+| Compare nested `let`s without copying join points (`leanprover/lean4#16547`) | claimed: exponential → linear on do-blocks whose join points differ only up to reducible definitions | changes the defeq algorithm, hence the ticks and which checks time out (spec 013 FR2): a fast mode (spec 001 FR8) | kernel perf, after the port |
+| Per-check cache of constant lookups: `find` allocates an `Option` cell in Lean's `Kernel.Environment.find?`, so a cached hit charges one heartbeat | measured: the `find` path (SMap lookup, `Option` cell, `ConstantInfo` retain) is 2–3% of `leanchecker Init.Data.BitVec.Lemmas` samples | heartbeats (spec 013 FR4): charge what each saved lookup allocates | perf-elab-kernel |
 
 ## Imports, builds and the architecture
 

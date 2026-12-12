@@ -91,6 +91,11 @@ fn cancel_tk_is_set(tk: *mut lean_object) -> bool {
     }
 }
 
+/// Whether the cancellation token `tk` (an `IO.CancelToken` object, or null for none) is set.
+pub fn token_is_set(tk: *mut lean_object) -> bool {
+    !tk.is_null() && cancel_tk_is_set(tk)
+}
+
 /// `check_interrupted`.
 fn check_interrupted() -> R<()> {
     let tk = CANCEL_TK.with(|c| c.get());

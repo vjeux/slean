@@ -441,44 +441,84 @@ fn engine() -> &'static Queue<Msg> {
 struct SpecEnv {
     /// The checked kernel environment `env` is built on.
     base: Option<SharedObj>,
-    /// `base` with `pending` added in order (multi-threaded).
+    /// `base` with the declarations of `pending` added in order (multi-threaded).
     env: Option<SharedObj>,
-    pending: Vec<SharedObj>,
+    pending: Vec<Arc<Slot>>,
+}
+
+impl Slot {
+    /// Whether the check's cancellation token is set (its elaboration was cancelled).
+    fn cancelled(&self) -> bool {
+        self.cancel_tk
+            .as_ref()
+            .is_some_and(|t| crate::interrupt::token_is_set(t.0.raw()))
+    }
+
+    fn name(&self) -> Obj {
+        decl_val(&self.decl.0).to_constant_val().get_name().clone()
+    }
 }
 
 impl SpecEnv {
+    /// `base` with the pending declarations `keep` accepts added again, unchecked; those added.
+    fn build(
+        base: &SharedObj,
+        pending: Vec<Arc<Slot>>,
+        mut keep: impl FnMut(&Environment, &Slot) -> bool,
+    ) -> (Environment, Vec<Arc<Slot>>) {
+        let mut env = Environment::from_obj(base.0.clone());
+        let mut kept = Vec::new();
+        for s in pending {
+            if !keep(&env, &s) {
+                continue;
+            }
+            if let Ok(e) = env.add(&s.decl.0, false) {
+                env = e;
+                kept.push(s);
+            }
+        }
+        env.obj().mark_mt();
+        (env, kept)
+    }
+
     /// Builds on `checked`, a checked environment newer than `base`: the pending declarations it
-    /// lacks are added again. Whether it moved.
+    /// lacks are added again (but those of cancelled elaborations). Whether it moved.
     fn rebase(&mut self, checked: &SharedObj) -> bool {
         if self.base.as_ref().is_some_and(|b| b.0.ptr_eq(&checked.0)) {
             return false;
         }
-        let mut env = Environment::from_obj(checked.0.clone());
-        let mut kept = Vec::new();
-        for d in std::mem::take(&mut self.pending) {
-            let name = decl_val(&d.0).to_constant_val().get_name().clone();
-            if env.find(&name).is_some_and(|info| info.0.ptr_eq(&d.0)) {
-                continue;
-            }
-            if let Ok(e) = env.add(&d.0, false) {
-                env = e;
-                kept.push(d);
-            }
-        }
-        env.obj().mark_mt();
+        let (env, kept) = SpecEnv::build(checked, std::mem::take(&mut self.pending), |env, s| {
+            !s.cancelled() && !env.find(&s.name()).is_some_and(|i| i.0.ptr_eq(&s.decl.0))
+        });
         self.base = Some(checked.share());
         self.env = SharedObj::of(env.obj());
         self.pending = kept;
         true
     }
 
-    /// Adds `d`, unchecked.
-    fn push(&mut self, d: SharedObj) {
+    /// Drops the declarations of cancelled elaborations, so that nothing keeps them alive
+    /// (olean/db's requirement for long-lived servers).
+    fn prune_cancelled(&mut self) {
+        if !self.pending.iter().any(|s| s.cancelled()) {
+            return;
+        }
+        let Some(base) = self.base.as_ref().map(SharedObj::share) else {
+            return;
+        };
+        let (env, kept) = SpecEnv::build(&base, std::mem::take(&mut self.pending), |_, s| {
+            !s.cancelled()
+        });
+        self.env = SharedObj::of(env.obj());
+        self.pending = kept;
+    }
+
+    /// Adds the declaration of `slot`, unchecked.
+    fn push(&mut self, slot: Arc<Slot>) {
         let Some(env) = &self.env else { return };
-        if let Ok(e) = Environment::from_obj(env.0.clone()).add(&d.0, false) {
+        if let Ok(e) = Environment::from_obj(env.0.clone()).add(&slot.decl.0, false) {
             e.obj().mark_mt();
             self.env = SharedObj::of(e.obj());
-            self.pending.push(d);
+            self.pending.push(slot);
         }
     }
 
@@ -486,23 +526,22 @@ impl SpecEnv {
     /// lacks it.
     fn without(&self, name: &Obj) -> Option<SharedObj> {
         let base = self.base.as_ref()?;
-        let mut env = Environment::from_obj(base.0.clone());
-        if env.find(name).is_some() {
+        if Environment::from_obj(base.0.clone()).find(name).is_some() {
             return None;
         }
-        for d in &self.pending {
-            if crate::name::name_eq(decl_val(&d.0).to_constant_val().get_name(), name) {
-                continue;
-            }
-            env = env.add(&d.0, false).ok()?;
-        }
-        env.obj().mark_mt();
+        let (env, _) = SpecEnv::build(base, self.pending.clone(), |_, s| {
+            !crate::name::name_eq(&s.name(), name)
+        });
         SharedObj::of(env.obj())
     }
 }
 
-/// Hands `slot` to the workers with `env`, unless the real check took it.
+/// Hands `slot` to the workers with `env`, unless the real check took it or its elaboration was
+/// cancelled.
 fn dispatch(slot: Arc<Slot>, env: &SharedObj) {
+    if slot.cancelled() {
+        return;
+    }
     let submitted = {
         let mut st = slot.state.lock().expect("speculation slot");
         let submitted = matches!(*st, State::Submitted);
@@ -529,16 +568,29 @@ fn env_has(env: &SharedObj, parts: &[Part]) -> bool {
 /// Dispatches a speculation again (after a wait): against the speculative environment without
 /// its own declaration, which the first dispatch added to it.
 fn redispatch(spec_env: &SpecEnv, slot: Arc<Slot>) {
-    let name = decl_val(&slot.decl.0).to_constant_val().get_name().clone();
-    if let Some(env) = spec_env.without(&name) {
+    if let Some(env) = spec_env.without(&slot.name()) {
         dispatch(slot, &env);
     }
 }
+
+/// Whether a waiting speculation still matters: no real check took it, and its elaboration goes
+/// on.
+fn still_waiting(slot: &Slot) -> bool {
+    !slot.cancelled()
+        && matches!(
+            *slot.state.lock().expect("speculation slot"),
+            State::Submitted
+        )
+}
+
+/// How often (in submissions) the engine drops what cancelled elaborations left behind.
+const PRUNE_EVERY: usize = 64;
 
 fn engine_main() {
     let mut spec_env = SpecEnv::default();
     // Speculations waiting for a missing constant.
     let mut waiting: Vec<(Arc<Slot>, Vec<Part>)> = Vec::new();
+    let mut submissions = 0usize;
     loop {
         let sub = match engine().pop() {
             Msg::Submit(sub) => sub,
@@ -550,6 +602,15 @@ fn engine_main() {
                 continue;
             }
         };
+        submissions += 1;
+        if submissions.is_multiple_of(PRUNE_EVERY) {
+            spec_env.prune_cancelled();
+            waiting.retain(|(s, _)| still_waiting(s));
+            let mut s = slots().lock().expect("speculation slots");
+            s.by_addr.retain(|_, slot| !slot.cancelled());
+            let Slots { by_addr, order } = &mut *s;
+            order.retain(|k| by_addr.contains_key(k));
+        }
         if let Some(c) = &sub.checked
             && spec_env.rebase(c)
             && let Some(env) = spec_env.env.as_ref().map(SharedObj::share)
@@ -557,9 +618,7 @@ fn engine_main() {
             // A newer checked environment may hold constants a waiting speculation missed.
             let (ready, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut waiting)
                 .into_iter()
-                .filter(|(s, _)| {
-                    matches!(*s.state.lock().expect("speculation slot"), State::Submitted)
-                })
+                .filter(|(s, _)| still_waiting(s))
                 .partition(|(_, parts)| env_has(&env, parts));
             waiting = rest;
             for (s, _) in ready {
@@ -569,10 +628,7 @@ fn engine_main() {
         let Some(mut env) = spec_env.env.as_ref().map(SharedObj::share) else {
             continue;
         };
-        let name = decl_val(&sub.slot.decl.0)
-            .to_constant_val()
-            .get_name()
-            .clone();
+        let name = sub.slot.name();
         // Another declaration of the same name (one per branch: the auxiliary lemmas each proof
         // realizes on its own branch): check against the environment without it.
         if Environment::from_obj(env.0.clone())
@@ -582,7 +638,7 @@ fn engine_main() {
         {
             env = alt;
         }
-        spec_env.push(sub.slot.decl.share());
+        spec_env.push(sub.slot.clone());
         if Environment::from_obj(env.0.clone()).diagnostics_enabled() {
             continue;
         }
@@ -599,9 +655,7 @@ fn engine_main() {
             }
         }
         // Drop the waits the real checks took over.
-        waiting.retain(|(s, _)| {
-            matches!(*s.state.lock().expect("speculation slot"), State::Submitted)
-        });
+        waiting.retain(|(s, _)| still_waiting(s));
     }
 }
 
