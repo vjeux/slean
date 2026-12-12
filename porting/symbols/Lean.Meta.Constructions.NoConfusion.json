@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Constructions.NoConfusion", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Constructions.NoConfusion","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Constructions_NoConfusion"},
+{"boxed":"l_Lean_mkNoConfusion___boxed","by_library":{"Lean":1},"decl":"Lean.mkNoConfusion","form":"call","modules":1,"references":1,"symbol":"l_Lean_mkNoConfusion"}
+]}

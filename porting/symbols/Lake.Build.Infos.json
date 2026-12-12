@@ -1,0 +1,15 @@
+{"module": "Lake.Build.Infos", "symbols": [
+{"boxed":null,"by_library":{"Lake":11},"decl":"Lake.Build.Infos","form":"init","modules":11,"references":11,"symbol":"initialize_Lake_Build_Infos"},
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.LeanLib.modulesFacet","form":"global","modules":2,"references":7,"symbol":"l_Lake_LeanLib_modulesFacet"},
+{"boxed":null,"by_library":{"Lake":2},"decl":"Lake.Module.dynlibFacet","form":"global","modules":1,"references":2,"symbol":"l_Lake_Module_dynlibFacet"},
+{"boxed":null,"by_library":{"Lake":5},"decl":"Lake.Module.importsFacet","form":"global","modules":2,"references":5,"symbol":"l_Lake_Module_importsFacet"},
+{"boxed":null,"by_library":{"Lake":8},"decl":"Lake.Module.inputFacet","form":"global","modules":1,"references":8,"symbol":"l_Lake_Module_inputFacet"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Module.precompileImportsFacet","form":"global","modules":1,"references":3,"symbol":"l_Lake_Module_precompileImportsFacet"},
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.Module.presetupFacet","form":"global","modules":1,"references":7,"symbol":"l_Lake_Module_presetupFacet"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.Module.transImportsFacet","form":"global","modules":3,"references":6,"symbol":"l_Lake_Module_transImportsFacet"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Package.defaultModulesFacet","form":"global","modules":1,"references":1,"symbol":"l_Lake_Package_defaultModulesFacet"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Package.depsFacet","form":"global","modules":1,"references":1,"symbol":"l_Lake_Package_depsFacet"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Package.transDepsFacet","form":"global","modules":2,"references":3,"symbol":"l_Lake_Package_transDepsFacet"},
+{"boxed":null,"by_library":{"Lake":2},"decl":"Lake.instDataKindModule","form":"global","modules":1,"references":2,"symbol":"l_Lake_instDataKindModule"},
+{"boxed":null,"by_library":{"Lake":2},"decl":"Lake.instDataKindPackage","form":"global","modules":1,"references":2,"symbol":"l_Lake_instDataKindPackage"}
+]}

@@ -1,0 +1,10 @@
+[package]
+name = "slean-snapshot-client"
+description = "Client of slean's proof-state snapshot RPC (spec 032): an LSP connection to `lean --server`, the snapshot methods, hole finding and splicing, and the `slean snapshot` command"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde_json = "1"
