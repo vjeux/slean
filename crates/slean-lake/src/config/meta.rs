@@ -26,6 +26,15 @@ lean_obj::import! {
     fn macro_throw_error(msg: LString, ctx: &Obj, state: Obj) -> Obj = "l_Lean_Macro_throwError___redArg";
     /// `Macro.throwErrorAt`
     fn macro_throw_error_at(r: &Syntax, msg: LString, ctx: &Obj, state: Obj) -> Obj = "l_Lean_Macro_throwErrorAt___redArg";
+    /// The `Coe Ident (TSyntax ``Term.structInstLVal)` instance's `coe` (its `_lam_0`, ported below).
+    pap fn coe_struct_inst_lval_pap() -> lean_obj::closure::Closure = "l___private_Lake_Config_Meta_0__Lake_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil__lake___lam__0" / 1;
+}
+
+/// `instance : Coe Ident (TSyntax ``Term.structInstLVal)` (private, line 38): its closed term, the
+/// `Coe` of its `_lam_0` (one field: the structure is the function itself), as the compiled
+/// original's static closure `pap(_lam_0, 1)` is.
+pub fn inst_coe_ident_struct_inst_lval() -> Obj {
+    coe_struct_inst_lval_pap().into_obj()
 }
 
 /// The namespaces open where the quotations were elaborated (their `hygieneInfo`).
