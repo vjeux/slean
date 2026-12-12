@@ -725,6 +725,13 @@ pub mod entries {
     ) -> R<Syntax> {
         super::check_unused_alts(m, stx, alts, alt_idx_map, ignore_if_unused)
     }
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.match",
+        decl = "Lean.Elab.Term.Quotation.elabMatchSyntax",
+        lean_src = "Lean/Elab/Quotation.lean:681",
+        range = "681:29-682:35",
+        selection = "681:33-681:48"
+    )]
     pub fn elab_match_syntax(
         m: &mut TermM<'_>,
         stx: Syntax,
@@ -732,6 +739,13 @@ pub mod entries {
     ) -> R<Expr> {
         super::elab_match_syntax(m, stx, expected_type_q)
     }
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.noErrorIfUnused",
+        decl = "Lean.Elab.Term.Quotation.elabNoErrorIfUnused",
+        lean_src = "Lean/Elab/Quotation.lean:684",
+        range = "684:37-687:31",
+        selection = "684:41-684:60"
+    )]
     pub fn elab_no_error_if_unused(
         m: &mut TermM<'_>,
         stx: Syntax,

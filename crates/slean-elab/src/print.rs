@@ -1019,18 +1019,37 @@ pub mod entries {
     pub fn print_id(m: &mut CommandM<'_>, id: Syntax) -> R<()> {
         super::print_id(m, &id)
     }
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.print",
+        decl = "Lean.Elab.Command.elabPrint",
+        lean_src = "Lean/Elab/Print.lean:118",
+        range = "118:32-121:66",
+        selection = "118:36-118:45"
+    )]
     pub fn elab_print(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_print(m, &stx)
     }
     pub fn print_id_sig(m: &mut CommandM<'_>, id: Syntax) -> R<()> {
         super::print_id_sig(m, &id)
     }
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.printSig",
+        decl = "Lean.Elab.Command.elabPrintSig",
+        lean_src = "Lean/Elab/Print.lean:288"
+    )]
     pub fn elab_print_sig(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::elab_print_sig(m, stx)
     }
     pub fn print_axioms_of(m: &mut CommandM<'_>, const_name: Name) -> R<()> {
         super::print_axioms_of(m, &const_name)
     }
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.printAxioms",
+        decl = "Lean.Elab.Command.elabPrintAxioms",
+        lean_src = "Lean/Elab/Print.lean:158",
+        range = "158:38-162:31",
+        selection = "158:42-158:57"
+    )]
     pub fn elab_print_axioms(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_print_axioms(m, &stx)
     }
@@ -1049,6 +1068,13 @@ pub mod entries {
     pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: Name) -> R<()> {
         super::print_eqns_of(m, &const_name)
     }
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.printEqns",
+        decl = "Lean.Elab.Command.elabPrintEqns",
+        lean_src = "Lean/Elab/Print.lean:173",
+        range = "173:36-176:21",
+        selection = "173:40-173:53"
+    )]
     pub fn elab_print_eqns(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::elab_print_eqns(m, stx)
     }

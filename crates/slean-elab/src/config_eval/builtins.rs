@@ -109,14 +109,29 @@ pub mod entries {
     use super::*;
 
     /// `elabEnsureEvalTermInstance` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.Elab.ConfigEval.ensureEvalTermInstance",
+        decl = "Lean.Elab.ConfigEval.elabEnsureEvalTermInstance",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:26"
+    )]
     pub fn elab_ensure_eval_term_instance(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_ensure_eval_term_instance(m, &stx)
     }
     /// `elabEnsureEvalExprInstance` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.Elab.ConfigEval.ensureEvalExprInstance",
+        decl = "Lean.Elab.ConfigEval.elabEnsureEvalExprInstance",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:33"
+    )]
     pub fn elab_ensure_eval_expr_instance(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_ensure_eval_expr_instance(m, &stx)
     }
     /// `elabDeriveEvalExprUsingMeta` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.Elab.ConfigEval.deriveEvalExprUsingMeta",
+        decl = "Lean.Elab.ConfigEval.elabDeriveEvalExprUsingMeta",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:47"
+    )]
     pub fn elab_derive_eval_expr_using_meta(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_derive_eval_expr_using_meta(m, &stx)
     }
@@ -167,6 +182,11 @@ pub mod macro_entries {
     };
 
     /// `expandEnsureEvalTermExprInstance` (a `Macro`).
+    #[lean_obj::builtin_macro(
+        "Lean.Elab.ConfigEval.ensureEvalTermExprInstances",
+        decl = "Lean.Elab.ConfigEval.expandEnsureEvalTermExprInstance",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:40"
+    )]
     pub fn expand_ensure_eval_term_expr_instance(
         stx: Syntax,
         ctx: &Context,
@@ -336,6 +356,11 @@ pub mod def_entries {
         super::mk_eval_config_item_view(entries.get().map(|e| e.raw()))
     }
     /// `elabDefEvalConfigItemCmd` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.Elab.ConfigEval.defEvalConfigItemCmd",
+        decl = "Lean.Elab.ConfigEval.elabDefEvalConfigItemCmd",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:77"
+    )]
     pub fn elab_def_eval_config_item_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_def_eval_config_item_cmd(m, &stx)
     }
@@ -942,6 +967,11 @@ pub mod declare_entries {
     }
 
     /// `elabDeclareCoreConfigElab` (a `Macro`).
+    #[lean_obj::builtin_macro(
+        "Lean.Elab.ConfigEval.declareCoreConfigElab",
+        decl = "Lean.Elab.ConfigEval.elabDeclareCoreConfigElab",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:129"
+    )]
     pub fn elab_declare_core_config_elab(
         stx: Syntax,
         ctx: &Context,
@@ -950,6 +980,11 @@ pub mod declare_entries {
         run(stx, ctx, st, super::elab_declare_core_config_elab)
     }
     /// `elabDeclareTermConfigElab` (a `Macro`).
+    #[lean_obj::builtin_macro(
+        "Lean.Elab.ConfigEval.declareTermConfigElab",
+        decl = "Lean.Elab.ConfigEval.elabDeclareTermConfigElab",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:144"
+    )]
     pub fn elab_declare_term_config_elab(
         stx: Syntax,
         ctx: &Context,
@@ -958,6 +993,11 @@ pub mod declare_entries {
         run(stx, ctx, st, super::elab_declare_term_config_elab)
     }
     /// `elabDeclareTacticConfig` (a `Macro`).
+    #[lean_obj::builtin_macro(
+        "Lean.Elab.ConfigEval.declareTacticConfig",
+        decl = "Lean.Elab.ConfigEval.elabDeclareTacticConfig",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:159"
+    )]
     pub fn elab_declare_tactic_config(
         stx: Syntax,
         ctx: &Context,
@@ -966,6 +1006,11 @@ pub mod declare_entries {
         run(stx, ctx, st, super::elab_declare_tactic_config)
     }
     /// `elabDeclareCommandConfig` (a `Macro`).
+    #[lean_obj::builtin_macro(
+        "Lean.Elab.ConfigEval.declareCommandConfig",
+        decl = "Lean.Elab.ConfigEval.elabDeclareCommandConfig",
+        lean_src = "Lean/Elab/ConfigEval/Builtins.lean:174"
+    )]
     pub fn elab_declare_command_config(
         stx: Syntax,
         ctx: &Context,

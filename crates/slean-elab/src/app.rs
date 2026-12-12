@@ -2252,6 +2252,13 @@ pub fn annotate_if_rec(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result<Expr> 
 }
 
 /// `elabApp`: `f args` (with named arguments and `..`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.app",
+    decl = "Lean.Elab.Term.elabApp",
+    lean_src = "Lean/Elab/App.lean:1492",
+    range = "1492:25-1495:90",
+    selection = "1492:29-1492:36"
+)]
 pub fn elab_app(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_types::{BoxedApi, ProdApi};
     let r = crate::arg::expand_app(m.inner_mut(), &stx)?;
@@ -2290,11 +2297,25 @@ pub fn elab_atom(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
 }
 
 /// `elabIdent` (`elabAtom`).
+#[lean_obj::builtin_term_elab(
+    "ident",
+    decl = "Lean.Elab.Term.elabIdent",
+    lean_src = "Lean/Elab/App.lean:1500",
+    range = "1500:27-1500:63",
+    selection = "1500:31-1500:40"
+)]
 pub fn elab_ident(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_atom(m, stx, expected_type_q)
 }
 
 /// `elabNamedPattern` (`elabAtom`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.namedPattern",
+    decl = "Lean.Elab.Term.elabNamedPattern",
+    lean_src = "Lean/Elab/App.lean:1501",
+    range = "1501:34-1501:77",
+    selection = "1501:38-1501:54"
+)]
 pub fn elab_named_pattern(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2304,6 +2325,13 @@ pub fn elab_named_pattern(
 }
 
 /// `elabDotIdent` (`elabAtom`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.dotIdent",
+    decl = "Lean.Elab.Term.elabDotIdent",
+    lean_src = "Lean/Elab/App.lean:1502",
+    range = "1502:30-1502:69",
+    selection = "1502:34-1502:46"
+)]
 pub fn elab_dot_ident(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2313,6 +2341,13 @@ pub fn elab_dot_ident(
 }
 
 /// `elabExplicitUniv` (`elabAtom`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.explicitUniv",
+    decl = "Lean.Elab.Term.elabExplicitUniv",
+    lean_src = "Lean/Elab/App.lean:1503",
+    range = "1503:34-1503:77",
+    selection = "1503:38-1503:54"
+)]
 pub fn elab_explicit_univ(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2322,11 +2357,25 @@ pub fn elab_explicit_univ(
 }
 
 /// `elabChoice` (`elabAtom`).
+#[lean_obj::builtin_term_elab(
+    "choice",
+    decl = "Lean.Elab.Term.elabChoice",
+    lean_src = "Lean/Elab/App.lean:1519",
+    range = "1519:28-1519:65",
+    selection = "1519:32-1519:42"
+)]
 pub fn elab_choice(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_atom(m, stx, expected_type_q)
 }
 
 /// `elabProj` (`elabAtom`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.proj",
+    decl = "Lean.Elab.Term.elabProj",
+    lean_src = "Lean/Elab/App.lean:1520",
+    range = "1520:26-1520:61",
+    selection = "1520:30-1520:38"
+)]
 pub fn elab_proj(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_atom(m, stx, expected_type_q)
 }
@@ -3214,6 +3263,13 @@ pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Ob
 
 /// `elabExplicit`: `@f`: an identifier, projection or dotted identifier elaborated as an atom
 /// (with explicit arguments); any other term elaborated without implicit lambdas.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.explicit",
+    decl = "Lean.Elab.Term.elabExplicit",
+    lean_src = "Lean/Elab/App.lean:1511",
+    range = "1511:30-1517:50",
+    selection = "1511:34-1511:46"
+)]
 pub fn elab_explicit(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -4494,6 +4550,13 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
 
 /// `elabPipeProj`: `e |>.f args` is `elabAppAux` of the field access `e |>.f` (positioned from
 /// `e` to `f`) applied to `args`, under a universe-constraint checkpoint.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.pipeProj",
+    decl = "Lean.Elab.Term.elabPipeProj",
+    lean_src = "Lean/Elab/App.lean:1504",
+    range = "1504:30-1509:34",
+    selection = "1504:34-1504:46"
+)]
 pub fn elab_pipe_proj(
     m: &mut TermM<'_>,
     stx: lean_types::init::prelude::Syntax,

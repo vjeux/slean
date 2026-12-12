@@ -621,6 +621,13 @@ pub mod gen_entries {
     }
 
     /// `expandMatchExpr` (a `Macro`).
+    #[lean_obj::builtin_macro(
+        "Lean.Parser.Term.matchExpr",
+        decl = "Lean.Elab.Term.expandMatchExpr",
+        lean_src = "Lean/Elab/MatchExpr.lean:203",
+        range = "203:44-207:31",
+        selection = "203:48-203:63"
+    )]
     pub fn expand_match_expr(
         stx: Syntax,
         ctx: &Context,
@@ -632,6 +639,13 @@ pub mod gen_entries {
     }
 
     /// `expandLetExpr` (a `Macro`).
+    #[lean_obj::builtin_macro(
+        "Lean.Parser.Term.letExpr",
+        decl = "Lean.Elab.Term.expandLetExpr",
+        lean_src = "Lean/Elab/MatchExpr.lean:209",
+        range = "209:42-215:31",
+        selection = "209:46-209:59"
+    )]
     pub fn expand_let_expr(
         stx: Syntax,
         ctx: &Context,
