@@ -109,6 +109,7 @@ Lean.Meta.isBackwardRflProof = simp_theorems::exports::is_backward_rfl_proof
 _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isRflProofCore = simp_theorems::exports::is_rfl_proof_core
 _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isPerm = simp_theorems::exports::is_perm
 _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.preprocess.go = simp_theorems::exports::preprocess_go_e
+_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.preprocess = simp_theorems::exports::preprocess_e
 Lean.Meta.instBEqSimpTheorem._lam_0 = simp_theorems::exports::inst_beq_simp_theorem_lam_0
 # SimpTheorems' startup code (compiler-ir, for elaborator core): the option initFns and simpExtensionMapRef's
 _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.838478111._hygCtx._hyg.4 = simp_theorems_startup::init_fn_backward_dsimp_use_def_eq_attr

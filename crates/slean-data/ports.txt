@@ -3392,6 +3392,9 @@ _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkFreshBinderName =
 _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getInScope = vocab::mk_binding::helpers::get_in_scope_entry
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.withFreshCache
 _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp = vocab::mk_binding::helpers::mk_mvar_app_entry
+_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.visit = vocab::mk_binding::helpers::visit_entry
+_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elimApp = vocab::mk_binding::helpers::elim_app_entry
+_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType = vocab::mk_binding::helpers::mk_aux_mvar_type_entry
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.elimMVarDeps
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.revert
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.abstractRange
