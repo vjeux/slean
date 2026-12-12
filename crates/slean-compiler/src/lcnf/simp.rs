@@ -43,6 +43,7 @@ use slean_core::rt::core_m::CoreOps;
 
 pub mod default_alt;
 pub mod discr_m;
+pub mod fun_decl_info;
 pub mod inline_candidate;
 pub mod inline_proj;
 pub(crate) mod jp_cases;
