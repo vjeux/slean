@@ -1,0 +1,6 @@
+{"module": "Lean.Util.FindExpr", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Util.FindExpr","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Util_FindExpr"},
+{"boxed":"l_Lean_Expr_occurs___boxed","by_library":{"Lean":8,"Mathlib":7},"decl":"Lean.Expr.occurs","form":"call","modules":9,"references":15,"symbol":"l_Lean_Expr_occurs"},
+{"boxed":null,"by_library":{"Aesop":1,"Lean":44,"Mathlib":7},"decl":"Lean.Expr.findImpl?","form":"extern","modules":41,"references":52,"symbol":"lean_find_expr"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Expr.findExtImpl?","form":"extern","modules":3,"references":3,"symbol":"lean_find_ext_expr"}
+]}

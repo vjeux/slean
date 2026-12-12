@@ -1,0 +1,11 @@
+# Tests deferred until heartbeat parity (spec 001 FR5 and DEC-6, spec 004 FR11): heartbeat
+# parity waits until after the port, so a test whose only difference from the reference is a
+# heartbeat count (a timeout reached at another count, a `count_heartbeats` figure) does not
+# block any gate. The oracle reports each listed item as declined, "deferred: heartbeat", while
+# its difference involves heartbeats or a timeout; a listed item that fails for another reason
+# still fails, and one that passes is reported for removal.
+#
+# One item per line: `<corpus> <item id>  # why`, for example
+#   lean-tests tests/elab/someTest.lean  # times out at 199,996 heartbeats instead of 200,000
+lean-tests tests/elab/3554.lean  # with every port on, slean reaches maxRecDepth before 100,000 heartbeats (it times out at 60,000 and 80,000 as the reference does): ports allocate less than the compiled originals
+lean-tests tests/elab/try_heartbeats.lean  # only heartbeat counts and timing change the outcome: slean's first exact? charges ~690,000 heartbeats where the reference charges ~1,336,000 (ports allocate less), and with the lazy discrimination tree growing in place (spec 027 FR8) its import tree is built and cached before try? at 100 heartbeats gives up, so try? at 500 finds exact customGoalHolds through the cached tree first; the reference's exact? exceeds 500 there and falls through to the user suggestions

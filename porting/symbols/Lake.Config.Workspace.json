@@ -1,0 +1,17 @@
+{"module": "Lake.Config.Workspace", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Config.Workspace","form":"init","modules":4,"references":4,"symbol":"initialize_Lake_Config_Workspace"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Workspace.augmentedEnvVars","form":"closure","modules":3,"references":3,"symbol":"l_Lake_Workspace_augmentedEnvVars"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Workspace.augmentedLeanPath._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_Workspace_augmentedLeanPath___boxed"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Workspace.augmentedLeanSrcPath._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_Workspace_augmentedLeanSrcPath___boxed"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Workspace.augmentedSharedLibPath","form":"closure","modules":1,"references":1,"symbol":"l_Lake_Workspace_augmentedSharedLibPath"},
+{"boxed":"l_Lake_Workspace_findExternLib_x3f___boxed","by_library":{"Lake":1},"decl":"Lake.Workspace.findExternLib?","form":"call","modules":1,"references":1,"symbol":"l_Lake_Workspace_findExternLib_x3f"},
+{"boxed":"l_Lake_Workspace_findLeanExe_x3f___boxed","by_library":{"Lake":2},"decl":"Lake.Workspace.findLeanExe?","form":"call","modules":2,"references":2,"symbol":"l_Lake_Workspace_findLeanExe_x3f"},
+{"boxed":"l_Lake_Workspace_findLeanLib_x3f___boxed","by_library":{"Lake":1},"decl":"Lake.Workspace.findLeanLib?","form":"call","modules":1,"references":1,"symbol":"l_Lake_Workspace_findLeanLib_x3f"},
+{"boxed":"l_Lake_Workspace_findModuleBySrc_x3f___boxed","by_library":{"Lake":3},"decl":"Lake.Workspace.findModuleBySrc?","form":"call","modules":2,"references":3,"symbol":"l_Lake_Workspace_findModuleBySrc_x3f"},
+{"boxed":"l_Lake_Workspace_findModule_x3f___boxed","by_library":{"Lake":5},"decl":"Lake.Workspace.findModule?","form":"call","modules":3,"references":5,"symbol":"l_Lake_Workspace_findModule_x3f"},
+{"boxed":"l_Lake_Workspace_findModules___boxed","by_library":{"Lake":2},"decl":"Lake.Workspace.findModules","form":"call","modules":2,"references":2,"symbol":"l_Lake_Workspace_findModules"},
+{"boxed":"l_Lake_Workspace_leanPath___boxed","by_library":{"Lake":2},"decl":"Lake.Workspace.leanPath","form":"call","modules":1,"references":2,"symbol":"l_Lake_Workspace_leanPath"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Workspace.leanPath._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_Workspace_leanPath___boxed"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Workspace.leanSrcPath._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_Workspace_leanSrcPath___boxed"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Workspace.sharedLibPath._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_Workspace_sharedLibPath___boxed"}
+]}

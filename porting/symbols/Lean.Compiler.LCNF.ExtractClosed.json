@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.ExtractClosed", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.ExtractClosed","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_ExtractClosed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.extractClosed","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_extractClosed"}
+]}

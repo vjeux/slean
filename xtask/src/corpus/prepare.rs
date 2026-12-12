@@ -1,0 +1,734 @@
+//! Fetching and preparing packages, and building one side (spec 041 FR2).
+
+use super::compare::{self, NormalizedLog, Stamp};
+use super::manifest::Package;
+use serde::{Deserialize, Serialize};
+use slean_oracle::process::{self, Exit, Spec, Usage};
+use slean_oracle::toolchain::{self, Reference};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Bumped when what a prepared tree holds changes.
+pub const PREPARE_VERSION: u64 = 1;
+
+/// Copies `src` to `dest` (which must not exist) copy-on-write where the file system can
+/// (`cp --reflink=auto`: btrfs and XFS share the blocks until either side writes).
+pub fn cow_copy(src: &Path, dest: &Path) -> Result<(), String> {
+    if let Some(p) = dest.parent() {
+        std::fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
+    let o = std::process::Command::new("cp")
+        .arg("-a")
+        .arg("--reflink=auto")
+        .arg(src)
+        .arg(dest)
+        .output()
+        .map_err(|e| format!("cp: {e}"))?;
+    if !o.status.success() {
+        return Err(format!(
+            "cp -a {} {}: {}",
+            src.display(),
+            dest.display(),
+            String::from_utf8_lossy(&o.stderr).trim()
+        ));
+    }
+    Ok(())
+}
+
+pub fn remove(p: &Path) -> Result<(), String> {
+    slean_oracle::fetch::remove_tree(p)
+}
+
+/// The checkout of `pkg` at its commit under `<cache>/src` (fetched alone, without history;
+/// submodules too), made once.
+pub fn fetch(pkg: &Package, cache: &Path, logs: &Path) -> Result<PathBuf, String> {
+    let key = format!(
+        "{}@{}",
+        super::manifest::sanitize(&pkg.name),
+        &pkg.rev[..12]
+    );
+    let dest = cache.join("src").join(&key);
+    let marker = cache.join("src").join(format!("{key}.rev"));
+    if dest.is_dir() && std::fs::read_to_string(&marker).is_ok_and(|s| s.trim() == pkg.rev) {
+        return Ok(dest);
+    }
+    let tmp = cache.join("src").join(format!("{key}.tmp"));
+    remove(&tmp)?;
+    remove(&dest)?;
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::create_dir_all(logs).map_err(|e| e.to_string())?;
+    let log = logs.join("fetch.log");
+    let git = |args: &[&str]| {
+        process::run_checked(
+            &Spec::new("git", &tmp)
+                .args(args)
+                .timeout(Duration::from_secs(1800)),
+            &log,
+            &format!("git {}", args.join(" ")),
+        )
+    };
+    git(&["init", "--quiet"])?;
+    git(&["remote", "add", "origin", &pkg.url])?;
+    git(&["fetch", "--quiet", "--depth", "1", "origin", &pkg.rev])?;
+    git(&["checkout", "--quiet", "--detach", "FETCH_HEAD"])?;
+    if tmp.join(".gitmodules").is_file() {
+        git(&[
+            "submodule",
+            "update",
+            "--quiet",
+            "--init",
+            "--recursive",
+            "--depth",
+            "1",
+        ])?;
+    }
+    std::fs::rename(&tmp, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+    std::fs::write(&marker, &pkg.rev).map_err(|e| e.to_string())?;
+    Ok(dest)
+}
+
+/// A package ready to build: its prepared tree and what it holds.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Prepared {
+    pub base: PathBuf,
+    /// The workspace inside it (the subdirectory, when the package names one).
+    pub workspace_rel: String,
+    /// The dependencies Lake resolved (`name rev`), from the workspace's manifest.
+    pub dependencies: Vec<String>,
+    /// Whether Mathlib's cache was fetched.
+    pub mathlib_cache: bool,
+    /// Files of slice modules removed.
+    pub removed: usize,
+    /// The workspace's own `lean-toolchain` (both sides build with v4.36.0 whatever it says).
+    #[serde(default)]
+    pub lean_toolchain: String,
+    /// The Mathlib revision the workspace pinned when it was moved to Mathlib v4.36.0 (FR12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mathlib_retargeted_from: Option<String>,
+}
+
+/// The dependencies a workspace's `lake-manifest.json` lists (`name rev`).
+pub fn manifest_dependencies(ws: &Path) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(ws.join("lake-manifest.json")) else {
+        return vec![];
+    };
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    v["packages"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .map(|p| {
+                    format!(
+                        "{} {}",
+                        p["name"].as_str().unwrap_or("?"),
+                        p["rev"].as_str().unwrap_or("-")
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Whether a workspace is Mathlib or depends on it (its manifest's name or packages).
+pub fn needs_mathlib_cache(ws: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(ws.join("lake-manifest.json")) else {
+        return false;
+    };
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    v["name"].as_str() == Some("mathlib")
+        || v["packages"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|p| p["name"].as_str() == Some("mathlib")))
+}
+
+/// Mathlib's v4.36.0 tag, the revision whose cache Lean v4.36.0 builds can use.
+pub const MATHLIB_V436: &str = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";
+
+/// The Mathlib revision a workspace's `lake-manifest.json` pins, if it depends on Mathlib.
+pub fn mathlib_pin(ws: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(ws.join("lake-manifest.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    v["packages"]
+        .as_array()?
+        .iter()
+        .find(|p| p["name"].as_str() == Some("mathlib"))
+        .and_then(|p| p["rev"].as_str())
+        .map(str::to_string)
+}
+
+/// Moves a workspace to Mathlib v4.36.0 (FR12): every entry of its `lake-manifest.json` that
+/// Mathlib v4.36.0's manifest (`reference`) also lists, Mathlib's own included, takes that
+/// manifest's revision, and the dependencies it lists that the workspace's lacks are added as
+/// inherited entries. The workspace's own sources are untouched.
+pub fn retarget_mathlib(ws: &Path, reference: &Path) -> Result<(), String> {
+    let path = ws.join("lake-manifest.json");
+    let read = |p: &Path| -> Result<serde_json::Value, String> {
+        let t = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        serde_json::from_str(&t).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    let mut m = read(&path)?;
+    let r = read(reference)?;
+    let theirs: Vec<serde_json::Value> = r["packages"].as_array().cloned().unwrap_or_default();
+    let pkgs = m["packages"]
+        .as_array_mut()
+        .ok_or("lake-manifest.json: no packages")?;
+    for p in pkgs.iter_mut() {
+        let name = p["name"].as_str().unwrap_or("").to_string();
+        if name == "mathlib" {
+            p["rev"] = serde_json::Value::String(MATHLIB_V436.into());
+        } else if let Some(t) = theirs.iter().find(|t| t["name"].as_str() == Some(&name)) {
+            p["rev"] = t["rev"].clone();
+        }
+    }
+    for t in &theirs {
+        if !pkgs.iter().any(|p| p["name"] == t["name"]) {
+            let mut e = t.clone();
+            e["inherited"] = serde_json::Value::Bool(true);
+            pkgs.push(e);
+        }
+    }
+    let text = serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text + "\n").map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Removes Lake's compiled configurations (`.lake/lakefile.olean` and the files beside it) of
+/// the workspace and its packages, so that each side elaborates them itself. Returns how many.
+pub fn remove_compiled_configs(tree: &Path) -> Result<usize, String> {
+    let mut n = 0;
+    for (rel, _) in compare::listing(tree)? {
+        let p = Path::new(&rel);
+        let in_lake_dir = p
+            .parent()
+            .and_then(|d| d.file_name())
+            .is_some_and(|d| d == ".lake");
+        let name = p.file_name().unwrap_or_default().to_string_lossy();
+        if in_lake_dir && name.starts_with("lakefile.") {
+            std::fs::remove_file(tree.join(&rel)).map_err(|e| format!("{rel}: {e}"))?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+/// Removes the built outputs of `module` (every `<path>.*` under `lib/lean` and `ir` of each
+/// build directory of the workspace and its packages). Returns how many files.
+pub fn remove_module_outputs(ws: &Path, module: &str) -> Result<usize, String> {
+    let rel = module.replace('.', "/");
+    let (dir_rel, stem) = match rel.rsplit_once('/') {
+        Some((d, s)) => (d.to_string(), s.to_string()),
+        None => (String::new(), rel.clone()),
+    };
+    let mut builds = vec![ws.join(".lake").join("build")];
+    if let Ok(rd) = std::fs::read_dir(ws.join(".lake").join("packages")) {
+        for e in rd.flatten() {
+            builds.push(e.path().join(".lake").join("build"));
+        }
+    }
+    let prefix = format!("{stem}.");
+    let mut n = 0;
+    for b in builds {
+        for sub in ["lib/lean", "ir"] {
+            let dir = b.join(sub).join(&dir_rel);
+            let Ok(rd) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if name.starts_with(&prefix) && e.path().is_file() {
+                    std::fs::remove_file(e.path()).map_err(|e| e.to_string())?;
+                    n += 1;
+                }
+            }
+        }
+    }
+    Ok(n)
+}
+
+/// The environment of a build on either side (FR2): the oracle's clean environment, the side's
+/// toolchain first on `PATH`, `jobs` worker threads, a fresh cache home, the package's own
+/// variables, and `own` (slean's switches) padded to the same count on both sides.
+#[allow(clippy::too_many_arguments)]
+pub fn build_spec(
+    program: &Path,
+    args: &[String],
+    cwd: &Path,
+    toolchain_bin: &Path,
+    jobs: usize,
+    cache_home: &Path,
+    pkg_env: &[(String, String)],
+    own: &[(String, String)],
+    cpus: Option<&str>,
+    timeout: Duration,
+) -> Spec {
+    let mut spec = match cpus {
+        Some(c) => Spec::new("taskset", cwd)
+            .args(["-c", c])
+            .arg(program)
+            .args(args),
+        None => Spec::new(program, cwd).args(args),
+    };
+    spec = toolchain::clean_env(spec);
+    let mut path = std::ffi::OsString::from(toolchain_bin);
+    if let Some(p) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(p);
+    }
+    spec = spec
+        .env("PATH", path)
+        .env("LEAN_NUM_THREADS", jobs.to_string())
+        .env("XDG_CACHE_HOME", cache_home)
+        .timeout(timeout);
+    for (k, v) in pkg_env {
+        spec = spec.env(k, v);
+    }
+    for (k, v) in own {
+        spec = spec.env(k, v);
+    }
+    for i in own.len()..own.len() + slean_oracle::slean::padding_slots(own.len()) {
+        spec = spec.env(format!("SLEAN_PAD_{i}"), "0");
+    }
+    spec
+}
+
+/// Prepares `pkg` once (FR2) with the reference's Lake: a copy of the checkout, dependencies
+/// resolved (`lake env true`), Mathlib's cache fetched when Mathlib is a dependency, the slice's
+/// module outputs removed, and Lake's compiled configurations removed.
+pub fn prepare(
+    pkg: &Package,
+    cache: &Path,
+    reference: &Reference,
+    logs: &Path,
+) -> Result<Prepared, String> {
+    let src = fetch(pkg, cache, logs)?;
+    let key = pkg.key();
+    // A workspace on another Mathlib is moved to Mathlib v4.36.0 (FR12): its cache matches the
+    // toolchain both sides build with, where another revision's would rebuild Mathlib.
+    let retarget =
+        mathlib_pin(&src.join(pkg.subdir.as_deref().unwrap_or(""))).filter(|r| r != MATHLIB_V436);
+    let base = cache.join("base").join(&key);
+    let marker = cache.join("base").join(format!("{key}.prepared.json"));
+    let mut k = slean_oracle::hash::KeyBuilder::new("corpus-prepare");
+    k.u64(PREPARE_VERSION)
+        .str(&reference.githash)
+        .str(&pkg.url)
+        .str(&pkg.rev)
+        .str(pkg.subdir.as_deref().unwrap_or(""))
+        .str(&pkg.rebuild.join("\n"))
+        .str(&pkg.env.join("\n"));
+    if let Some(r) = &retarget {
+        k.str("retarget-mathlib").str(r).str(MATHLIB_V436);
+    }
+    let want = k.finish().hex();
+    if base.is_dir()
+        && let Ok(text) = std::fs::read_to_string(&marker)
+        && let Ok((have, p)) = serde_json::from_str::<(String, Prepared)>(&text)
+        && have == want
+    {
+        return Ok(p);
+    }
+    remove(&marker)?;
+    remove(&base)?;
+    cow_copy(&src, &base)?;
+    let workspace_rel = pkg.subdir.clone().unwrap_or_default();
+    let ws = base.join(&workspace_rel);
+    if !ws.join("lakefile.lean").is_file() && !ws.join("lakefile.toml").is_file() {
+        return Err(format!(
+            "no lakefile.lean or lakefile.toml in {}",
+            ws.display()
+        ));
+    }
+    std::fs::create_dir_all(logs).map_err(|e| e.to_string())?;
+    if retarget.is_some() {
+        let mathlib = Package {
+            name: "leanprover-community/mathlib4".into(),
+            url: "https://github.com/leanprover-community/mathlib4".into(),
+            rev: MATHLIB_V436.into(),
+            ..Default::default()
+        };
+        let reference_manifest = fetch(&mathlib, cache, logs)?.join("lake-manifest.json");
+        retarget_mathlib(&ws, &reference_manifest)?;
+    }
+    let env = pkg.env_pairs()?;
+    let run = |args: &[&str], log: &str, extra: &[(&str, String)], secs: u64| {
+        let mut spec = reference
+            .spec("lake", &ws)
+            .args(args)
+            .timeout(Duration::from_secs(secs));
+        for (k, v) in &env {
+            spec = spec.env(k, v);
+        }
+        for (k, v) in extra {
+            spec = spec.env(k, v);
+        }
+        process::run_checked(&spec, &logs.join(log), &format!("lake {}", args.join(" ")))
+    };
+    run(&["env", "true"], "prepare-deps.log", &[], 3600)?;
+    let mathlib_cache = needs_mathlib_cache(&ws);
+    if mathlib_cache {
+        let dir = cache.join("mathlib-cache");
+        run(
+            &["exe", "cache", "get"],
+            "prepare-mathlib-cache.log",
+            &[("MATHLIB_CACHE_DIR", dir.to_string_lossy().to_string())],
+            7200,
+        )?;
+    }
+    let mut removed = 0;
+    for m in &pkg.rebuild {
+        let n = remove_module_outputs(&ws, m)?;
+        if n == 0 {
+            return Err(format!(
+                "{m}: no built outputs to remove (not a module of the workspace?)"
+            ));
+        }
+        removed += n;
+    }
+    remove_compiled_configs(&base)?;
+    let p = Prepared {
+        base: base.clone(),
+        workspace_rel,
+        dependencies: manifest_dependencies(&ws),
+        mathlib_cache,
+        removed,
+        lean_toolchain: std::fs::read_to_string(ws.join("lean-toolchain"))
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default(),
+        mathlib_retargeted_from: retarget,
+    };
+    std::fs::write(&marker, serde_json::to_string(&(want, &p)).unwrap())
+        .map_err(|e| e.to_string())?;
+    Ok(p)
+}
+
+/// One side's build.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SideRun {
+    pub exit: Exit,
+    pub usage: Usage,
+    pub log: NormalizedLog,
+    /// Every file the build created, restamped or deleted, with its content hash.
+    pub outputs: BTreeMap<String, String>,
+    /// slean's `lake`: its `SLEAN_LAKE_NATIVE_LOG` lines (`native: …`, `delegated (why): …`).
+    #[serde(default)]
+    pub lake_path: Vec<String>,
+    /// The no-op rebuild that followed a successful build (FR9).
+    #[serde(default)]
+    pub noop: Option<NoopRun>,
+    /// Where the build's tree was kept, if it was.
+    #[serde(default)]
+    pub tree: Option<PathBuf>,
+    /// Where its stdout and stderr are.
+    pub stdout: PathBuf,
+    pub stderr: PathBuf,
+    /// Seconds since the epoch when it started.
+    pub started_unix: u64,
+}
+
+/// A no-op rebuild: `lake build` again in the built tree (FR9).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct NoopRun {
+    pub exit: Exit,
+    pub usage: Usage,
+    /// The job count Lake reported.
+    pub jobs: Option<u64>,
+    /// Files it created, restamped or deleted (a no-op rebuild writes nothing).
+    pub changed: Vec<String>,
+    /// slean's `lake`: how it ran this rebuild (`native: …`, `delegated (why): …`).
+    #[serde(default)]
+    pub lake_path: Vec<String>,
+}
+
+/// What a build needs besides the package.
+pub struct BuildSetup<'a> {
+    pub cache: &'a Path,
+    /// The side's toolchain directory (holding `bin/lake`).
+    pub toolchain: &'a Path,
+    pub side: &'a str,
+    pub jobs: usize,
+    pub cpus: Option<&'a str>,
+    pub own_env: Vec<(String, String)>,
+    pub timeout: Duration,
+    /// Where the logs go.
+    pub logs: &'a Path,
+    pub round: usize,
+}
+
+/// Builds `pkg` from its prepared tree on one side, in `<cache>/work/<key>` (the same path for
+/// both sides), and moves the tree to `<cache>/trees/<key>/<side>-<round>` afterwards.
+pub fn build_side(
+    pkg: &Package,
+    prepared: &Prepared,
+    base_listing: &BTreeMap<String, Stamp>,
+    b: &BuildSetup,
+) -> Result<SideRun, String> {
+    let key = pkg.key();
+    let work = b.cache.join("work").join(&key);
+    remove(&work)?;
+    cow_copy(&prepared.base, &work)?;
+    let ws = work.join(&prepared.workspace_rel);
+    // DEC-1: each side's toolchain is copied to the same path (per runner, so that concurrent
+    // runs do not share it), so what a build embeds of the toolchain's path is the same on both
+    // sides: lean.h's assertion strings in C objects, response files, traces.
+    let run = std::process::id().to_string();
+    let tc = b.cache.join("toolchain").join(&run);
+    remove(&tc)?;
+    std::fs::create_dir_all(b.cache.join("toolchain")).map_err(|e| e.to_string())?;
+    cow_copy(b.toolchain, &tc)?;
+    let cache_home = b.cache.join("cache-home").join(format!("{run}-{}", b.side));
+    remove(&cache_home)?;
+    std::fs::create_dir_all(&cache_home).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(b.logs).map_err(|e| e.to_string())?;
+    let native_log = b.logs.join(format!("{}-{}.lake-path.log", b.side, b.round));
+    let _ = std::fs::remove_file(&native_log);
+    let mut own = b.own_env.clone();
+    if b.side == "slean" {
+        own.push((
+            "SLEAN_LAKE_NATIVE_LOG".into(),
+            native_log.to_string_lossy().to_string(),
+        ));
+    }
+    let mut args = vec!["build".to_string()];
+    args.extend(pkg.targets.iter().cloned());
+    let spec = build_spec(
+        &tc.join("bin").join("lake"),
+        &args,
+        &ws,
+        &tc.join("bin"),
+        b.jobs,
+        &cache_home,
+        &pkg.env_pairs()?,
+        &own,
+        b.cpus,
+        b.timeout,
+    );
+    let stdout = b.logs.join(format!("{}-{}.stdout", b.side, b.round));
+    let stderr = b.logs.join(format!("{}-{}.stderr", b.side, b.round));
+    let started_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let o = process::run_split(&spec, &stdout, &stderr)?;
+    let reps = replacements(&tc, &work);
+    let outputs = compare::outputs(base_listing, &work, &reps)?;
+    let text = format!(
+        "{}\n{}",
+        std::fs::read_to_string(&stdout).unwrap_or_default(),
+        std::fs::read_to_string(&stderr).unwrap_or_default()
+    );
+    let log = compare::normalize_log(&text, &reps);
+    let read_lake_path = || -> Vec<String> {
+        std::fs::read_to_string(&native_log)
+            .map(|t| t.lines().map(|l| compare::replace_all(l, &reps)).collect())
+            .unwrap_or_default()
+    };
+    let lake_path = read_lake_path();
+    // FR9: a successful build is followed by a no-op rebuild in the same tree, which measures what
+    // Lake itself costs (loading, planning, checking every trace) and must write nothing.
+    let noop = if o.exit == Exit::Code(0) {
+        let before = compare::listing(&work)?;
+        let nout = b.logs.join(format!("{}-{}.noop.stdout", b.side, b.round));
+        let nerr = b.logs.join(format!("{}-{}.noop.stderr", b.side, b.round));
+        let n = process::run_split(&spec, &nout, &nerr)?;
+        let after = compare::listing(&work)?;
+        let mut changed: Vec<String> = after
+            .iter()
+            .filter(|(k, v)| before.get(*k) != Some(*v))
+            .map(|(k, _)| k.clone())
+            .chain(before.keys().filter(|k| !after.contains_key(*k)).cloned())
+            .collect();
+        changed.sort();
+        let ntext = format!(
+            "{}\n{}",
+            std::fs::read_to_string(&nout).unwrap_or_default(),
+            std::fs::read_to_string(&nerr).unwrap_or_default()
+        );
+        Some(NoopRun {
+            exit: n.exit,
+            usage: n.usage,
+            jobs: compare::normalize_log(&ntext, &reps).jobs,
+            changed,
+            lake_path: read_lake_path().into_iter().skip(lake_path.len()).collect(),
+        })
+    } else {
+        None
+    };
+    let tree = b
+        .cache
+        .join("trees")
+        .join(&key)
+        .join(format!("{}-{}", b.side, b.round));
+    remove(&tree)?;
+    std::fs::create_dir_all(tree.parent().unwrap()).map_err(|e| e.to_string())?;
+    std::fs::rename(&work, &tree).map_err(|e| format!("{}: {e}", tree.display()))?;
+    remove(&cache_home)?;
+    remove(&tc)?;
+    Ok(SideRun {
+        exit: o.exit,
+        usage: o.usage,
+        log,
+        outputs,
+        lake_path,
+        noop,
+        tree: Some(tree),
+        stdout,
+        stderr,
+        started_unix,
+    })
+}
+
+/// The paths normalized in a side's logs and outputs: its toolchain directory (as given and
+/// canonical) and the build tree.
+pub fn replacements(toolchain: &Path, work: &Path) -> Vec<(String, String)> {
+    let mut v = vec![(
+        toolchain.to_string_lossy().to_string(),
+        "<toolchain>".to_string(),
+    )];
+    if let Ok(c) = toolchain.canonicalize() {
+        v.push((c.to_string_lossy().to_string(), "<toolchain>".to_string()));
+    }
+    v.push((work.to_string_lossy().to_string(), "<work>".to_string()));
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 041 FR2: both sides get the same number of variables of their own (slean's
+    /// switches padded), the side's toolchain first on PATH, and the worker-thread count.
+    #[test]
+    fn both_sides_build_in_the_same_environment() {
+        let t = Duration::from_secs(1);
+        let own = vec![("SLEAN_X".to_string(), "1".to_string())];
+        let env = vec![("CI".to_string(), "1".to_string())];
+        let r = build_spec(
+            Path::new("/r/bin/lake"),
+            &["build".into()],
+            Path::new("/w"),
+            Path::new("/r/bin"),
+            12,
+            Path::new("/c"),
+            &env,
+            &[],
+            None,
+            t,
+        );
+        let s = build_spec(
+            Path::new("/s/bin/lake"),
+            &["build".into()],
+            Path::new("/w"),
+            Path::new("/s/bin"),
+            12,
+            Path::new("/c"),
+            &env,
+            &own,
+            Some("0-11"),
+            t,
+        );
+        let own_vars = |sp: &Spec| {
+            sp.env
+                .iter()
+                .filter(|(k, v)| k.to_string_lossy().starts_with("SLEAN_") && v.is_some())
+                .count()
+        };
+        assert_eq!(own_vars(&r), own_vars(&s));
+        let get = |sp: &Spec, k: &str| {
+            sp.env
+                .iter()
+                .rev()
+                .find(|(n, _)| n == k)
+                .and_then(|(_, v)| v.clone())
+                .map(|v| v.to_string_lossy().to_string())
+        };
+        assert!(get(&r, "PATH").unwrap().starts_with("/r/bin:"));
+        assert!(get(&s, "PATH").unwrap().starts_with("/s/bin:"));
+        assert_eq!(get(&s, "LEAN_NUM_THREADS").as_deref(), Some("12"));
+        assert_eq!(get(&r, "CI").as_deref(), Some("1"));
+        assert_eq!(s.program, Path::new("taskset"));
+        assert_eq!(r.program, Path::new("/r/bin/lake"));
+    }
+
+    /// spec 041 FR2: preparing removes Lake's compiled configurations and a slice's module
+    /// outputs, nothing else.
+    #[test]
+    fn preparing_removes_configs_and_slice_outputs() {
+        let d = std::env::temp_dir().join(format!("slean-corpus-prep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join(".lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Order");
+        std::fs::create_dir_all(&lib).unwrap();
+        for f in ["Basic.olean", "Basic.ilean", "Basic.trace", "BasicX.olean"] {
+            std::fs::write(lib.join(f), "x").unwrap();
+        }
+        std::fs::create_dir_all(lib.join("Basic")).unwrap();
+        std::fs::write(d.join(".lake/lakefile.olean"), "x").unwrap();
+        std::fs::write(
+            d.join(".lake/packages/mathlib/.lake/lakefile.olean.trace"),
+            "x",
+        )
+        .unwrap();
+        std::fs::write(d.join("lakefile.lean"), "x").unwrap();
+        assert_eq!(remove_module_outputs(&d, "Mathlib.Order.Basic").unwrap(), 3);
+        assert!(lib.join("BasicX.olean").is_file() && lib.join("Basic").is_dir());
+        assert_eq!(remove_compiled_configs(&d).unwrap(), 2);
+        assert!(d.join("lakefile.lean").is_file());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod retarget_tests {
+    use super::*;
+
+    /// spec 041 FR12: a workspace on another Mathlib takes Mathlib v4.36.0's revisions for
+    /// Mathlib and every dependency Mathlib's manifest lists, gains the ones it lacks, and keeps
+    /// its other dependencies.
+    #[test]
+    fn mathlib_retargeting_takes_the_v436_manifest_revisions() {
+        let d = std::env::temp_dir().join(format!("slean-retarget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("lake-manifest.json"),
+            r#"{"version":"1.1.0","packages":[
+              {"name":"mathlib","rev":"old","inputRev":"v4.20.0","type":"git"},
+              {"name":"batteries","rev":"oldb","type":"git","inherited":true},
+              {"name":"mine","rev":"m1","type":"git"}],"name":"law"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            d.join("ref.json"),
+            r#"{"version":"1.1.0","packages":[
+              {"name":"batteries","rev":"newb","type":"git"},
+              {"name":"plausible","rev":"newp","type":"git"}],"name":"mathlib"}"#,
+        )
+        .unwrap();
+        assert_eq!(mathlib_pin(&d).as_deref(), Some("old"));
+        retarget_mathlib(&d, &d.join("ref.json")).unwrap();
+        assert_eq!(mathlib_pin(&d).as_deref(), Some(MATHLIB_V436));
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(d.join("lake-manifest.json")).unwrap())
+                .unwrap();
+        let rev = |n: &str| {
+            v["packages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["name"] == n)
+                .map(|p| {
+                    (
+                        p["rev"].as_str().unwrap().to_string(),
+                        p["inherited"].clone(),
+                    )
+                })
+        };
+        assert_eq!(rev("batteries").unwrap().0, "newb");
+        assert_eq!(rev("mine").unwrap().0, "m1");
+        assert_eq!(
+            rev("plausible").unwrap(),
+            ("newp".to_string(), serde_json::Value::Bool(true))
+        );
+        assert_eq!(v["packages"][0]["inputRev"], "v4.20.0");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

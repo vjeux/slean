@@ -1,0 +1,10 @@
+{"module": "Lean.Meta.Tactic.Simp.Attr", "symbols": [
+{"boxed":null,"by_library":{"Aesop":2,"Lean":8,"Mathlib":2},"decl":"Lean.Meta.Tactic.Simp.Attr","form":"init","modules":12,"references":12,"symbol":"initialize_Lean_Meta_Tactic_Simp_Attr"},
+{"boxed":"l_Lean_Meta_Simp_Context_mkDefault___redArg___boxed","by_library":{"Batteries":1,"Lean":1,"Mathlib":2},"decl":"Lean.Meta.Simp.Context.mkDefault._redArg","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_Simp_Context_mkDefault___redArg"},
+{"boxed":"l_Lean_Meta_addDeclToUnfold___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.addDeclToUnfold","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_addDeclToUnfold"},
+{"boxed":"l_Lean_Meta_getSEvalTheorems___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.getSEvalTheorems._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getSEvalTheorems___redArg"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":5,"Mathlib":3},"decl":"Lean.Meta.getSimpTheorems._boxed","form":"closure","modules":9,"references":9,"symbol":"l_Lean_Meta_getSimpTheorems___boxed"},
+{"boxed":"l_Lean_Meta_getSimpTheorems___redArg___boxed","by_library":{"Aesop":2,"Batteries":2,"Lean":2,"Mathlib":4},"decl":"Lean.Meta.getSimpTheorems._redArg","form":"call","modules":8,"references":10,"symbol":"l_Lean_Meta_getSimpTheorems___redArg"},
+{"boxed":"l_Lean_Meta_registerSimpAttr___boxed","by_library":{"Aesop":1,"Lean":8,"Mathlib":24},"decl":"Lean.Meta.registerSimpAttr","form":"call","modules":13,"references":33,"symbol":"l_Lean_Meta_registerSimpAttr"},
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":2},"decl":"Lean.Meta.simpExtension","form":"global","modules":3,"references":6,"symbol":"l_Lean_Meta_simpExtension"}
+]}
