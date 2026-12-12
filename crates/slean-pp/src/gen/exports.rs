@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a104a6f2939870e6
+//! ports.txt fingerprint: b9fd82ecb61cf557
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -946,6 +946,25 @@ lean_obj::export! {
         boxed l_Lean_PrettyPrinter_Delaborator_withMDatasOptions___boxed;
         red_arg l_Lean_PrettyPrinter_Delaborator_withMDatasOptions___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_PrettyPrinter_Delaborator_withMDatasOptions___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_prettyprinter_delaborator_declwithsig = "Lean.PrettyPrinter.Delaborator.DeclWithSig";
+    initializers runtime_initialize_Lean_PrettyPrinter_Delaborator_DeclWithSig, meta_initialize_Lean_PrettyPrinter_Delaborator_DeclWithSig, initialize_Lean_PrettyPrinter_Delaborator_DeclWithSig;
+    imports [
+        Lean_Parser_Types: runtime_initialize_Lean_Parser_Types, initialize_Lean_Parser_Types;
+        Lean_Parser_Command: runtime_initialize_Lean_Parser_Command, initialize_Lean_Parser_Command;
+    ];
+    phases runtime [runtime_initialize_Lean_Parser_Types, runtime_initialize_Lean_Parser_Command] meta [];
+    forward [
+        l_Lean_PrettyPrinter_Delaborator_declSigWithId_formatter(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.declSigWithId.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Delaborator_declSigWithId_formatter___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.declSigWithId.formatter (boxed)
+        l_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_PrettyPrinter_Delaborator_declSigWithId];
+    scalar_globals [];
 }
 
 lean_obj::export! {
@@ -2839,5 +2858,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_parser, lean_parsercompiler, lean_parsercompiler_attribute, lean_prettyprinter, lean_prettyprinter_basic, lean_prettyprinter_delaborator, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
+    entry_points [lean_parser, lean_parsercompiler, lean_parsercompiler_attribute, lean_prettyprinter, lean_prettyprinter_basic, lean_prettyprinter_delaborator, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_declwithsig, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
 }
