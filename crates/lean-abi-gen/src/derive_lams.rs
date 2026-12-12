@@ -592,9 +592,9 @@ impl<'a> Lams<'a> {
         let mut vs = Vec::new();
         for (i, (p, a)) in params.iter().zip(args).enumerate() {
             let (pt, v) = match (&p.ty, a) {
-                (IrType::Void, _) => {
-                    return Err(format!("{c}: an IO function"));
-                }
+                // The world token: compiled code does not pass it (an IO function's C signature
+                // has no parameter for it); its `EST.Out` result is an object like any other.
+                (IrType::Void, _) => continue,
                 (IrType::Erased, _) | (_, Arg::Erased) => (
                     "lean_obj::Obj".to_string(),
                     "lean_obj::Obj::boxed(0)".to_string(),
@@ -1834,5 +1834,80 @@ mod tests {
         );
         assert!(lams.lambda_fn(&d, "h", false).is_err());
         assert!(lams.globals.is_empty() && lams.statics.is_empty());
+    }
+
+    /// spec 002 FR17: a body calling an IO function (a `void` world parameter, an `EST.Out`
+    /// result) imports it without the world token, as its C signature has none, and reads its
+    /// result through the IR's own `case` and projection: `EST.Out.ok v` (tag 0) gives `v`,
+    /// `EST.Out.error e` (tag 1) is returned as is.
+    #[test]
+    fn closure_calling_an_io_function() {
+        let io = fdecl(
+            "Lean.ioF",
+            vec![
+                p(1, true, IrType::Object),
+                p(2, false, IrType::Object),
+                p(3, false, IrType::Void),
+            ],
+            vec![],
+            Terminal::Ret(Arg::Var(2)),
+        );
+        let lookup = move |n: &Name| {
+            [io.clone()]
+                .into_iter()
+                .find(|d| matches!(d, Decl::Fdecl { name, .. } if name == n))
+        };
+        let constant = |_: &Name| true;
+        let mut lams = Lams::new(&lookup, &constant);
+        let ok = ctor("EST.Out.ok", 0, 1, 0);
+        let lam = fdecl(
+            "Lean.instInhabitedT.default._lam_0",
+            vec![
+                p(1, true, IrType::Object),
+                p(2, false, IrType::Object),
+                p(3, false, IrType::Void),
+            ],
+            vec![Instr::Vdecl(
+                4,
+                IrType::Object,
+                Expr::Fap(
+                    Name::from_dotted("Lean.ioF"),
+                    vec![Arg::Var(1), Arg::Var(2), Arg::Erased],
+                ),
+            )],
+            Terminal::Case {
+                tid: Name::from_dotted("EST.Out"),
+                x: 4,
+                x_ty: IrType::Object,
+                alts: vec![
+                    Alt::Ctor(
+                        ok.clone(),
+                        FnBody {
+                            instrs: vec![
+                                Instr::Vdecl(5, IrType::Object, Expr::Proj(0, 4)),
+                                Instr::Vdecl(6, IrType::Object, Expr::Ctor(ok, vec![Arg::Var(5)])),
+                            ],
+                            term: Terminal::Ret(Arg::Var(6)),
+                        },
+                    ),
+                    Alt::Default(FnBody {
+                        instrs: vec![],
+                        term: Terminal::Ret(Arg::Var(4)),
+                    }),
+                ],
+            },
+        );
+        let src = lams.lambda_fn(&lam, "lam_0", false).expect("translated");
+        assert!(
+            src.contains("pub fn lam_0(x_1: &lean_obj::Obj, x_2: lean_obj::Obj) -> lean_obj::Obj"),
+            "{src}"
+        );
+        assert!(src.contains("call_l_lean_iof(x_1, x_2.clone())"), "{src}");
+        assert_eq!(
+            lams.paps.get("call_l_lean_iof").map(String::as_str),
+            Some(
+                "    fn call_l_lean_iof(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = \"l_Lean_ioF\";\n"
+            )
+        );
     }
 }
