@@ -664,12 +664,22 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // column (a)'s entries, for planning an owner's remaining ports module by module.
     if args.iter().any(|a| a == "--forwards") {
         let (ported, _) = crate::remaining::port_entries(&root);
+        // A forward is `held` when its declaration has Rust code that is off (a `# pending`,
+        // `# compiled` or `# draft` entry; the finish line switches it on) and `no-rust` otherwise
+        // (the coordinator, Dec 12: the finish line's real porting work).
+        let held = held_declarations(&root);
         let mut rows = vec![];
+        let mut counts: BTreeMap<String, [usize; 2]> = BTreeMap::new();
         if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
             for d in dirs.flatten() {
                 if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
-                    for (m, s) in unported_forwards(&t, &ported) {
-                        rows.push(format!("{}\t{m}\t{s}", crate::porting::owner(&m)));
+                    for (m, s, decl) in unported_forward_declarations(&t, &ported) {
+                        let owner = crate::porting::owner(&m).to_string();
+                        let is_held =
+                            held.contains(&decl) || held.contains(base_declaration(&decl));
+                        counts.entry(owner.clone()).or_default()[usize::from(!is_held)] += 1;
+                        let state = if is_held { "held" } else { "no-rust" };
+                        rows.push(format!("{owner}\t{m}\t{s}\t{state}\t{decl}"));
                     }
                 }
             }
@@ -677,6 +687,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         rows.sort();
         for r in rows {
             println!("{r}");
+        }
+        let (h, n) = counts
+            .values()
+            .fold((0, 0), |a, c| (a.0 + c[0], a.1 + c[1]));
+        println!(
+            "# (a) forwards: {}; held (Rust written, off) {h}; no Rust code {n}",
+            h + n
+        );
+        for (o, c) in &counts {
+            println!("# {o}: held {}, no Rust code {}", c[0], c[1]);
         }
         return Ok(());
     }
@@ -786,5 +806,116 @@ mod init_written_tests {
         assert_eq!(super::count_exports(ported_fn, &none)["Lean.M"].globals, 1);
         let unported = ported_fn.replace("fn l_Lean_M_initFn(w: u8) -> u8;", "");
         assert_eq!(super::count_exports(&unported, &none)["Lean.M"].globals, 2);
+    }
+}
+
+/// Like `unported_forwards`, with each forward's declaration (its line's `// <declaration>`
+/// comment; the symbol when there is none).
+pub fn unported_forward_declarations(
+    text: &str,
+    ported: &std::collections::BTreeSet<String>,
+) -> Vec<(String, String, String)> {
+    let mut out = vec![];
+    let mut module = String::new();
+    let mut open = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(m) = t
+            .strip_prefix("module ")
+            .and_then(|r| r.split_once('"'))
+            .and_then(|(_, r)| r.split_once('"'))
+        {
+            module = m.0.to_string();
+            continue;
+        }
+        if t.starts_with("forward [") {
+            open = !t.ends_with("];");
+            continue;
+        }
+        if open {
+            if t.starts_with("];") || t == "]" {
+                open = false;
+                continue;
+            }
+            if t.contains('(') && t.contains("->") && !is_aux_of_ported(t, ported) {
+                let sym = t.split('(').next().unwrap_or_default().trim().to_string();
+                let decl = t
+                    .split_once("// ")
+                    .and_then(|(_, c)| c.split_whitespace().next())
+                    .map_or_else(|| sym.clone(), str::to_string);
+                out.push((module.clone(), sym, decl));
+            }
+            if t.ends_with("];") {
+                open = false;
+            }
+        }
+    }
+    out
+}
+
+/// A declaration without its compiler-made trailing components (`_redArg`, `_boxed`, `_lam_N`,
+/// `_closed_N`, `match_N`, `_spec_N`, …): the declaration a port entry names.
+pub fn base_declaration(d: &str) -> &str {
+    let mut end = d.len();
+    while let Some(i) = d[..end].rfind('.') {
+        let last = &d[i + 1..end];
+        let numbered = |p: &str| {
+            last.strip_prefix(p)
+                .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+        };
+        if last.starts_with('_') || numbered("match_") || numbered("proof_") {
+            end = i;
+        } else {
+            break;
+        }
+    }
+    &d[..end]
+}
+
+/// The declarations whose Rust code is off: named by a `# pending (…)`, `# compiled (…)` or
+/// `# draft (…)` entry of a crate's ports.txt.
+fn held_declarations(root: &Path) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(t) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+            continue;
+        };
+        for l in t.lines() {
+            if !(l.starts_with("# pending")
+                || l.starts_with("# compiled")
+                || l.starts_with("# draft"))
+            {
+                continue;
+            }
+            if let Some((_, e)) = l.split_once("): ")
+                && let Some((name, _)) = e.split_once(" = ")
+            {
+                out.insert(name.trim().to_string());
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod forward_state_tests {
+    /// spec 040 FR28: a forward's declaration comes from its line's comment, and its base
+    /// declaration drops the compiler's trailing components (positive control: a declaration
+    /// whose last component is ordinary stays whole).
+    #[test]
+    fn forwards_name_their_base_declarations() {
+        let text = "export! {\n    module m = \"Lean.M\";\n    forward [\n        l_Lean_M_f___redArg(O) -> O; // Lean.M.f._redArg def\n        l_Lean_M_g(O) -> O; // Lean.M.g def\n    ];\n}\n";
+        let none = std::collections::BTreeSet::new();
+        let f = super::unported_forward_declarations(text, &none);
+        assert_eq!(f[0].2, "Lean.M.f._redArg");
+        assert_eq!(super::base_declaration(&f[0].2), "Lean.M.f");
+        assert_eq!(super::base_declaration("Lean.M.g"), "Lean.M.g");
+        assert_eq!(
+            super::base_declaration("Lean.M.h.match_3._lam_2"),
+            "Lean.M.h"
+        );
     }
 }
