@@ -47,7 +47,6 @@ mod infer;
 mod value;
 mod whnf;
 
-pub use self::Supports as TermSupports;
 pub use decl::{NbeOptions, Worker, check_export_nbe, check_nbe_with_env};
 
 use hashbrown::HashTable;
@@ -112,6 +111,9 @@ pub(crate) struct Stats {
     pub frames: u64,
     pub trim_builds: u64,
     pub trim_pushes: u64,
+    /// Support queries past the node's mask, and the masks computed for them.
+    pub support_slow: u64,
+    pub support_computed: u64,
     /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
     pub new_by_tag: [u64; 11],
 }
@@ -149,6 +151,8 @@ impl Stats {
         self.frames += o.frames;
         self.trim_builds += o.trim_builds;
         self.trim_pushes += o.trim_pushes;
+        self.support_slow += o.support_slow;
+        self.support_computed += o.support_computed;
         for (a, b) in self.new_by_tag.iter_mut().zip(&o.new_by_tag) {
             *a += b;
         }
@@ -179,20 +183,6 @@ type MemoKey = (u32, u32, u32);
 
 /// Values a worker makes room for up front (its tables grow from there).
 const INITIAL_VALUES: usize = 1 << 20;
-
-/// The loose bound variables of each expression of a store, as bit masks, computed when
-/// first asked and shared by the workers of one check: bit `i` for `#i`, `u64::MAX`
-/// (unknown) when one is beyond 62, and 0 for "not computed yet" (the mask of an open
-/// term has the bit of its loose range, so it is never 0; closed terms need no entry).
-/// The table starts as zero pages, so only the entries asked for take memory.
-pub struct Supports(Vec<std::sync::atomic::AtomicU64>);
-
-impl Supports {
-    /// An empty table for the expressions of `store`.
-    pub fn new(store: &Frozen) -> Supports {
-        Supports(zeroed_atomics(store.expr_capacity() as usize))
-    }
-}
 
 /// An atomic integer with the in-memory representation of its integer type.
 trait ZeroAtomic: Sync {
@@ -336,24 +326,8 @@ impl ConstOrders {
     }
 }
 
-/// The capacity of the support memo of terms outside the shared table (local terms).
+/// Entries of the direct-mapped cache in front of the support memos ([`Vk::support`]).
 const SUPPORT_CACHE: usize = 1 << 10;
-
-/// A worker's support table: shared by the workers of a check, or its own.
-enum SupportsRef<'a> {
-    Shared(&'a Supports),
-    Own(Supports),
-}
-
-impl SupportsRef<'_> {
-    #[inline(always)]
-    fn table(&self) -> &[std::sync::atomic::AtomicU64] {
-        match self {
-            SupportsRef::Shared(s) => &s.0,
-            SupportsRef::Own(s) => &s.0,
-        }
-    }
-}
 
 /// Entries of the direct-mapped cache of trimmed environments.
 const TRIM_CACHE: usize = 1 << 13;
@@ -488,9 +462,8 @@ pub(crate) struct Vk<'a> {
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
     deq_memo: FxHashMap<(u32, u32), bool>,
-    /// The loose bound variables of terms ([`Vk::support`]): the shared table of the
-    /// store's terms, and a memo with a direct-mapped cache for terms outside it.
-    supports: SupportsRef<'a>,
+    /// The loose bound variables of the store's terms whose node does not keep them
+    /// ([`Vk::support`]), kept for the worker's life, with a direct-mapped cache in front.
     support_memo: FxHashMap<u32, u64>,
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
@@ -552,18 +525,8 @@ struct WellKnown {
 }
 
 impl<'a> Vk<'a> {
-    /// A worker with its own support table (see [`Vk::with_supports`]).
+    /// A worker for the declarations of `env`, whose terms are in `base`.
     pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a> {
-        Vk::make(base, env, SupportsRef::Own(Supports::new(base)))
-    }
-
-    /// A worker sharing the support table of `base`'s terms with the other workers of a
-    /// check.
-    pub fn with_supports(base: &'a Frozen, env: &'a Env, supports: &'a Supports) -> Vk<'a> {
-        Vk::make(base, env, SupportsRef::Shared(supports))
-    }
-
-    fn make(base: &'a Frozen, env: &'a Env, supports: SupportsRef<'a>) -> Vk<'a> {
         let mut st = base.local();
         let names = Names::new(&mut st);
         let mut vk = Vk {
@@ -602,7 +565,6 @@ impl<'a> Vk<'a> {
             infer_proj: table(infer::InferEntry::EMPTY),
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
-            supports,
             support_memo: FxHashMap::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
@@ -1275,22 +1237,15 @@ impl<'a> Vk<'a> {
         if k > 63 {
             return UNKNOWN;
         }
-        let cell = self.supports.table().get(e.0 as usize);
-        if let Some(c) = cell {
-            let m = c.load(std::sync::atomic::Ordering::Relaxed);
-            if m != 0 {
-                return m;
-            }
-        } else {
-            let slot = (e.0 as usize) & (SUPPORT_CACHE - 1);
-            let (id, m) = self.support_cache[slot];
-            if id == e.0 {
-                return m;
-            }
-            if let Some(&m) = self.support_memo.get(&e.0) {
-                self.support_cache[slot] = (e.0, m);
-                return m;
-            }
+        stat!(self.support_slow);
+        let slot = (e.0 as usize) & (SUPPORT_CACHE - 1);
+        let (id, m) = self.support_cache[slot];
+        if id == e.0 {
+            return m;
+        }
+        if let Some(&m) = self.support_memo.get(&e.0) {
+            self.support_cache[slot] = (e.0, m);
+            return m;
         }
         let or = |a: u64, b: u64| {
             if a == UNKNOWN || b == UNKNOWN {
@@ -1317,12 +1272,9 @@ impl<'a> Vk<'a> {
             ExprView::Proj(_, _, x) | ExprView::MData(_, x) => self.support(x),
             _ => 0,
         };
-        if let Some(c) = self.supports.table().get(e.0 as usize) {
-            c.store(m, std::sync::atomic::Ordering::Relaxed);
-        } else {
-            self.support_memo.insert(e.0, m);
-            self.support_cache[(e.0 as usize) & (SUPPORT_CACHE - 1)] = (e.0, m);
-        }
+        stat!(self.support_computed);
+        self.support_memo.insert(e.0, m);
+        self.support_cache[slot] = (e.0, m);
         m
     }
 

@@ -7,8 +7,8 @@
 use slean_term::decl::*;
 use slean_term::*;
 
+use super::Vk;
 use super::value::*;
-use super::{Supports, Vk};
 use crate::env::Env;
 use crate::tc::{Checker, Failure, KernelError, R, reject};
 use crate::{CheckError, CheckOptions, CheckReport};
@@ -238,19 +238,10 @@ pub struct Worker<'a> {
 const REF_SESSION_EXPRS: usize = 1 << 22;
 
 impl<'a> Worker<'a> {
-    /// A worker for the declarations of `env` (built by [`crate::build_env`]), with its
-    /// own table of term supports.
+    /// A worker for the declarations of `env` (built by [`crate::build_env`]).
     pub fn new(store: &'a Frozen, env: &'a Env) -> Worker<'a> {
         Worker {
             vk: Vk::new(store, env),
-            tc: Checker::new(store, env),
-        }
-    }
-
-    /// A worker sharing `supports` (made for `store`) with the other workers of a check.
-    pub fn with_supports(store: &'a Frozen, env: &'a Env, supports: &'a Supports) -> Worker<'a> {
-        Worker {
-            vk: Vk::with_supports(store, env, supports),
             tc: Checker::new(store, env),
         }
     }
@@ -412,8 +403,6 @@ pub fn check_nbe_with_env(
         .collect();
     let checked = AtomicUsize::new(0);
     let finished = AtomicBool::new(false);
-    let supports = Supports::new(store);
-    let supports = &supports;
     let orders = super::ConstOrders::new(store);
     let orders = &orders;
     let t0 = std::time::Instant::now();
@@ -474,7 +463,7 @@ pub fn check_nbe_with_env(
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(crate::tc::STACK_SIZE)
                 .spawn_scoped(s, move || {
-                    let mut w = Worker::with_supports(store, env, supports);
+                    let mut w = Worker::new(store, env);
                     w.set_stack_room(crate::tc::STACK_SIZE);
                     let mut mine: Vec<(f64, usize)> = Vec::new();
                     // The latest declaration (in file order) this worker checked since it last
