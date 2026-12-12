@@ -3879,6 +3879,8 @@ _private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop = vocab::syntax::choose_n
 
 Lean.instToExprHtml.toExpr = data::html::inst_to_expr_html_to_expr
 
+# pending (runtime batch 47): _private.Lean.Syntax.0.Lean.Syntax.updateInfo = vocab::syntax::update_info
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToExprDeclarationRange = gen_constants::c_l_lean_insttoexprdeclarationrange
 Lean.instToExprDeclarationRanges = gen_constants::c_l_lean_insttoexprdeclarationranges
