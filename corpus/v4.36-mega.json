@@ -82,6 +82,44 @@
       "pinned_toolchain": "leanprover/lean4:v4.36.0",
       "timeout_s": 7200,
       "notes": "PaperLib modules from eight areas (their closures reach TauCeti and cslib, built from source)"
+    },
+    {
+      "name": "facebookresearch/atlas-lean",
+      "url": "https://github.com/facebookresearch/atlas-lean",
+      "rev": "21202fb81c1586be10ebe395b84d929ed3101cd8",
+      "category": "math",
+      "targets": [
+        "+MathlibExt.Analysis.CStarAlgebra.AsymptoticMorphism.AsymptoticAlgebra",
+        "+MathlibExt.CategoryTheory.Abelian.RightDerived.CycleClassTransport",
+        "+MathlibExt.Dynamics.Ergodic.KingmanSigned",
+        "+MathlibExt.GraphTheory.RotationMapHarmonic",
+        "+CSLibExt.Crypto.Framework.IdenticalUntilBadRun",
+        "+CSLibExt.QuantumInformation.GraphState",
+        "+Domains.Economics.Consumer.RoyIdentity",
+        "+Domains.Physics.Process.SingleEffectEvaporator"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "timeout_s": 7200,
+      "notes": "modules of its Mathlib, CSLib and Domains extensions (their closures reach cslib and Physlib, built from source)"
+    },
+    {
+      "name": "AxiomMath/CFSG",
+      "url": "https://github.com/AxiomMath/CFSG",
+      "rev": "b74053fde8c09f763d5537cedc5270ef8a8676b0",
+      "category": "math",
+      "targets": [
+        "+CFSG.Blueprint.ChevalleyStrings",
+        "+CFSG.CharacterTheory.BrauerSplittingField.Virtual",
+        "+CFSG.ClassicalGroups.Orthogonal.CharTwo",
+        "+CFSG.Combinatorics.HexagonFourEdgePath",
+        "+CFSG.CosetTable.Hinted",
+        "+CFSG.Dihedral.DisconnectedInvolutionGraph.OddFourActorFixedGeneration",
+        "+CFSG.F3.ConjSpec",
+        "+CFSG.Assembly.E6FourLabelArith"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "timeout_s": 7200,
+      "notes": "module-system modules from eight areas of a 230k-module code base"
     }
   ]
 }

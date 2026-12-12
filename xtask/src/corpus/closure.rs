@@ -85,11 +85,24 @@ pub fn modules(roots: &[PathBuf]) -> Result<BTreeMap<String, Vec<String>>, Strin
 
 /// The transitive imports of `m` among `mods` (itself included).
 pub fn closure(mods: &BTreeMap<String, Vec<String>>, m: &str) -> BTreeSet<String> {
+    closure_upto(mods, m, usize::MAX)
+}
+
+/// [`closure`], stopped once it holds more than `limit` modules (a closure too large to list
+/// need not be walked whole: on a code base of 200k modules that is what keeps listing fast).
+pub fn closure_upto(
+    mods: &BTreeMap<String, Vec<String>>,
+    m: &str,
+    limit: usize,
+) -> BTreeSet<String> {
     let mut seen = BTreeSet::new();
     let mut stack = vec![m.to_string()];
     while let Some(x) = stack.pop() {
         if !mods.contains_key(&x) || !seen.insert(x.clone()) {
             continue;
+        }
+        if seen.len() > limit {
+            break;
         }
         stack.extend(mods[&x].iter().cloned());
     }
@@ -123,7 +136,7 @@ pub fn run(
     let mut rows: Vec<(usize, &String)> = mods
         .keys()
         .filter(|m| prefix.is_none_or(|p| m.starts_with(p)))
-        .map(|m| (closure(&mods, m).len(), m))
+        .map(|m| (closure_upto(&mods, m, max).len(), m))
         .filter(|(n, _)| (min..=max).contains(n))
         .collect();
     rows.sort();

@@ -64,6 +64,22 @@ impl PackageResult {
         (s.usage.wall_s > 0.0).then(|| r.usage.wall_s / s.usage.wall_s)
     }
 
+    /// The reference's fastest no-op rebuild over slean's (FR9), for an agreeing package.
+    pub fn noop_speedup(&self) -> Option<f64> {
+        if !matches!(self.verdict, Verdict::Identical | Verdict::SameFailure) {
+            return None;
+        }
+        let fastest = |runs: &[SideRun]| {
+            runs.iter()
+                .filter_map(|r| r.noop.as_ref())
+                .filter(|n| n.exit == slean_oracle::process::Exit::Code(0))
+                .map(|n| n.usage.wall_s)
+                .min_by(|a, b| a.total_cmp(b))
+        };
+        let (r, s) = (fastest(&self.reference)?, fastest(&self.slean)?);
+        (s > 0.0).then(|| r / s)
+    }
+
     /// How slean's `lake` ran: `native`, `delegated (why)`, or mixed, from its log.
     pub fn lake_path(&self) -> String {
         let Some(s) = self.slean.first() else {
@@ -137,9 +153,10 @@ impl Report {
                 .unwrap_or_default(),
             self.rounds
         );
-        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref RSS GB | slean RSS GB | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
         let mut speedups = vec![];
+        let mut noop_speedups = vec![];
         for p in &self.packages {
             *counts.entry(p.verdict.as_str()).or_default() += 1;
             let r = best(&p.reference);
@@ -173,8 +190,17 @@ impl Report {
             if let Some(x) = speedup {
                 speedups.push(x);
             }
+            let noop_speedup = p.noop_speedup();
+            if let Some(x) = noop_speedup {
+                noop_speedups.push(x);
+            }
+            let noop = |x: Option<&SideRun>| {
+                x.and_then(|x| x.noop.as_ref())
+                    .map(|n| secs(n.usage.wall_s))
+                    .unwrap_or_else(|| "-".into())
+            };
             s.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 p.name,
                 p.category,
                 p.verdict.as_str(),
@@ -195,6 +221,11 @@ impl Report {
                     .unwrap_or_else(|| "-".into()),
                 sl.map(|r| gb(r.usage.max_rss_kb))
                     .unwrap_or_else(|| "-".into()),
+                noop(r),
+                noop(sl),
+                noop_speedup
+                    .map(|x| format!("{x:.2}x"))
+                    .unwrap_or_else(|| "-".into()),
                 p.lake_path(),
             ));
         }
@@ -211,6 +242,12 @@ impl Report {
             s.push_str(&format!(
                 "\nGeometric mean speedup over the {} agreeing packages (reference wall / slean wall, best run per side): {g:.3}x\n",
                 speedups.len()
+            ));
+        }
+        if let Some(g) = geomean(&noop_speedups) {
+            s.push_str(&format!(
+                "\nGeometric mean no-op rebuild speedup over the {} agreeing packages (what Lake itself costs: loading, planning, checking traces): {g:.3}x\n",
+                noop_speedups.len()
             ));
         }
         if self.packages.iter().any(|p| p.reference_cached) {
@@ -283,6 +320,7 @@ mod tests {
             log: NormalizedLog::default(),
             outputs: Default::default(),
             lake_path: vec!["native: lake build".into()],
+            noop: None,
             tree: None,
             stdout: "o".into(),
             stderr: "e".into(),
@@ -360,5 +398,71 @@ mod tests {
         }
         assert_eq!(geomean(&[]), None);
         assert_eq!(secs(125.0), "2m05s");
+    }
+}
+
+#[cfg(test)]
+mod noop_tests {
+    use super::*;
+    use crate::corpus::compare::NormalizedLog;
+    use crate::corpus::prepare::NoopRun;
+    use slean_oracle::process::{Exit, Usage};
+
+    fn usage(wall: f64) -> Usage {
+        Usage {
+            wall_s: wall,
+            user_s: 0.0,
+            sys_s: 0.0,
+            max_rss_kb: 0,
+            major_faults: 0,
+            instructions: None,
+            cycles: None,
+            load1: None,
+        }
+    }
+
+    fn run(noop: Option<f64>) -> SideRun {
+        SideRun {
+            exit: Exit::Code(0),
+            usage: usage(10.0),
+            log: NormalizedLog::default(),
+            outputs: Default::default(),
+            lake_path: vec![],
+            noop: noop.map(|w| NoopRun {
+                exit: Exit::Code(0),
+                usage: usage(w),
+                jobs: Some(3),
+                changed: vec![],
+                lake_path: vec![],
+            }),
+            tree: None,
+            stdout: "o".into(),
+            stderr: "e".into(),
+            started_unix: 0,
+        }
+    }
+
+    /// spec 041 FR9: the no-op rebuild's speedup comes from the fastest no-op of each side, for
+    /// agreeing packages only.
+    #[test]
+    fn noop_rebuilds_are_timed_for_agreeing_packages() {
+        let mut p = PackageResult {
+            name: "a/b".into(),
+            key: "k".into(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict: Verdict::Identical,
+            problems: vec![],
+            prepared: None,
+            reference: vec![run(Some(4.0)), run(Some(3.0))],
+            reference_cached: false,
+            slean: vec![run(Some(1.5)), run(None)],
+            olean_diffs: vec![],
+            notes: vec![],
+        };
+        assert_eq!(p.noop_speedup(), Some(2.0));
+        p.verdict = Verdict::Differs;
+        assert_eq!(p.noop_speedup(), None);
     }
 }

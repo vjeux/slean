@@ -617,6 +617,21 @@ fn run_package(
         },
         8,
     );
+    // FR9: the no-op rebuilds end alike and write nothing on either side.
+    if let (Some(rn), Some(sn)) = (&r0.noop, &s0.noop) {
+        if rn.exit != sn.exit {
+            problems.push(format!(
+                "the no-op rebuild ends with {} on the reference, {} on slean",
+                rn.exit, sn.exit
+            ));
+        }
+        if rn.changed != sn.changed {
+            problems.push(format!(
+                "the no-op rebuild writes {:?} on the reference, {:?} on slean",
+                rn.changed, sn.changed
+            ));
+        }
+    }
     // Later rounds must repeat the first round's outputs on each side (determinism).
     for (name, runs) in [("reference", &res.reference), ("slean", &res.slean)] {
         for (i, r) in runs.iter().enumerate().skip(1) {

@@ -25,6 +25,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 - **FR6 — Timing as spec 005 says.** Each build MUST record its wall time, CPU time, the peak RSS of its largest process and its major page faults; with `--rounds N` the sides MUST run interleaved, and the fastest run without major faults counts. A speedup MUST be reported only for identical or same-failure packages, computed from the recorded runs.
 - **FR7 — Reports from data.** The runner MUST write a JSON report holding every run's raw data and a Markdown table computed from it, rewritten after each package, without hostnames or home paths.
 - **FR8 — Bisection to a port.** `corpus bisect <report> --package P` MUST compile each module whose outputs differ again with the command line its reference trace records, in a copy of the reference build tree at the path the builds ran in, by the reference (whose outputs must be its build's, else the module is skipped as not deterministic), by slean with every port and with none (a module still differing with none is reported as not a port's), and then search the Rust ports by groups down to single modules (spec 040 FR21), confirming each culprit with every other port on.
+- **FR9 — No-op rebuilds.** Each successful build MUST be followed by `lake build` again in the same tree, timed like the build; its exit code and the files it writes (a no-op rebuild writes none) MUST be compared between the sides, and its speedup, from each side's fastest no-op rebuild, reported only for agreeing packages.
 
 ## Verification plan
 
@@ -38,6 +39,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 | FR6 | `speedups_come_from_the_best_clean_runs_of_agreeing_packages` | unit |
 | FR7 | `reports_are_computed_from_the_runs` | unit |
 | FR8 | `bisection_replays_the_traced_compilation`; `xtask corpus` | unit, corpus |
+| FR9 | `noop_rebuilds_are_timed_for_agreeing_packages`; `xtask corpus` | unit, corpus |
 
 ## Decision log
 

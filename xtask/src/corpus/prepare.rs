@@ -341,6 +341,9 @@ pub struct SideRun {
     /// slean's `lake`: its `SLEAN_LAKE_NATIVE_LOG` lines (`native: …`, `delegated (why): …`).
     #[serde(default)]
     pub lake_path: Vec<String>,
+    /// The no-op rebuild that followed a successful build (FR9).
+    #[serde(default)]
+    pub noop: Option<NoopRun>,
     /// Where the build's tree was kept, if it was.
     #[serde(default)]
     pub tree: Option<PathBuf>,
@@ -349,6 +352,20 @@ pub struct SideRun {
     pub stderr: PathBuf,
     /// Seconds since the epoch when it started.
     pub started_unix: u64,
+}
+
+/// A no-op rebuild: `lake build` again in the built tree (FR9).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct NoopRun {
+    pub exit: Exit,
+    pub usage: Usage,
+    /// The job count Lake reported.
+    pub jobs: Option<u64>,
+    /// Files it created, restamped or deleted (a no-op rebuild writes nothing).
+    pub changed: Vec<String>,
+    /// slean's `lake`: how it ran this rebuild (`native: …`, `delegated (why): …`).
+    #[serde(default)]
+    pub lake_path: Vec<String>,
 }
 
 /// What a build needs besides the package.
@@ -421,9 +438,42 @@ pub fn build_side(
         std::fs::read_to_string(&stderr).unwrap_or_default()
     );
     let log = compare::normalize_log(&text, &reps);
-    let lake_path = std::fs::read_to_string(&native_log)
-        .map(|t| t.lines().map(|l| compare::replace_all(l, &reps)).collect())
-        .unwrap_or_default();
+    let read_lake_path = || -> Vec<String> {
+        std::fs::read_to_string(&native_log)
+            .map(|t| t.lines().map(|l| compare::replace_all(l, &reps)).collect())
+            .unwrap_or_default()
+    };
+    let lake_path = read_lake_path();
+    // FR9: a successful build is followed by a no-op rebuild in the same tree, which measures what
+    // Lake itself costs (loading, planning, checking every trace) and must write nothing.
+    let noop = if o.exit == Exit::Code(0) {
+        let before = compare::listing(&work)?;
+        let nout = b.logs.join(format!("{}-{}.noop.stdout", b.side, b.round));
+        let nerr = b.logs.join(format!("{}-{}.noop.stderr", b.side, b.round));
+        let n = process::run_split(&spec, &nout, &nerr)?;
+        let after = compare::listing(&work)?;
+        let mut changed: Vec<String> = after
+            .iter()
+            .filter(|(k, v)| before.get(*k) != Some(*v))
+            .map(|(k, _)| k.clone())
+            .chain(before.keys().filter(|k| !after.contains_key(*k)).cloned())
+            .collect();
+        changed.sort();
+        let ntext = format!(
+            "{}\n{}",
+            std::fs::read_to_string(&nout).unwrap_or_default(),
+            std::fs::read_to_string(&nerr).unwrap_or_default()
+        );
+        Some(NoopRun {
+            exit: n.exit,
+            usage: n.usage,
+            jobs: compare::normalize_log(&ntext, &reps).jobs,
+            changed,
+            lake_path: read_lake_path().into_iter().skip(lake_path.len()).collect(),
+        })
+    } else {
+        None
+    };
     let tree = b
         .cache
         .join("trees")
@@ -439,6 +489,7 @@ pub fn build_side(
         log,
         outputs,
         lake_path,
+        noop,
         tree: Some(tree),
         stdout,
         stderr,
