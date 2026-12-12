@@ -144,7 +144,6 @@ pub fn mk_state_of_table(table: Obj) -> ExtensionState<Obj> {
 
 type CoreResult<T> = Result<T, lean_types::lean::exception::Exception>;
 type LOption<T> = lean_types::Option<T>;
-use crate::exports::lean_keyeddeclsattribute::originals as orig;
 use lean_types::lean::keyed_decls_attribute::Def;
 
 /// `init`'s `finalizeImport` (`_lam_0`): `id`.
@@ -402,7 +401,11 @@ pub fn kda_erase_lam(
     Ok(Obj::boxed(0))
 }
 
-/// `init`'s builtin attribute `add` (`_lam_8`): through the original (`declareBuiltin`).
+/// `init`'s builtin attribute `add` (`_lam_8`, given `evalKey`, `true`, the value type, the builtin
+/// attribute's name, the attribute's declaration and `onAdded`): global only; the key evaluated;
+/// a declaration of the value type registered by `declareBuiltin` as
+/// `addBuiltin valueType attrDecl key declName decl`, then `onAdded`; another type is
+/// `throwAttrDeclNotOfExpectedType`'s error.
 #[allow(clippy::too_many_arguments)]
 pub fn kda_builtin_add_lam(
     m: &mut lean_types::monad::CoreM<'_>,
@@ -416,18 +419,53 @@ pub fn kda_builtin_add_lam(
     stx: Obj,
     kind: u8,
 ) -> CoreResult<Obj> {
-    orig::kda_builtin_add_lam(
-        m,
-        eval_key,
-        b1,
-        value_type_name,
-        builtin_name,
-        attr_decl_name,
-        on_added,
-        decl,
-        stx,
-        kind,
-    )
+    use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
+    let builtin_name = Name::from_obj(builtin_name);
+    // `AttributeKind.global` is 0
+    if kind != 0 {
+        crate::attributes::throw_attr_must_be_global::<()>(m, &builtin_name, kind)?;
+    }
+    let key = lean_obj::closure::Closure::cast_ref(&eval_key)
+        .call(m, vec![Obj::boxed(b1 as usize), stx])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    let decl_name = Name::from_obj(decl);
+    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let value_type = Name::from_obj(value_type_name);
+    let cnst = |n: Name| Expr::r#const(n, List::nil());
+    let expected = cnst(value_type.clone());
+    match ty.view() {
+        ExprView::Const { decl_name: c, .. } if c == &value_type => {
+            let key_name = Name::from_obj(key.clone());
+            let args = [
+                cnst(value_type.clone()),
+                cnst(Name::from_obj(attr_decl_name)),
+                lean_calls::lean::to_expr::name_to_expr_aux(key_name),
+                lean_calls::lean::to_expr::name_to_expr_aux(decl_name.clone()),
+                cnst(decl_name.clone()),
+            ];
+            let val = args
+                .into_iter()
+                .fold(cnst(N_ADD_BUILTIN.get().clone()), Expr::app);
+            lean_calls::lean::compiler::init_attr::declare_builtin(m, decl_name.clone(), val)?;
+            lean_obj::closure::Closure::cast_ref(&on_added)
+                .call(m, vec![Obj::boxed(b1 as usize), decl_name.into_obj(), key])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        }
+        _ => {
+            let msg = crate::attributes::rest_entries::attr_decl_not_of_expected_type_msg(
+                builtin_name,
+                decl_name,
+                ty,
+                expected,
+            );
+            crate::attributes::core_throw_error(m, msg)
+        }
+    }
+}
+
+slean_core::static_name! {
+    N_ADD_BUILTIN = "Lean.KeyedDeclsAttribute.addBuiltin";
 }
 
 /// `init`'s builtin attribute `erase` (`_lam_9`, given its name): the default, ``Attribute

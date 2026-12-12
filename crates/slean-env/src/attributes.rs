@@ -1895,7 +1895,18 @@ pub mod rest_entries {
         given: lean_types::lean::expr::Expr,
         expected: lean_types::lean::expr::Expr,
     ) -> Obj {
-        let msg = comp(vec![
+        let msg = attr_decl_not_of_expected_type_msg(attr_name, decl_name, given, expected);
+        lean_calls::lean::exception::throw_error(monad, merr, msg)
+    }
+
+    /// `throwAttrDeclNotOfExpectedType`'s message.
+    pub(crate) fn attr_decl_not_of_expected_type_msg(
+        attr_name: Name,
+        decl_name: Name,
+        given: lean_types::lean::expr::Expr,
+        expected: lean_types::lean::expr::Expr,
+    ) -> MessageData {
+        comp(vec![
             s("Cannot add attribute `["),
             lean_calls::lean::message::of_name(attr_name.clone()),
             s("]`: Declaration `"),
@@ -1906,8 +1917,7 @@ pub mod rest_entries {
             lean_calls::lean::message::of_name(attr_name),
             s("]` can only be added to declarations of type"),
             lean_calls::lean::message::indent_expr(expected),
-        ]);
-        lean_calls::lean::exception::throw_error(monad, merr, msg)
+        ])
     }
 
     /// `isBuiltinAttribute n`: `attributeMapRef` contains `n`.
