@@ -142,4 +142,21 @@ pub mod entries {
         let v: Vec<Decl> = decls.iter().cloned().collect();
         Ok(LArray::from_vec(super::toposort(m, &v)))
     }
+
+    /// `toposortPass`'s `run` (its `_lam_0`, LCNF/Toposort.lean): `toposortDecls` over the
+    /// purity and the declarations as compiled code passes them. FR46's `toposortPass` object
+    /// closes over it.
+    pub fn toposort_pass_lam_0(
+        m: &mut CompilerM<'_>,
+        pu: u8,
+        decls: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, Exception> {
+        use lean_obj::Value as _;
+        let pu = if pu == 0 {
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure
+        } else {
+            lean_types::lean::compiler::lcnf::basic::Purity::Impure
+        };
+        Ok(toposort_decls(m, pu, LArray::from_obj(decls))?.into_obj())
+    }
 }
