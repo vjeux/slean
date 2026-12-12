@@ -37,12 +37,14 @@ pub mod pp_attributes;
 pub mod pp_ext;
 pub mod pp_ext_startup;
 pub mod reducibility_attrs;
+pub mod reducibility_attrs_startup;
 pub mod replay;
 pub mod resolve_name;
 pub mod safe_exponentiation;
 pub mod scoped_env_extension;
 pub mod setup;
 pub mod structure;
+pub mod structure_startup;
 
 #[path = "gen/exports.rs"]
 pub mod exports;

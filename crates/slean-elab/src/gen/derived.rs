@@ -66,6 +66,16 @@ pub fn lean_elab_command_inst_hashable_assert_exists()
 -> lean_types::init::prelude::Hashable<lean_types::lean::elab::assert_exists::AssertExists> {
     <lean_types::init::prelude::Hashable<lean_types::lean::elab::assert_exists::AssertExists> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::assert_exists::AssertExists>>::mk(lean_obj::Value::into_obj(lean_elab_command_inst_hashable_assert_exists_closure()))
 }
+/// `Lean.Elab.Command.instInhabitedScope.default`.
+pub fn lean_elab_command_inst_inhabited_scope_default()
+-> lean_types::lean::elab::command::scope::Scope {
+    <lean_types::lean::elab::command::scope::Scope as Inhabited>::default_value()
+}
+/// `Lean.Elab.Command.instInhabitedScope`: its default (a one-field class is its field).
+pub fn lean_elab_command_inst_inhabited_scope()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::command::scope::Scope> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::command::scope::Scope> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::command::scope::Scope>>::mk(<lean_types::lean::elab::command::scope::Scope as Inhabited>::default_value())
+}
 /// `Lean.Elab.instBEqComputeKind.beq`.
 pub fn lean_elab_inst_beq_compute_kind_beq(
     a: lean_types::lean::elab::decl_modifiers::ComputeKind,
@@ -555,6 +565,12 @@ pub fn lean_elab_term_inst_inhabited_mvar_error_kind_default()
 pub fn lean_elab_term_inst_inhabited_mvar_error_kind()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::MVarErrorKind>>::mk(<lean_types::lean::elab::term::term_elab_m::MVarErrorKind as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedMatchAltView.default`.
+pub fn lean_elab_term_inst_inhabited_match_alt_view_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::elab::match_alt_view::MatchAltView {
+    <lean_types::lean::elab::match_alt_view::MatchAltView as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedNamedArg.default`.
 pub fn lean_elab_term_inst_inhabited_named_arg_default() -> lean_types::lean::elab::arg::NamedArg {

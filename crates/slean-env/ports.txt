@@ -731,6 +731,16 @@ _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.337188874._hygCtx._hyg.2 = e
 _private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2 = env_startup::init_fn_deprecated_module_ext
 _private.Lean.DeprecatedModule.0.Lean.initFn._lam_0._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2 = env_startup::deprecated_module_ext_mk_initial_l
 _private.Lean.Exception.0.Lean.initFn._@.Lean.Exception.2633972168._hygCtx._hyg.2 = env_startup::init_fn_interrupt_exception_id
+_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.1437735408._hygCtx._hyg.2 = resolve_name::init_fn_alias_extension
+_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.1437735408._hygCtx._hyg.2 = resolve_name::alias_extension_lam_0
+_private.Lean.ResolveName.0.Lean.initFn._lam_1._@.Lean.ResolveName.1437735408._hygCtx._hyg.2 = resolve_name::alias_extension_lam_1
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::init_fn_exported_axioms_ext
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_0._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_export_entries_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_1._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_stats_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_2._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_add_entry_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_3._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_add_imported_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_5._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_export_entries_ex_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_6._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_mk_initial_l
 Lean.Core.instMonadCoreM = globals::core_inst_monad_core_m
 Lean.Core.instAddMessageContextCoreM = globals::core_inst_add_message_context_core_m
 Lean.Core.instMonadCoreM._lam_0 = globals::core_monad_pure_l
@@ -1425,6 +1435,40 @@ _private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._@.Lean.PrettyP
 _private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Attributes.2550701167._hygCtx._hyg.2 = pp_attributes::init_fn_pp_no_dot_attr
 _private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Attributes.4229509627._hygCtx._hyg.2 = pp_attributes::init_fn_validate_lam_0
 _private.Lean.ScopedEnvExtension.0.Lean.initFn._@.Lean.ScopedEnvExtension.3284267871._hygCtx._hyg.2 = scoped_env_extension::init_fn_scoped_env_extensions_ref
+# elab-do (Lean.ReducibilityAttrs' and Lean.Structure's startup, elaborator core's Dec 11 handoff)
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.ctorElim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.implicitReducible.elim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.instanceReducible.elim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.irreducible.elim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.reducible.elim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.semireducible.elim
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_reducibility_core_ext
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_add_entry_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_export_entries_ex_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_stats_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_3._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_replay_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_4._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_export_entries_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_5._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_mk_initial_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_6._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_add_imported_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_reducibility_extra_ext
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_entry_decl_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_export_entry_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_add_entry_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_irreducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.4118757939._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_reducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.2994861043._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_semireducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.82891871._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_implicit_reducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.2104212786._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_instance_reducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2 = reducibility_attrs_startup::attr_erase_l (via Lean.Core.CoreM)
+_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::init_fn_structure_ext
+_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_stats_l
+_private.Lean.Structure.0.Lean.initFn._lam_1._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_export_entries_ex_l
+_private.Lean.Structure.0.Lean.initFn._lam_2._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_export_entries_l
+_private.Lean.Structure.0.Lean.initFn._lam_3._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_add_entry_l
+_private.Lean.Structure.0.Lean.initFn._lam_4._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_mk_initial_l
+_private.Lean.Structure.0.Lean.initFn._lam_5._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_add_imported_l
+_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.2045624844._hygCtx._hyg.2 = structure_startup::init_fn_structure_resolution_ext
+_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.2045624844._hygCtx._hyg.2 = structure_startup::sre_mk_initial_l
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.instBEqAsyncBranch.beq = derived::lean_inst_beq_async_branch_beq
 Lean.instBEqAsyncBranch = derived::lean_inst_beq_async_branch

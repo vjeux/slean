@@ -1348,3 +1348,21 @@ pub fn init_fn_congr_theorems_reserved_name_action()
         )
     })
 }
+
+/// Lean.Meta.Instances's attribute `initFn`'s doc string (`@[builtin_doc]`, the `_regBuiltin….docString_1`
+/// entry): `addBuiltinDocString` on the `initFn`'s name (spec 002 FR24).
+pub fn init_fn_instance_attr_doc() -> Result<(), lean_types::init::system::io_error::Error> {
+    let n = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Instances"],
+        &["Lean", "Meta", "initFn"],
+        1841422150,
+        2,
+    );
+    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+        lean_obj::Shared::new(n).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new(DOC_INIT_FN_INSTANCE_ATTR_DOC)).into_inner(),
+    )
+    .map(drop)
+}
+
+const DOC_INIT_FN_INSTANCE_ATTR_DOC: &str = "Registers type class instances.\n\nThe `instance` command, which expands to `@[instance] def`, is usually preferred over using this\nattribute directly. However it might sometimes still be necessary to use this attribute directly,\nin particular for `opaque` instances.\n\nTo assign priorities to instances, `@[instance prio]` can be used (where `prio` is a priority).\nThis corresponds to the `instance (priority := prio)` notation.";

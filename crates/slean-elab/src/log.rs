@@ -1157,10 +1157,30 @@ pub fn elab_visibility(
     vis_q: lean_types::Option<Syntax>,
     is_example: bool,
 ) -> CommandResult<u8> {
-    use lean_types::init::prelude::SourceInfoView;
     use lean_types::lean::elab::command::StateApi as _;
-    use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let env = m.with_state(|s| s.env().clone());
+    elab_visibility_with(m, env, vis_q, is_example, log_lint_if, |m, v, msg| {
+        throw_error_at(m, v, msg)
+    })
+}
+
+/// `elabVisibility vis? isExample` in a monad whose environment is `env`, given its `logLintIf`
+/// and `throwErrorAt`.
+pub(crate) fn elab_visibility_with<H>(
+    m: &mut H,
+    env: lean_types::lean::environment::LeanEnvironment,
+    vis_q: lean_types::Option<Syntax>,
+    is_example: bool,
+    log_lint_if: impl Fn(
+        &mut H,
+        &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+        &Syntax,
+        MessageData,
+    ) -> Result<(), Exception>,
+    throw_error_at: impl FnOnce(&mut H, &Syntax, MessageData) -> Result<u8, Exception>,
+) -> Result<u8, Exception> {
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let Some(v) = vis_q.get().cloned() else {
         return Ok(0);
     };

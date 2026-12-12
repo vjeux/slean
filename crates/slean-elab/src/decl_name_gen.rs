@@ -516,7 +516,7 @@ pub fn mk_base_name_with_suffix_prime(
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
         lean_calls::lean::elab::util::mk_unused_base_name(name.clone(), &ctx, st).into_obj()
     });
-    let r = lean_calls::lean::elab::r#match::lift_macro_m_at_elab_match_aux(m, action.into_obj())?;
+    let r = crate::util::lift_macro_m(m, &action.into_obj())?;
     Ok(Name::from_obj(r))
 }
 

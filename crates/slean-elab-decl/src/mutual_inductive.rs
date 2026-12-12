@@ -4455,12 +4455,11 @@ pub fn elab_mutual_inductive(
 ) -> R<()> {
     let mut inductives = Vec::new();
     for stx in elems.iter() {
-        let modifiers =
-            lean_calls::lean::elab::mutual_inductive::elab_modifiers_at_elab_mutual_inductive(
-                m,
-                lean_types::init::prelude::TSyntax::mk(arg(stx, 0)),
-                false,
-            )?;
+        let modifiers = slean_elab::decl_modifiers::elab_modifiers_cmd(
+            m,
+            lean_types::init::prelude::TSyntax::mk(arg(stx, 0)),
+            false,
+        )?;
         inductives.push(Prod::new(modifiers, arg(stx, 1)));
     }
     let any_meta = inductives

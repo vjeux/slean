@@ -219,6 +219,29 @@ lean_obj::import! {
         "l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter___lam__0___boxed" / 4;
 }
 
+lean_obj::import! {
+    pap fn global_attribute_in_lam() -> lean_obj::closure::Closure =
+        "l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_globalAttributeIn___lam__0___boxed" / 4;
+}
+
+/// `globalAttributeIn` (private, src/Lean/Linter/GlobalAttributeIn.lean): `run := withSetOptionIn
+/// _lam_0`, named by its private name (`name := decl_name%`).
+pub fn global_attribute_in_linter() -> lean_types::lean::elab::command::Linter {
+    use lean_types::lean::elab::command::{Linter, LinterApi};
+    let mut n = Name::str(Name::anonymous(), LString::new("_private"));
+    for p in ["Lean", "Linter", "GlobalAttributeIn"] {
+        n = Name::str(n, LString::new(p));
+    }
+    n = Name::num(n, lean_obj::Nat::small(0));
+    for p in ["Lean", "Linter", "globalAttributeIn"] {
+        n = Name::str(n, LString::new(p));
+    }
+    Linter::mk(
+        lean_obj::Value::into_obj(with_set_option_in(global_attribute_in_lam())),
+        n,
+    )
+}
+
 /// `Extra.UnusedDecidableInType.unusedDecidableInTypeLinter`.
 pub fn unused_decidable_in_type_linter() -> lean_types::lean::elab::command::Linter {
     linter(

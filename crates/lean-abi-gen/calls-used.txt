@@ -4745,6 +4745,7 @@ lean::parser::extension::with_set_option_fn
 lean::parser::extension::with_set_option_value
 lean::parser::extension::with_set_option_value_fn
 lean::parser::extra::CHAR_LIT
+lean::parser::extra::HEXNUM
 lean::parser::extra::HYGIENE_INFO
 lean::parser::extra::IDENT
 lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
@@ -5587,6 +5588,7 @@ lean::server::code_actions::attr::BUILTIN_CMD_CODE_ACTIONS
 lean::server::code_actions::attr::CMD_CODE_ACTION_EXT
 lean::server::code_actions::attr::HOLE_CODE_ACTION_EXT
 lean::server::code_actions::attr::INST_INHABITED_COMMAND_CODE_ACTIONS_DEFAULT
+lean::server::code_actions::attr::insert_builtin
 lean::server::code_actions::basic::BUILTIN_CODE_ACTION_PROVIDERS
 lean::server::code_actions::basic::CODE_ACTION_PROVIDER_EXT
 lean::server::code_actions::basic::INST_FROM_JSON_CODE_ACTION_RESOLVE_DATA

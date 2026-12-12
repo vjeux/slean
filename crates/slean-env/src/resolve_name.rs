@@ -2745,3 +2745,61 @@ pub mod unresolve {
         get_d(&d, x, n0)
     }
 }
+
+// ----- `builtin_initialize aliasExtension …` (its `initFn` and lambdas) -----
+
+lean_obj::import! {
+    pap fn alias_add_entry_pap() -> Closure = "l_Lean_addAliasEntry" / 2;
+    pap fn alias_add_imported_pap() -> Closure =
+        "l___private_Lean_ResolveName_0__Lean_initFn___lam__1_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2____boxed" / 1;
+    pap fn alias_to_array_pap() -> Closure =
+        "l___private_Lean_ResolveName_0__Lean_initFn___lam__0_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2_" / 1;
+}
+
+/// `builtin_initialize aliasExtension : SimplePersistentEnvExtension AliasEntry AliasState ←
+/// registerSimplePersistentEnvExtension { addEntryFn := addAliasEntry, addImportedFn := fun es =>
+/// mkStateFromImportedEntries addAliasEntry {} es |>.switch }`: its `initFn`, the descriptor's
+/// defaults spelled out (`name := decl_name%`, `toArrayFn := fun es => es.toArray`, no
+/// `exportEntriesFnEx?` or `replay?`, `asyncMode := .mainOnly`, `logWrites := false`).
+pub fn init_fn_alias_extension() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    use lean_types::{OptionApi as _, init::prelude::InhabitedApi as _};
+    let name = lean_obj::Shared::new(slean_core::rt::names::name(&["Lean", "aliasExtension"]))
+        .into_inner();
+    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        name,
+        alias_add_entry_pap().into_obj(),
+        alias_add_imported_pap().into_obj(),
+        alias_to_array_pap().into_obj(),
+        LOption::none(),
+        AsyncMode::main_only(),
+        LOption::none(),
+        false,
+    );
+    let inh = lean_types::init::prelude::Inhabited::<Obj>::mk(ALIAS_DEFAULT.get().clone());
+    crate::env_extension::register_simple_persistent_env_extension(
+        &lean_obj::Shared::new(inh).into_inner(),
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(Value::into_obj)
+}
+
+/// `aliasExtension`'s `toArrayFn := fun es => es.toArray` (`_lam_0`).
+pub fn alias_extension_lam_0(es: Obj) -> Obj {
+    LArray::<Obj>::from_iter(List::<Obj>::from_obj(es).iter().cloned()).into_obj()
+}
+
+/// `aliasExtension`'s `addImportedFn := fun es => mkStateFromImportedEntries addAliasEntry {} es
+/// |>.switch` (`_lam_1`): every module's entries added to the empty map, then stage 2.
+pub fn alias_extension_lam_1(es: &Obj) -> Obj {
+    let es = LArray::<LArray<Prod<Name, Name>>>::cast_ref(es);
+    let s = es.iter().fold(AliasState::empty(), |s, mod_entries| {
+        mod_entries
+            .iter()
+            .fold(s, |s, e| add_alias_entry(s, e.clone()))
+    });
+    s.switch().into_obj()
+}

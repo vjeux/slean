@@ -27,7 +27,6 @@ pub mod exception;
 pub mod frontend;
 pub mod import;
 pub mod info_tree;
-pub mod let_rec;
 pub mod level;
 pub mod r#match;
 pub mod mutual_def;

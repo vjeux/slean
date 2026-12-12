@@ -66,6 +66,7 @@ pub mod have_telescope;
 pub mod hint;
 pub mod imports;
 pub mod infer_type;
+pub mod info_core;
 pub mod injective;
 pub mod inst_globals;
 pub mod inst_testers;

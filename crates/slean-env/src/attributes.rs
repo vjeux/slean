@@ -312,7 +312,6 @@ pub fn attribute_erase(
 
 type LExcept<E, A> = lean_types::init::prelude::Except<E, A>;
 type CoreResult<T> = Result<T, lean_types::lean::exception::Exception>;
-use crate::exports::lean_attributes::originals as orig;
 
 fn name_of(s: &str) -> Name {
     let mut n = Name::anonymous();
@@ -322,7 +321,7 @@ fn name_of(s: &str) -> Name {
     n
 }
 
-/// `Attribute.Builtin.ensureNoArgs stx` (an argument is reported by the original).
+/// `Attribute.Builtin.ensureNoArgs stx`.
 pub fn ensure_no_args(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -339,11 +338,17 @@ pub fn ensure_no_args(
     if eq(&k, "Lean.Parser.Attr.class") || matches!(stx.view(), SyntaxView::Missing) {
         return Ok(());
     }
-    orig::ensure_no_args(m, stx).map(drop)
+    slean_core::rt::monad_env::throw_error_at(
+        m,
+        &stx,
+        slean_core::rt::message::of_str(
+            "Unexpected attribute argument: This attribute takes no arguments",
+        ),
+    )
 }
 
 /// `Attribute.Builtin.getIdent? stx`: the identifier argument of a `simple`, `macro` or `export`
-/// attribute (anything else is reported by the original).
+/// attribute.
 pub fn get_ident_q(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -368,11 +373,14 @@ pub fn get_ident_q(
             &lean_obj::Nat::small(1),
         )));
     }
-    orig::get_ident_q(m, stx)
+    slean_core::rt::monad_env::throw_error_at(
+        m,
+        &stx,
+        slean_core::rt::message::of_str("Unexpected attribute argument"),
+    )
 }
 
-/// `Attribute.Builtin.getIdent stx`: `getIdent?`'s identifier (its absence is reported by the
-/// original).
+/// `Attribute.Builtin.getIdent stx`: `getIdent?`'s identifier.
 pub fn get_ident(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -380,7 +388,13 @@ pub fn get_ident(
     use lean_types::OptionApi;
     match get_ident_q(m, stx.clone())?.get() {
         Some(id) => Ok(id.clone()),
-        None => orig::get_ident(m, stx),
+        None => {
+            let msg = slean_core::m!(
+                "Unexpected attribute argument: Expected identifier, but found",
+                slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(&stx))
+            );
+            slean_core::rt::monad_env::throw_error_at(m, &stx, msg)
+        }
     }
 }
 
@@ -393,8 +407,7 @@ pub fn get_id(
     Ok(lean_calls::init::prelude::get_id(&id))
 }
 
-/// `Attribute.Builtin.getPrio stx`: the optional priority of a `simple` attribute (anything else
-/// is reported by the original).
+/// `Attribute.Builtin.getPrio stx`: the optional priority of a `simple` attribute.
 pub fn get_prio(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -404,11 +417,14 @@ pub fn get_prio(
     if lean_calls::init::prelude::name_beq(&k, &name_of("Lean.Parser.Attr.simple")) {
         return get_attr_param_opt_prio(m, get_arg(&stx, &lean_obj::Nat::small(1)));
     }
-    orig::get_prio(m, stx)
+    let msg = slean_core::m!(
+        "Unexpected attribute argument: Expected an optional priority, but found",
+        slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(&stx))
+    );
+    slean_core::rt::monad_env::throw_error_at(m, &stx, msg)
 }
 
-/// `getAttrParamOptPrio optPrioStx`: the default priority (1000) when absent, else the numeral
-/// (anything else is reported by the original).
+/// `getAttrParamOptPrio optPrioStx`: the default priority (1000) when absent, else the numeral.
 pub fn get_attr_param_opt_prio(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -419,7 +435,13 @@ pub fn get_attr_param_opt_prio(
     let arg = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(0));
     match lean_calls::init::meta::defs::is_nat_lit_q(&arg).get() {
         Some(p) => Ok(p.clone()),
-        None => orig::get_attr_param_opt_prio(m, stx),
+        None => {
+            let msg = slean_core::m!(
+                "Unexpected attribute argument: Expected a priority, but found",
+                slean_core::rt::message::indent_d(slean_core::rt::message::of_syntax(&stx))
+            );
+            slean_core::rt::monad_env::throw_error_at(m, &stx, msg)
+        }
     }
 }
 
@@ -483,12 +505,21 @@ pub fn update_env_attributes_impl(
     ))
 }
 
-fn orig_io<T, E: Value>(r: Result<T, E>) -> Result<T, lean_types::init::system::io_error::Error> {
-    r.map_err(|e| lean_types::init::system::io_error::Error::from_obj(e.into_obj()))
+/// `throw (IO.userError msg)`.
+fn io_user_error<T>(msg: &str) -> Result<T, lean_types::init::system::io_error::Error> {
+    Err(lean_calls::init::system::io_error::user_error(
+        lean_obj::LString::new(msg),
+    ))
 }
 
-/// `mkAttributeImplOfEntry e`: the registered builder of `e.builderId` applied to the entry (an
-/// unknown builder or a builder's error is reported by the original).
+/// `toString n` for a name (escaped, as `s!` interpolates it).
+fn name_str(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}
+
+/// `mkAttributeImplOfEntry e`: the registered builder of `e.builderId` applied to the entry.
 pub fn mk_attribute_impl_of_entry(
     e: lean_types::lean::attributes::AttributeExtensionOLeanEntry,
 ) -> Result<lean_types::lean::attributes::AttributeImpl, lean_types::init::system::io_error::Error>
@@ -505,19 +536,24 @@ pub fn mk_attribute_impl_of_entry(
     .expect("attributeImplBuilderTableRef: an IO.Ref");
     let table = Table::from_obj(r.get());
     let Some(builder) = table.get(e.builder_id()).cloned() else {
-        return orig_io(orig::mk_attribute_impl_of_entry(e));
+        return io_user_error(&format!(
+            "Unknown attribute implementation builder `{}`",
+            name_str(e.builder_id())
+        ));
     };
     let res = lean_obj::closure::Closure::cast_ref(&builder)
         .apply2(e.r#ref().clone().into_obj(), e.args().clone().into_obj());
     let res = LExcept::<lean_obj::LString, AttributeImpl>::from_obj(res);
+    // `IO.ofExcept`: the builder's error becomes an `IO.userError`
     match res.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
-        _ => orig_io(orig::mk_attribute_impl_of_entry(e)),
+        ExceptView::Error { a0 } => io_user_error(a0.as_str()),
+        _ => unreachable!("Except: error or ok"),
     }
 }
 
 /// `EnumAttributes.setValue attrs env decl val`: the entry, added for the declaration's async
-/// branch (each refusal is reported by the original, with its message).
+/// branch.
 pub fn enum_set_value(
     attrs: EnumAttributes<Obj>,
     env: LeanEnvironment,
@@ -531,13 +567,32 @@ pub fn enum_set_value(
     );
     let mode = ext.to_env_extension().async_mode().clone();
     let state_inst = || Inhabited::mk(TreeMap::<Name, Obj>::empty().into_obj());
-    let refused = get_module_idx_for_q(&env, &decl).get().is_some()
-        || !crate::environment::env_ext_async_may_modify(&ee, env.clone(), decl.clone(), &mode)
-        || TreeMap::<Name, Obj>::cast_ref(&local_state(state_inst(), &ext, &env, &decl))
-            .get(quick_cmp, &decl)
-            .is_some();
-    if refused {
-        return orig::enum_set_value(attrs, env, decl, val);
+    let refusal = if get_module_idx_for_q(&env, &decl).get().is_some() {
+        Some("Declaration is in an imported module".to_string())
+    } else if !crate::environment::env_ext_async_may_modify(&ee, env.clone(), decl.clone(), &mode) {
+        // `toString env.asyncPrefix?`: Option's `ToString`
+        let pfx = match crate::environment::async_prefix_q(env.clone()).get() {
+            None => "none".to_string(),
+            Some(n) => format!("(some {})", name_str(n)),
+        };
+        Some(format!(
+            "Declaration is not from this async context `{pfx}`"
+        ))
+    } else if TreeMap::<Name, Obj>::cast_ref(&local_state(state_inst(), &ext, &env, &decl))
+        .get(quick_cmp, &decl)
+        .is_some()
+    {
+        Some("Attribute has already been set".to_string())
+    } else {
+        None
+    };
+    if let Some(why) = refusal {
+        let msg = format!(
+            "Internal error calling `{}.setValue` for `{}`: {why}",
+            name_str(ee.name()),
+            name_str(&decl)
+        );
+        return LExcept::error(lean_obj::LString::new(&msg));
     }
     let entry = Prod::<Name, Obj>::new(decl.clone(), val).into_obj();
     let env = crate::environment::add_entry(
@@ -554,8 +609,7 @@ pub fn enum_set_value(
 type ParamExt =
     PersistentEnvExtension<Prod<Name, Obj>, Prod<Name, Obj>, Prod<lean_types::List<Name>, Obj>>;
 
-/// `ParametricAttribute.setParamFromExt ext attr env decl param` (each refusal is reported by the
-/// original, with its message).
+/// `ParametricAttribute.setParamFromExt ext attr env decl param`.
 pub fn set_param_from_ext(
     ext: ParamExt,
     attr: lean_types::lean::attributes::AttributeImpl,
@@ -574,14 +628,23 @@ pub fn set_param_from_ext(
             .into_obj(),
         )
     };
-    let set = get_module_idx_for_q(&env, &decl).get().is_some() || {
+    let refusal = if get_module_idx_for_q(&env, &decl).get().is_some() {
+        Some("Declaration is in an imported module")
+    } else {
         let st = local_state_anon(state_inst(), &e, &env);
         TreeMap::<Name, Obj>::cast_ref(Prod::<lean_types::List<Name>, Obj>::cast_ref(&st).snd())
             .get(quick_cmp, &decl)
             .is_some()
+            .then_some("Attribute has already been set")
     };
-    if set {
-        return orig::set_param_from_ext(ext, attr, env, decl, param);
+    if let Some(why) = refusal {
+        use lean_types::lean::attributes::{AttributeImplApi as _, AttributeImplCoreApi as _};
+        let msg = format!(
+            "Failed to add parametric attribute `[{}]` to `{}`: {why}",
+            name_str(attr.to_attribute_impl_core().name()),
+            name_str(&decl)
+        );
+        return LExcept::error(lean_obj::LString::new(&msg));
     }
     let mode = e.to_env_extension().async_mode().clone();
     let entry = Prod::<Name, Obj>::new(decl, param).into_obj();
@@ -610,7 +673,7 @@ pub fn set_param(
 // ----- Registering builtin attributes and attribute builders -----
 
 /// `registerBuiltinAttribute attr`: into `attributeMapRef`, once per name and only during
-/// initialization (each refusal is reported by the original).
+/// initialization.
 pub fn register_builtin_attribute(
     attr: lean_types::lean::attributes::AttributeImpl,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
@@ -624,16 +687,23 @@ pub fn register_builtin_attribute(
     .expect("attributeMapRef: an IO.Ref");
     let name = attr.to_attribute_impl_core().name().clone();
     let m = AttrMap::from_obj(r.get());
-    if m.contains(&name) || !lean_calls::lean::importing_flag::initializing() {
-        drop(m);
-        return orig_io(orig::register_builtin_attribute(attr));
+    if m.contains(&name) {
+        return io_user_error(&format!(
+            "Invalid builtin attribute declaration: `{}` has already been used",
+            name_str(&name)
+        ));
+    }
+    if !lean_calls::lean::importing_flag::initializing() {
+        return io_user_error(
+            "Failed to register attribute: Attributes can only be registered during initialization",
+        );
     }
     r.set(m.insert(name, attr).into_obj());
     Ok(Obj::boxed(0))
 }
 
 /// `registerAttributeImplBuilder builderId builder`: into `attributeImplBuilderTableRef`, once
-/// per id (a repeated id is reported by the original).
+/// per id.
 pub fn register_attribute_impl_builder(
     builder_id: Name,
     builder: Obj,
@@ -648,8 +718,10 @@ pub fn register_attribute_impl_builder(
     .expect("attributeImplBuilderTableRef: an IO.Ref");
     let table = Table::from_obj(r.get());
     if table.contains(&builder_id) {
-        drop(table);
-        return orig_io(orig::register_attribute_impl_builder(builder_id, builder));
+        return io_user_error(&format!(
+            "Attribute implementation builder `{}` has already been declared",
+            name_str(&builder_id)
+        ));
     }
     r.set(table.insert(builder_id, builder).into_obj());
     Ok(Obj::boxed(0))
@@ -1604,10 +1676,11 @@ pub fn get_builtin_attribute_impl(
 
 md_lazy!(M_DECLARATION, "]`: Declaration `");
 md_lazy!(M_MUST_BE_META, "` must be marked as `meta`");
+md_lazy!(M_MUST_BE_PUBLIC, "` must be public");
 
 /// `ensureAttrDeclIsPublic attrName declName attrKind`: outside the module system, or for a local
-/// attribute, nothing to check; otherwise the declaration's visibility is checked by the original
-/// (under `withExporting`).
+/// attribute, nothing to check; otherwise, under `withExporting`, `checkPrivateInPublic declName`
+/// and the declaration must be visible.
 pub fn ensure_attr_decl_is_public(
     m: &mut lean_types::monad::CoreM<'_>,
     attr_name: Name,
@@ -1620,7 +1693,30 @@ pub fn ensure_attr_decl_is_public(
     if !is_module || matches!(kind, lean_types::lean::attributes::AttributeKind::Local) {
         return Ok(Obj::boxed(0));
     }
-    orig::ensure_attr_decl_is_public(m, attr_name, decl_name, kind as u8)
+    // `withExporting`: under the module system, `modifyEnv` only when the flag changes
+    let old = m.with_state(|s| s.env().is_exporting());
+    if !old {
+        slean_core::rt::core_m::CoreOps::modify_env(m, |e| {
+            crate::environment::set_exporting(e, true)
+        });
+    }
+    let r = (|| {
+        slean_core::rt::monad_env::check_private_in_public(m, &decl_name)?;
+        let env = m.with_state(|s| s.env().clone());
+        if !crate::environment::contains(env, decl_name.clone(), true) {
+            let msg = md_compose(M_CANNOT_ADD.get().clone(), of_name(&attr_name));
+            let msg = md_compose(msg, M_DECLARATION.get().clone());
+            let msg = md_compose(msg, of_const_name(&decl_name));
+            return core_throw_error(m, md_compose(msg, M_MUST_BE_PUBLIC.get().clone()));
+        }
+        Ok(Obj::boxed(0))
+    })();
+    if !old {
+        slean_core::rt::core_m::CoreOps::modify_env(m, |e| {
+            crate::environment::set_exporting(e, false)
+        });
+    }
+    r
 }
 
 /// `ensureAttrDeclIsMeta attrName declName attrKind`: under the module system the declaration must

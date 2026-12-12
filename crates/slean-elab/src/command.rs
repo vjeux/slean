@@ -558,29 +558,26 @@ fn run_term_elab_m_body(
                     .map_err(|e| e.into_obj())
             },
         );
-        let n = xs.len() as u64;
-        let telescope = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-            vec![ctx_type.into_obj(), k.into_obj()],
-            0,
-            move |m, caps, _args| {
-                lean_calls::lean::elab::command::forall_bounded_telescope_at_run_term_elab_m(
-                    m,
-                    lean_types::lean::expr::Expr::from_obj(caps[0].clone()),
-                    lean_types::Option::some(Nat::from_u64(n)),
-                    caps[1].clone(),
-                    false,
-                    false,
-                )
-                .map_err(|e| e.into_obj())
-            },
-        );
-        let empty_insts = lean_obj::LArray::<Obj>::new().into_obj();
-        lean_calls::lean::elab::command::with_lctx_at_run_term_elab_m(
-            m,
-            lean_calls::lean::local_context::EMPTY.get().clone(),
-            empty_insts,
-            telescope.into_obj(),
-        )
+        // `withLCtx {} {} <| forallBoundedTelescope ctxType xs.size fun xs _ => …`
+        let n = xs.len();
+        let meta_ctx = {
+            use lean_types::lean::meta::basic::ContextApi as _;
+            m.inner()
+                .ctx()
+                .clone()
+                .with_lctx(lean_calls::lean::local_context::EMPTY.get().clone())
+                .with_local_instances(lean_obj::LArray::new())
+        };
+        crate::term::term_elab_m::with_meta_ctx(m, &meta_ctx, |m| {
+            crate::term::term_elab_m::forall_bounded_telescope(
+                m,
+                ctx_type,
+                Some(n),
+                k.into_obj(),
+                false,
+                false,
+            )
+        })
     })
 }
 
@@ -1117,11 +1114,58 @@ pub fn lift_core_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
     }
 }
 
+/// `profileitM Exception category opts act decl` at `CommandElabM` (the compiled `runLinters`'
+/// specialization): `act` (a `CommandElabM` action, an object) run as an `EIO` action over this
+/// context and state by slean-data's `profileitIOUnsafe`; with the profiler off, `act` directly.
+pub fn profileit_m(
+    m: &mut CommandM<'_>,
+    category: &str,
+    opts: &lean_types::lean::data::options::Options,
+    act: Obj,
+    decl: Name,
+) -> CommandResult<Obj> {
+    if !slean_meta::imports::get_profiler(opts) {
+        return run(m, &act);
+    }
+    // the action applied to the handle's context arguments: an `EIO Exception α`
+    let n = <CommandM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn_with(vec![act], n + 1, |caps, mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
+    });
+    let eio = bind
+        .call(m, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    lean_calls::lean::util::profile::profileit_io_unsafe::<Exception, Obj>(
+        &lean_obj::LString::new(category),
+        opts,
+        eio,
+        decl,
+    )
+}
+
+/// `addTraceAsMessages` at `CommandElabM` (the compiled `wrapAsyncAsSnapshot`'s specialization):
+/// slean-data's port of the generic declaration over `CommandElabM`'s instances.
+pub fn add_trace_as_messages(m: &mut CommandM<'_>) -> CommandResult<()> {
+    use lean_calls::lean::elab::command as c;
+    let act = lean_calls::lean::util::trace::add_trace_as_messages::<Obj>(
+        c::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+        c::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        c::INST_MONAD_REF_COMMAND_ELAB_M.get().clone(),
+        c::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+        c::INST_MONAD_TRACE_COMMAND_ELAB_M.get().clone(),
+    );
+    Closure::from_obj(act)
+        .call(m, vec![])
+        .map(drop)
+        .map_err(Exception::from_obj)
+}
+
 /// `elabCommand stx`: the command elaborated (`elabCommand.go`, compiled), the trace messages
 /// logged afterwards whatever happened (`finally addTraceAsMessages`; its error wins).
 pub fn elab_command(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     let r = lean_calls::lean::elab::command::elab_command_go(m, stx);
-    lean_calls::lean::elab::command::add_trace_as_messages_at_wrap_async_as_snapshot(m)?;
+    add_trace_as_messages(m)?;
     r.map(|_| ())
 }
 
@@ -1666,13 +1710,7 @@ pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
-        lean_calls::lean::elab::command::profileit_m_at_run_linters(
-            m,
-            &lean_obj::LString::new("elaboration"),
-            &opts,
-            act.into_obj(),
-            Name::anonymous(),
-        )?;
+        profileit_m(m, "elaboration", &opts, act.into_obj(), Name::anonymous())?;
         Ok(())
     })
 }

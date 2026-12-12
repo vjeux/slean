@@ -842,9 +842,9 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
             lean_calls::lean::elab::util::expand_macro_impl_q(env.clone(), s3.clone(), ctx, st)
                 .into_obj()
         });
-        let r = LOption::<lean_types::Prod<Name, Obj>>::from_obj(
-            lean_calls::lean::elab::r#match::lift_macro_m_at_elab_match_aux(m, expand)?,
-        );
+        let r = LOption::<lean_types::Prod<Name, Obj>>::from_obj(crate::util::lift_macro_m(
+            m, &expand,
+        )?);
         let Some(p) = r.get().cloned() else {
             return to_tree_process_leaf(m, s2.clone());
         };
@@ -872,9 +872,7 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
                 }
             }
         });
-        let s_prime = Syntax::from_obj(
-            lean_calls::lean::elab::r#match::lift_macro_m_at_elab_match_aux(m, lift)?,
-        );
+        let s_prime = Syntax::from_obj(crate::util::lift_macro_m(m, &lift)?);
         let (s4, sp2) = (s2.clone(), s_prime.clone());
         let (k, _scope_k) = action(move |m| {
             let nested = to_tree_go(m, sp2.clone())?;
