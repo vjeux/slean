@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b47186403e0330f5
+//! ports.txt fingerprint: 568416192c32f8c1
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -10625,6 +10625,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_BuiltinDocAttr, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Init_Prelude] meta [runtime_initialize_Lean_Parser_Command];
     forward [
+        l_Lean_Elab_liftMacroM(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM def (Erased, Erased, Object, Object, Object, Object, Object, Object, Object, Object, TObject, @& TObject, Object) : TObject
+        l_Lean_Elab_liftMacroM___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_macroAttribute, l_Lean_Elab_pp_macroStack];

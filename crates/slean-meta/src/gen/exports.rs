@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6acc6d966c26189f
+//! ports.txt fingerprint: 1cbd2ce89402528c
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -3303,6 +3303,10 @@ lean_obj::export! {
         fn l_Lean_Meta_DiscrTree_size(x0: _ O, x1: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>) -> lean_obj::Nat;
         red_arg l_Lean_Meta_DiscrTree_size___redArg(x1);
     }
+    port "Lean.Meta.DiscrTree.Trie.foldM" = crate::generic::trie_fold_m {
+        fn l_Lean_Meta_DiscrTree_Trie_foldM(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_DiscrTree_Trie_foldM___redArg(x3, x4, x5, x6, x7);
+    }
     port "Lean.Meta.DiscrTree.Trie.foldValuesM" = crate::generic::trie_fold_values_m {
         fn l_Lean_Meta_DiscrTree_Trie_foldValuesM(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_Meta_DiscrTree_Trie_foldValuesM___redArg(x3, x4, x5, x6);
@@ -3843,6 +3847,24 @@ lean_obj::export! {
         fn l_Lean_Meta_whenUndefDo(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_whenUndefDo___boxed;
     }
+    port "Lean.Meta.CheckAssignmentQuick.checkImpl" = crate::expr_def_eq::exports::check_assignment_quick_impl {
+        fn l_Lean_Meta_CheckAssignmentQuick_checkImpl(x0: bool, x1: &lean_types::lean::metavar_context::MetavarContext, x2: lean_types::lean::local_context::LocalContext, x3: &lean_types::lean::metavar_context::MetavarDecl, x4: &lean_types::lean::expr::MVarId, x5: &lean_obj::LArray<lean_types::lean::expr::Expr>, x6: lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_CheckAssignmentQuick_checkImpl___boxed;
+    }
+    port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.findCached?" = crate::instance_lambdas::check_assignment_find_cached_private {
+        fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_findCached_x3f(x0: &lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::expr_def_eq::Context, x2: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, x3: &lean_types::lean::meta::basic::Context, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, x5: &lean_types::lean::core_m::Context, x6: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>, x7: void) -> eio lean_types::Option<lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_findCached_x3f___boxed;
+        red_arg l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_findCached_x3f___redArg(x0 borrowed, x2 borrowed, void) boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_findCached_x3f___redArg___boxed;
+    }
+    port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.cache" = crate::instance_lambdas::check_assignment_cache_private {
+        fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_cache(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: &lean_types::lean::meta::expr_def_eq::Context, x3: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, x4: &lean_types::lean::meta::basic::Context, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, x6: &lean_types::lean::core_m::Context, x7: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>, x8: void) -> eio ();
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_cache___boxed;
+        red_arg l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_cache___redArg(x0, x1, x3 borrowed, void) boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_cache___redArg___boxed;
+    }
+    port "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp" = crate::expr_def_eq::exports::type_occurs_check_imp_e {
+        fn l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_typeOccursCheckImp(x0: lean_types::lean::metavar_context::MetavarContext, x1: &lean_types::lean::expr::MVarId, x2: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_typeOccursCheckImp___boxed;
+    }
     port "Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._private_1" = crate::instance_lambdas::check_assignment_find_cached {
         fn l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__1(x0: &lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::expr_def_eq::Context, x2: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::expr_def_eq::State>, x3: &lean_types::lean::meta::basic::Context, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, x5: &lean_types::lean::core_m::Context, x6: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>, x7: void) -> eio lean_types::Option<lean_types::lean::expr::Expr>;
         boxed l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__1___boxed;
@@ -3873,6 +3895,10 @@ lean_obj::export! {
         fn l_Lean_Meta_viewSubexpr(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: _ O, x6: lean_obj::Obj, x7: &lean_obj::Nat, x8: lean_types::lean::expr::Expr) -> lean_obj::Obj;
         boxed l_Lean_Meta_viewSubexpr___boxed;
         red_arg l_Lean_Meta_viewSubexpr___redArg(x1, x2, x3, x4, x6, x7 borrowed, x8) boxed l_Lean_Meta_viewSubexpr___redArg___boxed;
+    }
+    port "_private.Lean.Meta.ExprLens.0.Lean.Meta.viewAux" = crate::generic::view_aux {
+        fn l___private_Lean_Meta_ExprLens_0__Lean_Meta_viewAux(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::LArray<lean_types::lean::expr::Expr>, x8: lean_types::List<lean_obj::Nat>, x9: lean_types::lean::expr::Expr) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_ExprLens_0__Lean_Meta_viewAux___redArg(x1, x2, x3, x4, x6, x7, x8, x9);
     }
 }
 
@@ -5360,6 +5386,10 @@ lean_obj::export! {
     port "Lean.Meta.letToHave" = crate::let_to_have::exports::let_to_have {
         fn l_Lean_Meta_letToHave(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_letToHave___boxed;
+    }
+    port "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.whenCheck" = crate::let_to_have::exports::when_check {
+        fn l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_whenCheck(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: &lean_types::lean::meta::let_to_have::Context, x3: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::let_to_have::State>, x4: &lean_types::lean::meta::basic::Context, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, x6: &lean_types::lean::core_m::Context, x7: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>, x8: void) -> eio lean_types::lean::meta::let_to_have::Result;
+        boxed l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_whenCheck___boxed;
     }
     port "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Context.check" = crate::let_to_have::exports::context_check {
         fn l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_Context_check(x0: &lean_types::lean::meta::let_to_have::Context) -> bool;
@@ -7546,6 +7576,10 @@ lean_obj::export! {
     port "Lean.Expr.instantiateLevelParamsCore" = crate::level_params::exports::instantiate_level_params_core {
         fn l_Lean_Expr_instantiateLevelParamsCore(x0: lean_obj::Obj, x1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_instantiateLevelParamsCore___boxed;
+    }
+    port "_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray" = crate::level_params::exports::get_param_subst_array {
+        fn l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubstArray(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: &lean_obj::LArray<lean_types::lean::level::Level>, x2: &lean_types::init::prelude::Name, x3: lean_obj::Nat) -> lean_types::Option<lean_types::lean::level::Level>;
+        boxed l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubstArray___boxed;
     }
 }
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fa63aceb02e5f2ba
+//! ports.txt fingerprint: 51810ff4161a89cb
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -4338,6 +4338,9 @@ lean_obj::export! {
     }
     port "Lean.Parser.withResetCacheFn" = crate::safe::entries::with_reset_cache_fn {
         fn l_Lean_Parser_withResetCacheFn(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.Parser.Types.0.Lean.Parser.withStackDrop" = crate::safe::entries::with_stack_drop {
+        fn l___private_Lean_Parser_Types_0__Lean_Parser_withStackDrop(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
     global l_Lean_Parser_Error_instToString = crate::safe::constants::error_inst_to_string;
     global l_Lean_Parser_FirstTokens_instToString = crate::safe::constants::first_tokens_inst_to_string;

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c7a995c54ed7385a
+//! ports.txt fingerprint: 32a91fc70e0a7fd3
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 85f20e53370cff1f
+//! ports.txt fingerprint: c93a2abf870785b9
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2119,6 +2119,11 @@ lean_obj::export! {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(x0: _ O, x1: lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_obj::Obj, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool) -> lean_types::lean::environment::LeanEnvironment;
         boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___boxed;
         red_arg l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg(x1, x2, x3, x4 borrowed, x5, x6) boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl" = crate::environment::modify_state_impl_entry {
+        fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateImpl(x0: _ O, x1: &lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x2: lean_obj::LArray<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateImpl___boxed;
+        red_arg l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateImpl___redArg(x1 borrowed, x2, x3) boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateImpl___redArg___boxed;
     }
     port "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore._redArg._lam_0" = crate::environment::msc_lam_0 {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
