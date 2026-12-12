@@ -82,7 +82,7 @@ pub fn should_check_loops(m: &mut CoreM<'_>, force: bool, ctxt: &Context) -> Cor
     if force {
         return Ok(true);
     }
-    let o = lc::meta::tactic::simp::loop_protection::get_linter_options_at_should_check_loops(m)?;
+    let o = slean_core::rt::log::get_linter_options(m);
     Ok(lc::linter::init::get_linter_value(
         lc::meta::tactic::simp::loop_protection::LOOPING_SIMP_ARGS.get(),
         &o,

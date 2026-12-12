@@ -177,7 +177,7 @@ pub fn report_diag(m: &mut MetaM<'_>, diag: &Diagnostics) -> R<()> {
         let msgs = mk_diag_messages(m, diag)?;
         if !msgs.is_empty() {
             let msg = trace_msg(C_SIMP.get(), false, m!("Diagnostics"), msgs);
-            lc::meta::tactic::simp::diagnostics::log_info_at_simp_report_diag(m, msg)?;
+            slean_core::rt::log::log_info(m, msg)?;
         }
         Ok(())
     })
