@@ -994,6 +994,22 @@ pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
         )
     }))
 }
+/// `chooseNiceTrailStop trail` (private): the position of the trailing text's first newline, else
+/// its end (`(trail.posOf '\n').offsetBy trail.startPos`).
+pub fn choose_nice_trail_stop(trailing: &SubstringRaw) -> PosRaw {
+    let t = sub_text(trailing);
+    let rel = if trailing
+        .str()
+        .as_str()
+        .get(pos_u(trailing.start_pos())..pos_u(trailing.stop_pos()))
+        .is_some()
+    {
+        t.find('\n').unwrap_or(t.len())
+    } else {
+        pos_u(trailing.stop_pos()).saturating_sub(pos_u(trailing.start_pos()))
+    };
+    pos(pos_u(trailing.start_pos()) + rel)
+}
 /// `Syntax.updateLeading` (its private `updateLeadingAux`, `chooseNiceTrailStop`, `updateInfo`):
 /// each token's leading text starts where the previous token's (re-split) trailing text stops.
 fn update_leading_go(stx: &Syntax, prev: &mut PosRaw) -> Syntax {
@@ -1007,19 +1023,7 @@ fn update_leading_go(stx: &Syntax, prev: &mut PosRaw) -> Syntax {
         else {
             return None;
         };
-        // `chooseNiceTrailStop`: the first newline of the trailing text, else its end.
-        let t = sub_text(trailing);
-        let rel = if trailing
-            .str()
-            .as_str()
-            .get(pos_u(trailing.start_pos())..pos_u(trailing.stop_pos()))
-            .is_some()
-        {
-            t.find('\n').unwrap_or(t.len())
-        } else {
-            pos_u(trailing.stop_pos()).saturating_sub(pos_u(trailing.start_pos()))
-        };
-        let stop = pos(pos_u(trailing.start_pos()) + rel);
+        let stop = choose_nice_trail_stop(trailing);
         let lead = SubstringRaw::mk(
             leading.str().clone(),
             prev.clone(),

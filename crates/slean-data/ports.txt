@@ -3872,6 +3872,8 @@ _private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.foldMatchingM.find = data::p
 
 Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg = vocab::local_context::user_names_erase
 
+# pending (runtime batch 45): _private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop = vocab::syntax::choose_nice_trail_stop
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToExprDeclarationRange = gen_constants::c_l_lean_insttoexprdeclarationrange
 Lean.instToExprDeclarationRanges = gen_constants::c_l_lean_insttoexprdeclarationranges
